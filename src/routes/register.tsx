@@ -12,34 +12,34 @@ function Register() {
   const onSubmit = (e: FormEvent) => { e.preventDefault(); navigate({ to: "/dashboard" }); };
   return (
     <AuthLayout
-      title="Create your workspace"
-      subtitle="Start your 14-day free trial. No credit card required."
-      footer={<>Already have an account? <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link></>}
+      title="Creá tu workspace"
+      subtitle="Empezá tu prueba gratis de 14 días. Sin tarjeta de crédito."
+      footer={<>¿Ya tenés cuenta? <Link to="/login" className="font-medium text-primary hover:underline">Iniciá sesión</Link></>}
     >
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label htmlFor="first">First name</Label>
+            <Label htmlFor="first">Nombre</Label>
             <Input id="first" required />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="last">Last name</Label>
+            <Label htmlFor="last">Apellido</Label>
             <Input id="last" required />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="company">Company</Label>
+          <Label htmlFor="company">Empresa</Label>
           <Input id="company" required />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="email">Work email</Label>
+          <Label htmlFor="email">Email corporativo</Label>
           <Input id="email" type="email" required />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">Contraseña</Label>
           <Input id="password" type="password" required />
         </div>
-        <Button type="submit" className="w-full">Create account</Button>
+        <Button type="submit" className="w-full">Crear cuenta</Button>
       </form>
     </AuthLayout>
   );
