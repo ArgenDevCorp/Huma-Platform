@@ -7,10 +7,10 @@ import { Input } from "@/components/ui/input";
 
 const nav = [
   { to: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
-  { to: "/dashboard/onboarding", label: "Onboarding", icon: ClipboardList },
-  { to: "/dashboard/surveys", label: "Surveys", icon: HeartPulse },
-  { to: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
-  { to: "/dashboard/admin", label: "Admin", icon: Settings },
+  { to: "/dashboard/onboarding", label: "Onboarding", icon: ClipboardList, exact: false },
+  { to: "/dashboard/surveys", label: "Surveys", icon: HeartPulse, exact: false },
+  { to: "/dashboard/analytics", label: "Analytics", icon: BarChart3, exact: false },
+  { to: "/dashboard/admin", label: "Admin", icon: Settings, exact: false },
 ] as const;
 
 export function DashboardShell() {
