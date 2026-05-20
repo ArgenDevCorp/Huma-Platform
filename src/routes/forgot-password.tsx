@@ -12,21 +12,21 @@ function Forgot() {
   const onSubmit = (e: FormEvent) => { e.preventDefault(); setSent(true); };
   return (
     <AuthLayout
-      title="Reset your password"
-      subtitle="We'll email you a secure reset link."
-      footer={<>Remembered it? <Link to="/login" className="font-medium text-primary hover:underline">Back to sign in</Link></>}
+      title="Recuperá tu contraseña"
+      subtitle="Te enviamos un enlace seguro por email."
+      footer={<>¿La recordaste? <Link to="/login" className="font-medium text-primary hover:underline">Volver al inicio de sesión</Link></>}
     >
       {sent ? (
         <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm">
-          If an account exists for that email, a reset link is on the way.
+          Si existe una cuenta con ese email, recibirás un enlace para restablecer la contraseña.
         </div>
       ) : (
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="email">Work email</Label>
+            <Label htmlFor="email">Email corporativo</Label>
             <Input id="email" type="email" required />
           </div>
-          <Button type="submit" className="w-full">Send reset link</Button>
+          <Button type="submit" className="w-full">Enviar enlace</Button>
         </form>
       )}
     </AuthLayout>

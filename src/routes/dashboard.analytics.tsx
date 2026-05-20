@@ -12,25 +12,24 @@ import {
 export const Route = createFileRoute("/dashboard/analytics")({ component: Analytics });
 
 function heatColor(v: number) {
-  // 3.5 -> red-ish, 5 -> green-ish
   const t = Math.max(0, Math.min(1, (v - 3.5) / 1.5));
-  const h = 0 + t * 145; // 0 = red, 145 = green
-  return `oklch(0.85 0.12 ${h})`;
+  const h = 25 + t * 130;
+  return `oklch(0.88 0.12 ${h})`;
 }
 
 function Analytics() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
-        <p className="text-sm text-muted-foreground">Trends, retention and climate insights.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Analítica</h1>
+        <p className="text-sm text-muted-foreground">Tendencias, retención y clima por área.</p>
       </div>
       <FiltersBar />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
-          <h3 className="font-semibold">Retention cohort</h3>
-          <p className="text-xs text-muted-foreground">% still employed after N months</p>
+          <h3 className="font-semibold">Cohorte de retención</h3>
+          <p className="text-xs text-muted-foreground">% aún en la empresa tras N meses</p>
           <div className="mt-4 h-64">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={retentionData}>
@@ -51,8 +50,8 @@ function Analytics() {
         </Card>
 
         <Card className="p-5">
-          <h3 className="font-semibold">Hiring trend</h3>
-          <p className="text-xs text-muted-foreground">Monthly new hires</p>
+          <h3 className="font-semibold">Tendencia de ingresos</h3>
+          <p className="text-xs text-muted-foreground">Nuevos ingresos mensuales</p>
           <div className="mt-4 h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={hiringTrend}>
@@ -67,8 +66,8 @@ function Analytics() {
         </Card>
 
         <Card className="p-5 lg:col-span-2">
-          <h3 className="font-semibold">Satisfaction trend</h3>
-          <p className="text-xs text-muted-foreground">Quarterly average</p>
+          <h3 className="font-semibold">Tendencia de satisfacción</h3>
+          <p className="text-xs text-muted-foreground">Promedio trimestral</p>
           <div className="mt-4 h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={satisfactionTrend}>
@@ -83,13 +82,13 @@ function Analytics() {
         </Card>
 
         <Card className="p-5 lg:col-span-2">
-          <h3 className="font-semibold">Climate heatmap</h3>
-          <p className="text-xs text-muted-foreground">Average score by team and dimension</p>
+          <h3 className="font-semibold">Mapa de calor del clima</h3>
+          <p className="text-xs text-muted-foreground">Puntaje promedio por equipo y dimensión</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full border-separate border-spacing-1 text-sm">
               <thead>
                 <tr>
-                  <th className="text-left text-xs font-medium text-muted-foreground">Team</th>
+                  <th className="text-left text-xs font-medium text-muted-foreground">Equipo</th>
                   {heatmapDims.map((d) => (
                     <th key={d} className="text-xs font-medium text-muted-foreground">{d}</th>
                   ))}

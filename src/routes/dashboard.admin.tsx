@@ -14,15 +14,15 @@ function Admin() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-        <p className="text-sm text-muted-foreground">Manage your workspace: people, departments and surveys.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Administración</h1>
+        <p className="text-sm text-muted-foreground">Gestioná tu workspace: personas, áreas y encuestas.</p>
       </div>
 
       <Tabs defaultValue="employees">
         <TabsList>
-          <TabsTrigger value="employees">Employees</TabsTrigger>
-          <TabsTrigger value="departments">Departments</TabsTrigger>
-          <TabsTrigger value="surveys">Surveys</TabsTrigger>
+          <TabsTrigger value="employees">Empleados</TabsTrigger>
+          <TabsTrigger value="departments">Áreas</TabsTrigger>
+          <TabsTrigger value="surveys">Encuestas</TabsTrigger>
         </TabsList>
 
         <TabsContent value="employees" className="mt-4">
@@ -30,19 +30,19 @@ function Admin() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="relative max-w-sm flex-1">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input placeholder="Search employees" className="pl-9" />
+                <Input placeholder="Buscar empleados" className="pl-9" />
               </div>
-              <Button><Plus className="mr-2 h-4 w-4" /> Add employee</Button>
+              <Button><Plus className="mr-2 h-4 w-4" /> Agregar empleado</Button>
             </div>
             <Table className="mt-4">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Office</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Joined</TableHead>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Rol</TableHead>
+                  <TableHead>Área</TableHead>
+                  <TableHead>Oficina</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead>Ingresó</TableHead>
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -64,7 +64,7 @@ function Admin() {
                     <TableCell className="text-sm">{e.dept}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{e.office}, {e.country}</TableCell>
                     <TableCell>
-                      <Badge variant={e.status === "Active" ? "secondary" : "default"} className={e.status === "Onboarding" ? "bg-primary text-primary-foreground" : ""}>
+                      <Badge variant={e.status === "Activo" ? "secondary" : "default"} className={e.status === "Onboarding" ? "bg-primary text-primary-foreground" : ""}>
                         {e.status}
                       </Badge>
                     </TableCell>
@@ -80,8 +80,8 @@ function Admin() {
         <TabsContent value="departments" className="mt-4">
           <Card className="p-5">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Departments</h3>
-              <Button><Plus className="mr-2 h-4 w-4" /> New department</Button>
+              <h3 className="font-semibold">Áreas</h3>
+              <Button><Plus className="mr-2 h-4 w-4" /> Nueva área</Button>
             </div>
             <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {departments.map((d) => (
@@ -89,7 +89,7 @@ function Admin() {
                   <div className="flex items-start justify-between">
                     <div>
                       <p className="font-medium">{d.name}</p>
-                      <p className="text-xs text-muted-foreground">Lead: {d.lead}</p>
+                      <p className="text-xs text-muted-foreground">Líder: {d.lead}</p>
                     </div>
                     <Badge variant="secondary">{d.headcount}</Badge>
                   </div>
@@ -102,16 +102,16 @@ function Admin() {
         <TabsContent value="surveys" className="mt-4">
           <Card className="p-5">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Survey management</h3>
-              <Button><Plus className="mr-2 h-4 w-4" /> New survey</Button>
+              <h3 className="font-semibold">Gestión de encuestas</h3>
+              <Button><Plus className="mr-2 h-4 w-4" /> Nueva encuesta</Button>
             </div>
             <Table className="mt-4">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Responses</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Respuestas</TableHead>
+                  <TableHead>Estado</TableHead>
                   <TableHead></TableHead>
                 </TableRow>
               </TableHeader>
@@ -121,8 +121,8 @@ function Admin() {
                     <TableCell className="font-medium">{s.name}</TableCell>
                     <TableCell><Badge variant="secondary">{s.type}</Badge></TableCell>
                     <TableCell className="text-sm">{s.responses} / {s.total}</TableCell>
-                    <TableCell><Badge variant={s.status === "Live" ? "default" : "secondary"}>{s.status}</Badge></TableCell>
-                    <TableCell><Button variant="ghost" size="sm">Edit</Button></TableCell>
+                    <TableCell><Badge variant={s.status === "Activa" ? "default" : "secondary"}>{s.status}</Badge></TableCell>
+                    <TableCell><Button variant="ghost" size="sm">Editar</Button></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

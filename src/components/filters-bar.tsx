@@ -1,11 +1,11 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const opts = {
-  year: ["2026", "2025", "2024"],
-  month: ["All", "January", "February", "March", "April", "May", "June"],
-  department: ["All", "Engineering", "Sales", "Design", "Marketing", "Support", "People"],
-  country: ["All", "Portugal", "Brazil", "USA", "Japan", "Spain", "UK", "Germany"],
-  office: ["All", "Lisbon", "Porto", "São Paulo", "New York", "Tokyo", "Madrid", "London", "Berlin"],
+  año: ["2026", "2025", "2024"],
+  mes: ["Todos", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio"],
+  área: ["Todas", "Ingeniería", "Ventas", "Diseño", "Marketing", "Soporte", "Personas"],
+  país: ["Todos", "España", "Argentina", "Portugal", "México", "EE.UU.", "Japón", "Reino Unido", "Alemania"],
+  oficina: ["Todas", "Madrid", "Buenos Aires", "Lisboa", "CDMX", "Nueva York", "Tokio", "Londres", "Berlín"],
 };
 
 export function FiltersBar() {

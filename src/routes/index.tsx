@@ -2,17 +2,18 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   ArrowRight, BarChart3, CheckCircle2, ClipboardList,
-  HeartPulse, Shield, Sparkles, Users,
+  HeartPulse, Shield, Sparkles, Users, Calendar, LineChart,
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
     meta: [
-      { title: "HUMA — Modern HR analytics & onboarding" },
-      { name: "description", content: "Onboarding, HR analytics and workplace climate in one calm platform." },
+      { title: "HUMA — Entendé cómo se siente tu empresa por dentro" },
+      { name: "description", content: "HUMA es la plataforma de RRHH para onboarding, clima laboral y analítica de personas." },
     ],
   }),
 });
@@ -26,13 +27,14 @@ function Nav() {
           <span className="text-lg font-semibold tracking-tight">HUMA</span>
         </Link>
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
-          <a href="#features" className="hover:text-foreground">Features</a>
-          <a href="#pricing" className="hover:text-foreground">Pricing</a>
-          <a href="#testimonials" className="hover:text-foreground">Customers</a>
+          <a href="#producto" className="hover:text-foreground">Producto</a>
+          <a href="#precios" className="hover:text-foreground">Precios</a>
+          <a href="#clientes" className="hover:text-foreground">Clientes</a>
         </nav>
-        <div className="flex items-center gap-2">
-          <Link to="/login"><Button variant="ghost" size="sm">Sign in</Button></Link>
-          <Link to="/register"><Button size="sm">Get started</Button></Link>
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <Link to="/login"><Button variant="ghost" size="sm">Iniciar sesión</Button></Link>
+          <Link to="/register"><Button size="sm">Comenzar</Button></Link>
         </div>
       </div>
     </header>
@@ -43,25 +45,26 @@ function Hero() {
   return (
     <section className="relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-accent/40 blur-3xl" />
+        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl" />
+        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-accent/60 blur-3xl" />
+        <div className="absolute left-10 top-60 h-[200px] w-[200px] rounded-full bg-warning/40 blur-3xl" />
       </div>
       <div className="mx-auto max-w-7xl px-6 py-24 text-center">
         <Badge variant="secondary" className="mb-6 rounded-full px-3 py-1 text-xs font-medium">
-          <Sparkles className="mr-1 h-3 w-3" /> The calm HR platform
+          <Sparkles className="mr-1 h-3 w-3" /> La plataforma de RRHH humana
         </Badge>
         <h1 className="mx-auto max-w-3xl text-5xl font-semibold tracking-tight text-foreground sm:text-6xl">
-          HR analytics & onboarding, finally in one place.
+          Entendé cómo se siente tu empresa por dentro.
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-          HUMA helps People teams onboard new hires, track workplace climate
-          and turn HR data into decisions — without the spreadsheets.
+          HUMA ayuda a los equipos de RRHH a mejorar el onboarding, medir el clima
+          laboral y visualizar las métricas que realmente importan — en un solo lugar.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Link to="/register"><Button size="lg">Start free trial <ArrowRight className="ml-2 h-4 w-4" /></Button></Link>
-          <Link to="/dashboard"><Button size="lg" variant="outline">View live demo</Button></Link>
+          <Link to="/register"><Button size="lg">Empezar gratis <ArrowRight className="ml-2 h-4 w-4" /></Button></Link>
+          <Link to="/dashboard"><Button size="lg" variant="outline">Ver demo en vivo</Button></Link>
         </div>
-        <p className="mt-4 text-xs text-muted-foreground">Free 14-day trial · No credit card required</p>
+        <p className="mt-4 text-xs text-muted-foreground">Prueba gratis de 14 días · Sin tarjeta de crédito</p>
 
         <div className="mx-auto mt-16 max-w-5xl">
           <MockDashboard />
@@ -77,28 +80,28 @@ function MockDashboard() {
       <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-4 py-3">
         <div className="flex gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-destructive/60" />
-          <span className="h-2.5 w-2.5 rounded-full bg-warning/70" />
-          <span className="h-2.5 w-2.5 rounded-full bg-success/70" />
+          <span className="h-2.5 w-2.5 rounded-full bg-warning/80" />
+          <span className="h-2.5 w-2.5 rounded-full bg-success/80" />
         </div>
         <div className="ml-3 text-xs text-muted-foreground">app.huma.io/dashboard</div>
       </div>
-      <div className="grid grid-cols-12 gap-4 p-6">
+      <div className="grid grid-cols-12 gap-4 p-6 text-left">
         <div className="col-span-12 grid grid-cols-2 gap-4 md:col-span-8 md:grid-cols-3">
           {[
-            { label: "Total hires", v: "142", d: "+12%" },
-            { label: "Turnover", v: "8.4%", d: "-1.2%" },
-            { label: "Satisfaction", v: "4.3 / 5", d: "+0.2" },
+            { label: "Ingresos", v: "142", d: "+12%" },
+            { label: "Rotación", v: "8.4%", d: "-1.2%" },
+            { label: "Satisfacción", v: "4.3 / 5", d: "+0.2" },
           ].map((k) => (
-            <div key={k.label} className="rounded-lg border border-border bg-card p-4 text-left">
+            <div key={k.label} className="rounded-lg border border-border bg-card p-4">
               <p className="text-xs text-muted-foreground">{k.label}</p>
               <p className="mt-2 text-2xl font-semibold">{k.v}</p>
-              <p className="mt-1 text-xs text-success">{k.d}</p>
+              <p className="mt-1 text-xs text-success-foreground"><span className="rounded bg-success/40 px-1.5 py-0.5">{k.d}</span></p>
             </div>
           ))}
           <div className="col-span-2 rounded-lg border border-border bg-card p-4 md:col-span-3">
             <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-medium">Hiring trend</p>
-              <span className="text-xs text-muted-foreground">Last 12 months</span>
+              <p className="text-sm font-medium">Evolución mensual</p>
+              <span className="text-xs text-muted-foreground">Últimos 12 meses</span>
             </div>
             <div className="flex h-32 items-end gap-1.5">
               {[30, 45, 55, 40, 70, 60, 85, 75, 55, 65, 50, 35].map((h, i) => (
@@ -110,16 +113,16 @@ function MockDashboard() {
         <div className="col-span-12 space-y-3 md:col-span-4">
           <div className="rounded-lg border border-border bg-card p-4">
             <p className="text-sm font-medium">Onboarding</p>
-            <p className="mt-1 text-xs text-muted-foreground">17 new hires this month</p>
+            <p className="mt-1 text-xs text-muted-foreground">17 nuevos ingresos este mes</p>
             <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
               <div className="h-full w-[68%] rounded-full bg-primary" />
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">68% checklists complete</p>
+            <p className="mt-2 text-xs text-muted-foreground">68% de checklists completos</p>
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-sm font-medium">Climate by team</p>
+            <p className="text-sm font-medium">Clima por equipo</p>
             <div className="mt-3 space-y-2">
-              {[["Design", 92], ["Engineering", 86], ["Sales", 71]].map(([n, v]) => (
+              {[["Diseño", 92], ["Ingeniería", 86], ["Ventas", 71]].map(([n, v]) => (
                 <div key={n as string} className="flex items-center gap-2 text-xs">
                   <span className="w-20 text-muted-foreground">{n}</span>
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
@@ -138,24 +141,24 @@ function MockDashboard() {
 
 function Features() {
   const items = [
-    { icon: Users, title: "Smart onboarding", desc: "Checklists, document uploads and welcome flows that scale with each hire." },
-    { icon: BarChart3, title: "HR analytics", desc: "Hires, exits, turnover and retention — visualised, filterable, exportable." },
-    { icon: HeartPulse, title: "Climate surveys", desc: "Pulse, quarterly and anonymous surveys with sentiment trends per team." },
-    { icon: ClipboardList, title: "Employee 360", desc: "Profiles, departments, offices and lifecycle in a single source of truth." },
-    { icon: Shield, title: "Privacy by design", desc: "Role-based access, anonymous responses and EU-hosted infrastructure." },
-    { icon: CheckCircle2, title: "Ready in minutes", desc: "Import your team, pick a template, and run your first survey today." },
+    { icon: Users, title: "Onboarding inteligente", desc: "Checklists, documentos y bienvenidas automatizadas para cada nuevo ingreso." },
+    { icon: BarChart3, title: "Analítica de RRHH", desc: "Ingresos, bajas, rotación y satisfacción — visualizados y filtrables." },
+    { icon: HeartPulse, title: "Encuestas de clima", desc: "Pulse, trimestrales y anónimas con tendencias de sentimiento por equipo." },
+    { icon: Calendar, title: "Calendario de personas", desc: "Cumpleaños, aniversarios y eventos clave del equipo en un solo lugar." },
+    { icon: LineChart, title: "Resúmenes inteligentes", desc: "La plataforma genera insights automáticos a partir de tus encuestas." },
+    { icon: Shield, title: "Privacidad por diseño", desc: "Roles, respuestas anónimas e infraestructura segura." },
   ];
   return (
-    <section id="features" className="border-t border-border bg-muted/30 py-24">
+    <section id="producto" className="border-t border-border bg-muted/40 py-24">
       <div className="mx-auto max-w-7xl px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Everything People teams need</h2>
-          <p className="mt-4 text-muted-foreground">Replace 5 tools with one calm workspace built for HR.</p>
+          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Todo lo que tu equipo de Personas necesita</h2>
+          <p className="mt-4 text-muted-foreground">Reemplazá 5 herramientas por un solo espacio cálido y moderno.</p>
         </div>
         <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {items.map((f) => (
             <Card key={f.title} className="p-6">
-              <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+              <div className="grid h-10 w-10 place-items-center rounded-lg bg-accent text-accent-foreground">
                 <f.icon className="h-5 w-5" />
               </div>
               <h3 className="mt-4 font-semibold">{f.title}</h3>
@@ -168,17 +171,38 @@ function Features() {
   );
 }
 
-function Testimonials() {
-  const items = [
-    { q: "We cut onboarding admin by 60% in the first month. Our new hires love it.", a: "Marta C.", r: "Head of People, Northwind" },
-    { q: "Finally an HR tool that doesn't feel like 2006. The analytics are gorgeous.", a: "James R.", r: "CHRO, Lumen Labs" },
-    { q: "Pulse surveys are anonymous and managers actually act on the data.", a: "Aiko S.", r: "People Ops, Kasa" },
+function Metrics() {
+  const stats = [
+    { v: "−42%", l: "tiempo de onboarding" },
+    { v: "+0.4", l: "puntos de satisfacción" },
+    { v: "98%", l: "respuestas anónimas" },
+    { v: "12 min", l: "para poner HUMA en marcha" },
   ];
   return (
-    <section id="testimonials" className="py-24">
+    <section className="py-20">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-6 md:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.l} className="text-center">
+            <p className="text-4xl font-semibold text-primary">{s.v}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{s.l}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Testimonials() {
+  const items = [
+    { q: "Reducimos el trabajo administrativo del onboarding un 60% en el primer mes. Y los nuevos ingresos lo aman.", a: "Marta C.", r: "Head of People, Northwind" },
+    { q: "Por fin un producto de RRHH que no parece de 2006. Los dashboards son hermosos y útiles.", a: "James R.", r: "CHRO, Lumen Labs" },
+    { q: "Las encuestas son realmente anónimas y los managers actúan sobre los datos.", a: "Aiko S.", r: "People Ops, Kasa" },
+  ];
+  return (
+    <section id="clientes" className="py-24">
       <div className="mx-auto max-w-7xl px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Loved by modern HR teams</h2>
+          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Equipos modernos confían en HUMA</h2>
         </div>
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {items.map((t) => (
@@ -203,21 +227,21 @@ function Testimonials() {
 
 function Pricing() {
   const tiers = [
-    { name: "Starter", price: "€0", desc: "For teams up to 15.", features: ["Onboarding checklists", "Basic analytics", "1 active survey"], cta: "Start free" },
-    { name: "Growth", price: "€6", suffix: "/employee/mo", desc: "For scaling People teams.", features: ["Unlimited surveys", "Full analytics suite", "Custom departments", "Slack & email"], cta: "Start trial", featured: true },
-    { name: "Enterprise", price: "Custom", desc: "Security, SSO and SLAs.", features: ["SSO & SCIM", "Audit logs", "Dedicated CSM"], cta: "Talk to sales" },
+    { name: "Starter", price: "€0", desc: "Para equipos de hasta 15.", features: ["Checklists de onboarding", "Analítica básica", "1 encuesta activa"], cta: "Empezar gratis" },
+    { name: "Growth", price: "€6", suffix: "/empleado/mes", desc: "Para equipos en crecimiento.", features: ["Encuestas ilimitadas", "Analítica completa", "Resúmenes inteligentes", "Slack y email"], cta: "Iniciar prueba", featured: true },
+    { name: "Enterprise", price: "A medida", desc: "SSO, seguridad y SLAs.", features: ["SSO y SCIM", "Logs de auditoría", "CSM dedicado"], cta: "Hablar con ventas" },
   ];
   return (
-    <section id="pricing" className="border-t border-border bg-muted/30 py-24">
+    <section id="precios" className="border-t border-border bg-muted/40 py-24">
       <div className="mx-auto max-w-7xl px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Simple, fair pricing</h2>
-          <p className="mt-4 text-muted-foreground">Pay only for active employees. Cancel anytime.</p>
+          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Precios simples y justos</h2>
+          <p className="mt-4 text-muted-foreground">Pagás solo por empleados activos. Cancelás cuando quieras.</p>
         </div>
         <div className="mt-14 grid gap-6 md:grid-cols-3">
           {tiers.map((t) => (
             <Card key={t.name} className={`relative p-6 ${t.featured ? "border-primary shadow-lg shadow-primary/10" : ""}`}>
-              {t.featured && <Badge className="absolute -top-3 left-6">Most popular</Badge>}
+              {t.featured && <Badge className="absolute -top-3 left-6">Más elegido</Badge>}
               <p className="text-sm font-medium text-muted-foreground">{t.name}</p>
               <p className="mt-3 text-4xl font-semibold">
                 {t.price}<span className="text-base font-normal text-muted-foreground">{t.suffix ?? ""}</span>
@@ -226,7 +250,7 @@ function Pricing() {
               <ul className="mt-6 space-y-2 text-sm">
                 {t.features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-success" /> {f}
+                    <CheckCircle2 className="h-4 w-4 text-primary" /> {f}
                   </li>
                 ))}
               </ul>
@@ -246,10 +270,10 @@ function CTA() {
     <section className="py-24">
       <div className="mx-auto max-w-4xl px-6">
         <Card className="overflow-hidden bg-gradient-to-br from-primary to-primary/70 p-12 text-center text-primary-foreground">
-          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Bring calm to your People work.</h2>
-          <p className="mx-auto mt-3 max-w-xl text-primary-foreground/80">Start your free 14-day trial. Set up in under 10 minutes.</p>
+          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Llevá calma y claridad a tu equipo de Personas.</h2>
+          <p className="mx-auto mt-3 max-w-xl text-primary-foreground/80">Probá HUMA gratis por 14 días. Lo configurás en menos de 10 minutos.</p>
           <div className="mt-8 flex justify-center gap-3">
-            <Link to="/register"><Button size="lg" variant="secondary">Get started free</Button></Link>
+            <Link to="/register"><Button size="lg" variant="secondary">Crear cuenta gratis</Button></Link>
           </div>
         </Card>
       </div>
@@ -261,11 +285,14 @@ function Footer() {
   return (
     <footer className="border-t border-border py-10">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 text-sm text-muted-foreground md:flex-row">
-        <p>© 2026 HUMA Labs. All rights reserved.</p>
+        <div className="flex items-center gap-2">
+          <div className="grid h-6 w-6 place-items-center rounded-md bg-primary text-primary-foreground text-xs font-bold">H</div>
+          <p>© 2026 HUMA Labs. Hecho con cariño para equipos de Personas.</p>
+        </div>
         <div className="flex gap-6">
-          <a href="#" className="hover:text-foreground">Privacy</a>
-          <a href="#" className="hover:text-foreground">Terms</a>
-          <a href="#" className="hover:text-foreground">Security</a>
+          <a href="#" className="hover:text-foreground">Privacidad</a>
+          <a href="#" className="hover:text-foreground">Términos</a>
+          <a href="#" className="hover:text-foreground">Seguridad</a>
         </div>
       </div>
     </footer>
@@ -278,6 +305,7 @@ function Landing() {
       <Nav />
       <main>
         <Hero />
+        <Metrics />
         <Features />
         <Testimonials />
         <Pricing />
