@@ -141,29 +141,67 @@ function MockDashboard() {
 
 function Features() {
   const items = [
-    { icon: Users, title: "Onboarding inteligente", desc: "Checklists, documentos y bienvenidas automatizadas para cada nuevo ingreso." },
-    { icon: BarChart3, title: "Analítica de RRHH", desc: "Ingresos, bajas, rotación y satisfacción — visualizados y filtrables." },
-    { icon: HeartPulse, title: "Encuestas de clima", desc: "Pulse, trimestrales y anónimas con tendencias de sentimiento por equipo." },
-    { icon: Calendar, title: "Calendario de personas", desc: "Cumpleaños, aniversarios y eventos clave del equipo en un solo lugar." },
-    { icon: LineChart, title: "Resúmenes inteligentes", desc: "La plataforma genera insights automáticos a partir de tus encuestas." },
-    { icon: Shield, title: "Privacidad por diseño", desc: "Roles, respuestas anónimas e infraestructura segura." },
+    {
+      emoji: "🪄",
+      title: "Onboarding inteligente",
+      desc: "Listado de pasos a seguir, documentos, bienvenidas automatizadas y mails programados con templates personalizados.",
+    },
+    {
+      emoji: "📊",
+      title: "Insights y datos",
+      desc: "Cargando tu planilla de personal, vas a poder obtener todas las métricas que necesitás para entender los KPIs más importantes: ingresos, bajas, rotación y evolución del equipo.",
+    },
+    {
+      emoji: "💬",
+      title: "Encuestas de clima",
+      desc: "Templates de encuestas de clima laboral, onboarding, satisfacción y motivos de baja según antigüedad o área.",
+    },
+    {
+      emoji: "📅",
+      title: "Calendarios",
+      desc: "Organizá ingresos, eventos importantes, aniversarios y cumpleaños del personal en un solo lugar.",
+    },
+    {
+      emoji: "🧠",
+      title: "Resúmenes inteligentes",
+      desc: "Obtené análisis automáticos tanto de métricas como de encuestas para detectar tendencias y oportunidades de mejora.",
+    },
   ];
+
   return (
-    <section id="producto" className="border-t border-border bg-muted/40 py-24">
-      <div className="mx-auto max-w-7xl px-6">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Todo lo que tu equipo de Personas necesita</h2>
-          <p className="mt-4 text-muted-foreground">Reemplazá 5 herramientas por un solo espacio cálido y moderno.</p>
+    <section id="producto" className="border-t border-border/40 bg-background py-28">
+      <div className="mx-auto max-w-4xl px-6">
+        <div className="mb-20 text-center">
+          <h2 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+            El termómetro real de cómo está tu equipo.
+          </h2>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
+            Todo lo que necesitás en una sola herramienta.
+          </p>
         </div>
-        <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {items.map((f) => (
-            <Card key={f.title} className="p-6">
-              <div className="grid h-10 w-10 place-items-center rounded-lg bg-accent text-accent-foreground">
-                <f.icon className="h-5 w-5" />
+
+        <div className="flex flex-col gap-5">
+          {items.map((f, i) => (
+            <div
+              key={f.title}
+              className="group relative flex items-start gap-6 rounded-[2rem] border border-transparent bg-muted/30 px-8 py-8 transition-all duration-500 ease-out hover:scale-[1.02] hover:border-primary/20 hover:bg-[oklch(0.95_0.02_295/0.25)] hover:shadow-[0_8px_40px_-12px_oklch(0.72_0.16_295/0.15)] sm:items-center sm:gap-8"
+              style={{ animationDelay: `${i * 100}ms` }}
+            >
+              <span className="mt-0.5 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[oklch(0.95_0.02_295/0.5)] text-3xl shadow-sm transition-transform duration-500 group-hover:scale-110 group-hover:rotate-[-3deg] sm:mt-0">
+                {f.emoji}
+              </span>
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold tracking-tight text-foreground transition-colors duration-300 group-hover:text-primary">
+                  {f.title}
+                </h3>
+                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground transition-colors duration-300 group-hover:text-foreground/80">
+                  {f.desc}
+                </p>
               </div>
-              <h3 className="mt-4 font-semibold">{f.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{f.desc}</p>
-            </Card>
+              <div className="hidden shrink-0 items-center justify-center rounded-full border border-border/60 p-2.5 text-muted-foreground opacity-0 transition-all duration-500 group-hover:opacity-100 sm:flex">
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+              </div>
+            </div>
           ))}
         </div>
       </div>
