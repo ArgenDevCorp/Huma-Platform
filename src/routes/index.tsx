@@ -143,33 +143,49 @@ function Features() {
   const items = [
     {
       emoji: "🪄",
-      title: "Onboarding inteligente",
-      desc: "Listado de pasos a seguir, documentos, bienvenidas automatizadas y mails programados con templates personalizados.",
+      title: "Onboarding que enamora",
+      desc: "Checklists, documentos y bienvenidas automatizadas con mails programados y templates personalizables.",
+      tint: "oklch(0.92 0.07 300 / 0.55)",
+      glow: "oklch(0.72 0.16 295 / 0.18)",
     },
     {
       emoji: "📊",
-      title: "Insights y datos",
-      desc: "Cargando tu planilla de personal, vas a poder obtener todas las métricas que necesitás para entender los KPIs más importantes: ingresos, bajas, rotación y evolución del equipo.",
+      title: "Insights que hablan tu idioma",
+      desc: "Cargá tu planilla de personal y obtené las métricas que importan: ingresos, bajas, rotación y evolución del equipo.",
+      tint: "oklch(0.93 0.08 175 / 0.6)",
+      glow: "oklch(0.82 0.12 175 / 0.2)",
     },
     {
       emoji: "💬",
-      title: "Encuestas de clima",
-      desc: "Templates de encuestas de clima laboral, onboarding, satisfacción y motivos de baja según antigüedad o área.",
+      title: "Encuestas que escuchan de verdad",
+      desc: "Templates de clima, onboarding, satisfacción y motivos de baja segmentados por antigüedad o área.",
+      tint: "oklch(0.94 0.08 145 / 0.6)",
+      glow: "oklch(0.85 0.12 145 / 0.2)",
     },
     {
       emoji: "📅",
-      title: "Calendarios",
-      desc: "Organizá ingresos, eventos importantes, aniversarios y cumpleaños del personal en un solo lugar.",
+      title: "Calendarios con corazón",
+      desc: "Organizá ingresos, eventos importantes, aniversarios y cumpleaños del equipo en un solo lugar.",
+      tint: "oklch(0.95 0.1 95 / 0.6)",
+      glow: "oklch(0.88 0.13 95 / 0.22)",
     },
     {
       emoji: "🧠",
       title: "Resúmenes inteligentes",
-      desc: "Obtené análisis automáticos tanto de métricas como de encuestas para detectar tendencias y oportunidades de mejora.",
+      desc: "Análisis automáticos de métricas y encuestas para detectar tendencias y oportunidades antes de que aparezcan.",
+      tint: "oklch(0.93 0.06 35 / 0.6)",
+      glow: "oklch(0.82 0.12 35 / 0.2)",
     },
   ];
 
   return (
-    <section id="producto" className="border-t border-border/40 bg-background py-28">
+    <section id="producto" className="relative overflow-hidden border-t border-border/40 bg-background py-28">
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute left-[10%] top-20 h-72 w-72 rounded-full bg-[oklch(0.92_0.07_300/0.4)] blur-3xl" />
+        <div className="absolute right-[8%] top-1/2 h-80 w-80 rounded-full bg-[oklch(0.93_0.08_175/0.35)] blur-3xl" />
+        <div className="absolute bottom-10 left-1/3 h-64 w-64 rounded-full bg-[oklch(0.95_0.1_95/0.35)] blur-3xl" />
+      </div>
+
       <div className="mx-auto max-w-4xl px-6">
         <div className="mb-20 text-center">
           <h2 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
@@ -181,13 +197,20 @@ function Features() {
         </div>
 
         <div className="flex flex-col gap-5">
-          {items.map((f, i) => (
+          {items.map((f) => (
             <div
               key={f.title}
-              className="group relative flex items-start gap-6 rounded-[2rem] border border-transparent bg-muted/30 px-8 py-8 transition-all duration-500 ease-out hover:scale-[1.02] hover:border-primary/20 hover:bg-[oklch(0.95_0.02_295/0.25)] hover:shadow-[0_8px_40px_-12px_oklch(0.72_0.16_295/0.15)] sm:items-center sm:gap-8"
-              style={{ animationDelay: `${i * 100}ms` }}
+              className="group relative flex items-start gap-6 overflow-hidden rounded-[2rem] border border-border/40 bg-card/70 px-8 py-8 backdrop-blur-sm transition-all duration-500 ease-out hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_20px_60px_-20px_var(--feat-glow)] sm:items-center sm:gap-8"
+              style={{ ["--feat-glow" as string]: f.glow }}
             >
-              <span className="mt-0.5 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[oklch(0.95_0.02_295/0.5)] text-3xl shadow-sm transition-transform duration-500 group-hover:scale-110 group-hover:rotate-[-3deg] sm:mt-0">
+              <div
+                className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                style={{ background: `radial-gradient(60% 80% at 0% 50%, ${f.tint}, transparent 70%)` }}
+              />
+              <span
+                className="mt-0.5 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl shadow-sm transition-transform duration-500 group-hover:scale-110 group-hover:rotate-[-3deg] sm:mt-0"
+                style={{ backgroundColor: f.tint }}
+              >
                 {f.emoji}
               </span>
               <div className="flex-1">
@@ -198,33 +221,9 @@ function Features() {
                   {f.desc}
                 </p>
               </div>
-              <div className="hidden shrink-0 items-center justify-center rounded-full border border-border/60 p-2.5 text-muted-foreground opacity-0 transition-all duration-500 group-hover:opacity-100 sm:flex">
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-              </div>
             </div>
           ))}
         </div>
-      </div>
-    </section>
-  );
-}
-
-function Metrics() {
-  const stats = [
-    { v: "−42%", l: "tiempo de onboarding" },
-    { v: "+0.4", l: "puntos de satisfacción" },
-    { v: "98%", l: "respuestas anónimas" },
-    { v: "12 min", l: "para poner HUMA en marcha" },
-  ];
-  return (
-    <section className="py-20">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-6 md:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.l} className="text-center">
-            <p className="text-4xl font-semibold text-primary">{s.v}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{s.l}</p>
-          </div>
-        ))}
       </div>
     </section>
   );
