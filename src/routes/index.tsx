@@ -136,7 +136,7 @@ function MockDashboard() {
           </div>
         </div>
       </div>
-    </section>
+    </Card>
   );
 }
 
