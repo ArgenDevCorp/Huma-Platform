@@ -229,32 +229,94 @@ function Features() {
   );
 }
 
-function Testimonials() {
-  const items = [
-    { q: "Reducimos el trabajo administrativo del onboarding un 60% en el primer mes. Y los nuevos ingresos lo aman.", a: "Marta C.", r: "Head of People, Northwind" },
-    { q: "Por fin un producto de RRHH que no parece de 2006. Los dashboards son hermosos y útiles.", a: "James R.", r: "CHRO, Lumen Labs" },
-    { q: "Las encuestas son realmente anónimas y los managers actúan sobre los datos.", a: "Aiko S.", r: "People Ops, Kasa" },
+function Metrics() {
+  const stats = [
+    { v: "−42%", l: "tiempo de onboarding" },
+    { v: "+0.4", l: "puntos de satisfacción" },
+    { v: "98%", l: "respuestas anónimas" },
+    { v: "12 min", l: "para poner HUMA en marcha" },
   ];
   return (
-    <section id="clientes" className="py-24">
+    <section className="py-20">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-6 md:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.l} className="text-center">
+            <p className="text-4xl font-semibold text-primary">{s.v}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{s.l}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+type Testimonial = {
+  q: string;
+  name: string;
+  role: string;
+  company: string;
+  country: string;
+  flag: string;
+  initials: string;
+  photo?: string;
+  tint: string;
+};
+
+function TestimonialCard({ t }: { t: Testimonial }) {
+  return (
+    <div
+      className="group relative flex w-[340px] shrink-0 flex-col items-center rounded-[2rem] border border-border/50 bg-card/80 px-6 pb-6 pt-14 text-center shadow-sm backdrop-blur-sm transition-all duration-500 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_20px_50px_-15px_oklch(0.72_0.16_295/0.25)] sm:w-[360px]"
+      style={{ background: `linear-gradient(180deg, ${t.tint}, var(--card) 60%)` }}
+    >
+      <div className="absolute -top-9">
+        {t.photo ? (
+          <img src={t.photo} alt={t.name} className="h-[72px] w-[72px] rounded-full border-4 border-background object-cover shadow-md" />
+        ) : (
+          <div className="grid h-[72px] w-[72px] place-items-center rounded-full border-4 border-background bg-gradient-to-br from-primary to-[oklch(0.78_0.14_320)] text-xl font-semibold text-primary-foreground shadow-md">
+            {t.initials}
+          </div>
+        )}
+      </div>
+      <p className="text-sm leading-relaxed text-foreground/90">"{t.q}"</p>
+      <div className="mt-5 space-y-0.5">
+        <p className="text-sm font-semibold text-foreground">{t.name}</p>
+        <p className="text-xs text-muted-foreground">{t.role} — {t.company}</p>
+        <p className="mt-1 text-xs text-muted-foreground"><span className="mr-1">{t.flag}</span>{t.country}</p>
+      </div>
+    </div>
+  );
+}
+
+function Testimonials() {
+  const items: Testimonial[] = [
+    { q: "Reducimos el trabajo administrativo del onboarding un 60% en el primer mes. Y los nuevos ingresos lo aman.", name: "Sofía Martínez", role: "People Manager", company: "Nuvex", country: "Argentina", flag: "🇦🇷", initials: "SM", tint: "oklch(0.92 0.07 300 / 0.45)" },
+    { q: "Por fin un producto de RRHH que no parece de 2006. Los dashboards son hermosos y útiles.", name: "James Rivera", role: "CHRO", company: "Lumen Labs", country: "México", flag: "🇲🇽", initials: "JR", tint: "oklch(0.93 0.08 175 / 0.5)" },
+    { q: "Las encuestas son realmente anónimas y los managers actúan sobre los datos.", name: "Aiko Suzuki", role: "People Ops", company: "Kasa", country: "España", flag: "🇪🇸", initials: "AS", tint: "oklch(0.95 0.1 95 / 0.5)" },
+    { q: "Detectamos un problema de clima en ventas antes de que se nos fuera nadie. Un cambio total.", name: "Lucía Gómez", role: "Head of Talent", company: "Brio", country: "Colombia", flag: "🇨🇴", initials: "LG", tint: "oklch(0.94 0.08 145 / 0.5)" },
+    { q: "HUMA se sintió cálido desde el primer día. El equipo lo usa sin que tengamos que insistir.", name: "Tomás Pereira", role: "People Lead", company: "Orbita", country: "Uruguay", flag: "🇺🇾", initials: "TP", tint: "oklch(0.93 0.06 35 / 0.5)" },
+    { q: "Los resúmenes inteligentes me ahorran horas cada trimestre. Es como tener un analista extra.", name: "Camila Rojas", role: "HR Director", company: "Vento", country: "Chile", flag: "🇨🇱", initials: "CR", tint: "oklch(0.92 0.07 300 / 0.5)" },
+  ];
+
+  const loop = [...items, ...items];
+
+  return (
+    <section id="clientes" className="overflow-hidden py-24">
       <div className="mx-auto max-w-7xl px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Equipos modernos confían en HUMA</h2>
+          <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+            Personas que confían en{" "}
+            <span className="bg-gradient-to-r from-[oklch(0.55_0.18_295)] via-[oklch(0.68_0.2_315)] to-[oklch(0.78_0.14_175)] bg-clip-text text-5xl font-extrabold tracking-tight text-transparent sm:text-6xl">
+              HUMA
+            </span>
+          </h2>
+          <p className="mt-4 text-muted-foreground">Equipos de RRHH en toda Latinoamérica ya lo están usando.</p>
         </div>
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {items.map((t) => (
-            <Card key={t.a} className="p-6">
-              <p className="text-sm leading-relaxed text-foreground">"{t.q}"</p>
-              <div className="mt-6 flex items-center gap-3">
-                <div className="grid h-9 w-9 place-items-center rounded-full bg-accent text-accent-foreground text-sm font-medium">
-                  {t.a[0]}
-                </div>
-                <div>
-                  <p className="text-sm font-medium">{t.a}</p>
-                  <p className="text-xs text-muted-foreground">{t.r}</p>
-                </div>
-              </div>
-            </Card>
+      </div>
+
+      <div className="marquee-mask mt-14 overflow-hidden">
+        <div className="animate-marquee flex w-max gap-6 pt-12">
+          {loop.map((t, i) => (
+            <TestimonialCard key={`${t.name}-${i}`} t={t} />
           ))}
         </div>
       </div>
