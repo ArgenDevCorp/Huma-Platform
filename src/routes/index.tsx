@@ -1,146 +1,148 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import {
-  ArrowRight, CheckCircle2, Sparkles, Mail, Instagram, MessageCircle,
-} from "lucide-react";
+import { CheckCircle2, Sparkles } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
     meta: [
       { title: "HUMA — Entendé cómo se siente tu empresa por dentro" },
-      { name: "description", content: "HUMA es la plataforma de RRHH para onboarding, clima laboral y analítica de personas." },
+      {
+        name: "description",
+        content:
+          "HUMA es la plataforma de RRHH para onboarding, clima laboral y analítica de personas.",
+      },
     ],
   }),
 });
 
+/* ============== NAV ============== */
+
+function useScrollProgress() {
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    const onScroll = () => {
+      const h = document.documentElement;
+      const total = h.scrollHeight - h.clientHeight;
+      setP(total > 0 ? Math.min(1, Math.max(0, h.scrollTop / total)) : 0);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return p;
+}
+
+function smoothScrollTo(id: string) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function Nav() {
+  const progress = useScrollProgress();
+  const handle = (id: string) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    smoothScrollTo(id);
+  };
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
-        <Link to="/" className="flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground font-bold">H</div>
-          <span className="text-lg font-semibold tracking-tight">HUMA</span>
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
+      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
+        <Link to="/" className="flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-[#6e1b87] to-[#896bcf] text-lg font-black text-white shadow-lg shadow-[#896bcf]/30">
+            H
+          </div>
+          <span className="bg-gradient-to-r from-[#6e1b87] via-[#896bcf] to-[#6e1b87] bg-clip-text text-2xl font-black tracking-tight text-transparent">
+            HUMA
+          </span>
         </Link>
-        <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
-          <a href="#producto" className="hover:text-foreground">Producto</a>
-          <a href="#precios" className="hover:text-foreground">Precios</a>
-          <a href="#clientes" className="hover:text-foreground">Clientes</a>
+        <nav className="hidden items-center gap-10 text-sm font-medium text-muted-foreground md:flex">
+          <a href="#producto" onClick={handle("producto")} className="transition-colors hover:text-foreground">
+            Producto
+          </a>
+          <a href="#precios" onClick={handle("precios")} className="transition-colors hover:text-foreground">
+            Precios
+          </a>
+          <a href="#contacto" onClick={handle("contacto")} className="transition-colors hover:text-foreground">
+            Contacto
+          </a>
         </nav>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Link to="/login"><Button variant="ghost" size="sm">Iniciar sesión</Button></Link>
-          <Link to="/register"><Button size="sm">Comenzar</Button></Link>
+          <Link to="/login">
+            <Button variant="ghost" size="sm">
+              Iniciar sesión
+            </Button>
+          </Link>
+          <Link to="/register">
+            <Button
+              size="sm"
+              className="rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-5 text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
+            >
+              Quiero ser parte
+            </Button>
+          </Link>
         </div>
+      </div>
+      {/* Scroll progress bar */}
+      <div className="relative h-[3px] w-full bg-transparent">
+        <div
+          className="h-full rounded-r-full transition-[width] duration-150 ease-out"
+          style={{
+            width: `${progress * 100}%`,
+            background:
+              "linear-gradient(90deg, #c9a8ff 0%, #896bcf 35%, #6e1b87 70%, #4723a3 100%)",
+            boxShadow: "0 0 14px rgba(137,107,207,0.55)",
+          }}
+        />
       </div>
     </header>
   );
 }
 
+/* ============== HERO ============== */
+
 function Hero() {
   return (
     <section className="relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl" />
-        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-accent/60 blur-3xl" />
-        <div className="absolute left-10 top-60 h-[200px] w-[200px] rounded-full bg-warning/40 blur-3xl" />
+        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-[#E9D5FF]/60 blur-3xl" />
+        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-[#9de5de]/50 blur-3xl" />
+        <div className="absolute left-10 top-60 h-[200px] w-[200px] rounded-full bg-[#dbf4d6]/60 blur-3xl" />
       </div>
-      <div className="mx-auto max-w-7xl px-6 py-24 text-center">
-        <Badge variant="secondary" className="mb-6 rounded-full px-3 py-1 text-xs font-medium">
-          <Sparkles className="mr-1 h-3 w-3" /> La plataforma de RRHH humana
-        </Badge>
-        <h1 className="mx-auto max-w-3xl text-5xl font-semibold tracking-tight text-foreground sm:text-6xl">
-          Entendé cómo se siente tu empresa por dentro.
+      <div className="mx-auto max-w-7xl px-6 py-28 text-center">
+        <h1 className="mx-auto max-w-4xl text-5xl font-black leading-[1.05] tracking-tight sm:text-7xl">
+          <span
+            className="bg-clip-text text-transparent"
+            style={{
+              backgroundImage:
+                "linear-gradient(120deg, #6e1b87 0%, #896bcf 35%, #c9ebe5 70%, #dbf4d6 100%)",
+            }}
+          >
+            Entendé cómo se siente tu empresa por dentro.
+          </span>
         </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-          HUMA ayuda a los equipos de RRHH a mejorar el onboarding, medir el clima
-          laboral y visualizar las métricas que realmente importan — en un solo lugar.
+        <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+          HUMA es una plataforma que ayuda a los equipos de RRHH a mejorar el
+          onboarding, medir el clima laboral y visualizar las métricas que
+          realmente importan, todo en un solo lugar.
         </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Link to="/register"><Button size="lg">Empezar gratis <ArrowRight className="ml-2 h-4 w-4" /></Button></Link>
-          <Link to="/dashboard"><Button size="lg" variant="outline">Ver demo en vivo</Button></Link>
-        </div>
-        <p className="mt-4 text-xs text-muted-foreground">Prueba gratis de 14 días · Sin tarjeta de crédito</p>
-
-        <div className="mx-auto mt-16 max-w-5xl">
-          <MockDashboard />
+        <div className="mt-10 flex items-center justify-center">
+          <button
+            onClick={() => smoothScrollTo("contacto")}
+            className="rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-8 py-4 text-base font-semibold text-white shadow-xl shadow-[#896bcf]/30 transition-all hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-2xl hover:shadow-[#6e1b87]/40"
+          >
+            Contactarme con HUMA
+          </button>
         </div>
       </div>
     </section>
   );
 }
 
-function MockDashboard() {
-  return (
-    <Card className="overflow-hidden border-border/60 p-0 shadow-2xl shadow-primary/10">
-      <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-4 py-3">
-        <div className="flex gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-destructive/60" />
-          <span className="h-2.5 w-2.5 rounded-full bg-warning/80" />
-          <span className="h-2.5 w-2.5 rounded-full bg-success/80" />
-        </div>
-        <div className="ml-3 text-xs text-muted-foreground">app.huma.io/dashboard</div>
-      </div>
-      <div className="grid grid-cols-12 gap-4 p-6 text-left">
-        <div className="col-span-12 grid grid-cols-2 gap-4 md:col-span-8 md:grid-cols-3">
-          {[
-            { label: "Ingresos", v: "142", d: "+12%" },
-            { label: "Rotación", v: "8.4%", d: "-1.2%" },
-            { label: "Satisfacción", v: "4.3 / 5", d: "+0.2" },
-          ].map((k) => (
-            <div key={k.label} className="rounded-lg border border-border bg-card p-4">
-              <p className="text-xs text-muted-foreground">{k.label}</p>
-              <p className="mt-2 text-2xl font-semibold">{k.v}</p>
-              <p className="mt-1 text-xs text-success-foreground"><span className="rounded bg-success/40 px-1.5 py-0.5">{k.d}</span></p>
-            </div>
-          ))}
-          <div className="col-span-2 rounded-lg border border-border bg-card p-4 md:col-span-3">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-medium">Evolución mensual</p>
-              <span className="text-xs text-muted-foreground">Últimos 12 meses</span>
-            </div>
-            <div className="flex h-32 items-end gap-1.5">
-              {[30, 45, 55, 40, 70, 60, 85, 75, 55, 65, 50, 35].map((h, i) => (
-                <div key={i} className="flex-1 rounded-t bg-gradient-to-t from-primary/40 to-primary" style={{ height: `${h}%` }} />
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="col-span-12 space-y-3 md:col-span-4">
-          <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-sm font-medium">Onboarding</p>
-            <p className="mt-1 text-xs text-muted-foreground">17 nuevos ingresos este mes</p>
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div className="h-full w-[68%] rounded-full bg-primary" />
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">68% de checklists completos</p>
-          </div>
-          <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-sm font-medium">Clima por equipo</p>
-            <div className="mt-3 space-y-2">
-              {[["Diseño", 92], ["Ingeniería", 86], ["Ventas", 71]].map(([n, v]) => (
-                <div key={n as string} className="flex items-center gap-2 text-xs">
-                  <span className="w-20 text-muted-foreground">{n}</span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-chart-2" style={{ width: `${v}%` }} />
-                  </div>
-                  <span className="w-8 text-right">{v}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-/* ============== FEATURES — organic, dynamic layout ============== */
+/* ============== FEATURES ============== */
 
 type Feature = {
   emoji: string;
@@ -254,107 +256,330 @@ function FeatureBlock({ f, large }: { f: Feature; large?: boolean }) {
   );
 }
 
-function Metrics() {
-  const stats = [
-    { v: "−42%", l: "tiempo de onboarding" },
-    { v: "+0.4", l: "puntos de satisfacción" },
-    { v: "98%", l: "respuestas anónimas" },
-    { v: "12 min", l: "para poner HUMA en marcha" },
+/* ============== PREVIEW: ANALYTICS ============== */
+
+function AnalyticsPreview() {
+  const bars = [
+    { m: "Ene", in: 62, out: 30 },
+    { m: "Feb", in: 70, out: 40 },
+    { m: "Mar", in: 55, out: 45 },
+    { m: "Abr", in: 80, out: 35 },
+    { m: "May", in: 75, out: 50 },
+    { m: "Jun", in: 90, out: 42 },
   ];
+  const max = 100;
+  const rotation = [6, 8, 7, 5, 6.5, 4.5]; // %
+  const teams = [
+    { n: "Marketing", v: 28, c: "#6c6af2" },
+    { n: "Comercial", v: 34, c: "#4723a3" },
+    { n: "RRHH", v: 18, c: "#8fe3d2" },
+    { n: "Finanzas", v: 20, c: "#c3eef9" },
+  ];
+  // Pie segments
+  let acc = 0;
+  const total = teams.reduce((s, t) => s + t.v, 0);
+  const segments = teams.map((t) => {
+    const start = (acc / total) * 360;
+    acc += t.v;
+    const end = (acc / total) * 360;
+    return { ...t, start, end };
+  });
+  const pieBg = segments
+    .map((s) => `${s.c} ${s.start}deg ${s.end}deg`)
+    .join(", ");
+
   return (
-    <section className="py-20">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-6 md:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.l} className="text-center">
-            <p className="text-4xl font-semibold text-primary">{s.v}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{s.l}</p>
+    <section className="relative overflow-hidden py-24" style={{ background: "linear-gradient(180deg, #ffffff 0%, #f3edff 100%)" }}>
+      <div className="mx-auto max-w-6xl px-6">
+        <div className="mb-10 text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#4723a3]">People Analytics</p>
+          <h3 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#362f48]">
+            Tu equipo, en una sola vista.
+          </h3>
+        </div>
+
+        <div
+          className="relative overflow-hidden rounded-[2rem] border border-white/60 p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl sm:p-8"
+          style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(195,238,249,0.45) 60%, rgba(143,227,210,0.35) 100%)" }}
+        >
+          <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[#6c6af2]/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-[#8fe3d2]/30 blur-3xl" />
+
+          {/* Browser chrome */}
+          <div className="mb-6 flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#ff6b6b]/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#ffd66b]/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#8fe3d2]" />
+            <div className="ml-3 text-xs text-[#362f48]/60">app.huma.io/analytics</div>
           </div>
-        ))}
+
+          {/* KPI cards */}
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {[
+              { l: "Ingresos", v: "+12%", sub: "vs mes anterior", tone: "#8fe3d2" },
+              { l: "Rotación", v: "6.2%", sub: "tendencia estable", tone: "#c3eef9" },
+              { l: "Bajas", v: "−10%", sub: "vs trimestre", tone: "#e7f3d6" },
+              { l: "Nuevos ingresos", v: "17", sub: "este mes", tone: "#6c6af2" },
+            ].map((k) => (
+              <div
+                key={k.l}
+                className="rounded-2xl border border-white/70 bg-white/70 p-4 backdrop-blur-md"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full" style={{ background: k.tone }} />
+                  <p className="text-xs font-medium text-[#362f48]/70">{k.l}</p>
+                </div>
+                <p className="mt-2 text-3xl font-bold tracking-tight text-[#362f48]">{k.v}</p>
+                <p className="mt-1 text-xs text-[#362f48]/55">{k.sub}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 grid gap-4 md:grid-cols-5">
+            {/* Bar + line chart */}
+            <div className="rounded-2xl border border-white/70 bg-white/75 p-5 backdrop-blur-md md:col-span-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-[#362f48]">Ingresos vs bajas</p>
+                <div className="flex gap-3 text-[10px] text-[#362f48]/70">
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#6c6af2]" /> Ingresos</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#c3eef9]" /> Bajas</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#4723a3]" /> Rotación %</span>
+                </div>
+              </div>
+              <div className="relative mt-5 h-44">
+                {/* Bars */}
+                <div className="absolute inset-0 flex items-end justify-between gap-3 px-1">
+                  {bars.map((b) => (
+                    <div key={b.m} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                      <div className="flex h-full w-full items-end justify-center gap-1">
+                        <div className="w-1/3 rounded-t-md bg-[#6c6af2]" style={{ height: `${(b.in / max) * 100}%` }} />
+                        <div className="w-1/3 rounded-t-md bg-[#c3eef9]" style={{ height: `${(b.out / max) * 100}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Rotation line overlay */}
+                <svg viewBox="0 0 600 180" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+                  <defs>
+                    <linearGradient id="rotline" x1="0" x2="1">
+                      <stop offset="0%" stopColor="#4723a3" />
+                      <stop offset="100%" stopColor="#6c6af2" />
+                    </linearGradient>
+                  </defs>
+                  <polyline
+                    fill="none"
+                    stroke="url(#rotline)"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={rotation
+                      .map((r, i) => `${(i / (rotation.length - 1)) * 580 + 10},${180 - (r / 10) * 160}`)
+                      .join(" ")}
+                  />
+                  {rotation.map((r, i) => (
+                    <circle
+                      key={i}
+                      cx={(i / (rotation.length - 1)) * 580 + 10}
+                      cy={180 - (r / 10) * 160}
+                      r="4"
+                      fill="#4723a3"
+                    />
+                  ))}
+                </svg>
+              </div>
+              <div className="mt-2 flex justify-between text-[10px] text-[#362f48]/55">
+                {bars.map((b) => <span key={b.m}>{b.m}</span>)}
+              </div>
+            </div>
+
+            {/* Pie chart */}
+            <div className="rounded-2xl border border-white/70 bg-white/75 p-5 backdrop-blur-md md:col-span-2">
+              <p className="text-sm font-semibold text-[#362f48]">Personas por equipo</p>
+              <div className="mt-4 flex items-center gap-5">
+                <div
+                  className="relative h-32 w-32 shrink-0 rounded-full shadow-inner"
+                  style={{ background: `conic-gradient(${pieBg})` }}
+                >
+                  <div className="absolute inset-[18%] grid place-items-center rounded-full bg-white">
+                    <div className="text-center">
+                      <p className="text-xl font-bold text-[#362f48]">{total}</p>
+                      <p className="text-[10px] text-[#362f48]/60">personas</p>
+                    </div>
+                  </div>
+                </div>
+                <ul className="flex-1 space-y-2 text-xs">
+                  {teams.map((t) => (
+                    <li key={t.n} className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-[#362f48]">
+                        <span className="h-2.5 w-2.5 rounded-sm" style={{ background: t.c }} />
+                        {t.n}
+                      </span>
+                      <span className="font-semibold text-[#362f48]/70">{t.v}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );
 }
 
-/* ============== TESTIMONIALS ============== */
+/* ============== PREVIEW: CALENDAR ============== */
 
-type Testimonial = {
-  q: string;
-  name: string;
-  role: string;
-  company: string;
-  country: string;
-  flag: string;
-  initials: string;
-  bg: string;
-  fg: string;
-};
+function CalendarPreview() {
+  const days = Array.from({ length: 35 }, (_, i) => i - 2); // Jan starts on Wed for example
+  const events: Record<number, { label: string; color: string; team: string }[]> = {
+    8: [{ label: "🎂 Raquel Márquez", color: "#F6E7A1", team: "Comercial" }],
+    14: [{ label: "✨ Ingresa Felipe González", color: "#dbf4d6", team: "MKT" }],
+    22: [{ label: "🎉 CumpleMes Gustavo Indigo", color: "#E9D5FF", team: "Comercial" }],
+  };
 
-function TestimonialCard({ t }: { t: Testimonial }) {
   return (
-    <div
-      className="group relative flex w-[340px] shrink-0 flex-col items-center rounded-[2rem] border border-border/40 px-6 pb-6 pt-14 text-center shadow-sm transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_20px_50px_-15px_rgba(110,27,135,0.3)] sm:w-[360px]"
-      style={{ backgroundColor: t.bg, color: t.fg }}
-    >
-      <div className="absolute -top-9">
-        <div
-          className="grid h-[72px] w-[72px] place-items-center rounded-full border-4 border-background text-xl font-semibold shadow-md"
-          style={{ backgroundColor: t.fg, color: t.bg }}
-        >
-          {t.initials}
+    <section className="relative overflow-hidden py-24" style={{ background: "linear-gradient(180deg, #f3edff 0%, #ffffff 100%)" }}>
+      <div className="mx-auto max-w-6xl px-6">
+        <div className="mb-10 text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#4723a3]">Calendario</p>
+          <h3 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#362f48]">
+            Nunca más olvides un cumple, un ingreso o un aniversario.
+          </h3>
+        </div>
+
+        <div className="rounded-[2rem] border border-white/70 bg-white/80 p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.25)] backdrop-blur-xl sm:p-8">
+          <div className="mb-6 flex items-center justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-widest text-[#362f48]/60">Mes</p>
+              <p className="text-2xl font-bold text-[#362f48]">Enero</p>
+            </div>
+            <div className="flex gap-2 text-xs text-[#362f48]/70">
+              <span className="rounded-full bg-[#F6E7A1]/60 px-3 py-1">Cumpleaños</span>
+              <span className="rounded-full bg-[#dbf4d6] px-3 py-1">Ingresos</span>
+              <span className="rounded-full bg-[#E9D5FF] px-3 py-1">CumpleMes</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2 text-center text-[10px] font-semibold uppercase text-[#362f48]/50">
+            {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
+              <div key={d} className="py-1">{d}</div>
+            ))}
+          </div>
+          <div className="mt-1 grid grid-cols-7 gap-2">
+            {days.map((d, i) => {
+              const valid = d >= 1 && d <= 31;
+              const evs = valid ? events[d] ?? [] : [];
+              return (
+                <div
+                  key={i}
+                  className={`min-h-[88px] rounded-xl border p-2 text-left transition-all ${
+                    valid
+                      ? "border-[#362f48]/10 bg-white hover:-translate-y-0.5 hover:border-[#896bcf]/40 hover:shadow-md"
+                      : "border-transparent bg-transparent"
+                  }`}
+                >
+                  {valid && (
+                    <>
+                      <p className="text-xs font-semibold text-[#362f48]/70">{d}</p>
+                      <div className="mt-1 space-y-1">
+                        {evs.map((e, j) => (
+                          <div
+                            key={j}
+                            className="truncate rounded-md px-1.5 py-1 text-[10px] font-medium text-[#362f48]"
+                            style={{ background: e.color }}
+                            title={`${e.label} — Team ${e.team}`}
+                          >
+                            {e.label}
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            {[
+              { title: "Cumpleaños Raquel Márquez", team: "Team Comercial", color: "#F6E7A1" },
+              { title: "Ingresa Felipe González", team: "Team MKT", color: "#dbf4d6" },
+              { title: "CumpleMes Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
+            ].map((e) => (
+              <div key={e.title} className="flex items-center gap-3 rounded-2xl border border-[#362f48]/10 bg-white p-3">
+                <span className="h-10 w-1.5 rounded-full" style={{ background: e.color }} />
+                <div>
+                  <p className="text-sm font-semibold text-[#362f48]">{e.title}</p>
+                  <p className="text-xs text-[#362f48]/60">{e.team}</p>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-      <p className="text-sm leading-relaxed opacity-90">"{t.q}"</p>
-      <div className="mt-5 space-y-0.5">
-        <p className="text-sm font-semibold">{t.name}</p>
-        <p className="text-xs opacity-75">{t.role} — {t.company}</p>
-        <p className="mt-1 text-xs opacity-75"><span className="mr-1">{t.flag}</span>{t.country}</p>
-      </div>
-    </div>
+    </section>
   );
 }
 
-function Testimonials() {
-  const palette = [
-    { bg: "#6e1b87", fg: "#ffffff" },
-    { bg: "#896bcf", fg: "#ffffff" },
-    { bg: "#9de5de", fg: "#1a2e2c" },
-    { bg: "#dbf4d6", fg: "#1f3a1d" },
-    { bg: "#896bcf", fg: "#ffffff" },
-    { bg: "#6e1b87", fg: "#ffffff" },
+/* ============== PREVIEW: AI SUMMARIES ============== */
+
+function AISummaryPreview() {
+  const insights = [
+    "El 70% de la empresa entiende claramente los objetivos organizacionales.",
+    "El equipo de Marketing mostró menor percepción de liderazgo claro.",
+    "Los nuevos ingresos valoraron positivamente el onboarding.",
   ];
-  const base = [
-    { q: "Reducimos el trabajo administrativo del onboarding un 60% en el primer mes. Y los nuevos ingresos lo aman.", name: "Sofía Martínez", role: "People Manager", company: "Nuvex", country: "Argentina", flag: "🇦🇷", initials: "SM" },
-    { q: "Por fin un producto de RRHH que no parece de 2006. Los dashboards son hermosos y útiles.", name: "James Rivera", role: "CHRO", company: "Lumen Labs", country: "México", flag: "🇲🇽", initials: "JR" },
-    { q: "Las encuestas son realmente anónimas y los managers actúan sobre los datos.", name: "Aiko Suzuki", role: "People Ops", company: "Kasa", country: "España", flag: "🇪🇸", initials: "AS" },
-    { q: "Detectamos un problema de clima en ventas antes de que se nos fuera nadie. Un cambio total.", name: "Lucía Gómez", role: "Head of Talent", company: "Brio", country: "Colombia", flag: "🇨🇴", initials: "LG" },
-    { q: "HUMA se sintió cálido desde el primer día. El equipo lo usa sin que tengamos que insistir.", name: "Tomás Pereira", role: "People Lead", company: "Orbita", country: "Uruguay", flag: "🇺🇾", initials: "TP" },
-    { q: "Los resúmenes inteligentes me ahorran horas cada trimestre. Es como tener un analista extra.", name: "Camila Rojas", role: "HR Director", company: "Vento", country: "Chile", flag: "🇨🇱", initials: "CR" },
-  ];
-  const items: Testimonial[] = base.map((b, i) => ({ ...b, ...palette[i] }));
-  const loop = [...items, ...items];
 
   return (
-    <section
-      id="clientes"
-      className="relative overflow-hidden py-24"
-      style={{ background: "linear-gradient(135deg, #dbf4d6 0%, #ffffff 45%, #f0e4f7 75%, #6e1b87 160%)" }}
-    >
-      <div className="mx-auto max-w-7xl px-6">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-            Personas que confían en{" "}
-            <span className="bg-gradient-to-r from-[#6e1b87] via-[#896bcf] to-[#9de5de] bg-clip-text text-5xl font-extrabold tracking-tight text-transparent sm:text-6xl">
-              HUMA
-            </span>
-          </h2>
+    <section className="relative overflow-hidden py-24" style={{ background: "linear-gradient(180deg, #ffffff 0%, #f3edff 100%)" }}>
+      <div className="mx-auto max-w-5xl px-6">
+        <div className="mb-10 text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#4723a3]">Resúmenes inteligentes</p>
+          <h3 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#362f48]">
+            Insights generados con IA, listos para accionar.
+          </h3>
         </div>
-      </div>
 
-      <div className="marquee-mask mt-14 overflow-hidden">
-        <div className="animate-marquee flex w-max gap-6 pt-12">
-          {loop.map((t, i) => (
-            <TestimonialCard key={`${t.name}-${i}`} t={t} />
-          ))}
+        <div
+          className="relative overflow-hidden rounded-[2rem] border border-white/70 p-8 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl"
+          style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(233,213,255,0.6) 100%)" }}
+        >
+          <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-[#896bcf]/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-10 -left-10 h-48 w-48 rounded-full bg-[#9de5de]/30 blur-3xl" />
+
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-[#6e1b87] to-[#896bcf] text-white shadow-md">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-widest text-[#896bcf]">Generado por HUMA AI</p>
+              <p className="text-lg font-bold text-[#362f48]">Resumen — Encuesta Q1</p>
+            </div>
+            <span className="ml-auto rounded-full border border-[#896bcf]/30 bg-white/60 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6e1b87]">
+              Actualizado hoy
+            </span>
+          </div>
+
+          <ul className="mt-6 space-y-3">
+            {insights.map((i, idx) => (
+              <li
+                key={idx}
+                className="group flex items-start gap-3 rounded-2xl border border-white/80 bg-white/80 p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#dbf4d6] to-[#9de5de] text-xs font-bold text-[#1f3a1d]">
+                  {idx + 1}
+                </span>
+                <p className="text-sm leading-relaxed text-[#362f48]">{i}</p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-6 flex flex-wrap gap-2 text-[11px] font-medium">
+            <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#6e1b87]">#clima</span>
+            <span className="rounded-full bg-[#dbf4d6] px-3 py-1 text-[#1f3a1d]">#onboarding</span>
+            <span className="rounded-full bg-[#c3eef9] px-3 py-1 text-[#0a3a52]">#liderazgo</span>
+            <span className="rounded-full bg-[#F6E7A1] px-3 py-1 text-[#7a5a00]">#Q1-2026</span>
+          </div>
         </div>
       </div>
     </section>
@@ -366,82 +591,82 @@ function Testimonials() {
 function Pricing() {
   const tiers = [
     {
-      name: "Plan Prueba",
-      price: "Gratis",
-      suffix: "",
-      tag: "2 meses",
-      desc: "Probá la plataforma durante 2 meses. La única condición es responder una encuesta cada 15 días con tu feedback.",
-      features: ["Onboarding", "Analytics", "Encuestas", "Calendarios", "Resúmenes inteligentes"],
-      cta: "Empezar prueba",
-      gradient: "linear-gradient(160deg, #dbf4d6 0%, #ffffff 100%)",
-      accent: "#1f3a1d",
+      name: "START",
+      price: "$120",
+      suffix: "USD / mes",
+      tag: "Hasta 30 empleados",
+      cta: "Iniciar mi plan Start",
+      gradient: "linear-gradient(160deg, #efe1d9 0%, #f9d8c9 100%)",
     },
     {
-      name: "Gold",
-      price: "USD 3",
-      suffix: "/persona/mes",
-      tag: "Hasta 20 personas",
-      desc: "Para equipos pequeños que quieren toda la magia de HUMA.",
-      features: ["Onboarding", "Analytics", "Calendarios", "Encuestas", "Resúmenes inteligentes"],
-      cta: "Elegir Gold",
-      gradient: "linear-gradient(160deg, #F6E7A1 0%, #fff7d6 60%, #ffffff 100%)",
-      accent: "#7a5a00",
+      name: "GROWTH",
+      price: "$249",
+      suffix: "USD / mes",
+      tag: "Hasta 100 empleados",
+      cta: "Iniciar mi plan Growth",
+      gradient: "linear-gradient(160deg, #f9d8c9 0%, #cfaeb2 100%)",
       featured: true,
     },
     {
-      name: "Platinum",
-      price: "USD 6",
-      suffix: "/persona/mes",
-      tag: "Hasta 100 personas",
-      desc: "Para equipos en crecimiento que necesitan escala y datos.",
-      features: ["Onboarding", "Analytics", "Calendarios", "Encuestas", "Resúmenes inteligentes"],
-      cta: "Elegir Platinum",
-      gradient: "linear-gradient(160deg, #896bcf 0%, #6e1b87 100%)",
-      accent: "#ffffff",
-      dark: true,
+      name: "SCALE",
+      price: "$449",
+      suffix: "USD / mes",
+      tag: "Hasta 200 empleados",
+      cta: "Iniciar mi plan Scale",
+      gradient: "linear-gradient(160deg, #cfaeb2 0%, #efe1d9 100%)",
     },
   ];
 
+  const features = [
+    "Onboarding",
+    "Analytics",
+    "Calendarios",
+    "Encuestas",
+    "Resúmenes inteligentes",
+  ];
+
   return (
-    <section id="precios" className="relative border-t border-border/40 bg-background py-24">
+    <section id="precios" className="relative border-t border-border/40 bg-background py-28">
       <div className="mx-auto max-w-7xl px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">Precios</h2>
-          <p className="mt-4 text-muted-foreground">Pagás solo por empleados activos y cancelás cuando quieras.</p>
+          <h2 className="text-6xl font-black uppercase tracking-tight text-[#6a0b6f] sm:text-7xl">
+            Precios
+          </h2>
+          <p className="mt-5 text-lg text-muted-foreground">
+            Elegí tu plan según la cantidad de empleados
+          </p>
         </div>
 
-        <div className="mt-14 grid gap-6 md:grid-cols-3">
+        <div className="mt-16 grid gap-6 md:grid-cols-3">
           {tiers.map((t) => (
             <div
               key={t.name}
-              className={`group relative overflow-hidden rounded-[2rem] border border-border/40 p-8 shadow-[0_10px_40px_-15px_rgba(110,27,135,0.15)] transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_25px_70px_-20px_rgba(110,27,135,0.35)] ${t.featured ? "md:scale-[1.03]" : ""}`}
-              style={{ background: t.gradient, color: t.accent }}
+              className={`group relative overflow-hidden rounded-[2rem] border border-white/40 p-8 shadow-[0_15px_50px_-20px_rgba(106,11,111,0.25)] transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_30px_80px_-20px_rgba(106,11,111,0.4)] ${t.featured ? "md:scale-[1.04]" : ""}`}
+              style={{ background: t.gradient, color: "#6a0b6f" }}
             >
               {t.featured && (
-                <span className="absolute right-6 top-6 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-[#7a5a00] shadow-sm backdrop-blur">
+                <span className="absolute right-6 top-6 rounded-full bg-white/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6a0b6f] shadow-sm backdrop-blur">
                   Más elegido
                 </span>
               )}
-              <p className="text-sm font-medium opacity-80">{t.name}</p>
-              <p className="mt-4 text-5xl font-bold tracking-tight">
-                {t.price}
-                <span className="ml-1 text-base font-normal opacity-70">{t.suffix}</span>
-              </p>
-              <p className="mt-1 text-sm font-medium opacity-80">{t.tag}</p>
-              <p className="mt-4 text-sm leading-relaxed opacity-85">{t.desc}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.25em]">{t.name}</p>
+              <p className="mt-5 text-5xl font-black tracking-tight">{t.price}</p>
+              <p className="mt-1 text-sm font-medium opacity-80">{t.suffix}</p>
+              <p className="mt-3 text-sm font-semibold opacity-90">{t.tag}</p>
+
               <ul className="mt-6 space-y-2.5 text-sm">
-                {t.features.map((f) => (
+                {features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: t.accent }} />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#17afb7]" />
                     <span className="opacity-90">{f}</span>
                   </li>
                 ))}
               </ul>
+
               <Link to="/register" className="mt-8 block">
                 <button
-                  className={`w-full rounded-2xl px-5 py-3 text-sm font-medium transition-all hover:scale-[1.02] ${
-                    t.dark ? "bg-white text-[#6e1b87] hover:bg-white/90" : "bg-[#6e1b87] text-white hover:bg-[#5a1370]"
-                  }`}
+                  className="w-full rounded-2xl px-5 py-3.5 text-sm font-semibold text-white shadow-md transition-all hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg"
+                  style={{ background: "linear-gradient(135deg, #83d7c4 0%, #17afb7 100%)" }}
                 >
                   {t.cta}
                 </button>
@@ -476,11 +701,16 @@ function Calculator() {
 
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 md:grid-cols-2">
         <div>
-          <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-            Transformá tu <span className="bg-gradient-to-r from-[#6e1b87] to-[#896bcf] bg-clip-text text-transparent">onboarding</span> hoy
+          <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">
+            Transformá tu{" "}
+            <span className="bg-gradient-to-r from-[#6e1b87] to-[#896bcf] bg-clip-text text-transparent">
+              onboarding
+            </span>{" "}
+            hoy
           </h2>
           <p className="mt-5 max-w-md text-lg text-muted-foreground">
-            Descubrí cuánto tiempo y dinero puede ahorrar tu empresa con una experiencia de integración diseñada para PYMEs.
+            Descubrí cuánto tiempo y dinero puede ahorrar tu empresa con una
+            experiencia de integración diseñada para PYMEs.
           </p>
           <div className="mt-8 flex items-center gap-3 text-sm text-muted-foreground">
             <Sparkles className="h-4 w-4 text-primary" />
@@ -491,7 +721,8 @@ function Calculator() {
         <div
           className="relative rounded-[2.5rem] border border-white/30 p-8 shadow-[0_30px_80px_-20px_rgba(110,27,135,0.45)] backdrop-blur-2xl"
           style={{
-            background: "linear-gradient(160deg, rgba(137,107,207,0.85) 0%, rgba(110,27,135,0.9) 100%)",
+            background:
+              "linear-gradient(160deg, rgba(137,107,207,0.88) 0%, rgba(110,27,135,0.92) 100%)",
             color: "#ffffff",
           }}
         >
@@ -511,10 +742,10 @@ function Calculator() {
               max={200}
               step={1}
               onValueChange={(v) => setEmployees(v[0])}
-              className="[&_[data-slot=slider-track]]:bg-white/20 [&_[data-slot=slider-range]]:bg-white [&_[data-slot=slider-thumb]]:h-6 [&_[data-slot=slider-thumb]]:w-6 [&_[data-slot=slider-thumb]]:border-white [&_[data-slot=slider-thumb]]:bg-white"
             />
             <div className="mt-2 flex justify-between text-xs text-white/60">
-              <span>5</span><span>200</span>
+              <span>5</span>
+              <span>200</span>
             </div>
           </div>
 
@@ -539,15 +770,16 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/* ============== FINAL CTA ============== */
+/* ============== FINAL CTA / CONTACTO ============== */
 
 function FinalCTA() {
   return (
     <section
+      id="contacto"
       className="relative overflow-hidden py-28"
       style={{
         background:
-          "linear-gradient(135deg, #dbf4d6 0%, #9de5de 30%, #896bcf 65%, #6e1b87 100%)",
+          "linear-gradient(135deg, #dbf4d6 0%, #9de5de 28%, #896bcf 65%, #6e1b87 100%)",
       }}
     >
       <div className="pointer-events-none absolute inset-0">
@@ -556,7 +788,7 @@ function FinalCTA() {
       </div>
 
       <div className="relative mx-auto max-w-5xl px-6 text-center text-white">
-        <h2 className="text-4xl font-extrabold uppercase leading-tight tracking-tight sm:text-6xl">
+        <h2 className="text-4xl font-black uppercase leading-tight tracking-tight sm:text-6xl">
           Lleva calma y claridad a tu equipo,
           <br />
           <span className="bg-gradient-to-r from-white via-[#dbf4d6] to-[#9de5de] bg-clip-text text-transparent">
@@ -564,31 +796,89 @@ function FinalCTA() {
           </span>
         </h2>
 
-        <p className="mt-8 text-lg font-medium uppercase tracking-[0.3em] text-white/90">
+        <p className="mt-10 text-lg font-medium uppercase tracking-[0.3em] text-white/90">
           Contactanos
         </p>
 
         <div className="mt-8 flex items-center justify-center gap-5">
-          <SocialIcon href="mailto:hola@huma.io" label="Email"><Mail className="h-5 w-5" /></SocialIcon>
-          <SocialIcon href="https://wa.me/" label="WhatsApp"><MessageCircle className="h-5 w-5" /></SocialIcon>
-          <SocialIcon href="https://instagram.com" label="Instagram"><Instagram className="h-5 w-5" /></SocialIcon>
+          <SocialIcon href="mailto:hola@huma.io" label="Gmail" bg="#ffffff">
+            <GmailIcon />
+          </SocialIcon>
+          <SocialIcon href="https://wa.me/" label="WhatsApp" bg="#ffffff">
+            <WhatsappIcon />
+          </SocialIcon>
+          <SocialIcon href="https://instagram.com" label="Instagram" bg="#ffffff">
+            <InstagramIcon />
+          </SocialIcon>
         </div>
       </div>
     </section>
   );
 }
 
-function SocialIcon({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
+function SocialIcon({
+  href,
+  label,
+  children,
+  bg,
+}: {
+  href: string;
+  label: string;
+  children: React.ReactNode;
+  bg: string;
+}) {
   return (
     <a
       href={href}
       aria-label={label}
       target="_blank"
       rel="noreferrer"
-      className="grid h-14 w-14 place-items-center rounded-2xl border border-white/30 bg-white/15 text-white backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:scale-110 hover:bg-white hover:text-[#6e1b87] hover:shadow-[0_15px_40px_-10px_rgba(0,0,0,0.3)]"
+      className="grid h-14 w-14 place-items-center rounded-2xl shadow-[0_15px_40px_-10px_rgba(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:scale-110"
+      style={{ background: bg }}
     >
       {children}
     </a>
+  );
+}
+
+function GmailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+      <path fill="#4285F4" d="M22 6.5v11a1.5 1.5 0 0 1-1.5 1.5H18V8.3l-6 4.5-6-4.5V19H3.5A1.5 1.5 0 0 1 2 17.5v-11A1.5 1.5 0 0 1 3.5 5H4l8 6 8-6h.5A1.5 1.5 0 0 1 22 6.5Z" />
+      <path fill="#34A853" d="M18 19V8.3l4-3V17.5a1.5 1.5 0 0 1-1.5 1.5H18Z" />
+      <path fill="#FBBC04" d="M6 19V8.3L2 5.3V17.5A1.5 1.5 0 0 0 3.5 19H6Z" />
+      <path fill="#EA4335" d="M6 8.3 12 12.8 18 8.3V5L12 9.5 6 5v3.3Z" />
+      <path fill="#C5221F" d="M2 5.3 6 8.3V5H3.5A1.5 1.5 0 0 0 2 6.5v-1.2Z" />
+    </svg>
+  );
+}
+
+function WhatsappIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+      <path
+        fill="#25D366"
+        d="M20.5 3.5A11 11 0 0 0 3.2 17l-1.2 4.5L6.7 20a11 11 0 0 0 13.8-16.5Zm-8.5 17a9 9 0 0 1-4.6-1.3l-.3-.2-2.7.8.8-2.6-.2-.3A9 9 0 1 1 12 20.5Zm5-6.7c-.3-.1-1.6-.8-1.9-.9-.3-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1-1.6-.8-2.7-1.4-3.8-3.2-.3-.5.3-.4.8-1.4.1-.2 0-.3 0-.5l-.9-2c-.2-.5-.4-.4-.6-.5h-.5c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.2 3.4 5.3 4.6 2 .8 2.7.8 3.7.7.6-.1 1.7-.7 2-1.3.2-.7.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3Z"
+      />
+    </svg>
+  );
+}
+
+function InstagramIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+      <defs>
+        <radialGradient id="igGrad" cx="30%" cy="110%" r="120%">
+          <stop offset="0%" stopColor="#FED576" />
+          <stop offset="30%" stopColor="#F47133" />
+          <stop offset="60%" stopColor="#BC3081" />
+          <stop offset="100%" stopColor="#4C63D2" />
+        </radialGradient>
+      </defs>
+      <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#igGrad)" />
+      <circle cx="12" cy="12" r="4.2" fill="none" stroke="#fff" strokeWidth="1.8" />
+      <circle cx="17.3" cy="6.7" r="1.2" fill="#fff" />
+    </svg>
   );
 }
 
@@ -597,7 +887,9 @@ function Footer() {
     <footer className="border-t border-border py-10">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 text-sm text-muted-foreground md:flex-row">
         <div className="flex items-center gap-2">
-          <div className="grid h-6 w-6 place-items-center rounded-md bg-primary text-primary-foreground text-xs font-bold">H</div>
+          <div className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-[#6e1b87] to-[#896bcf] text-xs font-black text-white">
+            H
+          </div>
           <p>© 2026 HUMA Labs. Hecho con cariño para equipos de Personas.</p>
         </div>
         <div className="flex gap-6">
@@ -616,9 +908,10 @@ function Landing() {
       <Nav />
       <main>
         <Hero />
-        <Metrics />
         <Features />
-        <Testimonials />
+        <AnalyticsPreview />
+        <CalendarPreview />
+        <AISummaryPreview />
         <Pricing />
         <Calculator />
         <FinalCTA />
