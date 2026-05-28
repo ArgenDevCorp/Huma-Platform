@@ -259,20 +259,22 @@ function FeatureBlock({ f, large }: { f: Feature; large?: boolean }) {
 
 function AnalyticsPreview() {
   const bars = [
-    { m: "Ene", in: 62, out: 30 },
-    { m: "Feb", in: 70, out: 40 },
-    { m: "Mar", in: 55, out: 45 },
-    { m: "Abr", in: 80, out: 35 },
-    { m: "May", in: 75, out: 50 },
-    { m: "Jun", in: 90, out: 42 },
+    { m: "Ene", in: 14, out: 18, rot: 7.2 },
+    { m: "Feb", in: 11, out: 20, rot: 7.8 },
+    { m: "Mar", in: 9, out: 24, rot: 8.4 },
+    { m: "Abr", in: 13, out: 21, rot: 7.9 },
+    { m: "May", in: 15, out: 19, rot: 6.8 },
+    { m: "Jun", in: 12, out: 22, rot: 6.1 },
   ];
-  const max = 100;
-  const rotation = [6, 8, 7, 5, 6.5, 4.5]; // %
+  const max = 28;
+  const rotation = bars.map((b) => b.rot);
+  const rotationTrendDown = rotation[rotation.length - 1] < rotation[0];
+  const rotColor = rotationTrendDown ? "#1f9d6e" : "#e0524a";
   const teams = [
-    { n: "Marketing", v: 28, c: "#6c6af2" },
+    { n: "Marketing", v: 28, c: "#896bcf" },
     { n: "Comercial", v: 34, c: "#4723a3" },
     { n: "RRHH", v: 18, c: "#8fe3d2" },
-    { n: "Finanzas", v: 20, c: "#c3eef9" },
+    { n: "Finanzas", v: 20, c: "#F6E7A1" },
   ];
   // Pie segments
   let acc = 0;
@@ -315,23 +317,29 @@ function AnalyticsPreview() {
           {/* KPI cards */}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {[
-              { l: "Ingresos", v: "+12%", sub: "vs mes anterior", tone: "#8fe3d2" },
-              { l: "Rotación", v: "6.2%", sub: "tendencia estable", tone: "#c3eef9" },
-              { l: "Bajas", v: "−10%", sub: "vs trimestre", tone: "#e7f3d6" },
-              { l: "Nuevos ingresos", v: "17", sub: "este mes", tone: "#6c6af2" },
-            ].map((k) => (
-              <div
-                key={k.l}
-                className="rounded-2xl border border-white/70 bg-white/70 p-4 backdrop-blur-md"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full" style={{ background: k.tone }} />
+              { l: "Ingresos", v: "122", delta: 12, good: true },
+              { l: "Bajas", v: "22", delta: -10, good: true },
+              { l: "Rotación", v: "18%", delta: -4, good: true },
+              { l: "Nuevos ingresos", v: "17", delta: 8, good: true },
+            ].map((k) => {
+              const positive = k.delta > 0;
+              const isGood = k.good;
+              const badgeBg = isGood ? "bg-[#e6f7ee] text-[#1f9d6e]" : "bg-[#fde9e7] text-[#c44339]";
+              const Icon = positive ? TrendingUp : TrendingDown;
+              return (
+                <div
+                  key={k.l}
+                  className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_40px_-12px_rgba(71,35,163,0.25)]"
+                >
                   <p className="text-xs font-medium text-[#362f48]/70">{k.l}</p>
+                  <p className="mt-2 text-4xl font-black tracking-tight text-[#362f48]">{k.v}</p>
+                  <div className={`mt-3 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${badgeBg}`}>
+                    <Icon className="h-3 w-3" />
+                    {positive ? "+" : ""}{k.delta}% vs. mes anterior
+                  </div>
                 </div>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-[#362f48]">{k.v}</p>
-                <p className="mt-1 text-xs text-[#362f48]/55">{k.sub}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="mt-6 grid gap-4 md:grid-cols-5">
