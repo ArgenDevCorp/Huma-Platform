@@ -49,11 +49,16 @@ function Nav() {
     smoothScrollTo(id);
   };
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-md">
+      <div className="mx-auto flex h-24 max-w-7xl items-center justify-between px-6">
         <Link to="/" className="flex items-center gap-3">
-          <img src={humaLogo} alt="HUMA" className="h-12 w-12 object-contain" />
-          <span className="text-3xl font-black tracking-tight text-[#3b1758]">
+          <img
+            src={humaLogo}
+            alt="HUMA"
+            className="h-16 w-16 object-contain drop-shadow-[0_4px_20px_rgba(110,27,135,0.25)] sm:h-20 sm:w-20"
+            style={{ mixBlendMode: "multiply" }}
+          />
+          <span className="text-4xl font-black lowercase tracking-tight text-[#3b1758] dark:text-[#e9d5ff] sm:text-5xl">
             huma
           </span>
         </Link>
