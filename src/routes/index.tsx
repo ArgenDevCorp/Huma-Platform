@@ -334,15 +334,17 @@ function AnalyticsPreview() {
             ].map((k) => {
               const positive = k.delta > 0;
               const isGood = k.good;
-              const badgeBg = isGood ? "bg-[#e6f7ee] text-[#1f9d6e]" : "bg-[#fde9e7] text-[#c44339]";
+              const badgeBg = isGood
+                ? "bg-[#e6f7ee] text-[#1f9d6e] dark:bg-[#1f9d6e]/15 dark:text-[#7fe3b6]"
+                : "bg-[#fde9e7] text-[#c44339] dark:bg-[#c44339]/15 dark:text-[#ffb3ad]";
               const Icon = positive ? TrendingUp : TrendingDown;
               return (
                 <div
                   key={k.l}
-                  className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_40px_-12px_rgba(71,35,163,0.25)]"
+                  className="huma-card rounded-2xl p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_40px_-12px_rgba(71,35,163,0.25)]"
                 >
-                  <p className="text-xs font-medium text-[#362f48]/70">{k.l}</p>
-                  <p className="mt-2 text-4xl font-black tracking-tight text-[#362f48]">{k.v}</p>
+                  <p className="huma-ink-soft text-xs font-medium">{k.l}</p>
+                  <p className="huma-ink mt-2 text-4xl font-black tracking-tight">{k.v}</p>
                   <div className={`mt-3 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${badgeBg}`}>
                     <Icon className="h-3 w-3" />
                     {positive ? "+" : ""}{k.delta}% vs. mes anterior
@@ -354,10 +356,10 @@ function AnalyticsPreview() {
 
           <div className="mt-6 grid gap-4 md:grid-cols-5">
             {/* Bar + line chart */}
-            <div className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-3">
+            <div className="huma-card rounded-2xl p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-3">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-[#362f48]">Ingresos vs bajas</p>
-                <div className="flex gap-3 text-[10px] text-[#362f48]/70">
+                <p className="huma-ink text-sm font-semibold">Ingresos vs bajas</p>
+                <div className="huma-ink-soft flex gap-3 text-[10px]">
                   <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#896bcf]" /> Ingresos</span>
                   <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#F6E7A1]" /> Bajas</span>
                   <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm" style={{ background: rotColor }} /> Rotación %</span>
@@ -396,34 +398,34 @@ function AnalyticsPreview() {
                   ))}
                 </svg>
               </div>
-              <div className="mt-2 flex justify-between text-[10px] text-[#362f48]/55">
+              <div className="huma-ink-soft mt-2 flex justify-between text-[10px]">
                 {bars.map((b) => <span key={b.m}>{b.m}</span>)}
               </div>
             </div>
 
             {/* Pie chart — protagonist */}
-            <div className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-2">
-              <p className="text-sm font-semibold text-[#362f48]">Distribución de personal por área</p>
+            <div className="huma-card rounded-2xl p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-2">
+              <p className="huma-ink text-sm font-semibold">Distribución de personal por área</p>
               <div className="mt-4 flex flex-col items-center gap-4">
                 <div
                   className="relative h-52 w-52 shrink-0 rounded-full shadow-[inset_0_0_30px_rgba(71,35,163,0.08)]"
                   style={{ background: `conic-gradient(${pieBg})` }}
                 >
-                  <div className="absolute inset-[22%] grid place-items-center rounded-full bg-white shadow-sm">
+                  <div className="absolute inset-[22%] grid place-items-center rounded-full bg-white shadow-sm dark:bg-[#1a1132]">
                     <div className="text-center">
-                      <p className="text-2xl font-black text-[#362f48]">{total}</p>
-                      <p className="text-[10px] text-[#362f48]/60">personas</p>
+                      <p className="huma-ink text-2xl font-black">{total}</p>
+                      <p className="huma-ink-soft text-[10px]">personas</p>
                     </div>
                   </div>
                 </div>
                 <ul className="grid w-full grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
                   {teams.map((t) => (
                     <li key={t.n} className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-[#362f48]">
+                      <span className="huma-ink flex items-center gap-2">
                         <span className="h-2.5 w-2.5 rounded-sm" style={{ background: t.c }} />
                         {t.n}
                       </span>
-                      <span className="font-semibold text-[#362f48]/70">{t.v}</span>
+                      <span className="huma-ink-soft font-semibold">{t.v}</span>
                     </li>
                   ))}
                 </ul>
