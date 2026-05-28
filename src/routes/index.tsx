@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2, Sparkles, Mail, Clock, TrendingUp, TrendingDown } from "lucide-react";
+import humaLogo from "@/assets/huma-logo.png";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -51,11 +52,9 @@ function Nav() {
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
         <Link to="/" className="flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-[#6e1b87] to-[#896bcf] text-lg font-black text-white shadow-lg shadow-[#896bcf]/30">
-            H
-          </div>
-          <span className="bg-gradient-to-r from-[#6e1b87] via-[#896bcf] to-[#6e1b87] bg-clip-text text-2xl font-black tracking-tight text-transparent">
-            HUMA
+          <img src={humaLogo} alt="HUMA" className="h-12 w-12 object-contain" />
+          <span className="text-3xl font-black tracking-tight text-[#3b1758]">
+            huma
           </span>
         </Link>
         <nav className="hidden items-center gap-10 text-sm font-medium text-muted-foreground md:flex">
@@ -260,20 +259,22 @@ function FeatureBlock({ f, large }: { f: Feature; large?: boolean }) {
 
 function AnalyticsPreview() {
   const bars = [
-    { m: "Ene", in: 62, out: 30 },
-    { m: "Feb", in: 70, out: 40 },
-    { m: "Mar", in: 55, out: 45 },
-    { m: "Abr", in: 80, out: 35 },
-    { m: "May", in: 75, out: 50 },
-    { m: "Jun", in: 90, out: 42 },
+    { m: "Ene", in: 14, out: 18, rot: 7.2 },
+    { m: "Feb", in: 11, out: 20, rot: 7.8 },
+    { m: "Mar", in: 9, out: 24, rot: 8.4 },
+    { m: "Abr", in: 13, out: 21, rot: 7.9 },
+    { m: "May", in: 15, out: 19, rot: 6.8 },
+    { m: "Jun", in: 12, out: 22, rot: 6.1 },
   ];
-  const max = 100;
-  const rotation = [6, 8, 7, 5, 6.5, 4.5]; // %
+  const max = 28;
+  const rotation = bars.map((b) => b.rot);
+  const rotationTrendDown = rotation[rotation.length - 1] < rotation[0];
+  const rotColor = rotationTrendDown ? "#1f9d6e" : "#e0524a";
   const teams = [
-    { n: "Marketing", v: 28, c: "#6c6af2" },
+    { n: "Marketing", v: 28, c: "#896bcf" },
     { n: "Comercial", v: 34, c: "#4723a3" },
     { n: "RRHH", v: 18, c: "#8fe3d2" },
-    { n: "Finanzas", v: 20, c: "#c3eef9" },
+    { n: "Finanzas", v: 20, c: "#F6E7A1" },
   ];
   // Pie segments
   let acc = 0;
@@ -316,73 +317,71 @@ function AnalyticsPreview() {
           {/* KPI cards */}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {[
-              { l: "Ingresos", v: "+12%", sub: "vs mes anterior", tone: "#8fe3d2" },
-              { l: "Rotación", v: "6.2%", sub: "tendencia estable", tone: "#c3eef9" },
-              { l: "Bajas", v: "−10%", sub: "vs trimestre", tone: "#e7f3d6" },
-              { l: "Nuevos ingresos", v: "17", sub: "este mes", tone: "#6c6af2" },
-            ].map((k) => (
-              <div
-                key={k.l}
-                className="rounded-2xl border border-white/70 bg-white/70 p-4 backdrop-blur-md"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full" style={{ background: k.tone }} />
+              { l: "Ingresos", v: "122", delta: 12, good: true },
+              { l: "Bajas", v: "22", delta: -10, good: true },
+              { l: "Rotación", v: "18%", delta: -4, good: true },
+              { l: "Nuevos ingresos", v: "17", delta: 8, good: true },
+            ].map((k) => {
+              const positive = k.delta > 0;
+              const isGood = k.good;
+              const badgeBg = isGood ? "bg-[#e6f7ee] text-[#1f9d6e]" : "bg-[#fde9e7] text-[#c44339]";
+              const Icon = positive ? TrendingUp : TrendingDown;
+              return (
+                <div
+                  key={k.l}
+                  className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_40px_-12px_rgba(71,35,163,0.25)]"
+                >
                   <p className="text-xs font-medium text-[#362f48]/70">{k.l}</p>
+                  <p className="mt-2 text-4xl font-black tracking-tight text-[#362f48]">{k.v}</p>
+                  <div className={`mt-3 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${badgeBg}`}>
+                    <Icon className="h-3 w-3" />
+                    {positive ? "+" : ""}{k.delta}% vs. mes anterior
+                  </div>
                 </div>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-[#362f48]">{k.v}</p>
-                <p className="mt-1 text-xs text-[#362f48]/55">{k.sub}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="mt-6 grid gap-4 md:grid-cols-5">
             {/* Bar + line chart */}
-            <div className="rounded-2xl border border-white/70 bg-white/75 p-5 backdrop-blur-md md:col-span-3">
+            <div className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-3">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold text-[#362f48]">Ingresos vs bajas</p>
                 <div className="flex gap-3 text-[10px] text-[#362f48]/70">
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#6c6af2]" /> Ingresos</span>
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#c3eef9]" /> Bajas</span>
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#4723a3]" /> Rotación %</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#896bcf]" /> Ingresos</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#F6E7A1]" /> Bajas</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm" style={{ background: rotColor }} /> Rotación %</span>
                 </div>
               </div>
-              <div className="relative mt-5 h-44">
-                {/* Bars */}
+              <div className="relative mt-5 h-48">
                 <div className="absolute inset-0 flex items-end justify-between gap-3 px-1">
                   {bars.map((b) => (
                     <div key={b.m} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                      <div className="flex h-full w-full items-end justify-center gap-1">
-                        <div className="w-1/3 rounded-t-md bg-[#6c6af2]" style={{ height: `${(b.in / max) * 100}%` }} />
-                        <div className="w-1/3 rounded-t-md bg-[#c3eef9]" style={{ height: `${(b.out / max) * 100}%` }} />
+                      <div className="flex h-full w-full items-end justify-center gap-1.5">
+                        <div className="w-2/5 rounded-t-md bg-[#896bcf]" style={{ height: `${(b.in / max) * 100}%` }} />
+                        <div className="w-2/5 rounded-t-md bg-[#F6E7A1]" style={{ height: `${(b.out / max) * 100}%` }} />
                       </div>
                     </div>
                   ))}
                 </div>
-                {/* Rotation line overlay */}
                 <svg viewBox="0 0 600 180" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-                  <defs>
-                    <linearGradient id="rotline" x1="0" x2="1">
-                      <stop offset="0%" stopColor="#4723a3" />
-                      <stop offset="100%" stopColor="#6c6af2" />
-                    </linearGradient>
-                  </defs>
                   <polyline
                     fill="none"
-                    stroke="url(#rotline)"
+                    stroke={rotColor}
                     strokeWidth="3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     points={rotation
-                      .map((r, i) => `${(i / (rotation.length - 1)) * 580 + 10},${180 - (r / 10) * 160}`)
+                      .map((r, i) => `${(i / (rotation.length - 1)) * 580 + 10},${180 - (r / 12) * 160}`)
                       .join(" ")}
                   />
                   {rotation.map((r, i) => (
                     <circle
                       key={i}
                       cx={(i / (rotation.length - 1)) * 580 + 10}
-                      cy={180 - (r / 10) * 160}
+                      cy={180 - (r / 12) * 160}
                       r="4"
-                      fill="#4723a3"
+                      fill={rotColor}
                     />
                   ))}
                 </svg>
@@ -392,22 +391,22 @@ function AnalyticsPreview() {
               </div>
             </div>
 
-            {/* Pie chart */}
-            <div className="rounded-2xl border border-white/70 bg-white/75 p-5 backdrop-blur-md md:col-span-2">
-              <p className="text-sm font-semibold text-[#362f48]">Personas por equipo</p>
-              <div className="mt-4 flex items-center gap-5">
+            {/* Pie chart — protagonist */}
+            <div className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-2">
+              <p className="text-sm font-semibold text-[#362f48]">Distribución de personal por área</p>
+              <div className="mt-4 flex flex-col items-center gap-4">
                 <div
-                  className="relative h-32 w-32 shrink-0 rounded-full shadow-inner"
+                  className="relative h-52 w-52 shrink-0 rounded-full shadow-[inset_0_0_30px_rgba(71,35,163,0.08)]"
                   style={{ background: `conic-gradient(${pieBg})` }}
                 >
-                  <div className="absolute inset-[18%] grid place-items-center rounded-full bg-white">
+                  <div className="absolute inset-[22%] grid place-items-center rounded-full bg-white shadow-sm">
                     <div className="text-center">
-                      <p className="text-xl font-bold text-[#362f48]">{total}</p>
+                      <p className="text-2xl font-black text-[#362f48]">{total}</p>
                       <p className="text-[10px] text-[#362f48]/60">personas</p>
                     </div>
                   </div>
                 </div>
-                <ul className="flex-1 space-y-2 text-xs">
+                <ul className="grid w-full grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
                   {teams.map((t) => (
                     <li key={t.n} className="flex items-center justify-between">
                       <span className="flex items-center gap-2 text-[#362f48]">
@@ -434,6 +433,7 @@ function CalendarPreview() {
   const events: Record<number, { label: string; color: string; team: string }[]> = {
     8: [{ label: "🎂 Raquel Márquez", color: "#F6E7A1", team: "Comercial" }],
     14: [{ label: "✨ Ingresa Felipe González", color: "#dbf4d6", team: "MKT" }],
+    19: [{ label: "🥂 Aniversario Camila Torres", color: "#9de5de", team: "RRHH" }],
     22: [{ label: "🎉 CumpleMes Gustavo Indigo", color: "#E9D5FF", team: "Comercial" }],
   };
 
@@ -500,17 +500,30 @@ function CalendarPreview() {
             })}
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { title: "Cumpleaños Raquel Márquez", team: "Team Comercial", color: "#F6E7A1" },
               { title: "Ingresa Felipe González", team: "Team MKT", color: "#dbf4d6" },
+              { title: "Aniversario Camila Torres", team: "Team RRHH", color: "#9de5de" },
               { title: "CumpleMes Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
             ].map((e) => (
-              <div key={e.title} className="flex items-center gap-3 rounded-2xl border border-[#362f48]/10 bg-white p-3">
-                <span className="h-10 w-1.5 rounded-full" style={{ background: e.color }} />
-                <div>
-                  <p className="text-sm font-semibold text-[#362f48]">{e.title}</p>
-                  <p className="text-xs text-[#362f48]/60">{e.team}</p>
+              <div key={e.title} className="flex flex-col gap-3 rounded-2xl border border-[#362f48]/10 bg-white p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                <div className="flex items-center gap-3">
+                  <span className="h-10 w-1.5 rounded-full" style={{ background: e.color }} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#362f48]">{e.title}</p>
+                    <p className="text-xs text-[#362f48]/60">{e.team}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#896bcf]/30 bg-[#E9D5FF]/40 px-3 py-1.5 text-[11px] font-semibold text-[#6e1b87] transition-all hover:bg-[#E9D5FF]/80">
+                    <Mail className="h-3 w-3" />
+                    Enviar mail
+                  </button>
+                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#362f48]/10 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#362f48] transition-all hover:bg-[#dbf4d6]/40">
+                    <Clock className="h-3 w-3" />
+                    Programar
+                  </button>
                 </div>
               </div>
             ))}
@@ -525,9 +538,10 @@ function CalendarPreview() {
 
 function AISummaryPreview() {
   const insights = [
-    "El 70% de la empresa entiende claramente los objetivos organizacionales.",
-    "El equipo de Marketing mostró menor percepción de liderazgo claro.",
-    "Los nuevos ingresos valoraron positivamente el onboarding.",
+    "El 70% de las personas en la compañía entiende claramente los objetivos organizacionales.",
+    "El equipo Comercial muestra menor percepción de acompañamiento por parte de sus líderes.",
+    "Marketing presenta menor claridad sobre los objetivos del próximo Q.",
+    "Finanzas obtuvo el porcentaje más positivo en satisfacción general dentro de las encuestas.",
   ];
 
   return (
@@ -555,9 +569,6 @@ function AISummaryPreview() {
               <p className="text-xs font-medium uppercase tracking-widest text-[#896bcf]">Generado por HUMA AI</p>
               <p className="text-lg font-bold text-[#362f48]">Resumen — Encuesta Q1</p>
             </div>
-            <span className="ml-auto rounded-full border border-[#896bcf]/30 bg-white/60 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6e1b87]">
-              Actualizado hoy
-            </span>
           </div>
 
           <ul className="mt-6 space-y-3">
@@ -574,12 +585,6 @@ function AISummaryPreview() {
             ))}
           </ul>
 
-          <div className="mt-6 flex flex-wrap gap-2 text-[11px] font-medium">
-            <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#6e1b87]">#clima</span>
-            <span className="rounded-full bg-[#dbf4d6] px-3 py-1 text-[#1f3a1d]">#onboarding</span>
-            <span className="rounded-full bg-[#c3eef9] px-3 py-1 text-[#0a3a52]">#liderazgo</span>
-            <span className="rounded-full bg-[#F6E7A1] px-3 py-1 text-[#7a5a00]">#Q1-2026</span>
-          </div>
         </div>
       </div>
     </section>
@@ -595,25 +600,21 @@ function Pricing() {
       price: "$120",
       suffix: "USD / mes",
       tag: "Hasta 30 empleados",
-      cta: "Iniciar mi plan Start",
-      gradient: "linear-gradient(160deg, #efe1d9 0%, #f9d8c9 100%)",
+      cta: "ELEGIR START",
     },
     {
       name: "GROWTH",
       price: "$249",
       suffix: "USD / mes",
       tag: "Hasta 100 empleados",
-      cta: "Iniciar mi plan Growth",
-      gradient: "linear-gradient(160deg, #f9d8c9 0%, #cfaeb2 100%)",
-      featured: true,
+      cta: "ELEGIR GROWTH",
     },
     {
       name: "SCALE",
       price: "$449",
       suffix: "USD / mes",
       tag: "Hasta 200 empleados",
-      cta: "Iniciar mi plan Scale",
-      gradient: "linear-gradient(160deg, #cfaeb2 0%, #efe1d9 100%)",
+      cta: "ELEGIR SCALE",
     },
   ];
 
@@ -641,23 +642,20 @@ function Pricing() {
           {tiers.map((t) => (
             <div
               key={t.name}
-              className={`group relative overflow-hidden rounded-[2rem] border border-white/40 p-8 shadow-[0_15px_50px_-20px_rgba(106,11,111,0.25)] transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_30px_80px_-20px_rgba(106,11,111,0.4)] ${t.featured ? "md:scale-[1.04]" : ""}`}
-              style={{ background: t.gradient, color: "#6a0b6f" }}
+              className="group relative flex flex-col overflow-hidden rounded-[2rem] border border-white/60 p-8 shadow-[0_15px_50px_-20px_rgba(106,11,111,0.25)] transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_30px_80px_-20px_rgba(106,11,111,0.4)]"
+              style={{ background: "#f6d0cc", color: "#6a0b6f" }}
             >
-              {t.featured && (
-                <span className="absolute right-6 top-6 rounded-full bg-white/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6a0b6f] shadow-sm backdrop-blur">
-                  Más elegido
-                </span>
-              )}
-              <p className="text-xs font-bold uppercase tracking-[0.25em]">{t.name}</p>
-              <p className="mt-5 text-5xl font-black tracking-tight">{t.price}</p>
-              <p className="mt-1 text-sm font-medium opacity-80">{t.suffix}</p>
+              <p className="text-4xl font-black uppercase tracking-tight sm:text-5xl">{t.name}</p>
+              <div className="mt-6 flex items-baseline gap-2">
+                <p className="text-5xl font-black tracking-tight">{t.price}</p>
+                <p className="text-sm font-medium opacity-80">{t.suffix}</p>
+              </div>
               <p className="mt-3 text-sm font-semibold opacity-90">{t.tag}</p>
 
-              <ul className="mt-6 space-y-2.5 text-sm">
+              <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                 {features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#17afb7]" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: "#6a0b6f" }} />
                     <span className="opacity-90">{f}</span>
                   </li>
                 ))}
@@ -665,8 +663,10 @@ function Pricing() {
 
               <Link to="/register" className="mt-8 block">
                 <button
-                  className="w-full rounded-2xl px-5 py-3.5 text-sm font-semibold text-white shadow-md transition-all hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg"
-                  style={{ background: "linear-gradient(135deg, #83d7c4 0%, #17afb7 100%)" }}
+                  className="w-full rounded-2xl px-5 py-4 text-sm font-black uppercase tracking-[0.15em] shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg"
+                  style={{ background: "#fbfbca", color: "#6a0b6f" }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = "#a7ecd9")}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = "#fbfbca")}
                 >
                   {t.cta}
                 </button>
