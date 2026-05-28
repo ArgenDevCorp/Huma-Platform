@@ -155,3 +155,50 @@
   mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
   -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
 }
+
+/* Sectional gradients with dark-mode variants — Linear/Notion premium feel */
+.huma-section-a {
+  background: linear-gradient(180deg, #ffffff 0%, #f3edff 100%);
+}
+.huma-section-b {
+  background: linear-gradient(180deg, #f3edff 0%, #ffffff 100%);
+}
+.dark .huma-section-a {
+  background: linear-gradient(180deg, #160d29 0%, #1d1339 60%, #221645 100%);
+}
+.dark .huma-section-b {
+  background: linear-gradient(180deg, #221645 0%, #1a1132 60%, #150c26 100%);
+}
+
+/* Glass surfaces inside dark previews */
+.huma-glass {
+  background: linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(195,238,249,0.45) 60%, rgba(143,227,210,0.35) 100%);
+  border: 1px solid rgba(255,255,255,0.6);
+}
+.dark .huma-glass {
+  background: linear-gradient(135deg, rgba(72,40,128,0.55) 0%, rgba(45,26,82,0.6) 60%, rgba(28,16,52,0.7) 100%);
+  border: 1px solid rgba(201,168,255,0.18);
+}
+.huma-glass-violet {
+  background: linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(233,213,255,0.6) 100%);
+  border: 1px solid rgba(255,255,255,0.7);
+}
+.dark .huma-glass-violet {
+  background: linear-gradient(135deg, rgba(90,55,160,0.55) 0%, rgba(50,28,100,0.7) 100%);
+  border: 1px solid rgba(201,168,255,0.2);
+}
+.huma-card {
+  background: rgba(255,255,255,0.82);
+  border: 1px solid rgba(255,255,255,0.7);
+  color: #362f48;
+}
+.dark .huma-card {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(201,168,255,0.14);
+  color: #ece6ff;
+}
+.huma-ink { color: #362f48; }
+.dark .huma-ink { color: #ece6ff; }
+.huma-ink-soft { color: rgba(54,47,72,0.7); }
+.dark .huma-ink-soft { color: rgba(236,230,255,0.65); }
+
