@@ -111,10 +111,18 @@ function Nav() {
 function Hero() {
   return (
     <section className="relative overflow-hidden">
+      {/* Hero halo: integrates with logo color, fades into background by the headline */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px]"
+        style={{
+          background:
+            "linear-gradient(180deg, #d9c9ee 0%, #e6dcf3 22%, #f0e8f7 50%, var(--background) 92%)",
+        }}
+      />
       <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-[#E9D5FF]/60 blur-3xl" />
-        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-[#9de5de]/50 blur-3xl" />
-        <div className="absolute left-10 top-60 h-[200px] w-[200px] rounded-full bg-[#dbf4d6]/60 blur-3xl" />
+        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-[#E9D5FF]/50 blur-3xl dark:bg-[#6e1b87]/30" />
+        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-[#7ec9be]/40 blur-3xl" />
+        <div className="absolute left-10 top-60 h-[200px] w-[200px] rounded-full bg-[#a8d8ae]/50 blur-3xl" />
       </div>
       <div className="mx-auto max-w-7xl px-6 py-28 text-center">
         <h1 className="mx-auto max-w-4xl text-5xl font-black leading-[1.05] tracking-tight sm:text-7xl">
@@ -122,7 +130,7 @@ function Hero() {
             className="bg-clip-text text-transparent"
             style={{
               backgroundImage:
-                "linear-gradient(120deg, #6e1b87 0%, #896bcf 35%, #c9ebe5 70%, #dbf4d6 100%)",
+                "linear-gradient(120deg, #6e1b87 0%, #896bcf 38%, #6fb7a4 78%, #5ea38a 100%)",
             }}
           >
             Entendé cómo se siente tu empresa por dentro.
