@@ -579,19 +579,16 @@ function AISummaryPreview() {
   ];
 
   return (
-    <section className="relative overflow-hidden py-24" style={{ background: "linear-gradient(180deg, #ffffff 0%, #f3edff 100%)" }}>
+    <section className="huma-section-a relative overflow-hidden py-24">
       <div className="mx-auto max-w-5xl px-6">
         <div className="mb-10 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#4723a3]">Resúmenes inteligentes</p>
-          <h3 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#362f48]">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">Resúmenes inteligentes</p>
+          <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             Insights generados con IA, listos para accionar.
           </h3>
         </div>
 
-        <div
-          className="relative overflow-hidden rounded-[2rem] border border-white/70 p-8 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl"
-          style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(233,213,255,0.6) 100%)" }}
-        >
+        <div className="huma-glass-violet relative overflow-hidden rounded-[2rem] p-8 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl">
           <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-[#896bcf]/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-10 -left-10 h-48 w-48 rounded-full bg-[#9de5de]/30 blur-3xl" />
 
@@ -600,8 +597,8 @@ function AISummaryPreview() {
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-widest text-[#896bcf]">Generado por HUMA AI</p>
-              <p className="text-lg font-bold text-[#362f48]">Resumen — Encuesta Q1</p>
+              <p className="text-xs font-medium uppercase tracking-widest text-[#896bcf] dark:text-[#c9a8ff]">Generado por HUMA AI</p>
+              <p className="huma-ink text-lg font-bold">Resumen — Encuesta Q1</p>
             </div>
           </div>
 
@@ -609,16 +606,15 @@ function AISummaryPreview() {
             {insights.map((i, idx) => (
               <li
                 key={idx}
-                className="group flex items-start gap-3 rounded-2xl border border-white/80 bg-white/80 p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
+                className="huma-card group flex items-start gap-3 rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
               >
                 <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#dbf4d6] to-[#9de5de] text-xs font-bold text-[#1f3a1d]">
                   {idx + 1}
                 </span>
-                <p className="text-sm leading-relaxed text-[#362f48]">{i}</p>
+                <p className="huma-ink text-sm leading-relaxed">{i}</p>
               </li>
             ))}
           </ul>
-
         </div>
       </div>
     </section>
