@@ -303,19 +303,16 @@ function AnalyticsPreview() {
     .join(", ");
 
   return (
-    <section className="relative overflow-hidden py-24" style={{ background: "linear-gradient(180deg, #ffffff 0%, #f3edff 100%)" }}>
+    <section className="huma-section-a relative overflow-hidden py-24">
       <div className="mx-auto max-w-6xl px-6">
         <div className="mb-10 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#4723a3]">People Analytics</p>
-          <h3 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#362f48]">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">People Analytics</p>
+          <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             Tu equipo, en una sola vista.
           </h3>
         </div>
 
-        <div
-          className="relative overflow-hidden rounded-[2rem] border border-white/60 p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl sm:p-8"
-          style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(195,238,249,0.45) 60%, rgba(143,227,210,0.35) 100%)" }}
-        >
+        <div className="huma-glass relative overflow-hidden rounded-[2rem] p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl sm:p-8">
           <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[#6c6af2]/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-[#8fe3d2]/30 blur-3xl" />
 
@@ -324,7 +321,7 @@ function AnalyticsPreview() {
             <span className="h-2.5 w-2.5 rounded-full bg-[#ff6b6b]/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#ffd66b]/80" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#8fe3d2]" />
-            <div className="ml-3 text-xs text-[#362f48]/60">app.huma.io/analytics</div>
+            <div className="huma-ink-soft ml-3 text-xs">app.huma.io/analytics</div>
           </div>
 
           {/* KPI cards */}
