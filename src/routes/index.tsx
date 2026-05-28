@@ -433,6 +433,7 @@ function CalendarPreview() {
   const events: Record<number, { label: string; color: string; team: string }[]> = {
     8: [{ label: "🎂 Raquel Márquez", color: "#F6E7A1", team: "Comercial" }],
     14: [{ label: "✨ Ingresa Felipe González", color: "#dbf4d6", team: "MKT" }],
+    19: [{ label: "🥂 Aniversario Camila Torres", color: "#9de5de", team: "RRHH" }],
     22: [{ label: "🎉 CumpleMes Gustavo Indigo", color: "#E9D5FF", team: "Comercial" }],
   };
 
@@ -499,17 +500,30 @@ function CalendarPreview() {
             })}
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { title: "Cumpleaños Raquel Márquez", team: "Team Comercial", color: "#F6E7A1" },
               { title: "Ingresa Felipe González", team: "Team MKT", color: "#dbf4d6" },
+              { title: "Aniversario Camila Torres", team: "Team RRHH", color: "#9de5de" },
               { title: "CumpleMes Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
             ].map((e) => (
-              <div key={e.title} className="flex items-center gap-3 rounded-2xl border border-[#362f48]/10 bg-white p-3">
-                <span className="h-10 w-1.5 rounded-full" style={{ background: e.color }} />
-                <div>
-                  <p className="text-sm font-semibold text-[#362f48]">{e.title}</p>
-                  <p className="text-xs text-[#362f48]/60">{e.team}</p>
+              <div key={e.title} className="flex flex-col gap-3 rounded-2xl border border-[#362f48]/10 bg-white p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                <div className="flex items-center gap-3">
+                  <span className="h-10 w-1.5 rounded-full" style={{ background: e.color }} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#362f48]">{e.title}</p>
+                    <p className="text-xs text-[#362f48]/60">{e.team}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#896bcf]/30 bg-[#E9D5FF]/40 px-3 py-1.5 text-[11px] font-semibold text-[#6e1b87] transition-all hover:bg-[#E9D5FF]/80">
+                    <Mail className="h-3 w-3" />
+                    Enviar mail
+                  </button>
+                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#362f48]/10 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#362f48] transition-all hover:bg-[#dbf4d6]/40">
+                    <Clock className="h-3 w-3" />
+                    Programar
+                  </button>
                 </div>
               </div>
             ))}
