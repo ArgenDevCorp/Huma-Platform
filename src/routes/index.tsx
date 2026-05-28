@@ -538,9 +538,10 @@ function CalendarPreview() {
 
 function AISummaryPreview() {
   const insights = [
-    "El 70% de la empresa entiende claramente los objetivos organizacionales.",
-    "El equipo de Marketing mostró menor percepción de liderazgo claro.",
-    "Los nuevos ingresos valoraron positivamente el onboarding.",
+    "El 70% de las personas en la compañía entiende claramente los objetivos organizacionales.",
+    "El equipo Comercial muestra menor percepción de acompañamiento por parte de sus líderes.",
+    "Marketing presenta menor claridad sobre los objetivos del próximo Q.",
+    "Finanzas obtuvo el porcentaje más positivo en satisfacción general dentro de las encuestas.",
   ];
 
   return (
@@ -568,9 +569,6 @@ function AISummaryPreview() {
               <p className="text-xs font-medium uppercase tracking-widest text-[#896bcf]">Generado por HUMA AI</p>
               <p className="text-lg font-bold text-[#362f48]">Resumen — Encuesta Q1</p>
             </div>
-            <span className="ml-auto rounded-full border border-[#896bcf]/30 bg-white/60 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6e1b87]">
-              Actualizado hoy
-            </span>
           </div>
 
           <ul className="mt-6 space-y-3">
@@ -587,12 +585,6 @@ function AISummaryPreview() {
             ))}
           </ul>
 
-          <div className="mt-6 flex flex-wrap gap-2 text-[11px] font-medium">
-            <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#6e1b87]">#clima</span>
-            <span className="rounded-full bg-[#dbf4d6] px-3 py-1 text-[#1f3a1d]">#onboarding</span>
-            <span className="rounded-full bg-[#c3eef9] px-3 py-1 text-[#0a3a52]">#liderazgo</span>
-            <span className="rounded-full bg-[#F6E7A1] px-3 py-1 text-[#7a5a00]">#Q1-2026</span>
-          </div>
         </div>
       </div>
     </section>
