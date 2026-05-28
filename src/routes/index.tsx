@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2, Sparkles, Mail, Clock, TrendingUp, TrendingDown } from "lucide-react";
+import humaLogo from "@/assets/huma-logo.png";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -51,11 +52,9 @@ function Nav() {
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
         <Link to="/" className="flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-[#6e1b87] to-[#896bcf] text-lg font-black text-white shadow-lg shadow-[#896bcf]/30">
-            H
-          </div>
-          <span className="bg-gradient-to-r from-[#6e1b87] via-[#896bcf] to-[#6e1b87] bg-clip-text text-2xl font-black tracking-tight text-transparent">
-            HUMA
+          <img src={humaLogo} alt="HUMA" className="h-12 w-12 object-contain" />
+          <span className="text-3xl font-black tracking-tight text-[#3b1758]">
+            huma
           </span>
         </Link>
         <nav className="hidden items-center gap-10 text-sm font-medium text-muted-foreground md:flex">
