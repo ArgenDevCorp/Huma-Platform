@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { CheckCircle2, Sparkles, Mail, Clock, TrendingUp, TrendingDown } from "lucide-react";
-import humaLogo from "@/assets/huma-logo.png";
+import { CheckCircle2, Sparkles, Mail, Clock, MoreHorizontal, TrendingUp, TrendingDown } from "lucide-react";
+import humaLogo from "@/assets/huma-isotype.png";
 
 export const Route = createFileRoute("/")({
   component: Landing,
