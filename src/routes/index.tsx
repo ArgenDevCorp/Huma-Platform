@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { CheckCircle2, Sparkles, Mail, Clock, TrendingUp, TrendingDown } from "lucide-react";
-import humaLogo from "@/assets/huma-logo.png";
+import { CheckCircle2, Sparkles, Mail, Clock, MoreHorizontal, TrendingUp, TrendingDown } from "lucide-react";
+import humaLogo from "@/assets/huma-isotype.png";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -49,11 +49,16 @@ function Nav() {
     smoothScrollTo(id);
   };
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-md">
+      <div className="mx-auto flex h-24 max-w-7xl items-center justify-between px-6">
         <Link to="/" className="flex items-center gap-3">
-          <img src={humaLogo} alt="HUMA" className="h-12 w-12 object-contain" />
-          <span className="text-3xl font-black tracking-tight text-[#3b1758]">
+          <img
+            src={humaLogo}
+            alt="HUMA"
+            className="h-16 w-16 object-contain drop-shadow-[0_4px_20px_rgba(110,27,135,0.25)] sm:h-20 sm:w-20"
+            style={{ mixBlendMode: "multiply" }}
+          />
+          <span className="text-4xl font-black lowercase tracking-tight text-[#3b1758] dark:text-[#e9d5ff] sm:text-5xl">
             huma
           </span>
         </Link>
@@ -106,10 +111,18 @@ function Nav() {
 function Hero() {
   return (
     <section className="relative overflow-hidden">
+      {/* Hero halo: integrates with logo color, fades into background by the headline */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px]"
+        style={{
+          background:
+            "linear-gradient(180deg, #d9c9ee 0%, #e6dcf3 22%, #f0e8f7 50%, var(--background) 92%)",
+        }}
+      />
       <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-[#E9D5FF]/60 blur-3xl" />
-        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-[#9de5de]/50 blur-3xl" />
-        <div className="absolute left-10 top-60 h-[200px] w-[200px] rounded-full bg-[#dbf4d6]/60 blur-3xl" />
+        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-[#E9D5FF]/50 blur-3xl dark:bg-[#6e1b87]/30" />
+        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-[#7ec9be]/40 blur-3xl" />
+        <div className="absolute left-10 top-60 h-[200px] w-[200px] rounded-full bg-[#a8d8ae]/50 blur-3xl" />
       </div>
       <div className="mx-auto max-w-7xl px-6 py-28 text-center">
         <h1 className="mx-auto max-w-4xl text-5xl font-black leading-[1.05] tracking-tight sm:text-7xl">
@@ -117,7 +130,7 @@ function Hero() {
             className="bg-clip-text text-transparent"
             style={{
               backgroundImage:
-                "linear-gradient(120deg, #6e1b87 0%, #896bcf 35%, #c9ebe5 70%, #dbf4d6 100%)",
+                "linear-gradient(120deg, #6e1b87 0%, #896bcf 38%, #6fb7a4 78%, #5ea38a 100%)",
             }}
           >
             Entendé cómo se siente tu empresa por dentro.
@@ -290,19 +303,16 @@ function AnalyticsPreview() {
     .join(", ");
 
   return (
-    <section className="relative overflow-hidden py-24" style={{ background: "linear-gradient(180deg, #ffffff 0%, #f3edff 100%)" }}>
+    <section className="huma-section-a relative overflow-hidden py-24">
       <div className="mx-auto max-w-6xl px-6">
         <div className="mb-10 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#4723a3]">People Analytics</p>
-          <h3 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#362f48]">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">People Analytics</p>
+          <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             Tu equipo, en una sola vista.
           </h3>
         </div>
 
-        <div
-          className="relative overflow-hidden rounded-[2rem] border border-white/60 p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl sm:p-8"
-          style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(195,238,249,0.45) 60%, rgba(143,227,210,0.35) 100%)" }}
-        >
+        <div className="huma-glass relative overflow-hidden rounded-[2rem] p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl sm:p-8">
           <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[#6c6af2]/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-[#8fe3d2]/30 blur-3xl" />
 
@@ -311,7 +321,7 @@ function AnalyticsPreview() {
             <span className="h-2.5 w-2.5 rounded-full bg-[#ff6b6b]/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#ffd66b]/80" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#8fe3d2]" />
-            <div className="ml-3 text-xs text-[#362f48]/60">app.huma.io/analytics</div>
+            <div className="huma-ink-soft ml-3 text-xs">app.huma.io/analytics</div>
           </div>
 
           {/* KPI cards */}
@@ -324,15 +334,17 @@ function AnalyticsPreview() {
             ].map((k) => {
               const positive = k.delta > 0;
               const isGood = k.good;
-              const badgeBg = isGood ? "bg-[#e6f7ee] text-[#1f9d6e]" : "bg-[#fde9e7] text-[#c44339]";
+              const badgeBg = isGood
+                ? "bg-[#e6f7ee] text-[#1f9d6e] dark:bg-[#1f9d6e]/15 dark:text-[#7fe3b6]"
+                : "bg-[#fde9e7] text-[#c44339] dark:bg-[#c44339]/15 dark:text-[#ffb3ad]";
               const Icon = positive ? TrendingUp : TrendingDown;
               return (
                 <div
                   key={k.l}
-                  className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_40px_-12px_rgba(71,35,163,0.25)]"
+                  className="huma-card rounded-2xl p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_40px_-12px_rgba(71,35,163,0.25)]"
                 >
-                  <p className="text-xs font-medium text-[#362f48]/70">{k.l}</p>
-                  <p className="mt-2 text-4xl font-black tracking-tight text-[#362f48]">{k.v}</p>
+                  <p className="huma-ink-soft text-xs font-medium">{k.l}</p>
+                  <p className="huma-ink mt-2 text-4xl font-black tracking-tight">{k.v}</p>
                   <div className={`mt-3 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${badgeBg}`}>
                     <Icon className="h-3 w-3" />
                     {positive ? "+" : ""}{k.delta}% vs. mes anterior
@@ -344,10 +356,10 @@ function AnalyticsPreview() {
 
           <div className="mt-6 grid gap-4 md:grid-cols-5">
             {/* Bar + line chart */}
-            <div className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-3">
+            <div className="huma-card rounded-2xl p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-3">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-[#362f48]">Ingresos vs bajas</p>
-                <div className="flex gap-3 text-[10px] text-[#362f48]/70">
+                <p className="huma-ink text-sm font-semibold">Ingresos vs bajas</p>
+                <div className="huma-ink-soft flex gap-3 text-[10px]">
                   <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#896bcf]" /> Ingresos</span>
                   <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#F6E7A1]" /> Bajas</span>
                   <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm" style={{ background: rotColor }} /> Rotación %</span>
@@ -386,34 +398,34 @@ function AnalyticsPreview() {
                   ))}
                 </svg>
               </div>
-              <div className="mt-2 flex justify-between text-[10px] text-[#362f48]/55">
+              <div className="huma-ink-soft mt-2 flex justify-between text-[10px]">
                 {bars.map((b) => <span key={b.m}>{b.m}</span>)}
               </div>
             </div>
 
             {/* Pie chart — protagonist */}
-            <div className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-2">
-              <p className="text-sm font-semibold text-[#362f48]">Distribución de personal por área</p>
+            <div className="huma-card rounded-2xl p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-2">
+              <p className="huma-ink text-sm font-semibold">Distribución de personal por área</p>
               <div className="mt-4 flex flex-col items-center gap-4">
                 <div
                   className="relative h-52 w-52 shrink-0 rounded-full shadow-[inset_0_0_30px_rgba(71,35,163,0.08)]"
                   style={{ background: `conic-gradient(${pieBg})` }}
                 >
-                  <div className="absolute inset-[22%] grid place-items-center rounded-full bg-white shadow-sm">
+                  <div className="absolute inset-[22%] grid place-items-center rounded-full bg-white shadow-sm dark:bg-[#1a1132]">
                     <div className="text-center">
-                      <p className="text-2xl font-black text-[#362f48]">{total}</p>
-                      <p className="text-[10px] text-[#362f48]/60">personas</p>
+                      <p className="huma-ink text-2xl font-black">{total}</p>
+                      <p className="huma-ink-soft text-[10px]">personas</p>
                     </div>
                   </div>
                 </div>
                 <ul className="grid w-full grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
                   {teams.map((t) => (
                     <li key={t.n} className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-[#362f48]">
+                      <span className="huma-ink flex items-center gap-2">
                         <span className="h-2.5 w-2.5 rounded-sm" style={{ background: t.c }} />
                         {t.n}
                       </span>
-                      <span className="font-semibold text-[#362f48]/70">{t.v}</span>
+                      <span className="huma-ink-soft font-semibold">{t.v}</span>
                     </li>
                   ))}
                 </ul>
@@ -429,38 +441,46 @@ function AnalyticsPreview() {
 /* ============== PREVIEW: CALENDAR ============== */
 
 function CalendarPreview() {
-  const days = Array.from({ length: 35 }, (_, i) => i - 2); // Jan starts on Wed for example
+  const days = Array.from({ length: 35 }, (_, i) => i - 2);
   const events: Record<number, { label: string; color: string; team: string }[]> = {
     8: [{ label: "🎂 Raquel Márquez", color: "#F6E7A1", team: "Comercial" }],
     14: [{ label: "✨ Ingresa Felipe González", color: "#dbf4d6", team: "MKT" }],
     19: [{ label: "🥂 Aniversario Camila Torres", color: "#9de5de", team: "RRHH" }],
-    22: [{ label: "🎉 CumpleMes Gustavo Indigo", color: "#E9D5FF", team: "Comercial" }],
+    22: [{ label: "🌱 1er mes · Gustavo Indigo", color: "#E9D5FF", team: "Comercial" }],
   };
 
+  const cards = [
+    { day: 8, title: "Cumpleaños Raquel Márquez", team: "Team Comercial", color: "#F6E7A1" },
+    { day: 14, title: "Ingresa Felipe González", team: "Team MKT", color: "#dbf4d6" },
+    { day: 19, title: "Aniversario Camila Torres", team: "Team RRHH", color: "#9de5de" },
+    { day: 22, title: "Primer mes en HUMA · Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
+  ];
+
   return (
-    <section className="relative overflow-hidden py-24" style={{ background: "linear-gradient(180deg, #f3edff 0%, #ffffff 100%)" }}>
+    <section className="huma-section-b relative overflow-hidden py-24">
       <div className="mx-auto max-w-6xl px-6">
         <div className="mb-10 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#4723a3]">Calendario</p>
-          <h3 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#362f48]">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">Calendario</p>
+          <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             Nunca más olvides un cumple, un ingreso o un aniversario.
           </h3>
         </div>
 
-        <div className="rounded-[2rem] border border-white/70 bg-white/80 p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.25)] backdrop-blur-xl sm:p-8">
-          <div className="mb-6 flex items-center justify-between">
+        <div className="huma-card rounded-[2rem] p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.25)] backdrop-blur-xl sm:p-8">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs uppercase tracking-widest text-[#362f48]/60">Mes</p>
-              <p className="text-2xl font-bold text-[#362f48]">Enero</p>
+              <p className="huma-ink-soft text-xs uppercase tracking-widest">Mes</p>
+              <p className="huma-ink text-2xl font-bold">Enero</p>
             </div>
-            <div className="flex gap-2 text-xs text-[#362f48]/70">
-              <span className="rounded-full bg-[#F6E7A1]/60 px-3 py-1">Cumpleaños</span>
-              <span className="rounded-full bg-[#dbf4d6] px-3 py-1">Ingresos</span>
-              <span className="rounded-full bg-[#E9D5FF] px-3 py-1">CumpleMes</span>
+            <div className="huma-ink-soft flex flex-wrap gap-2 text-xs">
+              <span className="rounded-full bg-[#F6E7A1]/70 px-3 py-1 text-[#5a4a14]">🎂 Cumpleaños</span>
+              <span className="rounded-full bg-[#dbf4d6] px-3 py-1 text-[#1f3a1d]">✨ Ingresos</span>
+              <span className="rounded-full bg-[#9de5de] px-3 py-1 text-[#0e3a36]">🥂 Aniversario</span>
+              <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#3b1758]">🌱 Primer mes en HUMA</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-2 text-center text-[10px] font-semibold uppercase text-[#362f48]/50">
+          <div className="huma-ink-soft grid grid-cols-7 gap-2 text-center text-[10px] font-semibold uppercase">
             {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
               <div key={d} className="py-1">{d}</div>
             ))}
@@ -474,13 +494,13 @@ function CalendarPreview() {
                   key={i}
                   className={`min-h-[88px] rounded-xl border p-2 text-left transition-all ${
                     valid
-                      ? "border-[#362f48]/10 bg-white hover:-translate-y-0.5 hover:border-[#896bcf]/40 hover:shadow-md"
+                      ? "border-[#362f48]/10 bg-white hover:-translate-y-0.5 hover:border-[#896bcf]/40 hover:shadow-md dark:border-white/10 dark:bg-white/5 dark:hover:border-[#c9a8ff]/40"
                       : "border-transparent bg-transparent"
                   }`}
                 >
                   {valid && (
                     <>
-                      <p className="text-xs font-semibold text-[#362f48]/70">{d}</p>
+                      <p className="huma-ink-soft text-xs font-semibold">{d}</p>
                       <div className="mt-1 space-y-1">
                         {evs.map((e, j) => (
                           <div
@@ -500,30 +520,44 @@ function CalendarPreview() {
             })}
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { title: "Cumpleaños Raquel Márquez", team: "Team Comercial", color: "#F6E7A1" },
-              { title: "Ingresa Felipe González", team: "Team MKT", color: "#dbf4d6" },
-              { title: "Aniversario Camila Torres", team: "Team RRHH", color: "#9de5de" },
-              { title: "CumpleMes Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
-            ].map((e) => (
-              <div key={e.title} className="flex flex-col gap-3 rounded-2xl border border-[#362f48]/10 bg-white p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-                <div className="flex items-center gap-3">
-                  <span className="h-10 w-1.5 rounded-full" style={{ background: e.color }} />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#362f48]">{e.title}</p>
-                    <p className="text-xs text-[#362f48]/60">{e.team}</p>
-                  </div>
+          {/* Event cards — premium Google Calendar style */}
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            {cards.map((e) => (
+              <div
+                key={e.title}
+                className="group relative flex items-stretch gap-4 rounded-2xl border border-white/60 bg-white/70 p-4 shadow-[0_10px_40px_-15px_rgba(71,35,163,0.2)] backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_50px_-15px_rgba(71,35,163,0.35)] dark:border-white/10 dark:bg-white/5"
+              >
+                {/* Big day number */}
+                <div className="flex shrink-0 items-center">
+                  <p className="huma-ink text-5xl font-black leading-none tracking-tight tabular-nums">
+                    {String(e.day).padStart(2, "0")}
+                  </p>
                 </div>
-                <div className="flex gap-2">
-                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#896bcf]/30 bg-[#E9D5FF]/40 px-3 py-1.5 text-[11px] font-semibold text-[#6e1b87] transition-all hover:bg-[#E9D5FF]/80">
-                    <Mail className="h-3 w-3" />
-                    Enviar mail
-                  </button>
-                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#362f48]/10 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#362f48] transition-all hover:bg-[#dbf4d6]/40">
-                    <Clock className="h-3 w-3" />
-                    Programar
-                  </button>
+                {/* Vertical pastel separator */}
+                <span
+                  className="my-1 w-[3px] shrink-0 rounded-full"
+                  style={{ background: `linear-gradient(180deg, ${e.color}, ${e.color}80)` }}
+                />
+                {/* Right side */}
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="huma-ink truncate text-sm font-bold">{e.title}</p>
+                    <p className="huma-ink-soft text-xs">{e.team}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button className="inline-flex items-center gap-1 rounded-full border border-[#896bcf]/30 bg-[#E9D5FF]/50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6e1b87] transition-all hover:bg-[#E9D5FF] dark:border-[#c9a8ff]/30 dark:bg-[#6e1b87]/30 dark:text-[#e9d5ff] dark:hover:bg-[#6e1b87]/50">
+                      <Mail className="h-3 w-3" />
+                      Enviar mail
+                    </button>
+                    <button className="inline-flex items-center gap-1 rounded-full border border-[#362f48]/15 bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#362f48] transition-all hover:bg-[#dbf4d6]/50 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20">
+                      <Clock className="h-3 w-3" />
+                      Programar
+                    </button>
+                    <button className="inline-flex items-center gap-1 rounded-full border border-[#362f48]/15 bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#362f48] transition-all hover:bg-[#F6E7A1]/50 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20">
+                      <MoreHorizontal className="h-3 w-3" />
+                      Acciones
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -545,19 +579,16 @@ function AISummaryPreview() {
   ];
 
   return (
-    <section className="relative overflow-hidden py-24" style={{ background: "linear-gradient(180deg, #ffffff 0%, #f3edff 100%)" }}>
+    <section className="huma-section-a relative overflow-hidden py-24">
       <div className="mx-auto max-w-5xl px-6">
         <div className="mb-10 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#4723a3]">Resúmenes inteligentes</p>
-          <h3 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#362f48]">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">Resúmenes inteligentes</p>
+          <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             Insights generados con IA, listos para accionar.
           </h3>
         </div>
 
-        <div
-          className="relative overflow-hidden rounded-[2rem] border border-white/70 p-8 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl"
-          style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.92) 0%, rgba(233,213,255,0.6) 100%)" }}
-        >
+        <div className="huma-glass-violet relative overflow-hidden rounded-[2rem] p-8 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.35)] backdrop-blur-xl">
           <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-[#896bcf]/25 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-10 -left-10 h-48 w-48 rounded-full bg-[#9de5de]/30 blur-3xl" />
 
@@ -566,8 +597,8 @@ function AISummaryPreview() {
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-widest text-[#896bcf]">Generado por HUMA AI</p>
-              <p className="text-lg font-bold text-[#362f48]">Resumen — Encuesta Q1</p>
+              <p className="text-xs font-medium uppercase tracking-widest text-[#896bcf] dark:text-[#c9a8ff]">Generado por HUMA AI</p>
+              <p className="huma-ink text-lg font-bold">Resumen — Encuesta Q1</p>
             </div>
           </div>
 
@@ -575,16 +606,15 @@ function AISummaryPreview() {
             {insights.map((i, idx) => (
               <li
                 key={idx}
-                className="group flex items-start gap-3 rounded-2xl border border-white/80 bg-white/80 p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
+                className="huma-card group flex items-start gap-3 rounded-2xl p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
               >
                 <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#dbf4d6] to-[#9de5de] text-xs font-bold text-[#1f3a1d]">
                   {idx + 1}
                 </span>
-                <p className="text-sm leading-relaxed text-[#362f48]">{i}</p>
+                <p className="huma-ink text-sm leading-relaxed">{i}</p>
               </li>
             ))}
           </ul>
-
         </div>
       </div>
     </section>
