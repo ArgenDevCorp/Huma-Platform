@@ -344,52 +344,44 @@ function AnalyticsPreview() {
 
           <div className="mt-6 grid gap-4 md:grid-cols-5">
             {/* Bar + line chart */}
-            <div className="rounded-2xl border border-white/70 bg-white/75 p-5 backdrop-blur-md md:col-span-3">
+            <div className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-3">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold text-[#362f48]">Ingresos vs bajas</p>
                 <div className="flex gap-3 text-[10px] text-[#362f48]/70">
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#6c6af2]" /> Ingresos</span>
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#c3eef9]" /> Bajas</span>
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#4723a3]" /> Rotación %</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#896bcf]" /> Ingresos</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#F6E7A1]" /> Bajas</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm" style={{ background: rotColor }} /> Rotación %</span>
                 </div>
               </div>
-              <div className="relative mt-5 h-44">
-                {/* Bars */}
+              <div className="relative mt-5 h-48">
                 <div className="absolute inset-0 flex items-end justify-between gap-3 px-1">
                   {bars.map((b) => (
                     <div key={b.m} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                      <div className="flex h-full w-full items-end justify-center gap-1">
-                        <div className="w-1/3 rounded-t-md bg-[#6c6af2]" style={{ height: `${(b.in / max) * 100}%` }} />
-                        <div className="w-1/3 rounded-t-md bg-[#c3eef9]" style={{ height: `${(b.out / max) * 100}%` }} />
+                      <div className="flex h-full w-full items-end justify-center gap-1.5">
+                        <div className="w-2/5 rounded-t-md bg-[#896bcf]" style={{ height: `${(b.in / max) * 100}%` }} />
+                        <div className="w-2/5 rounded-t-md bg-[#F6E7A1]" style={{ height: `${(b.out / max) * 100}%` }} />
                       </div>
                     </div>
                   ))}
                 </div>
-                {/* Rotation line overlay */}
                 <svg viewBox="0 0 600 180" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-                  <defs>
-                    <linearGradient id="rotline" x1="0" x2="1">
-                      <stop offset="0%" stopColor="#4723a3" />
-                      <stop offset="100%" stopColor="#6c6af2" />
-                    </linearGradient>
-                  </defs>
                   <polyline
                     fill="none"
-                    stroke="url(#rotline)"
+                    stroke={rotColor}
                     strokeWidth="3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     points={rotation
-                      .map((r, i) => `${(i / (rotation.length - 1)) * 580 + 10},${180 - (r / 10) * 160}`)
+                      .map((r, i) => `${(i / (rotation.length - 1)) * 580 + 10},${180 - (r / 12) * 160}`)
                       .join(" ")}
                   />
                   {rotation.map((r, i) => (
                     <circle
                       key={i}
                       cx={(i / (rotation.length - 1)) * 580 + 10}
-                      cy={180 - (r / 10) * 160}
+                      cy={180 - (r / 12) * 160}
                       r="4"
-                      fill="#4723a3"
+                      fill={rotColor}
                     />
                   ))}
                 </svg>
@@ -399,22 +391,22 @@ function AnalyticsPreview() {
               </div>
             </div>
 
-            {/* Pie chart */}
-            <div className="rounded-2xl border border-white/70 bg-white/75 p-5 backdrop-blur-md md:col-span-2">
-              <p className="text-sm font-semibold text-[#362f48]">Personas por equipo</p>
-              <div className="mt-4 flex items-center gap-5">
+            {/* Pie chart — protagonist */}
+            <div className="rounded-2xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_30px_-12px_rgba(71,35,163,0.15)] backdrop-blur-md md:col-span-2">
+              <p className="text-sm font-semibold text-[#362f48]">Distribución de personal por área</p>
+              <div className="mt-4 flex flex-col items-center gap-4">
                 <div
-                  className="relative h-32 w-32 shrink-0 rounded-full shadow-inner"
+                  className="relative h-52 w-52 shrink-0 rounded-full shadow-[inset_0_0_30px_rgba(71,35,163,0.08)]"
                   style={{ background: `conic-gradient(${pieBg})` }}
                 >
-                  <div className="absolute inset-[18%] grid place-items-center rounded-full bg-white">
+                  <div className="absolute inset-[22%] grid place-items-center rounded-full bg-white shadow-sm">
                     <div className="text-center">
-                      <p className="text-xl font-bold text-[#362f48]">{total}</p>
+                      <p className="text-2xl font-black text-[#362f48]">{total}</p>
                       <p className="text-[10px] text-[#362f48]/60">personas</p>
                     </div>
                   </div>
                 </div>
-                <ul className="flex-1 space-y-2 text-xs">
+                <ul className="grid w-full grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
                   {teams.map((t) => (
                     <li key={t.n} className="flex items-center justify-between">
                       <span className="flex items-center gap-2 text-[#362f48]">
