@@ -600,25 +600,21 @@ function Pricing() {
       price: "$120",
       suffix: "USD / mes",
       tag: "Hasta 30 empleados",
-      cta: "Iniciar mi plan Start",
-      gradient: "linear-gradient(160deg, #efe1d9 0%, #f9d8c9 100%)",
+      cta: "ELEGIR START",
     },
     {
       name: "GROWTH",
       price: "$249",
       suffix: "USD / mes",
       tag: "Hasta 100 empleados",
-      cta: "Iniciar mi plan Growth",
-      gradient: "linear-gradient(160deg, #f9d8c9 0%, #cfaeb2 100%)",
-      featured: true,
+      cta: "ELEGIR GROWTH",
     },
     {
       name: "SCALE",
       price: "$449",
       suffix: "USD / mes",
       tag: "Hasta 200 empleados",
-      cta: "Iniciar mi plan Scale",
-      gradient: "linear-gradient(160deg, #cfaeb2 0%, #efe1d9 100%)",
+      cta: "ELEGIR SCALE",
     },
   ];
 
@@ -646,23 +642,20 @@ function Pricing() {
           {tiers.map((t) => (
             <div
               key={t.name}
-              className={`group relative overflow-hidden rounded-[2rem] border border-white/40 p-8 shadow-[0_15px_50px_-20px_rgba(106,11,111,0.25)] transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_30px_80px_-20px_rgba(106,11,111,0.4)] ${t.featured ? "md:scale-[1.04]" : ""}`}
-              style={{ background: t.gradient, color: "#6a0b6f" }}
+              className="group relative flex flex-col overflow-hidden rounded-[2rem] border border-white/60 p-8 shadow-[0_15px_50px_-20px_rgba(106,11,111,0.25)] transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_30px_80px_-20px_rgba(106,11,111,0.4)]"
+              style={{ background: "#f6d0cc", color: "#6a0b6f" }}
             >
-              {t.featured && (
-                <span className="absolute right-6 top-6 rounded-full bg-white/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6a0b6f] shadow-sm backdrop-blur">
-                  Más elegido
-                </span>
-              )}
-              <p className="text-xs font-bold uppercase tracking-[0.25em]">{t.name}</p>
-              <p className="mt-5 text-5xl font-black tracking-tight">{t.price}</p>
-              <p className="mt-1 text-sm font-medium opacity-80">{t.suffix}</p>
+              <p className="text-4xl font-black uppercase tracking-tight sm:text-5xl">{t.name}</p>
+              <div className="mt-6 flex items-baseline gap-2">
+                <p className="text-5xl font-black tracking-tight">{t.price}</p>
+                <p className="text-sm font-medium opacity-80">{t.suffix}</p>
+              </div>
               <p className="mt-3 text-sm font-semibold opacity-90">{t.tag}</p>
 
-              <ul className="mt-6 space-y-2.5 text-sm">
+              <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                 {features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#17afb7]" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: "#6a0b6f" }} />
                     <span className="opacity-90">{f}</span>
                   </li>
                 ))}
@@ -670,8 +663,10 @@ function Pricing() {
 
               <Link to="/register" className="mt-8 block">
                 <button
-                  className="w-full rounded-2xl px-5 py-3.5 text-sm font-semibold text-white shadow-md transition-all hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg"
-                  style={{ background: "linear-gradient(135deg, #83d7c4 0%, #17afb7 100%)" }}
+                  className="w-full rounded-2xl px-5 py-4 text-sm font-black uppercase tracking-[0.15em] shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg"
+                  style={{ background: "#fbfbca", color: "#6a0b6f" }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = "#a7ecd9")}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = "#fbfbca")}
                 >
                   {t.cta}
                 </button>
