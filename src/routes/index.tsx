@@ -441,38 +441,46 @@ function AnalyticsPreview() {
 /* ============== PREVIEW: CALENDAR ============== */
 
 function CalendarPreview() {
-  const days = Array.from({ length: 35 }, (_, i) => i - 2); // Jan starts on Wed for example
+  const days = Array.from({ length: 35 }, (_, i) => i - 2);
   const events: Record<number, { label: string; color: string; team: string }[]> = {
     8: [{ label: "🎂 Raquel Márquez", color: "#F6E7A1", team: "Comercial" }],
     14: [{ label: "✨ Ingresa Felipe González", color: "#dbf4d6", team: "MKT" }],
     19: [{ label: "🥂 Aniversario Camila Torres", color: "#9de5de", team: "RRHH" }],
-    22: [{ label: "🎉 CumpleMes Gustavo Indigo", color: "#E9D5FF", team: "Comercial" }],
+    22: [{ label: "🌱 1er mes · Gustavo Indigo", color: "#E9D5FF", team: "Comercial" }],
   };
 
+  const cards = [
+    { day: 8, title: "Cumpleaños Raquel Márquez", team: "Team Comercial", color: "#F6E7A1" },
+    { day: 14, title: "Ingresa Felipe González", team: "Team MKT", color: "#dbf4d6" },
+    { day: 19, title: "Aniversario Camila Torres", team: "Team RRHH", color: "#9de5de" },
+    { day: 22, title: "Primer mes en HUMA · Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
+  ];
+
   return (
-    <section className="relative overflow-hidden py-24" style={{ background: "linear-gradient(180deg, #f3edff 0%, #ffffff 100%)" }}>
+    <section className="huma-section-b relative overflow-hidden py-24">
       <div className="mx-auto max-w-6xl px-6">
         <div className="mb-10 text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#4723a3]">Calendario</p>
-          <h3 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl text-[#362f48]">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">Calendario</p>
+          <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             Nunca más olvides un cumple, un ingreso o un aniversario.
           </h3>
         </div>
 
-        <div className="rounded-[2rem] border border-white/70 bg-white/80 p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.25)] backdrop-blur-xl sm:p-8">
-          <div className="mb-6 flex items-center justify-between">
+        <div className="huma-card rounded-[2rem] p-6 shadow-[0_40px_100px_-30px_rgba(71,35,163,0.25)] backdrop-blur-xl sm:p-8">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs uppercase tracking-widest text-[#362f48]/60">Mes</p>
-              <p className="text-2xl font-bold text-[#362f48]">Enero</p>
+              <p className="huma-ink-soft text-xs uppercase tracking-widest">Mes</p>
+              <p className="huma-ink text-2xl font-bold">Enero</p>
             </div>
-            <div className="flex gap-2 text-xs text-[#362f48]/70">
-              <span className="rounded-full bg-[#F6E7A1]/60 px-3 py-1">Cumpleaños</span>
-              <span className="rounded-full bg-[#dbf4d6] px-3 py-1">Ingresos</span>
-              <span className="rounded-full bg-[#E9D5FF] px-3 py-1">CumpleMes</span>
+            <div className="huma-ink-soft flex flex-wrap gap-2 text-xs">
+              <span className="rounded-full bg-[#F6E7A1]/70 px-3 py-1 text-[#5a4a14]">🎂 Cumpleaños</span>
+              <span className="rounded-full bg-[#dbf4d6] px-3 py-1 text-[#1f3a1d]">✨ Ingresos</span>
+              <span className="rounded-full bg-[#9de5de] px-3 py-1 text-[#0e3a36]">🥂 Aniversario</span>
+              <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#3b1758]">🌱 Primer mes en HUMA</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-2 text-center text-[10px] font-semibold uppercase text-[#362f48]/50">
+          <div className="huma-ink-soft grid grid-cols-7 gap-2 text-center text-[10px] font-semibold uppercase">
             {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
               <div key={d} className="py-1">{d}</div>
             ))}
@@ -486,13 +494,13 @@ function CalendarPreview() {
                   key={i}
                   className={`min-h-[88px] rounded-xl border p-2 text-left transition-all ${
                     valid
-                      ? "border-[#362f48]/10 bg-white hover:-translate-y-0.5 hover:border-[#896bcf]/40 hover:shadow-md"
+                      ? "border-[#362f48]/10 bg-white hover:-translate-y-0.5 hover:border-[#896bcf]/40 hover:shadow-md dark:border-white/10 dark:bg-white/5 dark:hover:border-[#c9a8ff]/40"
                       : "border-transparent bg-transparent"
                   }`}
                 >
                   {valid && (
                     <>
-                      <p className="text-xs font-semibold text-[#362f48]/70">{d}</p>
+                      <p className="huma-ink-soft text-xs font-semibold">{d}</p>
                       <div className="mt-1 space-y-1">
                         {evs.map((e, j) => (
                           <div
@@ -512,30 +520,44 @@ function CalendarPreview() {
             })}
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { title: "Cumpleaños Raquel Márquez", team: "Team Comercial", color: "#F6E7A1" },
-              { title: "Ingresa Felipe González", team: "Team MKT", color: "#dbf4d6" },
-              { title: "Aniversario Camila Torres", team: "Team RRHH", color: "#9de5de" },
-              { title: "CumpleMes Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
-            ].map((e) => (
-              <div key={e.title} className="flex flex-col gap-3 rounded-2xl border border-[#362f48]/10 bg-white p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-                <div className="flex items-center gap-3">
-                  <span className="h-10 w-1.5 rounded-full" style={{ background: e.color }} />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#362f48]">{e.title}</p>
-                    <p className="text-xs text-[#362f48]/60">{e.team}</p>
-                  </div>
+          {/* Event cards — premium Google Calendar style */}
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            {cards.map((e) => (
+              <div
+                key={e.title}
+                className="group relative flex items-stretch gap-4 rounded-2xl border border-white/60 bg-white/70 p-4 shadow-[0_10px_40px_-15px_rgba(71,35,163,0.2)] backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_50px_-15px_rgba(71,35,163,0.35)] dark:border-white/10 dark:bg-white/5"
+              >
+                {/* Big day number */}
+                <div className="flex shrink-0 items-center">
+                  <p className="huma-ink text-5xl font-black leading-none tracking-tight tabular-nums">
+                    {String(e.day).padStart(2, "0")}
+                  </p>
                 </div>
-                <div className="flex gap-2">
-                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#896bcf]/30 bg-[#E9D5FF]/40 px-3 py-1.5 text-[11px] font-semibold text-[#6e1b87] transition-all hover:bg-[#E9D5FF]/80">
-                    <Mail className="h-3 w-3" />
-                    Enviar mail
-                  </button>
-                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#362f48]/10 bg-white px-3 py-1.5 text-[11px] font-semibold text-[#362f48] transition-all hover:bg-[#dbf4d6]/40">
-                    <Clock className="h-3 w-3" />
-                    Programar
-                  </button>
+                {/* Vertical pastel separator */}
+                <span
+                  className="my-1 w-[3px] shrink-0 rounded-full"
+                  style={{ background: `linear-gradient(180deg, ${e.color}, ${e.color}80)` }}
+                />
+                {/* Right side */}
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="huma-ink truncate text-sm font-bold">{e.title}</p>
+                    <p className="huma-ink-soft text-xs">{e.team}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button className="inline-flex items-center gap-1 rounded-full border border-[#896bcf]/30 bg-[#E9D5FF]/50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6e1b87] transition-all hover:bg-[#E9D5FF] dark:border-[#c9a8ff]/30 dark:bg-[#6e1b87]/30 dark:text-[#e9d5ff] dark:hover:bg-[#6e1b87]/50">
+                      <Mail className="h-3 w-3" />
+                      Enviar mail
+                    </button>
+                    <button className="inline-flex items-center gap-1 rounded-full border border-[#362f48]/15 bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#362f48] transition-all hover:bg-[#dbf4d6]/50 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20">
+                      <Clock className="h-3 w-3" />
+                      Programar
+                    </button>
+                    <button className="inline-flex items-center gap-1 rounded-full border border-[#362f48]/15 bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#362f48] transition-all hover:bg-[#F6E7A1]/50 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/20">
+                      <MoreHorizontal className="h-3 w-3" />
+                      Acciones
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
