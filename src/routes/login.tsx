@@ -12,8 +12,9 @@ function Login() {
   const onSubmit = (e: FormEvent) => { e.preventDefault(); navigate({ to: "/dashboard" }); };
   return (
     <AuthLayout
-      title="Bienvenido de nuevo"
+      title="Bienvenido"
       subtitle="Iniciá sesión en tu workspace HUMA."
+
       footer={<>¿No tenés cuenta? <Link to="/register" className="font-medium text-primary hover:underline">Registrate</Link></>}
     >
       <form onSubmit={onSubmit} className="space-y-4">
