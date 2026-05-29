@@ -113,12 +113,10 @@ function Hero() {
             "linear-gradient(180deg, #d9c9ee 0%, #e6dcf3 22%, #f0e8f7 50%, var(--background) 92%)",
         }}
       />
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-[#E9D5FF]/50 blur-3xl dark:bg-[#6e1b87]/30" />
-        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-[#7ec9be]/40 blur-3xl" />
-        <div className="absolute left-10 top-60 h-[200px] w-[200px] rounded-full bg-[#a8d8ae]/50 blur-3xl" />
-      </div>
+      {/* Organic background decor */}
+      <HeroDecor className="-z-10" />
       <div className="mx-auto max-w-7xl px-6 py-28 text-center">
+
         <h1 className="mx-auto max-w-4xl text-5xl font-black leading-[1.05] tracking-tight sm:text-7xl">
           <span
             className="bg-clip-text text-transparent"
@@ -453,7 +451,8 @@ function CalendarPreview() {
   return (
     <section className="huma-section-b relative overflow-hidden py-24">
       <div className="mx-auto max-w-6xl px-6">
-        <div className="mb-10 text-center">
+    { day: 22, title: "Primer mes en la empresa · Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
+
           <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">Calendario</p>
           <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             Nunca más olvides un cumple, un ingreso o un aniversario.
@@ -476,7 +475,8 @@ function CalendarPreview() {
 
           <div className="huma-ink-soft grid grid-cols-7 gap-2 text-center text-[10px] font-semibold uppercase">
             {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
-              <div key={d} className="py-1">{d}</div>
+              <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#3b1758]">🌱 Primer mes en la empresa</span>
+
             ))}
           </div>
           <div className="mt-1 grid grid-cols-7 gap-2">
