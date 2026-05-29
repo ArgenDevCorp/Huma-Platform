@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CheckCircle2, Sparkles, Mail, Clock, MoreHorizontal, TrendingUp, TrendingDown } from "lucide-react";
-import humaLogo from "@/assets/huma-isotype.png";
+import { HumaLogo } from "@/components/huma-logo";
+import { HeroDecor } from "@/components/hero-decor";
+
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -51,18 +53,10 @@ function Nav() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-md">
       <div className="mx-auto flex h-24 max-w-7xl items-center justify-between px-6">
-        <Link to="/" className="flex items-center gap-3">
-          <img
-            src={humaLogo}
-            alt="HUMA"
-            className="h-16 w-16 object-contain drop-shadow-[0_4px_20px_rgba(110,27,135,0.25)] sm:h-20 sm:w-20"
-            style={{ mixBlendMode: "multiply" }}
-          />
-          <span className="text-4xl font-black lowercase tracking-tight text-[#3b1758] dark:text-[#e9d5ff] sm:text-5xl">
-            huma
-          </span>
+        <Link to="/" className="flex items-center">
+          <HumaLogo size="lg" />
         </Link>
-        <nav className="hidden items-center gap-10 text-sm font-medium text-muted-foreground md:flex">
+        <nav className="hidden items-center gap-10 text-base font-medium text-muted-foreground md:flex">
           <a href="#producto" onClick={handle("producto")} className="transition-colors hover:text-foreground">
             Producto
           </a>
@@ -73,23 +67,23 @@ function Nav() {
             Contacto
           </a>
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <ThemeToggle />
           <Link to="/login">
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" className="h-10 text-sm font-medium">
               Iniciar sesión
             </Button>
           </Link>
           <Link to="/register">
             <Button
-              size="sm"
-              className="rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-5 text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
+              className="h-10 rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-6 text-sm font-semibold text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
             >
               Quiero ser parte
             </Button>
           </Link>
         </div>
       </div>
+
       {/* Scroll progress bar */}
       <div className="relative h-[3px] w-full bg-transparent">
         <div
@@ -119,12 +113,10 @@ function Hero() {
             "linear-gradient(180deg, #d9c9ee 0%, #e6dcf3 22%, #f0e8f7 50%, var(--background) 92%)",
         }}
       />
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-0 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-[#E9D5FF]/50 blur-3xl dark:bg-[#6e1b87]/30" />
-        <div className="absolute right-10 top-40 h-[260px] w-[260px] rounded-full bg-[#7ec9be]/40 blur-3xl" />
-        <div className="absolute left-10 top-60 h-[200px] w-[200px] rounded-full bg-[#a8d8ae]/50 blur-3xl" />
-      </div>
+      {/* Organic background decor */}
+      <HeroDecor className="-z-10" />
       <div className="mx-auto max-w-7xl px-6 py-28 text-center">
+
         <h1 className="mx-auto max-w-4xl text-5xl font-black leading-[1.05] tracking-tight sm:text-7xl">
           <span
             className="bg-clip-text text-transparent"
@@ -447,19 +439,22 @@ function CalendarPreview() {
     14: [{ label: "✨ Ingresa Felipe González", color: "#dbf4d6", team: "MKT" }],
     19: [{ label: "🥂 Aniversario Camila Torres", color: "#9de5de", team: "RRHH" }],
     22: [{ label: "🌱 1er mes · Gustavo Indigo", color: "#E9D5FF", team: "Comercial" }],
+
   };
 
   const cards = [
     { day: 8, title: "Cumpleaños Raquel Márquez", team: "Team Comercial", color: "#F6E7A1" },
     { day: 14, title: "Ingresa Felipe González", team: "Team MKT", color: "#dbf4d6" },
     { day: 19, title: "Aniversario Camila Torres", team: "Team RRHH", color: "#9de5de" },
-    { day: 22, title: "Primer mes en HUMA · Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
+    { day: 22, title: "Primer mes en la empresa · Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
+
   ];
 
   return (
     <section className="huma-section-b relative overflow-hidden py-24">
       <div className="mx-auto max-w-6xl px-6">
         <div className="mb-10 text-center">
+
           <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">Calendario</p>
           <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
             Nunca más olvides un cumple, un ingreso o un aniversario.
@@ -476,7 +471,8 @@ function CalendarPreview() {
               <span className="rounded-full bg-[#F6E7A1]/70 px-3 py-1 text-[#5a4a14]">🎂 Cumpleaños</span>
               <span className="rounded-full bg-[#dbf4d6] px-3 py-1 text-[#1f3a1d]">✨ Ingresos</span>
               <span className="rounded-full bg-[#9de5de] px-3 py-1 text-[#0e3a36]">🥂 Aniversario</span>
-              <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#3b1758]">🌱 Primer mes en HUMA</span>
+              <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#3b1758]">🌱 Primer mes en la empresa</span>
+
             </div>
           </div>
 
@@ -484,6 +480,7 @@ function CalendarPreview() {
             {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
               <div key={d} className="py-1">{d}</div>
             ))}
+
           </div>
           <div className="mt-1 grid grid-cols-7 gap-2">
             {days.map((d, i) => {
@@ -863,7 +860,8 @@ function SocialIcon({
       aria-label={label}
       target="_blank"
       rel="noreferrer"
-      className="grid h-14 w-14 place-items-center rounded-2xl shadow-[0_15px_40px_-10px_rgba(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:scale-110"
+      className="grid h-20 w-20 place-items-center rounded-3xl border border-white/70 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.35)] ring-1 ring-white/40 transition-all duration-300 hover:-translate-y-1 hover:scale-110"
+
       style={{ background: bg }}
     >
       {children}
@@ -873,7 +871,8 @@ function SocialIcon({
 
 function GmailIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
+
       <path fill="#4285F4" d="M22 6.5v11a1.5 1.5 0 0 1-1.5 1.5H18V8.3l-6 4.5-6-4.5V19H3.5A1.5 1.5 0 0 1 2 17.5v-11A1.5 1.5 0 0 1 3.5 5H4l8 6 8-6h.5A1.5 1.5 0 0 1 22 6.5Z" />
       <path fill="#34A853" d="M18 19V8.3l4-3V17.5a1.5 1.5 0 0 1-1.5 1.5H18Z" />
       <path fill="#FBBC04" d="M6 19V8.3L2 5.3V17.5A1.5 1.5 0 0 0 3.5 19H6Z" />
@@ -885,7 +884,8 @@ function GmailIcon() {
 
 function WhatsappIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
+
       <path
         fill="#25D366"
         d="M20.5 3.5A11 11 0 0 0 3.2 17l-1.2 4.5L6.7 20a11 11 0 0 0 13.8-16.5Zm-8.5 17a9 9 0 0 1-4.6-1.3l-.3-.2-2.7.8.8-2.6-.2-.3A9 9 0 1 1 12 20.5Zm5-6.7c-.3-.1-1.6-.8-1.9-.9-.3-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1-1.6-.8-2.7-1.4-3.8-3.2-.3-.5.3-.4.8-1.4.1-.2 0-.3 0-.5l-.9-2c-.2-.5-.4-.4-.6-.5h-.5c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.2 3.4 5.3 4.6 2 .8 2.7.8 3.7.7.6-.1 1.7-.7 2-1.3.2-.7.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3Z"
@@ -896,7 +896,8 @@ function WhatsappIcon() {
 
 function InstagramIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
+
       <defs>
         <radialGradient id="igGrad" cx="30%" cy="110%" r="120%">
           <stop offset="0%" stopColor="#FED576" />
