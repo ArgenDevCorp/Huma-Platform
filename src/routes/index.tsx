@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CheckCircle2, Sparkles, Mail, Clock, MoreHorizontal, TrendingUp, TrendingDown } from "lucide-react";
-import humaLogo from "@/assets/huma-isotype.png";
+import { HumaLogo } from "@/components/huma-logo";
+import { HeroDecor } from "@/components/hero-decor";
+
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -51,18 +53,10 @@ function Nav() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-md">
       <div className="mx-auto flex h-24 max-w-7xl items-center justify-between px-6">
-        <Link to="/" className="flex items-center gap-3">
-          <img
-            src={humaLogo}
-            alt="HUMA"
-            className="h-16 w-16 object-contain drop-shadow-[0_4px_20px_rgba(110,27,135,0.25)] sm:h-20 sm:w-20"
-            style={{ mixBlendMode: "multiply" }}
-          />
-          <span className="text-4xl font-black lowercase tracking-tight text-[#3b1758] dark:text-[#e9d5ff] sm:text-5xl">
-            huma
-          </span>
+        <Link to="/" className="flex items-center">
+          <HumaLogo size="lg" />
         </Link>
-        <nav className="hidden items-center gap-10 text-sm font-medium text-muted-foreground md:flex">
+        <nav className="hidden items-center gap-10 text-base font-medium text-muted-foreground md:flex">
           <a href="#producto" onClick={handle("producto")} className="transition-colors hover:text-foreground">
             Producto
           </a>
@@ -73,23 +67,23 @@ function Nav() {
             Contacto
           </a>
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <ThemeToggle />
           <Link to="/login">
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" className="h-10 text-sm font-medium">
               Iniciar sesión
             </Button>
           </Link>
           <Link to="/register">
             <Button
-              size="sm"
-              className="rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-5 text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
+              className="h-10 rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-6 text-sm font-semibold text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
             >
               Quiero ser parte
             </Button>
           </Link>
         </div>
       </div>
+
       {/* Scroll progress bar */}
       <div className="relative h-[3px] w-full bg-transparent">
         <div
