@@ -203,12 +203,14 @@ function Features() {
 
   return (
     <section id="producto" className="relative overflow-hidden border-t border-border/40 bg-background py-28">
+      <HeroDecor className="-z-10 opacity-70" />
       <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-[5%] top-20 h-72 w-72 rounded-full bg-[#E9D5FF]/60 blur-3xl" />
-        <div className="absolute right-[8%] top-1/3 h-80 w-80 rounded-full bg-[#9de5de]/40 blur-3xl" />
-        <div className="absolute bottom-10 left-1/3 h-72 w-72 rounded-full bg-[#F6E7A1]/40 blur-3xl" />
-        <div className="absolute right-1/4 bottom-20 h-60 w-60 rounded-full bg-[#dbf4d6]/50 blur-3xl" />
+        <div className="absolute left-[5%] top-20 h-72 w-72 rounded-full bg-[#E9D5FF]/40 blur-3xl" />
+        <div className="absolute right-[8%] top-1/3 h-80 w-80 rounded-full bg-[#dbf4d6]/40 blur-3xl" />
+        <div className="absolute bottom-10 left-1/3 h-72 w-72 rounded-full bg-[#d4e0cc]/40 blur-3xl" />
+        <div className="absolute right-1/4 bottom-20 h-60 w-60 rounded-full bg-[#8d64c6]/25 blur-3xl" />
       </div>
+
 
       <div className="mx-auto max-w-6xl px-6">
         <div className="mb-20 text-center">
