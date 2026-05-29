@@ -71,16 +71,13 @@ export function AuthLayout({ title, subtitle, children, footer }: {
           <p className="text-xs font-bold uppercase tracking-[0.4em] text-white/80">
             HUMA · Cultura que escucha
           </p>
-          <p className="mt-6 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-            Las empresas que escuchan, crecen.
-          </p>
-          <p className="mt-4 text-lg leading-relaxed text-white/90">
-            HUMA convierte cada voz de tu equipo en claridad, cultura y mejores
-            decisiones — desde el primer día de onboarding hasta el próximo
-            aniversario.
+          <p className="mt-6 text-3xl font-bold leading-tight tracking-tight sm:text-[2.5rem]">
+            HUMA convierte cada voz de tu equipo en claridad desde el primer
+            día de onboarding.
           </p>
         </div>
       </div>
     </div>
   );
 }
+

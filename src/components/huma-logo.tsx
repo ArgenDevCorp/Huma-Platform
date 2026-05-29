@@ -1,17 +1,22 @@
+import { useId } from "react";
 import humaIsotype from "@/assets/huma-isotype.png";
 
 type Size = "sm" | "md" | "lg";
 
 const sizes: Record<Size, { img: string; text: string; gap: string }> = {
-  sm: { img: "h-9 w-9", text: "text-2xl", gap: "gap-2" },
-  md: { img: "h-12 w-12", text: "text-3xl", gap: "gap-2.5" },
-  lg: { img: "h-16 w-16 sm:h-[72px] sm:w-[72px]", text: "text-4xl sm:text-[2.75rem]", gap: "gap-3" },
+  sm: { img: "h-11 w-11", text: "text-2xl", gap: "gap-2" },
+  md: { img: "h-14 w-14", text: "text-3xl", gap: "gap-2.5" },
+  lg: {
+    img: "h-20 w-20 sm:h-[88px] sm:w-[88px]",
+    text: "text-[2.25rem] sm:text-[2.75rem]",
+    gap: "gap-3",
+  },
 };
 
 /**
  * HUMA wordmark — isotipo + "h" custom-cut + "uma" text.
- * The "h" uses an inline SVG to recreate the original cut/loop on top
- * of the ascender (open arch detail from the brand reference).
+ * The "h" uses an inline SVG with a mask to carve the brand's
+ * signature notch at the bottom-left foot of the left stem.
  */
 export function HumaLogo({ size = "lg" }: { size?: Size }) {
   const s = sizes[size];
@@ -20,13 +25,13 @@ export function HumaLogo({ size = "lg" }: { size?: Size }) {
       <img
         src={humaIsotype}
         alt="HUMA"
-        className={`${s.img} object-contain drop-shadow-[0_4px_20px_rgba(110,27,135,0.25)]`}
+        className={`${s.img} object-contain drop-shadow-[0_6px_24px_rgba(110,27,135,0.28)]`}
         style={{ mixBlendMode: "multiply" }}
       />
       <span
-        className={`inline-flex items-end font-black lowercase leading-none tracking-tight text-[#3b1758] dark:text-[#e9d5ff] ${s.text}`}
+        className={`inline-flex items-center font-black lowercase leading-none tracking-tight text-[#3b1758] dark:text-[#e9d5ff] ${s.text}`}
       >
-        <CustomH className="mr-[0.04em] inline-block" />
+        <CustomH className="mr-[0.02em] inline-block" />
         <span>uma</span>
       </span>
     </span>
@@ -34,31 +39,32 @@ export function HumaLogo({ size = "lg" }: { size?: Size }) {
 }
 
 /**
- * Custom "h" glyph — bold lowercase with an open cut at the top
- * of the ascender, matching the HUMA brand reference.
- * Sized to current font size via `1em` width/height.
+ * Custom "h" glyph — bold lowercase with a notch carved out of the
+ * bottom-left foot of the left stem (signature HUMA detail).
  */
 function CustomH({ className = "" }: { className?: string }) {
+  const id = useId().replace(/:/g, "");
+  const maskId = `huma-h-${id}`;
   return (
     <svg
       viewBox="0 0 60 80"
       className={className}
-      style={{ width: "0.7em", height: "1em" }}
-      fill="currentColor"
+      style={{ width: "0.66em", height: "1em" }}
       aria-hidden
     >
-      {/* Left ascender — full height with rounded bottom */}
-      <path d="M4 6 H18 V74 a4 4 0 0 1 -4 4 H8 a4 4 0 0 1 -4 -4 Z" />
-      {/* Top open arch — the signature "cut" detail */}
-      <path
-        d="M18 30 c4 -14 22 -16 30 -6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="12"
-        strokeLinecap="round"
-      />
-      {/* Right leg */}
-      <path d="M42 36 H56 V74 a4 4 0 0 1 -4 4 H46 a4 4 0 0 1 -4 -4 Z" />
+      <mask id={maskId}>
+        <rect width="60" height="80" fill="white" />
+        {/* Notch at the bottom-left foot of the left stem */}
+        <rect x="4" y="58" width="11" height="13" rx="2.5" fill="black" />
+      </mask>
+      <g fill="currentColor" mask={`url(#${maskId})`}>
+        {/* Left stem */}
+        <rect x="4" y="4" width="14" height="74" rx="3" />
+        {/* Arch from left stem to right leg */}
+        <path d="M14 32 C 18 16, 36 14, 46 24 L 46 36 C 38 28, 28 30, 26 40 Z" />
+        {/* Right leg */}
+        <rect x="32" y="30" width="14" height="48" rx="3" />
+      </g>
     </svg>
   );
 }
