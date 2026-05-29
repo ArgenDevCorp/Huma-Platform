@@ -439,19 +439,21 @@ function CalendarPreview() {
     14: [{ label: "✨ Ingresa Felipe González", color: "#dbf4d6", team: "MKT" }],
     19: [{ label: "🥂 Aniversario Camila Torres", color: "#9de5de", team: "RRHH" }],
     22: [{ label: "🌱 1er mes · Gustavo Indigo", color: "#E9D5FF", team: "Comercial" }],
+
   };
 
   const cards = [
     { day: 8, title: "Cumpleaños Raquel Márquez", team: "Team Comercial", color: "#F6E7A1" },
     { day: 14, title: "Ingresa Felipe González", team: "Team MKT", color: "#dbf4d6" },
     { day: 19, title: "Aniversario Camila Torres", team: "Team RRHH", color: "#9de5de" },
-    { day: 22, title: "Primer mes en HUMA · Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
+    { day: 22, title: "Primer mes en la empresa · Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
+
   ];
 
   return (
     <section className="huma-section-b relative overflow-hidden py-24">
       <div className="mx-auto max-w-6xl px-6">
-    { day: 22, title: "Primer mes en la empresa · Gustavo Indigo", team: "Team Comercial", color: "#E9D5FF" },
+        <div className="mb-10 text-center">
 
           <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">Calendario</p>
           <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
@@ -469,15 +471,16 @@ function CalendarPreview() {
               <span className="rounded-full bg-[#F6E7A1]/70 px-3 py-1 text-[#5a4a14]">🎂 Cumpleaños</span>
               <span className="rounded-full bg-[#dbf4d6] px-3 py-1 text-[#1f3a1d]">✨ Ingresos</span>
               <span className="rounded-full bg-[#9de5de] px-3 py-1 text-[#0e3a36]">🥂 Aniversario</span>
-              <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#3b1758]">🌱 Primer mes en HUMA</span>
+              <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#3b1758]">🌱 Primer mes en la empresa</span>
+
             </div>
           </div>
 
           <div className="huma-ink-soft grid grid-cols-7 gap-2 text-center text-[10px] font-semibold uppercase">
             {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
-              <span className="rounded-full bg-[#E9D5FF] px-3 py-1 text-[#3b1758]">🌱 Primer mes en la empresa</span>
-
+              <div key={d} className="py-1">{d}</div>
             ))}
+
           </div>
           <div className="mt-1 grid grid-cols-7 gap-2">
             {days.map((d, i) => {
