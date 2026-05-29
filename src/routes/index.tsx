@@ -860,7 +860,8 @@ function SocialIcon({
       aria-label={label}
       target="_blank"
       rel="noreferrer"
-      className="grid h-14 w-14 place-items-center rounded-2xl shadow-[0_15px_40px_-10px_rgba(0,0,0,0.3)] transition-all duration-300 hover:-translate-y-1 hover:scale-110"
+      className="grid h-20 w-20 place-items-center rounded-3xl border border-white/70 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.35)] ring-1 ring-white/40 transition-all duration-300 hover:-translate-y-1 hover:scale-110"
+
       style={{ background: bg }}
     >
       {children}
@@ -870,7 +871,8 @@ function SocialIcon({
 
 function GmailIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
+
       <path fill="#4285F4" d="M22 6.5v11a1.5 1.5 0 0 1-1.5 1.5H18V8.3l-6 4.5-6-4.5V19H3.5A1.5 1.5 0 0 1 2 17.5v-11A1.5 1.5 0 0 1 3.5 5H4l8 6 8-6h.5A1.5 1.5 0 0 1 22 6.5Z" />
       <path fill="#34A853" d="M18 19V8.3l4-3V17.5a1.5 1.5 0 0 1-1.5 1.5H18Z" />
       <path fill="#FBBC04" d="M6 19V8.3L2 5.3V17.5A1.5 1.5 0 0 0 3.5 19H6Z" />
@@ -882,7 +884,8 @@ function GmailIcon() {
 
 function WhatsappIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
+
       <path
         fill="#25D366"
         d="M20.5 3.5A11 11 0 0 0 3.2 17l-1.2 4.5L6.7 20a11 11 0 0 0 13.8-16.5Zm-8.5 17a9 9 0 0 1-4.6-1.3l-.3-.2-2.7.8.8-2.6-.2-.3A9 9 0 1 1 12 20.5Zm5-6.7c-.3-.1-1.6-.8-1.9-.9-.3-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1-1.6-.8-2.7-1.4-3.8-3.2-.3-.5.3-.4.8-1.4.1-.2 0-.3 0-.5l-.9-2c-.2-.5-.4-.4-.6-.5h-.5c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.2 3.4 5.3 4.6 2 .8 2.7.8 3.7.7.6-.1 1.7-.7 2-1.3.2-.7.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3Z"
@@ -893,7 +896,8 @@ function WhatsappIcon() {
 
 function InstagramIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
+
       <defs>
         <radialGradient id="igGrad" cx="30%" cy="110%" r="120%">
           <stop offset="0%" stopColor="#FED576" />
