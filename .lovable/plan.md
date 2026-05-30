@@ -1,52 +1,75 @@
+# Plan — Ajustes branding, dark mode y panel interno
 
-## Cambios a realizar
+Trabajo grande dividido en 6 bloques. Confirmá si querés que avance con todo o priorizar algún bloque primero.
 
-### 1. Navbar / Logo (`src/routes/index.tsx`)
-- Reequilibrar isotipo + texto "huma": agrandar isotipo a `h-14 w-14` (mobile) / `h-16 w-16` (desktop) y reducir el texto a `text-3xl` / `text-4xl` para proporciones armoniosas.
-- Recuperar el corte especial de la "h": renderizar la "h" como `<span>` aparte con `font-family` distinto o un SVG inline que reproduzca el corte/cierre superior visto en la imagen original (curva cortada al estilo del isotipo). Implementación: usar un `<svg>` inline para la "h" + texto "uma" al lado, todo lowercase bold, con kerning ajustado.
-- Items del navbar (`Producto / Precios / Contacto`): subir a `text-base font-medium` para escalar con el branding.
-- Botones `Iniciar sesión` y `Quiero ser parte`: subir a `size="default"` con `text-sm` consistente, ambos con altura `h-10` para jerarquía visual coherente.
+## 1. Fondos orgánicos consistentes (Hero, Features, Precios, Calculadora, Login)
+- Editar `src/components/hero-decor.tsx`: **eliminar las curvas SVG** y los puntos. Dejar sólo blobs radiales con `#6e1b87`, `#8d64c6`, `#dbf4d6`, `#d4e0cc` + blur fuerte y transparencias.
+- Añadir `<HeroDecor>` a las secciones **Precios** y **Calculadora** en `src/routes/index.tsx` con `z-0` + contenido `relative z-10`.
+- En `auth-layout.tsx` quitar la `<svg>` de curvas del panel izquierdo (mantener blobs).
 
-### 2. Hero background (`src/routes/index.tsx` → `Hero`)
-- Añadir capa SVG decorativa absolute, `pointer-events-none`, `opacity-[0.35]`, detrás del contenido:
-  - 2-3 blobs orgánicos con `filter: blur(60px)` en `#6e1b87`, `#8d64c6`, `#dbf4d6`, `#d4e0cc`.
-  - Curvas/ondas SVG (paths suaves) inspiradas en la forma humana del isotipo.
-  - Líneas finas orgánicas (stroke 1px, opacity 0.15).
-- Mantener integración con el halo actual; los elementos viven entre el halo y el contenido (z-index intermedio).
+## 2. Título nuevo en landing
+- Antes de "People Analytics" agregar un H2 grande:
+  - Texto: **"Así se ve HUMA por dentro"**
+  - Estilo: `font-black tracking-tight text-5xl/6xl` con `bg-clip-text` degradé `#6e1b87 → #8d64c6`.
 
-### 3. Dark mode más suave (`src/styles.css`)
-- Reemplazar fondos casi-negros por violetas profundos estilo Linear/Notion:
-  - `--background`: `oklch(0.22 0.025 285)` (violeta-gris profundo, no negro).
-  - `--card`: `oklch(0.26 0.03 285)`.
-  - `--muted`: `oklch(0.28 0.025 285)`.
-  - Bordes más visibles: `oklch(1 0 0 / 14%)`.
-- Actualizar `.huma-section-a/b` dark para usar gradientes violetas más claros (de `#1f1638` a `#2a1d4a`) en vez de `#150c26`.
-- Añadir glows suaves a `.huma-glass` dark (box-shadow violeta).
+## 3. Botón "Quiero ser parte"
+- Reemplazar el handler por un `<a href="https://forms.gle/REEMPLAZAR-HUMA" target="_blank" rel="noopener noreferrer">`.
+- Constante `HUMA_FORM_URL` arriba del archivo para reemplazo fácil.
 
-### 4. Calendario (`src/routes/index.tsx`)
-- Reemplazar literal `"Primer mes en HUMA"` → `"Primer mes en la empresa"` (chip superior y tarjetas de evento).
+## 4. Dark mode suave (Linear/Notion/Stripe)
+- Reescribir variables `.dark` en `src/styles.css` con tonos ciruela/violeta profundo (no negro puro):
+  - `--background: oklch(0.22 0.03 295)` (ciruela muy oscuro)
+  - `--card: oklch(0.26 0.035 295)`
+  - `--muted/secondary` en grises violáceos
+  - Bordes suaves `oklch(1 0 0 / 8%)`
+- Verificar que `login` y panel interno hereden bien (login ya usa `bg-background`/`text-foreground` a través de AuthLayout — revisar contrastes del panel derecho en dark).
+- Ajustar `huma-section-a/b` dark para que sean más sutiles.
 
-### 5. Iconos de contacto (Gmail / WhatsApp / Instagram) en CTA final
-- Aumentar tamaño SVG de ~`h-6 w-6` a `h-8 w-8` y los contenedores a `h-14 w-14` con mejor contraste de fondo (blanco sólido sobre el gradiente) y borde sutil para legibilidad.
+## 5. Panel interno — Header + Sidebar
+- **Header (`dashboard-shell.tsx`)**: reemplazar branding actual por `<HumaLogo size="md" />` (mismo de la landing). A la derecha alinear: campana 🔔, `ThemeToggle`, botón "Salir" (logout → `/login`).
+- **Sidebar**: items con iconos lucide:
+  - Resumen → `/dashboard`
+  - Onboarding → `/dashboard/onboarding`
+  - Calendarios → `/dashboard/calendar` (nuevo)
+  - Encuestas → `/dashboard/surveys`
+  - Analytics → `/dashboard/analytics`
+  - Administración → `/dashboard/admin`
+- Añadir `<HeroDecor>` con `opacity-30` como fondo absoluto del sidebar.
 
-### 6. Login completo (`src/components/auth-layout.tsx`)
-- Cabecera izquierda: reemplazar el cuadrado "H" + "HUMA" por el mismo componente de logo del landing (isotipo `huma-isotype.png` + texto "huma" con la "h" especial). Extraer a un componente compartido `src/components/huma-logo.tsx` y usarlo tanto en `Nav` como en `AuthLayout`.
-- Fondo izquierdo: añadir mismas manchas/curvas orgánicas sutiles que el hero (versión compacta).
-- Panel derecho: mantener gradiente pastel/violeta, reemplazar la cita de Marta por una frase institucional original, sin atribución a persona. Propuesta:
-  > "Las empresas que escuchan, crecen. HUMA convierte cada voz de tu equipo en claridad, cultura y mejores decisiones."
+## 6. Calendario tipo Google + auto-eventos empleados
+- Nueva ruta `src/routes/dashboard.calendar.tsx`.
+- Top bar: botón **"+ Agregar evento"**, selects de mes/año (default = hoy), categorías chips (Cumpleaños, Ingresos, **Primer mes en HUMA**, **Aniversario**).
+- Grid mensual estilo Google Calendar (7 cols × ~5 filas), click en día → dialog crear/editar evento. Click en evento existente → editar/eliminar.
+- Estado en memoria (`useState`) + auto-derivar eventos desde `sample-data.ts` empleados:
+  - cumpleaños (fecha nacimiento)
+  - aniversarios (fecha ingreso, años cumplidos)
+  - primer mes (fecha ingreso + 30d, año actual)
+  - ingresos (fecha ingreso = hoy)
+- Debajo del grid: lista resumen con tarjetas (formato actual: día | título · equipo · botones Enviar Mail / Programar / Acciones).
 
-### 7. Login hero text (`src/routes/login.tsx`)
-- Cambiar `title="Bienvenido de nuevo"` → `"BIENVENIDO"` y aplicar estilo bold/uppercase grande (`text-5xl font-black tracking-tight`) en `AuthLayout` (ajustar la clase del `<h1>` o pasar variant).
-- Subtítulo: `"Iniciá sesión en tu workspace HUMA."`.
+## 7. Notificaciones (campana)
+- Dropdown moderno (Popover shadcn) desde el header.
+- Estado local con notificaciones leídas/no leídas (mock derivado de empleados).
+- No leídas: fondo `accent/40`, punto violeta. Leídas: opacidad reducida.
+- Acciones: **"Marcar todas como leídas"**, **"Limpiar notificaciones"**.
+- Ejemplos sembrados: cumpleaños hoy, primer mes, encuesta pendiente, nuevo ingreso, onboarding pendiente.
 
-### Archivos a modificar
-- `src/routes/index.tsx` — navbar, hero bg, calendario, iconos contacto.
-- `src/styles.css` — paleta dark mode más suave.
-- `src/components/auth-layout.tsx` — logo, fondo decorativo, frase, título grande.
-- `src/routes/login.tsx` — actualizar título/subtítulo.
-- `src/components/huma-logo.tsx` (nuevo) — componente reutilizable isotipo + wordmark con "h" especial.
+---
 
-### Notas técnicas
-- La "h" especial se implementa con SVG inline (path) para garantizar el corte característico independiente de la fuente del sistema; "uma" se mantiene como texto para legibilidad.
-- Todas las decoraciones de fondo usan `aria-hidden` y `pointer-events-none`.
-- No se tocan rutas, datos ni lógica de negocio.
+## Archivos a tocar/crear
+- ✏️ `src/components/hero-decor.tsx`
+- ✏️ `src/components/auth-layout.tsx`
+- ✏️ `src/routes/index.tsx`
+- ✏️ `src/styles.css`
+- ✏️ `src/components/dashboard-shell.tsx`
+- ➕ `src/components/notifications-popover.tsx`
+- ➕ `src/components/calendar-event-dialog.tsx`
+- ➕ `src/routes/dashboard.calendar.tsx`
+- ✏️ `src/lib/sample-data.ts` (si falta data de empleados con fechas)
+
+## Notas
+- Todo en frontend, sin backend nuevo (datos mock en memoria).
+- URL del Google Form: placeholder `https://forms.gle/REEMPLAZAR-HUMA` — reemplazable en una constante.
+- Mantener paleta y tokens existentes; no introducir colores nuevos fuera de los 4 indicados.
+
+¿Procedo con los 7 bloques en este orden, o querés que priorice alguno (ej. primero calendario + notificaciones, después dark mode)?
