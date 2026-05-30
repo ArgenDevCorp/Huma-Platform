@@ -1,4 +1,3 @@
-import { useId } from "react";
 import humaIsotype from "@/assets/huma-isotype.png";
 
 type Size = "sm" | "md" | "lg";
@@ -14,9 +13,7 @@ const sizes: Record<Size, { img: string; text: string; gap: string }> = {
 };
 
 /**
- * HUMA wordmark — isotipo + "h" custom-cut + "uma" text.
- * The "h" uses an inline SVG with a mask to carve the brand's
- * signature notch at the bottom-left foot of the left stem.
+ * HUMA wordmark — isotipo + "huma" text (clean lowercase, bold).
  */
 export function HumaLogo({ size = "lg" }: { size?: Size }) {
   const s = sizes[size];
@@ -29,42 +26,10 @@ export function HumaLogo({ size = "lg" }: { size?: Size }) {
         style={{ mixBlendMode: "multiply" }}
       />
       <span
-        className={`inline-flex items-center font-black lowercase leading-none tracking-tight text-[#3b1758] dark:text-[#e9d5ff] ${s.text}`}
+        className={`font-black lowercase leading-none tracking-tight text-[#3b1758] dark:text-[#e9d5ff] ${s.text}`}
       >
-        <CustomH className="mr-[0.02em] inline-block" />
-        <span>uma</span>
+        huma
       </span>
     </span>
-  );
-}
-
-/**
- * Custom "h" glyph — bold lowercase with a notch carved out of the
- * bottom-left foot of the left stem (signature HUMA detail).
- */
-function CustomH({ className = "" }: { className?: string }) {
-  const id = useId().replace(/:/g, "");
-  const maskId = `huma-h-${id}`;
-  return (
-    <svg
-      viewBox="0 0 60 80"
-      className={className}
-      style={{ width: "0.66em", height: "1em" }}
-      aria-hidden
-    >
-      <mask id={maskId}>
-        <rect width="60" height="80" fill="white" />
-        {/* Notch at the bottom-left foot of the left stem */}
-        <rect x="4" y="58" width="11" height="13" rx="2.5" fill="black" />
-      </mask>
-      <g fill="currentColor" mask={`url(#${maskId})`}>
-        {/* Left stem */}
-        <rect x="4" y="4" width="14" height="74" rx="3" />
-        {/* Arch from left stem to right leg */}
-        <path d="M14 32 C 18 16, 36 14, 46 24 L 46 36 C 38 28, 28 30, 26 40 Z" />
-        {/* Right leg */}
-        <rect x="32" y="30" width="14" height="48" rx="3" />
-      </g>
-    </svg>
   );
 }
