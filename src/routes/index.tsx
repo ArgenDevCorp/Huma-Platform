@@ -7,6 +7,9 @@ import { CheckCircle2, Sparkles, Mail, Clock, MoreHorizontal, TrendingUp, Trendi
 import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
 
+// Reemplazar por el link real del Google Form cuando esté creado.
+const HUMA_FORM_URL = "https://forms.gle/REEMPLAZAR-HUMA";
+
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -74,13 +77,13 @@ function Nav() {
               Iniciar sesión
             </Button>
           </Link>
-          <Link to="/register">
+          <a href={HUMA_FORM_URL} target="_blank" rel="noopener noreferrer">
             <Button
               className="h-10 rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-6 text-sm font-semibold text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
             >
               Quiero ser parte
             </Button>
-          </Link>
+          </a>
         </div>
       </div>
 
@@ -300,6 +303,19 @@ function AnalyticsPreview() {
   return (
     <section className="huma-section-a relative overflow-hidden py-24">
       <div className="mx-auto max-w-6xl px-6">
+        <div className="mb-16 text-center">
+          <h2 className="mx-auto max-w-4xl text-5xl font-black leading-[1.05] tracking-tight sm:text-7xl">
+            <span
+              className="bg-clip-text text-transparent"
+              style={{
+                backgroundImage:
+                  "linear-gradient(120deg, #6e1b87 0%, #8d64c6 50%, #c9a8ff 100%)",
+              }}
+            >
+              Así se ve HUMA por dentro
+            </span>
+          </h2>
+        </div>
         <div className="mb-10 text-center">
           <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#896bcf] dark:text-[#c9a8ff]">People Analytics</p>
           <h3 className="huma-ink mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
@@ -657,8 +673,9 @@ function Pricing() {
   ];
 
   return (
-    <section id="precios" className="relative border-t border-border/40 bg-background py-28">
-      <div className="mx-auto max-w-7xl px-6">
+    <section id="precios" className="relative overflow-hidden border-t border-border/40 bg-background py-28">
+      <HeroDecor className="z-0 opacity-80" />
+      <div className="relative z-10 mx-auto max-w-7xl px-6">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-6xl font-black uppercase tracking-tight text-[#6a0b6f] sm:text-7xl">
             Precios
@@ -724,12 +741,13 @@ function Calculator() {
 
   return (
     <section className="relative overflow-hidden py-28">
-      <div className="pointer-events-none absolute inset-0 -z-10">
+      <HeroDecor className="z-0 opacity-80" />
+      <div className="pointer-events-none absolute inset-0 z-0">
         <div className="absolute left-[10%] top-10 h-80 w-80 rounded-full bg-[#896bcf]/30 blur-3xl" />
         <div className="absolute right-[5%] bottom-10 h-96 w-96 rounded-full bg-[#6e1b87]/20 blur-3xl" />
       </div>
 
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 md:grid-cols-2">
+      <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-6 md:grid-cols-2">
         <div>
           <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">
             Transformá tu{" "}
