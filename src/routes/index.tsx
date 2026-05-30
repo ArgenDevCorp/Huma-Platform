@@ -202,9 +202,10 @@ function Features() {
   ];
 
   return (
-    <section id="producto" className="relative overflow-hidden border-t border-border/40 bg-background py-28">
-      <HeroDecor className="-z-10 opacity-70" />
-      <div className="pointer-events-none absolute inset-0 -z-10">
+    <section id="producto" className="relative overflow-hidden border-t border-border/40 py-28">
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-background" />
+      <HeroDecor className="z-0 opacity-90" />
+      <div className="pointer-events-none absolute inset-0 z-0">
         <div className="absolute left-[5%] top-20 h-72 w-72 rounded-full bg-[#E9D5FF]/40 blur-3xl" />
         <div className="absolute right-[8%] top-1/3 h-80 w-80 rounded-full bg-[#dbf4d6]/40 blur-3xl" />
         <div className="absolute bottom-10 left-1/3 h-72 w-72 rounded-full bg-[#d4e0cc]/40 blur-3xl" />
@@ -212,7 +213,7 @@ function Features() {
       </div>
 
 
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="relative z-10 mx-auto max-w-6xl px-6">
         <div className="mb-20 text-center">
           <h2 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
             El termómetro real de cómo está tu equipo.
