@@ -29,7 +29,7 @@ export function HeroDecor({ className = "" }: { className?: string }) {
 
       {/* Flowing organic curves */}
       <svg
-        className="absolute inset-0 h-full w-full opacity-[0.18]"
+        className="absolute inset-0 h-full w-full opacity-[0.35]"
         viewBox="0 0 1600 900"
         preserveAspectRatio="none"
       >
