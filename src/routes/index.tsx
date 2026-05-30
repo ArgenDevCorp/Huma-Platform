@@ -114,8 +114,8 @@ function Hero() {
         }}
       />
       {/* Organic background decor */}
-      <HeroDecor className="-z-10" />
-      <div className="mx-auto max-w-7xl px-6 py-28 text-center">
+      <HeroDecor className="z-0" />
+      <div className="relative z-10 mx-auto max-w-7xl px-6 py-28 text-center">
 
         <h1 className="mx-auto max-w-4xl text-5xl font-black leading-[1.05] tracking-tight sm:text-7xl">
           <span
