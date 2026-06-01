@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { ThemeToggle } from "@/components/theme-toggle";
+
 import { CheckCircle2, Sparkles, Mail, Clock, MoreHorizontal, TrendingUp, TrendingDown } from "lucide-react";
 import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
@@ -71,7 +71,6 @@ function Nav() {
           </a>
         </nav>
         <div className="flex items-center gap-3">
-          <ThemeToggle />
           <Link to="/login">
             <Button variant="ghost" className="h-10 text-sm font-medium">
               Iniciar sesión

@@ -7,6 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import appCss from "../styles.css?url";
 
@@ -77,6 +78,11 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    // Light-only mode for now — force-remove any persisted dark theme.
+    document.documentElement.classList.remove("dark");
+    try { localStorage.removeItem("huma-theme"); } catch {}
+  }, []);
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />

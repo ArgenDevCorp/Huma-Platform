@@ -3,7 +3,7 @@ import {
   BarChart3, LayoutDashboard, ClipboardList,
   HeartPulse, Settings, LogOut, Calendar as CalendarIcon,
 } from "lucide-react";
-import { ThemeToggle } from "@/components/theme-toggle";
+
 import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
 import { NotificationsPopover } from "@/components/notifications-popover";
@@ -65,7 +65,6 @@ export function DashboardShell() {
           <div className="hidden lg:block" />
           <div className="flex items-center gap-2">
             <NotificationsPopover />
-            <ThemeToggle />
             <Link
               to="/login"
               className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
