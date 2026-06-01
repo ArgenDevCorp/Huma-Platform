@@ -71,7 +71,6 @@ function Nav() {
           </a>
         </nav>
         <div className="flex items-center gap-3">
-          <ThemeToggle />
           <Link to="/login">
             <Button variant="ghost" className="h-10 text-sm font-medium">
               Iniciar sesión
