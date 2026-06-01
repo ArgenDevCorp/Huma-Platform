@@ -3,7 +3,7 @@ import {
   BarChart3, LayoutDashboard, ClipboardList,
   HeartPulse, Settings, LogOut, Calendar as CalendarIcon,
 } from "lucide-react";
-import { ThemeToggle } from "@/components/theme-toggle";
+
 import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
 import { NotificationsPopover } from "@/components/notifications-popover";
