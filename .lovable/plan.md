@@ -1,75 +1,76 @@
-# Plan — Ajustes branding, dark mode y panel interno
+# Mejoras Analytics · Calendarios · Onboarding
 
-Trabajo grande dividido en 6 bloques. Confirmá si querés que avance con todo o priorizar algún bloque primero.
+Estética común: títulos en MAYÚSCULAS extra-bold sin subtítulo, fondos claros, lila principal + turquesa `#17afb7` / `#83d7c4` como complementario, tarjetas redondeadas y sombras suaves.
 
-## 1. Fondos orgánicos consistentes (Hero, Features, Precios, Calculadora, Login)
-- Editar `src/components/hero-decor.tsx`: **eliminar las curvas SVG** y los puntos. Dejar sólo blobs radiales con `#6e1b87`, `#8d64c6`, `#dbf4d6`, `#d4e0cc` + blur fuerte y transparencias.
-- Añadir `<HeroDecor>` a las secciones **Precios** y **Calculadora** en `src/routes/index.tsx` con `z-0` + contenido `relative z-10`.
-- En `auth-layout.tsx` quitar la `<svg>` de curvas del panel izquierdo (mantener blobs).
+## 1. Tokens globales (`src/styles.css`)
 
-## 2. Título nuevo en landing
-- Antes de "People Analytics" agregar un H2 grande:
-  - Texto: **"Así se ve HUMA por dentro"**
-  - Estilo: `font-black tracking-tight text-5xl/6xl` con `bg-clip-text` degradé `#6e1b87 → #8d64c6`.
+Agregar variables y mapear a `@theme inline`:
 
-## 3. Botón "Quiero ser parte"
-- Reemplazar el handler por un `<a href="https://forms.gle/REEMPLAZAR-HUMA" target="_blank" rel="noopener noreferrer">`.
-- Constante `HUMA_FORM_URL` arriba del archivo para reemplazo fácil.
+```
+--teal: #17afb7;
+--teal-soft: #83d7c4;
+--coral-soft: #f4b8b0;
+```
 
-## 4. Dark mode suave (Linear/Notion/Stripe)
-- Reescribir variables `.dark` en `src/styles.css` con tonos ciruela/violeta profundo (no negro puro):
-  - `--background: oklch(0.22 0.03 295)` (ciruela muy oscuro)
-  - `--card: oklch(0.26 0.035 295)`
-  - `--muted/secondary` en grises violáceos
-  - Bordes suaves `oklch(1 0 0 / 8%)`
-- Verificar que `login` y panel interno hereden bien (login ya usa `bg-background`/`text-foreground` a través de AuthLayout — revisar contrastes del panel derecho en dark).
-- Ajustar `huma-section-a/b` dark para que sean más sutiles.
+Reemplazar usos de `text-success` / `bg-success` / verdes claros en charts por las nuevas clases `text-teal` / `bg-teal`. (Para Recharts uso strings hex directamente).
 
-## 5. Panel interno — Header + Sidebar
-- **Header (`dashboard-shell.tsx`)**: reemplazar branding actual por `<HumaLogo size="md" />` (mismo de la landing). A la derecha alinear: campana 🔔, `ThemeToggle`, botón "Salir" (logout → `/login`).
-- **Sidebar**: items con iconos lucide:
-  - Resumen → `/dashboard`
-  - Onboarding → `/dashboard/onboarding`
-  - Calendarios → `/dashboard/calendar` (nuevo)
-  - Encuestas → `/dashboard/surveys`
-  - Analytics → `/dashboard/analytics`
-  - Administración → `/dashboard/admin`
-- Añadir `<HeroDecor>` con `opacity-30` como fondo absoluto del sidebar.
+## 2. ANALYTICS (`src/routes/dashboard.analytics.tsx`)
 
-## 6. Calendario tipo Google + auto-eventos empleados
-- Nueva ruta `src/routes/dashboard.calendar.tsx`.
-- Top bar: botón **"+ Agregar evento"**, selects de mes/año (default = hoy), categorías chips (Cumpleaños, Ingresos, **Primer mes en HUMA**, **Aniversario**).
-- Grid mensual estilo Google Calendar (7 cols × ~5 filas), click en día → dialog crear/editar evento. Click en evento existente → editar/eliminar.
-- Estado en memoria (`useState`) + auto-derivar eventos desde `sample-data.ts` empleados:
-  - cumpleaños (fecha nacimiento)
-  - aniversarios (fecha ingreso, años cumplidos)
-  - primer mes (fecha ingreso + 30d, año actual)
-  - ingresos (fecha ingreso = hoy)
-- Debajo del grid: lista resumen con tarjetas (formato actual: día | título · equipo · botones Enviar Mail / Programar / Acciones).
+- Título `ANALYTICS` (font-black, 4xl, mayúsculas, sin subtítulo).
+- Mantener filtros existentes (Desde/Hasta, mes, año, área).
+- **Nueva navegación de secciones** como chips horizontales scrolleables:
+  `Todo · Resumen general · Evolución de nómina · Rotación y permanencia · Composición · Onboarding · Clima · Insights`.
+  - Si `Todo` → renderizar todos los bloques; cada bloque tiene `id` para scroll.
+  - Si otro → renderizar solo ese bloque.
+  - Estado local `activeSection`.
+- **Color swap**: violeta como primera serie (`#A78BFA` / `#6e1b87`), turquesa `#17afb7` para datos positivos / segunda serie, `#83d7c4` para fills/hover. Reemplazar todos los verdes de Recharts.
+- **Onboarding dentro de Analytics**:
+  - Eliminar gráfico “Etapas con más tareas pendientes”.
+  - Embudo más alto, etapas (Ingreso → Bienvenida → Documentación → Kit → Contrato → Onboarding completado → Encuesta primer mes), barras con degradé `var(--primary)→#17afb7`, mostrar % conversión entre pasos y cantidad de personas, padding vertical generoso.
+- **Insights inteligentes**:
+  - Botón destacado `DESCARGAR RESUMEN COMPLETO` → abre `Dialog` con:
+    - Período (Desde/Hasta), Tipo (Solo período / vs mes anterior / vs año anterior), Formato (PDF / Imagen / Presentación / CSV-Excel).
+    - Botón “Descargar” (genera blob CSV demo con los KPIs; los otros formatos muestran toast “Generando…” por ahora — simulado).
+  - En cada `<Card>` de gráfico, agregar menu (`DropdownMenu` con ícono Download): PNG, SVG, CSV. Implementación: helpers que serialicen el SVG del Recharts container y disparen download; CSV desde los datos fuente.
 
-## 7. Notificaciones (campana)
-- Dropdown moderno (Popover shadcn) desde el header.
-- Estado local con notificaciones leídas/no leídas (mock derivado de empleados).
-- No leídas: fondo `accent/40`, punto violeta. Leídas: opacidad reducida.
-- Acciones: **"Marcar todas como leídas"**, **"Limpiar notificaciones"**.
-- Ejemplos sembrados: cumpleaños hoy, primer mes, encuesta pendiente, nuevo ingreso, onboarding pendiente.
+## 3. CALENDARIOS (`src/routes/dashboard.calendar.tsx`)
 
----
+- Título `CALENDARIOS` mayúsculas extrabold.
+- **Tipos de evento** con paleta:
+  - Cumpleaños → amarillo `#F6E7A1` + `Cake`
+  - Aniversarios → violeta + `PartyPopper`
+  - Primer mes → turquesa `#17afb7` + `Sprout`
+  - Ingresos → verde suave `#B7E4C7` + `UserPlus`
+  - Bajas → coral `#f4b8b0` + `UserMinus`
+  - Eventos empresa → lila suave + `CalendarHeart`
+- Chips de filtro arriba del grid; toggle por tipo.
+- Botones `Hoy`, `Semana / Mes`, `+ Agregar evento`.
+- Vista semanal: 7 columnas con eventos del día listados verticalmente.
+- Grid mensual: indicadores tipo pill con color por tipo, hover translate-y, sombras suaves.
+- **Resumen de próximos eventos** debajo: tarjetas con `[día grande] | tipo | nombre · team` y botones según tipo (bajas → Enviar mail despedida / Encuesta de baja; otros → Enviar mail / Programar / + Acciones).
 
-## Archivos a tocar/crear
-- ✏️ `src/components/hero-decor.tsx`
-- ✏️ `src/components/auth-layout.tsx`
-- ✏️ `src/routes/index.tsx`
-- ✏️ `src/styles.css`
-- ✏️ `src/components/dashboard-shell.tsx`
-- ➕ `src/components/notifications-popover.tsx`
-- ➕ `src/components/calendar-event-dialog.tsx`
-- ➕ `src/routes/dashboard.calendar.tsx`
-- ✏️ `src/lib/sample-data.ts` (si falta data de empleados con fechas)
+## 4. ONBOARDING (`src/routes/dashboard.onboarding.tsx`)
 
-## Notas
-- Todo en frontend, sin backend nuevo (datos mock en memoria).
-- URL del Google Form: placeholder `https://forms.gle/REEMPLAZAR-HUMA` — reemplazable en una constante.
-- Mantener paleta y tokens existentes; no introducir colores nuevos fuera de los 4 indicados.
+Rediseño total:
 
-¿Procedo con los 7 bloques en este orden, o querés que priorice alguno (ej. primero calendario + notificaciones, después dark mode)?
+- Título `ONBOARDING` mayúsculas extra-bold sin subtítulo.
+- **Tabs grandes**: `Ingresos · Nómina · Bajas` (estado `mode`).
+  - **Ingresos**: checklist de 10 pasos con checkbox, responsable (Select), fecha (Input date), botón “Automatizar” y “Adjuntar”.
+  - **Nómina**: lista de acciones recurrentes (saludos cumple, aniversario, encuesta clima, etc.) con botón “Programar” / “Ver”.
+  - **Bajas**: checklist offboarding 10 pasos misma estructura que Ingresos.
+- **PRÓXIMOS HITOS**: solo ingresos / bajas / aniversarios derivados de `calendarEvents` + `employees`. Tarjetas `[día] [mes] | título | área` con botones Ver checklist / Enviar mail / Programar / Ver perfil.
+- **NUEVOS INGRESOS EN PROCESO**: grid de tarjetas (avatar, nombre, puesto · área, fecha ingreso, progress %, “X de 7 pasos”, próxima acción, responsable, botón Ver onboarding).
+- **ACCIONES PENDIENTES** (antes Tareas y Automatizaciones, movido abajo): tres columnas/secciones `Para hoy · Próximos 7 días · Programadas` con cards (tipo acción, persona, fecha y hora, responsable, estado, botones Completar / Reprogramar).
+
+## 5. Sample data (`src/lib/sample-data.ts`)
+
+Agregar:
+- `onboardingSteps` (10), `offboardingSteps` (10), `payrollActions`.
+- `pendingActions` con `bucket: "today" | "week" | "scheduled"`.
+- `newHiresInProgress` con progress y nextAction.
+
+No tocar sidebar, landing, login ni dashboard.index.
+
+## 6. Verificación
+
+`bun run build` y revisar tipado. Sin tests de UI; verificar runtime con un screenshot Playwright de cada ruta (`/dashboard/analytics`, `/dashboard/calendar`, `/dashboard/onboarding`).
