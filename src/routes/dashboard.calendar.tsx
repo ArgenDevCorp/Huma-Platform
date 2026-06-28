@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
-  Cake, GraduationCap, Sparkles, UserPlus, Plus, ChevronLeft, ChevronRight,
-  Mail, Clock, MoreHorizontal, Trash2,
+  Cake, Sparkles, UserPlus, UserMinus, Plus, ChevronLeft, ChevronRight,
+  Mail, Clock, MoreHorizontal, Trash2, PartyPopper, Sprout, Building2, ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,12 +14,12 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { employees } from "@/lib/sample-data";
 
 export const Route = createFileRoute("/dashboard/calendar")({ component: CalendarPage });
 
-type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "custom";
+type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" | "company" | "custom";
 
 type CalEvent = {
   id: string;
@@ -28,14 +28,17 @@ type CalEvent = {
   title: string;
   team?: string;
   auto?: boolean;
+  person?: string;
 };
 
-const TYPE_META: Record<EventType, { label: string; color: string; bg: string; icon: typeof Cake }> = {
-  birthday:    { label: "Cumpleaños",            color: "#a83b8f", bg: "#fde7f4", icon: Cake },
-  ingreso:     { label: "Ingresos",              color: "#6e1b87", bg: "#ebdcf5", icon: UserPlus },
-  firstMonth:  { label: "Primer mes en HUMA",    color: "#1f9d6e", bg: "#dff5e8", icon: GraduationCap },
-  anniversary: { label: "Aniversario",           color: "#c98a1b", bg: "#fbeccb", icon: Sparkles },
-  custom:      { label: "Evento",                color: "#4a5568", bg: "#e2e8f0", icon: Plus },
+const TYPE_META: Record<EventType, { label: string; color: string; bg: string; icon: any }> = {
+  birthday:    { label: "Cumpleaños",                     color: "#b78b1b", bg: "#fdf3c4", icon: Cake },
+  anniversary: { label: "Aniversario",                    color: "#6e1b87", bg: "#ebdcf5", icon: Sparkles },
+  firstMonth:  { label: "Primer mes en la empresa",       color: "#0e8a90", bg: "#cdeee9", icon: Sprout },
+  ingreso:     { label: "Ingresos",                       color: "#3aa074", bg: "#dff5e8", icon: UserPlus },
+  exit:        { label: "Último día en la empresa",       color: "#c96a7e", bg: "#fbe2e8", icon: UserMinus },
+  company:     { label: "Eventos de la empresa",          color: "#7d4fb8", bg: "#ece1f7", icon: Building2 },
+  custom:      { label: "Evento",                         color: "#4a5568", bg: "#e2e8f0", icon: Plus },
 };
 
 const MONTHS = [
@@ -47,60 +50,65 @@ function pad(n: number) { return n.toString().padStart(2, "0"); }
 function fmt(y: number, m: number, d: number) { return `${y}-${pad(m + 1)}-${pad(d)}`; }
 function todayParts() { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth(), d: t.getDate() }; }
 
-/** Derive events from employees for a given (year, month). */
 function autoEventsFor(year: number, month: number): CalEvent[] {
   const out: CalEvent[] = [];
   employees.forEach((e) => {
-    const [by, bm, bd] = e.birthday.split("-").map(Number);
+    const [, bm, bd] = e.birthday.split("-").map(Number);
     if (bm - 1 === month) {
       out.push({
         id: `auto-b-${e.id}-${year}`,
         date: fmt(year, month, bd),
         type: "birthday",
-        title: `Cumpleaños ${e.name}`,
+        title: `Cumple de ${e.name}`,
+        person: e.name,
         team: e.dept,
         auto: true,
       });
     }
     const [jy, jm, jd] = e.joined.split("-").map(Number);
-    // Aniversario en el mismo mes/día de ingreso (si ya pasó al menos un año)
     if (jm - 1 === month && year > jy) {
       out.push({
         id: `auto-a-${e.id}-${year}`,
         date: fmt(year, month, jd),
         type: "anniversary",
-        title: `${year - jy}° aniversario · ${e.name}`,
+        title: `Aniversario · ${e.name}`,
+        person: e.name,
         team: e.dept,
         auto: true,
       });
     }
-    // Primer mes en HUMA: 30 días después del ingreso (sólo en el año de ingreso)
     if (year === jy) {
-      const fm = new Date(jy, jm - 1, jd);
-      fm.setDate(fm.getDate() + 30);
-      if (fm.getMonth() === month && fm.getFullYear() === year) {
+      const fm2 = new Date(jy, jm - 1, jd);
+      fm2.setDate(fm2.getDate() + 30);
+      if (fm2.getMonth() === month && fm2.getFullYear() === year) {
         out.push({
           id: `auto-fm-${e.id}`,
-          date: fmt(fm.getFullYear(), fm.getMonth(), fm.getDate()),
+          date: fmt(fm2.getFullYear(), fm2.getMonth(), fm2.getDate()),
           type: "firstMonth",
-          title: `Primer mes en HUMA · ${e.name}`,
+          title: `Primer mes · ${e.name}`,
+          person: e.name,
           team: e.dept,
           auto: true,
         });
       }
-      // Ingreso (sólo en el año de ingreso, mes coincidente)
       if (jm - 1 === month) {
         out.push({
           id: `auto-i-${e.id}`,
           date: fmt(year, month, jd),
           type: "ingreso",
           title: `Ingreso · ${e.name}`,
+          person: e.name,
           team: e.dept,
           auto: true,
         });
       }
     }
   });
+  // Sample exits and company events
+  if (month === 5 && year === 2025) {
+    out.push({ id: "exit-1", date: "2025-06-22", type: "exit", title: "Último día · Gustavo Índigo", person: "Gustavo Índigo", team: "Comercial", auto: true });
+    out.push({ id: "co-1", date: "2025-06-30", type: "company", title: "All-Hands trimestral", team: "Toda la empresa", auto: true });
+  }
   return out;
 }
 
@@ -108,14 +116,22 @@ function CalendarPage() {
   const t = todayParts();
   const [year, setYear] = useState(t.y);
   const [month, setMonth] = useState(t.m);
+  const [view, setView] = useState<"month" | "week">("month");
+  const [weekAnchor, setWeekAnchor] = useState<Date>(new Date());
   const [custom, setCustom] = useState<CalEvent[]>([]);
   const [editing, setEditing] = useState<CalEvent | null>(null);
   const [openDialog, setOpenDialog] = useState(false);
+  const [activeTypes, setActiveTypes] = useState<Set<EventType>>(
+    new Set<EventType>(["birthday","anniversary","firstMonth","ingreso","exit","company"]),
+  );
 
   const auto = useMemo(() => autoEventsFor(year, month), [year, month]);
   const all = useMemo(
-    () => [...auto, ...custom.filter((c) => c.date.startsWith(`${year}-${pad(month + 1)}`))],
-    [auto, custom, year, month],
+    () => [
+      ...auto,
+      ...custom.filter((c) => c.date.startsWith(`${year}-${pad(month + 1)}`)),
+    ].filter((e) => activeTypes.has(e.type) || e.type === "custom"),
+    [auto, custom, year, month, activeTypes],
   );
 
   const byDay = useMemo(() => {
@@ -127,8 +143,7 @@ function CalendarPage() {
     return map;
   }, [all]);
 
-  // Build month grid (6 rows × 7 cols, Mon-first)
-  const firstDow = (new Date(year, month, 1).getDay() + 6) % 7; // 0 = Mon
+  const firstDow = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const cells: { day: number | null; date?: string }[] = [];
   for (let i = 0; i < firstDow; i++) cells.push({ day: null });
@@ -142,7 +157,7 @@ function CalendarPage() {
     setOpenDialog(true);
   };
   const openExisting = (ev: CalEvent) => {
-    if (ev.auto) return; // auto-events not editable
+    if (ev.auto) return;
     setEditing(ev);
     setOpenDialog(true);
   };
@@ -161,24 +176,73 @@ function CalendarPage() {
   };
 
   const goPrev = () => {
+    if (view === "week") {
+      const d = new Date(weekAnchor); d.setDate(d.getDate() - 7); setWeekAnchor(d);
+      setYear(d.getFullYear()); setMonth(d.getMonth());
+      return;
+    }
     if (month === 0) { setMonth(11); setYear(year - 1); } else setMonth(month - 1);
   };
   const goNext = () => {
+    if (view === "week") {
+      const d = new Date(weekAnchor); d.setDate(d.getDate() + 7); setWeekAnchor(d);
+      setYear(d.getFullYear()); setMonth(d.getMonth());
+      return;
+    }
     if (month === 11) { setMonth(0); setYear(year + 1); } else setMonth(month + 1);
   };
+  const goToday = () => {
+    const now = new Date();
+    setMonth(now.getMonth()); setYear(now.getFullYear()); setWeekAnchor(now);
+  };
+
+  const toggleType = (type: EventType) =>
+    setActiveTypes((prev) => {
+      const next = new Set(prev);
+      if (next.has(type)) next.delete(type); else next.add(type);
+      return next;
+    });
 
   const todayStr = fmt(t.y, t.m, t.d);
+
+  // Week-view cells (Mon-Sun anchored on weekAnchor)
+  const weekStart = useMemo(() => {
+    const d = new Date(weekAnchor);
+    const dow = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - dow);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, [weekAnchor]);
+
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart); d.setDate(d.getDate() + i); return d;
+  });
+
+  // Event action labels per type
+  const eventActions = (ev: CalEvent) => {
+    if (ev.type === "exit") {
+      return [
+        { icon: Mail, label: "Enviar mail de despedida" },
+        { icon: ClipboardList, label: "Enviar encuesta de baja" },
+      ];
+    }
+    if (ev.type === "birthday") {
+      return [
+        { icon: Mail, label: "Enviar mail" },
+        { icon: PartyPopper, label: "Programar saludo" },
+      ];
+    }
+    return [
+      { icon: Mail, label: "Enviar mail" },
+      { icon: Clock, label: "Programar" },
+    ];
+  };
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Calendario</h1>
-          <p className="text-sm text-muted-foreground">
-            Cumpleaños, aniversarios, ingresos y primer mes en HUMA — detectados automáticamente.
-          </p>
-        </div>
+        <h1 className="text-4xl font-black uppercase tracking-tight">CALENDARIO</h1>
         <Button onClick={() => openNewAt(todayStr)} className="gap-2">
           <Plus className="h-4 w-4" /> Agregar evento
         </Button>
@@ -186,7 +250,7 @@ function CalendarPage() {
 
       {/* Controls */}
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="icon" onClick={goPrev}><ChevronLeft className="h-4 w-4" /></Button>
           <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
             <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
@@ -201,91 +265,171 @@ function CalendarPage() {
             </SelectContent>
           </Select>
           <Button variant="ghost" size="icon" onClick={goNext}><ChevronRight className="h-4 w-4" /></Button>
-          <Button variant="outline" size="sm" onClick={() => { setMonth(t.m); setYear(t.y); }}>Hoy</Button>
+          <Button variant="outline" size="sm" onClick={goToday}>Hoy</Button>
+          <div className="ml-2 flex rounded-lg border border-border p-0.5">
+            <button
+              onClick={() => setView("month")}
+              className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                view === "month" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+              Mes
+            </button>
+            <button
+              onClick={() => setView("week")}
+              className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                view === "week" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+              Semana
+            </button>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(Object.keys(TYPE_META) as EventType[]).filter((k) => k !== "custom").map((k) => {
             const m = TYPE_META[k];
+            const Icon = m.icon;
+            const active = activeTypes.has(k);
             return (
-              <span key={k} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
-                style={{ background: m.bg, color: m.color }}>
-                <span className="h-1.5 w-1.5 rounded-full" style={{ background: m.color }} />
+              <button
+                key={k}
+                onClick={() => toggleType(k)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all",
+                  !active && "opacity-50 grayscale",
+                )}
+                style={{ background: m.bg, color: m.color }}
+              >
+                <Icon className="h-3 w-3" />
                 {m.label}
-              </span>
+              </button>
             );
           })}
         </div>
       </Card>
 
-      {/* Month grid */}
-      <Card className="overflow-hidden p-0">
-        <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"].map((d) => (
-            <div key={d} className="px-3 py-2 text-center">{d}</div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7">
-          {cells.map((c, i) => {
-            const isToday = c.date === todayStr;
-            const evs = c.day ? byDay[c.day] || [] : [];
-            return (
-              <div
-                key={i}
-                onClick={() => c.date && openNewAt(c.date)}
-                className={`group relative min-h-[110px] cursor-pointer border-b border-r border-border p-2 transition-colors hover:bg-accent/30 ${
-                  c.day ? "" : "bg-muted/20"
-                } ${(i + 1) % 7 === 0 ? "border-r-0" : ""}`}
-              >
-                {c.day && (
-                  <>
-                    <div className="mb-1 flex items-center justify-between">
-                      <span
-                        className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-medium ${
-                          isToday ? "bg-primary text-primary-foreground" : "text-foreground"
-                        }`}
+      {/* Calendar grid */}
+      {view === "month" ? (
+        <Card className="overflow-hidden p-0">
+          <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"].map((d) => (
+              <div key={d} className="px-3 py-2 text-center">{d}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7">
+            {cells.map((c, i) => {
+              const isToday = c.date === todayStr;
+              const evs = c.day ? byDay[c.day] || [] : [];
+              return (
+                <div
+                  key={i}
+                  onClick={() => c.date && openNewAt(c.date)}
+                  className={cn(
+                    "group relative min-h-[110px] cursor-pointer border-b border-r border-border p-2 transition-colors hover:bg-accent/30",
+                    c.day ? "" : "bg-muted/20",
+                    (i + 1) % 7 === 0 && "border-r-0",
+                  )}
+                >
+                  {c.day && (
+                    <>
+                      <div className="mb-1 flex items-center justify-between">
+                        <span
+                          className={cn(
+                            "inline-grid h-6 w-6 place-items-center rounded-full text-xs font-medium",
+                            isToday ? "bg-primary text-primary-foreground" : "text-foreground",
+                          )}
+                        >
+                          {c.day}
+                        </span>
+                        {evs.length > 0 && (
+                          <div className="flex gap-0.5">
+                            {Array.from(new Set(evs.map((e) => e.type))).slice(0, 4).map((t) => (
+                              <span key={t} className="h-1.5 w-1.5 rounded-full" style={{ background: TYPE_META[t].color }} />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        {evs.slice(0, 3).map((e) => {
+                          const m = TYPE_META[e.type];
+                          const Icon = m.icon;
+                          return (
+                            <button
+                              key={e.id}
+                              onClick={(ev) => { ev.stopPropagation(); openExisting(e); }}
+                              className="flex w-full items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-left text-[11px] font-medium leading-tight transition-transform hover:scale-[1.02]"
+                              style={{ background: m.bg, color: m.color }}
+                              title={e.title}
+                            >
+                              <Icon className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{e.title}</span>
+                            </button>
+                          );
+                        })}
+                        {evs.length > 3 && (
+                          <p className="px-1 text-[10px] text-muted-foreground">+{evs.length - 3} más</p>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      ) : (
+        <Card className="overflow-hidden p-0">
+          <div className="grid grid-cols-7 border-b border-border bg-muted/40">
+            {weekDays.map((d) => {
+              const isToday = fmt(d.getFullYear(), d.getMonth(), d.getDate()) === todayStr;
+              return (
+                <div key={d.toISOString()} className="px-3 py-2 text-center">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"][weekDays.indexOf(d)]}
+                  </p>
+                  <p className={cn("mx-auto mt-1 inline-grid h-7 w-7 place-items-center rounded-full text-sm font-medium",
+                    isToday ? "bg-primary text-primary-foreground" : "text-foreground")}>
+                    {d.getDate()}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+          <div className="grid grid-cols-7 min-h-[320px]">
+            {weekDays.map((d) => {
+              const ds = fmt(d.getFullYear(), d.getMonth(), d.getDate());
+              const dayEvs = all.filter((e) => e.date === ds);
+              return (
+                <div
+                  key={ds}
+                  onClick={() => openNewAt(ds)}
+                  className="cursor-pointer space-y-1.5 border-r border-border p-3 last:border-r-0 hover:bg-accent/20"
+                >
+                  {dayEvs.map((e) => {
+                    const m = TYPE_META[e.type];
+                    const Icon = m.icon;
+                    return (
+                      <button
+                        key={e.id}
+                        onClick={(ev) => { ev.stopPropagation(); openExisting(e); }}
+                        className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-medium hover:scale-[1.02] transition-transform"
+                        style={{ background: m.bg, color: m.color }}
                       >
-                        {c.day}
-                      </span>
-                      <span className="opacity-0 transition-opacity group-hover:opacity-100">
-                        <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-                      </span>
-                    </div>
-                    <div className="space-y-1">
-                      {evs.slice(0, 3).map((e) => {
-                        const m = TYPE_META[e.type];
-                        const Icon = m.icon;
-                        return (
-                          <button
-                            key={e.id}
-                            onClick={(ev) => { ev.stopPropagation(); openExisting(e); }}
-                            className="flex w-full items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium leading-tight transition-opacity hover:opacity-80"
-                            style={{ background: m.bg, color: m.color }}
-                            title={e.title}
-                          >
-                            <Icon className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{e.title}</span>
-                          </button>
-                        );
-                      })}
-                      {evs.length > 3 && (
-                        <p className="px-1 text-[10px] text-muted-foreground">+{evs.length - 3} más</p>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </Card>
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{e.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* Summary list */}
       <div>
-        <h2 className="mb-3 text-lg font-semibold tracking-tight">Próximos eventos del mes</h2>
-        <div className="space-y-2">
+        <h2 className="mb-3 text-lg font-semibold tracking-tight">Próximos eventos</h2>
+        <div className="grid gap-3 md:grid-cols-2">
           {all.length === 0 && (
-            <Card className="p-6 text-center text-sm text-muted-foreground">
-              No hay eventos este mes.
+            <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">
+              No hay eventos para mostrar.
             </Card>
           )}
           {all
@@ -295,25 +439,40 @@ function CalendarPage() {
               const m = TYPE_META[e.type];
               const Icon = m.icon;
               const day = Number(e.date.slice(-2));
+              const actions = eventActions(e);
               return (
-                <Card key={e.id} className="flex flex-wrap items-center gap-4 p-4">
-                  <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl"
-                    style={{ background: m.bg, color: m.color }}>
-                    <span className="text-lg font-black leading-none">{pad(day)}</span>
-                    <span className="text-[10px] uppercase">{MONTHS[month].slice(0, 3)}</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <Icon className="h-4 w-4" style={{ color: m.color }} />
-                      <p className="truncate font-medium">{e.title}</p>
-                      <Badge variant="secondary" className="ml-1 text-[10px]">{m.label}</Badge>
+                <Card key={e.id} className="overflow-hidden p-0 transition-shadow hover:shadow-md">
+                  <div className="flex items-stretch gap-4 p-4">
+                    <div
+                      className="flex w-16 flex-col items-center justify-center rounded-2xl"
+                      style={{ background: m.bg, color: m.color }}
+                    >
+                      <span className="text-2xl font-black leading-none">{pad(day)}</span>
+                      <span className="mt-1 text-[10px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
                     </div>
-                    {e.team && <p className="mt-0.5 text-xs text-muted-foreground">Team {e.team}</p>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" className="gap-1.5"><Mail className="h-3.5 w-3.5" />Enviar Mail</Button>
-                    <Button variant="outline" size="sm" className="gap-1.5"><Clock className="h-3.5 w-3.5" />Programar</Button>
-                    <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Icon className="h-3.5 w-3.5" style={{ color: m.color }} />
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                          style={{ background: m.bg, color: m.color }}
+                        >
+                          {m.label}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 truncate text-base font-semibold">{e.person ?? e.title.replace(/^.*· /, "")}</p>
+                      {e.team && <p className="text-xs text-muted-foreground">Team {e.team}</p>}
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {actions.map((a) => (
+                          <Button key={a.label} variant="outline" size="sm" className="gap-1.5">
+                            <a.icon className="h-3.5 w-3.5" /> {a.label}
+                          </Button>
+                        ))}
+                        <Button variant="ghost" size="sm" className="gap-1.5">
+                          <MoreHorizontal className="h-3.5 w-3.5" /> Acciones
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 </Card>
               );
