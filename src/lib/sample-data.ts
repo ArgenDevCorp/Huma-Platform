@@ -120,7 +120,6 @@ export const heatmap = [
 ];
 export const heatmapDims = ["Compromiso", "Bienestar", "Crecimiento", "Liderazgo", "Cultura"];
 
-// Calendar events for onboarding/birthdays (month-day format)
 export const calendarEvents = [
   { date: "2025-06-04", type: "birthday", title: "Cumple de Ana Martínez" },
   { date: "2025-06-12", type: "birthday", title: "Cumple de Lucas Pereira" },
@@ -130,4 +129,123 @@ export const calendarEvents = [
   { date: "2025-06-05", type: "onboarding", title: "Bienvenida: Sofía Almeida" },
   { date: "2025-06-15", type: "onboarding", title: "Check-in 30d: Noah Becker" },
   { date: "2025-06-20", type: "survey", title: "Encuesta de clima" },
+];
+
+// ---------- Onboarding module ----------
+export type OnbStep = {
+  id: number;
+  title: string;
+  done: boolean;
+  owner: string;
+  due: string;
+  automation?: string;
+};
+
+export const onboardingSteps: OnbStep[] = [
+  { id: 1, title: "Registrar ingreso", done: true, owner: "RRHH", due: "12 may" },
+  { id: 2, title: "Enviar mail de bienvenida", done: true, owner: "RRHH", due: "12 may", automation: "Mail automático" },
+  { id: 3, title: "Asignar buddy o referente", done: true, owner: "Líder de área", due: "13 may" },
+  { id: 4, title: "Enviar kit de bienvenida", done: false, owner: "People Ops", due: "14 may" },
+  { id: 5, title: "Solicitar documentación", done: false, owner: "RRHH", due: "15 may", automation: "Recordatorio" },
+  { id: 6, title: "Firmar contrato", done: false, owner: "Legales", due: "16 may" },
+  { id: 7, title: "Crear accesos y herramientas", done: false, owner: "IT", due: "17 may" },
+  { id: 8, title: "Agendar reunión de presentación", done: false, owner: "Líder de área", due: "19 may" },
+  { id: 9, title: "Enviar encuesta de primera semana", done: false, owner: "RRHH", due: "22 may", automation: "Encuesta" },
+  { id: 10, title: "Enviar encuesta de primer mes", done: false, owner: "RRHH", due: "12 jun", automation: "Encuesta" },
+];
+
+export const offboardingSteps: OnbStep[] = [
+  { id: 1, title: "Registrar fecha de baja", done: true, owner: "RRHH", due: "22 jun" },
+  { id: 2, title: "Informar al líder y áreas involucradas", done: true, owner: "RRHH", due: "22 jun" },
+  { id: 3, title: "Enviar comunicación de baja", done: false, owner: "Comunicación interna", due: "23 jun" },
+  { id: 4, title: "Enviar encuesta de salida", done: false, owner: "RRHH", due: "25 jun", automation: "Encuesta" },
+  { id: 5, title: "Coordinar devolución de equipos", done: false, owner: "IT", due: "27 jun" },
+  { id: 6, title: "Revocar accesos", done: false, owner: "IT", due: "30 jun", automation: "Workflow accesos" },
+  { id: 7, title: "Descargar documentación relevante", done: false, owner: "RRHH", due: "30 jun" },
+  { id: 8, title: "Realizar entrevista de salida", done: false, owner: "RRHH", due: "1 jul" },
+  { id: 9, title: "Registrar motivo de baja", done: false, owner: "RRHH", due: "1 jul" },
+  { id: 10, title: "Cerrar proceso de offboarding", done: false, owner: "RRHH", due: "2 jul" },
+];
+
+export const payrollActions = [
+  { id: 1, title: "Enviar saludos de cumpleaños", detail: "5 personas este mes", icon: "cake", action: "Programar" },
+  { id: 2, title: "Enviar saludos por aniversario", detail: "3 personas próximas", icon: "sparkles", action: "Programar" },
+  { id: 3, title: "Enviar encuesta de clima", detail: "Próxima ventana: julio", icon: "clipboard", action: "Configurar" },
+  { id: 4, title: "Programar encuesta trimestral", detail: "Vencimiento: 1 jul", icon: "calendar", action: "Programar" },
+  { id: 5, title: "Revisar personas próximas a cumplir primer mes", detail: "2 personas", icon: "sprout", action: "Ver" },
+  { id: 6, title: "Revisar personas con aniversario laboral", detail: "Junio: 4 aniversarios", icon: "award", action: "Ver" },
+  { id: 7, title: "Programar comunicaciones internas", detail: "All-hands del 30 jun", icon: "megaphone", action: "Programar" },
+  { id: 8, title: "Recordar documentación pendiente", detail: "3 personas con docs incompletos", icon: "file", action: "Recordar" },
+];
+
+export type PendingAction = {
+  id: number;
+  bucket: "today" | "week" | "scheduled";
+  type: string;
+  person: string;
+  when: string;
+  owner: string;
+  status: "Pendiente" | "Programada" | "En curso";
+};
+
+export const pendingActions: PendingAction[] = [
+  { id: 1, bucket: "today", type: "Enviar mail de bienvenida", person: "Sofía Almeida", when: "Hoy, 09:00", owner: "RRHH", status: "Pendiente" },
+  { id: 2, bucket: "today", type: "1:1 con buddy", person: "Sofía Almeida", when: "Hoy, 15:00", owner: "Lucas Pereira", status: "Programada" },
+  { id: 3, bucket: "today", type: "Devolución de equipo", person: "Gustavo Índigo", when: "Hoy, 17:00", owner: "IT", status: "Pendiente" },
+  { id: 4, bucket: "week", type: "Encuesta de primer mes", person: "Noah Becker", when: "Mañana, 10:00", owner: "People Ops", status: "Programada" },
+  { id: 5, bucket: "week", type: "Recordatorio docs", person: "Camila Torres", when: "Jueves, 09:00", owner: "RRHH", status: "Programada" },
+  { id: 6, bucket: "week", type: "Entrevista de salida", person: "Gustavo Índigo", when: "Viernes, 11:00", owner: "RRHH", status: "Programada" },
+  { id: 7, bucket: "scheduled", type: "Encuesta de clima trimestral", person: "Toda la empresa", when: "1 jul, 09:00", owner: "RRHH", status: "Programada" },
+  { id: 8, bucket: "scheduled", type: "Felicitación de cumpleaños", person: "Liam Carter", when: "28 jun, 09:00", owner: "Automatización", status: "Programada" },
+  { id: 9, bucket: "scheduled", type: "Aniversario · 3 años", person: "Camila Torres", when: "28 jun, 09:00", owner: "Automatización", status: "Programada" },
+];
+
+export const newHiresInProgress = [
+  {
+    id: "E-1044",
+    name: "Sofía Almeida",
+    role: "HR Partner",
+    area: "Personas",
+    joined: "12 de mayo",
+    progress: 43,
+    stepsDone: 3,
+    stepsTotal: 7,
+    nextAction: "Enviar encuesta de primera semana",
+    owner: "Florencia Méndez",
+    initials: "SA",
+  },
+  {
+    id: "E-1049",
+    name: "Noah Becker",
+    role: "Ingeniero DevOps",
+    area: "Ingeniería",
+    joined: "15 de mayo",
+    progress: 18,
+    stepsDone: 1,
+    stepsTotal: 7,
+    nextAction: "Solicitar documentación",
+    owner: "Florencia Méndez",
+    initials: "NB",
+  },
+  {
+    id: "E-1051",
+    name: "Camila Torres",
+    role: "People Analyst",
+    area: "RRHH",
+    joined: "1 de junio",
+    progress: 70,
+    stepsDone: 5,
+    stepsTotal: 7,
+    nextAction: "Agendar reunión de presentación",
+    owner: "Florencia Méndez",
+    initials: "CT",
+  },
+];
+
+// Hitos: próximos eventos operativos (ingresos, bajas, aniversarios)
+export const upcomingMilestones = [
+  { id: "m1", day: 15, month: "JUN", type: "ingreso", title: "Ingresa Felipe González", area: "Marketing" },
+  { id: "m2", day: 22, month: "JUN", type: "baja", title: "Último día de Gustavo Índigo", area: "Comercial" },
+  { id: "m3", day: 28, month: "JUN", type: "aniversario", title: "Aniversario de Camila Torres", area: "RRHH" },
+  { id: "m4", day: 1, month: "JUL", type: "ingreso", title: "Ingresa Martina López", area: "Diseño" },
 ];
