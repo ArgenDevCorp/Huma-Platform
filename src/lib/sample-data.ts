@@ -256,7 +256,7 @@ export const onboardingSteps: OnbStep[] = [
 ];
 
 export const offboardingSteps: OnbStep[] = [
-  { id: 1, title: "Registrar fecha de baja", done: true, owner: "RRHH", due: "22 jun" },
+  { id: 1, title: "Registrar fecha y motivo de baja", done: true, owner: "RRHH", due: "22 jun" },
   { id: 2, title: "Informar al líder y áreas involucradas", done: true, owner: "RRHH", due: "22 jun" },
   { id: 3, title: "Enviar comunicación de baja", done: false, owner: "Comunicación interna", due: "23 jun" },
   { id: 4, title: "Enviar encuesta de salida", done: false, owner: "RRHH", due: "25 jun", automation: "Encuesta" },
@@ -264,9 +264,9 @@ export const offboardingSteps: OnbStep[] = [
   { id: 6, title: "Revocar accesos", done: false, owner: "IT", due: "30 jun", automation: "Workflow accesos" },
   { id: 7, title: "Descargar documentación relevante", done: false, owner: "RRHH", due: "30 jun" },
   { id: 8, title: "Realizar entrevista de salida", done: false, owner: "RRHH", due: "1 jul" },
-  { id: 9, title: "Registrar motivo de baja", done: false, owner: "RRHH", due: "1 jul" },
-  { id: 10, title: "Cerrar proceso de offboarding", done: false, owner: "RRHH", due: "2 jul" },
+  { id: 9, title: "Cerrar proceso de offboarding", done: false, owner: "RRHH", due: "2 jul" },
 ];
+
 
 export const payrollActions = [
   { id: 1, title: "Enviar saludos de cumpleaños", detail: "5 personas este mes", icon: "cake", action: "Programar" },
