@@ -49,16 +49,117 @@ export const retentionData = [
   { month: "M24", retention: 76 },
 ];
 
-export const employees = [
-  { id: "E-1042", name: "Ana Martínez", role: "Diseñadora de Producto", dept: "Diseño", country: "España", office: "Madrid", status: "Activo", joined: "2023-04-12", birthday: "1992-06-04" },
-  { id: "E-1043", name: "Lucas Pereira", role: "Ingeniero Backend", dept: "Ingeniería", country: "Argentina", office: "Buenos Aires", status: "Activo", joined: "2022-11-03", birthday: "1989-06-12" },
-  { id: "E-1044", name: "Sofía Almeida", role: "HR Partner", dept: "Personas", country: "Portugal", office: "Lisboa", status: "Onboarding", joined: "2025-05-02", birthday: "1995-07-20" },
-  { id: "E-1045", name: "Liam Carter", role: "Ejecutivo de Ventas", dept: "Ventas", country: "EE.UU.", office: "Nueva York", status: "Activo", joined: "2024-01-19", birthday: "1990-06-28" },
-  { id: "E-1046", name: "Yuki Tanaka", role: "Analista de Datos", dept: "Analítica", country: "Japón", office: "Tokio", status: "Activo", joined: "2024-09-23", birthday: "1993-08-02" },
-  { id: "E-1047", name: "Mateo Rivera", role: "Líder de Soporte", dept: "Soporte", country: "México", office: "CDMX", status: "Activo", joined: "2021-06-10", birthday: "1987-06-18" },
-  { id: "E-1048", name: "Priya Shah", role: "Gerente de Marketing", dept: "Marketing", country: "Reino Unido", office: "Londres", status: "Activo", joined: "2023-08-14", birthday: "1991-07-05" },
-  { id: "E-1049", name: "Noah Becker", role: "Ingeniero DevOps", dept: "Ingeniería", country: "Alemania", office: "Berlín", status: "Onboarding", joined: "2025-05-15", birthday: "1994-06-22" },
+export type Employee = {
+  id: string;
+  name: string;
+  role: string;
+  dept: string;
+  country: string;
+  office: string;
+  status: "Activo" | "Onboarding" | "Baja";
+  joined: string;
+  birthday: string;
+  modality: "Presencial" | "Híbrido" | "Remoto";
+  lead: string;
+  email: string;
+};
+
+export const employees: Employee[] = [
+  { id: "E-1042", name: "Ana Martínez", role: "Diseñadora de Producto", dept: "Diseño", country: "España", office: "Madrid", status: "Activo", joined: "2023-04-12", birthday: "1992-06-04", modality: "Híbrido", lead: "Priya Shah", email: "ana.martinez@huma.com" },
+  { id: "E-1043", name: "Lucas Pereira", role: "Ingeniero Backend", dept: "Ingeniería", country: "Argentina", office: "Buenos Aires", status: "Activo", joined: "2022-11-03", birthday: "1989-06-12", modality: "Remoto", lead: "Noah Becker", email: "lucas.pereira@huma.com" },
+  { id: "E-1044", name: "Sofía Almeida", role: "HR Partner", dept: "Personas", country: "Portugal", office: "Lisboa", status: "Onboarding", joined: "2025-05-02", birthday: "1995-07-20", modality: "Híbrido", lead: "Florencia Méndez", email: "sofia.almeida@huma.com" },
+  { id: "E-1045", name: "Liam Carter", role: "Ejecutivo de Ventas", dept: "Ventas", country: "EE.UU.", office: "Nueva York", status: "Activo", joined: "2024-01-19", birthday: "1990-06-28", modality: "Presencial", lead: "Mateo Rivera", email: "liam.carter@huma.com" },
+  { id: "E-1046", name: "Yuki Tanaka", role: "Analista de Datos", dept: "Analítica", country: "Japón", office: "Tokio", status: "Activo", joined: "2024-09-23", birthday: "1993-08-02", modality: "Remoto", lead: "Priya Shah", email: "yuki.tanaka@huma.com" },
+  { id: "E-1047", name: "Mateo Rivera", role: "Líder de Soporte", dept: "Soporte", country: "México", office: "CDMX", status: "Activo", joined: "2021-06-10", birthday: "1987-06-18", modality: "Híbrido", lead: "Florencia Méndez", email: "mateo.rivera@huma.com" },
+  { id: "E-1048", name: "Priya Shah", role: "Gerente de Marketing", dept: "Marketing", country: "Reino Unido", office: "Londres", status: "Activo", joined: "2023-08-14", birthday: "1991-07-05", modality: "Presencial", lead: "Florencia Méndez", email: "priya.shah@huma.com" },
+  { id: "E-1049", name: "Noah Becker", role: "Ingeniero DevOps", dept: "Ingeniería", country: "Alemania", office: "Berlín", status: "Onboarding", joined: "2025-05-15", birthday: "1994-06-22", modality: "Remoto", lead: "Lucas Pereira", email: "noah.becker@huma.com" },
+  { id: "E-1050", name: "Camila Torres", role: "People Analyst", dept: "Personas", country: "Argentina", office: "Buenos Aires", status: "Activo", joined: "2022-06-28", birthday: "1993-11-14", modality: "Híbrido", lead: "Florencia Méndez", email: "camila.torres@huma.com" },
+  { id: "E-1051", name: "Felipe González", role: "Especialista de Marca", dept: "Marketing", country: "Chile", office: "Santiago", status: "Activo", joined: "2024-03-11", birthday: "1988-09-30", modality: "Remoto", lead: "Priya Shah", email: "felipe.gonzalez@huma.com" },
 ];
+
+export type Exit = {
+  id: string;
+  name: string;
+  dept: string;
+  joined: string;
+  exitDate: string;
+  tenure: string;
+  reason: string;
+};
+
+export const exits: Exit[] = [
+  { id: "X-901", name: "Gustavo Índigo", dept: "Comercial", joined: "2021-03-15", exitDate: "2025-06-22", tenure: "4 años 3 meses", reason: "Renuncia voluntaria" },
+  { id: "X-902", name: "Marina Silva", dept: "Soporte", joined: "2022-09-01", exitDate: "2025-05-10", tenure: "2 años 8 meses", reason: "Mejor oferta externa" },
+  { id: "X-903", name: "Julián Ríos", dept: "Ventas", joined: "2023-01-20", exitDate: "2025-04-30", tenure: "2 años 3 meses", reason: "Fin de proyecto" },
+  { id: "X-904", name: "Elena Vargas", dept: "Marketing", joined: "2020-07-12", exitDate: "2025-03-15", tenure: "4 años 8 meses", reason: "Motivos personales" },
+  { id: "X-905", name: "Tomás Herrera", dept: "Ingeniería", joined: "2021-11-08", exitDate: "2025-02-28", tenure: "3 años 3 meses", reason: "Cambio de rubro" },
+];
+
+export type OnbCandidate = {
+  id: string;
+  name: string;
+  role: string;
+  area: string;
+  startDate: string;
+  stage: string;
+};
+
+export const onboardingCandidates: OnbCandidate[] = [
+  { id: "C-01", name: "Martina López", role: "Diseñadora Sr", area: "Diseño", startDate: "2025-07-01", stage: "Firma de contrato" },
+  { id: "C-02", name: "Andrés Ruiz", role: "Ingeniero QA", area: "Ingeniería", startDate: "2025-07-03", stage: "Documentación" },
+  { id: "C-03", name: "Valeria Núñez", role: "Content Strategist", area: "Marketing", startDate: "2025-07-08", stage: "Firma de contrato" },
+  { id: "C-04", name: "Diego Fuentes", role: "Data Engineer", area: "Analítica", startDate: "2025-07-15", stage: "Referencias" },
+];
+
+export type OnbPhase = {
+  id: string;
+  title: string;
+  subtitle: string;
+  steps: OnbStep[];
+};
+
+export const onboardingPhases: OnbPhase[] = [
+  {
+    id: "pre",
+    title: "Fase 1 · Pre-boarding",
+    subtitle: "Antes del primer día",
+    steps: [
+      { id: 101, title: "Registrar ingreso y solicitar documentación", done: true, owner: "RRHH", due: "12 may", automation: "Recordatorio automático" },
+      { id: 102, title: "Preparar equipo de trabajo", done: true, owner: "IT / Operaciones", due: "13 may" },
+      { id: 103, title: "Crear cuentas y accesos", done: false, owner: "IT / RRHH", due: "14 may", automation: "Workflow accesos" },
+      { id: 104, title: "Asignar Buddy / Referente", done: false, owner: "Líder de área", due: "14 may" },
+    ],
+  },
+  {
+    id: "day1",
+    title: "Fase 2 · Día 1",
+    subtitle: "Bienvenida y presentación",
+    steps: [
+      { id: 201, title: "Enviar mail de bienvenida", done: false, owner: "RRHH / People Ops", due: "15 may", automation: "Mail automático" },
+      { id: 202, title: "Entregar kit de bienvenida", done: false, owner: "People Ops", due: "15 may" },
+      { id: 203, title: "Reunión de presentación inicial", done: false, owner: "Líder de área", due: "15 may" },
+    ],
+  },
+  {
+    id: "week1",
+    title: "Fase 3 · Primera semana",
+    subtitle: "Integración con el equipo",
+    steps: [
+      { id: 301, title: "Coordinar reuniones con Stakeholders", done: false, owner: "Líder de área", due: "19 may" },
+      { id: 302, title: "Check-in de primera semana", done: false, owner: "RRHH / People Ops", due: "22 may", automation: "Encuesta" },
+    ],
+  },
+  {
+    id: "follow",
+    title: "Fase 4 · Seguimiento",
+    subtitle: "Evaluación y feedback",
+    steps: [
+      { id: 401, title: "Reunión de feedback del primer mes", done: false, owner: "RRHH / People Ops", due: "12 jun" },
+      { id: 402, title: "Encuesta de Onboarding", done: false, owner: "RRHH / People Ops", due: "12 jul", automation: "Encuesta 60 días" },
+    ],
+  },
+];
+
 
 export const departments = [
   { name: "Ingeniería", lead: "Lucas Pereira", headcount: 48 },
@@ -155,7 +256,7 @@ export const onboardingSteps: OnbStep[] = [
 ];
 
 export const offboardingSteps: OnbStep[] = [
-  { id: 1, title: "Registrar fecha de baja", done: true, owner: "RRHH", due: "22 jun" },
+  { id: 1, title: "Registrar fecha y motivo de baja", done: true, owner: "RRHH", due: "22 jun" },
   { id: 2, title: "Informar al líder y áreas involucradas", done: true, owner: "RRHH", due: "22 jun" },
   { id: 3, title: "Enviar comunicación de baja", done: false, owner: "Comunicación interna", due: "23 jun" },
   { id: 4, title: "Enviar encuesta de salida", done: false, owner: "RRHH", due: "25 jun", automation: "Encuesta" },
@@ -163,9 +264,9 @@ export const offboardingSteps: OnbStep[] = [
   { id: 6, title: "Revocar accesos", done: false, owner: "IT", due: "30 jun", automation: "Workflow accesos" },
   { id: 7, title: "Descargar documentación relevante", done: false, owner: "RRHH", due: "30 jun" },
   { id: 8, title: "Realizar entrevista de salida", done: false, owner: "RRHH", due: "1 jul" },
-  { id: 9, title: "Registrar motivo de baja", done: false, owner: "RRHH", due: "1 jul" },
-  { id: 10, title: "Cerrar proceso de offboarding", done: false, owner: "RRHH", due: "2 jul" },
+  { id: 9, title: "Cerrar proceso de offboarding", done: false, owner: "RRHH", due: "2 jul" },
 ];
+
 
 export const payrollActions = [
   { id: 1, title: "Enviar saludos de cumpleaños", detail: "5 personas este mes", icon: "cake", action: "Programar" },

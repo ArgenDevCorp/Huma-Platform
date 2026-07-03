@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -9,31 +9,30 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  UserPlus, UserMinus, Users, CheckCircle2, Calendar as CalIcon,
-  Mail, Clock, User, Sparkles, ListChecks, Zap, Paperclip, Cake,
-  Award, ClipboardList, FileText, Megaphone, Sprout, MoreHorizontal,
+  UserPlus, Users, CheckCircle2, Calendar as CalIcon,
+  Clock, User, Zap, Paperclip, ClipboardList, MoreHorizontal,
+  ListChecks, Pencil, ArrowUp, ArrowDown, GripVertical, UserSearch,
 } from "lucide-react";
 import {
-  onboardingSteps, offboardingSteps, payrollActions, pendingActions,
-  newHiresInProgress, upcomingMilestones, type OnbStep, type PendingAction,
+  onboardingPhases, pendingActions, onboardingCandidates,
+  newHiresInProgress, type OnbStep, type OnbPhase, type PendingAction,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard/onboarding")({ component: Onboarding });
 
 const VIOLET = "#6e1b87";
-const TURQ = "#17afb7";
 
-type Tab = "ingresos" | "nomina" | "bajas";
-
-const ICONS: Record<string, any> = {
-  cake: Cake, sparkles: Sparkles, clipboard: ClipboardList, calendar: CalIcon,
-  sprout: Sprout, award: Award, megaphone: Megaphone, file: FileText,
-};
-
-function StepRow({ step, onToggle }: { step: OnbStep; onToggle: (id: number) => void }) {
+function StepRow({
+  step, onToggle, canUp, canDown, onUp, onDown,
+}: {
+  step: OnbStep; onToggle: (id: number) => void;
+  canUp: boolean; canDown: boolean;
+  onUp: () => void; onDown: () => void;
+}) {
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
+      <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
       <Checkbox checked={step.done} onCheckedChange={() => onToggle(step.id)} className="shrink-0" />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-medium", step.done && "text-muted-foreground line-through")}>{step.title}</p>
@@ -47,87 +46,70 @@ function StepRow({ step, onToggle }: { step: OnbStep; onToggle: (id: number) => 
           )}
         </div>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><User className="h-3.5 w-3.5" />Asignar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Paperclip className="h-3.5 w-3.5" />Adjuntar</Button>
+        <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Pencil className="h-3.5 w-3.5" />Editar</Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!canUp} onClick={onUp} aria-label="Subir tarea">
+          <ArrowUp className="h-4 w-4" />
+        </Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!canDown} onClick={onDown} aria-label="Bajar tarea">
+          <ArrowDown className="h-4 w-4" />
+        </Button>
         <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
       </div>
     </li>
   );
 }
 
-function ChecklistCard({ title, subtitle, steps, color }: { title: string; subtitle: string; steps: OnbStep[]; color: string }) {
-  const [list, setList] = useState(steps);
-  const done = list.filter((s) => s.done).length;
-  const pct = Math.round((done / list.length) * 100);
-  const toggle = (id: number) => setList((xs) => xs.map((x) => x.id === id ? { ...x, done: !x.done } : x));
+function PhaseCard({
+  phase, index, total, onToggle, onMoveStep, onMovePhaseUp, onMovePhaseDown,
+}: {
+  phase: OnbPhase;
+  index: number;
+  total: number;
+  onToggle: (phaseId: string, stepId: number) => void;
+  onMoveStep: (phaseId: string, stepIdx: number, dir: -1 | 1) => void;
+  onMovePhaseUp: () => void;
+  onMovePhaseDown: () => void;
+}) {
+  const done = phase.steps.filter((s) => s.done).length;
+  const pct = phase.steps.length ? Math.round((done / phase.steps.length) * 100) : 0;
   return (
     <Card className="p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold">{title}</h3>
-          <p className="text-sm text-muted-foreground">{subtitle}</p>
+          <h3 className="text-lg font-semibold">{phase.title}</h3>
+          <p className="text-sm text-muted-foreground">{phase.subtitle}</p>
         </div>
-        <div className="rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ background: color }}>
-          {done}/{list.length} completados
+        <div className="flex items-center gap-2">
+          <div className="rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ background: VIOLET }}>
+            {done}/{phase.steps.length} completados
+          </div>
+          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={index === 0} onClick={onMovePhaseUp} aria-label="Subir fase">
+            <ArrowUp className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={index === total - 1} onClick={onMovePhaseDown} aria-label="Bajar fase">
+            <ArrowDown className="h-4 w-4" />
+          </Button>
         </div>
       </div>
       <div className="mt-4">
         <Progress value={pct} />
-        <p className="mt-1 text-xs text-muted-foreground">{pct}% avanzado</p>
       </div>
-      <ul className="mt-5 space-y-2">
-        {list.map((s) => <StepRow key={s.id} step={s} onToggle={toggle} />)}
-      </ul>
-    </Card>
-  );
-}
-
-function MilestoneIcon({ type }: { type: string }) {
-  const map: Record<string, { Icon: any; color: string; bg: string }> = {
-    ingreso: { Icon: UserPlus, color: "#3aa074", bg: "#dff5e8" },
-    baja: { Icon: UserMinus, color: "#c96a7e", bg: "#fbe2e8" },
-    aniversario: { Icon: Sparkles, color: VIOLET, bg: "#ebdcf5" },
-  };
-  const m = map[type] ?? map.ingreso;
-  return (
-    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full" style={{ background: m.bg, color: m.color }}>
-      <m.Icon className="h-3.5 w-3.5" />
-    </span>
-  );
-}
-
-function UpcomingMilestones() {
-  return (
-    <Card className="p-6">
-      <div className="flex items-center gap-2">
-        <CalIcon className="h-4 w-4 text-primary" />
-        <h3 className="text-lg font-semibold">Próximos hitos</h3>
-      </div>
-      <p className="text-xs text-muted-foreground">Ingresos, bajas y aniversarios — acciones operativas de RRHH.</p>
-      <div className="mt-4 space-y-2">
-        {upcomingMilestones.map((m) => (
-          <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3 transition-shadow hover:shadow-sm">
-            <div className="flex h-12 w-14 flex-col items-center justify-center rounded-xl bg-muted">
-              <span className="text-lg font-black leading-none">{String(m.day).padStart(2, "0")}</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{m.month}</span>
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <MilestoneIcon type={m.type} />
-                <p className="truncate text-sm font-semibold">{m.title}</p>
-              </div>
-              <p className="text-xs text-muted-foreground">{m.area}</p>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              <Button variant="outline" size="sm" className="gap-1.5"><ListChecks className="h-3.5 w-3.5" />Ver checklist</Button>
-              <Button variant="outline" size="sm" className="gap-1.5"><Mail className="h-3.5 w-3.5" />Enviar mail</Button>
-              <Button variant="outline" size="sm" className="gap-1.5"><Clock className="h-3.5 w-3.5" />Programar</Button>
-              <Button variant="ghost" size="sm" className="gap-1.5"><User className="h-3.5 w-3.5" />Ver perfil</Button>
-            </div>
-          </div>
+      <ul className="mt-4 space-y-2">
+        {phase.steps.map((s, i) => (
+          <StepRow
+            key={s.id}
+            step={s}
+            onToggle={(id) => onToggle(phase.id, id)}
+            canUp={i > 0}
+            canDown={i < phase.steps.length - 1}
+            onUp={() => onMoveStep(phase.id, i, -1)}
+            onDown={() => onMoveStep(phase.id, i, 1)}
+          />
         ))}
-      </div>
+      </ul>
     </Card>
   );
 }
@@ -237,89 +219,51 @@ function PendingActionsSection() {
   );
 }
 
-function PayrollSection() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {payrollActions.map((a) => {
-        const Icon = ICONS[a.icon] ?? Sparkles;
-        return (
-          <Card key={a.id} className="flex items-start gap-4 p-5 transition-shadow hover:shadow-md">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <Icon className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">{a.title}</p>
-              <p className="text-xs text-muted-foreground">{a.detail}</p>
-            </div>
-            <Button size="sm" variant="outline">{a.action}</Button>
-          </Card>
-        );
-      })}
-    </div>
-  );
-}
-
 function Onboarding() {
-  const [tab, setTab] = useState<Tab>("ingresos");
+  const [phases, setPhases] = useState<OnbPhase[]>(onboardingPhases);
   const [selectedHire, setSelectedHire] = useState(newHiresInProgress[0].id);
 
-  const stats = useMemo(() => {
-    if (tab === "ingresos") {
-      return [
-        { label: "En proceso", value: String(newHiresInProgress.length), Icon: UserPlus },
-        { label: "Próximos 7 días", value: "2", Icon: CalIcon },
-        { label: "Tasa de finalización", value: "78%", Icon: CheckCircle2 },
-        { label: "Tiempo promedio", value: "14 días", Icon: Clock },
-      ];
-    }
-    if (tab === "bajas") {
-      return [
-        { label: "Bajas del mes", value: "3", Icon: UserMinus },
-        { label: "Encuestas pendientes", value: "2", Icon: ClipboardList },
-        { label: "Entrevistas de salida", value: "1", Icon: User },
-        { label: "Equipos por devolver", value: "2", Icon: Paperclip },
-      ];
-    }
-    return [
-      { label: "Nómina activa", value: "286", Icon: Users },
-      { label: "Cumpleaños del mes", value: "5", Icon: Cake },
-      { label: "Aniversarios del mes", value: "4", Icon: Award },
-      { label: "Encuesta de clima", value: "1 jul", Icon: ClipboardList },
-    ];
-  }, [tab]);
+  const toggle = (phaseId: string, stepId: number) =>
+    setPhases((ps) => ps.map((p) => p.id === phaseId
+      ? { ...p, steps: p.steps.map((s) => s.id === stepId ? { ...s, done: !s.done } : s) }
+      : p));
+
+  const moveStep = (phaseId: string, i: number, dir: -1 | 1) =>
+    setPhases((ps) => ps.map((p) => {
+      if (p.id !== phaseId) return p;
+      const j = i + dir;
+      if (j < 0 || j >= p.steps.length) return p;
+      const steps = [...p.steps];
+      [steps[i], steps[j]] = [steps[j], steps[i]];
+      return { ...p, steps };
+    }));
+
+  const movePhase = (i: number, dir: -1 | 1) =>
+    setPhases((ps) => {
+      const j = i + dir;
+      if (j < 0 || j >= ps.length) return ps;
+      const next = [...ps];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+
+  const stats = [
+    { label: "Candidatos en proceso", value: String(onboardingCandidates.length), Icon: UserSearch },
+    { label: "Ingresos próximos 7 días", value: "2", Icon: CalIcon },
+    { label: "En proceso de onboarding", value: String(newHiresInProgress.length), Icon: UserPlus },
+    { label: "Nómina activa", value: "286", Icon: Users },
+    { label: "Tasa de finalización", value: "78%", Icon: CheckCircle2 },
+    { label: "Tiempo promedio", value: "14 días", Icon: Clock },
+  ];
+
+  const currentHire = newHiresInProgress.find((h) => h.id === selectedHire)!;
 
   return (
     <div className="space-y-8">
-      {/* Title */}
       <h1 className="text-4xl font-black uppercase tracking-tight">ONBOARDING</h1>
 
-      {/* Big tabs */}
-      <div className="inline-flex rounded-2xl border border-border bg-card p-1.5 shadow-sm">
-        {([
-          { key: "ingresos", label: "Ingresos", Icon: UserPlus },
-          { key: "nomina", label: "Nómina", Icon: Users },
-          { key: "bajas", label: "Bajas", Icon: UserMinus },
-        ] as { key: Tab; label: string; Icon: any }[]).map((t) => {
-          const active = tab === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all",
-                active ? "text-white shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-              style={active ? { background: t.key === "bajas" ? "#c96a7e" : t.key === "nomina" ? TURQ : VIOLET } : undefined}
-            >
-              <t.Icon className="h-4 w-4" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Stats row */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Stats */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {stats.map((k) => (
           <Card key={k.label} className="flex items-center gap-3 p-4">
             <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -333,12 +277,16 @@ function Onboarding() {
         ))}
       </div>
 
-      {/* Tab content */}
-      {tab === "ingresos" && (
-        <>
-          <NewHiresInProgress />
-          <div className="flex flex-wrap items-center justify-between gap-3">
+      <NewHiresInProgress />
+
+      {/* Checklist PyME */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
             <h2 className="text-lg font-semibold tracking-tight">Checklist de incorporación</h2>
+            <p className="text-xs text-muted-foreground">Personalizá el flujo por fases y tareas según tu empresa.</p>
+          </div>
+          <div className="flex items-center gap-2">
             <Select value={selectedHire} onValueChange={setSelectedHire}>
               <SelectTrigger className="w-[260px]"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -347,38 +295,36 @@ function Onboarding() {
                 ))}
               </SelectContent>
             </Select>
+            <Button variant="outline" className="gap-1.5">
+              <ClipboardList className="h-4 w-4" /> Nueva tarea
+            </Button>
           </div>
-          {(() => {
-            const p = newHiresInProgress.find((h) => h.id === selectedHire)!;
-            return (
-              <ChecklistCard
-                title={p.name}
-                subtitle={`${p.role} · Ingreso ${p.joined}`}
-                steps={onboardingSteps}
-                color={VIOLET}
-              />
-            );
-          })()}
-        </>
-      )}
+        </div>
 
-      {tab === "nomina" && (
-        <PayrollSection />
-      )}
+        <Card className="p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold">{currentHire.name}</p>
+              <p className="text-xs text-muted-foreground">{currentHire.role} · Ingreso {currentHire.joined}</p>
+            </div>
+          </div>
+        </Card>
 
-      {tab === "bajas" && (
-        <ChecklistCard
-          title="Gustavo Índigo"
-          subtitle="Comercial · Último día: 22 de junio"
-          steps={offboardingSteps}
-          color="#c96a7e"
-        />
-      )}
+        {phases.map((p, i) => (
+          <PhaseCard
+            key={p.id}
+            phase={p}
+            index={i}
+            total={phases.length}
+            onToggle={toggle}
+            onMoveStep={moveStep}
+            onMovePhaseUp={() => movePhase(i, -1)}
+            onMovePhaseDown={() => movePhase(i, 1)}
+          />
+        ))}
+      </div>
 
-      {/* Upcoming milestones — always visible */}
-      <UpcomingMilestones />
-
-      {/* Pending actions — moved down */}
+      {/* Pending actions */}
       <PendingActionsSection />
     </div>
   );
