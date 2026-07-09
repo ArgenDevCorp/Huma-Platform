@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/table";
 import { Search, Paperclip, Eye, Download, FolderOpen } from "lucide-react";
 import { personnelRecords, employees } from "@/lib/sample-data";
-import { toast } from "sonner";
+const notify = (msg: string) => { if (typeof window !== "undefined") console.log(msg); };
 
 export const Route = createFileRoute("/dashboard/records")({ component: RecordsPage });
 
