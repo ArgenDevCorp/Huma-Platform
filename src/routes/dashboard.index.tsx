@@ -1,128 +1,192 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { FiltersBar } from "@/components/filters-bar";
+import { Button } from "@/components/ui/button";
+import { Link } from "@tanstack/react-router";
 import {
-  hiringTrend, kpis, departmentTurnover, satisfactionTrend,
-} from "@/lib/sample-data";
-import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend,
-  Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
-import { ArrowDownRight, ArrowUpRight, Users, UserMinus, Activity, Building2, Smile, UserPlus } from "lucide-react";
+  Users, UserMinus, Activity, UserPlus, History, ClipboardList,
+  ArrowUpRight, ArrowDownRight, Cake, PartyPopper, LogOut, Building2,
+  CalendarDays,
+} from "lucide-react";
+import { summaryKpis, employees, exits, newHiresInProgress } from "@/lib/sample-data";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard/")({ component: Overview });
 
-const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-1)"];
+const VIOLET = "#6e1b87";
+const TURQ = "#17afb7";
+const CORAL = "#c96a7e";
 
-function Kpi({ icon: Icon, label, value, delta, positive = true }: any) {
+type KpiToneKey = "violet" | "turq" | "coral" | "yellow";
+type Delta = { text: string; positive: boolean; vs: string };
+type KpiCardProps = {
+  icon: any;
+  label: string;
+  value: React.ReactNode;
+  delta?: Delta;
+  tone?: KpiToneKey;
+};
+
+function KpiCard({ icon: Icon, label, value, delta, tone = "violet" }: KpiCardProps) {
+  const toneStyles: Record<KpiToneKey, { bg: string; color: string }> = {
+    violet: { bg: "#ebdcf5", color: VIOLET },
+    turq:   { bg: "#e6f6f7", color: TURQ },
+    coral:  { bg: "#fbe2e8", color: CORAL },
+    yellow: { bg: "#fdf3c4", color: "#b78b1b" },
+  };
+  const t = toneStyles[tone];
   return (
     <Card className="p-5">
-      <div className="flex items-start justify-between">
-        <div className="grid h-9 w-9 place-items-center rounded-lg bg-accent text-accent-foreground">
-          <Icon className="h-4 w-4" />
+      <div className="flex items-start justify-between gap-3">
+        <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: t.bg, color: t.color }}>
+          <Icon className="h-5 w-5" />
         </div>
-        <span className={`flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs ${positive ? "bg-success/40 text-success-foreground" : "bg-destructive/15 text-destructive"}`}>
-          {positive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-          {delta}
-        </span>
+        {delta && (
+          <span className={cn(
+            "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+            delta.positive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700",
+          )}>
+            {delta.positive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+            {delta.text}
+          </span>
+        )}
       </div>
-      <p className="mt-4 text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-4 text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="mt-1 text-3xl font-black tracking-tight">{value}</p>
+      {delta && <p className="mt-1 text-[11px] text-muted-foreground">{delta.vs}</p>}
     </Card>
   );
 }
 
+type ResumenEvent = {
+  id: string;
+  icon: any;
+  color: string;
+  bg: string;
+  title: string;
+  detail: string;
+  when: string;
+};
+
+const eventsNext7Days: ResumenEvent[] = [
+  { id: "e1", icon: Cake,       color: "#b78b1b", bg: "#fdf3c4", title: "Cumple de Ana Martínez", detail: "Diseño",     when: "Hoy" },
+  { id: "e2", icon: UserPlus,   color: TURQ,      bg: "#e6f6f7", title: "Ingreso · Martina López", detail: "Diseño",    when: "En 2 días" },
+  { id: "e3", icon: PartyPopper,color: VIOLET,    bg: "#ebdcf5", title: "Aniversario · Camila Torres", detail: "3 años · Personas", when: "En 3 días" },
+  { id: "e4", icon: LogOut,     color: CORAL,     bg: "#fbe2e8", title: "Último día · Gustavo Índigo", detail: "Comercial", when: "En 5 días" },
+  { id: "e5", icon: Building2,  color: "#7d4fb8", bg: "#ece1f7", title: "All-Hands trimestral", detail: "Toda la empresa", when: "En 7 días" },
+];
+
 function Overview() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Resumen de RRHH</h1>
-          <p className="text-sm text-muted-foreground">Una foto de tus personas, hoy.</p>
+          <h1 className="text-4xl font-black uppercase tracking-tight">RESUMEN</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Información consolidada desde el 1 de enero hasta la fecha actual.
+          </p>
         </div>
         <Badge variant="secondary" className="rounded-full">Última actualización: hace 2 min</Badge>
       </div>
 
-      <FiltersBar />
-
+      {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <Kpi icon={Users} label="Ingresos" value={kpis.totalHires} delta="+12%" />
-        <Kpi icon={UserMinus} label="Bajas" value={kpis.totalExits} delta="-4%" positive={false} />
-        <Kpi icon={Activity} label="Tasa de rotación" value={`${kpis.turnoverRate}%`} delta="-1.2%" />
-        <Kpi icon={Building2} label="Área con más bajas" value={kpis.topTurnoverDept} delta="14.2%" positive={false} />
-        <Kpi icon={Smile} label="Satisfacción" value={`${kpis.satisfaction} / 5`} delta="+0.2" />
-        <Kpi icon={UserPlus} label="Nuevos este mes" value={kpis.newHiresThisMonth} delta="+5" />
+        <KpiCard
+          icon={Users}
+          label="Ingresos"
+          value={summaryKpis.hires.value}
+          delta={{ text: summaryKpis.hires.delta, positive: summaryKpis.hires.positive, vs: summaryKpis.hires.vs }}
+        />
+        <KpiCard
+          icon={UserMinus}
+          label="Bajas"
+          value={summaryKpis.exits.value}
+          delta={{ text: summaryKpis.exits.delta, positive: summaryKpis.exits.positive, vs: summaryKpis.exits.vs }}
+          tone="coral"
+        />
+        <KpiCard
+          icon={Activity}
+          label="Tasa de rotación"
+          value={summaryKpis.turnover.value}
+          delta={{ text: summaryKpis.turnover.delta, positive: summaryKpis.turnover.positive, vs: summaryKpis.turnover.vs }}
+          tone="turq"
+        />
+        <KpiCard
+          icon={ClipboardList}
+          label="Personas en onboarding"
+          value={newHiresInProgress.length}
+          tone="yellow"
+        />
+        <KpiCard
+          icon={UserPlus}
+          label="Nómina actual"
+          value={employees.length + 276}
+        />
+        <KpiCard
+          icon={History}
+          label="Empleados históricos"
+          value={employees.length + exits.length + 309}
+          tone="turq"
+        />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
+      {/* Separator */}
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-border" />
+        <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Resumen por módulos</span>
+        <div className="h-px flex-1 bg-border" />
+      </div>
+
+      {/* Module summary — Calendar */}
+      <Card className="p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: VIOLET }}>
+              <CalendarDays className="h-5 w-5" />
+            </div>
             <div>
-              <h3 className="font-semibold">Ingresos vs bajas</h3>
-              <p className="text-xs text-muted-foreground">Últimos 12 meses</p>
+              <h3 className="text-lg font-semibold">Calendario</h3>
+              <p className="text-xs text-muted-foreground">Próximos eventos · siguientes 7 días</p>
             </div>
           </div>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={hiringTrend}>
-                <defs>
-                  <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.45} />
-                    <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--chart-4)" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="var(--chart-4)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
-                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
-                <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8 }} />
-                <Legend />
-                <Area type="monotone" name="Ingresos" dataKey="hires" stroke="var(--chart-1)" fill="url(#g1)" strokeWidth={2} />
-                <Area type="monotone" name="Bajas" dataKey="exits" stroke="var(--chart-4)" fill="url(#g2)" strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-        <Card className="p-5">
-          <h3 className="font-semibold">Rotación por área</h3>
-          <p className="text-xs text-muted-foreground">% en los últimos 12 meses</p>
-          <div className="mt-4 h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={departmentTurnover} layout="vertical" margin={{ left: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                <XAxis type="number" stroke="var(--muted-foreground)" fontSize={12} />
-                <YAxis dataKey="name" type="category" stroke="var(--muted-foreground)" fontSize={12} width={90} />
-                <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8 }} />
-                <Bar dataKey="value" radius={[0, 6, 6, 0]}>
-                  {departmentTurnover.map((_, i) => (
-                    <Cell key={i} fill={chartColors[i % chartColors.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-      </div>
-
-      <Card className="p-5">
-        <h3 className="font-semibold">Evolución de satisfacción</h3>
-        <p className="text-xs text-muted-foreground">Promedio trimestral (1–5)</p>
-        <div className="mt-4 h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={satisfactionTrend}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="quarter" stroke="var(--muted-foreground)" fontSize={12} />
-              <YAxis domain={[3.5, 5]} stroke="var(--muted-foreground)" fontSize={12} />
-              <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8 }} />
-              <Line type="monotone" name="Satisfacción" dataKey="score" stroke="var(--chart-2)" strokeWidth={3} dot={{ r: 4 }} />
-            </LineChart>
-          </ResponsiveContainer>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/dashboard/calendar">Ver calendario</Link>
+          </Button>
         </div>
+
+        <ul className="mt-5 grid gap-2.5 md:grid-cols-2">
+          {eventsNext7Days.map((e) => (
+            <li key={e.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg" style={{ background: e.bg, color: e.color }}>
+                <e.icon className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{e.title}</p>
+                <p className="truncate text-xs text-muted-foreground">{e.detail}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{e.when}</span>
+            </li>
+          ))}
+        </ul>
       </Card>
+
+      {/* Placeholders for future module summaries */}
+      <div className="grid gap-4 md:grid-cols-3">
+        {[
+          { title: "Analytics", detail: "Próximamente: highlights de la evolución de personas.", to: "/dashboard/analytics" },
+          { title: "Encuestas", detail: "Próximamente: pulse y tasa de respuesta reciente.",     to: "/dashboard/surveys" },
+          { title: "Offboarding", detail: "Próximamente: procesos en curso y próximos egresos.", to: "/dashboard/offboarding" },
+        ].map((m) => (
+          <Card key={m.title} className="p-5">
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">{m.title}</p>
+            <p className="mt-2 text-sm">{m.detail}</p>
+            <Button variant="ghost" size="sm" className="mt-3 -ml-3" asChild>
+              <Link to={m.to as any}>Abrir módulo →</Link>
+            </Button>
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }

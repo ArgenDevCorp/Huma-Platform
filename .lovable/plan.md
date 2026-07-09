@@ -1,76 +1,81 @@
-# Mejoras Analytics · Calendarios · Onboarding
+Todos los cambios son sólo dentro del panel interno (post-login). Se mantiene estética, paleta, tipografía, sidebar y componentes ya construidos. La landing y el login no se tocan.
 
-Estética común: títulos en MAYÚSCULAS extra-bold sin subtítulo, fondos claros, lila principal + turquesa `#17afb7` / `#83d7c4` como complementario, tarjetas redondeadas y sombras suaves.
+## 1. Sidebar — nuevo orden
 
-## 1. Tokens globales (`src/styles.css`)
+`src/components/dashboard-shell.tsx`: reordenar `nav` a:
+Resumen · Onboarding · Nómina · Legajos · Offboarding · Calendarios · Analytics · Encuestas · Administración. Mismo estilo visual.
 
-Agregar variables y mapear a `@theme inline`:
+## 2. Pantalla RESUMEN (`dashboard.index.tsx`)
 
-```
---teal: #17afb7;
---teal-soft: #83d7c4;
---coral-soft: #f4b8b0;
-```
+- Eliminar filtros desplegables del encabezado.
+- Título `RESUMEN` (font-black, uppercase, 4xl).
+- Subtítulo pequeño: "Información consolidada desde el 1 de enero hasta la fecha actual."
+- Mantener texto de última actualización.
+- KPIs (6 tarjetas grandes y visuales): Ingresos · Bajas · Tasa de rotación · Personas en onboarding · Nómina actual · Empleados históricos.
+  - Los 3 primeros muestran chip de comparación (▲ verde / ▼ rojo) vs. mismo período del año anterior.
+  - Onboarding sin comparación.
+- Separador visual.
+- Sección "Resumen por módulos": tarjeta grande **Calendario · Próximos 7 días** listando eventos (🎂 cumpleaños, 🎉 aniversarios, 👋 ingresos, 🚪 egresos, 🏢 empresa) desde `sample-data`. Espacio previsto para Analytics/Encuestas/Offboarding en el futuro (placeholders discretos).
 
-Reemplazar usos de `text-success` / `bg-success` / verdes claros en charts por las nuevas clases `text-teal` / `bg-teal`. (Para Recharts uso strings hex directamente).
+## 3. Pantalla ONBOARDING (`dashboard.onboarding.tsx`)
 
-## 2. ANALYTICS (`src/routes/dashboard.analytics.tsx`)
+- KPIs reducidos a 3, más visuales: Candidatos en proceso · Ingresos próximos 7 días · Tasa de finalización.
+  - "Candidatos en proceso" con icono (?) `Tooltip` que explica: "Personas que ya aceptaron la propuesta laboral y firmaron el contrato, pero aún no comenzaron a trabajar."
+- Renombrar sección "Nuevos ingresos en proceso" → **Colaboradores en proceso de onboarding**.
+  - Tarjeta clickeable: selecciona ese colaborador (`setSelectedHire`) y hace scroll al checklist (via `ref` + `scrollIntoView`).
+  - Botón "Ver onboarding" con la misma lógica.
+- Checklist: nuevo botón por tarea **🙈 Ocultar** (además de Asignar / Adjuntar / Editar) que oculta temporalmente ese step. Mostrar toggle "Ver ocultas".
+- Botones superiores: separar en **Nueva fase** y **Nueva tarea**.
+- Reemplazar "Acciones pendientes" por **Tareas de onboarding · Próximos 7 días** con items específicos (mail bienvenida, reunión stakeholders, check-in, encuesta primer mes) desde sample-data.
 
-- Título `ANALYTICS` (font-black, 4xl, mayúsculas, sin subtítulo).
-- Mantener filtros existentes (Desde/Hasta, mes, año, área).
-- **Nueva navegación de secciones** como chips horizontales scrolleables:
-  `Todo · Resumen general · Evolución de nómina · Rotación y permanencia · Composición · Onboarding · Clima · Insights`.
-  - Si `Todo` → renderizar todos los bloques; cada bloque tiene `id` para scroll.
-  - Si otro → renderizar solo ese bloque.
-  - Estado local `activeSection`.
-- **Color swap**: violeta como primera serie (`#A78BFA` / `#6e1b87`), turquesa `#17afb7` para datos positivos / segunda serie, `#83d7c4` para fills/hover. Reemplazar todos los verdes de Recharts.
-- **Onboarding dentro de Analytics**:
-  - Eliminar gráfico “Etapas con más tareas pendientes”.
-  - Embudo más alto, etapas (Ingreso → Bienvenida → Documentación → Kit → Contrato → Onboarding completado → Encuesta primer mes), barras con degradé `var(--primary)→#17afb7`, mostrar % conversión entre pasos y cantidad de personas, padding vertical generoso.
-- **Insights inteligentes**:
-  - Botón destacado `DESCARGAR RESUMEN COMPLETO` → abre `Dialog` con:
-    - Período (Desde/Hasta), Tipo (Solo período / vs mes anterior / vs año anterior), Formato (PDF / Imagen / Presentación / CSV-Excel).
-    - Botón “Descargar” (genera blob CSV demo con los KPIs; los otros formatos muestran toast “Generando…” por ahora — simulado).
-  - En cada `<Card>` de gráfico, agregar menu (`DropdownMenu` con ícono Download): PNG, SVG, CSV. Implementación: helpers que serialicen el SVG del Recharts container y disparen download; CSV desde los datos fuente.
+## 4. Pantalla OFFBOARDING (`dashboard.offboarding.tsx`)
 
-## 3. CALENDARIOS (`src/routes/dashboard.calendar.tsx`)
+Replica misma estructura que Onboarding:
+- KPIs visuales · Listado de colaboradores en offboarding · Checklist filtrable por persona · Nueva fase / Nueva tarea · Acciones pendientes (7 días de offboarding).
+- Refactor de steps: quitar redundantes (Informar al líder / Enviar comunicación de baja si ya están cubiertos).
+- Renombrar "Coordinación de devolución de equipos" → **Gestionar devolución de equipos**.
+- Reutilizar helpers (StepRow, PhaseCard, ChecklistPanel) — extraer a `src/components/checklist-panel.tsx` para compartir con Onboarding.
 
-- Título `CALENDARIOS` mayúsculas extrabold.
-- **Tipos de evento** con paleta:
-  - Cumpleaños → amarillo `#F6E7A1` + `Cake`
-  - Aniversarios → violeta + `PartyPopper`
-  - Primer mes → turquesa `#17afb7` + `Sprout`
-  - Ingresos → verde suave `#B7E4C7` + `UserPlus`
-  - Bajas → coral `#f4b8b0` + `UserMinus`
-  - Eventos empresa → lila suave + `CalendarHeart`
-- Chips de filtro arriba del grid; toggle por tipo.
-- Botones `Hoy`, `Semana / Mes`, `+ Agregar evento`.
-- Vista semanal: 7 columnas con eventos del día listados verticalmente.
-- Grid mensual: indicadores tipo pill con color por tipo, hover translate-y, sombras suaves.
-- **Resumen de próximos eventos** debajo: tarjetas con `[día grande] | tipo | nombre · team` y botones según tipo (bajas → Enviar mail despedida / Encuesta de baja; otros → Enviar mail / Programar / + Acciones).
+## 5. Pantalla NÓMINA (`dashboard.payroll.tsx`)
 
-## 4. ONBOARDING (`src/routes/dashboard.onboarding.tsx`)
+- KPIs: renombrar "Empleados activos" → **Nómina actual**; "Bajas actuales" → **Bajas históricas**; mantener "Empleados históricos" y "Nómina vs mes anterior". Eliminar "Cumpleaños del mes" y "Aniversarios del mes".
+- Barra de filtros compartida (buscador nombre + área + país + modalidad + botón Descargar CSV) aplicada a las 3 tablas (Nómina Actual, Bajas, Historial).
+- Nómina actual: columna "País" → **País de residencia**.
+- Bajas: agregar **Puesto** y **Mail personal**; renombrar "Fecha de baja" → **Fecha de egreso**.
+- Historial: agregar **Puesto**, **Mail corporativo**, **Mail personal**; renombrar "Fin" → **Fecha de egreso**.
 
-Rediseño total:
+## 6. Nueva pantalla LEGAJOS (`dashboard.records.tsx`)
 
-- Título `ONBOARDING` mayúsculas extra-bold sin subtítulo.
-- **Tabs grandes**: `Ingresos · Nómina · Bajas` (estado `mode`).
-  - **Ingresos**: checklist de 10 pasos con checkbox, responsable (Select), fecha (Input date), botón “Automatizar” y “Adjuntar”.
-  - **Nómina**: lista de acciones recurrentes (saludos cumple, aniversario, encuesta clima, etc.) con botón “Programar” / “Ver”.
-  - **Bajas**: checklist offboarding 10 pasos misma estructura que Ingresos.
-- **PRÓXIMOS HITOS**: solo ingresos / bajas / aniversarios derivados de `calendarEvents` + `employees`. Tarjetas `[día] [mes] | título | área` con botones Ver checklist / Enviar mail / Programar / Ver perfil.
-- **NUEVOS INGRESOS EN PROCESO**: grid de tarjetas (avatar, nombre, puesto · área, fecha ingreso, progress %, “X de 7 pasos”, próxima acción, responsable, botón Ver onboarding).
-- **ACCIONES PENDIENTES** (antes Tareas y Automatizaciones, movido abajo): tres columnas/secciones `Para hoy · Próximos 7 días · Programadas` con cards (tipo acción, persona, fecha y hora, responsable, estado, botones Completar / Reprogramar).
+- Nueva ruta y entry en sidebar.
+- Tabla: N° legajo · Nombre · Área · País · Puesto.
+- Mismos filtros que Nómina.
+- Acciones por fila: 📎 Adjuntar PDF · 👁 Ver PDF · ⬇ Descargar PDF (mock; toast).
+- Datos ficticios en `sample-data.ts` (`personnelRecords`).
 
-## 5. Sample data (`src/lib/sample-data.ts`)
+## 7. Pantalla CALENDARIOS (`dashboard.calendar.tsx`)
 
-Agregar:
-- `onboardingSteps` (10), `offboardingSteps` (10), `payrollActions`.
-- `pendingActions` con `bucket: "today" | "week" | "scheduled"`.
-- `newHiresInProgress` con progress y nextAction.
+- Dialogo "Agregar evento": radio para **Evento de un día** vs. **Evento con fecha inicio y fin** (mostrar segundo `Input date` cuando aplica).
+- Modernizar tarjetas de "Próximos eventos": según `type`, botón contextual que abre Gmail (`https://mail.google.com/mail/?view=cm&fs=1&to=&su=...&body=...`) en nueva pestaña:
+  - birthday → 🎂 Enviar saludo
+  - anniversary → 🎉 Enviar saludo
+  - onboarding/ingreso → 👋 Enviar bienvenida
+  - offboarding/egreso → 🚪 Enviar despedida
+  - company → 🏢 Comunicar evento
 
-No tocar sidebar, landing, login ni dashboard.index.
+## 8. Sample data (`src/lib/sample-data.ts`)
 
-## 6. Verificación
+- Extender `Employee` con `personalEmail`, ampliar `Exit` con `position`, `personalEmail`.
+- Agregar `personnelRecords` (N° legajo…).
+- Agregar arrays de tareas próximas 7 días para onboarding y offboarding.
+- Agregar comparaciones YoY para KPIs de Resumen.
 
-`bun run build` y revisar tipado. Sin tests de UI; verificar runtime con un screenshot Playwright de cada ruta (`/dashboard/analytics`, `/dashboard/calendar`, `/dashboard/onboarding`).
+## Notas técnicas
+
+- Sin cambios de librerías. Reutilizar `Tooltip`, `RadioGroup`, `Dialog`, `DropdownMenu` ya presentes en shadcn.
+- Persistencia: sólo estado local (`useState`) para hides/toggle/selección — no se toca backend.
+- Sin cambios a landing/login/root.
+
+## Archivos afectados
+
+Editar: `src/components/dashboard-shell.tsx`, `src/lib/sample-data.ts`, `src/routes/dashboard.index.tsx`, `src/routes/dashboard.onboarding.tsx`, `src/routes/dashboard.offboarding.tsx`, `src/routes/dashboard.payroll.tsx`, `src/routes/dashboard.calendar.tsx`.
+Crear: `src/routes/dashboard.records.tsx`, `src/components/checklist-panel.tsx` (opcional para compartir lógica).

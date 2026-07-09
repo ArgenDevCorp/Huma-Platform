@@ -23,7 +23,8 @@ type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" 
 
 type CalEvent = {
   id: string;
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD (start)
+  endDate?: string; // YYYY-MM-DD (optional end)
   type: EventType;
   title: string;
   team?: string;
@@ -218,24 +219,18 @@ function CalendarPage() {
     const d = new Date(weekStart); d.setDate(d.getDate() + i); return d;
   });
 
-  // Event action labels per type
-  const eventActions = (ev: CalEvent) => {
-    if (ev.type === "exit") {
-      return [
-        { icon: Mail, label: "Enviar mail de despedida" },
-        { icon: ClipboardList, label: "Enviar encuesta de baja" },
-      ];
-    }
-    if (ev.type === "birthday") {
-      return [
-        { icon: Mail, label: "Enviar mail" },
-        { icon: PartyPopper, label: "Programar saludo" },
-      ];
-    }
-    return [
-      { icon: Mail, label: "Enviar mail" },
-      { icon: Clock, label: "Programar" },
-    ];
+  // Gmail compose helper
+  const gmail = (subject: string, body: string) =>
+    `https://mail.google.com/mail/?view=cm&fs=1&to=&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  const eventActions = (ev: CalEvent): { icon: any; label: string; href: string }[] => {
+    const who = ev.person ?? ev.title;
+    if (ev.type === "birthday")    return [{ icon: Cake,        label: "🎂 Enviar saludo",      href: gmail(`¡Feliz cumpleaños, ${who}!`, `Hola ${who},\n\nTodo el equipo de HUMA te desea un muy feliz cumpleaños. 🎂\n\n¡Que tengas un día genial!`) }];
+    if (ev.type === "anniversary") return [{ icon: PartyPopper, label: "🎉 Enviar saludo",      href: gmail(`¡Feliz aniversario, ${who}!`, `Hola ${who},\n\n¡Gracias por un año más siendo parte de HUMA! 🎉`) }];
+    if (ev.type === "ingreso")     return [{ icon: Mail,        label: "👋 Enviar bienvenida", href: gmail(`¡Bienvenido/a a HUMA, ${who}!`, `Hola ${who},\n\n¡Bienvenido/a al equipo! Estamos muy contentos de tenerte con nosotros.`) }];
+    if (ev.type === "exit")        return [{ icon: Mail,        label: "🚪 Enviar despedida",  href: gmail(`Gracias por tu paso por HUMA, ${who}`, `Hola ${who},\n\nGracias por todo lo compartido. Te deseamos lo mejor en esta nueva etapa.`) }];
+    if (ev.type === "company")     return [{ icon: Mail,        label: "🏢 Comunicar evento",  href: gmail(`Evento HUMA · ${ev.title}`, `Hola equipo,\n\nLes compartimos los detalles del próximo evento: ${ev.title}.`) }];
+    return [{ icon: Mail, label: "Enviar mail", href: gmail(ev.title, "") }];
   };
 
   return (
@@ -464,12 +459,14 @@ function CalendarPage() {
                       {e.team && <p className="text-xs text-muted-foreground">Team {e.team}</p>}
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         {actions.map((a) => (
-                          <Button key={a.label} variant="outline" size="sm" className="gap-1.5">
-                            <a.icon className="h-3.5 w-3.5" /> {a.label}
+                          <Button key={a.label} asChild variant="outline" size="sm" className="gap-1.5">
+                            <a href={a.href} target="_blank" rel="noreferrer">
+                              <a.icon className="h-3.5 w-3.5" /> {a.label}
+                            </a>
                           </Button>
                         ))}
                         <Button variant="ghost" size="sm" className="gap-1.5">
-                          <MoreHorizontal className="h-3.5 w-3.5" /> Acciones
+                          <MoreHorizontal className="h-3.5 w-3.5" /> Más
                         </Button>
                       </div>
                     </div>
@@ -496,15 +493,48 @@ function CalendarPage() {
                   placeholder="Ej: Reunión all-hands"
                 />
               </div>
+              <div className="space-y-2">
+                <Label>Duración</Label>
+                <div className="flex gap-4 text-sm">
+                  <label className="inline-flex items-center gap-2">
+                    <input type="radio" checked={!editing.endDate}
+                      onChange={() => setEditing({ ...editing, endDate: undefined })} />
+                    Evento de un día
+                  </label>
+                  <label className="inline-flex items-center gap-2">
+                    <input type="radio" checked={!!editing.endDate}
+                      onChange={() => setEditing({ ...editing, endDate: editing.date })} />
+                    Fecha inicio y fin
+                  </label>
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label>Fecha</Label>
-                  <Input
-                    type="date"
-                    value={editing.date}
-                    onChange={(e) => setEditing({ ...editing, date: e.target.value })}
-                  />
+                  <Label>{editing.endDate ? "Fecha inicio" : "Fecha"}</Label>
+                  <Input type="date" value={editing.date}
+                    onChange={(e) => setEditing({ ...editing, date: e.target.value })} />
                 </div>
+                {editing.endDate ? (
+                  <div className="space-y-2">
+                    <Label>Fecha fin</Label>
+                    <Input type="date" value={editing.endDate}
+                      onChange={(e) => setEditing({ ...editing, endDate: e.target.value })} />
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <Label>Tipo</Label>
+                    <Select value={editing.type} onValueChange={(v) => setEditing({ ...editing, type: v as EventType })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {(Object.keys(TYPE_META) as EventType[]).map((k) => (
+                          <SelectItem key={k} value={k}>{TYPE_META[k].label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+              {editing.endDate && (
                 <div className="space-y-2">
                   <Label>Tipo</Label>
                   <Select value={editing.type} onValueChange={(v) => setEditing({ ...editing, type: v as EventType })}>
@@ -516,7 +546,7 @@ function CalendarPage() {
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
+              )}
               <div className="space-y-2">
                 <Label>Equipo (opcional)</Label>
                 <Input

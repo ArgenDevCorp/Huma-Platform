@@ -350,3 +350,126 @@ export const upcomingMilestones = [
   { id: "m3", day: 28, month: "JUN", type: "aniversario", title: "Aniversario de Camila Torres", area: "RRHH" },
   { id: "m4", day: 1, month: "JUL", type: "ingreso", title: "Ingresa Martina López", area: "Diseño" },
 ];
+
+// ---------- Summary KPIs comparisons (Resumen) ----------
+export const summaryKpis = {
+  hires:      { value: 142, delta: "+12%", positive: true,  vs: "vs. mismo período 2024" },
+  exits:      { value: 38,  delta: "-8%",  positive: true,  vs: "vs. mismo período 2024" },
+  turnover:   { value: "8.4%", delta: "-1.2 pp", positive: true, vs: "vs. mismo período 2024" },
+  onboarding: { value: 6 },
+  currentPayroll:    { value: 286 },
+  historicalPayroll: { value: 324 },
+};
+
+// ---------- Colaboradores en offboarding ----------
+export const offboardingInProgress = [
+  { id: "X-901", name: "Gustavo Índigo",   role: "Ejecutivo Comercial", area: "Comercial",  lastDay: "22 de junio",
+    progress: 55, stepsDone: 4, stepsTotal: 7, nextAction: "Coordinar entrevista de salida",
+    owner: "Florencia Méndez", initials: "GI" },
+  { id: "X-902", name: "Marina Silva",     role: "Analista de Soporte", area: "Soporte",    lastDay: "30 de junio",
+    progress: 30, stepsDone: 2, stepsTotal: 7, nextAction: "Gestionar devolución de equipos",
+    owner: "Mateo Rivera", initials: "MS" },
+];
+
+// ---------- Offboarding phases (mirror onboarding) ----------
+export const offboardingPhases: OnbPhase[] = [
+  {
+    id: "off-inicio",
+    title: "Fase 1 · Inicio del proceso",
+    subtitle: "Registro y planificación",
+    steps: [
+      { id: 501, title: "Registrar fecha y motivo de baja", done: true,  owner: "RRHH",     due: "22 jun" },
+      { id: 502, title: "Definir plan de transición",       done: true,  owner: "Líder",    due: "23 jun" },
+    ],
+  },
+  {
+    id: "off-cierre",
+    title: "Fase 2 · Cierre operativo",
+    subtitle: "Cierre administrativo y técnico",
+    steps: [
+      { id: 511, title: "Gestionar devolución de equipos",  done: false, owner: "IT",       due: "27 jun" },
+      { id: 512, title: "Revocar accesos",                  done: false, owner: "IT",       due: "30 jun", automation: "Workflow accesos" },
+      { id: 513, title: "Descargar documentación relevante",done: false, owner: "RRHH",     due: "30 jun" },
+    ],
+  },
+  {
+    id: "off-salida",
+    title: "Fase 3 · Salida",
+    subtitle: "Cierre humano y feedback",
+    steps: [
+      { id: 521, title: "Realizar entrevista de salida",     done: false, owner: "RRHH",    due: "1 jul" },
+      { id: 522, title: "Enviar encuesta de salida",         done: false, owner: "RRHH",    due: "2 jul", automation: "Encuesta" },
+      { id: 523, title: "Cerrar proceso de offboarding",     done: false, owner: "RRHH",    due: "3 jul" },
+    ],
+  },
+];
+
+// ---------- Tareas próximos 7 días ----------
+export type Next7Task = {
+  id: number;
+  title: string;
+  person: string;
+  when: string;
+  owner: string;
+  status: "Pendiente" | "Programada" | "En curso";
+};
+
+export const onboardingNext7Days: Next7Task[] = [
+  { id: 1, title: "Enviar mail de bienvenida",           person: "Sofía Almeida",  when: "Hoy, 09:00",       owner: "RRHH",       status: "Pendiente"  },
+  { id: 2, title: "Coordinar reunión con stakeholders",  person: "Noah Becker",    when: "Mañana, 11:00",    owner: "Líder de área", status: "Programada" },
+  { id: 3, title: "Check-in de primera semana",          person: "Camila Torres",  when: "Jueves, 15:00",    owner: "People Ops", status: "Programada" },
+  { id: 4, title: "Enviar encuesta del primer mes",      person: "Noah Becker",    when: "Viernes, 10:00",   owner: "People Ops", status: "Programada" },
+];
+
+export const offboardingNext7Days: Next7Task[] = [
+  { id: 1, title: "Gestionar devolución de equipos",     person: "Gustavo Índigo", when: "Hoy, 17:00",       owner: "IT",         status: "Pendiente"  },
+  { id: 2, title: "Entrevista de salida",                person: "Gustavo Índigo", when: "Viernes, 11:00",   owner: "RRHH",       status: "Programada" },
+  { id: 3, title: "Revocar accesos",                     person: "Marina Silva",   when: "Lunes, 09:00",     owner: "IT",         status: "Programada" },
+  { id: 4, title: "Enviar encuesta de salida",           person: "Marina Silva",   when: "Martes, 10:00",    owner: "RRHH",       status: "Programada" },
+];
+
+// ---------- Legajos ----------
+export type PersonnelRecord = {
+  fileNumber: string;
+  name: string;
+  area: string;
+  country: string;
+  role: string;
+  hasPdf: boolean;
+};
+
+export const personnelRecords: PersonnelRecord[] = [
+  { fileNumber: "LG-0001", name: "Ana Martínez",   area: "Diseño",     country: "España",     role: "Diseñadora de Producto", hasPdf: true  },
+  { fileNumber: "LG-0002", name: "Lucas Pereira",  area: "Ingeniería", country: "Argentina",  role: "Ingeniero Backend",      hasPdf: true  },
+  { fileNumber: "LG-0003", name: "Sofía Almeida",  area: "Personas",   country: "Portugal",   role: "HR Partner",             hasPdf: false },
+  { fileNumber: "LG-0004", name: "Liam Carter",    area: "Ventas",     country: "EE.UU.",     role: "Ejecutivo de Ventas",    hasPdf: true  },
+  { fileNumber: "LG-0005", name: "Yuki Tanaka",    area: "Analítica",  country: "Japón",      role: "Analista de Datos",      hasPdf: true  },
+  { fileNumber: "LG-0006", name: "Mateo Rivera",   area: "Soporte",    country: "México",     role: "Líder de Soporte",       hasPdf: true  },
+  { fileNumber: "LG-0007", name: "Priya Shah",     area: "Marketing",  country: "Reino Unido",role: "Gerente de Marketing",   hasPdf: false },
+  { fileNumber: "LG-0008", name: "Noah Becker",    area: "Ingeniería", country: "Alemania",   role: "Ingeniero DevOps",       hasPdf: false },
+  { fileNumber: "LG-0009", name: "Camila Torres",  area: "Personas",   country: "Argentina",  role: "People Analyst",         hasPdf: true  },
+  { fileNumber: "LG-0010", name: "Felipe González",area: "Marketing",  country: "Chile",      role: "Especialista de Marca",  hasPdf: true  },
+];
+
+// Personal emails helper (extension without breaking Employee type)
+export const personalEmails: Record<string, string> = {
+  "E-1042": "ana.mtz@gmail.com",
+  "E-1043": "lucaspereira@outlook.com",
+  "E-1044": "sofia.almeida@gmail.com",
+  "E-1045": "liamcarter@icloud.com",
+  "E-1046": "yuki.tanaka@gmail.com",
+  "E-1047": "mateor@gmail.com",
+  "E-1048": "priya.shah@outlook.com",
+  "E-1049": "noah.becker@gmail.com",
+  "E-1050": "camitorres@gmail.com",
+  "E-1051": "felipeg@gmail.com",
+};
+
+// Extended exit info
+export const exitExtras: Record<string, { position: string; personalEmail: string; email: string }> = {
+  "X-901": { position: "Ejecutivo Comercial Sr", personalEmail: "gustavo.indigo@gmail.com",  email: "gustavo.indigo@huma.com" },
+  "X-902": { position: "Analista de Soporte",    personalEmail: "marina.silva@outlook.com",  email: "marina.silva@huma.com" },
+  "X-903": { position: "Ejecutivo de Ventas",    personalEmail: "julian.rios@gmail.com",     email: "julian.rios@huma.com" },
+  "X-904": { position: "Content Manager",        personalEmail: "elena.vargas@outlook.com",  email: "elena.vargas@huma.com" },
+  "X-905": { position: "Ingeniero de Software",  personalEmail: "tomas.herrera@gmail.com",   email: "tomas.herrera@huma.com" },
+};
