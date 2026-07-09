@@ -23,7 +23,8 @@ type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" 
 
 type CalEvent = {
   id: string;
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD (start)
+  endDate?: string; // YYYY-MM-DD (optional end)
   type: EventType;
   title: string;
   team?: string;
