@@ -2,7 +2,7 @@ import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   BarChart3, LayoutDashboard, ClipboardList,
   HeartPulse, Settings, LogOut, Calendar as CalendarIcon,
-  Users, UserMinus,
+  Users, UserMinus, FolderOpen,
 } from "lucide-react";
 
 import { HumaLogo } from "@/components/huma-logo";
@@ -13,10 +13,11 @@ const nav = [
   { to: "/dashboard", label: "Resumen", icon: LayoutDashboard, exact: true },
   { to: "/dashboard/onboarding", label: "Onboarding", icon: ClipboardList, exact: false },
   { to: "/dashboard/payroll", label: "Nómina", icon: Users, exact: false },
+  { to: "/dashboard/records", label: "Legajos", icon: FolderOpen, exact: false },
   { to: "/dashboard/offboarding", label: "Offboarding", icon: UserMinus, exact: false },
   { to: "/dashboard/calendar", label: "Calendarios", icon: CalendarIcon, exact: false },
-  { to: "/dashboard/surveys", label: "Encuestas", icon: HeartPulse, exact: false },
   { to: "/dashboard/analytics", label: "Analytics", icon: BarChart3, exact: false },
+  { to: "/dashboard/surveys", label: "Encuestas", icon: HeartPulse, exact: false },
   { to: "/dashboard/admin", label: "Administración", icon: Settings, exact: false },
 ] as const;
 
