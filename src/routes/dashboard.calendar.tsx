@@ -459,12 +459,14 @@ function CalendarPage() {
                       {e.team && <p className="text-xs text-muted-foreground">Team {e.team}</p>}
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         {actions.map((a) => (
-                          <Button key={a.label} variant="outline" size="sm" className="gap-1.5">
-                            <a.icon className="h-3.5 w-3.5" /> {a.label}
+                          <Button key={a.label} asChild variant="outline" size="sm" className="gap-1.5">
+                            <a href={a.href} target="_blank" rel="noreferrer">
+                              <a.icon className="h-3.5 w-3.5" /> {a.label}
+                            </a>
                           </Button>
                         ))}
                         <Button variant="ghost" size="sm" className="gap-1.5">
-                          <MoreHorizontal className="h-3.5 w-3.5" /> Acciones
+                          <MoreHorizontal className="h-3.5 w-3.5" /> Más
                         </Button>
                       </div>
                     </div>
