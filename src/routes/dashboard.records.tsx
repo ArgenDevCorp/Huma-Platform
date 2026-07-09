@@ -119,17 +119,17 @@ function RecordsPage() {
                 <TableCell>
                   <div className="flex flex-wrap justify-end gap-1.5">
                     <Button variant="outline" size="sm" className="gap-1.5"
-                      onClick={() => toast.success(`PDF adjuntado a ${r.name}`)}>
+                      onClick={() => notify(`PDF adjuntado a ${r.name}`)}>
                       <Paperclip className="h-3.5 w-3.5" /> Adjuntar
                     </Button>
                     <Button variant="outline" size="sm" className="gap-1.5"
                       disabled={!r.hasPdf}
-                      onClick={() => toast(`Abriendo legajo ${r.fileNumber}`)}>
+                      onClick={() => notify(`Abriendo legajo ${r.fileNumber}`)}>
                       <Eye className="h-3.5 w-3.5" /> Ver
                     </Button>
                     <Button variant="outline" size="sm" className="gap-1.5"
                       disabled={!r.hasPdf}
-                      onClick={() => toast.success(`Descargando ${r.fileNumber}.pdf`)}>
+                      onClick={() => notify(`Descargando ${r.fileNumber}.pdf`)}>
                       <Download className="h-3.5 w-3.5" /> Descargar
                     </Button>
                   </div>
