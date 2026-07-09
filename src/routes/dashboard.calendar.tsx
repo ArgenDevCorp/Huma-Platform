@@ -493,15 +493,48 @@ function CalendarPage() {
                   placeholder="Ej: Reunión all-hands"
                 />
               </div>
+              <div className="space-y-2">
+                <Label>Duración</Label>
+                <div className="flex gap-4 text-sm">
+                  <label className="inline-flex items-center gap-2">
+                    <input type="radio" checked={!editing.endDate}
+                      onChange={() => setEditing({ ...editing, endDate: undefined })} />
+                    Evento de un día
+                  </label>
+                  <label className="inline-flex items-center gap-2">
+                    <input type="radio" checked={!!editing.endDate}
+                      onChange={() => setEditing({ ...editing, endDate: editing.date })} />
+                    Fecha inicio y fin
+                  </label>
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label>Fecha</Label>
-                  <Input
-                    type="date"
-                    value={editing.date}
-                    onChange={(e) => setEditing({ ...editing, date: e.target.value })}
-                  />
+                  <Label>{editing.endDate ? "Fecha inicio" : "Fecha"}</Label>
+                  <Input type="date" value={editing.date}
+                    onChange={(e) => setEditing({ ...editing, date: e.target.value })} />
                 </div>
+                {editing.endDate ? (
+                  <div className="space-y-2">
+                    <Label>Fecha fin</Label>
+                    <Input type="date" value={editing.endDate}
+                      onChange={(e) => setEditing({ ...editing, endDate: e.target.value })} />
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <Label>Tipo</Label>
+                    <Select value={editing.type} onValueChange={(v) => setEditing({ ...editing, type: v as EventType })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {(Object.keys(TYPE_META) as EventType[]).map((k) => (
+                          <SelectItem key={k} value={k}>{TYPE_META[k].label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+              {editing.endDate && (
                 <div className="space-y-2">
                   <Label>Tipo</Label>
                   <Select value={editing.type} onValueChange={(v) => setEditing({ ...editing, type: v as EventType })}>
@@ -513,7 +546,7 @@ function CalendarPage() {
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
+              )}
               <div className="space-y-2">
                 <Label>Equipo (opcional)</Label>
                 <Input
