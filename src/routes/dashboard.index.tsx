@@ -84,7 +84,7 @@ function Overview() {
         <div>
           <h1 className="text-4xl font-black uppercase tracking-tight">RESUMEN</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Información consolidada desde el 1 de enero hasta la fecha actual.
+            Período: Año completo (Enero – Fecha actual)
           </p>
         </div>
         <Badge variant="secondary" className="rounded-full">Última actualización: hace 2 min</Badge>
