@@ -63,15 +63,16 @@ function downloadCsv(name: string, header: string[], rows: (string | number)[][]
   URL.revokeObjectURL(a.href);
 }
 
-type Filters = { q: string; dept: string; country: string; modality: string };
-const defaultFilters: Filters = { q: "", dept: "all", country: "all", modality: "all" };
+type Filters = { q: string; dept: string; role: string; country: string; modality: string };
+const defaultFilters: Filters = { q: "", dept: "all", role: "all", country: "all", modality: "all" };
 
 function FiltersBar({
-  filters, onChange, areas, countries, onExport,
+  filters, onChange, areas, roles, countries, onExport,
 }: {
   filters: Filters;
   onChange: (f: Filters) => void;
   areas: string[];
+  roles: string[];
   countries: string[];
   onExport: () => void;
 }) {
@@ -82,26 +83,33 @@ function FiltersBar({
         <Input
           value={filters.q}
           onChange={(e) => onChange({ ...filters, q: e.target.value })}
-          placeholder="Buscar por nombre…"
+          placeholder="Buscar por nombre, apellido, área, puesto, país, modalidad o mail…"
           className="pl-9"
         />
       </div>
       <Select value={filters.dept} onValueChange={(v) => onChange({ ...filters, dept: v })}>
-        <SelectTrigger className="w-[180px]"><SelectValue placeholder="Área" /></SelectTrigger>
+        <SelectTrigger className="w-[170px]"><SelectValue placeholder="Área" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todas las áreas</SelectItem>
           {areas.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
         </SelectContent>
       </Select>
+      <Select value={filters.role} onValueChange={(v) => onChange({ ...filters, role: v })}>
+        <SelectTrigger className="w-[180px]"><SelectValue placeholder="Puesto" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Todos los puestos</SelectItem>
+          {roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+        </SelectContent>
+      </Select>
       <Select value={filters.country} onValueChange={(v) => onChange({ ...filters, country: v })}>
-        <SelectTrigger className="w-[180px]"><SelectValue placeholder="País" /></SelectTrigger>
+        <SelectTrigger className="w-[170px]"><SelectValue placeholder="País" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todos los países</SelectItem>
           {countries.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={filters.modality} onValueChange={(v) => onChange({ ...filters, modality: v })}>
-        <SelectTrigger className="w-[160px]"><SelectValue placeholder="Modalidad" /></SelectTrigger>
+        <SelectTrigger className="w-[150px]"><SelectValue placeholder="Modalidad" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todas</SelectItem>
           <SelectItem value="Presencial">Presencial</SelectItem>
@@ -119,11 +127,13 @@ function FiltersBar({
 function applyEmployeeFilters(rows: Employee[], f: Filters) {
   const q = f.q.trim().toLowerCase();
   return rows.filter((e) => {
-    const okQ = !q || e.name.toLowerCase().includes(q);
+    const hay = [e.name, e.role, e.dept, e.country, e.modality, e.email, e.lead].join(" ").toLowerCase();
+    const okQ = !q || hay.includes(q);
     const okD = f.dept === "all" || e.dept === f.dept;
+    const okR = f.role === "all" || e.role === f.role;
     const okC = f.country === "all" || e.country === f.country;
     const okM = f.modality === "all" || e.modality === f.modality;
-    return okQ && okD && okC && okM;
+    return okQ && okD && okR && okC && okM;
   });
 }
 
