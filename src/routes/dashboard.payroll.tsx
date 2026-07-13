@@ -142,14 +142,19 @@ const employeeIndex: Record<string, Employee> = Object.fromEntries(employees.map
 function exitCountry(x: Exit) { return employeeIndex[x.id]?.country ?? "—"; }
 function exitModality(x: Exit) { return employeeIndex[x.id]?.modality ?? "Remoto"; }
 
+function exitRole(x: Exit) { return exitExtras[x.id]?.position ?? "—"; }
+function exitEmail(x: Exit) { return exitExtras[x.id]?.email ?? ""; }
+
 function applyExitFilters(rows: Exit[], f: Filters) {
   const q = f.q.trim().toLowerCase();
   return rows.filter((x) => {
-    const okQ = !q || x.name.toLowerCase().includes(q);
+    const hay = [x.name, x.dept, x.reason, exitRole(x), exitCountry(x), exitModality(x), exitEmail(x)].join(" ").toLowerCase();
+    const okQ = !q || hay.includes(q);
     const okD = f.dept === "all" || x.dept === f.dept;
+    const okR = f.role === "all" || exitRole(x) === f.role;
     const okC = f.country === "all" || exitCountry(x) === f.country;
     const okM = f.modality === "all" || exitModality(x) === f.modality;
-    return okQ && okD && okC && okM;
+    return okQ && okD && okR && okC && okM;
   });
 }
 
