@@ -378,9 +378,9 @@ function Onboarding() {
         <Card className="p-6">
           <div className="flex items-center gap-2">
             <ListChecks className="h-4 w-4 text-primary" />
-            <h3 className="text-lg font-semibold">Tareas de onboarding · Próximos 7 días</h3>
+            <h3 className="text-lg font-semibold">Pendientes de Onboarding</h3>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">Actividades específicas del proceso de onboarding a coordinar esta semana.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Próximos 7 días</p>
           <ul className="mt-4 space-y-2">
             {onboardingNext7Days.map((a) => <Next7DaysRow key={a.id} a={a} />)}
           </ul>
