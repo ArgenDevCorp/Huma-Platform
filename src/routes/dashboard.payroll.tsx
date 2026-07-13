@@ -170,7 +170,7 @@ function EmployeesTable({ rows }: { rows: Employee[] }) {
             <TableHead>País de residencia</TableHead>
             <TableHead>Modalidad</TableHead>
             <TableHead>Ingreso</TableHead>
-            <TableHead>Cumpleaños</TableHead>
+            <TableHead>Fecha de nacimiento</TableHead>
             <TableHead>Líder directo</TableHead>
             <TableHead>Mail</TableHead>
           </TableRow>
