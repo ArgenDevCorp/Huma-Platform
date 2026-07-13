@@ -401,21 +401,21 @@ function Payroll() {
 
       {tab === "actuales" && (
         <>
-          <FiltersBar filters={fA} onChange={setFA} areas={areasA} countries={countriesA} onExport={exportActivos} />
+          <FiltersBar filters={fA} onChange={setFA} areas={areasA} roles={rolesA} countries={countriesA} onExport={exportActivos} />
           <EmployeesTable rows={filteredActivos} />
         </>
       )}
 
       {tab === "bajas" && (
         <>
-          <FiltersBar filters={fB} onChange={setFB} areas={areasX} countries={countriesX} onExport={exportBajas} />
+          <FiltersBar filters={fB} onChange={setFB} areas={areasX} roles={rolesX} countries={countriesX} onExport={exportBajas} />
           <ExitsTable rows={filteredBajas} />
         </>
       )}
 
       {tab === "historial" && (
         <>
-          <FiltersBar filters={fH} onChange={setFH} areas={areasH} countries={countriesH} onExport={exportHistory} />
+          <FiltersBar filters={fH} onChange={setFH} areas={areasH} roles={rolesH} countries={countriesH} onExport={exportHistory} />
           <HistoryTable rows={filteredHistory} />
         </>
       )}
