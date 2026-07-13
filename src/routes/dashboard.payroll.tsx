@@ -296,9 +296,11 @@ function Payroll() {
 
   const activos = useMemo(() => employees.filter((e) => e.status !== "Baja"), []);
   const areasA = useMemo(() => Array.from(new Set(activos.map((e) => e.dept))).sort(), [activos]);
+  const rolesA = useMemo(() => Array.from(new Set(activos.map((e) => e.role))).sort(), [activos]);
   const countriesA = useMemo(() => Array.from(new Set(activos.map((e) => e.country))).sort(), [activos]);
 
   const areasX = useMemo(() => Array.from(new Set(exits.map((x) => x.dept))).sort(), []);
+  const rolesX = useMemo(() => Array.from(new Set(exits.map((x) => exitRole(x)))).filter((r) => r !== "—").sort(), []);
   const countriesX = useMemo(() => Array.from(new Set(exits.map((x) => exitCountry(x)))).filter((c) => c !== "—").sort(), []);
 
   const filteredActivos = useMemo(() => applyEmployeeFilters(activos, fA), [activos, fA]);
@@ -330,15 +332,18 @@ function Payroll() {
   }, [activos]);
 
   const areasH = useMemo(() => Array.from(new Set(historyRows.map((r) => r.dept))).sort(), [historyRows]);
+  const rolesH = useMemo(() => Array.from(new Set(historyRows.map((r) => r.role))).filter((r) => r !== "—").sort(), [historyRows]);
   const countriesH = useMemo(() => Array.from(new Set(historyRows.map((r) => r.country))).filter((c) => c !== "—").sort(), [historyRows]);
   const filteredHistory = useMemo(() => {
     const q = fH.q.trim().toLowerCase();
     return historyRows.filter((r) => {
-      const okQ = !q || r.name.toLowerCase().includes(q);
+      const hay = [r.name, r.role, r.dept, r.country, r.modality, r.email, r.personalEmail, r.status].join(" ").toLowerCase();
+      const okQ = !q || hay.includes(q);
       const okD = fH.dept === "all" || r.dept === fH.dept;
+      const okR = fH.role === "all" || r.role === fH.role;
       const okC = fH.country === "all" || r.country === fH.country;
       const okM = fH.modality === "all" || r.modality === fH.modality;
-      return okQ && okD && okC && okM;
+      return okQ && okD && okR && okC && okM;
     });
   }, [historyRows, fH]);
 
