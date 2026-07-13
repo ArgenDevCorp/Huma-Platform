@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import {
   Users, UserMinus, Activity, UserPlus, History, ClipboardList,
   ArrowUpRight, ArrowDownRight, Cake, PartyPopper, LogOut, Building2,
-  CalendarDays,
+  CalendarDays, BarChart3, MessageSquareHeart, FolderOpen, Settings,
 } from "lucide-react";
 import { summaryKpis, employees, exits, newHiresInProgress } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
