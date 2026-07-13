@@ -419,64 +419,71 @@ function CalendarPage() {
         </Card>
       )}
 
-      {/* Summary list */}
-      <div>
-        <h2 className="mb-3 text-lg font-semibold tracking-tight">Próximos eventos</h2>
-        <div className="grid gap-3 md:grid-cols-2">
-          {all.length === 0 && (
-            <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">
-              No hay eventos para mostrar.
-            </Card>
-          )}
-          {all
-            .slice()
-            .sort((a, b) => a.date.localeCompare(b.date))
-            .map((e) => {
-              const m = TYPE_META[e.type];
-              const Icon = m.icon;
-              const day = Number(e.date.slice(-2));
-              const actions = eventActions(e);
-              return (
-                <Card key={e.id} className="overflow-hidden p-0 transition-shadow hover:shadow-md">
-                  <div className="flex items-stretch gap-4 p-4">
-                    <div
-                      className="flex w-16 flex-col items-center justify-center rounded-2xl"
-                      style={{ background: m.bg, color: m.color }}
-                    >
-                      <span className="text-2xl font-black leading-none">{pad(day)}</span>
-                      <span className="mt-1 text-[10px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Icon className="h-3.5 w-3.5" style={{ color: m.color }} />
-                        <span
-                          className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
-                          style={{ background: m.bg, color: m.color }}
-                        >
-                          {m.label}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 truncate text-base font-semibold">{e.person ?? e.title.replace(/^.*· /, "")}</p>
-                      {e.team && <p className="text-xs text-muted-foreground">Team {e.team}</p>}
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {actions.map((a) => (
-                          <Button key={a.label} asChild variant="outline" size="sm" className="gap-1.5">
-                            <a href={a.href} target="_blank" rel="noreferrer">
-                              <a.icon className="h-3.5 w-3.5" /> {a.label}
-                            </a>
-                          </Button>
-                        ))}
-                        <Button variant="ghost" size="sm" className="gap-1.5">
-                          <MoreHorizontal className="h-3.5 w-3.5" /> Más
-                        </Button>
-                      </div>
-                    </div>
+      {/* Summary lists */}
+      {(() => {
+        const todayD = new Date(t.y, t.m, t.d); todayD.setHours(0,0,0,0);
+        const in7 = new Date(todayD); in7.setDate(in7.getDate() + 7);
+        const sorted = all.slice().sort((a, b) => a.date.localeCompare(b.date));
+        const parse = (iso: string) => { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m-1, d); };
+        const next7 = sorted.filter((e) => { const d = parse(e.date); return d >= todayD && d <= in7; });
+        const monthRest = sorted.filter((e) => { const d = parse(e.date); return d > in7; });
+
+        const renderCard = (e: CalEvent) => {
+          const m = TYPE_META[e.type];
+          const Icon = m.icon;
+          const day = Number(e.date.slice(-2));
+          const [action] = eventActions(e);
+          return (
+            <Card key={e.id} className="overflow-hidden p-0 transition-shadow hover:shadow-md">
+              <div className="flex items-stretch gap-4 p-4">
+                <div className="flex w-16 flex-col items-center justify-center rounded-2xl" style={{ background: m.bg, color: m.color }}>
+                  <span className="text-2xl font-black leading-none">{pad(day)}</span>
+                  <span className="mt-1 text-[10px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5" style={{ color: m.color }} />
+                    <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider" style={{ background: m.bg, color: m.color }}>
+                      {m.label}
+                    </span>
                   </div>
-                </Card>
-              );
-            })}
-        </div>
-      </div>
+                  <p className="mt-1.5 truncate text-base font-semibold">{e.person ?? e.title.replace(/^.*· /, "")}</p>
+                  {e.team && <p className="text-xs text-muted-foreground">Team {e.team}</p>}
+                  <div className="mt-3">
+                    <Button asChild size="sm" className="gap-1.5">
+                      <a href={action.href} target="_blank" rel="noreferrer">
+                        {action.label}
+                      </a>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          );
+        };
+
+        return (
+          <div className="space-y-8">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">Próximos eventos</h2>
+              <p className="mb-3 text-xs text-muted-foreground">Próximos 7 días</p>
+              <div className="grid gap-3 md:grid-cols-2">
+                {next7.length === 0
+                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">No hay eventos en los próximos 7 días.</Card>
+                  : next7.map(renderCard)}
+              </div>
+            </div>
+            <div>
+              <h2 className="mb-3 text-lg font-semibold tracking-tight">Eventos del mes</h2>
+              <div className="grid gap-3 md:grid-cols-2">
+                {monthRest.length === 0
+                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">No hay más eventos este mes.</Card>
+                  : monthRest.map(renderCard)}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Dialog create/edit */}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
