@@ -130,7 +130,7 @@ function CalendarPage() {
     () => [
       ...auto,
       ...custom.filter((c) => c.date.startsWith(`${year}-${pad(month + 1)}`)),
-    ].filter((e) => activeTypes.has(e.type) || e.type === "custom"),
+    ].filter((e) => activeTypes.has(e.type)),
     [auto, custom, year, month, activeTypes],
   );
 
