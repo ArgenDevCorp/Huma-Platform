@@ -276,7 +276,7 @@ function CalendarPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {(Object.keys(TYPE_META) as EventType[]).filter((k) => k !== "custom").map((k) => {
+          {(Object.keys(TYPE_META) as EventType[]).map((k) => {
             const m = TYPE_META[k];
             const Icon = m.icon;
             const active = activeTypes.has(k);
