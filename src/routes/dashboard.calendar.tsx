@@ -152,8 +152,8 @@ function CalendarPage() {
 
   const yearOptions = Array.from({ length: 7 }, (_, i) => t.y - 2 + i);
 
-  const openNewAt = (date: string) => {
-    setEditing({ id: "", date, type: "custom", title: "" });
+  const openNewAt = (date: string, type: EventType = "company") => {
+    setEditing({ id: "", date, type, title: "" });
     setOpenDialog(true);
   };
   const openExisting = (ev: CalEvent) => {
