@@ -19,7 +19,7 @@ import { employees } from "@/lib/sample-data";
 
 export const Route = createFileRoute("/dashboard/calendar")({ component: CalendarPage });
 
-type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" | "company" | "custom";
+type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" | "company";
 
 type CalEvent = {
   id: string;
@@ -32,14 +32,13 @@ type CalEvent = {
   person?: string;
 };
 
-const TYPE_META: Record<EventType, { label: string; color: string; bg: string; icon: any }> = {
-  birthday:    { label: "Cumpleaños",                     color: "#b78b1b", bg: "#fdf3c4", icon: Cake },
-  anniversary: { label: "Aniversario",                    color: "#6e1b87", bg: "#ebdcf5", icon: Sparkles },
-  firstMonth:  { label: "Primer mes en la empresa",       color: "#0e8a90", bg: "#cdeee9", icon: Sprout },
-  ingreso:     { label: "Ingresos",                       color: "#3aa074", bg: "#dff5e8", icon: UserPlus },
-  exit:        { label: "Último día en la empresa",       color: "#c96a7e", bg: "#fbe2e8", icon: UserMinus },
-  company:     { label: "Eventos de la empresa",          color: "#7d4fb8", bg: "#ece1f7", icon: Building2 },
-  custom:      { label: "Evento",                         color: "#4a5568", bg: "#e2e8f0", icon: Plus },
+const TYPE_META: Record<EventType, { label: string; emoji: string; color: string; bg: string; icon: any }> = {
+  birthday:    { label: "Cumpleaños",              emoji: "🎂", color: "#b78b1b", bg: "#fdf3c4", icon: Cake },
+  anniversary: { label: "Aniversario",             emoji: "🎉", color: "#6e1b87", bg: "#ebdcf5", icon: Sparkles },
+  firstMonth:  { label: "Primer mes en la empresa",emoji: "🌱", color: "#0e8a90", bg: "#cdeee9", icon: Sprout },
+  ingreso:     { label: "Ingresos",                emoji: "👋", color: "#3aa074", bg: "#dff5e8", icon: UserPlus },
+  exit:        { label: "Egreso (Último día)",     emoji: "🚪", color: "#c96a7e", bg: "#fbe2e8", icon: UserMinus },
+  company:     { label: "Evento de la empresa",    emoji: "🏢", color: "#7d4fb8", bg: "#ece1f7", icon: Building2 },
 };
 
 const MONTHS = [
