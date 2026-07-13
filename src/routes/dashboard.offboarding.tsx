@@ -11,7 +11,7 @@ import {
 import {
   UserMinus, User, Paperclip, MoreHorizontal, CheckCircle2, ListChecks,
   Clock, Zap, Pencil, ArrowUp, ArrowDown, GripVertical, EyeOff, Eye,
-  Plus, Layers, ListChecks,
+  Plus, Layers,
 } from "lucide-react";
 import {
   offboardingPhases, offboardingInProgress, offboardingNext7Days,
