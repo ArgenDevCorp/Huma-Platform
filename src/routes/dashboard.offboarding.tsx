@@ -270,7 +270,7 @@ function Offboarding() {
       <h1 className="text-4xl font-black uppercase tracking-tight">OFFBOARDING</h1>
 
       {/* KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         {stats.map((k) => {
           const tones = {
             coral:  { bg: "#fbe2e8", color: CORAL },
