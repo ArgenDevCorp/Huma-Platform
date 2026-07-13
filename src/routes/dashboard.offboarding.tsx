@@ -357,9 +357,9 @@ function Offboarding() {
       <Card className="p-6">
         <div className="flex items-center gap-2">
           <ListChecks className="h-4 w-4" style={{ color: CORAL }} />
-          <h3 className="text-lg font-semibold">Tareas de offboarding · Próximos 7 días</h3>
+          <h3 className="text-lg font-semibold">Pendientes de Offboarding</h3>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">Actividades específicas del proceso de offboarding a coordinar esta semana.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Próximos 7 días</p>
         <ul className="mt-4 space-y-2">
           {offboardingNext7Days.map((a) => <Next7DaysRow key={a.id} a={a} />)}
         </ul>
