@@ -171,21 +171,39 @@ function Overview() {
         </ul>
       </Card>
 
-      {/* Placeholders for future module summaries */}
-      <div className="grid gap-4 md:grid-cols-3">
-        {[
-          { title: "Analytics", detail: "Próximamente: highlights de la evolución de personas.", to: "/dashboard/analytics" },
-          { title: "Encuestas", detail: "Próximamente: pulse y tasa de respuesta reciente.",     to: "/dashboard/surveys" },
-          { title: "Offboarding", detail: "Próximamente: procesos en curso y próximos egresos.", to: "/dashboard/offboarding" },
-        ].map((m) => (
-          <Card key={m.title} className="p-5">
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">{m.title}</p>
-            <p className="mt-2 text-sm">{m.detail}</p>
-            <Button variant="ghost" size="sm" className="mt-3 -ml-3" asChild>
-              <Link to={m.to as any}>Abrir módulo →</Link>
-            </Button>
-          </Card>
-        ))}
+      {/* Quick access to modules */}
+      <div>
+        <div className="mb-4 flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Accesos rápidos</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {[
+            { emoji: "🚀", title: "Onboarding",       desc: "Gestioná incorporaciones, checklists y tareas por fase.",     to: "/dashboard/onboarding",  cta: "Abrir Onboarding",     Icon: ClipboardList, tone: "#ebdcf5", color: VIOLET },
+            { emoji: "👥", title: "Nómina",           desc: "Consultá colaboradores activos, bajas e historial.",           to: "/dashboard/payroll",     cta: "Abrir Nómina",         Icon: Users,        tone: "#e6f6f7", color: TURQ   },
+            { emoji: "📁", title: "Legajos",          desc: "Accedé a la documentación personal de cada colaborador.",       to: "/dashboard/records",     cta: "Abrir Legajos",        Icon: FolderOpen,   tone: "#fdf3c4", color: "#b78b1b" },
+            { emoji: "👋", title: "Offboarding",      desc: "Gestioná bajas, tareas pendientes y seguimiento de egresos.",   to: "/dashboard/offboarding", cta: "Abrir Offboarding",    Icon: UserMinus,    tone: "#fbe2e8", color: CORAL  },
+            { emoji: "📅", title: "Calendarios",      desc: "Cumpleaños, ingresos, egresos y eventos de la empresa.",        to: "/dashboard/calendar",    cta: "Abrir Calendarios",    Icon: CalendarDays, tone: "#ece1f7", color: "#7d4fb8" },
+            { emoji: "📊", title: "Analytics Highlights", desc: "Visualizá los principales indicadores y métricas de tu organización.", to: "/dashboard/analytics", cta: "Abrir Analytics",  Icon: BarChart3,    tone: "#ebdcf5", color: VIOLET },
+            { emoji: "💬", title: "Encuestas de clima",   desc: "Consultá resultados, respuestas y evolución del clima laboral.",       to: "/dashboard/surveys",   cta: "Abrir Encuestas",  Icon: MessageSquareHeart, tone: "#e6f6f7", color: TURQ },
+            { emoji: "⚙️", title: "Administración",   desc: "Configurá usuarios, roles, permisos e integraciones.",          to: "/dashboard/admin",       cta: "Abrir Administración", Icon: Settings,     tone: "#fbe2e8", color: CORAL  },
+          ].map((m) => (
+            <Card key={m.title} className="group flex flex-col p-5 transition-all hover:-translate-y-0.5 hover:shadow-md">
+              <div className="flex items-start justify-between gap-3">
+                <div className="grid h-11 w-11 place-items-center rounded-xl text-lg" style={{ background: m.tone, color: m.color }}>
+                  <m.Icon className="h-5 w-5" />
+                </div>
+                <span className="text-2xl leading-none">{m.emoji}</span>
+              </div>
+              <p className="mt-4 text-base font-semibold tracking-tight">{m.title}</p>
+              <p className="mt-1 flex-1 text-sm text-muted-foreground">{m.desc}</p>
+              <Button size="sm" className="mt-4 w-full" asChild>
+                <Link to={m.to as any}>{m.cta} →</Link>
+              </Button>
+            </Card>
+          ))}
+        </div>
       </div>
     </div>
   );
