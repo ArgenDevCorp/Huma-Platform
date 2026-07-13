@@ -242,61 +242,63 @@ function CalendarPage() {
         </Button>
       </div>
 
-      {/* Controls */}
-      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={goPrev}><ChevronLeft className="h-4 w-4" /></Button>
+      {/* Top bar */}
+      <Card className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 shadow-sm">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" onClick={goPrev}><ChevronLeft className="h-4 w-4" /></Button>
           <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-            <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[140px] rounded-full border-none bg-muted/60 font-medium"><SelectValue /></SelectTrigger>
             <SelectContent>
               {MONTHS.map((m, i) => <SelectItem key={m} value={String(i)}>{m}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-            <SelectTrigger className="w-[110px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[100px] rounded-full border-none bg-muted/60 font-medium"><SelectValue /></SelectTrigger>
             <SelectContent>
               {yearOptions.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant="ghost" size="icon" onClick={goNext}><ChevronRight className="h-4 w-4" /></Button>
-          <Button variant="outline" size="sm" onClick={goToday}>Hoy</Button>
-          <div className="ml-2 flex rounded-lg border border-border p-0.5">
-            <button
-              onClick={() => setView("month")}
-              className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                view === "month" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-              Mes
-            </button>
-            <button
-              onClick={() => setView("week")}
-              className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                view === "week" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-              Semana
-            </button>
-          </div>
+          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" onClick={goNext}><ChevronRight className="h-4 w-4" /></Button>
+          <Button variant="outline" size="sm" onClick={goToday} className="ml-1 h-9 rounded-full px-4 font-medium">Hoy</Button>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {(Object.keys(TYPE_META) as EventType[]).map((k) => {
-            const m = TYPE_META[k];
-            const Icon = m.icon;
-            const active = activeTypes.has(k);
-            return (
-              <button
-                key={k}
-                onClick={() => toggleType(k)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all",
-                  !active && "opacity-50 grayscale",
-                )}
-                style={{ background: m.bg, color: m.color }}
-              >
-                <Icon className="h-3 w-3" />
-                {m.label}
-              </button>
-            );
-          })}
+        <div className="flex rounded-full bg-muted/60 p-1">
+          <button
+            onClick={() => setView("month")}
+            className={cn("rounded-full px-4 py-1.5 text-xs font-semibold transition-all",
+              view === "month" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            Vista Mes
+          </button>
+          <button
+            onClick={() => setView("week")}
+            className={cn("rounded-full px-4 py-1.5 text-xs font-semibold transition-all",
+              view === "week" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            Vista Semana
+          </button>
         </div>
       </Card>
+
+      {/* Category chips */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Categorías:</span>
+        {(Object.keys(TYPE_META) as EventType[]).map((k) => {
+          const m = TYPE_META[k];
+          const active = activeTypes.has(k);
+          return (
+            <button
+              key={k}
+              onClick={() => toggleType(k)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+                !active && "opacity-40 grayscale",
+              )}
+              style={{ background: m.bg, color: m.color }}
+            >
+              <span className="text-sm leading-none">{m.emoji}</span>
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Calendar grid */}
       {view === "month" ? (
