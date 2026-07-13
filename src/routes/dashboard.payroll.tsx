@@ -63,15 +63,16 @@ function downloadCsv(name: string, header: string[], rows: (string | number)[][]
   URL.revokeObjectURL(a.href);
 }
 
-type Filters = { q: string; dept: string; country: string; modality: string };
-const defaultFilters: Filters = { q: "", dept: "all", country: "all", modality: "all" };
+type Filters = { q: string; dept: string; role: string; country: string; modality: string };
+const defaultFilters: Filters = { q: "", dept: "all", role: "all", country: "all", modality: "all" };
 
 function FiltersBar({
-  filters, onChange, areas, countries, onExport,
+  filters, onChange, areas, roles, countries, onExport,
 }: {
   filters: Filters;
   onChange: (f: Filters) => void;
   areas: string[];
+  roles: string[];
   countries: string[];
   onExport: () => void;
 }) {
@@ -82,26 +83,33 @@ function FiltersBar({
         <Input
           value={filters.q}
           onChange={(e) => onChange({ ...filters, q: e.target.value })}
-          placeholder="Buscar por nombre…"
+          placeholder="Buscar por nombre, apellido, área, puesto, país, modalidad o mail…"
           className="pl-9"
         />
       </div>
       <Select value={filters.dept} onValueChange={(v) => onChange({ ...filters, dept: v })}>
-        <SelectTrigger className="w-[180px]"><SelectValue placeholder="Área" /></SelectTrigger>
+        <SelectTrigger className="w-[170px]"><SelectValue placeholder="Área" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todas las áreas</SelectItem>
           {areas.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
         </SelectContent>
       </Select>
+      <Select value={filters.role} onValueChange={(v) => onChange({ ...filters, role: v })}>
+        <SelectTrigger className="w-[180px]"><SelectValue placeholder="Puesto" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Todos los puestos</SelectItem>
+          {roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+        </SelectContent>
+      </Select>
       <Select value={filters.country} onValueChange={(v) => onChange({ ...filters, country: v })}>
-        <SelectTrigger className="w-[180px]"><SelectValue placeholder="País" /></SelectTrigger>
+        <SelectTrigger className="w-[170px]"><SelectValue placeholder="País" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todos los países</SelectItem>
           {countries.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={filters.modality} onValueChange={(v) => onChange({ ...filters, modality: v })}>
-        <SelectTrigger className="w-[160px]"><SelectValue placeholder="Modalidad" /></SelectTrigger>
+        <SelectTrigger className="w-[150px]"><SelectValue placeholder="Modalidad" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todas</SelectItem>
           <SelectItem value="Presencial">Presencial</SelectItem>
@@ -119,11 +127,13 @@ function FiltersBar({
 function applyEmployeeFilters(rows: Employee[], f: Filters) {
   const q = f.q.trim().toLowerCase();
   return rows.filter((e) => {
-    const okQ = !q || e.name.toLowerCase().includes(q);
+    const hay = [e.name, e.role, e.dept, e.country, e.modality, e.email, e.lead].join(" ").toLowerCase();
+    const okQ = !q || hay.includes(q);
     const okD = f.dept === "all" || e.dept === f.dept;
+    const okR = f.role === "all" || e.role === f.role;
     const okC = f.country === "all" || e.country === f.country;
     const okM = f.modality === "all" || e.modality === f.modality;
-    return okQ && okD && okC && okM;
+    return okQ && okD && okR && okC && okM;
   });
 }
 
@@ -132,14 +142,19 @@ const employeeIndex: Record<string, Employee> = Object.fromEntries(employees.map
 function exitCountry(x: Exit) { return employeeIndex[x.id]?.country ?? "—"; }
 function exitModality(x: Exit) { return employeeIndex[x.id]?.modality ?? "Remoto"; }
 
+function exitRole(x: Exit) { return exitExtras[x.id]?.position ?? "—"; }
+function exitEmail(x: Exit) { return exitExtras[x.id]?.email ?? ""; }
+
 function applyExitFilters(rows: Exit[], f: Filters) {
   const q = f.q.trim().toLowerCase();
   return rows.filter((x) => {
-    const okQ = !q || x.name.toLowerCase().includes(q);
+    const hay = [x.name, x.dept, x.reason, exitRole(x), exitCountry(x), exitModality(x), exitEmail(x)].join(" ").toLowerCase();
+    const okQ = !q || hay.includes(q);
     const okD = f.dept === "all" || x.dept === f.dept;
+    const okR = f.role === "all" || exitRole(x) === f.role;
     const okC = f.country === "all" || exitCountry(x) === f.country;
     const okM = f.modality === "all" || exitModality(x) === f.modality;
-    return okQ && okD && okC && okM;
+    return okQ && okD && okR && okC && okM;
   });
 }
 
@@ -155,7 +170,7 @@ function EmployeesTable({ rows }: { rows: Employee[] }) {
             <TableHead>País de residencia</TableHead>
             <TableHead>Modalidad</TableHead>
             <TableHead>Ingreso</TableHead>
-            <TableHead>Cumpleaños</TableHead>
+            <TableHead>Fecha de nacimiento</TableHead>
             <TableHead>Líder directo</TableHead>
             <TableHead>Mail</TableHead>
           </TableRow>
@@ -169,7 +184,7 @@ function EmployeesTable({ rows }: { rows: Employee[] }) {
               <TableCell>{e.country}</TableCell>
               <TableCell><Badge variant="secondary" className="text-[11px]">{e.modality}</Badge></TableCell>
               <TableCell>{fmtDate(e.joined)}</TableCell>
-              <TableCell>{e.birthday.slice(5).split("-").reverse().join("/")}</TableCell>
+              <TableCell>{fmtDate(e.birthday)}</TableCell>
               <TableCell>{e.lead}</TableCell>
               <TableCell className="text-primary">{e.email}</TableCell>
             </TableRow>
@@ -281,9 +296,11 @@ function Payroll() {
 
   const activos = useMemo(() => employees.filter((e) => e.status !== "Baja"), []);
   const areasA = useMemo(() => Array.from(new Set(activos.map((e) => e.dept))).sort(), [activos]);
+  const rolesA = useMemo(() => Array.from(new Set(activos.map((e) => e.role))).sort(), [activos]);
   const countriesA = useMemo(() => Array.from(new Set(activos.map((e) => e.country))).sort(), [activos]);
 
   const areasX = useMemo(() => Array.from(new Set(exits.map((x) => x.dept))).sort(), []);
+  const rolesX = useMemo(() => Array.from(new Set(exits.map((x) => exitRole(x)))).filter((r) => r !== "—").sort(), []);
   const countriesX = useMemo(() => Array.from(new Set(exits.map((x) => exitCountry(x)))).filter((c) => c !== "—").sort(), []);
 
   const filteredActivos = useMemo(() => applyEmployeeFilters(activos, fA), [activos, fA]);
@@ -315,15 +332,18 @@ function Payroll() {
   }, [activos]);
 
   const areasH = useMemo(() => Array.from(new Set(historyRows.map((r) => r.dept))).sort(), [historyRows]);
+  const rolesH = useMemo(() => Array.from(new Set(historyRows.map((r) => r.role))).filter((r) => r !== "—").sort(), [historyRows]);
   const countriesH = useMemo(() => Array.from(new Set(historyRows.map((r) => r.country))).filter((c) => c !== "—").sort(), [historyRows]);
   const filteredHistory = useMemo(() => {
     const q = fH.q.trim().toLowerCase();
     return historyRows.filter((r) => {
-      const okQ = !q || r.name.toLowerCase().includes(q);
+      const hay = [r.name, r.role, r.dept, r.country, r.modality, r.email, r.personalEmail, r.status].join(" ").toLowerCase();
+      const okQ = !q || hay.includes(q);
       const okD = fH.dept === "all" || r.dept === fH.dept;
+      const okR = fH.role === "all" || r.role === fH.role;
       const okC = fH.country === "all" || r.country === fH.country;
       const okM = fH.modality === "all" || r.modality === fH.modality;
-      return okQ && okD && okC && okM;
+      return okQ && okD && okR && okC && okM;
     });
   }, [historyRows, fH]);
 
@@ -381,21 +401,21 @@ function Payroll() {
 
       {tab === "actuales" && (
         <>
-          <FiltersBar filters={fA} onChange={setFA} areas={areasA} countries={countriesA} onExport={exportActivos} />
+          <FiltersBar filters={fA} onChange={setFA} areas={areasA} roles={rolesA} countries={countriesA} onExport={exportActivos} />
           <EmployeesTable rows={filteredActivos} />
         </>
       )}
 
       {tab === "bajas" && (
         <>
-          <FiltersBar filters={fB} onChange={setFB} areas={areasX} countries={countriesX} onExport={exportBajas} />
+          <FiltersBar filters={fB} onChange={setFB} areas={areasX} roles={rolesX} countries={countriesX} onExport={exportBajas} />
           <ExitsTable rows={filteredBajas} />
         </>
       )}
 
       {tab === "historial" && (
         <>
-          <FiltersBar filters={fH} onChange={setFH} areas={areasH} countries={countriesH} onExport={exportHistory} />
+          <FiltersBar filters={fH} onChange={setFH} areas={areasH} roles={rolesH} countries={countriesH} onExport={exportHistory} />
           <HistoryTable rows={filteredHistory} />
         </>
       )}

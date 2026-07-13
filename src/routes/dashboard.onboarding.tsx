@@ -192,6 +192,7 @@ function CollaboratorsInProgress({
 }
 
 function Next7DaysRow({ a }: { a: Next7Task }) {
+  const isPend = a.status === "Pendiente";
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -204,18 +205,16 @@ function Next7DaysRow({ a }: { a: Next7Task }) {
       <Badge
         variant="secondary"
         className={cn(
-          "text-[11px]",
-          a.status === "Pendiente" && "bg-amber-100 text-amber-800",
-          a.status === "Programada" && "bg-violet-100 text-violet-800",
-          a.status === "En curso" && "bg-cyan-100 text-cyan-800",
+          "gap-1 text-[11px]",
+          isPend ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700",
         )}
       >
-        {a.status}
+        <span className={cn("h-1.5 w-1.5 rounded-full", isPend ? "bg-rose-500" : "bg-emerald-500")} />
+        {isPend ? "Pendiente" : "Programado"}
       </Badge>
-      <div className="flex gap-1.5">
-        <Button variant="outline" size="sm">Completar</Button>
-        <Button variant="ghost" size="sm">Reprogramar</Button>
-      </div>
+      <Button size="sm" className="gap-1.5">
+        <CheckCircle2 className="h-3.5 w-3.5" /> Completar tarea
+      </Button>
     </li>
   );
 }
@@ -379,9 +378,9 @@ function Onboarding() {
         <Card className="p-6">
           <div className="flex items-center gap-2">
             <ListChecks className="h-4 w-4 text-primary" />
-            <h3 className="text-lg font-semibold">Tareas de onboarding · Próximos 7 días</h3>
+            <h3 className="text-lg font-semibold">Pendientes de Onboarding</h3>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">Actividades específicas del proceso de onboarding a coordinar esta semana.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Próximos 7 días</p>
           <ul className="mt-4 space-y-2">
             {onboardingNext7Days.map((a) => <Next7DaysRow key={a.id} a={a} />)}
           </ul>

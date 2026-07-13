@@ -19,7 +19,7 @@ import { employees } from "@/lib/sample-data";
 
 export const Route = createFileRoute("/dashboard/calendar")({ component: CalendarPage });
 
-type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" | "company" | "custom";
+type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" | "company";
 
 type CalEvent = {
   id: string;
@@ -32,14 +32,13 @@ type CalEvent = {
   person?: string;
 };
 
-const TYPE_META: Record<EventType, { label: string; color: string; bg: string; icon: any }> = {
-  birthday:    { label: "Cumpleaños",                     color: "#b78b1b", bg: "#fdf3c4", icon: Cake },
-  anniversary: { label: "Aniversario",                    color: "#6e1b87", bg: "#ebdcf5", icon: Sparkles },
-  firstMonth:  { label: "Primer mes en la empresa",       color: "#0e8a90", bg: "#cdeee9", icon: Sprout },
-  ingreso:     { label: "Ingresos",                       color: "#3aa074", bg: "#dff5e8", icon: UserPlus },
-  exit:        { label: "Último día en la empresa",       color: "#c96a7e", bg: "#fbe2e8", icon: UserMinus },
-  company:     { label: "Eventos de la empresa",          color: "#7d4fb8", bg: "#ece1f7", icon: Building2 },
-  custom:      { label: "Evento",                         color: "#4a5568", bg: "#e2e8f0", icon: Plus },
+const TYPE_META: Record<EventType, { label: string; emoji: string; color: string; bg: string; icon: any }> = {
+  birthday:    { label: "Cumpleaños",              emoji: "🎂", color: "#b78b1b", bg: "#fdf3c4", icon: Cake },
+  anniversary: { label: "Aniversario",             emoji: "🎉", color: "#6e1b87", bg: "#ebdcf5", icon: Sparkles },
+  firstMonth:  { label: "Primer mes en la empresa",emoji: "🌱", color: "#0e8a90", bg: "#cdeee9", icon: Sprout },
+  ingreso:     { label: "Ingresos",                emoji: "👋", color: "#3aa074", bg: "#dff5e8", icon: UserPlus },
+  exit:        { label: "Egreso (Último día)",     emoji: "🚪", color: "#c96a7e", bg: "#fbe2e8", icon: UserMinus },
+  company:     { label: "Evento de la empresa",    emoji: "🏢", color: "#7d4fb8", bg: "#ece1f7", icon: Building2 },
 };
 
 const MONTHS = [
@@ -131,7 +130,7 @@ function CalendarPage() {
     () => [
       ...auto,
       ...custom.filter((c) => c.date.startsWith(`${year}-${pad(month + 1)}`)),
-    ].filter((e) => activeTypes.has(e.type) || e.type === "custom"),
+    ].filter((e) => activeTypes.has(e.type)),
     [auto, custom, year, month, activeTypes],
   );
 
@@ -153,8 +152,8 @@ function CalendarPage() {
 
   const yearOptions = Array.from({ length: 7 }, (_, i) => t.y - 2 + i);
 
-  const openNewAt = (date: string) => {
-    setEditing({ id: "", date, type: "custom", title: "" });
+  const openNewAt = (date: string, type: EventType = "company") => {
+    setEditing({ id: "", date, type, title: "" });
     setOpenDialog(true);
   };
   const openExisting = (ev: CalEvent) => {
@@ -243,61 +242,63 @@ function CalendarPage() {
         </Button>
       </div>
 
-      {/* Controls */}
-      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={goPrev}><ChevronLeft className="h-4 w-4" /></Button>
+      {/* Top bar */}
+      <Card className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 shadow-sm">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" onClick={goPrev}><ChevronLeft className="h-4 w-4" /></Button>
           <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-            <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[140px] rounded-full border-none bg-muted/60 font-medium"><SelectValue /></SelectTrigger>
             <SelectContent>
               {MONTHS.map((m, i) => <SelectItem key={m} value={String(i)}>{m}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-            <SelectTrigger className="w-[110px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[100px] rounded-full border-none bg-muted/60 font-medium"><SelectValue /></SelectTrigger>
             <SelectContent>
               {yearOptions.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant="ghost" size="icon" onClick={goNext}><ChevronRight className="h-4 w-4" /></Button>
-          <Button variant="outline" size="sm" onClick={goToday}>Hoy</Button>
-          <div className="ml-2 flex rounded-lg border border-border p-0.5">
-            <button
-              onClick={() => setView("month")}
-              className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                view === "month" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-              Mes
-            </button>
-            <button
-              onClick={() => setView("week")}
-              className={cn("rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                view === "week" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-              Semana
-            </button>
-          </div>
+          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" onClick={goNext}><ChevronRight className="h-4 w-4" /></Button>
+          <Button variant="outline" size="sm" onClick={goToday} className="ml-1 h-9 rounded-full px-4 font-medium">Hoy</Button>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {(Object.keys(TYPE_META) as EventType[]).filter((k) => k !== "custom").map((k) => {
-            const m = TYPE_META[k];
-            const Icon = m.icon;
-            const active = activeTypes.has(k);
-            return (
-              <button
-                key={k}
-                onClick={() => toggleType(k)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all",
-                  !active && "opacity-50 grayscale",
-                )}
-                style={{ background: m.bg, color: m.color }}
-              >
-                <Icon className="h-3 w-3" />
-                {m.label}
-              </button>
-            );
-          })}
+        <div className="flex rounded-full bg-muted/60 p-1">
+          <button
+            onClick={() => setView("month")}
+            className={cn("rounded-full px-4 py-1.5 text-xs font-semibold transition-all",
+              view === "month" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            Vista Mes
+          </button>
+          <button
+            onClick={() => setView("week")}
+            className={cn("rounded-full px-4 py-1.5 text-xs font-semibold transition-all",
+              view === "week" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            Vista Semana
+          </button>
         </div>
       </Card>
+
+      {/* Category chips */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Categorías:</span>
+        {(Object.keys(TYPE_META) as EventType[]).map((k) => {
+          const m = TYPE_META[k];
+          const active = activeTypes.has(k);
+          return (
+            <button
+              key={k}
+              onClick={() => toggleType(k)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+                !active && "opacity-40 grayscale",
+              )}
+              style={{ background: m.bg, color: m.color }}
+            >
+              <span className="text-sm leading-none">{m.emoji}</span>
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Calendar grid */}
       {view === "month" ? (
@@ -418,64 +419,71 @@ function CalendarPage() {
         </Card>
       )}
 
-      {/* Summary list */}
-      <div>
-        <h2 className="mb-3 text-lg font-semibold tracking-tight">Próximos eventos</h2>
-        <div className="grid gap-3 md:grid-cols-2">
-          {all.length === 0 && (
-            <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">
-              No hay eventos para mostrar.
-            </Card>
-          )}
-          {all
-            .slice()
-            .sort((a, b) => a.date.localeCompare(b.date))
-            .map((e) => {
-              const m = TYPE_META[e.type];
-              const Icon = m.icon;
-              const day = Number(e.date.slice(-2));
-              const actions = eventActions(e);
-              return (
-                <Card key={e.id} className="overflow-hidden p-0 transition-shadow hover:shadow-md">
-                  <div className="flex items-stretch gap-4 p-4">
-                    <div
-                      className="flex w-16 flex-col items-center justify-center rounded-2xl"
-                      style={{ background: m.bg, color: m.color }}
-                    >
-                      <span className="text-2xl font-black leading-none">{pad(day)}</span>
-                      <span className="mt-1 text-[10px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Icon className="h-3.5 w-3.5" style={{ color: m.color }} />
-                        <span
-                          className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
-                          style={{ background: m.bg, color: m.color }}
-                        >
-                          {m.label}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 truncate text-base font-semibold">{e.person ?? e.title.replace(/^.*· /, "")}</p>
-                      {e.team && <p className="text-xs text-muted-foreground">Team {e.team}</p>}
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {actions.map((a) => (
-                          <Button key={a.label} asChild variant="outline" size="sm" className="gap-1.5">
-                            <a href={a.href} target="_blank" rel="noreferrer">
-                              <a.icon className="h-3.5 w-3.5" /> {a.label}
-                            </a>
-                          </Button>
-                        ))}
-                        <Button variant="ghost" size="sm" className="gap-1.5">
-                          <MoreHorizontal className="h-3.5 w-3.5" /> Más
-                        </Button>
-                      </div>
-                    </div>
+      {/* Summary lists */}
+      {(() => {
+        const todayD = new Date(t.y, t.m, t.d); todayD.setHours(0,0,0,0);
+        const in7 = new Date(todayD); in7.setDate(in7.getDate() + 7);
+        const sorted = all.slice().sort((a, b) => a.date.localeCompare(b.date));
+        const parse = (iso: string) => { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m-1, d); };
+        const next7 = sorted.filter((e) => { const d = parse(e.date); return d >= todayD && d <= in7; });
+        const monthRest = sorted.filter((e) => { const d = parse(e.date); return d > in7; });
+
+        const renderCard = (e: CalEvent) => {
+          const m = TYPE_META[e.type];
+          const Icon = m.icon;
+          const day = Number(e.date.slice(-2));
+          const [action] = eventActions(e);
+          return (
+            <Card key={e.id} className="overflow-hidden p-0 transition-shadow hover:shadow-md">
+              <div className="flex items-stretch gap-4 p-4">
+                <div className="flex w-16 flex-col items-center justify-center rounded-2xl" style={{ background: m.bg, color: m.color }}>
+                  <span className="text-2xl font-black leading-none">{pad(day)}</span>
+                  <span className="mt-1 text-[10px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5" style={{ color: m.color }} />
+                    <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider" style={{ background: m.bg, color: m.color }}>
+                      {m.label}
+                    </span>
                   </div>
-                </Card>
-              );
-            })}
-        </div>
-      </div>
+                  <p className="mt-1.5 truncate text-base font-semibold">{e.person ?? e.title.replace(/^.*· /, "")}</p>
+                  {e.team && <p className="text-xs text-muted-foreground">Team {e.team}</p>}
+                  <div className="mt-3">
+                    <Button asChild size="sm" className="gap-1.5">
+                      <a href={action.href} target="_blank" rel="noreferrer">
+                        {action.label}
+                      </a>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          );
+        };
+
+        return (
+          <div className="space-y-8">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">Próximos eventos</h2>
+              <p className="mb-3 text-xs text-muted-foreground">Próximos 7 días</p>
+              <div className="grid gap-3 md:grid-cols-2">
+                {next7.length === 0
+                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">No hay eventos en los próximos 7 días.</Card>
+                  : next7.map(renderCard)}
+              </div>
+            </div>
+            <div>
+              <h2 className="mb-3 text-lg font-semibold tracking-tight">Eventos del mes</h2>
+              <div className="grid gap-3 md:grid-cols-2">
+                {monthRest.length === 0
+                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">No hay más eventos este mes.</Card>
+                  : monthRest.map(renderCard)}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Dialog create/edit */}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>

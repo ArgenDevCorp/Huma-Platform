@@ -11,7 +11,7 @@ import {
 import {
   UserMinus, User, Paperclip, MoreHorizontal, CheckCircle2, ListChecks,
   Clock, Zap, Pencil, ArrowUp, ArrowDown, GripVertical, EyeOff, Eye,
-  Plus, Layers, Calendar as CalIcon, Timer,
+  Plus, Layers,
 } from "lucide-react";
 import {
   offboardingPhases, offboardingInProgress, offboardingNext7Days,
@@ -186,6 +186,7 @@ function PeopleInProgress({
 }
 
 function Next7DaysRow({ a }: { a: Next7Task }) {
+  const isPend = a.status === "Pendiente";
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg" style={{ background: "#fbe2e8", color: CORAL }}>
@@ -198,18 +199,16 @@ function Next7DaysRow({ a }: { a: Next7Task }) {
       <Badge
         variant="secondary"
         className={cn(
-          "text-[11px]",
-          a.status === "Pendiente" && "bg-amber-100 text-amber-800",
-          a.status === "Programada" && "bg-violet-100 text-violet-800",
-          a.status === "En curso" && "bg-cyan-100 text-cyan-800",
+          "gap-1 text-[11px]",
+          isPend ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700",
         )}
       >
-        {a.status}
+        <span className={cn("h-1.5 w-1.5 rounded-full", isPend ? "bg-rose-500" : "bg-emerald-500")} />
+        {isPend ? "Pendiente" : "Programado"}
       </Badge>
-      <div className="flex gap-1.5">
-        <Button variant="outline" size="sm">Completar</Button>
-        <Button variant="ghost" size="sm">Reprogramar</Button>
-      </div>
+      <Button size="sm" className="gap-1.5">
+        <CheckCircle2 className="h-3.5 w-3.5" /> Completar tarea
+      </Button>
     </li>
   );
 }
@@ -253,11 +252,15 @@ function Offboarding() {
     setTimeout(() => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
 
+  const pendingTasks = useMemo(
+    () => phases.reduce((acc, p) => acc + p.steps.filter((s) => !s.done && !hiddenIds.has(s.id)).length, 0),
+    [phases, hiddenIds],
+  );
+
   const stats = useMemo(() => ([
-    { label: "Bajas en curso",           value: String(offboardingInProgress.length), Icon: UserMinus, tone: "coral" as const },
-    { label: "Egresos próximos 7 días",  value: "1",                                   Icon: CalIcon,   tone: "violet" as const },
-    { label: "Tiempo promedio de cierre",value: "9 días",                              Icon: Timer,     tone: "turq"   as const },
-  ]), []);
+    { label: "Bajas en curso",              value: String(offboardingInProgress.length), Icon: UserMinus,    tone: "coral" as const },
+    { label: "Cantidad de tareas pendientes", value: String(pendingTasks),               Icon: ListChecks,   tone: "violet" as const },
+  ]), [pendingTasks]);
 
   const current = offboardingInProgress.find((h) => h.id === selectedPerson)!;
   const hiddenCount = hiddenIds.size;
@@ -267,7 +270,7 @@ function Offboarding() {
       <h1 className="text-4xl font-black uppercase tracking-tight">OFFBOARDING</h1>
 
       {/* KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         {stats.map((k) => {
           const tones = {
             coral:  { bg: "#fbe2e8", color: CORAL },
@@ -354,9 +357,9 @@ function Offboarding() {
       <Card className="p-6">
         <div className="flex items-center gap-2">
           <ListChecks className="h-4 w-4" style={{ color: CORAL }} />
-          <h3 className="text-lg font-semibold">Tareas de offboarding · Próximos 7 días</h3>
+          <h3 className="text-lg font-semibold">Pendientes de Offboarding</h3>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">Actividades específicas del proceso de offboarding a coordinar esta semana.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Próximos 7 días</p>
         <ul className="mt-4 space-y-2">
           {offboardingNext7Days.map((a) => <Next7DaysRow key={a.id} a={a} />)}
         </ul>
