@@ -184,7 +184,7 @@ function EmployeesTable({ rows }: { rows: Employee[] }) {
               <TableCell>{e.country}</TableCell>
               <TableCell><Badge variant="secondary" className="text-[11px]">{e.modality}</Badge></TableCell>
               <TableCell>{fmtDate(e.joined)}</TableCell>
-              <TableCell>{e.birthday.slice(5).split("-").reverse().join("/")}</TableCell>
+              <TableCell>{fmtDate(e.birthday)}</TableCell>
               <TableCell>{e.lead}</TableCell>
               <TableCell className="text-primary">{e.email}</TableCell>
             </TableRow>
