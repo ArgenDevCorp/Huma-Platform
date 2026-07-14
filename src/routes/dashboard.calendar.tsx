@@ -137,11 +137,28 @@ function CalendarPage() {
   const byDay = useMemo(() => {
     const map: Record<number, CalEvent[]> = {};
     all.forEach((e) => {
-      const d = Number(e.date.slice(-2));
-      (map[d] ||= []).push(e);
+      const startD = Number(e.date.slice(-2));
+      const startMonth = e.date.slice(0, 7);
+      const currentMonth = `${year}-${pad(month + 1)}`;
+      if (!e.endDate || e.endDate === e.date) {
+        (map[startD] ||= []).push(e);
+        return;
+      }
+      // multi-day: fill each day of the current month within [start, end]
+      const [sy, sm, sd] = e.date.split("-").map(Number);
+      const [ey, em, ed] = e.endDate.split("-").map(Number);
+      const start = new Date(sy, sm - 1, sd);
+      const end = new Date(ey, em - 1, ed);
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        if (d.getFullYear() === year && d.getMonth() === month) {
+          (map[d.getDate()] ||= []).push(e);
+        }
+      }
+      // avoid unused-var lint
+      void startMonth; void currentMonth;
     });
     return map;
-  }, [all]);
+  }, [all, year, month]);
 
   const firstDow = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
