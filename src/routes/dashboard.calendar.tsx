@@ -452,36 +452,37 @@ function CalendarPage() {
         const sorted = all.slice().sort((a, b) => a.date.localeCompare(b.date));
         const parse = (iso: string) => { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m-1, d); };
         const next7 = sorted.filter((e) => { const d = parse(e.date); return d >= todayD && d <= in7; });
-        const monthRest = sorted.filter((e) => { const d = parse(e.date); return d > in7; });
+        // Todos los eventos del mes (incluye pasados)
+        const monthAll = sorted;
 
         const renderCard = (e: CalEvent) => {
           const m = TYPE_META[e.type];
           const Icon = m.icon;
           const day = Number(e.date.slice(-2));
-          const [action] = eventActions(e);
+          const actions = eventActions(e);
           return (
-            <Card key={e.id} className="overflow-hidden p-0 transition-shadow hover:shadow-md">
-              <div className="flex items-stretch gap-4 p-4">
-                <div className="flex w-16 flex-col items-center justify-center rounded-2xl" style={{ background: m.bg, color: m.color }}>
-                  <span className="text-2xl font-black leading-none">{pad(day)}</span>
-                  <span className="mt-1 text-[10px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
+            <Card key={e.id} className="p-3 transition-shadow hover:shadow-md">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl" style={{ background: m.bg, color: m.color }}>
+                  <span className="text-base font-black leading-none">{pad(day)}</span>
+                  <span className="mt-0.5 text-[9px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Icon className="h-3.5 w-3.5" style={{ color: m.color }} />
-                    <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider" style={{ background: m.bg, color: m.color }}>
+                  <div className="flex items-center gap-1.5">
+                    <Icon className="h-3 w-3" style={{ color: m.color }} />
+                    <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: m.color }}>
                       {m.label}
                     </span>
                   </div>
-                  <p className="mt-1.5 truncate text-base font-semibold">{e.person ?? e.title.replace(/^.*· /, "")}</p>
-                  {e.team && <p className="text-xs text-muted-foreground">Team {e.team}</p>}
-                  <div className="mt-3">
-                    <Button asChild size="sm" className="gap-1.5">
-                      <a href={action.href} target="_blank" rel="noreferrer">
-                        {action.label}
-                      </a>
+                  <p className="mt-0.5 truncate text-sm font-semibold">{e.person ?? e.title.replace(/^.*· /, "")}</p>
+                  {e.team && <p className="truncate text-[11px] text-muted-foreground">Team {e.team}</p>}
+                </div>
+                <div className="flex shrink-0 flex-col gap-1">
+                  {actions.map((a) => (
+                    <Button key={a.label} asChild size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]">
+                      <a href={a.href} target="_blank" rel="noreferrer">{a.label}</a>
                     </Button>
-                  </div>
+                  ))}
                 </div>
               </div>
             </Card>
@@ -493,18 +494,18 @@ function CalendarPage() {
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Próximos eventos</h2>
               <p className="mb-3 text-xs text-muted-foreground">Próximos 7 días</p>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
                 {next7.length === 0
-                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">No hay eventos en los próximos 7 días.</Card>
+                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">No hay eventos en los próximos 7 días.</Card>
                   : next7.map(renderCard)}
               </div>
             </div>
             <div>
               <h2 className="mb-3 text-lg font-semibold tracking-tight">Eventos del mes</h2>
-              <div className="grid gap-3 md:grid-cols-2">
-                {monthRest.length === 0
-                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">No hay más eventos este mes.</Card>
-                  : monthRest.map(renderCard)}
+              <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+                {monthAll.length === 0
+                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">No hay eventos este mes.</Card>
+                  : monthAll.map(renderCard)}
               </div>
             </div>
           </div>
