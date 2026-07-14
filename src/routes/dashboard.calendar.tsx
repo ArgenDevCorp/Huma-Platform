@@ -222,13 +222,22 @@ function CalendarPage() {
   const gmail = (subject: string, body: string) =>
     `https://mail.google.com/mail/?view=cm&fs=1&to=&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
+  const gcal = (title: string, startISO: string, endISO?: string) => {
+    const s = startISO.replace(/-/g, "");
+    const e = (endISO ?? startISO).replace(/-/g, "");
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${s}/${e}`;
+  };
+
   const eventActions = (ev: CalEvent): { icon: any; label: string; href: string }[] => {
     const who = ev.person ?? ev.title;
     if (ev.type === "birthday")    return [{ icon: Cake,        label: "🎂 Enviar saludo",      href: gmail(`¡Feliz cumpleaños, ${who}!`, `Hola ${who},\n\nTodo el equipo de HUMA te desea un muy feliz cumpleaños. 🎂\n\n¡Que tengas un día genial!`) }];
     if (ev.type === "anniversary") return [{ icon: PartyPopper, label: "🎉 Enviar saludo",      href: gmail(`¡Feliz aniversario, ${who}!`, `Hola ${who},\n\n¡Gracias por un año más siendo parte de HUMA! 🎉`) }];
     if (ev.type === "ingreso")     return [{ icon: Mail,        label: "👋 Enviar bienvenida", href: gmail(`¡Bienvenido/a a HUMA, ${who}!`, `Hola ${who},\n\n¡Bienvenido/a al equipo! Estamos muy contentos de tenerte con nosotros.`) }];
     if (ev.type === "exit")        return [{ icon: Mail,        label: "🚪 Enviar despedida",  href: gmail(`Gracias por tu paso por HUMA, ${who}`, `Hola ${who},\n\nGracias por todo lo compartido. Te deseamos lo mejor en esta nueva etapa.`) }];
-    if (ev.type === "company")     return [{ icon: Mail,        label: "🏢 Comunicar evento",  href: gmail(`Evento HUMA · ${ev.title}`, `Hola equipo,\n\nLes compartimos los detalles del próximo evento: ${ev.title}.`) }];
+    if (ev.type === "company")     return [
+      { icon: Mail, label: "📧 Comunicar evento", href: gmail(`Evento HUMA · ${ev.title}`, `Hola equipo,\n\nLes compartimos los detalles del próximo evento: ${ev.title}.`) },
+      { icon: Clock, label: "📅 Calendarizar",   href: gcal(ev.title, ev.date, ev.endDate) },
+    ];
     return [{ icon: Mail, label: "Enviar mail", href: gmail(ev.title, "") }];
   };
 
