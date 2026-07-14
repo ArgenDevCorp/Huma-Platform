@@ -46,11 +46,10 @@ export function DashboardShell() {
     const applyAll = () => {
       const order = readLocal<{ id: string; label: string }[] | null>(ORDER_KEY, null);
       if (order && order.length) {
-        const byId = Object.fromEntries(NAV_DEFAULT.map((n) => [n.id, n]));
-        const next = order.map((o) => byId[o.id]).filter(Boolean) as typeof NAV_DEFAULT;
-        // Include any missing (in case new items added)
+        const byId = Object.fromEntries(NAV_DEFAULT.map((n) => [n.id, n])) as Record<string, NavItem>;
+        const next: NavItem[] = order.map((o) => byId[o.id]).filter(Boolean);
         NAV_DEFAULT.forEach((n) => { if (!next.find((x) => x.id === n.id)) next.push(n); });
-        setNav(next as any);
+        setNav(next);
       }
       setLogo(readLocal<string | null>(WORKSPACE_LOGO_KEY, null));
       setCompanyName(readLocal<string>(COMPANY_NAME_KEY, "HUMA"));
