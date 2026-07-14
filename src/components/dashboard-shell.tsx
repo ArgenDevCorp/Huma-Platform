@@ -10,7 +10,8 @@ import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
 import { NotificationsPopover } from "@/components/notifications-popover";
 
-const NAV_DEFAULT = [
+type NavItem = { id: string; to: string; label: string; icon: any; exact: boolean };
+const NAV_DEFAULT: NavItem[] = [
   { id: "overview",    to: "/dashboard",              label: "Resumen",        icon: LayoutDashboard, exact: true },
   { id: "onboarding",  to: "/dashboard/onboarding",   label: "Onboarding",     icon: ClipboardList,   exact: false },
   { id: "payroll",     to: "/dashboard/payroll",      label: "Nómina",         icon: Users,           exact: false },
@@ -21,7 +22,7 @@ const NAV_DEFAULT = [
   { id: "surveys",     to: "/dashboard/surveys",      label: "Encuestas",      icon: HeartPulse,      exact: false },
   { id: "admin",       to: "/dashboard/admin",        label: "Administración", icon: Settings,        exact: false },
   { id: "settings",    to: "/dashboard/settings",     label: "Ajustes",        icon: Sliders,         exact: false },
-] as const;
+];
 
 const ORDER_KEY = "huma-menu-order";
 const WORKSPACE_LOGO_KEY = "huma-workspace-logo";
