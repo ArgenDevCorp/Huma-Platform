@@ -16,6 +16,7 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
+import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
 import { Route as DashboardRecordsRouteImport } from './routes/dashboard.records'
 import { Route as DashboardPayrollRouteImport } from './routes/dashboard.payroll'
 import { Route as DashboardOnboardingRouteImport } from './routes/dashboard.onboarding'
@@ -57,6 +58,11 @@ const DashboardIndexRoute = DashboardIndexRouteImport.update({
 const DashboardSurveysRoute = DashboardSurveysRouteImport.update({
   id: '/surveys',
   path: '/surveys',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardRecordsRoute = DashboardRecordsRouteImport.update({
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
+  '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
+  '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard': typeof DashboardIndexRoute
 }
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
+  '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
     | '/dashboard/onboarding'
     | '/dashboard/payroll'
     | '/dashboard/records'
+    | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
@@ -173,6 +183,7 @@ export interface FileRouteTypes {
     | '/dashboard/onboarding'
     | '/dashboard/payroll'
     | '/dashboard/records'
+    | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard'
   id:
@@ -189,6 +200,7 @@ export interface FileRouteTypes {
     | '/dashboard/onboarding'
     | '/dashboard/payroll'
     | '/dashboard/records'
+    | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard/'
   fileRoutesById: FileRoutesById
@@ -252,6 +264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSurveysRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/settings': {
+      id: '/dashboard/settings'
+      path: '/settings'
+      fullPath: '/dashboard/settings'
+      preLoaderRoute: typeof DashboardSettingsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/records': {
       id: '/dashboard/records'
       path: '/records'
@@ -312,6 +331,7 @@ interface DashboardRouteChildren {
   DashboardOnboardingRoute: typeof DashboardOnboardingRoute
   DashboardPayrollRoute: typeof DashboardPayrollRoute
   DashboardRecordsRoute: typeof DashboardRecordsRoute
+  DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardSurveysRoute: typeof DashboardSurveysRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
@@ -324,6 +344,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardOnboardingRoute: DashboardOnboardingRoute,
   DashboardPayrollRoute: DashboardPayrollRoute,
   DashboardRecordsRoute: DashboardRecordsRoute,
+  DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardSurveysRoute: DashboardSurveysRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }
