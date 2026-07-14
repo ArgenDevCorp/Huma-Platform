@@ -137,11 +137,28 @@ function CalendarPage() {
   const byDay = useMemo(() => {
     const map: Record<number, CalEvent[]> = {};
     all.forEach((e) => {
-      const d = Number(e.date.slice(-2));
-      (map[d] ||= []).push(e);
+      const startD = Number(e.date.slice(-2));
+      const startMonth = e.date.slice(0, 7);
+      const currentMonth = `${year}-${pad(month + 1)}`;
+      if (!e.endDate || e.endDate === e.date) {
+        (map[startD] ||= []).push(e);
+        return;
+      }
+      // multi-day: fill each day of the current month within [start, end]
+      const [sy, sm, sd] = e.date.split("-").map(Number);
+      const [ey, em, ed] = e.endDate.split("-").map(Number);
+      const start = new Date(sy, sm - 1, sd);
+      const end = new Date(ey, em - 1, ed);
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        if (d.getFullYear() === year && d.getMonth() === month) {
+          (map[d.getDate()] ||= []).push(e);
+        }
+      }
+      // avoid unused-var lint
+      void startMonth; void currentMonth;
     });
     return map;
-  }, [all]);
+  }, [all, year, month]);
 
   const firstDow = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -222,13 +239,22 @@ function CalendarPage() {
   const gmail = (subject: string, body: string) =>
     `https://mail.google.com/mail/?view=cm&fs=1&to=&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
+  const gcal = (title: string, startISO: string, endISO?: string) => {
+    const s = startISO.replace(/-/g, "");
+    const e = (endISO ?? startISO).replace(/-/g, "");
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${s}/${e}`;
+  };
+
   const eventActions = (ev: CalEvent): { icon: any; label: string; href: string }[] => {
     const who = ev.person ?? ev.title;
     if (ev.type === "birthday")    return [{ icon: Cake,        label: "🎂 Enviar saludo",      href: gmail(`¡Feliz cumpleaños, ${who}!`, `Hola ${who},\n\nTodo el equipo de HUMA te desea un muy feliz cumpleaños. 🎂\n\n¡Que tengas un día genial!`) }];
     if (ev.type === "anniversary") return [{ icon: PartyPopper, label: "🎉 Enviar saludo",      href: gmail(`¡Feliz aniversario, ${who}!`, `Hola ${who},\n\n¡Gracias por un año más siendo parte de HUMA! 🎉`) }];
     if (ev.type === "ingreso")     return [{ icon: Mail,        label: "👋 Enviar bienvenida", href: gmail(`¡Bienvenido/a a HUMA, ${who}!`, `Hola ${who},\n\n¡Bienvenido/a al equipo! Estamos muy contentos de tenerte con nosotros.`) }];
     if (ev.type === "exit")        return [{ icon: Mail,        label: "🚪 Enviar despedida",  href: gmail(`Gracias por tu paso por HUMA, ${who}`, `Hola ${who},\n\nGracias por todo lo compartido. Te deseamos lo mejor en esta nueva etapa.`) }];
-    if (ev.type === "company")     return [{ icon: Mail,        label: "🏢 Comunicar evento",  href: gmail(`Evento HUMA · ${ev.title}`, `Hola equipo,\n\nLes compartimos los detalles del próximo evento: ${ev.title}.`) }];
+    if (ev.type === "company")     return [
+      { icon: Mail, label: "📧 Comunicar evento", href: gmail(`Evento HUMA · ${ev.title}`, `Hola equipo,\n\nLes compartimos los detalles del próximo evento: ${ev.title}.`) },
+      { icon: Clock, label: "📅 Calendarizar",   href: gcal(ev.title, ev.date, ev.endDate) },
+    ];
     return [{ icon: Mail, label: "Enviar mail", href: gmail(ev.title, "") }];
   };
 
@@ -426,36 +452,37 @@ function CalendarPage() {
         const sorted = all.slice().sort((a, b) => a.date.localeCompare(b.date));
         const parse = (iso: string) => { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m-1, d); };
         const next7 = sorted.filter((e) => { const d = parse(e.date); return d >= todayD && d <= in7; });
-        const monthRest = sorted.filter((e) => { const d = parse(e.date); return d > in7; });
+        // Todos los eventos del mes (incluye pasados)
+        const monthAll = sorted;
 
         const renderCard = (e: CalEvent) => {
           const m = TYPE_META[e.type];
           const Icon = m.icon;
           const day = Number(e.date.slice(-2));
-          const [action] = eventActions(e);
+          const actions = eventActions(e);
           return (
-            <Card key={e.id} className="overflow-hidden p-0 transition-shadow hover:shadow-md">
-              <div className="flex items-stretch gap-4 p-4">
-                <div className="flex w-16 flex-col items-center justify-center rounded-2xl" style={{ background: m.bg, color: m.color }}>
-                  <span className="text-2xl font-black leading-none">{pad(day)}</span>
-                  <span className="mt-1 text-[10px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
+            <Card key={e.id} className="p-3 transition-shadow hover:shadow-md">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl" style={{ background: m.bg, color: m.color }}>
+                  <span className="text-base font-black leading-none">{pad(day)}</span>
+                  <span className="mt-0.5 text-[9px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Icon className="h-3.5 w-3.5" style={{ color: m.color }} />
-                    <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider" style={{ background: m.bg, color: m.color }}>
+                  <div className="flex items-center gap-1.5">
+                    <Icon className="h-3 w-3" style={{ color: m.color }} />
+                    <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: m.color }}>
                       {m.label}
                     </span>
                   </div>
-                  <p className="mt-1.5 truncate text-base font-semibold">{e.person ?? e.title.replace(/^.*· /, "")}</p>
-                  {e.team && <p className="text-xs text-muted-foreground">Team {e.team}</p>}
-                  <div className="mt-3">
-                    <Button asChild size="sm" className="gap-1.5">
-                      <a href={action.href} target="_blank" rel="noreferrer">
-                        {action.label}
-                      </a>
+                  <p className="mt-0.5 truncate text-sm font-semibold">{e.person ?? e.title.replace(/^.*· /, "")}</p>
+                  {e.team && <p className="truncate text-[11px] text-muted-foreground">Team {e.team}</p>}
+                </div>
+                <div className="flex shrink-0 flex-col gap-1">
+                  {actions.map((a) => (
+                    <Button key={a.label} asChild size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]">
+                      <a href={a.href} target="_blank" rel="noreferrer">{a.label}</a>
                     </Button>
-                  </div>
+                  ))}
                 </div>
               </div>
             </Card>
@@ -467,18 +494,18 @@ function CalendarPage() {
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Próximos eventos</h2>
               <p className="mb-3 text-xs text-muted-foreground">Próximos 7 días</p>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
                 {next7.length === 0
-                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">No hay eventos en los próximos 7 días.</Card>
+                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">No hay eventos en los próximos 7 días.</Card>
                   : next7.map(renderCard)}
               </div>
             </div>
             <div>
               <h2 className="mb-3 text-lg font-semibold tracking-tight">Eventos del mes</h2>
-              <div className="grid gap-3 md:grid-cols-2">
-                {monthRest.length === 0
-                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2">No hay más eventos este mes.</Card>
-                  : monthRest.map(renderCard)}
+              <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+                {monthAll.length === 0
+                  ? <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">No hay eventos este mes.</Card>
+                  : monthAll.map(renderCard)}
               </div>
             </div>
           </div>

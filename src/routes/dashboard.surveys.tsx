@@ -1,221 +1,416 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { surveys, surveyInsights, surveyThermometers, satisfactionTrend } from "@/lib/sample-data";
+import { Input } from "@/components/ui/input";
 import {
-  Plus, ShieldCheck, Sparkles, TrendingUp, AlertTriangle, Minus,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Plus, ChevronDown, ChevronUp, Eye, Sparkles, Download, Brain,
+  FileText, TrendingUp, Zap,
 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer,
-  Tooltip, XAxis, YAxis,
+  Tooltip, XAxis, YAxis, PieChart, Pie, Cell, RadarChart, Radar,
+  PolarGrid, PolarAngleAxis, PolarRadiusAxis, Legend,
 } from "recharts";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard/surveys")({ component: Surveys });
 
-function Thermometer({ label, value }: { label: string; value: number }) {
-  // hue from warning (red-ish) at low to success at high
-  const hue = 0 + (value / 100) * 145;
+const VIOLET = "#6e1b87";
+const TURQ = "#17afb7";
+
+type Category = {
+  id: string;
+  label: string;
+  templates: { id: string; name: string; desc: string }[];
+};
+
+const CATEGORIES: Category[] = [
+  {
+    id: "pulse",
+    label: "Encuestas de Pulso",
+    templates: [
+      { id: "pulse-q1", name: "Q1", desc: "Pulso trimestral · Enero–Marzo" },
+      { id: "pulse-q2", name: "Q2", desc: "Pulso trimestral · Abril–Junio" },
+      { id: "pulse-q3", name: "Q3", desc: "Pulso trimestral · Julio–Septiembre" },
+      { id: "pulse-anual", name: "Anual", desc: "Cierre de año · resumen completo" },
+    ],
+  },
+  {
+    id: "clima",
+    label: "Encuestas de Clima",
+    templates: [
+      { id: "clima-general", name: "Clima Laboral General", desc: "Diagnóstico integral del clima" },
+      { id: "clima-lider",   name: "Liderazgo y Comunicación", desc: "Evaluación de mandos medios" },
+      { id: "clima-cultura", name: "Cultura Organizacional",   desc: "Alineamiento con valores" },
+    ],
+  },
+  {
+    id: "capacitacion",
+    label: "Encuestas de Capacitaciones",
+    templates: [
+      { id: "cap-interna", name: "Capacitación Interna", desc: "Evaluación de trainings internos" },
+      { id: "cap-externa", name: "Capacitación Externa", desc: "Feedback de proveedores externos" },
+      { id: "cap-programa", name: "Evaluación de Programa de Formación", desc: "Programa anual de desarrollo" },
+    ],
+  },
+  {
+    id: "eventos",
+    label: "Encuestas de Eventos",
+    templates: [
+      { id: "ev-fin",  name: "Evento de Fin de Año", desc: "Feedback post-fiesta" },
+      { id: "ev-mens", name: "Evento Mensual",       desc: "After-office, meetup, etc." },
+      { id: "ev-aniv", name: "Aniversario de la Empresa", desc: "Celebración anual" },
+    ],
+  },
+];
+
+// Resultados históricos (mock)
+type SurveyResult = {
+  id: string;
+  name: string;
+  type: string;
+  categoryId: string;
+  area: string;
+  year: number;
+  responses: number;
+  total: number;
+  date: string;
+};
+
+const RESULTS: SurveyResult[] = [
+  { id: "r1", name: "Clima Q2 2026",        type: "Clima",         categoryId: "clima",        area: "Toda la empresa", year: 2026, responses: 214, total: 260, date: "2026-06-15" },
+  { id: "r2", name: "Pulso Q1 2026",        type: "Pulso",         categoryId: "pulse",        area: "Ingeniería",       year: 2026, responses: 42,  total: 48,  date: "2026-03-28" },
+  { id: "r3", name: "Evento Fin de Año 2025", type: "Eventos",     categoryId: "eventos",      area: "Toda la empresa", year: 2025, responses: 180, total: 240, date: "2025-12-20" },
+  { id: "r4", name: "Capacitación Interna Q4", type: "Capacitación", categoryId: "capacitacion", area: "Comercial",     year: 2025, responses: 32,  total: 38,  date: "2025-11-10" },
+  { id: "r5", name: "Liderazgo y Comunicación", type: "Clima",     categoryId: "clima",        area: "Personas",        year: 2025, responses: 18,  total: 22,  date: "2025-09-05" },
+];
+
+function CategoryAccordion({
+  cat, open, onToggle,
+}: { cat: Category; open: boolean; onToggle: () => void }) {
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-medium">{label}</span>
-        <span className="text-muted-foreground">{value}%</span>
+    <Card className="overflow-hidden p-0">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-muted/40"
+      >
+        <div className="flex items-center gap-3">
+          <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: VIOLET }}>
+            <FileText className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-base font-semibold">{cat.label}</p>
+            <p className="text-xs text-muted-foreground">{cat.templates.length} plantillas disponibles</p>
+          </div>
+        </div>
+        {open ? <ChevronUp className="h-5 w-5 text-muted-foreground" /> : <ChevronDown className="h-5 w-5 text-muted-foreground" />}
+      </button>
+      {open && (
+        <ul className="divide-y divide-border border-t border-border">
+          {cat.templates.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+              <div>
+                <p className="text-sm font-medium">{t.name}</p>
+                <p className="text-xs text-muted-foreground">{t.desc}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" className="gap-1.5"><Eye className="h-3.5 w-3.5" /> Ver</Button>
+                <Button size="sm" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Utilizar encuesta</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function IntelligentAnalysis({ r }: { r: SurveyResult }) {
+  // Datos mock que cambian según el tipo
+  const isClima = r.categoryId === "clima";
+  const isEvento = r.categoryId === "eventos";
+  const isCap = r.categoryId === "capacitacion";
+
+  const pieData = [
+    { name: "Ingeniería", v: 68, color: VIOLET },
+    { name: "Comercial",  v: 52, color: TURQ },
+    { name: "Marketing",  v: 41, color: "#c96a7e" },
+    { name: "Personas",   v: 34, color: "#b78b1b" },
+    { name: "Diseño",     v: 19, color: "#7d4fb8" },
+  ];
+  const bars = [
+    { k: "Favorabilidad", v: 78 },
+    { k: "Liderazgo",     v: 71 },
+    { k: "Comunicación",  v: 66 },
+    { k: "Objetivos",     v: 74 },
+    { k: "eNPS",          v: 42 },
+  ];
+  const trend = [
+    { q: "Q3 2025", v: 68 }, { q: "Q4 2025", v: 71 }, { q: "Q1 2026", v: 74 }, { q: "Q2 2026", v: 78 },
+  ];
+  const radar = [
+    { k: "Feedback",      v: 80 },
+    { k: "Autonomía",     v: 72 },
+    { k: "Reconocimiento",v: 65 },
+    { k: "Aprendizaje",   v: 78 },
+    { k: "Colaboración",  v: 82 },
+  ];
+
+  return (
+    <div className="space-y-5 rounded-xl border border-border bg-muted/20 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: VIOLET }}>
+            <Brain className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-sm font-bold uppercase tracking-wider">Resumen inteligente</p>
+            <p className="text-xs text-muted-foreground">Insights generados automáticamente</p>
+          </div>
+        </div>
+        <Button size="sm" variant="outline" className="gap-1.5"
+          onClick={() => alert("Se descargará el PDF con logos, fecha, resumen inteligente, insights y gráficos.")}>
+          <Download className="h-3.5 w-3.5" /> Descargar PDF
+        </Button>
       </div>
-      <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted">
-        <div
-          className="absolute inset-y-0 left-0 rounded-full"
-          style={{ width: `${value}%`, background: `linear-gradient(90deg, oklch(0.85 0.12 ${hue}), oklch(0.78 0.14 ${hue + 20}))` }}
-        />
+
+      <div className="grid gap-3 md:grid-cols-3">
+        {[
+          { l: "Participación",   v: `${Math.round(r.responses / r.total * 100)}%`, s: `${r.responses}/${r.total}` },
+          { l: "Favorabilidad",   v: "78%", s: "+4 pp vs. anterior" },
+          { l: isClima ? "eNPS" : isEvento ? "Satisfacción" : "NPS Capacitación", v: isClima ? "42" : "8.4", s: "+6 vs. anterior" },
+        ].map((k) => (
+          <div key={k.l} className="rounded-lg border border-border bg-card p-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{k.l}</p>
+            <p className="mt-1 text-2xl font-black">{k.v}</p>
+            <p className="text-[11px] text-muted-foreground">{k.s}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-lg border border-border bg-card p-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Participación por área</p>
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={pieData} dataKey="v" nameKey="name" innerRadius={40} outerRadius={80} paddingAngle={2}>
+                  {pieData.map((p, i) => <Cell key={i} fill={p.color} />)}
+                </Pie>
+                <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-card p-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Indicadores clave</p>
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={bars}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="k" fontSize={10} />
+                <YAxis fontSize={10} />
+                <Tooltip />
+                <Bar dataKey="v" fill={VIOLET} radius={[6,6,0,0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-card p-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Evolución</p>
+          <div className="h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={trend}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="q" fontSize={10} />
+                <YAxis fontSize={10} />
+                <Tooltip />
+                <Line type="monotone" dataKey="v" stroke={TURQ} strokeWidth={3} dot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-card p-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {isCap ? "Radar de competencias" : "Perfil de la organización"}
+          </p>
+          <div className="h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <RadarChart data={radar}>
+                <PolarGrid />
+                <PolarAngleAxis dataKey="k" fontSize={10} />
+                <PolarRadiusAxis fontSize={9} />
+                <Radar dataKey="v" stroke={VIOLET} fill={VIOLET} fillOpacity={0.35} />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-border bg-card p-3">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Comentarios destacados</p>
+        <ul className="space-y-2 text-sm">
+          <li className="rounded-md bg-muted/40 p-2">"El clima en el equipo mejoró notablemente este trimestre."</li>
+          <li className="rounded-md bg-muted/40 p-2">"Las conversaciones de feedback son cada vez más frecuentes."</li>
+          <li className="rounded-md bg-muted/40 p-2">"Nos gustaría más claridad en los objetivos anuales."</li>
+        </ul>
       </div>
     </div>
   );
 }
 
-function InsightIcon({ type }: { type: string }) {
-  if (type === "positive") return <TrendingUp className="h-4 w-4 text-success-foreground" />;
-  if (type === "warning") return <AlertTriangle className="h-4 w-4 text-warning-foreground" />;
-  return <Minus className="h-4 w-4 text-muted-foreground" />;
-}
-
-function IntelligentSummary() {
-  const dist = [
-    { name: "Muy satisfecho", v: 42 },
-    { name: "Satisfecho", v: 28 },
-    { name: "Neutral", v: 18 },
-    { name: "Insatisfecho", v: 9 },
-    { name: "Muy insatisfecho", v: 3 },
-  ];
-  return (
-    <Card className="overflow-hidden p-0">
-      <div className="bg-gradient-to-br from-primary/10 via-accent/40 to-warning/20 p-5">
-        <div className="flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <div>
-            <h3 className="font-semibold">Resumen inteligente</h3>
-            <p className="text-xs text-muted-foreground">Generado a partir de tus últimas encuestas</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-6 p-5 lg:grid-cols-3">
-        <div className="space-y-3 lg:col-span-2">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Insights destacados</p>
-          <ul className="space-y-2">
-            {surveyInsights.map((i, idx) => (
-              <li key={idx} className="flex items-start gap-3 rounded-lg border border-border bg-card p-3">
-                <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-md ${
-                  i.type === "positive" ? "bg-success/40" :
-                  i.type === "warning" ? "bg-warning/50" : "bg-muted"
-                }`}>
-                  <InsightIcon type={i.type} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">{i.text}</p>
-                </div>
-                <Badge variant="secondary">{i.metric}</Badge>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Distribución de satisfacción</p>
-          <div className="mt-2 h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dist} layout="vertical" margin={{ left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                <XAxis type="number" hide />
-                <YAxis dataKey="name" type="category" stroke="var(--muted-foreground)" fontSize={11} width={110} />
-                <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8 }} />
-                <Bar dataKey="v" fill="var(--chart-1)" radius={[0, 6, 6, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-6 border-t border-border p-5 lg:grid-cols-2">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Termómetros del equipo</p>
-          <div className="mt-3 space-y-3">
-            {surveyThermometers.map((t) => <Thermometer key={t.label} {...t} />)}
-          </div>
-        </div>
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Tendencia de satisfacción</p>
-          <div className="mt-3 h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={satisfactionTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="quarter" stroke="var(--muted-foreground)" fontSize={12} />
-                <YAxis domain={[3.5, 5]} stroke="var(--muted-foreground)" fontSize={12} />
-                <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8 }} />
-                <Line type="monotone" dataKey="score" stroke="var(--chart-1)" strokeWidth={3} dot={{ r: 4 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 function Surveys() {
+  const [tab, setTab] = useState<"plantillas" | "resultados">("plantillas");
+  const [openCat, setOpenCat] = useState<string>(CATEGORIES[0].id);
+
+  // Resultados
+  const [fYear, setFYear] = useState("all");
+  const [fType, setFType] = useState("all");
+  const [fArea, setFArea] = useState("all");
+  const [analyzed, setAnalyzed] = useState<string | null>(null);
+
+  const years = useMemo(() => Array.from(new Set(RESULTS.map((r) => r.year))).sort((a,b) => b-a), []);
+  const types = useMemo(() => Array.from(new Set(RESULTS.map((r) => r.type))).sort(), []);
+  const areas = useMemo(() => Array.from(new Set(RESULTS.map((r) => r.area))).sort(), []);
+
+  const filteredResults = useMemo(() => RESULTS.filter((r) =>
+    (fYear === "all" || String(r.year) === fYear) &&
+    (fType === "all" || r.type === fType) &&
+    (fArea === "all" || r.area === fArea)
+  ), [fYear, fType, fArea]);
+
+  const downloadCsv = (r: SurveyResult) => {
+    const csv = `Encuesta,Tipo,Área,Año,Respuestas,Total\n"${r.name}","${r.type}","${r.area}",${r.year},${r.responses},${r.total}`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${r.name.toLowerCase().replace(/\s+/g,"-")}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Encuestas</h1>
-          <p className="text-sm text-muted-foreground">Pulse, trimestrales, onboarding y feedback anónimo en un solo lugar.</p>
-        </div>
-        <Button><Plus className="mr-2 h-4 w-4" /> Nueva encuesta</Button>
+        <h1 className="text-4xl font-black uppercase tracking-tight">ENCUESTAS</h1>
+        <Button className="gap-1.5"><Plus className="h-4 w-4" /> Crear nueva encuesta</Button>
       </div>
 
-      <IntelligentSummary />
+      {/* Tabs */}
+      <div className="inline-flex rounded-2xl border border-border bg-card p-1.5 shadow-sm">
+        {([
+          { key: "plantillas", label: "Plantillas disponibles", Icon: FileText, color: VIOLET },
+          { key: "resultados", label: "Resultados",             Icon: TrendingUp, color: TURQ },
+        ] as const).map((t) => {
+          const active = tab === t.key;
+          return (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all",
+                active ? "text-white shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+              style={active ? { background: t.color } : undefined}
+            >
+              <t.Icon className="h-4 w-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
 
-      <Tabs defaultValue="all">
-        <TabsList>
-          <TabsTrigger value="all">Todas</TabsTrigger>
-          <TabsTrigger value="pulse">Pulse</TabsTrigger>
-          <TabsTrigger value="quarterly">Trimestrales</TabsTrigger>
-          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
-          <TabsTrigger value="anon">Anónimas</TabsTrigger>
-        </TabsList>
-        <TabsContent value="all" className="mt-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            {surveys.map((s) => {
-              const pct = Math.round((s.responses / s.total) * 100);
+      {tab === "plantillas" && (
+        <div className="space-y-3">
+          {CATEGORIES.map((c) => (
+            <CategoryAccordion
+              key={c.id}
+              cat={c}
+              open={openCat === c.id}
+              onToggle={() => setOpenCat(openCat === c.id ? "" : c.id)}
+            />
+          ))}
+        </div>
+      )}
+
+      {tab === "resultados" && (
+        <div className="space-y-4">
+          <Card className="flex flex-wrap items-center gap-3 p-4">
+            <Select value={fYear} onValueChange={setFYear}>
+              <SelectTrigger className="w-[140px]"><SelectValue placeholder="Año" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los años</SelectItem>
+                {years.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={fType} onValueChange={setFType}>
+              <SelectTrigger className="w-[180px]"><SelectValue placeholder="Tipo" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los tipos</SelectItem>
+                {types.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={fArea} onValueChange={setFArea}>
+              <SelectTrigger className="w-[200px]"><SelectValue placeholder="Área" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas las áreas</SelectItem>
+                {areas.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <div className="relative min-w-[200px] flex-1">
+              <Input placeholder="Buscar encuesta…" className="pl-3" />
+            </div>
+          </Card>
+
+          <div className="space-y-3">
+            {filteredResults.map((r) => {
+              const isOpen = analyzed === r.id;
+              const pct = Math.round(r.responses / r.total * 100);
               return (
-                <Card key={s.id} className="p-5">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <Badge variant="secondary" className="mb-2">{s.type}</Badge>
-                      <h3 className="font-semibold">{s.name}</h3>
-                      <p className="mt-1 text-xs text-muted-foreground">{s.responses} de {s.total} respuestas</p>
+                <Card key={r.id} className="overflow-hidden p-0">
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold">{r.name}</p>
+                        <Badge variant="secondary">{r.type}</Badge>
+                        <Badge variant="outline">{r.area}</Badge>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {r.responses}/{r.total} respuestas ({pct}%) · {r.date}
+                      </p>
                     </div>
-                    <Badge className={s.status === "Activa" ? "bg-success text-success-foreground" : ""} variant={s.status === "Activa" ? "default" : "secondary"}>
-                      {s.status}
-                    </Badge>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => downloadCsv(r)}>
+                        <Download className="h-3.5 w-3.5" /> Descargar CSV
+                      </Button>
+                      <Button size="sm" className="gap-1.5" onClick={() => setAnalyzed(isOpen ? null : r.id)}>
+                        <Brain className="h-3.5 w-3.5" /> {isOpen ? "Cerrar" : "Analizar resultados"}
+                      </Button>
+                    </div>
                   </div>
-                  <Progress value={pct} className="mt-4" />
-                  <div className="mt-4 flex items-center justify-between">
-                    {s.type === "Anónima" ? (
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <ShieldCheck className="h-3 w-3 text-primary" /> Identidades encriptadas
-                      </span>
-                    ) : <span className="text-xs text-muted-foreground">Completitud {pct}%</span>}
-                    <Button variant="ghost" size="sm">Ver resultados →</Button>
-                  </div>
+                  {isOpen && (
+                    <div className="border-t border-border p-4">
+                      <IntelligentAnalysis r={r} />
+                    </div>
+                  )}
                 </Card>
               );
             })}
+            {filteredResults.length === 0 && (
+              <Card className="p-6 text-center text-sm text-muted-foreground">
+                No hay encuestas con los filtros seleccionados.
+              </Card>
+            )}
           </div>
-        </TabsContent>
-        {["pulse", "quarterly", "onboarding", "anon"].map((t) => (
-          <TabsContent key={t} value={t} className="mt-4">
-            <Card className="p-8 text-center text-sm text-muted-foreground">Vista filtrada de encuestas de tipo {t}.</Card>
-          </TabsContent>
-        ))}
-      </Tabs>
-
-      <Card className="p-5">
-        <h3 className="font-semibold">Feedback anónimo reciente</h3>
-        <Table className="mt-3">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Tema</TableHead>
-              <TableHead>Mensaje</TableHead>
-              <TableHead>Sentimiento</TableHead>
-              <TableHead>Recibido</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {[
-              { t: "Bienestar", s: "Me encantaría tener más flexibilidad en los días de remoto.", n: "Neutral", d: "hace 2h" },
-              { t: "Crecimiento", s: "Las conversaciones sobre carrera están siendo muy útiles.", n: "Positivo", d: "ayer" },
-              { t: "Liderazgo", s: "A veces se cancelan los 1:1, me gustaría más consistencia.", n: "Negativo", d: "hace 2 días" },
-            ].map((r, i) => (
-              <TableRow key={i}>
-                <TableCell><Badge variant="secondary">{r.t}</Badge></TableCell>
-                <TableCell className="max-w-md text-muted-foreground">"{r.s}"</TableCell>
-                <TableCell>
-                  <Badge className={
-                    r.n === "Positivo" ? "bg-success text-success-foreground" :
-                    r.n === "Negativo" ? "bg-destructive text-destructive-foreground" : ""
-                  } variant={r.n === "Neutral" ? "secondary" : "default"}>{r.n}</Badge>
-                </TableCell>
-                <TableCell className="text-muted-foreground">{r.d}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+        </div>
+      )}
     </div>
   );
 }
