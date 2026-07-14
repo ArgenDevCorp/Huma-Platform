@@ -140,52 +140,54 @@ function CollaboratorsInProgress({
         </div>
         <Badge variant="secondary">{newHiresInProgress.length} en onboarding</Badge>
       </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {newHiresInProgress.map((p) => {
-          const active = p.id === selected;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => onSelect(p.id)}
-              className={cn(
-                "text-left rounded-2xl border p-4 transition-all hover:shadow-md",
-                active ? "border-primary ring-2 ring-primary/20 bg-primary/5" : "border-border",
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="grid h-12 w-12 place-items-center rounded-full text-sm font-bold text-white"
-                  style={{ background: VIOLET }}
-                >
-                  {p.initials}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{p.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{p.role} · {p.area}</p>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                <span>Ingreso: {p.joined}</span>
-                <span className="font-semibold text-foreground">{p.progress}%</span>
-              </div>
-              <Progress value={p.progress} className="mt-1.5" />
-              <p className="mt-2 text-xs text-muted-foreground">{p.stepsDone} de {p.stepsTotal} pasos completados</p>
-              <div className="mt-3 rounded-lg bg-muted/50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Próxima acción</p>
-                <p className="mt-0.5 text-sm font-medium">{p.nextAction}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">Responsable: {p.owner}</p>
-              </div>
-              <Button
-                className="mt-3 w-full"
-                variant={active ? "default" : "outline"}
-                onClick={(e) => { e.stopPropagation(); onSelect(p.id); }}
+      <div className="mt-4 -mx-1 overflow-x-auto pb-3 [scrollbar-color:theme(colors.primary/40)_transparent] [scrollbar-width:thin]">
+        <div className="flex gap-4 px-1 min-w-full">
+          {newHiresInProgress.map((p) => {
+            const active = p.id === selected;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onSelect(p.id)}
+                className={cn(
+                  "shrink-0 w-[300px] text-left rounded-2xl border p-4 transition-all hover:shadow-md",
+                  active ? "border-primary ring-2 ring-primary/20 bg-primary/5" : "border-border",
+                )}
               >
-                Ver onboarding
-              </Button>
-            </button>
-          );
-        })}
+                <div className="flex items-center gap-3">
+                  <div
+                    className="grid h-12 w-12 place-items-center rounded-full text-sm font-bold text-white"
+                    style={{ background: VIOLET }}
+                  >
+                    {p.initials}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{p.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{p.role} · {p.area}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Ingreso: {p.joined}</span>
+                  <span className="font-semibold text-foreground">{p.progress}%</span>
+                </div>
+                <Progress value={p.progress} className="mt-1.5" />
+                <p className="mt-2 text-xs text-muted-foreground">{p.stepsDone} de {p.stepsTotal} pasos completados</p>
+                <div className="mt-3 rounded-lg bg-muted/50 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Próxima acción</p>
+                  <p className="mt-0.5 text-sm font-medium line-clamp-2">{p.nextAction}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">Responsable: {p.owner}</p>
+                </div>
+                <Button
+                  className="mt-3 w-full"
+                  variant={active ? "default" : "outline"}
+                  onClick={(e) => { e.stopPropagation(); onSelect(p.id); }}
+                >
+                  Ver onboarding
+                </Button>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </Card>
   );
