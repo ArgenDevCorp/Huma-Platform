@@ -19,6 +19,7 @@ const DEFAULT_ORDER = [
   { id: "calendar",    label: "Calendarios" },
   { id: "analytics",   label: "Analytics" },
   { id: "surveys",     label: "Encuestas" },
+  { id: "templates",   label: "Plantillas" },
   { id: "admin",       label: "Administración" },
   { id: "settings",    label: "Ajustes" },
 ];
