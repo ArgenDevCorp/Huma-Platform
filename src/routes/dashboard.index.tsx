@@ -187,6 +187,8 @@ function Overview() {
             { emoji: "📅", title: "Calendarios",      desc: "Cumpleaños, ingresos, egresos y eventos de la empresa.",        to: "/dashboard/calendar",    cta: "Abrir Calendarios",    Icon: CalendarDays, tone: "#ece1f7", color: "#7d4fb8" },
             { emoji: "📊", title: "Analytics Highlights", desc: "Visualizá los principales indicadores y métricas de tu organización.", to: "/dashboard/analytics", cta: "Abrir Analytics",  Icon: BarChart3,    tone: "#ebdcf5", color: VIOLET },
             { emoji: "💬", title: "Encuestas de clima",   desc: "Consultá resultados, respuestas y evolución del clima laboral.",       to: "/dashboard/surveys",   cta: "Abrir Encuestas",  Icon: MessageSquareHeart, tone: "#e6f6f7", color: TURQ },
+            { emoji: "📄", title: "Plantillas",           desc: "Correos y comunicaciones listos para usar con variables dinámicas.",   to: "/dashboard/templates", cta: "Abrir Plantillas", Icon: FileText,     tone: "#ece1f7", color: "#7d4fb8" },
+            { emoji: "⚙️", title: "Ajustes",              desc: "Personalizá menú, logos, idioma y modo claro/oscuro del workspace.",    to: "/dashboard/settings",  cta: "Abrir Ajustes",    Icon: Settings,     tone: "#fdf3c4", color: "#b78b1b" },
             { emoji: "⚙️", title: "Administración",   desc: "Configurá usuarios, roles, permisos e integraciones.",          to: "/dashboard/admin",       cta: "Abrir Administración", Icon: Settings,     tone: "#fbe2e8", color: CORAL  },
           ].map((m) => (
             <Card key={m.title} className="group flex flex-col p-5 transition-all hover:-translate-y-0.5 hover:shadow-md">
