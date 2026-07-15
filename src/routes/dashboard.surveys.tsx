@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/select";
 import {
   Plus, ChevronDown, ChevronUp, Eye, Sparkles, Download, Brain,
-  FileText, TrendingUp, Zap,
+  FileText, TrendingUp, Zap, Pencil, Activity,
 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer,
@@ -119,9 +119,10 @@ function CategoryAccordion({
                 <p className="text-sm font-medium">{t.name}</p>
                 <p className="text-xs text-muted-foreground">{t.desc}</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" className="gap-1.5"><Eye className="h-3.5 w-3.5" /> Ver</Button>
-                <Button size="sm" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Utilizar encuesta</Button>
+                <Button size="sm" variant="outline" className="gap-1.5"><Pencil className="h-3.5 w-3.5" /> Editar</Button>
+                <Button size="sm" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Utilizar</Button>
               </div>
             </li>
           ))}
@@ -162,6 +163,18 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
     { k: "Colaboración",  v: 82 },
   ];
 
+  const health = 74; // Índice de Salud Organizacional
+  const healthTone = health >= 80 ? { bg: "#dcfce7", color: "#166534", label: "🟢" } : health >= 60 ? { bg: "#fef9c3", color: "#854d0e", label: "🟡" } : { bg: "#fee2e2", color: "#991b1b", label: "🔴" };
+
+  const insights = [
+    isClima ? "El área Comercial disminuyó un 18% la percepción sobre liderazgo respecto al trimestre anterior." :
+    isEvento ? "El 82% de asistentes calificó el evento como “muy positivo”." :
+    "La satisfacción con el capacitador aumentó 12 pp respecto al programa anterior.",
+    "Marketing mantiene la mayor satisfacción por segundo trimestre consecutivo.",
+    "El reconocimiento continúa siendo la dimensión peor valorada.",
+    "El 72% de las respuestas negativas provienen de colaboradores con menos de un año.",
+  ];
+
   return (
     <div className="space-y-5 rounded-xl border border-border bg-muted/20 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -171,7 +184,7 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
           </div>
           <div>
             <p className="text-sm font-bold uppercase tracking-wider">Resumen inteligente</p>
-            <p className="text-xs text-muted-foreground">Insights generados automáticamente</p>
+            <p className="text-xs text-muted-foreground">Insights generados automáticamente · dashboard según tipo de encuesta</p>
           </div>
         </div>
         <Button size="sm" variant="outline" className="gap-1.5"
@@ -180,11 +193,31 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
         </Button>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-3">
+      {/* KPI principal HUMA */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-4"
+        style={{ background: healthTone.bg, borderColor: healthTone.color }}>
+        <div className="flex items-center gap-3">
+          <div className="grid h-12 w-12 place-items-center rounded-xl text-xl" style={{ background: "#fff", color: healthTone.color }}>
+            <Activity className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: healthTone.color }}>Índice de Salud Organizacional · HUMA</p>
+            <p className="text-4xl font-black" style={{ color: healthTone.color }}>{healthTone.label} {health}<span className="text-lg opacity-70"> /100</span></p>
+          </div>
+        </div>
+        <p className="max-w-sm text-xs" style={{ color: healthTone.color }}>
+          Combina participación, favorabilidad, eNPS y estabilidad organizacional. 80-100 saludable · 60-79 atención · 0-59 crítico.
+        </p>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
         {[
           { l: "Participación",   v: `${Math.round(r.responses / r.total * 100)}%`, s: `${r.responses}/${r.total}` },
+          { l: "Respuestas",      v: r.responses, s: `de ${r.total}` },
+          { l: "Puntaje promedio",v: "8.4", s: "/10" },
           { l: "Favorabilidad",   v: "78%", s: "+4 pp vs. anterior" },
-          { l: isClima ? "eNPS" : isEvento ? "Satisfacción" : "NPS Capacitación", v: isClima ? "42" : "8.4", s: "+6 vs. anterior" },
+          { l: "Neutras",         v: "14%", s: "" },
+          { l: "Desfavorables",   v: "8%", s: "" },
         ].map((k) => (
           <div key={k.l} className="rounded-lg border border-border bg-card p-3">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{k.l}</p>
@@ -192,6 +225,13 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
             <p className="text-[11px] text-muted-foreground">{k.s}</p>
           </div>
         ))}
+      </div>
+
+      <div className="rounded-lg border border-border bg-card p-4">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Insights inteligentes</p>
+        <ul className="space-y-1.5 text-sm">
+          {insights.map((t, i) => <li key={i} className="flex gap-2"><Zap className="mt-0.5 h-3.5 w-3.5 text-primary" />{t}</li>)}
+        </ul>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

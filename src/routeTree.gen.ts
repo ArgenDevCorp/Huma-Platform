@@ -15,6 +15,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
 import { Route as DashboardRecordsRouteImport } from './routes/dashboard.records'
@@ -53,6 +54,11 @@ const IndexRoute = IndexRouteImport.update({
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardTemplatesRoute = DashboardTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardSurveysRoute = DashboardSurveysRouteImport.update({
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/records': typeof DashboardRecordsRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
+  '/dashboard/templates': typeof DashboardTemplatesRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRoutesByTo {
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/dashboard/records': typeof DashboardRecordsRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
+  '/dashboard/templates': typeof DashboardTemplatesRoute
   '/dashboard': typeof DashboardIndexRoute
 }
 export interface FileRoutesById {
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/dashboard/records': typeof DashboardRecordsRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
+  '/dashboard/templates': typeof DashboardTemplatesRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRouteTypes {
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/dashboard/records'
     | '/dashboard/settings'
     | '/dashboard/surveys'
+    | '/dashboard/templates'
     | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/dashboard/records'
     | '/dashboard/settings'
     | '/dashboard/surveys'
+    | '/dashboard/templates'
     | '/dashboard'
   id:
     | '__root__'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/dashboard/records'
     | '/dashboard/settings'
     | '/dashboard/surveys'
+    | '/dashboard/templates'
     | '/dashboard/'
   fileRoutesById: FileRoutesById
 }
@@ -255,6 +267,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/templates': {
+      id: '/dashboard/templates'
+      path: '/templates'
+      fullPath: '/dashboard/templates'
+      preLoaderRoute: typeof DashboardTemplatesRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/surveys': {
@@ -333,6 +352,7 @@ interface DashboardRouteChildren {
   DashboardRecordsRoute: typeof DashboardRecordsRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardSurveysRoute: typeof DashboardSurveysRoute
+  DashboardTemplatesRoute: typeof DashboardTemplatesRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
 
@@ -346,6 +366,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardRecordsRoute: DashboardRecordsRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardSurveysRoute: DashboardSurveysRoute,
+  DashboardTemplatesRoute: DashboardTemplatesRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }
 

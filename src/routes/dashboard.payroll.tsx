@@ -11,7 +11,11 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import {
   Users, UserMinus, History, TrendingUp, Search, Download,
+  Plus, Rocket, UserX, CalendarClock,
 } from "lucide-react";
 import {
   employees, exits, exitExtras, personalEmails,
@@ -25,7 +29,7 @@ const VIOLET = "#6e1b87";
 const TURQ = "#17afb7";
 const CORAL = "#c96a7e";
 
-type Tab = "actuales" | "bajas" | "historial";
+type Tab = "actuales" | "proximos" | "bajas" | "historial";
 
 function fmtDate(iso: string) {
   const [y, m, d] = iso.split("-");
@@ -158,7 +162,14 @@ function applyExitFilters(rows: Exit[], f: Filters) {
   });
 }
 
-function EmployeesTable({ rows }: { rows: Employee[] }) {
+function EmployeesTable({
+  rows, onOnboard, onOffboard,
+}: {
+  rows: Employee[];
+  onOnboard?: (name: string) => void;
+  onOffboard?: (name: string) => void;
+}) {
+  const showActions = !!(onOnboard || onOffboard);
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
@@ -173,6 +184,7 @@ function EmployeesTable({ rows }: { rows: Employee[] }) {
             <TableHead>Fecha de nacimiento</TableHead>
             <TableHead>Líder directo</TableHead>
             <TableHead>Mail</TableHead>
+            {showActions && <TableHead className="text-right">Acciones</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -187,10 +199,28 @@ function EmployeesTable({ rows }: { rows: Employee[] }) {
               <TableCell>{fmtDate(e.birthday)}</TableCell>
               <TableCell>{e.lead}</TableCell>
               <TableCell className="text-primary">{e.email}</TableCell>
+              {showActions && (
+                <TableCell>
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {onOnboard && (
+                      <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                        onClick={() => onOnboard(e.name)}>
+                        <Rocket className="h-3.5 w-3.5" /> Iniciar onboarding
+                      </Button>
+                    )}
+                    {onOffboard && (
+                      <Button size="sm" className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
+                        onClick={() => onOffboard(e.name)}>
+                        <UserX className="h-3.5 w-3.5" /> Dar de baja
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
+              )}
             </TableRow>
           ))}
           {rows.length === 0 && (
-            <TableRow><TableCell colSpan={9} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
+            <TableRow><TableCell colSpan={showActions ? 10 : 9} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
@@ -246,7 +276,14 @@ type HistoryRow = {
   country: string; modality: Employee["modality"];
 };
 
-function HistoryTable({ rows }: { rows: HistoryRow[] }) {
+function HistoryTable({
+  rows, onOnboard, onOffboard,
+}: {
+  rows: HistoryRow[];
+  onOnboard?: (name: string) => void;
+  onOffboard?: (name: string) => void;
+}) {
+  const showActions = !!(onOnboard || onOffboard);
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
@@ -260,6 +297,7 @@ function HistoryTable({ rows }: { rows: HistoryRow[] }) {
             <TableHead>Mail corporativo</TableHead>
             <TableHead>Mail personal</TableHead>
             <TableHead>Estado</TableHead>
+            {showActions && <TableHead className="text-right">Acciones</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -277,16 +315,42 @@ function HistoryTable({ rows }: { rows: HistoryRow[] }) {
                   {r.status}
                 </Badge>
               </TableCell>
+              {showActions && (
+                <TableCell>
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {onOnboard && (
+                      <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                        onClick={() => onOnboard(r.name)}>
+                        <Rocket className="h-3.5 w-3.5" /> Iniciar onboarding
+                      </Button>
+                    )}
+                    {onOffboard && r.status === "Activo" && (
+                      <Button size="sm" className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
+                        onClick={() => onOffboard(r.name)}>
+                        <UserX className="h-3.5 w-3.5" /> Dar de baja
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
+              )}
             </TableRow>
           ))}
           {rows.length === 0 && (
-            <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
+            <TableRow><TableCell colSpan={showActions ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
     </div>
   );
 }
+
+type UpcomingHire = Employee & { startDate: string };
+
+const upcomingHires: UpcomingHire[] = [
+  { id: "u1", name: "Mateo Rivera",    role: "Product Designer", dept: "Diseño",     country: "Argentina", office: "Buenos Aires", modality: "Híbrido",    joined: "2026-08-01", birthday: "1993-04-12", lead: "Sofía Almeida",    email: "mateo@huma.app",   status: "Activo", startDate: "2026-08-01" },
+  { id: "u2", name: "Julieta Ferrari", role: "Data Analyst",     dept: "Analytics",  country: "Uruguay",   office: "Remoto",       modality: "Remoto",     joined: "2026-08-05", birthday: "1995-11-02", lead: "Florencia Méndez", email: "julieta@huma.app", status: "Activo", startDate: "2026-08-05" },
+  { id: "u3", name: "Bruno Sanz",      role: "Backend Engineer", dept: "Ingeniería", country: "Argentina", office: "Buenos Aires", modality: "Presencial", joined: "2026-08-12", birthday: "1990-02-20", lead: "Noah Becker",      email: "bruno@huma.app",   status: "Activo", startDate: "2026-08-12" },
+];
 
 function Payroll() {
   const [tab, setTab] = useState<Tab>("actuales");
@@ -362,9 +426,44 @@ function Payroll() {
     ["Nombre","Puesto","Área","Ingreso","Fecha de egreso","Mail corporativo","Mail personal","Estado"],
     filteredHistory.map((r) => [r.name, r.role, r.dept, r.joined, r.end, r.email, r.personalEmail, r.status]));
 
+  const [confirm, setConfirm] = useState<{ kind: "onb" | "off"; name: string } | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [fU, setFU] = useState<Filters>(defaultFilters);
+
+  const areasU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.dept))).sort(), []);
+  const rolesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.role))).sort(), []);
+  const countriesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.country))).sort(), []);
+  const filteredUpcoming = useMemo(() => applyEmployeeFilters(upcomingHires, fU), [fU]);
+
+  const doOnboard = (name: string) => setConfirm({ kind: "onb", name });
+  const doOffboard = (name: string) => setConfirm({ kind: "off", name });
+  const confirmAction = () => {
+    if (!confirm) return;
+    setFlash(confirm.kind === "onb"
+      ? `${confirm.name} fue agregado al módulo Onboarding.`
+      : `${confirm.name} fue agregado al módulo Offboarding.`);
+    setConfirm(null);
+    setTimeout(() => setFlash(null), 3500);
+  };
+
+  const exportUpcoming = () => downloadCsv("proximos-ingresos",
+    ["Nombre","Puesto","Área","País","Modalidad","Fecha de ingreso","Líder","Mail"],
+    filteredUpcoming.map((e) => [e.name, e.role, e.dept, e.country, e.modality, e.joined, e.lead, e.email]));
+
   return (
     <div className="space-y-8">
-      <h1 className="text-4xl font-black uppercase tracking-tight">NÓMINA</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-4xl font-black uppercase tracking-tight">NÓMINA</h1>
+        <Button className="gap-1.5 uppercase font-semibold" onClick={() => alert("Formulario de alta de nuevo colaborador")}>
+          <Plus className="h-4 w-4" /> Agregar nuevo colaborador
+        </Button>
+      </div>
+
+      {flash && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {flash}
+        </div>
+      )}
 
       {/* KPI Summary */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -377,9 +476,10 @@ function Payroll() {
       {/* Tabs */}
       <div className="inline-flex flex-wrap rounded-2xl border border-border bg-card p-1.5 shadow-sm">
         {([
-          { key: "actuales", label: "Colaboradores actuales", Icon: Users, color: VIOLET },
-          { key: "bajas", label: "Bajas", Icon: UserMinus, color: CORAL },
-          { key: "historial", label: "Historial de empleados", Icon: History, color: TURQ },
+          { key: "actuales",  label: "Colaboradores actuales", Icon: Users,         color: VIOLET },
+          { key: "proximos",  label: "Próximos ingresos",      Icon: CalendarClock, color: "#7d4fb8" },
+          { key: "bajas",     label: "Bajas",                  Icon: UserMinus,     color: CORAL },
+          { key: "historial", label: "Historial de empleados", Icon: History,       color: TURQ },
         ] as { key: Tab; label: string; Icon: any; color: string }[]).map((t) => {
           const active = tab === t.key;
           return (
@@ -402,7 +502,14 @@ function Payroll() {
       {tab === "actuales" && (
         <>
           <FiltersBar filters={fA} onChange={setFA} areas={areasA} roles={rolesA} countries={countriesA} onExport={exportActivos} />
-          <EmployeesTable rows={filteredActivos} />
+          <EmployeesTable rows={filteredActivos} onOnboard={doOnboard} onOffboard={doOffboard} />
+        </>
+      )}
+
+      {tab === "proximos" && (
+        <>
+          <FiltersBar filters={fU} onChange={setFU} areas={areasU} roles={rolesU} countries={countriesU} onExport={exportUpcoming} />
+          <EmployeesTable rows={filteredUpcoming} onOnboard={doOnboard} />
         </>
       )}
 
@@ -416,9 +523,34 @@ function Payroll() {
       {tab === "historial" && (
         <>
           <FiltersBar filters={fH} onChange={setFH} areas={areasH} roles={rolesH} countries={countriesH} onExport={exportHistory} />
-          <HistoryTable rows={filteredHistory} />
+          <HistoryTable rows={filteredHistory} onOnboard={doOnboard} onOffboard={doOffboard} />
         </>
       )}
+
+      <Dialog open={confirm !== null} onOpenChange={(v) => !v && setConfirm(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="uppercase tracking-tight">
+              {confirm?.kind === "onb" ? "Iniciar onboarding" : "Iniciar proceso de baja"}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm">
+            {confirm?.kind === "onb"
+              ? "¿Deseas iniciar el proceso de onboarding para:"
+              : "¿Deseas iniciar el proceso de baja para:"}
+          </p>
+          <p className="text-lg font-bold">{confirm?.name}</p>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirm(null)}>Cancelar</Button>
+            <Button
+              className={confirm?.kind === "onb" ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-rose-600 text-white hover:bg-rose-700"}
+              onClick={confirmAction}
+            >
+              {confirm?.kind === "onb" ? "Sí, iniciar onboarding" : "Sí, iniciar baja"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

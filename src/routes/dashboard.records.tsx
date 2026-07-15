@@ -5,6 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
+  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
@@ -12,7 +15,7 @@ import {
 } from "@/components/ui/table";
 import {
   Search, Paperclip, Eye, Download, FolderOpen, ArrowUp, ArrowDown, ArrowUpDown,
-  Plus, ChevronDown, ChevronUp, FileText,
+  Plus, ChevronDown, ChevronUp, FileText, Upload, FolderPlus, HelpCircle, Folder,
 } from "lucide-react";
 import { personnelRecords, employees } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
@@ -109,13 +112,6 @@ function detailFor(r: EnrichedRecord): RecordDetail {
   };
 }
 
-const mockDocs = [
-  { name: "DNI.pdf", size: "1.2 MB" },
-  { name: "Contrato.pdf", size: "480 KB" },
-  { name: "CV.pdf", size: "220 KB" },
-  { name: "Certificado Médico.pdf", size: "310 KB" },
-];
-
 function DetailField({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="space-y-0.5">
@@ -125,9 +121,102 @@ function DetailField({ label, value }: { label: string; value: React.ReactNode }
   );
 }
 
+type DocFolder = {
+  id: string;
+  name: string;
+  tooltip: string;
+  files: { name: string; size: string }[];
+};
+
+const DEFAULT_FOLDERS: DocFolder[] = [
+  { id: "personal", name: "Documentación Personal", tooltip: "Documentos personales necesarios para identificar al colaborador.",
+    files: [
+      { name: "DNI.pdf", size: "1.2 MB" },
+      { name: "CUIL.pdf", size: "220 KB" },
+      { name: "Foto carnet.jpg", size: "480 KB" },
+    ] },
+  { id: "laboral", name: "Documentación Laboral", tooltip: "Documentación relacionada con la contratación.",
+    files: [
+      { name: "Contrato.pdf", size: "480 KB" },
+      { name: "Alta AFIP.pdf", size: "310 KB" },
+      { name: "Descripción de puesto.pdf", size: "180 KB" },
+      { name: "NDA.pdf", size: "260 KB" },
+    ] },
+  { id: "compensaciones", name: "Compensaciones", tooltip: "Historial salarial y promociones.",
+    files: [
+      { name: "Cambio salarial 2025.pdf", size: "140 KB" },
+      { name: "Promoción a Sr.pdf", size: "160 KB" },
+    ] },
+  { id: "recibos", name: "Recibos de sueldo", tooltip: "Recibos mensuales, aguinaldos y liquidación final.",
+    files: [
+      { name: "Recibo Junio 2026.pdf", size: "210 KB" },
+      { name: "Recibo Mayo 2026.pdf", size: "205 KB" },
+    ] },
+  { id: "licencias", name: "Licencias y ausencias", tooltip: "Certificados médicos, licencias, accidentes y justificativos.",
+    files: [{ name: "Certificado médico Marzo.pdf", size: "180 KB" }] },
+  { id: "formacion", name: "Formación y desarrollo", tooltip: "Cursos, capacitaciones, certificados y evaluaciones de formación.",
+    files: [{ name: "Certificado Curso UX.pdf", size: "320 KB" }] },
+  { id: "desempeno", name: "Evaluaciones de desempeño", tooltip: "Evaluaciones, feedback 360°, objetivos (OKRs) y planes de mejora.",
+    files: [{ name: "Evaluación Q2 2026.pdf", size: "290 KB" }] },
+  { id: "beneficios", name: "Beneficios", tooltip: "Prepaga, seguros, beneficios corporativos y reembolsos.",
+    files: [{ name: "Prepaga OSDE 210.pdf", size: "140 KB" }] },
+  { id: "offboarding", name: "Offboarding", tooltip: "Carta de renuncia, telegrama, baja AFIP, liquidación, entrevista de salida y devolución de equipos.",
+    files: [] },
+  { id: "otros", name: "Otros", tooltip: "Cualquier documento que no corresponda a otra categoría.",
+    files: [] },
+];
+
+function FolderAccordion({ f }: { f: DocFolder }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-lg border border-border bg-card">
+      <button type="button" onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/40">
+        <Folder className="h-4 w-4 text-primary" />
+        <span className="text-sm font-semibold flex-1">{f.name}</span>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
+                <HelpCircle className="h-3.5 w-3.5 text-muted-foreground" />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs text-xs">{f.tooltip}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+        <Badge variant="secondary" className="text-[10px]">{f.files.length}</Badge>
+        {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+      </button>
+      {open && (
+        <ul className="space-y-1.5 border-t border-border p-3">
+          {f.files.length === 0 && (
+            <li className="text-xs text-muted-foreground px-2 py-1">Sin documentos cargados.</li>
+          )}
+          {f.files.map((doc) => (
+            <li key={doc.name} className="flex items-center gap-3 rounded-md border border-border bg-background p-2.5">
+              <FileText className="h-4 w-4 text-primary" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{doc.name}</p>
+                <p className="text-[11px] text-muted-foreground">{doc.size}</p>
+              </div>
+              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => notify(`Ver ${doc.name}`)}>
+                <Eye className="h-3.5 w-3.5" /> Ver
+              </Button>
+              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => notify(`Descargar ${doc.name}`)}>
+                <Download className="h-3.5 w-3.5" /> Descargar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
   const d = detailFor(r);
   const [docsOpen, setDocsOpen] = useState(true);
+  const [folders, setFolders] = useState<DocFolder[]>(DEFAULT_FOLDERS);
   return (
     <div className="space-y-6 p-6">
       <div>
@@ -170,34 +259,32 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
       <div className="h-px bg-border" />
 
       <div>
-        <button
-          type="button"
-          onClick={() => setDocsOpen((v) => !v)}
-          className="flex w-full items-center justify-between rounded-lg px-1 py-1 text-left"
-        >
-          <span className="text-sm font-bold uppercase tracking-wider">Documentos cargados</span>
-          {docsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setDocsOpen((v) => !v)}
+            className="flex items-center gap-2 text-left"
+          >
+            <span className="text-sm font-bold uppercase tracking-wider">Gestor documental</span>
+            {docsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => {
+              const name = window.prompt("Nombre de la carpeta");
+              if (!name) return;
+              setFolders((prev) => [...prev, { id: `f-${Date.now()}`, name, tooltip: "Carpeta personalizada", files: [] }]);
+            }}>
+              <FolderPlus className="h-3.5 w-3.5" /> Crear carpeta
+            </Button>
+            <Button size="sm" className="gap-1.5" onClick={() => notify("Cargar documento")}>
+              <Upload className="h-3.5 w-3.5" /> Cargar documento
+            </Button>
+          </div>
+        </div>
         {docsOpen && (
-          <ul className="mt-3 space-y-2">
-            {mockDocs.map((doc) => (
-              <li key={doc.name} className="flex items-center gap-3 rounded-lg border border-border bg-card p-3">
-                <FileText className="h-4 w-4 text-primary" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{doc.name}</p>
-                  <p className="text-[11px] text-muted-foreground">{doc.size}</p>
-                </div>
-                <Button variant="ghost" size="sm" className="gap-1.5"
-                  onClick={() => notify(`Ver ${doc.name}`)}>
-                  <Eye className="h-3.5 w-3.5" /> Ver
-                </Button>
-                <Button variant="ghost" size="sm" className="gap-1.5"
-                  onClick={() => notify(`Descargar ${doc.name}`)}>
-                  <Download className="h-3.5 w-3.5" /> Descargar
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-3 space-y-2">
+            {folders.map((f) => <FolderAccordion key={f.id} f={f} />)}
+          </div>
         )}
       </div>
     </div>
