@@ -165,18 +165,8 @@ function Admin() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline" className="gap-1.5">
-                <a href="https://wa.me/5491100000000" target="_blank" rel="noreferrer">
-                  <MessageCircle className="h-4 w-4" /> WhatsApp
-                </a>
-              </Button>
-              <Button asChild variant="outline" className="gap-1.5">
                 <a href="mailto:hola@huma.app">
-                  <Mail className="h-4 w-4" /> Gmail
-                </a>
-              </Button>
-              <Button asChild variant="outline" className="gap-1.5">
-                <a href="https://instagram.com/huma.app" target="_blank" rel="noreferrer">
-                  <Instagram className="h-4 w-4" /> Instagram
+                  <Mail className="h-4 w-4" /> Correo electrónico
                 </a>
               </Button>
             </div>
