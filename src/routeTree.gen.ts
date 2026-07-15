@@ -66,11 +66,6 @@ const DashboardSurveysRoute = DashboardSurveysRouteImport.update({
   path: '/surveys',
   getParentRoute: () => DashboardRoute,
 } as any)
-const DashboardTemplatesRoute = DashboardTemplatesRouteImport.update({
-  id: '/templates',
-  path: '/templates',
-  getParentRoute: () => DashboardRoute,
-} as any)
 const DashboardSettingsRoute = DashboardSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
