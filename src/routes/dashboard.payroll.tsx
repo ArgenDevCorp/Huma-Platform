@@ -276,7 +276,14 @@ type HistoryRow = {
   country: string; modality: Employee["modality"];
 };
 
-function HistoryTable({ rows }: { rows: HistoryRow[] }) {
+function HistoryTable({
+  rows, onOnboard, onOffboard,
+}: {
+  rows: HistoryRow[];
+  onOnboard?: (name: string) => void;
+  onOffboard?: (name: string) => void;
+}) {
+  const showActions = !!(onOnboard || onOffboard);
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
@@ -290,6 +297,7 @@ function HistoryTable({ rows }: { rows: HistoryRow[] }) {
             <TableHead>Mail corporativo</TableHead>
             <TableHead>Mail personal</TableHead>
             <TableHead>Estado</TableHead>
+            {showActions && <TableHead className="text-right">Acciones</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -307,16 +315,42 @@ function HistoryTable({ rows }: { rows: HistoryRow[] }) {
                   {r.status}
                 </Badge>
               </TableCell>
+              {showActions && (
+                <TableCell>
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {onOnboard && (
+                      <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                        onClick={() => onOnboard(r.name)}>
+                        <Rocket className="h-3.5 w-3.5" /> Iniciar onboarding
+                      </Button>
+                    )}
+                    {onOffboard && r.status === "Activo" && (
+                      <Button size="sm" className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
+                        onClick={() => onOffboard(r.name)}>
+                        <UserX className="h-3.5 w-3.5" /> Dar de baja
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
+              )}
             </TableRow>
           ))}
           {rows.length === 0 && (
-            <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
+            <TableRow><TableCell colSpan={showActions ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
     </div>
   );
 }
+
+type UpcomingHire = Employee & { startDate: string };
+
+const upcomingHires: UpcomingHire[] = [
+  { id: "u1", name: "Mateo Rivera",    role: "Product Designer", dept: "Diseño",     country: "Argentina", modality: "Híbrido",    joined: "2026-08-01", birthday: "1993-04-12", lead: "Sofía Almeida",   email: "mateo@huma.app",   status: "Activo", startDate: "2026-08-01" },
+  { id: "u2", name: "Julieta Ferrari", role: "Data Analyst",     dept: "Analytics",  country: "Uruguay",   modality: "Remoto",     joined: "2026-08-05", birthday: "1995-11-02", lead: "Florencia Méndez", email: "julieta@huma.app", status: "Activo", startDate: "2026-08-05" },
+  { id: "u3", name: "Bruno Sanz",      role: "Backend Engineer", dept: "Ingeniería", country: "Argentina", modality: "Presencial", joined: "2026-08-12", birthday: "1990-02-20", lead: "Noah Becker",     email: "bruno@huma.app",   status: "Activo", startDate: "2026-08-12" },
+];
 
 function Payroll() {
   const [tab, setTab] = useState<Tab>("actuales");
