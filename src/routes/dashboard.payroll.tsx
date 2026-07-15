@@ -162,7 +162,14 @@ function applyExitFilters(rows: Exit[], f: Filters) {
   });
 }
 
-function EmployeesTable({ rows }: { rows: Employee[] }) {
+function EmployeesTable({
+  rows, onOnboard, onOffboard,
+}: {
+  rows: Employee[];
+  onOnboard?: (name: string) => void;
+  onOffboard?: (name: string) => void;
+}) {
+  const showActions = !!(onOnboard || onOffboard);
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
@@ -177,6 +184,7 @@ function EmployeesTable({ rows }: { rows: Employee[] }) {
             <TableHead>Fecha de nacimiento</TableHead>
             <TableHead>Líder directo</TableHead>
             <TableHead>Mail</TableHead>
+            {showActions && <TableHead className="text-right">Acciones</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -191,10 +199,28 @@ function EmployeesTable({ rows }: { rows: Employee[] }) {
               <TableCell>{fmtDate(e.birthday)}</TableCell>
               <TableCell>{e.lead}</TableCell>
               <TableCell className="text-primary">{e.email}</TableCell>
+              {showActions && (
+                <TableCell>
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {onOnboard && (
+                      <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                        onClick={() => onOnboard(e.name)}>
+                        <Rocket className="h-3.5 w-3.5" /> Iniciar onboarding
+                      </Button>
+                    )}
+                    {onOffboard && (
+                      <Button size="sm" className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
+                        onClick={() => onOffboard(e.name)}>
+                        <UserX className="h-3.5 w-3.5" /> Dar de baja
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
+              )}
             </TableRow>
           ))}
           {rows.length === 0 && (
-            <TableRow><TableCell colSpan={9} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
+            <TableRow><TableCell colSpan={showActions ? 10 : 9} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
