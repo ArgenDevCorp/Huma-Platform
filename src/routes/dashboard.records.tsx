@@ -5,6 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
+  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
@@ -12,7 +15,7 @@ import {
 } from "@/components/ui/table";
 import {
   Search, Paperclip, Eye, Download, FolderOpen, ArrowUp, ArrowDown, ArrowUpDown,
-  Plus, ChevronDown, ChevronUp, FileText,
+  Plus, ChevronDown, ChevronUp, FileText, Upload, FolderPlus, HelpCircle, Folder,
 } from "lucide-react";
 import { personnelRecords, employees } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
