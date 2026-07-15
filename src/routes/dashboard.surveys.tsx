@@ -119,9 +119,10 @@ function CategoryAccordion({
                 <p className="text-sm font-medium">{t.name}</p>
                 <p className="text-xs text-muted-foreground">{t.desc}</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" className="gap-1.5"><Eye className="h-3.5 w-3.5" /> Ver</Button>
-                <Button size="sm" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Utilizar encuesta</Button>
+                <Button size="sm" variant="outline" className="gap-1.5"><Pencil className="h-3.5 w-3.5" /> Editar</Button>
+                <Button size="sm" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Utilizar</Button>
               </div>
             </li>
           ))}
