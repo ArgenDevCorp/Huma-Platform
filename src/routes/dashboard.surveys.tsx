@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/select";
 import {
   Plus, ChevronDown, ChevronUp, Eye, Sparkles, Download, Brain,
-  FileText, TrendingUp, Zap,
+  FileText, TrendingUp, Zap, Pencil, Activity,
 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer,
