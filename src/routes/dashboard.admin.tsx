@@ -7,7 +7,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Plus, ShieldCheck, Pencil, Trash2, MessageCircle, Mail, Instagram,
+  Plus, ShieldCheck, Pencil, Trash2, Mail,
   Sparkles, Settings2,
 } from "lucide-react";
 
