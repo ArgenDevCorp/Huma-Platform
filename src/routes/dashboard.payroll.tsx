@@ -426,9 +426,44 @@ function Payroll() {
     ["Nombre","Puesto","Área","Ingreso","Fecha de egreso","Mail corporativo","Mail personal","Estado"],
     filteredHistory.map((r) => [r.name, r.role, r.dept, r.joined, r.end, r.email, r.personalEmail, r.status]));
 
+  const [confirm, setConfirm] = useState<{ kind: "onb" | "off"; name: string } | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [fU, setFU] = useState<Filters>(defaultFilters);
+
+  const areasU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.dept))).sort(), []);
+  const rolesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.role))).sort(), []);
+  const countriesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.country))).sort(), []);
+  const filteredUpcoming = useMemo(() => applyEmployeeFilters(upcomingHires, fU), [fU]);
+
+  const doOnboard = (name: string) => setConfirm({ kind: "onb", name });
+  const doOffboard = (name: string) => setConfirm({ kind: "off", name });
+  const confirmAction = () => {
+    if (!confirm) return;
+    setFlash(confirm.kind === "onb"
+      ? `${confirm.name} fue agregado al módulo Onboarding.`
+      : `${confirm.name} fue agregado al módulo Offboarding.`);
+    setConfirm(null);
+    setTimeout(() => setFlash(null), 3500);
+  };
+
+  const exportUpcoming = () => downloadCsv("proximos-ingresos",
+    ["Nombre","Puesto","Área","País","Modalidad","Fecha de ingreso","Líder","Mail"],
+    filteredUpcoming.map((e) => [e.name, e.role, e.dept, e.country, e.modality, e.joined, e.lead, e.email]));
+
   return (
     <div className="space-y-8">
-      <h1 className="text-4xl font-black uppercase tracking-tight">NÓMINA</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-4xl font-black uppercase tracking-tight">NÓMINA</h1>
+        <Button className="gap-1.5 uppercase font-semibold" onClick={() => alert("Formulario de alta de nuevo colaborador")}>
+          <Plus className="h-4 w-4" /> Agregar nuevo colaborador
+        </Button>
+      </div>
+
+      {flash && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {flash}
+        </div>
+      )}
 
       {/* KPI Summary */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -441,9 +476,10 @@ function Payroll() {
       {/* Tabs */}
       <div className="inline-flex flex-wrap rounded-2xl border border-border bg-card p-1.5 shadow-sm">
         {([
-          { key: "actuales", label: "Colaboradores actuales", Icon: Users, color: VIOLET },
-          { key: "bajas", label: "Bajas", Icon: UserMinus, color: CORAL },
-          { key: "historial", label: "Historial de empleados", Icon: History, color: TURQ },
+          { key: "actuales",  label: "Colaboradores actuales", Icon: Users,         color: VIOLET },
+          { key: "proximos",  label: "Próximos ingresos",      Icon: CalendarClock, color: "#7d4fb8" },
+          { key: "bajas",     label: "Bajas",                  Icon: UserMinus,     color: CORAL },
+          { key: "historial", label: "Historial de empleados", Icon: History,       color: TURQ },
         ] as { key: Tab; label: string; Icon: any; color: string }[]).map((t) => {
           const active = tab === t.key;
           return (
@@ -466,7 +502,14 @@ function Payroll() {
       {tab === "actuales" && (
         <>
           <FiltersBar filters={fA} onChange={setFA} areas={areasA} roles={rolesA} countries={countriesA} onExport={exportActivos} />
-          <EmployeesTable rows={filteredActivos} />
+          <EmployeesTable rows={filteredActivos} onOnboard={doOnboard} onOffboard={doOffboard} />
+        </>
+      )}
+
+      {tab === "proximos" && (
+        <>
+          <FiltersBar filters={fU} onChange={setFU} areas={areasU} roles={rolesU} countries={countriesU} onExport={exportUpcoming} />
+          <EmployeesTable rows={filteredUpcoming} onOnboard={doOnboard} />
         </>
       )}
 
@@ -480,9 +523,34 @@ function Payroll() {
       {tab === "historial" && (
         <>
           <FiltersBar filters={fH} onChange={setFH} areas={areasH} roles={rolesH} countries={countriesH} onExport={exportHistory} />
-          <HistoryTable rows={filteredHistory} />
+          <HistoryTable rows={filteredHistory} onOnboard={doOnboard} onOffboard={doOffboard} />
         </>
       )}
+
+      <Dialog open={confirm !== null} onOpenChange={(v) => !v && setConfirm(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="uppercase tracking-tight">
+              {confirm?.kind === "onb" ? "Iniciar onboarding" : "Iniciar proceso de baja"}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm">
+            {confirm?.kind === "onb"
+              ? "¿Deseas iniciar el proceso de onboarding para:"
+              : "¿Deseas iniciar el proceso de baja para:"}
+          </p>
+          <p className="text-lg font-bold">{confirm?.name}</p>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setConfirm(null)}>Cancelar</Button>
+            <Button
+              className={confirm?.kind === "onb" ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-rose-600 text-white hover:bg-rose-700"}
+              onClick={confirmAction}
+            >
+              {confirm?.kind === "onb" ? "Sí, iniciar onboarding" : "Sí, iniciar baja"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
