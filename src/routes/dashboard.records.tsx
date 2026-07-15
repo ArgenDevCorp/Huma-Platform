@@ -112,6 +112,15 @@ function detailFor(r: EnrichedRecord): RecordDetail {
   };
 }
 
+function DetailField({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="space-y-0.5">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-sm">{value}</p>
+    </div>
+  );
+}
+
 type DocFolder = {
   id: string;
   name: string;
