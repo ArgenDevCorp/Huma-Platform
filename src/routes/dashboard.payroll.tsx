@@ -11,7 +11,11 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import {
   Users, UserMinus, History, TrendingUp, Search, Download,
+  Plus, Rocket, UserX, CalendarClock,
 } from "lucide-react";
 import {
   employees, exits, exitExtras, personalEmails,
@@ -25,7 +29,7 @@ const VIOLET = "#6e1b87";
 const TURQ = "#17afb7";
 const CORAL = "#c96a7e";
 
-type Tab = "actuales" | "bajas" | "historial";
+type Tab = "actuales" | "proximos" | "bajas" | "historial";
 
 function fmtDate(iso: string) {
   const [y, m, d] = iso.split("-");
