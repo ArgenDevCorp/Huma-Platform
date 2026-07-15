@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import {
   BarChart3, LayoutDashboard, ClipboardList,
   HeartPulse, Settings, LogOut, Calendar as CalendarIcon,
-  Users, UserMinus, FolderOpen, Sliders,
+  Users, UserMinus, FolderOpen, Sliders, FileText,
 } from "lucide-react";
 
 import { HumaLogo } from "@/components/huma-logo";
@@ -20,6 +20,7 @@ const NAV_DEFAULT: NavItem[] = [
   { id: "calendar",    to: "/dashboard/calendar",     label: "Calendarios",    icon: CalendarIcon,    exact: false },
   { id: "analytics",   to: "/dashboard/analytics",    label: "Analytics",      icon: BarChart3,       exact: false },
   { id: "surveys",     to: "/dashboard/surveys",      label: "Encuestas",      icon: HeartPulse,      exact: false },
+  { id: "templates",   to: "/dashboard/templates",    label: "Plantillas",     icon: FileText,        exact: false },
   { id: "admin",       to: "/dashboard/admin",        label: "Administración", icon: Settings,        exact: false },
   { id: "settings",    to: "/dashboard/settings",     label: "Ajustes",        icon: Sliders,         exact: false },
 ];
