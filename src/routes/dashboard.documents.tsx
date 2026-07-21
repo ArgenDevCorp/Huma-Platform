@@ -68,7 +68,7 @@ const STATUS_LABEL: Record<DocStatus, string> = {
 };
 
 function StatusBadge({ s }: { s: DocStatus }) {
-  const map: Record<DocStatus, { bg: string; fg: string; icon: JSX.Element; label: string }> = {
+  const map: Record<DocStatus, { bg: string; fg: string; icon: React.ReactNode; label: string }> = {
     pending:   { bg: "#fef3c7", fg: "#92400e", icon: <Clock className="h-3 w-3" />,          label: "⏳ Pendiente" },
     signed:    { bg: "#d1fae5", fg: "#065f46", icon: <CheckCircle2 className="h-3 w-3" />,   label: "🟢 Firmado" },
     expired:   { bg: "#fee2e2", fg: "#991b1b", icon: <AlertTriangle className="h-3 w-3" />,  label: "🔴 Vencido" },
@@ -248,7 +248,7 @@ function DocumentsPage() {
 }
 
 function KpiCard({ icon, label, value, tint, fg }: {
-  icon: JSX.Element; label: string; value: number; tint: string; fg: string;
+  icon: React.ReactNode; label: string; value: number; tint: string; fg: string;
 }) {
   return (
     <Card className="flex items-center gap-3 p-4">

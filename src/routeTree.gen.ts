@@ -22,6 +22,7 @@ import { Route as DashboardRecordsRouteImport } from './routes/dashboard.records
 import { Route as DashboardPayrollRouteImport } from './routes/dashboard.payroll'
 import { Route as DashboardOnboardingRouteImport } from './routes/dashboard.onboarding'
 import { Route as DashboardOffboardingRouteImport } from './routes/dashboard.offboarding'
+import { Route as DashboardDocumentsRouteImport } from './routes/dashboard.documents'
 import { Route as DashboardCalendarRouteImport } from './routes/dashboard.calendar'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardAdminRouteImport } from './routes/dashboard.admin'
@@ -91,6 +92,11 @@ const DashboardOffboardingRoute = DashboardOffboardingRouteImport.update({
   path: '/offboarding',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardDocumentsRoute = DashboardDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardCalendarRoute = DashboardCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
+  '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
@@ -133,6 +140,7 @@ export interface FileRoutesByTo {
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
+  '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
@@ -152,6 +160,7 @@ export interface FileRoutesById {
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
+  '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
@@ -172,6 +181,7 @@ export interface FileRouteTypes {
     | '/dashboard/admin'
     | '/dashboard/analytics'
     | '/dashboard/calendar'
+    | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
     | '/dashboard/payroll'
@@ -189,6 +199,7 @@ export interface FileRouteTypes {
     | '/dashboard/admin'
     | '/dashboard/analytics'
     | '/dashboard/calendar'
+    | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
     | '/dashboard/payroll'
@@ -207,6 +218,7 @@ export interface FileRouteTypes {
     | '/dashboard/admin'
     | '/dashboard/analytics'
     | '/dashboard/calendar'
+    | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
     | '/dashboard/payroll'
@@ -318,6 +330,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardOffboardingRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/documents': {
+      id: '/dashboard/documents'
+      path: '/documents'
+      fullPath: '/dashboard/documents'
+      preLoaderRoute: typeof DashboardDocumentsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/calendar': {
       id: '/dashboard/calendar'
       path: '/calendar'
@@ -346,6 +365,7 @@ interface DashboardRouteChildren {
   DashboardAdminRoute: typeof DashboardAdminRoute
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
   DashboardCalendarRoute: typeof DashboardCalendarRoute
+  DashboardDocumentsRoute: typeof DashboardDocumentsRoute
   DashboardOffboardingRoute: typeof DashboardOffboardingRoute
   DashboardOnboardingRoute: typeof DashboardOnboardingRoute
   DashboardPayrollRoute: typeof DashboardPayrollRoute
@@ -360,6 +380,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAdminRoute: DashboardAdminRoute,
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
   DashboardCalendarRoute: DashboardCalendarRoute,
+  DashboardDocumentsRoute: DashboardDocumentsRoute,
   DashboardOffboardingRoute: DashboardOffboardingRoute,
   DashboardOnboardingRoute: DashboardOnboardingRoute,
   DashboardPayrollRoute: DashboardPayrollRoute,
@@ -384,13 +405,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
