@@ -1,0 +1,463 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  FileText, Plus, Upload, FileSignature, Send, Eye, Download, Bell, X,
+  Clock, CheckCircle2, AlertTriangle, Search, ArrowLeft, ArrowRight,
+} from "lucide-react";
+import { employees } from "@/lib/sample-data";
+
+export const Route = createFileRoute("/dashboard/documents")({ component: DocumentsPage });
+
+type DocStatus = "pending" | "signed" | "expired" | "cancelled";
+type SignDoc = {
+  id: string;
+  name: string;
+  type: string;
+  recipient: string;
+  sentAt: string;      // ISO date
+  dueDate?: string;    // ISO date
+  signedAt?: string;
+  status: DocStatus;
+  message?: string;
+};
+
+const STORAGE_KEY = "huma-documents";
+const SIGNED_KEY = "huma-signed-docs"; // consumed by Records / Legajos
+
+const DEMO: SignDoc[] = [
+  { id: "D-1001", name: "Contrato de trabajo.pdf", type: "Contrato",   recipient: "Mateo Rivera",   sentAt: "2026-08-12", dueDate: "2026-08-20", status: "pending" },
+  { id: "D-1002", name: "Acuerdo de confidencialidad.pdf", type: "NDA", recipient: "Sofía Almeida",  sentAt: "2026-08-10", dueDate: "2026-08-18", status: "pending" },
+  { id: "D-1003", name: "Descripción de puesto.pdf", type: "Puesto",   recipient: "Noah Becker",    sentAt: "2026-07-28", dueDate: "2026-08-05", status: "expired" },
+  { id: "D-1004", name: "Contrato de trabajo.pdf",   type: "Contrato", recipient: "Yuki Tanaka",    sentAt: "2026-06-15", signedAt: "2026-06-18", status: "signed" },
+  { id: "D-1005", name: "Política de datos.pdf",     type: "Política", recipient: "Liam Carter",    sentAt: "2026-05-02", signedAt: "2026-05-04", status: "signed" },
+];
+
+function readDocs(): SignDoc[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as SignDoc[];
+  } catch {}
+  return DEMO;
+}
+function writeDocs(list: SignDoc[]) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch {}
+}
+function pushSignedToRecords(d: SignDoc) {
+  try {
+    const raw = localStorage.getItem(SIGNED_KEY);
+    const list = raw ? (JSON.parse(raw) as any[]) : [];
+    list.push({ recipient: d.recipient, name: d.name, signedAt: d.signedAt, folder: "laboral" });
+    localStorage.setItem(SIGNED_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+const STATUS_LABEL: Record<DocStatus, string> = {
+  pending: "Pendiente de firma",
+  signed: "Firmado",
+  expired: "Vencido",
+  cancelled: "Cancelado",
+};
+
+function StatusBadge({ s }: { s: DocStatus }) {
+  const map: Record<DocStatus, { bg: string; fg: string; icon: JSX.Element; label: string }> = {
+    pending:   { bg: "#fef3c7", fg: "#92400e", icon: <Clock className="h-3 w-3" />,          label: "⏳ Pendiente" },
+    signed:    { bg: "#d1fae5", fg: "#065f46", icon: <CheckCircle2 className="h-3 w-3" />,   label: "🟢 Firmado" },
+    expired:   { bg: "#fee2e2", fg: "#991b1b", icon: <AlertTriangle className="h-3 w-3" />,  label: "🔴 Vencido" },
+    cancelled: { bg: "#e5e7eb", fg: "#374151", icon: <X className="h-3 w-3" />,              label: "⚫ Cancelado" },
+  };
+  const c = map[s];
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+      style={{ background: c.bg, color: c.fg }}>
+      {c.icon} {c.label}
+    </span>
+  );
+}
+
+function DocumentsPage() {
+  const [docs, setDocs] = useState<SignDoc[]>([]);
+  const [tab, setTab] = useState<"pending" | "signed">("pending");
+  const [openNew, setOpenNew] = useState(false);
+
+  useEffect(() => { setDocs(readDocs()); }, []);
+  useEffect(() => { if (docs.length) writeDocs(docs); }, [docs]);
+
+  const kpis = useMemo(() => {
+    const total = docs.length;
+    const pending = docs.filter((d) => d.status === "pending").length;
+    const signed = docs.filter((d) => d.status === "signed").length;
+    const expired = docs.filter((d) => d.status === "expired").length;
+    return { total, pending, signed, expired };
+  }, [docs]);
+
+  const pendingList = docs.filter((d) => d.status === "pending" || d.status === "expired" || d.status === "cancelled");
+  const signedList = docs.filter((d) => d.status === "signed");
+
+  const resend = (id: string) => alert("Aviso de firma reenviado al colaborador.");
+  const view = (d: SignDoc) => alert(`Vista previa: ${d.name}`);
+  const cancel = (id: string) =>
+    setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, status: "cancelled" } : d)));
+  const markSigned = (id: string) =>
+    setDocs((prev) => prev.map((d) => {
+      if (d.id !== id) return d;
+      const signed: SignDoc = { ...d, status: "signed", signedAt: new Date().toISOString().slice(0, 10) };
+      pushSignedToRecords(signed);
+      return signed;
+    }));
+
+  const addDoc = (draft: Omit<SignDoc, "id" | "sentAt" | "status">) => {
+    const created: SignDoc[] = [];
+    // If multiple recipients pass comma-separated in recipient (handled in wizard), split
+    const targets = draft.recipient.split("||").filter(Boolean);
+    for (const t of targets) {
+      created.push({
+        id: `D-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: draft.name,
+        type: draft.type,
+        recipient: t,
+        sentAt: new Date().toISOString().slice(0, 10),
+        dueDate: draft.dueDate,
+        message: draft.message,
+        status: "pending",
+      });
+    }
+    setDocs((prev) => [...created, ...prev]);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-4xl font-black uppercase tracking-tight">DOCUMENTOS</h1>
+          <p className="text-sm text-muted-foreground">
+            Gestioná, enviá y realizá el seguimiento de los documentos que necesitan firma dentro de tu empresa.
+          </p>
+        </div>
+        <Button className="gap-1.5 uppercase font-semibold" onClick={() => setOpenNew(true)}>
+          <Plus className="h-4 w-4" /> Nuevo documento
+        </Button>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiCard icon={<FileText className="h-4 w-4" />} label="Total de documentos"   value={kpis.total}   tint="#ede9fe" fg="#6e1b87" />
+        <KpiCard icon={<Clock className="h-4 w-4" />}    label="Pendientes de firma"   value={kpis.pending} tint="#fef3c7" fg="#92400e" />
+        <KpiCard icon={<CheckCircle2 className="h-4 w-4" />} label="Firmados"          value={kpis.signed}  tint="#d1fae5" fg="#065f46" />
+        <KpiCard icon={<AlertTriangle className="h-4 w-4" />} label="Vencidos"         value={kpis.expired} tint="#fee2e2" fg="#991b1b" />
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <TabPill active={tab === "pending"} onClick={() => setTab("pending")}>
+          Pendientes ({pendingList.length})
+        </TabPill>
+        <TabPill active={tab === "signed"} onClick={() => setTab("signed")}>
+          Completados ({signedList.length})
+        </TabPill>
+      </div>
+
+      {tab === "pending" ? (
+        <div className="space-y-3">
+          {pendingList.length === 0 && (
+            <Card className="p-8 text-center text-sm text-muted-foreground">
+              No hay documentos pendientes. Enviá uno nuevo con el botón de arriba.
+            </Card>
+          )}
+          {pendingList.map((d) => (
+            <Card key={d.id} className="flex flex-wrap items-start gap-4 p-5">
+              <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: "#6e1b87" }}>
+                <FileSignature className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold">{d.name}</p>
+                  <StatusBadge s={d.status} />
+                </div>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {d.recipient} · {d.type} · Enviado {d.sentAt}
+                  {d.dueDate && <> · Vence {d.dueDate}</>}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {d.status === "pending" && (
+                  <Button size="sm" variant="outline" className="gap-1.5" onClick={() => resend(d.id)}>
+                    <Bell className="h-3.5 w-3.5" /> Reenviar aviso
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => view(d)}>
+                  <Eye className="h-3.5 w-3.5" /> Ver documento
+                </Button>
+                {d.status !== "cancelled" && (
+                  <Button size="sm" variant="ghost" className="gap-1.5 text-destructive" onClick={() => cancel(d.id)}>
+                    <X className="h-3.5 w-3.5" /> Cancelar
+                  </Button>
+                )}
+                {d.status === "pending" && (
+                  <Button size="sm" className="gap-1.5" onClick={() => markSigned(d.id)}>
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Marcar firmado
+                  </Button>
+                )}
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {signedList.length === 0 && (
+            <Card className="p-8 text-center text-sm text-muted-foreground">
+              Todavía no hay documentos firmados.
+            </Card>
+          )}
+          {signedList.map((d) => (
+            <Card key={d.id} className="flex flex-wrap items-start gap-4 p-5">
+              <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: "#d1fae5", color: "#065f46" }}>
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold">{d.name}</p>
+                  <StatusBadge s={d.status} />
+                </div>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {d.recipient} · Firmado {d.signedAt} · Archivado en Legajo → Documentación Laboral
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => view(d)}>
+                  <Eye className="h-3.5 w-3.5" /> Ver
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => alert(`Descargando ${d.name}`)}>
+                  <Download className="h-3.5 w-3.5" /> Descargar
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <NewDocumentDialog open={openNew} onOpenChange={setOpenNew} onCreate={addDoc} />
+    </div>
+  );
+}
+
+function KpiCard({ icon, label, value, tint, fg }: {
+  icon: JSX.Element; label: string; value: number; tint: string; fg: string;
+}) {
+  return (
+    <Card className="flex items-center gap-3 p-4">
+      <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: tint, color: fg }}>
+        {icon}
+      </div>
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+        <p className="text-2xl font-bold">{value}</p>
+      </div>
+    </Card>
+  );
+}
+
+function TabPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+        active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function NewDocumentDialog({
+  open, onOpenChange, onCreate,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onCreate: (d: Omit<SignDoc, "id" | "sentAt" | "status">) => void;
+}) {
+  const [step, setStep] = useState(1);
+  const [source, setSource] = useState<"upload" | "template" | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [docType, setDocType] = useState("Contrato");
+  const [recipients, setRecipients] = useState<string[]>([]);
+  const [q, setQ] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setStep(1); setSource(null); setFileName(""); setDocType("Contrato");
+      setRecipients([]); setQ(""); setDueDate(""); setMessage("");
+    }
+  }, [open]);
+
+  const filtered = employees.filter((e) => {
+    const s = q.trim().toLowerCase();
+    if (!s) return true;
+    return [e.name, e.dept, e.role].join(" ").toLowerCase().includes(s);
+  });
+
+  const toggle = (name: string) =>
+    setRecipients((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
+
+  const canNext =
+    (step === 1 && !!source && !!fileName) ||
+    (step === 2 && recipients.length > 0) ||
+    step === 3;
+
+  const submit = () => {
+    onCreate({
+      name: fileName,
+      type: docType,
+      recipient: recipients.join("||"),
+      dueDate: dueDate || undefined,
+      message: message || undefined,
+    });
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="uppercase tracking-tight flex items-center gap-2">
+            <FileSignature className="h-5 w-5" /> Nuevo documento — Paso {step} de 3
+          </DialogTitle>
+          <DialogDescription>
+            {step === 1 && "Elegí un PDF a firmar."}
+            {step === 2 && "Seleccioná uno o varios colaboradores."}
+            {step === 3 && "Revisá y enviá la solicitud."}
+          </DialogDescription>
+        </DialogHeader>
+
+        {step === 1 && (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setSource("upload")}
+                className={`rounded-xl border p-4 text-left transition-colors ${source === "upload" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}
+              >
+                <div className="mb-2 grid h-10 w-10 place-items-center rounded-lg" style={{ background: "#ebdcf5", color: "#6e1b87" }}>
+                  <Upload className="h-5 w-5" />
+                </div>
+                <p className="font-semibold">📤 Subir PDF</p>
+                <p className="text-xs text-muted-foreground">Cargá un archivo desde tu dispositivo.</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setSource("template"); setFileName("Contrato de trabajo (plantilla).pdf"); }}
+                className={`rounded-xl border p-4 text-left transition-colors ${source === "template" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}
+              >
+                <div className="mb-2 grid h-10 w-10 place-items-center rounded-lg" style={{ background: "#d1fae5", color: "#065f46" }}>
+                  <FileText className="h-5 w-5" />
+                </div>
+                <p className="font-semibold">📄 Elegir de Plantillas</p>
+                <p className="text-xs text-muted-foreground">Reutilizá una plantilla del módulo Plantillas.</p>
+              </button>
+            </div>
+
+            {source === "upload" && (
+              <div className="space-y-2">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Archivo PDF</label>
+                <Input type="file" accept="application/pdf"
+                  onChange={(e) => setFileName(e.target.files?.[0]?.name || "")} />
+                {fileName && <p className="text-xs text-muted-foreground">Seleccionado: {fileName}</p>}
+              </div>
+            )}
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Nombre del documento</label>
+                <Input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="Contrato de trabajo.pdf" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Tipo</label>
+                <Input value={docType} onChange={(e) => setDocType(e.target.value)} placeholder="Contrato, NDA, Política…" />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, área o puesto…" className="pl-9" />
+            </div>
+            <div className="max-h-72 overflow-y-auto rounded-lg border border-border">
+              {filtered.map((e) => {
+                const checked = recipients.includes(e.name);
+                return (
+                  <label key={e.id} className="flex cursor-pointer items-center gap-3 border-b border-border p-3 last:border-b-0 hover:bg-muted/40">
+                    <Checkbox checked={checked} onCheckedChange={() => toggle(e.name)} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium">{e.name}</p>
+                      <p className="text-xs text-muted-foreground">{e.role} · {e.dept}</p>
+                    </div>
+                  </label>
+                );
+              })}
+              {filtered.length === 0 && <p className="p-4 text-center text-xs text-muted-foreground">Sin resultados.</p>}
+            </div>
+            {recipients.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {recipients.map((n) => (
+                  <Badge key={n} variant="secondary" className="gap-1">
+                    {n}
+                    <button type="button" onClick={() => toggle(n)}><X className="h-3 w-3" /></button>
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-3">
+            <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
+              <p><span className="text-muted-foreground">Documento:</span> <strong>{fileName}</strong> ({docType})</p>
+              <p className="mt-1"><span className="text-muted-foreground">Destinatarios:</span> {recipients.join(", ")}</p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fecha de vencimiento (opcional)</label>
+              <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Mensaje personalizado (opcional)</label>
+              <Textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)}
+                placeholder="Hola, adjunto el documento para tu firma. Cualquier duda, avisame." />
+            </div>
+          </div>
+        )}
+
+        <DialogFooter className="flex-wrap gap-2">
+          {step > 1 && (
+            <Button variant="ghost" className="gap-1.5" onClick={() => setStep((s) => s - 1)}>
+              <ArrowLeft className="h-4 w-4" /> Atrás
+            </Button>
+          )}
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          {step < 3 ? (
+            <Button className="gap-1.5" disabled={!canNext} onClick={() => setStep((s) => s + 1)}>
+              Siguiente <ArrowRight className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button className="gap-1.5 uppercase font-semibold" onClick={submit}>
+              <Send className="h-4 w-4" /> Enviar a firmar
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
