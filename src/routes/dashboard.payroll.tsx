@@ -18,9 +18,12 @@ import {
   Plus, Rocket, UserX, CalendarClock,
 } from "lucide-react";
 import {
-  employees, exits, exitExtras, personalEmails,
-  type Employee, type Exit,
+  employees, exits, exitExtras, personalEmails, upcomingHires,
+  type Employee, type Exit, type UpcomingHire,
 } from "@/lib/sample-data";
+import { ActionButton } from "@/components/action-button";
+import { peopleStore } from "@/lib/people-store";
+
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard/payroll")({ component: Payroll });
