@@ -104,12 +104,40 @@ export type OnbCandidate = {
   stage: string;
 };
 
+// Candidatos en proceso = propuesta aceptada + contrato firmado, todavía NO iniciaron
+// su onboarding. Son exactamente las mismas personas que "Próximos ingresos" en Nómina.
 export const onboardingCandidates: OnbCandidate[] = [
-  { id: "C-01", name: "Martina López", role: "Diseñadora Sr", area: "Diseño", startDate: "2025-07-01", stage: "Firma de contrato" },
-  { id: "C-02", name: "Andrés Ruiz", role: "Ingeniero QA", area: "Ingeniería", startDate: "2025-07-03", stage: "Documentación" },
-  { id: "C-03", name: "Valeria Núñez", role: "Content Strategist", area: "Marketing", startDate: "2025-07-08", stage: "Firma de contrato" },
-  { id: "C-04", name: "Diego Fuentes", role: "Data Engineer", area: "Analítica", startDate: "2025-07-15", stage: "Referencias" },
+  { id: "C-01", name: "Martina López",  role: "Diseñadora Sr",       area: "Diseño",     startDate: "2026-09-01", stage: "Contrato firmado" },
+  { id: "C-02", name: "Andrés Ruiz",    role: "Ingeniero QA",        area: "Ingeniería", startDate: "2026-09-03", stage: "Contrato firmado" },
+  { id: "C-03", name: "Valeria Núñez",  role: "Content Strategist",  area: "Marketing",  startDate: "2026-09-08", stage: "Contrato firmado" },
+  { id: "C-04", name: "Diego Fuentes",  role: "Data Engineer",       area: "Analítica",  startDate: "2026-09-15", stage: "Contrato firmado" },
 ];
+
+/** Próximos ingresos en Nómina — derivado de los candidatos, para no duplicar personas. */
+export type UpcomingHire = {
+  id: string; name: string; role: string; dept: string; country: string; office: string;
+  modality: "Presencial" | "Híbrido" | "Remoto"; joined: string; birthday: string;
+  lead: string; email: string; status: "Activo"; startDate: string;
+};
+
+const upcomingExtras: Record<string, Pick<UpcomingHire, "country" | "office" | "modality" | "birthday" | "lead" | "email">> = {
+  "C-01": { country: "Argentina", office: "Buenos Aires", modality: "Híbrido",    birthday: "1993-04-12", lead: "Sofía Almeida",    email: "martina.lopez@huma.app" },
+  "C-02": { country: "Argentina", office: "Buenos Aires", modality: "Presencial", birthday: "1990-02-20", lead: "Noah Becker",      email: "andres.ruiz@huma.app" },
+  "C-03": { country: "Uruguay",   office: "Remoto",       modality: "Remoto",     birthday: "1995-11-02", lead: "Florencia Méndez", email: "valeria.nunez@huma.app" },
+  "C-04": { country: "Chile",     office: "Remoto",       modality: "Remoto",     birthday: "1992-07-30", lead: "Florencia Méndez", email: "diego.fuentes@huma.app" },
+};
+
+export const upcomingHires: UpcomingHire[] = onboardingCandidates.map((c) => ({
+  id: c.id,
+  name: c.name,
+  role: c.role,
+  dept: c.area,
+  joined: c.startDate,
+  startDate: c.startDate,
+  status: "Activo" as const,
+  ...upcomingExtras[c.id],
+}));
+
 
 export type OnbPhase = {
   id: string;
