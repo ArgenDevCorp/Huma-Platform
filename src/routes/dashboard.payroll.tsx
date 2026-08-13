@@ -206,16 +206,12 @@ function EmployeesTable({
                 <TableCell>
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {onOnboard && (
-                      <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
-                        onClick={() => onOnboard(e.name)}>
-                        <Rocket className="h-3.5 w-3.5" /> Iniciar onboarding
-                      </Button>
+                      <ActionButton icon={Rocket} tone="go" compact
+                        label="Iniciar onboarding" onClick={() => onOnboard(e.name)} />
                     )}
                     {onOffboard && (
-                      <Button size="sm" className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
-                        onClick={() => onOffboard(e.name)}>
-                        <UserX className="h-3.5 w-3.5" /> Dar de baja
-                      </Button>
+                      <ActionButton icon={UserX} tone="stop" compact
+                        label="Dar de baja" onClick={() => onOffboard(e.name)} />
                     )}
                   </div>
                 </TableCell>
@@ -322,16 +318,12 @@ function HistoryTable({
                 <TableCell>
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {onOnboard && (
-                      <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
-                        onClick={() => onOnboard(r.name)}>
-                        <Rocket className="h-3.5 w-3.5" /> Iniciar onboarding
-                      </Button>
+                      <ActionButton icon={Rocket} tone="go" compact
+                        label="Iniciar onboarding" onClick={() => onOnboard(r.name)} />
                     )}
                     {onOffboard && r.status === "Activo" && (
-                      <Button size="sm" className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
-                        onClick={() => onOffboard(r.name)}>
-                        <UserX className="h-3.5 w-3.5" /> Dar de baja
-                      </Button>
+                      <ActionButton icon={UserX} tone="stop" compact
+                        label="Dar de baja" onClick={() => onOffboard(r.name)} />
                     )}
                   </div>
                 </TableCell>
@@ -434,6 +426,9 @@ function Payroll() {
   const doOffboard = (name: string) => setConfirm({ kind: "off", name });
   const confirmAction = () => {
     if (!confirm) return;
+    const person = { id: confirm.name, name: confirm.name };
+    if (confirm.kind === "onb") peopleStore.startOnboarding(person);
+    else peopleStore.startOffboarding(person);
     setFlash(confirm.kind === "onb"
       ? `${confirm.name} fue agregado al módulo Onboarding.`
       : `${confirm.name} fue agregado al módulo Offboarding.`);
