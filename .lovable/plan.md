@@ -1,81 +1,87 @@
-Todos los cambios son sólo dentro del panel interno (post-login). Se mantiene estética, paleta, tipografía, sidebar y componentes ya construidos. La landing y el login no se tocan.
+# Iteración HUMA — Ajustes y mejoras generales
 
-## 1. Sidebar — nuevo orden
+Objetivo: que HUMA se sienta una plataforma conectada (datos coherentes entre módulos), con acciones reales, mejor jerarquía visual y un modo oscuro propio de la marca.
 
-`src/components/dashboard-shell.tsx`: reordenar `nav` a:
-Resumen · Onboarding · Nómina · Legajos · Offboarding · Calendarios · Analytics · Encuestas · Administración. Mismo estilo visual.
+## 1. Estado compartido de personas (base de todo)
 
-## 2. Pantalla RESUMEN (`dashboard.index.tsx`)
+Hoy cada módulo tiene sus propios datos mock, por eso aparecen contradicciones (4 candidatos vs 6 en onboarding). Se crea un único origen de datos de personas con estados:
 
-- Eliminar filtros desplegables del encabezado.
-- Título `RESUMEN` (font-black, uppercase, 4xl).
-- Subtítulo pequeño: "Información consolidada desde el 1 de enero hasta la fecha actual."
-- Mantener texto de última actualización.
-- KPIs (6 tarjetas grandes y visuales): Ingresos · Bajas · Tasa de rotación · Personas en onboarding · Nómina actual · Empleados históricos.
-  - Los 3 primeros muestran chip de comparación (▲ verde / ▼ rojo) vs. mismo período del año anterior.
-  - Onboarding sin comparación.
-- Separador visual.
-- Sección "Resumen por módulos": tarjeta grande **Calendario · Próximos 7 días** listando eventos (🎂 cumpleaños, 🎉 aniversarios, 👋 ingresos, 🚪 egresos, 🏢 empresa) desde `sample-data`. Espacio previsto para Analytics/Encuestas/Offboarding en el futuro (placeholders discretos).
+```text
+proximo_ingreso  →  en_onboarding  →  activo  →  en_offboarding  →  baja
+```
 
-## 3. Pantalla ONBOARDING (`dashboard.onboarding.tsx`)
+Un store en el cliente (contexto + persistencia local) expone la lista y las acciones `iniciarOnboarding(persona)` y `darDeBaja(persona)`. Todos los módulos leen de ahí: Nómina, Onboarding, Offboarding, Legajos, Documentos, Calendario.
 
-- KPIs reducidos a 3, más visuales: Candidatos en proceso · Ingresos próximos 7 días · Tasa de finalización.
-  - "Candidatos en proceso" con icono (?) `Tooltip` que explica: "Personas que ya aceptaron la propuesta laboral y firmaron el contrato, pero aún no comenzaron a trabajar."
-- Renombrar sección "Nuevos ingresos en proceso" → **Colaboradores en proceso de onboarding**.
-  - Tarjeta clickeable: selecciona ese colaborador (`setSelectedHire`) y hace scroll al checklist (via `ref` + `scrollIntoView`).
-  - Botón "Ver onboarding" con la misma lógica.
-- Checklist: nuevo botón por tarea **🙈 Ocultar** (además de Asignar / Adjuntar / Editar) que oculta temporalmente ese step. Mostrar toggle "Ver ocultas".
-- Botones superiores: separar en **Nueva fase** y **Nueva tarea**.
-- Reemplazar "Acciones pendientes" por **Tareas de onboarding · Próximos 7 días** con items específicos (mail bienvenida, reunión stakeholders, check-in, encuesta primer mes) desde sample-data.
+Reglas: una persona pertenece a un solo estado a la vez. Iniciar onboarding desde "Próximos ingresos" la mueve a "Colaboradores en proceso de onboarding" y desaparece de candidatos. Dar de baja desde Nómina la envía al flujo de Offboarding.
 
-## 4. Pantalla OFFBOARDING (`dashboard.offboarding.tsx`)
+## 2. Onboarding — KPIs coherentes
 
-Replica misma estructura que Onboarding:
-- KPIs visuales · Listado de colaboradores en offboarding · Checklist filtrable por persona · Nueva fase / Nueva tarea · Acciones pendientes (7 días de offboarding).
-- Refactor de steps: quitar redundantes (Informar al líder / Enviar comunicación de baja si ya están cubiertos).
-- Renombrar "Coordinación de devolución de equipos" → **Gestionar devolución de equipos**.
-- Reutilizar helpers (StepRow, PhaseCard, ChecklistPanel) — extraer a `src/components/checklist-panel.tsx` para compartir con Onboarding.
+- **Candidatos en proceso**: solo personas con propuesta aceptada + contrato firmado que aún no arrancaron (estado `proximo_ingreso`).
+- **Colaboradores en proceso de onboarding**: personas con onboarding iniciado y tareas pendientes.
+- **Tasa de finalización**: se mantiene, calculada sobre los que están en proceso.
 
-## 5. Pantalla NÓMINA (`dashboard.payroll.tsx`)
+Se ajustan los datos mock para que los números cierren y no se dupliquen personas.
 
-- KPIs: renombrar "Empleados activos" → **Nómina actual**; "Bajas actuales" → **Bajas históricas**; mantener "Empleados históricos" y "Nómina vs mes anterior". Eliminar "Cumpleaños del mes" y "Aniversarios del mes".
-- Barra de filtros compartida (buscador nombre + área + país + modalidad + botón Descargar CSV) aplicada a las 3 tablas (Nómina Actual, Bajas, Historial).
-- Nómina actual: columna "País" → **País de residencia**.
-- Bajas: agregar **Puesto** y **Mail personal**; renombrar "Fecha de baja" → **Fecha de egreso**.
-- Historial: agregar **Puesto**, **Mail corporativo**, **Mail personal**; renombrar "Fin" → **Fecha de egreso**.
+## 3. Nómina — acciones
 
-## 6. Nueva pantalla LEGAJOS (`dashboard.records.tsx`)
+Columna "Acciones" en las cuatro pestañas:
 
-- Nueva ruta y entry en sidebar.
-- Tabla: N° legajo · Nombre · Área · País · Puesto.
-- Mismos filtros que Nómina.
-- Acciones por fila: 📎 Adjuntar PDF · 👁 Ver PDF · ⬇ Descargar PDF (mock; toast).
-- Datos ficticios en `sample-data.ts` (`personnelRecords`).
+| Pestaña | Acciones |
+| --- | --- |
+| Colaboradores actuales | Iniciar onboarding · Dar de baja |
+| Próximos ingresos | Iniciar onboarding |
+| Bajas | Iniciar onboarding (recontratación) |
+| Historial de empleados | Iniciar onboarding · Dar de baja |
 
-## 7. Pantalla CALENDARIOS (`dashboard.calendar.tsx`)
+Botones rediseñados: compactos, redondeados, con icono, color semántico (verde/rojo suaves de la paleta HUMA), hover y tooltip cuando el texto se recorta. Cada acción abre su modal de confirmación y actualiza el estado compartido.
 
-- Dialogo "Agregar evento": radio para **Evento de un día** vs. **Evento con fecha inicio y fin** (mostrar segundo `Input date` cuando aplica).
-- Modernizar tarjetas de "Próximos eventos": según `type`, botón contextual que abre Gmail (`https://mail.google.com/mail/?view=cm&fs=1&to=&su=...&body=...`) en nueva pestaña:
-  - birthday → 🎂 Enviar saludo
-  - anniversary → 🎉 Enviar saludo
-  - onboarding/ingreso → 👋 Enviar bienvenida
-  - offboarding/egreso → 🚪 Enviar despedida
-  - company → 🏢 Comunicar evento
+## 4. Onboarding y Offboarding — tareas por urgencia
 
-## 8. Sample data (`src/lib/sample-data.ts`)
+"Pendientes de Onboarding" y "Pendientes de Offboarding" se agrupan en tres bloques cronológicos: **Hoy** (rojo), **Mañana** (naranja) y **Próximos 7 días** (gris). Misma estructura y componente en ambos módulos.
 
-- Extender `Employee` con `personalEmail`, ampliar `Exit` con `position`, `personalEmail`.
-- Agregar `personnelRecords` (N° legajo…).
-- Agregar arrays de tareas próximas 7 días para onboarding y offboarding.
-- Agregar comparaciones YoY para KPIs de Resumen.
+## 5. Documentos
+
+- Se mueve en el menú lateral justo debajo de **Legajos**.
+- "+ Nuevo documento": se elimina "Elegir de plantillas". Flujo único de 3 pasos — subir PDF → elegir tipo (las 10 categorías de Legajos) → seleccionar colaboradores con buscador y botón "Seleccionar todos".
+- Pantalla principal: buscador por nombre de documento + filtro por tipo, combinables.
+
+## 6. Notificación de firma
+
+Al firmar un documento se genera una notificación en la campana: nombre del colaborador, nombre del documento, estado firmado y confirmación de archivado automático en su Legajo.
+
+## 7. Ajustes — Personalizar menú
+
+Lista completa de las 12 secciones actuales (Resumen, Onboarding, Nómina, Legajos, Documentos, Offboarding, Calendarios, Analytics, Encuestas, Plantillas, Administración, Ajustes), con reordenamiento por arrastre, interruptor para activar/desactivar cada sección y una vista previa del menú resultante. El sidebar respeta orden y visibilidad.
+
+## 8. Modo oscuro rediseñado
+
+Paleta dark propia, no una inversión:
+
+- Fondo general: violeta muy oscuro / gris-violeta (nunca negro puro).
+- Superficies y cards: un escalón más claras que el fondo, con bordes sutiles.
+- Texto: blanco cálido y grises claros con contraste suficiente.
+- Acentos: violeta, turquesa y verde HUMA en versiones más luminosas para que resalten sobre oscuro.
+
+Se revisan sidebar, cards, gráficos, tablas, botones, inputs, modales, calendario, login, documentos y encuestas, ajustando los tokens y los lugares donde hoy hay colores fijos.
+
+## 9. Plantillas
+
+Primero la acción principal **+ Nueva plantilla**, y debajo las plantillas en grilla horizontal de cards (varias por fila, responsive) en lugar de la lista vertical larga.
+
+## 10. Encuestas — Resultados por carpetas
+
+Los resultados se agrupan en carpetas por categoría (Pulso, Clima, Capacitaciones, Eventos). Cada carpeta se despliega y muestra las encuestas realizadas (ej. Clima Q1 2026, Clima Q2 2026, Clima Anual 2025). Se mantienen los filtros de año, área y tipo.
+
+## 11. Landing — precios en moneda local
+
+Precios base en USD (Start 120, Growth 249, Scale 449) + enlace "🌎 Ver precio en moneda local" que abre un selector con banderas: Argentina, México, Colombia, Chile, Uruguay, Perú, Ecuador. Al elegir país se muestra el equivalente aproximado usando **tipo de cambio de venta**, indicando qué cotización se usó y la aclaración de que el valor es aproximado y puede variar.
+
+Las cotizaciones arrancan como datos mock en un único módulo con la forma de una respuesta de API, para poder enchufar después una fuente real sin tocar la UI.
 
 ## Notas técnicas
 
-- Sin cambios de librerías. Reutilizar `Tooltip`, `RadioGroup`, `Dialog`, `DropdownMenu` ya presentes en shadcn.
-- Persistencia: sólo estado local (`useState`) para hides/toggle/selección — no se toca backend.
-- Sin cambios a landing/login/root.
-
-## Archivos afectados
-
-Editar: `src/components/dashboard-shell.tsx`, `src/lib/sample-data.ts`, `src/routes/dashboard.index.tsx`, `src/routes/dashboard.onboarding.tsx`, `src/routes/dashboard.offboarding.tsx`, `src/routes/dashboard.payroll.tsx`, `src/routes/dashboard.calendar.tsx`.
-Crear: `src/routes/dashboard.records.tsx`, `src/components/checklist-panel.tsx` (opcional para compartir lógica).
+- Store de personas: contexto React + `localStorage`, con selectores derivados por estado; los módulos consumen selectores en vez de arrays locales.
+- Tokens dark: se reescribe el bloque `.dark` de `src/styles.css` y las utilidades `huma-*`; los charts leen los colores desde variables CSS.
+- Notificaciones: lista en el mismo store, consumida por `notifications-popover`.
+- Menú: orden + visibilidad persistidos y leídos por `dashboard-shell`.
+- Cotizaciones: `getExchangeRates()` con datos mock y firma asíncrona lista para API.
