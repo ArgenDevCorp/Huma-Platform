@@ -376,17 +376,9 @@ function Onboarding() {
           ))}
         </div>
 
-        {/* Tareas próximos 7 días */}
-        <Card className="p-6">
-          <div className="flex items-center gap-2">
-            <ListChecks className="h-4 w-4 text-primary" />
-            <h3 className="text-lg font-semibold">Pendientes de Onboarding</h3>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">Próximos 7 días</p>
-          <ul className="mt-4 space-y-2">
-            {onboardingNext7Days.map((a) => <Next7DaysRow key={a.id} a={a} />)}
-          </ul>
-        </Card>
+        {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
+        <PendingTasks title="Pendientes de Onboarding" tasks={onboardingNext7Days} />
+
       </div>
     </TooltipProvider>
   );

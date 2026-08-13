@@ -353,17 +353,13 @@ function Offboarding() {
         ))}
       </div>
 
-      {/* Tareas próximos 7 días */}
-      <Card className="p-6">
-        <div className="flex items-center gap-2">
-          <ListChecks className="h-4 w-4" style={{ color: CORAL }} />
-          <h3 className="text-lg font-semibold">Pendientes de Offboarding</h3>
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">Próximos 7 días</p>
-        <ul className="mt-4 space-y-2">
-          {offboardingNext7Days.map((a) => <Next7DaysRow key={a.id} a={a} />)}
-        </ul>
-      </Card>
+      {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
+      <PendingTasks
+        title="Pendientes de Offboarding"
+        tasks={offboardingNext7Days}
+        accent="bg-rose-500/12 text-rose-600 dark:text-rose-300"
+      />
+
     </div>
   );
 }
