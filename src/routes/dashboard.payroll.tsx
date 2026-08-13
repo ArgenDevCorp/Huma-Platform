@@ -22,6 +22,7 @@ import {
   type Employee, type Exit, type UpcomingHire,
 } from "@/lib/sample-data";
 import { ActionButton } from "@/components/action-button";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { peopleStore } from "@/lib/people-store";
 
 import { cn } from "@/lib/utils";
@@ -450,6 +451,7 @@ function Payroll() {
     filteredUpcoming.map((e) => [e.name, e.role, e.dept, e.country, e.modality, e.joined, e.lead, e.email]));
 
   return (
+    <TooltipProvider delayDuration={100}>
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-4xl font-black uppercase tracking-tight">NÓMINA</h1>
@@ -551,5 +553,6 @@ function Payroll() {
         </DialogContent>
       </Dialog>
     </div>
+    </TooltipProvider>
   );
 }
