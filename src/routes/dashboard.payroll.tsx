@@ -227,7 +227,7 @@ function EmployeesTable({
   );
 }
 
-function ExitsTable({ rows }: { rows: Exit[] }) {
+function ExitsTable({ rows, onOnboard }: { rows: Exit[]; onOnboard?: (name: string) => void }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
@@ -241,6 +241,7 @@ function ExitsTable({ rows }: { rows: Exit[] }) {
             <TableHead>Antigüedad</TableHead>
             <TableHead>Mail personal</TableHead>
             <TableHead>Motivo</TableHead>
+            {onOnboard && <TableHead className="text-right">Acciones</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -256,11 +257,19 @@ function ExitsTable({ rows }: { rows: Exit[] }) {
                 <TableCell>{x.tenure}</TableCell>
                 <TableCell className="text-primary">{extra?.personalEmail ?? "—"}</TableCell>
                 <TableCell><Badge variant="secondary" className="text-[11px]">{x.reason}</Badge></TableCell>
+                {onOnboard && (
+                  <TableCell>
+                    <div className="flex justify-end">
+                      <ActionButton icon={Rocket} tone="go" compact
+                        label="Iniciar onboarding" onClick={() => onOnboard(x.name)} />
+                    </div>
+                  </TableCell>
+                )}
               </TableRow>
             );
           })}
           {rows.length === 0 && (
-            <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
+            <TableRow><TableCell colSpan={onOnboard ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
@@ -506,7 +515,7 @@ function Payroll() {
       {tab === "bajas" && (
         <>
           <FiltersBar filters={fB} onChange={setFB} areas={areasX} roles={rolesX} countries={countriesX} onExport={exportBajas} />
-          <ExitsTable rows={filteredBajas} />
+          <ExitsTable rows={filteredBajas} onOnboard={doOnboard} />
         </>
       )}
 
