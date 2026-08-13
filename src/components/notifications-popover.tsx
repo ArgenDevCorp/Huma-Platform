@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { FileSignature } from "lucide-react";
+import { peopleStore, usePeopleStore } from "@/lib/people-store";
 import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -22,12 +24,25 @@ const seed: Notif[] = [
 
 export function NotificationsPopover() {
   const [items, setItems] = useState<Notif[]>(seed);
-  const unread = items.filter((i) => !i.read).length;
+  const store = usePeopleStore();
 
-  const markAll = () => setItems((xs) => xs.map((x) => ({ ...x, read: true })));
-  const clearAll = () => setItems([]);
-  const toggle = (id: string) =>
+  const live: Notif[] = store.notifications.map((n) => ({
+    id: n.id,
+    icon: n.kind === "sign" ? FileSignature : n.kind === "offboarding" ? X : UserPlus,
+    title: n.title,
+    body: n.body,
+    time: n.time,
+    read: n.read,
+  }));
+  const all = [...live, ...items];
+  const unread = all.filter((i) => !i.read).length;
+
+  const markAll = () => { peopleStore.markAllRead(); setItems((xs) => xs.map((x) => ({ ...x, read: true }))); };
+  const clearAll = () => { peopleStore.clearNotifications(); setItems([]); };
+  const toggle = (id: string) => {
+    peopleStore.markRead(id);
     setItems((xs) => xs.map((x) => (x.id === id ? { ...x, read: true } : x)));
+  };
 
   return (
     <Popover>
@@ -62,12 +77,12 @@ export function NotificationsPopover() {
           </div>
         </div>
         <div className="max-h-[420px] overflow-y-auto">
-          {items.length === 0 ? (
+          {all.length === 0 ? (
             <div className="px-4 py-10 text-center text-sm text-muted-foreground">
               No hay notificaciones.
             </div>
           ) : (
-            items.map((n) => {
+            all.map((n) => {
               const Icon = n.icon;
               return (
                 <button
