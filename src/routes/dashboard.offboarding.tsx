@@ -18,6 +18,7 @@ import {
   type OnbStep, type OnbPhase, type Next7Task,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
+import { PendingTasks } from "@/components/pending-tasks";
 
 export const Route = createFileRoute("/dashboard/offboarding")({ component: Offboarding });
 
@@ -185,33 +186,6 @@ function PeopleInProgress({
   );
 }
 
-function Next7DaysRow({ a }: { a: Next7Task }) {
-  const isPend = a.status === "Pendiente";
-  return (
-    <li className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
-      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg" style={{ background: "#fbe2e8", color: CORAL }}>
-        <CheckCircle2 className="h-4 w-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{a.title}</p>
-        <p className="truncate text-xs text-muted-foreground">{a.person} · {a.when} · Responsable: {a.owner}</p>
-      </div>
-      <Badge
-        variant="secondary"
-        className={cn(
-          "gap-1 text-[11px]",
-          isPend ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700",
-        )}
-      >
-        <span className={cn("h-1.5 w-1.5 rounded-full", isPend ? "bg-rose-500" : "bg-emerald-500")} />
-        {isPend ? "Pendiente" : "Programado"}
-      </Badge>
-      <Button size="sm" className="gap-1.5">
-        <CheckCircle2 className="h-3.5 w-3.5" /> Completar tarea
-      </Button>
-    </li>
-  );
-}
 
 function Offboarding() {
   const [phases, setPhases] = useState<OnbPhase[]>(offboardingPhases);
