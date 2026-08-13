@@ -104,12 +104,40 @@ export type OnbCandidate = {
   stage: string;
 };
 
+// Candidatos en proceso = propuesta aceptada + contrato firmado, todavía NO iniciaron
+// su onboarding. Son exactamente las mismas personas que "Próximos ingresos" en Nómina.
 export const onboardingCandidates: OnbCandidate[] = [
-  { id: "C-01", name: "Martina López", role: "Diseñadora Sr", area: "Diseño", startDate: "2025-07-01", stage: "Firma de contrato" },
-  { id: "C-02", name: "Andrés Ruiz", role: "Ingeniero QA", area: "Ingeniería", startDate: "2025-07-03", stage: "Documentación" },
-  { id: "C-03", name: "Valeria Núñez", role: "Content Strategist", area: "Marketing", startDate: "2025-07-08", stage: "Firma de contrato" },
-  { id: "C-04", name: "Diego Fuentes", role: "Data Engineer", area: "Analítica", startDate: "2025-07-15", stage: "Referencias" },
+  { id: "C-01", name: "Martina López",  role: "Diseñadora Sr",       area: "Diseño",     startDate: "2026-09-01", stage: "Contrato firmado" },
+  { id: "C-02", name: "Andrés Ruiz",    role: "Ingeniero QA",        area: "Ingeniería", startDate: "2026-09-03", stage: "Contrato firmado" },
+  { id: "C-03", name: "Valeria Núñez",  role: "Content Strategist",  area: "Marketing",  startDate: "2026-09-08", stage: "Contrato firmado" },
+  { id: "C-04", name: "Diego Fuentes",  role: "Data Engineer",       area: "Analítica",  startDate: "2026-09-15", stage: "Contrato firmado" },
 ];
+
+/** Próximos ingresos en Nómina — derivado de los candidatos, para no duplicar personas. */
+export type UpcomingHire = {
+  id: string; name: string; role: string; dept: string; country: string; office: string;
+  modality: "Presencial" | "Híbrido" | "Remoto"; joined: string; birthday: string;
+  lead: string; email: string; status: "Activo"; startDate: string;
+};
+
+const upcomingExtras: Record<string, Pick<UpcomingHire, "country" | "office" | "modality" | "birthday" | "lead" | "email">> = {
+  "C-01": { country: "Argentina", office: "Buenos Aires", modality: "Híbrido",    birthday: "1993-04-12", lead: "Sofía Almeida",    email: "martina.lopez@huma.app" },
+  "C-02": { country: "Argentina", office: "Buenos Aires", modality: "Presencial", birthday: "1990-02-20", lead: "Noah Becker",      email: "andres.ruiz@huma.app" },
+  "C-03": { country: "Uruguay",   office: "Remoto",       modality: "Remoto",     birthday: "1995-11-02", lead: "Florencia Méndez", email: "valeria.nunez@huma.app" },
+  "C-04": { country: "Chile",     office: "Remoto",       modality: "Remoto",     birthday: "1992-07-30", lead: "Florencia Méndez", email: "diego.fuentes@huma.app" },
+};
+
+export const upcomingHires: UpcomingHire[] = onboardingCandidates.map((c) => ({
+  id: c.id,
+  name: c.name,
+  role: c.role,
+  dept: c.area,
+  joined: c.startDate,
+  startDate: c.startDate,
+  status: "Activo" as const,
+  ...upcomingExtras[c.id],
+}));
+
 
 export type OnbPhase = {
   id: string;
@@ -443,29 +471,36 @@ export const offboardingPhases: OnbPhase[] = [
   },
 ];
 
-// ---------- Tareas próximos 7 días ----------
+// ---------- Tareas pendientes (hoy / mañana / próximos 7 días) ----------
+export type TaskBucket = "today" | "tomorrow" | "week";
+
 export type Next7Task = {
   id: number;
   title: string;
   person: string;
   when: string;
   owner: string;
+  bucket: TaskBucket;
   status: "Pendiente" | "Programada" | "En curso";
 };
 
 export const onboardingNext7Days: Next7Task[] = [
-  { id: 1, title: "Enviar mail de bienvenida",           person: "Sofía Almeida",  when: "Hoy, 09:00",       owner: "RRHH",       status: "Pendiente"  },
-  { id: 2, title: "Coordinar reunión con stakeholders",  person: "Noah Becker",    when: "Mañana, 11:00",    owner: "Líder de área", status: "Programada" },
-  { id: 3, title: "Check-in de primera semana",          person: "Camila Torres",  when: "Jueves, 15:00",    owner: "People Ops", status: "Programada" },
-  { id: 4, title: "Enviar encuesta del primer mes",      person: "Noah Becker",    when: "Viernes, 10:00",   owner: "People Ops", status: "Programada" },
+  { id: 1, title: "Enviar mail de bienvenida",           person: "Sofía Almeida",  when: "Hoy, 09:00",     owner: "RRHH",          bucket: "today",    status: "Pendiente"  },
+  { id: 5, title: "Preparar accesos y equipo",           person: "Valentina Ruiz", when: "Hoy, 12:00",     owner: "IT",            bucket: "today",    status: "Pendiente"  },
+  { id: 2, title: "Coordinar reunión con stakeholders",  person: "Noah Becker",    when: "Mañana, 11:00",  owner: "Líder de área", bucket: "tomorrow", status: "Programada" },
+  { id: 6, title: "Asignar buddy y agenda de día 1",     person: "Felipe González",when: "Mañana, 16:00",  owner: "People Ops",    bucket: "tomorrow", status: "Programada" },
+  { id: 3, title: "Check-in de primera semana",          person: "Camila Torres",  when: "Jueves, 15:00",  owner: "People Ops",    bucket: "week",     status: "Programada" },
+  { id: 4, title: "Enviar encuesta del primer mes",      person: "Noah Becker",    when: "Viernes, 10:00", owner: "People Ops",    bucket: "week",     status: "Programada" },
 ];
 
 export const offboardingNext7Days: Next7Task[] = [
-  { id: 1, title: "Gestionar devolución de equipos",     person: "Gustavo Índigo", when: "Hoy, 17:00",       owner: "IT",         status: "Pendiente"  },
-  { id: 2, title: "Entrevista de salida",                person: "Gustavo Índigo", when: "Viernes, 11:00",   owner: "RRHH",       status: "Programada" },
-  { id: 3, title: "Revocar accesos",                     person: "Marina Silva",   when: "Lunes, 09:00",     owner: "IT",         status: "Programada" },
-  { id: 4, title: "Enviar encuesta de salida",           person: "Marina Silva",   when: "Martes, 10:00",    owner: "RRHH",       status: "Programada" },
+  { id: 1, title: "Gestionar devolución de equipos",     person: "Gustavo Índigo", when: "Hoy, 17:00",     owner: "IT",   bucket: "today",    status: "Pendiente"  },
+  { id: 5, title: "Cierre de cuentas y licencias",       person: "Gustavo Índigo", when: "Hoy, 18:00",     owner: "IT",   bucket: "today",    status: "Pendiente"  },
+  { id: 3, title: "Revocar accesos",                     person: "Marina Silva",   when: "Mañana, 09:00",  owner: "IT",   bucket: "tomorrow", status: "Programada" },
+  { id: 2, title: "Entrevista de salida",                person: "Gustavo Índigo", when: "Viernes, 11:00", owner: "RRHH", bucket: "week",     status: "Programada" },
+  { id: 4, title: "Enviar encuesta de salida",           person: "Marina Silva",   when: "Martes, 10:00",  owner: "RRHH", bucket: "week",     status: "Programada" },
 ];
+
 
 // ---------- Legajos ----------
 export type PersonnelRecord = {

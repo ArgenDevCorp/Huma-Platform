@@ -19,9 +19,10 @@ import {
 } from "lucide-react";
 import {
   onboardingPhases, onboardingCandidates, onboardingNext7Days,
-  newHiresInProgress, type OnbStep, type OnbPhase, type Next7Task,
+  newHiresInProgress, type OnbStep, type OnbPhase,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
+import { PendingTasks } from "@/components/pending-tasks";
 
 export const Route = createFileRoute("/dashboard/onboarding")({ component: Onboarding });
 
@@ -193,33 +194,6 @@ function CollaboratorsInProgress({
   );
 }
 
-function Next7DaysRow({ a }: { a: Next7Task }) {
-  const isPend = a.status === "Pendiente";
-  return (
-    <li className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
-      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-        <CheckCircle2 className="h-4 w-4" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{a.title}</p>
-        <p className="truncate text-xs text-muted-foreground">{a.person} · {a.when} · Responsable: {a.owner}</p>
-      </div>
-      <Badge
-        variant="secondary"
-        className={cn(
-          "gap-1 text-[11px]",
-          isPend ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700",
-        )}
-      >
-        <span className={cn("h-1.5 w-1.5 rounded-full", isPend ? "bg-rose-500" : "bg-emerald-500")} />
-        {isPend ? "Pendiente" : "Programado"}
-      </Badge>
-      <Button size="sm" className="gap-1.5">
-        <CheckCircle2 className="h-3.5 w-3.5" /> Completar tarea
-      </Button>
-    </li>
-  );
-}
 
 function Onboarding() {
   const [phases, setPhases] = useState<OnbPhase[]>(onboardingPhases);
@@ -376,17 +350,9 @@ function Onboarding() {
           ))}
         </div>
 
-        {/* Tareas próximos 7 días */}
-        <Card className="p-6">
-          <div className="flex items-center gap-2">
-            <ListChecks className="h-4 w-4 text-primary" />
-            <h3 className="text-lg font-semibold">Pendientes de Onboarding</h3>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">Próximos 7 días</p>
-          <ul className="mt-4 space-y-2">
-            {onboardingNext7Days.map((a) => <Next7DaysRow key={a.id} a={a} />)}
-          </ul>
-        </Card>
+        {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
+        <PendingTasks title="Pendientes de Onboarding" tasks={onboardingNext7Days} />
+
       </div>
     </TooltipProvider>
   );

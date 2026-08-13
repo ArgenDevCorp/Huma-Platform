@@ -10,18 +10,21 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard/settings")({ component: Settings });
 
-const DEFAULT_ORDER = [
-  { id: "overview",    label: "Resumen" },
-  { id: "onboarding",  label: "Onboarding" },
-  { id: "payroll",     label: "Nómina" },
-  { id: "records",     label: "Legajos" },
-  { id: "offboarding", label: "Offboarding" },
-  { id: "calendar",    label: "Calendarios" },
-  { id: "analytics",   label: "Analytics" },
-  { id: "surveys",     label: "Encuestas" },
-  { id: "templates",   label: "Plantillas" },
-  { id: "admin",       label: "Administración" },
-  { id: "settings",    label: "Ajustes" },
+type MenuItem = { id: string; label: string; enabled: boolean };
+
+const DEFAULT_ORDER: MenuItem[] = [
+  { id: "overview",    label: "Resumen",        enabled: true },
+  { id: "onboarding",  label: "Onboarding",     enabled: true },
+  { id: "payroll",     label: "Nómina",         enabled: true },
+  { id: "records",     label: "Legajos",        enabled: true },
+  { id: "documents",   label: "Documentos",     enabled: true },
+  { id: "offboarding", label: "Offboarding",    enabled: true },
+  { id: "calendar",    label: "Calendarios",    enabled: true },
+  { id: "analytics",   label: "Analytics",      enabled: true },
+  { id: "surveys",     label: "Encuestas",      enabled: true },
+  { id: "templates",   label: "Plantillas",     enabled: true },
+  { id: "admin",       label: "Administración", enabled: true },
+  { id: "settings",    label: "Ajustes",        enabled: true },
 ];
 
 const THEME_KEY = "huma-theme";
@@ -96,7 +99,7 @@ function LogoUploader({
 function Settings() {
   const [theme, setTheme] = useLocal<"light" | "dark">(THEME_KEY, "light");
   const [lang, setLang] = useLocal<"es" | "en">(LANG_KEY, "es");
-  const [order, setOrder] = useLocal<typeof DEFAULT_ORDER>(ORDER_KEY, DEFAULT_ORDER);
+  const [order, setOrder] = useLocal<MenuItem[]>(ORDER_KEY, DEFAULT_ORDER);
   const [companyName, setCompanyName] = useLocal<string>(COMPANY_NAME_KEY, "HUMA");
 
   useEffect(() => {
@@ -113,7 +116,9 @@ function Settings() {
     next.splice(to, 0, it);
     set_order(next);
   };
-  const set_order = (v: typeof DEFAULT_ORDER) => setOrder(v);
+  const set_order = (v: MenuItem[]) => setOrder(v);
+  const toggleItem = (id: string) =>
+    setOrder(order.map((o) => (o.id === id ? { ...o, enabled: !o.enabled } : o)));
 
   // Simple drag & drop with HTML5
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -188,8 +193,8 @@ function Settings() {
       {/* Personalizar menú */}
       <section className="space-y-3">
         <h2 className="text-lg font-bold uppercase tracking-tight">{T("Personalizar menú","Customize menu")}</h2>
-        <p className="text-xs text-muted-foreground">{T("Arrastrá los ítems para reordenar el menú lateral.","Drag items to reorder the sidebar.")}</p>
-        <Card className="p-4 max-w-md">
+        <p className="text-xs text-muted-foreground">{T("Arrastrá los ítems para reordenar el menú lateral y usá el interruptor para mostrar u ocultar cada sección.","Drag items to reorder the sidebar and use the switch to show or hide each section.")}</p>
+        <Card className="p-4 max-w-lg">
           <ul className="space-y-1.5">
             {order.map((it, i) => (
               <li
@@ -204,8 +209,24 @@ function Settings() {
                 )}
               >
                 <GripVertical className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-medium flex-1">{it.label}</span>
+                <span className={cn("text-sm font-medium flex-1", it.enabled === false && "text-muted-foreground line-through")}>
+                  {it.label}
+                </span>
                 <Badge variant="secondary" className="text-[10px]">{i + 1}</Badge>
+                <button
+                  type="button"
+                  onClick={() => toggleItem(it.id)}
+                  aria-label={it.enabled === false ? "Activar sección" : "Desactivar sección"}
+                  className={cn(
+                    "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                    it.enabled === false ? "bg-muted-foreground/30" : "bg-primary",
+                  )}
+                >
+                  <span className={cn(
+                    "absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-all",
+                    it.enabled === false ? "left-0.5" : "left-[1.125rem]",
+                  )} />
+                </button>
               </li>
             ))}
           </ul>

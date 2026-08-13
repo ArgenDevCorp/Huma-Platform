@@ -103,15 +103,25 @@ function Templates() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-4xl font-black uppercase tracking-tight">PLANTILLAS</h1>
-          <p className="text-sm text-muted-foreground">Correos y comunicaciones listos para usar, con variables dinámicas.</p>
-        </div>
-        <Button className="gap-1.5" onClick={createNew}>
-          <Plus className="h-4 w-4" /> Crear nueva plantilla
-        </Button>
+      <div>
+        <h1 className="text-4xl font-black uppercase tracking-tight">PLANTILLAS</h1>
+        <p className="text-sm text-muted-foreground">Correos y comunicaciones listos para usar, con variables dinámicas.</p>
       </div>
+
+      {/* Acción principal primero */}
+      <button
+        type="button"
+        onClick={createNew}
+        className="flex w-full items-center gap-4 rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 px-5 py-5 text-left transition-all hover:border-primary hover:bg-primary/10"
+      >
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+          <Plus className="h-5 w-5" />
+        </span>
+        <span>
+          <span className="block text-base font-bold uppercase tracking-tight">+ Nueva plantilla</span>
+          <span className="block text-xs text-muted-foreground">Creá una comunicación desde cero con variables dinámicas.</span>
+        </span>
+      </button>
 
       <Card className="p-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Variables disponibles</p>
@@ -122,18 +132,21 @@ function Templates() {
         </div>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {/* Listado horizontal (filas) */}
+      <div className="space-y-2">
         {items.map((t) => (
-          <Card key={t.id} className="flex flex-col p-5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: VIOLET }}>
-                <Mail className="h-4 w-4" />
-              </div>
-              <Badge variant="secondary" className="text-[10px]">Plantilla</Badge>
+          <Card key={t.id} className="flex flex-wrap items-center gap-4 p-4 transition-shadow hover:shadow-sm">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: VIOLET }}>
+              <Mail className="h-4 w-4" />
             </div>
-            <p className="mt-3 text-base font-semibold">{t.name}</p>
-            <p className="mt-1 flex-1 text-xs text-muted-foreground">{t.desc}</p>
-            <div className="mt-4 flex flex-wrap gap-1.5">
+            <div className="min-w-[12rem] flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-base font-semibold">{t.name}</p>
+                <Badge variant="secondary" className="text-[10px]">Plantilla</Badge>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t.desc}</p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openTemplate(t.id, "view")}>
                 <Eye className="h-3.5 w-3.5" /> Ver
               </Button>
@@ -147,6 +160,7 @@ function Templates() {
           </Card>
         ))}
       </div>
+
 
       <Dialog open={openId !== null} onOpenChange={(v) => !v && closeModal()}>
         <DialogContent className="max-w-4xl">

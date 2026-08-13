@@ -15,6 +15,8 @@ import {
   Clock, CheckCircle2, AlertTriangle, Search, ArrowLeft, ArrowRight,
 } from "lucide-react";
 import { employees } from "@/lib/sample-data";
+import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER } from "@/lib/doc-categories";
+import { peopleStore } from "@/lib/people-store";
 
 export const Route = createFileRoute("/dashboard/documents")({ component: DocumentsPage });
 
@@ -56,7 +58,7 @@ function pushSignedToRecords(d: SignDoc) {
   try {
     const raw = localStorage.getItem(SIGNED_KEY);
     const list = raw ? (JSON.parse(raw) as any[]) : [];
-    list.push({ recipient: d.recipient, name: d.name, signedAt: d.signedAt, folder: "laboral" });
+    list.push({ recipient: d.recipient, name: d.name, signedAt: d.signedAt, folder: DOC_CATEGORY_FOLDER[d.type] ?? "laboral" });
     localStorage.setItem(SIGNED_KEY, JSON.stringify(list));
   } catch {}
 }
@@ -88,6 +90,8 @@ function DocumentsPage() {
   const [docs, setDocs] = useState<SignDoc[]>([]);
   const [tab, setTab] = useState<"pending" | "signed">("pending");
   const [openNew, setOpenNew] = useState(false);
+  const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
 
   useEffect(() => { setDocs(readDocs()); }, []);
   useEffect(() => { if (docs.length) writeDocs(docs); }, [docs]);
@@ -100,8 +104,14 @@ function DocumentsPage() {
     return { total, pending, signed, expired };
   }, [docs]);
 
-  const pendingList = docs.filter((d) => d.status === "pending" || d.status === "expired" || d.status === "cancelled");
-  const signedList = docs.filter((d) => d.status === "signed");
+  const matches = (d: SignDoc) => {
+    const q = query.trim().toLowerCase();
+    const okQ = !q || [d.name, d.recipient, d.type].join(" ").toLowerCase().includes(q);
+    const okT = typeFilter === "all" || d.type === typeFilter;
+    return okQ && okT;
+  };
+  const pendingList = docs.filter((d) => d.status !== "signed").filter(matches);
+  const signedList = docs.filter((d) => d.status === "signed").filter(matches);
 
   const resend = (id: string) => alert("Aviso de firma reenviado al colaborador.");
   const view = (d: SignDoc) => alert(`Vista previa: ${d.name}`);
@@ -112,6 +122,7 @@ function DocumentsPage() {
       if (d.id !== id) return d;
       const signed: SignDoc = { ...d, status: "signed", signedAt: new Date().toISOString().slice(0, 10) };
       pushSignedToRecords(signed);
+      peopleStore.notifySigned(signed.recipient, signed.name);
       return signed;
     }));
 
@@ -154,6 +165,23 @@ function DocumentsPage() {
         <KpiCard icon={<CheckCircle2 className="h-4 w-4" />} label="Firmados"          value={kpis.signed}  tint="#d1fae5" fg="#065f46" />
         <KpiCard icon={<AlertTriangle className="h-4 w-4" />} label="Vencidos"         value={kpis.expired} tint="#fee2e2" fg="#991b1b" />
       </div>
+
+      <Card className="flex flex-wrap items-center gap-3 p-3">
+        <div className="relative min-w-[16rem] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por nombre de documento o colaborador…" className="pl-9" />
+        </div>
+        <select
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value)}
+          aria-label="Filtrar por tipo de documento"
+          className="rounded-md border border-border bg-background px-3 py-2 text-sm"
+        >
+          <option value="all">Todos los tipos</option>
+          {DOC_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </Card>
 
       <div className="flex flex-wrap gap-2">
         <TabPill active={tab === "pending"} onClick={() => setTab("pending")}>
@@ -286,9 +314,8 @@ function NewDocumentDialog({
   onCreate: (d: Omit<SignDoc, "id" | "sentAt" | "status">) => void;
 }) {
   const [step, setStep] = useState(1);
-  const [source, setSource] = useState<"upload" | "template" | null>(null);
   const [fileName, setFileName] = useState("");
-  const [docType, setDocType] = useState("Contrato");
+  const [docType, setDocType] = useState<string>(DOC_CATEGORIES[1]);
   const [recipients, setRecipients] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -296,7 +323,7 @@ function NewDocumentDialog({
 
   useEffect(() => {
     if (open) {
-      setStep(1); setSource(null); setFileName(""); setDocType("Contrato");
+      setStep(1); setFileName(""); setDocType(DOC_CATEGORIES[1]);
       setRecipients([]); setQ(""); setDueDate(""); setMessage("");
     }
   }, [open]);
@@ -311,7 +338,7 @@ function NewDocumentDialog({
     setRecipients((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
 
   const canNext =
-    (step === 1 && !!source && !!fileName) ||
+    (step === 1 && !!fileName) ||
     (step === 2 && recipients.length > 0) ||
     step === 3;
 
@@ -334,7 +361,7 @@ function NewDocumentDialog({
             <FileSignature className="h-5 w-5" /> Nuevo documento — Paso {step} de 3
           </DialogTitle>
           <DialogDescription>
-            {step === 1 && "Elegí un PDF a firmar."}
+            {step === 1 && "Subí un PDF y elegí la categoría del Legajo."}
             {step === 2 && "Seleccioná uno o varios colaboradores."}
             {step === 3 && "Revisá y enviá la solicitud."}
           </DialogDescription>
@@ -342,48 +369,27 @@ function NewDocumentDialog({
 
         {step === 1 && (
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setSource("upload")}
-                className={`rounded-xl border p-4 text-left transition-colors ${source === "upload" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}
-              >
-                <div className="mb-2 grid h-10 w-10 place-items-center rounded-lg" style={{ background: "#ebdcf5", color: "#6e1b87" }}>
-                  <Upload className="h-5 w-5" />
-                </div>
-                <p className="font-semibold">📤 Subir PDF</p>
-                <p className="text-xs text-muted-foreground">Cargá un archivo desde tu dispositivo.</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setSource("template"); setFileName("Contrato de trabajo (plantilla).pdf"); }}
-                className={`rounded-xl border p-4 text-left transition-colors ${source === "template" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}
-              >
-                <div className="mb-2 grid h-10 w-10 place-items-center rounded-lg" style={{ background: "#d1fae5", color: "#065f46" }}>
-                  <FileText className="h-5 w-5" />
-                </div>
-                <p className="font-semibold">📄 Elegir de Plantillas</p>
-                <p className="text-xs text-muted-foreground">Reutilizá una plantilla del módulo Plantillas.</p>
-              </button>
+            <div className="space-y-2">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">📤 Subir PDF</label>
+              <Input type="file" accept="application/pdf"
+                onChange={(e) => setFileName(e.target.files?.[0]?.name || "")} />
+              {fileName && <p className="text-xs text-muted-foreground">Seleccionado: {fileName}</p>}
             </div>
-
-            {source === "upload" && (
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Archivo PDF</label>
-                <Input type="file" accept="application/pdf"
-                  onChange={(e) => setFileName(e.target.files?.[0]?.name || "")} />
-                {fileName && <p className="text-xs text-muted-foreground">Seleccionado: {fileName}</p>}
-              </div>
-            )}
-
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Nombre del documento</label>
                 <Input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="Contrato de trabajo.pdf" />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Tipo</label>
-                <Input value={docType} onChange={(e) => setDocType(e.target.value)} placeholder="Contrato, NDA, Política…" />
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Categoría del Legajo</label>
+                <select
+                  value={docType}
+                  onChange={(e) => setDocType(e.target.value)}
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                >
+                  {DOC_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <p className="text-[11px] text-muted-foreground">Al firmarse, el documento se archiva en esta carpeta del Legajo.</p>
               </div>
             </div>
           </div>
@@ -394,6 +400,16 @@ function NewDocumentDialog({
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, área o puesto…" className="pl-9" />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">{recipients.length} seleccionados</p>
+              <div className="flex gap-1.5">
+                <Button size="sm" variant="outline"
+                  onClick={() => setRecipients(Array.from(new Set([...recipients, ...filtered.map((e) => e.name)])))}>
+                  Seleccionar todos
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setRecipients([])}>Limpiar</Button>
+              </div>
             </div>
             <div className="max-h-72 overflow-y-auto rounded-lg border border-border">
               {filtered.map((e) => {

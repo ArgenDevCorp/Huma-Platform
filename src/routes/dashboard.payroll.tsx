@@ -18,9 +18,13 @@ import {
   Plus, Rocket, UserX, CalendarClock,
 } from "lucide-react";
 import {
-  employees, exits, exitExtras, personalEmails,
-  type Employee, type Exit,
+  employees, exits, exitExtras, personalEmails, upcomingHires,
+  type Employee, type Exit, type UpcomingHire,
 } from "@/lib/sample-data";
+import { ActionButton } from "@/components/action-button";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { peopleStore } from "@/lib/people-store";
+
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard/payroll")({ component: Payroll });
@@ -203,16 +207,12 @@ function EmployeesTable({
                 <TableCell>
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {onOnboard && (
-                      <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
-                        onClick={() => onOnboard(e.name)}>
-                        <Rocket className="h-3.5 w-3.5" /> Iniciar onboarding
-                      </Button>
+                      <ActionButton icon={Rocket} tone="go" compact
+                        label="Iniciar onboarding" onClick={() => onOnboard(e.name)} />
                     )}
                     {onOffboard && (
-                      <Button size="sm" className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
-                        onClick={() => onOffboard(e.name)}>
-                        <UserX className="h-3.5 w-3.5" /> Dar de baja
-                      </Button>
+                      <ActionButton icon={UserX} tone="stop" compact
+                        label="Dar de baja" onClick={() => onOffboard(e.name)} />
                     )}
                   </div>
                 </TableCell>
@@ -228,7 +228,7 @@ function EmployeesTable({
   );
 }
 
-function ExitsTable({ rows }: { rows: Exit[] }) {
+function ExitsTable({ rows, onOnboard }: { rows: Exit[]; onOnboard?: (name: string) => void }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
@@ -242,6 +242,7 @@ function ExitsTable({ rows }: { rows: Exit[] }) {
             <TableHead>Antigüedad</TableHead>
             <TableHead>Mail personal</TableHead>
             <TableHead>Motivo</TableHead>
+            {onOnboard && <TableHead className="text-right">Acciones</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -257,11 +258,19 @@ function ExitsTable({ rows }: { rows: Exit[] }) {
                 <TableCell>{x.tenure}</TableCell>
                 <TableCell className="text-primary">{extra?.personalEmail ?? "—"}</TableCell>
                 <TableCell><Badge variant="secondary" className="text-[11px]">{x.reason}</Badge></TableCell>
+                {onOnboard && (
+                  <TableCell>
+                    <div className="flex justify-end">
+                      <ActionButton icon={Rocket} tone="go" compact
+                        label="Iniciar onboarding" onClick={() => onOnboard(x.name)} />
+                    </div>
+                  </TableCell>
+                )}
               </TableRow>
             );
           })}
           {rows.length === 0 && (
-            <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
+            <TableRow><TableCell colSpan={onOnboard ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
@@ -319,16 +328,12 @@ function HistoryTable({
                 <TableCell>
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {onOnboard && (
-                      <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
-                        onClick={() => onOnboard(r.name)}>
-                        <Rocket className="h-3.5 w-3.5" /> Iniciar onboarding
-                      </Button>
+                      <ActionButton icon={Rocket} tone="go" compact
+                        label="Iniciar onboarding" onClick={() => onOnboard(r.name)} />
                     )}
                     {onOffboard && r.status === "Activo" && (
-                      <Button size="sm" className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
-                        onClick={() => onOffboard(r.name)}>
-                        <UserX className="h-3.5 w-3.5" /> Dar de baja
-                      </Button>
+                      <ActionButton icon={UserX} tone="stop" compact
+                        label="Dar de baja" onClick={() => onOffboard(r.name)} />
                     )}
                   </div>
                 </TableCell>
@@ -343,14 +348,6 @@ function HistoryTable({
     </div>
   );
 }
-
-type UpcomingHire = Employee & { startDate: string };
-
-const upcomingHires: UpcomingHire[] = [
-  { id: "u1", name: "Mateo Rivera",    role: "Product Designer", dept: "Diseño",     country: "Argentina", office: "Buenos Aires", modality: "Híbrido",    joined: "2026-08-01", birthday: "1993-04-12", lead: "Sofía Almeida",    email: "mateo@huma.app",   status: "Activo", startDate: "2026-08-01" },
-  { id: "u2", name: "Julieta Ferrari", role: "Data Analyst",     dept: "Analytics",  country: "Uruguay",   office: "Remoto",       modality: "Remoto",     joined: "2026-08-05", birthday: "1995-11-02", lead: "Florencia Méndez", email: "julieta@huma.app", status: "Activo", startDate: "2026-08-05" },
-  { id: "u3", name: "Bruno Sanz",      role: "Backend Engineer", dept: "Ingeniería", country: "Argentina", office: "Buenos Aires", modality: "Presencial", joined: "2026-08-12", birthday: "1990-02-20", lead: "Noah Becker",      email: "bruno@huma.app",   status: "Activo", startDate: "2026-08-12" },
-];
 
 function Payroll() {
   const [tab, setTab] = useState<Tab>("actuales");
@@ -439,6 +436,9 @@ function Payroll() {
   const doOffboard = (name: string) => setConfirm({ kind: "off", name });
   const confirmAction = () => {
     if (!confirm) return;
+    const person = { id: confirm.name, name: confirm.name };
+    if (confirm.kind === "onb") peopleStore.startOnboarding(person);
+    else peopleStore.startOffboarding(person);
     setFlash(confirm.kind === "onb"
       ? `${confirm.name} fue agregado al módulo Onboarding.`
       : `${confirm.name} fue agregado al módulo Offboarding.`);
@@ -451,6 +451,7 @@ function Payroll() {
     filteredUpcoming.map((e) => [e.name, e.role, e.dept, e.country, e.modality, e.joined, e.lead, e.email]));
 
   return (
+    <TooltipProvider delayDuration={100}>
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-4xl font-black uppercase tracking-tight">NÓMINA</h1>
@@ -516,7 +517,7 @@ function Payroll() {
       {tab === "bajas" && (
         <>
           <FiltersBar filters={fB} onChange={setFB} areas={areasX} roles={rolesX} countries={countriesX} onExport={exportBajas} />
-          <ExitsTable rows={filteredBajas} />
+          <ExitsTable rows={filteredBajas} onOnboard={doOnboard} />
         </>
       )}
 
@@ -552,5 +553,6 @@ function Payroll() {
         </DialogContent>
       </Dialog>
     </div>
+    </TooltipProvider>
   );
 }
