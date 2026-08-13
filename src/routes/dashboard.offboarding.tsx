@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import {
   offboardingPhases, offboardingInProgress, offboardingNext7Days,
-  type OnbStep, type OnbPhase, type Next7Task,
+  type OnbStep, type OnbPhase,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";

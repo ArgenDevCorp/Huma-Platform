@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import {
   onboardingPhases, onboardingCandidates, onboardingNext7Days,
-  newHiresInProgress, type OnbStep, type OnbPhase, type Next7Task,
+  newHiresInProgress, type OnbStep, type OnbPhase,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";
