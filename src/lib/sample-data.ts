@@ -443,29 +443,36 @@ export const offboardingPhases: OnbPhase[] = [
   },
 ];
 
-// ---------- Tareas próximos 7 días ----------
+// ---------- Tareas pendientes (hoy / mañana / próximos 7 días) ----------
+export type TaskBucket = "today" | "tomorrow" | "week";
+
 export type Next7Task = {
   id: number;
   title: string;
   person: string;
   when: string;
   owner: string;
+  bucket: TaskBucket;
   status: "Pendiente" | "Programada" | "En curso";
 };
 
 export const onboardingNext7Days: Next7Task[] = [
-  { id: 1, title: "Enviar mail de bienvenida",           person: "Sofía Almeida",  when: "Hoy, 09:00",       owner: "RRHH",       status: "Pendiente"  },
-  { id: 2, title: "Coordinar reunión con stakeholders",  person: "Noah Becker",    when: "Mañana, 11:00",    owner: "Líder de área", status: "Programada" },
-  { id: 3, title: "Check-in de primera semana",          person: "Camila Torres",  when: "Jueves, 15:00",    owner: "People Ops", status: "Programada" },
-  { id: 4, title: "Enviar encuesta del primer mes",      person: "Noah Becker",    when: "Viernes, 10:00",   owner: "People Ops", status: "Programada" },
+  { id: 1, title: "Enviar mail de bienvenida",           person: "Sofía Almeida",  when: "Hoy, 09:00",     owner: "RRHH",          bucket: "today",    status: "Pendiente"  },
+  { id: 5, title: "Preparar accesos y equipo",           person: "Valentina Ruiz", when: "Hoy, 12:00",     owner: "IT",            bucket: "today",    status: "Pendiente"  },
+  { id: 2, title: "Coordinar reunión con stakeholders",  person: "Noah Becker",    when: "Mañana, 11:00",  owner: "Líder de área", bucket: "tomorrow", status: "Programada" },
+  { id: 6, title: "Asignar buddy y agenda de día 1",     person: "Felipe González",when: "Mañana, 16:00",  owner: "People Ops",    bucket: "tomorrow", status: "Programada" },
+  { id: 3, title: "Check-in de primera semana",          person: "Camila Torres",  when: "Jueves, 15:00",  owner: "People Ops",    bucket: "week",     status: "Programada" },
+  { id: 4, title: "Enviar encuesta del primer mes",      person: "Noah Becker",    when: "Viernes, 10:00", owner: "People Ops",    bucket: "week",     status: "Programada" },
 ];
 
 export const offboardingNext7Days: Next7Task[] = [
-  { id: 1, title: "Gestionar devolución de equipos",     person: "Gustavo Índigo", when: "Hoy, 17:00",       owner: "IT",         status: "Pendiente"  },
-  { id: 2, title: "Entrevista de salida",                person: "Gustavo Índigo", when: "Viernes, 11:00",   owner: "RRHH",       status: "Programada" },
-  { id: 3, title: "Revocar accesos",                     person: "Marina Silva",   when: "Lunes, 09:00",     owner: "IT",         status: "Programada" },
-  { id: 4, title: "Enviar encuesta de salida",           person: "Marina Silva",   when: "Martes, 10:00",    owner: "RRHH",       status: "Programada" },
+  { id: 1, title: "Gestionar devolución de equipos",     person: "Gustavo Índigo", when: "Hoy, 17:00",     owner: "IT",   bucket: "today",    status: "Pendiente"  },
+  { id: 5, title: "Cierre de cuentas y licencias",       person: "Gustavo Índigo", when: "Hoy, 18:00",     owner: "IT",   bucket: "today",    status: "Pendiente"  },
+  { id: 3, title: "Revocar accesos",                     person: "Marina Silva",   when: "Mañana, 09:00",  owner: "IT",   bucket: "tomorrow", status: "Programada" },
+  { id: 2, title: "Entrevista de salida",                person: "Gustavo Índigo", when: "Viernes, 11:00", owner: "RRHH", bucket: "week",     status: "Programada" },
+  { id: 4, title: "Enviar encuesta de salida",           person: "Marina Silva",   when: "Martes, 10:00",  owner: "RRHH", bucket: "week",     status: "Programada" },
 ];
+
 
 // ---------- Legajos ----------
 export type PersonnelRecord = {
