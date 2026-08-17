@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { Toaster } from "@/components/ui/sonner";
+
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -79,13 +81,19 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => {
-    // Light-only mode for now — force-remove any persisted dark theme.
-    document.documentElement.classList.remove("dark");
-    try { localStorage.removeItem("huma-theme"); } catch {}
+    // Aplica el tema guardado en Ajustes (claro / oscuro).
+    try {
+      const raw = localStorage.getItem("huma-theme");
+      const theme = raw ? (JSON.parse(raw) as string) : "light";
+      document.documentElement.classList.toggle("dark", theme === "dark");
+    } catch {
+      document.documentElement.classList.remove("dark");
+    }
   }, []);
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
+      <Toaster position="top-right" richColors />
     </QueryClientProvider>
   );
 }

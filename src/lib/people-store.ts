@@ -20,6 +20,12 @@ type State = {
   startedOnboarding: string[];
   /** nombres enviados a offboarding en esta sesión */
   startedOffboarding: string[];
+  /** nombre -> fecha de egreso (ISO) elegida al dar de baja */
+  exitDates: Record<string, string>;
+  /** bajas canceladas en esta sesión */
+  cancelledExits: string[];
+  /** personas históricas reactivadas y enviadas directo a nómina */
+  reactivated: string[];
   notifications: Notification[];
 };
 
@@ -29,6 +35,9 @@ const initial: State = {
   overrides: {},
   startedOnboarding: [],
   startedOffboarding: [],
+  exitDates: {},
+  cancelledExits: [],
+  reactivated: [],
   notifications: [],
 };
 
@@ -98,10 +107,12 @@ export const peopleStore = {
     });
   },
 
-  startOffboarding(person: { id: string; name: string }) {
+  startOffboarding(person: { id: string; name: string }, exitDate?: string) {
     setState((s) => ({
       ...s,
       overrides: { ...s.overrides, [person.id]: "en_offboarding" },
+      cancelledExits: s.cancelledExits.filter((n) => n !== person.name),
+      exitDates: exitDate ? { ...s.exitDates, [person.name]: exitDate } : s.exitDates,
       startedOffboarding: s.startedOffboarding.includes(person.name)
         ? s.startedOffboarding
         : [...s.startedOffboarding, person.name],
@@ -109,9 +120,48 @@ export const peopleStore = {
     pushNotification({
       kind: "offboarding",
       title: "Baja iniciada",
-      body: `${person.name} fue enviado al flujo de Offboarding.`,
+      body: exitDate
+        ? `${person.name} fue enviado al flujo de Offboarding. Fecha de egreso: ${exitDate}.`
+        : `${person.name} fue enviado al flujo de Offboarding.`,
     });
   },
+
+  /** Cancela una baja: la persona vuelve a estar disponible. */
+  cancelExit(person: { id: string; name: string }) {
+    setState((s) => {
+      const { [person.name]: _drop, ...restDates } = s.exitDates;
+      return {
+        ...s,
+        overrides: { ...s.overrides, [person.id]: "activo" },
+        exitDates: restDates,
+        startedOffboarding: s.startedOffboarding.filter((n) => n !== person.name),
+        cancelledExits: s.cancelledExits.includes(person.name)
+          ? s.cancelledExits
+          : [...s.cancelledExits, person.name],
+      };
+    });
+    pushNotification({
+      kind: "info",
+      title: "Baja cancelada",
+      body: `Se canceló la baja de ${person.name}.`,
+    });
+  },
+
+  /** Reactiva una persona histórica llevándola directo a Nómina actual. */
+  reactivateToPayroll(person: { id: string; name: string }) {
+    setState((s) => ({
+      ...s,
+      overrides: { ...s.overrides, [person.id]: "activo" },
+      startedOffboarding: s.startedOffboarding.filter((n) => n !== person.name),
+      reactivated: s.reactivated.includes(person.name) ? s.reactivated : [...s.reactivated, person.name],
+    }));
+    pushNotification({
+      kind: "info",
+      title: "Colaborador reactivado",
+      body: `${person.name} volvió a Colaboradores actuales sin proceso de onboarding.`,
+    });
+  },
+
 
   notifySigned(recipient: string, docName: string) {
     pushNotification({
