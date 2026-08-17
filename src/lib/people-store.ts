@@ -20,6 +20,12 @@ type State = {
   startedOnboarding: string[];
   /** nombres enviados a offboarding en esta sesión */
   startedOffboarding: string[];
+  /** nombre -> fecha de egreso (ISO) elegida al dar de baja */
+  exitDates: Record<string, string>;
+  /** bajas canceladas en esta sesión */
+  cancelledExits: string[];
+  /** personas históricas reactivadas y enviadas directo a nómina */
+  reactivated: string[];
   notifications: Notification[];
 };
 
@@ -29,6 +35,9 @@ const initial: State = {
   overrides: {},
   startedOnboarding: [],
   startedOffboarding: [],
+  exitDates: {},
+  cancelledExits: [],
+  reactivated: [],
   notifications: [],
 };
 
