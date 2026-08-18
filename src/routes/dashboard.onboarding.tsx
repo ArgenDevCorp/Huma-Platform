@@ -237,14 +237,15 @@ function Onboarding() {
   const stats = useMemo(() => ([
     {
       label: "Candidatos en proceso",
-      value: String(onboardingCandidates.length),
+      value: String(newHiresInProgress.length),
       Icon: UserSearch,
       tone: "violet" as const,
-      help: "Personas que ya aceptaron la propuesta laboral y firmaron el contrato, pero aún no comenzaron a trabajar.",
+      help: "Personas que actualmente están dentro del proceso de onboarding. Coincide exactamente con el listado “Colaboradores en proceso de onboarding”.",
     },
     { label: "Ingresos próximos 7 días", value: "2", Icon: CalIcon, tone: "turq" as const },
     { label: "Tasa de finalización", value: "78%", Icon: CheckCircle2, tone: "yellow" as const },
   ]), []);
+
 
   const currentHire = newHiresInProgress.find((h) => h.id === selectedHire)!;
   const hiddenCount = hiddenIds.size;
