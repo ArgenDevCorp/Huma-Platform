@@ -75,7 +75,8 @@ export function PendingTasks({
   onComplete?: (id: number) => void;
 }) {
   const [localDone, setLocalDone] = useState<number[]>([]);
-  const [range, setRange] = useState<RangeKey>("all");
+  const [range, setRange] = useState<RangeKey>("today");
+
 
   const doneIds = doneIdsProp ?? localDone;
   const complete = (t: Next7Task) => {
