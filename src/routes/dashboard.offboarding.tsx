@@ -126,8 +126,14 @@ function PhaseCard({
 }
 
 function PeopleInProgress({
-  selected, onSelect,
-}: { selected: string; onSelect: (id: string) => void }) {
+  selected, onSelect, onCancelExit, cancelled,
+}: {
+  selected: string;
+  onSelect: (id: string) => void;
+  onCancelExit: (p: { id: string; name: string }) => void;
+  cancelled: string[];
+}) {
+
   return (
     <Card className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
