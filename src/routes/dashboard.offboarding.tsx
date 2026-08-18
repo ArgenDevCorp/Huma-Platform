@@ -176,13 +176,29 @@ function PeopleInProgress({
                 <p className="mt-0.5 text-sm font-medium">{p.nextAction}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">Responsable: {p.owner}</p>
               </div>
-              <Button
-                className="mt-3 w-full"
-                variant={active ? "default" : "outline"}
-                onClick={(e) => { e.stopPropagation(); onSelect(p.id); }}
-              >
-                Ver offboarding
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  className="flex-1"
+                  variant={active ? "default" : "outline"}
+                  onClick={(e) => { e.stopPropagation(); onSelect(p.id); }}
+                >
+                  Ver offboarding
+                </Button>
+                {cancelled.includes(p.name) ? (
+                  <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    Baja cancelada
+                  </span>
+                ) : (
+                  <Button
+                    variant="outline"
+                    className="gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 dark:text-rose-300"
+                    onClick={(e) => { e.stopPropagation(); onCancelExit({ id: p.id, name: p.name }); }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Cancelar baja
+                  </Button>
+                )}
+              </div>
+
             </button>
           );
         })}
