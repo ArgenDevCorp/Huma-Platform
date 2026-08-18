@@ -9,7 +9,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  UserMinus, User, Paperclip, MoreHorizontal, CheckCircle2, ListChecks,
+  UserMinus, User, MoreHorizontal, CheckCircle2, RotateCcw,
   Clock, Zap, Pencil, ArrowUp, ArrowDown, GripVertical, EyeOff, Eye,
   Plus, Layers,
 } from "lucide-react";
@@ -51,7 +51,6 @@ function StepRow({
       </div>
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><User className="h-3.5 w-3.5" />Asignar</Button>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Paperclip className="h-3.5 w-3.5" />Adjuntar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Pencil className="h-3.5 w-3.5" />Editar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={onHide} title="Ocultar tarea">
           <EyeOff className="h-3.5 w-3.5" />Ocultar

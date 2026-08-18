@@ -13,12 +13,12 @@ import {
 } from "@/components/ui/select";
 import {
   UserPlus, CheckCircle2, Calendar as CalIcon,
-  Clock, User, Zap, Paperclip, ClipboardList, MoreHorizontal,
+  Clock, User, Zap, MoreHorizontal, Link2,
   ListChecks, Pencil, ArrowUp, ArrowDown, GripVertical, UserSearch,
   HelpCircle, EyeOff, Eye, Plus, Layers,
 } from "lucide-react";
 import {
-  onboardingPhases, onboardingCandidates, onboardingNext7Days,
+  onboardingPhases, onboardingNext7Days,
   newHiresInProgress, type OnbStep, type OnbPhase,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
@@ -54,7 +54,6 @@ function StepRow({
       </div>
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><User className="h-3.5 w-3.5" />Asignar</Button>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Paperclip className="h-3.5 w-3.5" />Adjuntar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Pencil className="h-3.5 w-3.5" />Editar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={onHide} title="Ocultar tarea">
           <EyeOff className="h-3.5 w-3.5" />Ocultar
