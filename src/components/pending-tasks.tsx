@@ -19,11 +19,11 @@ const GROUPS: { key: TaskBucket; label: string; dot: string; ring: string; hint:
 ];
 
 const RANGES: { key: RangeKey; label: string }[] = [
-  { key: "all",      label: "Próximos 7 días" },
   { key: "today",    label: "Hoy" },
   { key: "tomorrow", label: "Mañana" },
-  { key: "week",     label: "Del día 3 al 7" },
+  { key: "all",      label: "Próximos 7 días" },
 ];
+
 
 function TaskRow({
   task, done, onComplete, accent,
@@ -75,7 +75,8 @@ export function PendingTasks({
   onComplete?: (id: number) => void;
 }) {
   const [localDone, setLocalDone] = useState<number[]>([]);
-  const [range, setRange] = useState<RangeKey>("all");
+  const [range, setRange] = useState<RangeKey>("today");
+
 
   const doneIds = doneIdsProp ?? localDone;
   const complete = (t: Next7Task) => {

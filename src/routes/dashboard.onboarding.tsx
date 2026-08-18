@@ -13,12 +13,12 @@ import {
 } from "@/components/ui/select";
 import {
   UserPlus, CheckCircle2, Calendar as CalIcon,
-  Clock, User, Zap, Paperclip, ClipboardList, MoreHorizontal,
+  Clock, User, Zap, MoreHorizontal, Link2,
   ListChecks, Pencil, ArrowUp, ArrowDown, GripVertical, UserSearch,
   HelpCircle, EyeOff, Eye, Plus, Layers,
 } from "lucide-react";
 import {
-  onboardingPhases, onboardingCandidates, onboardingNext7Days,
+  onboardingPhases, onboardingNext7Days,
   newHiresInProgress, type OnbStep, type OnbPhase,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
@@ -54,7 +54,6 @@ function StepRow({
       </div>
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><User className="h-3.5 w-3.5" />Asignar</Button>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Paperclip className="h-3.5 w-3.5" />Adjuntar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Pencil className="h-3.5 w-3.5" />Editar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={onHide} title="Ocultar tarea">
           <EyeOff className="h-3.5 w-3.5" />Ocultar
@@ -237,14 +236,15 @@ function Onboarding() {
   const stats = useMemo(() => ([
     {
       label: "Candidatos en proceso",
-      value: String(onboardingCandidates.length),
+      value: String(newHiresInProgress.length),
       Icon: UserSearch,
       tone: "violet" as const,
-      help: "Personas que ya aceptaron la propuesta laboral y firmaron el contrato, pero aún no comenzaron a trabajar.",
+      help: "Personas que actualmente están dentro del proceso de onboarding. Coincide exactamente con el listado “Colaboradores en proceso de onboarding”.",
     },
     { label: "Ingresos próximos 7 días", value: "2", Icon: CalIcon, tone: "turq" as const },
     { label: "Tasa de finalización", value: "78%", Icon: CheckCircle2, tone: "yellow" as const },
   ]), []);
+
 
   const currentHire = newHiresInProgress.find((h) => h.id === selectedHire)!;
   const hiddenCount = hiddenIds.size;

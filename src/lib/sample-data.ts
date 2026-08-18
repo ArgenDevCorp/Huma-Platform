@@ -290,7 +290,7 @@ export const offboardingSteps: OnbStep[] = [
   { id: 4, title: "Enviar encuesta de salida", done: false, owner: "RRHH", due: "25 jun", automation: "Encuesta" },
   { id: 5, title: "Coordinar devolución de equipos", done: false, owner: "IT", due: "27 jun" },
   { id: 6, title: "Revocar accesos", done: false, owner: "IT", due: "30 jun", automation: "Workflow accesos" },
-  { id: 7, title: "Descargar documentación relevante", done: false, owner: "RRHH", due: "30 jun" },
+  { id: 7, title: "Envío de Documentación Relevante", done: false, owner: "RRHH", due: "30 jun" },
   { id: 8, title: "Realizar entrevista de salida", done: false, owner: "RRHH", due: "1 jul" },
   { id: 9, title: "Cerrar proceso de offboarding", done: false, owner: "RRHH", due: "2 jul" },
 ];
@@ -456,7 +456,7 @@ export const offboardingPhases: OnbPhase[] = [
     steps: [
       { id: 511, title: "Gestionar devolución de equipos",  done: false, owner: "IT",       due: "27 jun" },
       { id: 512, title: "Revocar accesos",                  done: false, owner: "IT",       due: "30 jun", automation: "Workflow accesos" },
-      { id: 513, title: "Descargar documentación relevante",done: false, owner: "RRHH",     due: "30 jun" },
+      { id: 513, title: "Envío de Documentación Relevante",done: false, owner: "RRHH",     due: "30 jun" },
     ],
   },
   {

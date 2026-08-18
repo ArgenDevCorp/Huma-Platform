@@ -9,7 +9,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  UserMinus, User, Paperclip, MoreHorizontal, CheckCircle2, ListChecks,
+  UserMinus, User, MoreHorizontal, CheckCircle2, RotateCcw,
   Clock, Zap, Pencil, ArrowUp, ArrowDown, GripVertical, EyeOff, Eye,
   Plus, Layers,
 } from "lucide-react";
@@ -51,7 +51,6 @@ function StepRow({
       </div>
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><User className="h-3.5 w-3.5" />Asignar</Button>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Paperclip className="h-3.5 w-3.5" />Adjuntar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Pencil className="h-3.5 w-3.5" />Editar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={onHide} title="Ocultar tarea">
           <EyeOff className="h-3.5 w-3.5" />Ocultar
@@ -127,8 +126,14 @@ function PhaseCard({
 }
 
 function PeopleInProgress({
-  selected, onSelect,
-}: { selected: string; onSelect: (id: string) => void }) {
+  selected, onSelect, onCancelExit, cancelled,
+}: {
+  selected: string;
+  onSelect: (id: string) => void;
+  onCancelExit: (p: { id: string; name: string }) => void;
+  cancelled: string[];
+}) {
+
   return (
     <Card className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -171,13 +176,29 @@ function PeopleInProgress({
                 <p className="mt-0.5 text-sm font-medium">{p.nextAction}</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">Responsable: {p.owner}</p>
               </div>
-              <Button
-                className="mt-3 w-full"
-                variant={active ? "default" : "outline"}
-                onClick={(e) => { e.stopPropagation(); onSelect(p.id); }}
-              >
-                Ver offboarding
-              </Button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  className="flex-1"
+                  variant={active ? "default" : "outline"}
+                  onClick={(e) => { e.stopPropagation(); onSelect(p.id); }}
+                >
+                  Ver offboarding
+                </Button>
+                {cancelled.includes(p.name) ? (
+                  <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    Baja cancelada
+                  </span>
+                ) : (
+                  <Button
+                    variant="outline"
+                    className="gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 dark:text-rose-300"
+                    onClick={(e) => { e.stopPropagation(); onCancelExit({ id: p.id, name: p.name }); }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Cancelar baja
+                  </Button>
+                )}
+              </div>
+
             </button>
           );
         })}
@@ -226,15 +247,10 @@ function Offboarding() {
     setTimeout(() => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
 
-  const pendingTasks = useMemo(
-    () => phases.reduce((acc, p) => acc + p.steps.filter((s) => !s.done && !hiddenIds.has(s.id)).length, 0),
-    [phases, hiddenIds],
-  );
-
   const stats = useMemo(() => ([
-    { label: "Bajas en curso",              value: String(offboardingInProgress.length), Icon: UserMinus,    tone: "coral" as const },
-    { label: "Cantidad de tareas pendientes", value: String(pendingTasks),               Icon: ListChecks,   tone: "violet" as const },
-  ]), [pendingTasks]);
+    { label: "Bajas en curso", value: String(offboardingInProgress.length), Icon: UserMinus, tone: "coral" as const },
+  ]), []);
+
 
   const current = offboardingInProgress.find((h) => h.id === selectedPerson)!;
   const hiddenCount = hiddenIds.size;
