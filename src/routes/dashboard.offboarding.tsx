@@ -225,15 +225,10 @@ function Offboarding() {
     setTimeout(() => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
 
-  const pendingTasks = useMemo(
-    () => phases.reduce((acc, p) => acc + p.steps.filter((s) => !s.done && !hiddenIds.has(s.id)).length, 0),
-    [phases, hiddenIds],
-  );
-
   const stats = useMemo(() => ([
-    { label: "Bajas en curso",              value: String(offboardingInProgress.length), Icon: UserMinus,    tone: "coral" as const },
-    { label: "Cantidad de tareas pendientes", value: String(pendingTasks),               Icon: ListChecks,   tone: "violet" as const },
-  ]), [pendingTasks]);
+    { label: "Bajas en curso", value: String(offboardingInProgress.length), Icon: UserMinus, tone: "coral" as const },
+  ]), []);
+
 
   const current = offboardingInProgress.find((h) => h.id === selectedPerson)!;
   const hiddenCount = hiddenIds.size;
