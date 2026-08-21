@@ -284,7 +284,17 @@ function Offboarding() {
         })}
       </div>
 
-      <PeopleInProgress selected={selectedPerson} onSelect={selectAndScroll} />
+      <PeopleInProgress
+        selected={selectedPerson}
+        onSelect={selectAndScroll}
+        cancelled={cancelledExits}
+        onCancelExit={(p) => {
+          setCancelledExits((prev) => (prev.includes(p.name) ? prev : [...prev, p.name]));
+          peopleStore.cancelExit(p);
+          toast.success(`Baja cancelada para ${p.name}`);
+        }}
+      />
+
 
       {/* Checklist */}
       <div ref={checklistRef} className="space-y-4 scroll-mt-24">
