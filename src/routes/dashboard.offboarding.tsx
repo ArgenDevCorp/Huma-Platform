@@ -18,6 +18,8 @@ import {
   type OnbStep, type OnbPhase,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
+import { peopleStore } from "@/lib/people-store";
+import { toast } from "sonner";
 import { PendingTasks } from "@/components/pending-tasks";
 
 export const Route = createFileRoute("/dashboard/offboarding")({ component: Offboarding });
@@ -213,6 +215,7 @@ function Offboarding() {
   const [selectedPerson, setSelectedPerson] = useState(offboardingInProgress[0].id);
   const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set());
   const [showHidden, setShowHidden] = useState(false);
+  const [cancelledExits, setCancelledExits] = useState<string[]>([]);
   const checklistRef = useRef<HTMLDivElement | null>(null);
 
   const toggle = (phaseId: string, stepId: number) =>
@@ -284,7 +287,17 @@ function Offboarding() {
         })}
       </div>
 
-      <PeopleInProgress selected={selectedPerson} onSelect={selectAndScroll} />
+      <PeopleInProgress
+        selected={selectedPerson}
+        onSelect={selectAndScroll}
+        cancelled={cancelledExits}
+        onCancelExit={(p) => {
+          setCancelledExits((prev) => (prev.includes(p.name) ? prev : [...prev, p.name]));
+          peopleStore.cancelExit(p);
+          toast.success(`Baja cancelada para ${p.name}`);
+        }}
+      />
+
 
       {/* Checklist */}
       <div ref={checklistRef} className="space-y-4 scroll-mt-24">
