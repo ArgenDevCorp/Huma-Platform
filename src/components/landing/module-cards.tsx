@@ -13,74 +13,74 @@ export type ModuleItem = {
 
 export const MODULES: ModuleItem[] = [
   {
-    emoji: "🚀",
+    emoji: "📋",
     name: "Onboarding",
-    question: "¿Entra una persona nueva y tenés mil cosas para coordinar?",
+    question: "¿Cada nuevo ingreso implica mil tareas y mensajes para coordinar?",
     solution:
-      "HUMA organiza todo el proceso de onboarding en un checklist, desde el pre-boarding hasta el seguimiento de los primeros meses.",
+      "Con HUMA organizás todo el proceso de onboarding en un solo lugar, desde el preboarding hasta los primeros meses del colaborador.",
     preview: ["Pre-boarding", "Día 1", "Primera semana", "Seguimiento"],
     tint: "#E9D5FF",
   },
   {
     emoji: "👥",
     name: "Nómina",
-    question: "¿Tenés la información de tus colaboradores repartida en distintos archivos?",
+    question: "¿Tenés información de tus colaboradores repartida en distintos archivos?",
     solution:
-      "Centralizá la información de tu equipo y accedé rápidamente a colaboradores actuales, bajas e historial de empleados.",
+      "Centralizá la información de tu equipo y accedé rápidamente a la nómina actual, históricos, bajas y próximos ingresos.",
     preview: ["Colaboradores actuales", "Próximos ingresos", "Bajas", "Historial"],
     tint: "#dbf4d6",
   },
   {
     emoji: "📁",
     name: "Legajos",
-    question: "¿Todavía buscás documentación de empleados entre carpetas y archivos?",
+    question: "¿Todavía buscás documentos de colaboradores entre carpetas y archivos?",
     solution:
-      "Centralizá la documentación de cada colaborador en un legajo digital organizado y fácil de consultar.",
+      "Centralizá los legajos y documentos de cada persona en un único lugar, organizados y fáciles de encontrar.",
     preview: ["Personal", "Laboral", "Compensaciones", "Recibos"],
     tint: "#F6E7A1",
   },
   {
     emoji: "📄",
     name: "Documentos",
-    question: "¿Necesitás enviar, firmar y encontrar documentos sin perder tiempo?",
+    question: "¿Enviar, firmar y guardar documentos todavía requiere varios pasos?",
     solution:
-      "Gestioná documentos desde HUMA y archivá automáticamente los documentos firmados dentro del Legajo correspondiente.",
+      "Gestioná documentos, firmas y archivado desde HUMA y mantené cada documento automáticamente asociado al legajo correspondiente.",
     preview: ["Enviar a firma", "Pendientes", "Firmados", "Archivado automático"],
     tint: "#c9eef9",
   },
   {
-    emoji: "👋",
+    emoji: "🚪",
     name: "Offboarding",
-    question: "¿Las bajas dependen de recordar una lista interminable de tareas?",
+    question: "¿Una baja implica acordarte de todo lo que hay que hacer?",
     solution:
-      "HUMA organiza el proceso de salida, desde la comunicación de la baja hasta la devolución de equipos y documentación final.",
+      "HUMA organiza el proceso de salida mediante tareas, responsables y seguimiento para que nada quede pendiente.",
     preview: ["Comunicación", "Devolución de equipos", "Documentación final"],
     tint: "#f6d0cc",
   },
   {
     emoji: "📅",
     name: "Calendarios",
-    question: "¿Te enterás tarde de los cumpleaños, aniversarios o ingresos?",
+    question: "¿Te enterás tarde de cumpleaños, aniversarios o ingresos?",
     solution:
-      "Con HUMA, el calendario organiza automáticamente los eventos importantes del equipo y te permite generar acciones desde cada evento.",
+      "HUMA organiza automáticamente los eventos importantes del equipo y permite generar acciones desde el calendario.",
     preview: ["Cumpleaños", "Aniversarios", "Ingresos", "Egresos"],
     tint: "#dbf4d6",
   },
   {
     emoji: "📊",
     name: "Analytics",
-    question: "¿Tenés datos de RRHH pero no sabés qué está pasando realmente con tu equipo?",
+    question: "¿Tenés datos de personas pero te cuesta convertirlos en información útil?",
     solution:
-      "Transformá los datos de personas en información accionable. Analizá nómina, rotación, bajas, ingresos y evolución para tomar mejores decisiones.",
+      "Transformá los datos de tu equipo en métricas e insights para entender la evolución de tu organización y tomar mejores decisiones.",
     preview: ["Rotación", "Ingresos y bajas", "Evolución de nómina"],
     tint: "#E9D5FF",
   },
   {
-    emoji: "💬",
+    emoji: "📝",
     name: "Encuestas",
-    question: "¿Hacés encuestas pero después terminás con otro Excel lleno de respuestas?",
+    question: "¿Hacés encuestas pero después cuesta interpretar todos los resultados?",
     solution:
-      "Creá encuestas, analizá resultados y obtené insights inteligentes para entender qué está pasando en cada área de tu organización.",
+      "Creá encuestas, analizá resultados y obtené insights inteligentes por área, dimensión y período.",
     highlight: "Resumen e insights generados con IA",
     preview: ["Pulso", "Clima", "Capacitaciones", "Eventos"],
     tint: "#9de5de",
@@ -88,9 +88,9 @@ export const MODULES: ModuleItem[] = [
   {
     emoji: "✉️",
     name: "Plantillas",
-    question: "¿Cuánto tiempo pierde RRHH redactando los mismos mails una y otra vez?",
+    question: "¿RRHH pierde tiempo redactando siempre los mismos mails?",
     solution:
-      "Centralizá tus comunicaciones y reutilizá plantillas personalizables para onboarding, cumpleaños, aniversarios, encuestas, documentación y más.",
+      "Creá y reutilizá plantillas de comunicación para onboarding, cumpleaños, aniversarios, encuestas, eventos y mucho más.",
     preview: ["Bienvenida", "Cumpleaños", "Documentación", "Encuestas"],
     tint: "#F6E7A1",
   },
