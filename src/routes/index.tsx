@@ -15,12 +15,20 @@ export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
     meta: [
-      { title: "HUMA — Entendé cómo se siente tu empresa por dentro" },
+      { title: "HUMA — Recursos Humanos, más simple. Más inteligente." },
       {
         name: "description",
         content:
-          "HUMA es la plataforma de RRHH para onboarding, clima laboral y analítica de personas.",
+          "HUMA conecta onboarding, nómina, legajos, documentos, encuestas y analytics de RRHH en un solo lugar.",
       },
+      { property: "og:title", content: "HUMA — Recursos Humanos, más simple. Más inteligente." },
+      {
+        property: "og:description",
+        content:
+          "Gestioná cada etapa de la experiencia de tus colaboradores desde un solo lugar.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
 });
