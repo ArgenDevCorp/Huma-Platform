@@ -134,7 +134,7 @@ function Hero() {
                 "linear-gradient(120deg, #6e1b87 0%, #896bcf 38%, #6fb7a4 78%, #5ea38a 100%)",
             }}
           >
-            Entendé cómo se siente tu empresa por dentro.
+            Recursos Humanos, más simple. Más inteligente.
           </span>
         </h1>
         <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-muted-foreground">
