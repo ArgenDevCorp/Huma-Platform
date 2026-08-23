@@ -189,31 +189,28 @@ function ModulesSection() {
 
 /* ============== PRICING ============== */
 
-function Pricing() {
-  const tiers = [
-    {
-      name: "START",
-      price: "$120",
-      suffix: "USD / mes",
-      tag: "Hasta 30 empleados",
-      cta: "ELEGIR START",
-    },
-    {
-      name: "GROWTH",
-      price: "$249",
-      suffix: "USD / mes",
-      tag: "Hasta 100 empleados",
-      cta: "ELEGIR GROWTH",
-    },
-    {
-      name: "SCALE",
-      price: "$449",
-      suffix: "USD / mes",
-      tag: "Hasta 200 empleados",
-      cta: "ELEGIR SCALE",
-    },
-  ];
+const TIERS = [
+  {
+    name: "START",
+    usd: 120,
+    cta: "ELEGIR START",
+    limits: ["Hasta 30 empleados", "Hasta 1 administrador", "Hasta 5 personas con permisos"],
+  },
+  {
+    name: "GROWTH",
+    usd: 249,
+    cta: "ELEGIR GROWTH",
+    limits: ["Hasta 100 empleados", "Hasta 3 administradores", "Hasta 10 personas con permisos"],
+  },
+  {
+    name: "SCALE",
+    usd: 449,
+    cta: "ELEGIR SCALE",
+    limits: ["Hasta 200 empleados", "Hasta 5 administradores", "Hasta 20 personas con permisos"],
+  },
+];
 
+function Pricing() {
   const features = [
     "Onboarding",
     "Analytics",
@@ -221,6 +218,24 @@ function Pricing() {
     "Encuestas",
     "Resúmenes inteligentes",
   ];
+
+  const [rates, setRates] = useState<FxRates | null>(null);
+  const [countryCode, setCountryCode] = useState<string>("");
+
+  useEffect(() => {
+    let alive = true;
+    getExchangeRates().then((r) => alive && setRates(r));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const country = useMemo(
+    () => COUNTRIES.find((c) => c.code === countryCode) ?? null,
+    [countryCode],
+  );
+
+  const rate = country && rates ? rates.rates[country.currency] : null;
 
   return (
     <section id="precios" className="relative overflow-hidden border-t border-border/40 bg-background py-28">
@@ -235,8 +250,36 @@ function Pricing() {
           </p>
         </div>
 
-        <div className="mt-16 grid gap-6 md:grid-cols-3">
-          {tiers.map((t) => (
+        {/* Conversor de moneda */}
+        <div className="mx-auto mt-10 flex max-w-xl flex-col items-center gap-3 rounded-3xl border border-border/60 bg-card/70 p-5 backdrop-blur-sm">
+          <p className="text-sm font-black uppercase tracking-[0.15em] text-muted-foreground">
+            🌎 Elegí tu moneda
+          </p>
+          <Select value={countryCode} onValueChange={setCountryCode}>
+            <SelectTrigger className="w-full max-w-xs rounded-full">
+              <SelectValue placeholder="Seleccioná tu país" />
+            </SelectTrigger>
+            <SelectContent>
+              {COUNTRIES.map((c) => (
+                <SelectItem key={c.code} value={c.code}>
+                  {c.flag} {c.name} ({c.currency})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {country && rate ? (
+            <p className="text-sm font-semibold text-foreground">
+              1 USD ={" "}
+              {rate.toLocaleString("es-AR", { maximumFractionDigits: 2 })} {country.currency}
+              <span className="ml-2 text-xs font-normal text-muted-foreground">
+                ({rates?.source})
+              </span>
+            </p>
+          ) : null}
+        </div>
+
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {TIERS.map((t) => (
             <div
               key={t.name}
               className="group relative flex flex-col overflow-hidden rounded-[2rem] border border-white/60 p-8 shadow-[0_15px_50px_-20px_rgba(106,11,111,0.25)] transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_30px_80px_-20px_rgba(106,11,111,0.4)]"
@@ -244,10 +287,20 @@ function Pricing() {
             >
               <p className="text-4xl font-black uppercase tracking-tight sm:text-5xl">{t.name}</p>
               <div className="mt-6 flex items-baseline gap-2">
-                <p className="text-5xl font-black tracking-tight">{t.price}</p>
-                <p className="text-sm font-medium opacity-80">{t.suffix}</p>
+                <p className="text-5xl font-black tracking-tight">${t.usd}</p>
+                <p className="text-sm font-medium opacity-80">USD / mes</p>
               </div>
-              <p className="mt-3 text-sm font-semibold opacity-90">{t.tag}</p>
+              {country && rates ? (
+                <p className="mt-2 text-sm font-semibold opacity-75">
+                  ≈ {formatLocal(t.usd, country, rates)} / mes
+                </p>
+              ) : null}
+
+              <ul className="mt-5 space-y-1.5 text-sm font-semibold opacity-90">
+                {t.limits.map((l) => (
+                  <li key={l}>· {l}</li>
+                ))}
+              </ul>
 
               <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                 {features.map((f) => (
@@ -271,6 +324,10 @@ function Pricing() {
             </div>
           ))}
         </div>
+
+        <p className="mx-auto mt-8 max-w-2xl text-center text-xs text-muted-foreground">
+          El valor en moneda local es aproximado y puede variar según el tipo de cambio vigente.
+        </p>
       </div>
     </section>
   );
