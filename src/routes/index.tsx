@@ -68,7 +68,7 @@ function Nav() {
           <HumaLogo size="lg" />
         </Link>
         <nav className="hidden items-center gap-10 text-base font-medium text-muted-foreground md:flex">
-          <a href="#producto" onClick={handle("producto")} className="transition-colors hover:text-foreground">
+          <a href="#modulos" onClick={handle("modulos")} className="transition-colors hover:text-foreground">
             Producto
           </a>
           <a href="#precios" onClick={handle("precios")} className="transition-colors hover:text-foreground">
