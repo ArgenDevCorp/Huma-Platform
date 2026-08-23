@@ -1,14 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 
-import { CheckCircle2, Sparkles, Mail, Clock, MoreHorizontal, TrendingUp, TrendingDown } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
+import { MODULES, ModuleCard } from "@/components/landing/module-cards";
+import { ContactSection } from "@/components/landing/contact-section";
+import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
 
-// Reemplazar por el link real del Google Form cuando esté creado.
-const HUMA_FORM_URL = "https://forms.gle/REEMPLAZAR-HUMA";
 
 
 export const Route = createFileRoute("/")({
