@@ -341,7 +341,7 @@ function Pricing() {
 function FinalCTA() {
   return (
     <section
-      id="contacto"
+      id="contactanos"
       className="relative overflow-hidden py-28"
       style={{
         background:
