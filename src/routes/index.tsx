@@ -84,13 +84,12 @@ function Nav() {
               Iniciar sesión
             </Button>
           </Link>
-          <a href={HUMA_FORM_URL} target="_blank" rel="noopener noreferrer">
-            <Button
-              className="h-10 rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-6 text-sm font-semibold text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
-            >
-              Quiero ser parte
-            </Button>
-          </a>
+          <Button
+            onClick={() => smoothScrollTo("contacto")}
+            className="h-10 rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-6 text-sm font-semibold text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
+          >
+            Quiero ser parte
+          </Button>
         </div>
       </div>
 
