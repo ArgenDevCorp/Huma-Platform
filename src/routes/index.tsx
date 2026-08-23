@@ -475,12 +475,9 @@ function Landing() {
       <Nav />
       <main>
         <Hero />
-        <Features />
-        <AnalyticsPreview />
-        <CalendarPreview />
-        <AISummaryPreview />
+        <ModulesSection />
         <Pricing />
-        <Calculator />
+        <ContactSection />
         <FinalCTA />
       </main>
       <Footer />
