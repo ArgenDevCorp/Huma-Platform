@@ -23,11 +23,23 @@ import {
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/onboarding")({ component: Onboarding });
 
 const VIOLET = "#6e1b87";
 const TURQ = "#17afb7";
+
+// Vincula cada tarea de "Pendientes de Onboarding" con su paso equivalente
+// dentro del checklist por fases, para mantener un único estado de completado.
+const TASK_TO_STEP: Record<number, number> = {
+  1: 201, // Enviar mail de bienvenida
+  2: 301, // Coordinar reunión con stakeholders
+  3: 302, // Check-in de primera semana
+  4: 402, // Enviar encuesta del primer mes
+  5: 102, // Preparar accesos y equipo
+  6: 104, // Asignar buddy y agenda de día 1
+};
 
 function StepRow({
   step, onToggle, canUp, canDown, onUp, onDown, onHide,
@@ -228,6 +240,45 @@ function Onboarding() {
   const hideStep = (id: number) =>
     setHiddenIds((s) => { const n = new Set(s); n.add(id); return n; });
 
+  const setStepDone = (stepId: number, value: boolean) =>
+    setPhases((ps) => ps.map((p) => ({
+      ...p,
+      steps: p.steps.map((s) => (s.id === stepId ? { ...s, done: value } : s)),
+    })));
+
+  const findStepDone = (stepId: number) => {
+    for (const p of phases) {
+      const step = p.steps.find((s) => s.id === stepId);
+      if (step) return step.done;
+    }
+    return false;
+  };
+
+  const [extraDoneTaskIds, setExtraDoneTaskIds] = useState<number[]>([]);
+
+  const pendingDoneIds = useMemo(
+    () => onboardingNext7Days
+      .filter((t) => {
+        const stepId = TASK_TO_STEP[t.id];
+        return stepId ? findStepDone(stepId) : extraDoneTaskIds.includes(t.id);
+      })
+      .map((t) => t.id),
+    [phases, extraDoneTaskIds],
+  );
+
+  const completeTask = (taskId: number) => {
+    const stepId = TASK_TO_STEP[taskId];
+    if (stepId) setStepDone(stepId, true);
+    else setExtraDoneTaskIds((ids) => (ids.includes(taskId) ? ids : [...ids, taskId]));
+  };
+
+  const generatePreboardingLink = () => {
+    const token = `${currentHire.id}-${Math.random().toString(36).slice(2, 8)}`;
+    const url = `${window.location.origin}/preboarding/${token}`;
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).catch(() => {});
+    toast.success("Link de pre-boarding generado y copiado", { description: url });
+  };
+
   const selectAndScroll = (id: string) => {
     setSelectedHire(id);
     setTimeout(() => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
@@ -351,7 +402,12 @@ function Onboarding() {
         </div>
 
         {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
-        <PendingTasks title="Pendientes de Onboarding" tasks={onboardingNext7Days} />
+        <PendingTasks
+          title="Pendientes de Onboarding"
+          tasks={onboardingNext7Days}
+          doneIds={pendingDoneIds}
+          onComplete={completeTask}
+        />
 
       </div>
     </TooltipProvider>

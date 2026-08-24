@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
 
-export function AuthLayout({ title, subtitle, children, footer }: {
-  title: string; subtitle: string; children: ReactNode; footer?: ReactNode;
+export function AuthLayout({ title, subtitle, children, footer, greeting }: {
+  title: string; subtitle: string; children: ReactNode; footer?: ReactNode; greeting?: ReactNode;
 }) {
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-2">
@@ -37,6 +37,7 @@ export function AuthLayout({ title, subtitle, children, footer }: {
           </Link>
         </div>
         <div className="relative z-10 mx-auto w-full max-w-sm">
+          {greeting}
           <h1 className="text-5xl font-black uppercase tracking-tight text-[#3b1758] sm:text-6xl">
             {title}
           </h1>

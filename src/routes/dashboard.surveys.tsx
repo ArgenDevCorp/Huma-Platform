@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/select";
 import {
   Plus, ChevronDown, ChevronUp, Eye, Sparkles, Download, Brain,
-  FileText, TrendingUp, Zap, Pencil, Activity,
+  FileText, TrendingUp, Zap, Pencil, Activity, Lightbulb, Target,
 } from "lucide-react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer,
@@ -132,6 +132,80 @@ function CategoryAccordion({
   );
 }
 
+
+type Plan = {
+  general: string[];
+  byArea: { area: string; items: string[] }[];
+};
+
+const DIMENSION_ACTIONS: Record<string, string> = {
+  "Favorabilidad": "Reforzar encuestas de seguimiento mensual y comunicar avances visibles a todo el equipo.",
+  "Liderazgo": "Implementar un programa de coaching para mandos medios y sesiones de feedback 360°.",
+  "Comunicación": "Establecer instancias quincenales de comunicación abierta (town halls) y canales de feedback anónimo.",
+  "Objetivos": "Clarificar OKRs por equipo y revisar su alineación en reuniones trimestrales.",
+  "eNPS": "Lanzar un plan de reconocimiento y beneficios enfocado en retención de talento.",
+};
+
+const AREA_ACTIONS: Record<string, string[]> = {
+  "Comercial": [
+    "Revisar esquema de comisiones y metas para alinear expectativas del equipo.",
+    "Sesiones de feedback 1:1 mensuales entre líderes comerciales y su equipo.",
+  ],
+  "Marketing": [
+    "Sostener las buenas prácticas actuales y documentarlas como caso de éxito interno.",
+    "Compartir su modelo de trabajo colaborativo con otras áreas.",
+  ],
+  "Ingeniería": [
+    "Auditar carga de trabajo y balancear sprints para reducir el desgaste técnico.",
+    "Crear espacios de aprendizaje técnico (guild/tech talks) quincenales.",
+  ],
+  "Tecnología": [
+    "Auditar carga de trabajo y balancear sprints para reducir el desgaste técnico.",
+    "Crear espacios de aprendizaje técnico (guild/tech talks) quincenales.",
+  ],
+  "Personas": [
+    "Reforzar el rol de RRHH como facilitador de conflictos y bienestar laboral.",
+    "Relevar necesidades de capacitación específicas del área.",
+  ],
+  "RRHH": [
+    "Reforzar el rol de RRHH como facilitador de conflictos y bienestar laboral.",
+    "Relevar necesidades de capacitación específicas del área.",
+  ],
+  "Diseño": [
+    "Fomentar espacios de crítica creativa estructurada para mejorar reconocimiento entre pares.",
+    "Definir rutas de crecimiento profesional claras dentro del área.",
+  ],
+};
+
+function generatePlan(r: SurveyResult, pieData: { name: string; v: number }[], bars: { k: string; v: number }[]): Plan {
+  const weakDims = [...bars].sort((a, b) => a.v - b.v).slice(0, 2);
+  const enpsBar = bars.find((b) => b.k === "eNPS");
+
+  const general: string[] = weakDims.map(
+    (d) => DIMENSION_ACTIONS[d.k] ?? `Diseñar un plan de mejora específico para la dimensión "${d.k}".`
+  );
+  if (enpsBar && enpsBar.v < 50 && !weakDims.some((d) => d.k === "eNPS")) {
+    general.push(DIMENSION_ACTIONS["eNPS"]);
+  }
+  general.push(
+    `Definir un responsable de seguimiento del plan de acción de "${r.name}" con revisión en 90 días.`
+  );
+
+  const sortedAreas = [...pieData].sort((a, b) => a.v - b.v);
+  const priorityAreas = sortedAreas.filter((a) => a.v < 60).slice(0, 3);
+  const areasToShow = priorityAreas.length > 0 ? priorityAreas : sortedAreas.slice(0, 2);
+
+  const byArea = areasToShow.map((a) => {
+    const base = AREA_ACTIONS[a.name] ?? [
+      `Relevar en profundidad las causas de la baja favorabilidad (${a.v}%) en ${a.name}.`,
+      `Definir un plan de acompañamiento junto al líder de ${a.name}.`,
+    ];
+    return { area: a.name, items: base };
+  });
+
+  return { general, byArea };
+}
+
 function IntelligentAnalysis({ r }: { r: SurveyResult }) {
   // Datos mock que cambian según el tipo
   const isClima = r.categoryId === "clima";
@@ -162,6 +236,8 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
     { k: "Aprendizaje",   v: 78 },
     { k: "Colaboración",  v: 82 },
   ];
+
+  const plan = generatePlan(r, pieData, bars);
 
   const health = 74; // Índice de Salud Organizacional
   const healthTone = health >= 80 ? { bg: "#dcfce7", color: "#166534", label: "🟢" } : health >= 60 ? { bg: "#fef9c3", color: "#854d0e", label: "🟡" } : { bg: "#fee2e2", color: "#991b1b", label: "🔴" };
@@ -291,6 +367,50 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
               </RadarChart>
             </ResponsiveContainer>
           </div>
+        </div>
+      </div>
+
+      <div className="space-y-4 rounded-xl border-2 p-5" style={{ borderColor: VIOLET, background: "linear-gradient(135deg, #f7f0fb 0%, #eef8f9 100%)" }}>
+        <div className="flex items-center gap-2">
+          <div className="grid h-9 w-9 place-items-center rounded-xl text-white" style={{ background: VIOLET }}>
+            <Lightbulb className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-sm font-bold uppercase tracking-wider" style={{ color: VIOLET }}>Plan de acción — generado por IA</p>
+            <p className="text-xs text-muted-foreground">Recomendaciones derivadas de las dimensiones y áreas con menor puntaje</p>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border bg-card p-4">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <Target className="h-3.5 w-3.5" style={{ color: VIOLET }} /> Plan general
+          </p>
+          <ul className="space-y-1.5 text-sm">
+            {plan.general.map((t, i) => (
+              <li key={i} className="flex gap-2">
+                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: VIOLET }} />
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          {plan.byArea.map((a) => (
+            <div key={a.area} className="rounded-lg border border-border bg-card p-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider" style={{ color: TURQ }}>
+                Plan por área · {a.area}
+              </p>
+              <ul className="space-y-1.5 text-sm">
+                {a.items.map((t, i) => (
+                  <li key={i} className="flex gap-2">
+                    <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: TURQ }} />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </div>
 

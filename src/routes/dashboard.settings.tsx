@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Sun, Moon, Languages, GripVertical, Upload, Trash2, ImageIcon,
+  Sun, Moon, Globe, GripVertical, Upload, Trash2, ImageIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/settings")({ component: Settings });
 
@@ -28,7 +29,6 @@ const DEFAULT_ORDER: MenuItem[] = [
 ];
 
 const THEME_KEY = "huma-theme";
-const LANG_KEY = "huma-lang";
 const ORDER_KEY = "huma-menu-order";
 const WORKSPACE_LOGO_KEY = "huma-workspace-logo";
 const INSTITUTIONAL_LOGO_KEY = "huma-institutional-logo";
@@ -97,8 +97,8 @@ function LogoUploader({
 }
 
 function Settings() {
+  const { lang, setLanguage, t } = useT();
   const [theme, setTheme] = useLocal<"light" | "dark">(THEME_KEY, "light");
-  const [lang, setLang] = useLocal<"es" | "en">(LANG_KEY, "es");
   const [order, setOrder] = useLocal<MenuItem[]>(ORDER_KEY, DEFAULT_ORDER);
   const [companyName, setCompanyName] = useLocal<string>(COMPANY_NAME_KEY, "HUMA");
 
@@ -107,7 +107,7 @@ function Settings() {
     if (theme === "dark") root.classList.add("dark"); else root.classList.remove("dark");
   }, [theme]);
 
-  const T = useMemo(() => (es: string, en: string) => (lang === "en" ? en : es), [lang]);
+  const T = useCallback((es: string, en: string) => t(es, en), [t]);
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= order.length) return;
@@ -168,16 +168,17 @@ function Settings() {
         <h2 className="text-lg font-bold uppercase tracking-tight">{T("Idioma","Language")}</h2>
         <Card className="flex items-center gap-3 p-4 max-w-md">
           <div className="grid h-10 w-10 place-items-center rounded-xl bg-muted">
-            <Languages className="h-5 w-5" />
+            <Globe className="h-5 w-5" />
           </div>
           <div className="inline-flex rounded-full bg-muted p-1">
             {[
-              { k: "es", label: "Español" },
-              { k: "en", label: "English" },
+              { k: "es" as const, label: "Español" },
+              { k: "en" as const, label: "English" },
             ].map((l) => (
               <button
                 key={l.k}
-                onClick={() => setLang(l.k as "es"|"en")}
+                type="button"
+                onClick={() => setLanguage(l.k)}
                 className={cn(
                   "rounded-full px-4 py-1.5 text-xs font-semibold transition-all",
                   lang === l.k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",

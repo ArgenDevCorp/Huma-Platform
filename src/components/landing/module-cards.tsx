@@ -1,6 +1,3 @@
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
-
 export type ModuleItem = {
   emoji: string;
   name: string;
@@ -97,64 +94,26 @@ export const MODULES: ModuleItem[] = [
 ];
 
 export function ModuleCard({ m }: { m: ModuleItem }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div
-      className="group relative overflow-hidden rounded-[1.75rem] border border-border/50 bg-card/80 backdrop-blur-sm transition-all duration-500 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_24px_60px_-28px_rgba(110,27,135,0.45)]"
-    >
+    <div className="group relative overflow-hidden rounded-2xl border border-border/50 bg-card p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">
       <div
-        className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full opacity-30 blur-2xl transition-all duration-700 group-hover:scale-125"
+        className="absolute inset-x-0 top-0 h-1"
         style={{ background: m.tint }}
       />
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="relative flex w-full items-start gap-4 p-6 text-left"
-      >
-        <span
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl"
-          style={{ backgroundColor: `${m.tint}cc` }}
-        >
-          {m.emoji}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xl font-black uppercase tracking-tight text-foreground">
-            {m.name}
-          </span>
-          <span className="mt-1.5 block text-sm leading-relaxed text-muted-foreground">
-            {m.question}
-          </span>
-        </span>
-        <ChevronDown
-          className={`mt-1 h-5 w-5 shrink-0 text-primary transition-transform duration-300 ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-
-      <div
-        className={`grid transition-all duration-500 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
-      >
-        <div className="overflow-hidden">
-          <div className="border-t border-border/50 px-6 py-5">
-            <p className="text-sm leading-relaxed text-foreground/90">{m.solution}</p>
-            {m.highlight ? (
-              <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
-                ✨ {m.highlight}
-              </p>
-            ) : null}
-            <div className="mt-4 flex flex-wrap gap-2">
-              {m.preview.map((p) => (
-                <span
-                  key={p}
-                  className="rounded-full border border-border/60 bg-secondary/60 px-3 py-1 text-[11px] font-medium text-muted-foreground"
-                >
-                  {p}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+      <h3 className="text-base font-black uppercase tracking-tight text-foreground">
+        {m.name}
+      </h3>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        {m.question}
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-foreground/90">
+        {m.solution}
+      </p>
+      {m.highlight ? (
+        <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          ✨ {m.highlight}
+        </p>
+      ) : null}
     </div>
   );
 }
