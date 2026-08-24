@@ -15,6 +15,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$token'
 import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
@@ -56,6 +57,11 @@ const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => DashboardRoute,
+} as any)
+const PreboardingTokenRoute = PreboardingTokenRouteImport.update({
+  id: '/preboarding/$token',
+  path: '/preboarding/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardTemplatesRoute = DashboardTemplatesRouteImport.update({
   id: '/templates',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
+  '/preboarding/$token': typeof PreboardingTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRoutesByTo {
@@ -148,6 +155,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
+  '/preboarding/$token': typeof PreboardingTokenRoute
   '/dashboard': typeof DashboardIndexRoute
 }
 export interface FileRoutesById {
@@ -168,6 +176,7 @@ export interface FileRoutesById {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
+  '/preboarding/$token': typeof PreboardingTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRouteTypes {
@@ -189,6 +198,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard/templates'
+    | '/preboarding/$token'
     | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard/templates'
+    | '/preboarding/$token'
     | '/dashboard'
   id:
     | '__root__'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard/templates'
+    | '/preboarding/$token'
     | '/dashboard/'
   fileRoutesById: FileRoutesById
 }
@@ -235,6 +247,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
+  PreboardingTokenRoute: typeof PreboardingTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -280,6 +293,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/'
       preLoaderRoute: typeof DashboardIndexRouteImport
       parentRoute: typeof DashboardRoute
+    }
+    '/preboarding/$token': {
+      id: '/preboarding/$token'
+      path: '/preboarding/$token'
+      fullPath: '/preboarding/$token'
+      preLoaderRoute: typeof PreboardingTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/dashboard/templates': {
       id: '/dashboard/templates'
@@ -401,6 +421,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
+  PreboardingTokenRoute: PreboardingTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
