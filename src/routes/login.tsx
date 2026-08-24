@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useState, type FormEvent } from "react";
+import { Sun, Moon } from "lucide-react";
 
 export const Route = createFileRoute("/login")({ component: Login });
 
@@ -19,6 +20,14 @@ function Login() {
   const [password, setPassword] = useState("");
   const [keep, setKeep] = useState(false);
   const [remember, setRemember] = useState(false);
+  const [greeting, setGreeting] = useState<{ text: string; icon: "sun" | "moon" | null } | null>(null);
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) setGreeting({ text: "BUEN DÍA", icon: "sun" });
+    else if (hour >= 12 && hour < 20) setGreeting({ text: "BUENAS TARDES", icon: null });
+    else setGreeting({ text: "BUENAS NOCHES", icon: "moon" });
+  }, []);
 
   useEffect(() => {
     try {
@@ -52,6 +61,15 @@ function Login() {
       title="Bienvenido"
       subtitle="Iniciá sesión en tu workspace HUMA."
       footer={<>¿No tenés cuenta? <Link to="/register" className="font-medium text-primary hover:underline">Registrate</Link></>}
+      greeting={
+        greeting ? (
+          <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            {greeting.icon === "sun" && <Sun className="h-4 w-4" />}
+            {greeting.icon === "moon" && <Moon className="h-4 w-4" />}
+            {greeting.text}
+          </p>
+        ) : null
+      }
     >
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
