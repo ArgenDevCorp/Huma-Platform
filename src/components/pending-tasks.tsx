@@ -47,6 +47,7 @@ function TaskRow({
         variant="outline"
         disabled={done}
         onClick={onComplete}
+        title={done ? undefined : "Completar tarea"}
         className={cn(
           "gap-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider",
           done
@@ -82,7 +83,7 @@ export function PendingTasks({
   const complete = (t: Next7Task) => {
     if (onCompleteProp) onCompleteProp(t.id);
     else setLocalDone((d) => [...d, t.id]);
-    toast.success("Completado", { description: `${t.title} · ${t.person}` });
+    toast.success("✓ Completado", { description: `${t.title} · ${t.person}` });
   };
 
   const groups = useMemo(

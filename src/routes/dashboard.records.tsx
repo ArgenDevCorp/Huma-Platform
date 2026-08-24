@@ -15,10 +15,20 @@ import {
 } from "@/components/ui/table";
 import {
   Search, Paperclip, Eye, Download, FolderOpen, ArrowUp, ArrowDown, ArrowUpDown,
-  Plus, ChevronDown, ChevronUp, FileText, Upload, FolderPlus, HelpCircle, Folder,
+  Plus, ChevronDown, ChevronUp, FileText, Upload, FolderPlus, HelpCircle, Folder, UploadCloud,
 } from "lucide-react";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  Select as UiSelect, SelectContent as UiSelectContent, SelectItem as UiSelectItem,
+  SelectTrigger as UiSelectTrigger, SelectValue as UiSelectValue,
+} from "@/components/ui/select";
 import { personnelRecords, employees } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
+import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER } from "@/lib/doc-categories";
+import { addLegajoDoc, useLegajoDocs } from "@/lib/legajo-store";
+import { toast } from "sonner";
 
 const notify = (msg: string) => { if (typeof window !== "undefined") console.log(msg); };
 

@@ -237,6 +237,8 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
     { k: "Colaboración",  v: 82 },
   ];
 
+  const plan = generatePlan(r, pieData, bars);
+
   const health = 74; // Índice de Salud Organizacional
   const healthTone = health >= 80 ? { bg: "#dcfce7", color: "#166534", label: "🟢" } : health >= 60 ? { bg: "#fef9c3", color: "#854d0e", label: "🟡" } : { bg: "#fee2e2", color: "#991b1b", label: "🔴" };
 
@@ -365,6 +367,50 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
               </RadarChart>
             </ResponsiveContainer>
           </div>
+        </div>
+      </div>
+
+      <div className="space-y-4 rounded-xl border-2 p-5" style={{ borderColor: VIOLET, background: "linear-gradient(135deg, #f7f0fb 0%, #eef8f9 100%)" }}>
+        <div className="flex items-center gap-2">
+          <div className="grid h-9 w-9 place-items-center rounded-xl text-white" style={{ background: VIOLET }}>
+            <Lightbulb className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-sm font-bold uppercase tracking-wider" style={{ color: VIOLET }}>Plan de acción — generado por IA</p>
+            <p className="text-xs text-muted-foreground">Recomendaciones derivadas de las dimensiones y áreas con menor puntaje</p>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border bg-card p-4">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <Target className="h-3.5 w-3.5" style={{ color: VIOLET }} /> Plan general
+          </p>
+          <ul className="space-y-1.5 text-sm">
+            {plan.general.map((t, i) => (
+              <li key={i} className="flex gap-2">
+                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: VIOLET }} />
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          {plan.byArea.map((a) => (
+            <div key={a.area} className="rounded-lg border border-border bg-card p-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider" style={{ color: TURQ }}>
+                Plan por área · {a.area}
+              </p>
+              <ul className="space-y-1.5 text-sm">
+                {a.items.map((t, i) => (
+                  <li key={i} className="flex gap-2">
+                    <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: TURQ }} />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </div>
 

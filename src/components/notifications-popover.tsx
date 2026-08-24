@@ -4,6 +4,7 @@ import { peopleStore, usePeopleStore } from "@/lib/people-store";
 import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { useNavigate } from "@tanstack/react-router";
 
 type Notif = {
   id: string;
@@ -12,19 +13,32 @@ type Notif = {
   body: string;
   time: string;
   read: boolean;
+  to: string;
 };
 
+function routeFor(kind: string | undefined, title: string): string {
+  const t = `${kind ?? ""} ${title}`.toLowerCase();
+  if (t.includes("cumplea") || t.includes("aniversario")) return "/dashboard/calendar";
+  if (t.includes("firma") || kind === "sign") return "/dashboard/documents";
+  if (t.includes("ingreso") || t.includes("onboarding")) return "/dashboard/onboarding";
+  if (t.includes("baja") || kind === "offboarding" || t.includes("offboarding")) return "/dashboard/offboarding";
+  if (t.includes("encuesta")) return "/dashboard/surveys";
+  return "/dashboard/onboarding";
+}
+
 const seed: Notif[] = [
-  { id: "n1", icon: Cake, title: "Cumpleaños hoy", body: "Hoy cumple años Raquel Márquez.", time: "Hace 1 h", read: false },
-  { id: "n2", icon: GraduationCap, title: "Primer mes en HUMA", body: "Felipe González cumple su primer mes en la empresa.", time: "Hace 3 h", read: false },
-  { id: "n3", icon: ClipboardCheck, title: "Encuesta pendiente", body: "Hay una encuesta pendiente para responder.", time: "Hoy, 09:14", read: false },
-  { id: "n4", icon: UserPlus, title: "Nuevo ingreso", body: "Nuevo ingreso registrado: Mariana López.", time: "Ayer", read: true },
-  { id: "n5", icon: CalendarPlus, title: "Onboarding pendiente", body: "Recordatorio: onboarding pendiente de Noah Becker.", time: "Hace 2 días", read: true },
+  { id: "n1", icon: Cake, title: "Cumpleaños hoy", body: "Hoy cumple años Raquel Márquez.", time: "Hace 1 h", read: false, to: routeFor(undefined, "Cumpleaños hoy") },
+  { id: "n2", icon: GraduationCap, title: "Primer mes en HUMA", body: "Felipe González cumple su primer mes en la empresa.", time: "Hace 3 h", read: false, to: routeFor(undefined, "Primer mes en HUMA onboarding") },
+  { id: "n3", icon: ClipboardCheck, title: "Encuesta pendiente", body: "Hay una encuesta pendiente para responder.", time: "Hoy, 09:14", read: false, to: routeFor(undefined, "Encuesta pendiente") },
+  { id: "n4", icon: UserPlus, title: "Nuevo ingreso", body: "Nuevo ingreso registrado: Mariana López.", time: "Ayer", read: true, to: routeFor(undefined, "Nuevo ingreso") },
+  { id: "n5", icon: CalendarPlus, title: "Onboarding pendiente", body: "Recordatorio: onboarding pendiente de Noah Becker.", time: "Hace 2 días", read: true, to: routeFor(undefined, "Onboarding pendiente") },
 ];
 
 export function NotificationsPopover() {
   const [items, setItems] = useState<Notif[]>(seed);
+  const [open, setOpen] = useState(false);
   const store = usePeopleStore();
+  const navigate = useNavigate();
 
   const live: Notif[] = store.notifications.map((n) => ({
     id: n.id,
@@ -33,19 +47,22 @@ export function NotificationsPopover() {
     body: n.body,
     time: n.time,
     read: n.read,
+    to: routeFor(n.kind, n.title),
   }));
   const all = [...live, ...items];
   const unread = all.filter((i) => !i.read).length;
 
   const markAll = () => { peopleStore.markAllRead(); setItems((xs) => xs.map((x) => ({ ...x, read: true }))); };
   const clearAll = () => { peopleStore.clearNotifications(); setItems([]); };
-  const toggle = (id: string) => {
-    peopleStore.markRead(id);
-    setItems((xs) => xs.map((x) => (x.id === id ? { ...x, read: true } : x)));
+  const handleClick = (n: Notif) => {
+    peopleStore.markRead(n.id);
+    setItems((xs) => xs.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+    setOpen(false);
+    navigate({ to: n.to });
   };
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           aria-label="Notificaciones"
@@ -59,7 +76,7 @@ export function NotificationsPopover() {
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[380px] p-0">
+      <PopoverContent align="end" className="flex w-[380px] flex-col p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div>
             <p className="text-sm font-semibold">Notificaciones</p>
@@ -76,7 +93,7 @@ export function NotificationsPopover() {
             </Button>
           </div>
         </div>
-        <div className="max-h-[420px] overflow-y-auto">
+        <div className="max-h-[420px] overflow-y-auto overscroll-contain">
           {all.length === 0 ? (
             <div className="px-4 py-10 text-center text-sm text-muted-foreground">
               No hay notificaciones.
@@ -87,8 +104,9 @@ export function NotificationsPopover() {
               return (
                 <button
                   key={n.id}
-                  onClick={() => toggle(n.id)}
-                  className={`flex w-full items-start gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors hover:bg-muted/50 ${
+                  type="button"
+                  onClick={() => handleClick(n)}
+                  className={`flex w-full cursor-pointer items-start gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors hover:bg-muted/50 ${
                     n.read ? "opacity-60" : "bg-accent/40"
                   }`}
                 >
@@ -117,7 +135,7 @@ export function NotificationsPopover() {
           )}
         </div>
         <div className="border-t border-border px-4 py-2.5 text-center">
-          <button className="text-xs font-medium text-primary hover:underline">
+          <button type="button" className="cursor-pointer text-xs font-medium text-primary hover:underline">
             Ver todas las notificaciones
           </button>
         </div>

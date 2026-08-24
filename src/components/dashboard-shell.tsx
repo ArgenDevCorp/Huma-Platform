@@ -9,6 +9,7 @@ import {
 import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
 import { NotificationsPopover } from "@/components/notifications-popover";
+import { useT } from "@/lib/i18n";
 
 type NavItem = { id: string; to: string; label: string; icon: any; exact: boolean };
 const NAV_DEFAULT: NavItem[] = [
@@ -39,6 +40,7 @@ function readLocal<T>(key: string, fallback: T): T {
 }
 
 export function DashboardShell() {
+  const { t } = useT();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [nav, setNav] = useState(NAV_DEFAULT);
   const [logo, setLogo] = useState<string | null>(null);
@@ -108,7 +110,7 @@ export function DashboardShell() {
                 }`}
               >
                 <n.icon className="h-4 w-4" />
-                {n.label}
+                {t(n.label)}
               </Link>
             );
           })}
@@ -118,7 +120,7 @@ export function DashboardShell() {
             <div className="grid h-9 w-9 place-items-center rounded-full bg-accent text-accent-foreground text-sm font-medium">SA</div>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">Sofía Almeida</p>
-              <p className="truncate text-xs text-muted-foreground">Admin de RRHH</p>
+              <p className="truncate text-xs text-muted-foreground">{t("Admin de RRHH")}</p>
             </div>
           </div>
         </div>
@@ -136,7 +138,7 @@ export function DashboardShell() {
               className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <LogOut className="h-4 w-4" />
-              Salir
+              {t("Salir")}
             </Link>
           </div>
         </header>
