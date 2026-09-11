@@ -68,7 +68,7 @@ export const MODULES: ModuleItem[] = [
     name: "Analytics",
     question: "¿Tenés datos de personas pero te cuesta convertirlos en información útil?",
     solution:
-      "Transformá los datos de tu equipo en métricas e insights para entender la evolución de tu organización y tomar mejores decisiones.",
+      "Transformá los datos de tu equipo en información clara, métricas e insights que te permitan tomar decisiones basadas en datos y entender la evolución de tu organización.",
     preview: ["Rotación", "Ingresos y bajas", "Evolución de nómina"],
     tint: "#E9D5FF",
   },
