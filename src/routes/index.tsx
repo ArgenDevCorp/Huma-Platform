@@ -9,7 +9,7 @@ import { CheckCircle2 } from "lucide-react";
 import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
 import { MODULES, ModuleCard } from "@/components/landing/module-cards";
-import { ContactSection } from "@/components/landing/contact-section";
+import { ContactSection, selectPlanAndScroll } from "@/components/landing/contact-section";
 import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
 
 
@@ -83,8 +83,8 @@ function Nav() {
         </nav>
         <div className="flex items-center gap-3">
           <Link to="/login">
-            <Button variant="ghost" className="h-10 text-sm font-medium">
-              Iniciar sesión
+            <Button variant="ghost" className="h-10 text-sm font-semibold uppercase tracking-wide">
+              Soy Humate
             </Button>
           </Link>
           <Button
@@ -314,16 +314,15 @@ function Pricing() {
                 ))}
               </ul>
 
-              <Link to="/register" className="mt-8 block">
-                <button
-                  className="w-full rounded-2xl px-5 py-4 text-sm font-black uppercase tracking-[0.15em] shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg"
-                  style={{ background: "#fbfbca", color: "#6a0b6f" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "#a7ecd9")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "#fbfbca")}
-                >
-                  {t.cta}
-                </button>
-              </Link>
+              <button
+                onClick={() => selectPlanAndScroll(t.name)}
+                className="mt-8 w-full rounded-2xl px-5 py-4 text-sm font-black uppercase tracking-[0.15em] shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg"
+                style={{ background: "#fbfbca", color: "#6a0b6f" }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "#a7ecd9")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "#fbfbca")}
+              >
+                {t.cta}
+              </button>
             </div>
           ))}
         </div>
@@ -367,14 +366,17 @@ function FinalCTA() {
         </p>
 
         <div className="mt-8 flex items-center justify-center gap-5">
-          <SocialIcon href="mailto:hola@huma.io" label="Gmail" bg="#ffffff">
+          <SocialIcon href="mailto:opsbyhuma@gmail.com" label="Gmail" bg="#ffffff">
             <GmailIcon />
           </SocialIcon>
-          <SocialIcon href="https://wa.me/" label="WhatsApp" bg="#ffffff">
+          <SocialIcon label="WhatsApp" bg="#ffffff">
             <WhatsappIcon />
           </SocialIcon>
-          <SocialIcon href="https://instagram.com" label="Instagram" bg="#ffffff">
+          <SocialIcon label="Instagram" bg="#ffffff">
             <InstagramIcon />
+          </SocialIcon>
+          <SocialIcon label="LinkedIn" bg="#ffffff">
+            <LinkedinIcon />
           </SocialIcon>
         </div>
       </div>
@@ -388,23 +390,37 @@ function SocialIcon({
   children,
   bg,
 }: {
-  href: string;
+  href?: string;
   label: string;
   children: React.ReactNode;
   bg: string;
 }) {
+  const cls =
+    "grid h-20 w-20 place-items-center rounded-3xl border border-white/70 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.35)] ring-1 ring-white/40 transition-all duration-300 hover:-translate-y-1 hover:scale-110";
+  if (!href) {
+    // Canal preparado: se activa al cargar la URL o el número real.
+    return (
+      <span aria-label={`${label} (próximamente)`} title={`${label} — próximamente`} className={`${cls} opacity-60`} style={{ background: bg }}>
+        {children}
+      </span>
+    );
+  }
   return (
-    <a
-      href={href}
-      aria-label={label}
-      target="_blank"
-      rel="noreferrer"
-      className="grid h-20 w-20 place-items-center rounded-3xl border border-white/70 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.35)] ring-1 ring-white/40 transition-all duration-300 hover:-translate-y-1 hover:scale-110"
-
-      style={{ background: bg }}
-    >
+    <a href={href} aria-label={label} target="_blank" rel="noreferrer" className={cls} style={{ background: bg }}>
       {children}
     </a>
+  );
+}
+
+function LinkedinIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
+      <rect x="2" y="2" width="20" height="20" rx="4" fill="#0A66C2" />
+      <path
+        fill="#fff"
+        d="M7.2 9.6h2.2v8H7.2v-8Zm1.1-3.4a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Zm3.1 3.4h2.1v1.1h.03c.3-.55 1.05-1.15 2.17-1.15 2.3 0 2.73 1.5 2.73 3.45v4.6h-2.2v-4.08c0-.97-.02-2.22-1.36-2.22-1.36 0-1.57 1.05-1.57 2.15v4.15h-2.2v-8Z"
+      />
+    </svg>
   );
 }
 
