@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,14 +10,26 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { CalendarDays, CheckCircle2 } from "lucide-react";
-import { toast } from "sonner";
-import contactArt from "@/assets/contact-abstract.jpg";
+import hireArt from "@/assets/hire-team.png.asset.json";
+import partnerArt from "@/assets/partner-team.png.asset.json";
 
-const PAISES = ["Argentina 🇦🇷", "Chile 🇨🇱", "México 🇲🇽", "Uruguay 🇺🇾", "Otro"];
+export const HUMA_INBOX = "opsbyhuma@gmail.com";
+
+const PAISES = [
+  "Argentina 🇦🇷", "Chile 🇨🇱", "México 🇲🇽", "Colombia 🇨🇴",
+  "Perú 🇵🇪", "Ecuador 🇪🇨", "Uruguay 🇺🇾", "Otro",
+];
 const ORIGENES = ["RRSS", "LinkedIn", "Recomendación", "Búsqueda en Google", "Evento", "Otro"];
 const MEDIOS = ["Llamada", "Videollamada", "WhatsApp", "Correo electrónico"];
 const HORARIOS = ["Mañana", "Tarde", "Noche"];
 const TAMANIOS = ["1–30", "31–100", "101–200", "+200"];
+export const PLANES = ["START", "GROWTH", "SCALE", "Plan personalizado"];
+
+/** Permite que los botones de precios preseleccionen un plan y hagan scroll. */
+export function selectPlanAndScroll(plan: string) {
+  window.dispatchEvent(new CustomEvent("huma-select-plan", { detail: plan }));
+  document.getElementById("contacto")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -27,6 +39,28 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       </Label>
       {children}
     </div>
+  );
+}
+
+/** Modal de agradecimiento tras enviar una solicitud. */
+function ThanksDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="sr-only">Solicitud enviada</DialogTitle>
+          <DialogDescription className="sr-only">Confirmación de envío</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-4 py-6 text-center">
+          <CheckCircle2 className="h-12 w-12 text-success" />
+          <p className="text-lg font-semibold leading-relaxed text-foreground">
+            ¡Gracias! Tu solicitud está completa. Un representante de HUMA se contactará contigo en
+            las próximas horas.
+          </p>
+          <Button className="mt-2" onClick={() => onOpenChange(false)}>Cerrar</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -56,7 +90,7 @@ function DemoScheduler({ open, onOpenChange }: { open: boolean; onOpenChange: (v
     <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-black tracking-tight">Agendar demo</DialogTitle>
+          <DialogTitle className="text-2xl tracking-tight">Agendar demo</DialogTitle>
           <DialogDescription>
             Elegí un día y un horario disponible. Te enviamos la invitación por mail.
           </DialogDescription>
@@ -148,35 +182,49 @@ function DemoScheduler({ open, onOpenChange }: { open: boolean; onOpenChange: (v
 
 /* ---------- Formularios ---------- */
 
-function HireForm() {
+function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => void }) {
   const [pais, setPais] = useState("");
+  const [otroPais, setOtroPais] = useState("");
   const [medio, setMedio] = useState("");
+  const [empleados, setEmpleados] = useState("");
+  const [origen, setOrigen] = useState("");
+  const [horario, setHorario] = useState("");
   const [demoOpen, setDemoOpen] = useState(false);
+  const [thanks, setThanks] = useState(false);
+  const [error, setError] = useState("");
   const necesitaDemo = medio === "Llamada" || medio === "Videollamada";
 
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!plan || !pais || !empleados || !origen || !medio || !horario || (pais === "Otro" && !otroPais.trim())) {
+      setError("Completá todos los campos obligatorios antes de enviar.");
+      return;
+    }
+    setError("");
+    // Destino de la solicitud: opsbyhuma@gmail.com
+    const data = Object.fromEntries(new FormData(e.currentTarget).entries());
+    console.info("[HUMA] Solicitud para", HUMA_INBOX, { ...data, plan, pais, otroPais, empleados, origen, medio, horario });
+    setThanks(true);
+    e.currentTarget.reset();
+  };
+
   return (
-    <form
-      className="space-y-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        toast.success("¡Gracias! Nos contactamos con vos a la brevedad.");
-      }}
-    >
-      <h3 className="text-2xl font-black tracking-tight">¿Estás listo para potenciar a tu empresa?</h3>
+    <form className="space-y-5" onSubmit={submit}>
+      <h3 className="text-2xl tracking-tight">¿Estás listo para potenciar a tu empresa?</h3>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nombre"><Input required placeholder="Ailu" /></Field>
-        <Field label="Apellido"><Input required placeholder="Sommer" /></Field>
+        <Field label="Nombre"><Input required name="nombre" placeholder="Ailu" /></Field>
+        <Field label="Apellido"><Input required name="apellido" placeholder="Sommer" /></Field>
       </div>
 
       <Field label="Correo empresarial">
-        <Input required type="email" placeholder="nombre@empresa.com" />
+        <Input required name="email" type="email" placeholder="nombre@empresa.com" />
       </Field>
-      <Field label="Nombre de la empresa"><Input required placeholder="Empresa S.A." /></Field>
+      <Field label="Nombre de la empresa"><Input required name="empresa" placeholder="Empresa S.A." /></Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Cantidad de empleados">
-          <Select>
+          <Select value={empleados} onValueChange={setEmpleados}>
             <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
             <SelectContent>
               {TAMANIOS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
@@ -194,16 +242,27 @@ function HireForm() {
       </div>
 
       {pais === "Otro" && (
-        <Field label="¿De qué país sos?"><Input placeholder="Escribí tu país" /></Field>
+        <Field label="¿De qué país sos?">
+          <Input required value={otroPais} onChange={(e) => setOtroPais(e.target.value)} placeholder="Escribí tu país" />
+        </Field>
       )}
 
+      <Field label="Plan de interés">
+        <Select value={plan} onValueChange={setPlan}>
+          <SelectTrigger><SelectValue placeholder="Elegí un plan" /></SelectTrigger>
+          <SelectContent>
+            {PLANES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </Field>
+
       <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-        <Field label="Código de área"><Input placeholder="+54 11" /></Field>
-        <Field label="Número de teléfono"><Input placeholder="5555 5555" /></Field>
+        <Field label="Código de área"><Input required name="area" placeholder="+54 11" /></Field>
+        <Field label="Número de teléfono"><Input required name="telefono" placeholder="5555 5555" /></Field>
       </div>
 
       <Field label="¿Cómo nos conociste?">
-        <Select>
+        <Select value={origen} onValueChange={setOrigen}>
           <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
           <SelectContent>
             {ORIGENES.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
@@ -221,7 +280,7 @@ function HireForm() {
           </Select>
         </Field>
         <Field label="Horario de contacto">
-          <Select>
+          <Select value={horario} onValueChange={setHorario}>
             <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
             <SelectContent>
               {HORARIOS.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
@@ -239,40 +298,55 @@ function HireForm() {
         </div>
       )}
 
-      <Field label="Consulta o comentario">
-        <Textarea rows={4} placeholder="Contanos qué necesitás" />
+      <Field label="Consulta o comentario (opcional)">
+        <Textarea name="comentario" rows={4} placeholder="Contanos qué necesitás" />
       </Field>
+
+      {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
       <Button type="submit" className="w-full rounded-full py-6 text-sm font-black uppercase tracking-[0.15em]">
         Enviar solicitud
       </Button>
 
       <DemoScheduler open={demoOpen} onOpenChange={setDemoOpen} />
+      <ThanksDialog open={thanks} onOpenChange={setThanks} />
     </form>
   );
 }
 
 function PartnerForm() {
   const [pais, setPais] = useState("");
+  const [otroPais, setOtroPais] = useState("");
+  const [origen, setOrigen] = useState("");
+  const [thanks, setThanks] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!pais || !origen || (pais === "Otro" && !otroPais.trim())) {
+      setError("Completá todos los campos obligatorios antes de enviar.");
+      return;
+    }
+    setError("");
+    const data = Object.fromEntries(new FormData(e.currentTarget).entries());
+    console.info("[HUMA] Partner para", HUMA_INBOX, { ...data, pais, otroPais, origen });
+    setThanks(true);
+    e.currentTarget.reset();
+  };
+
   return (
-    <form
-      className="space-y-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        toast.success("¡Gracias! Vamos a revisar tu propuesta de partnership.");
-      }}
-    >
-      <h3 className="text-2xl font-black tracking-tight">¿Querés ser partner de HUMA?</h3>
+    <form className="space-y-5" onSubmit={submit}>
+      <h3 className="text-2xl tracking-tight">¿Querés ser partner de HUMA?</h3>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nombre"><Input required placeholder="Nombre" /></Field>
-        <Field label="Apellido"><Input required placeholder="Apellido" /></Field>
+        <Field label="Nombre"><Input required name="nombre" placeholder="Nombre" /></Field>
+        <Field label="Apellido"><Input required name="apellido" placeholder="Apellido" /></Field>
       </div>
 
       <Field label="Correo empresarial">
-        <Input required type="email" placeholder="nombre@empresa.com" />
+        <Input required name="email" type="email" placeholder="nombre@empresa.com" />
       </Field>
-      <Field label="Nombre de la empresa"><Input required placeholder="Empresa S.A." /></Field>
+      <Field label="Nombre de la empresa"><Input required name="empresa" placeholder="Empresa S.A." /></Field>
 
       <Field label="País">
         <Select value={pais} onValueChange={setPais}>
@@ -284,16 +358,18 @@ function PartnerForm() {
       </Field>
 
       {pais === "Otro" && (
-        <Field label="¿De qué país sos?"><Input placeholder="Escribí tu país" /></Field>
+        <Field label="¿De qué país sos?">
+          <Input required value={otroPais} onChange={(e) => setOtroPais(e.target.value)} placeholder="Escribí tu país" />
+        </Field>
       )}
 
       <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-        <Field label="Código de área"><Input placeholder="+54 11" /></Field>
-        <Field label="Número de teléfono"><Input placeholder="5555 5555" /></Field>
+        <Field label="Código de área"><Input required name="area" placeholder="+54 11" /></Field>
+        <Field label="Número de teléfono"><Input required name="telefono" placeholder="5555 5555" /></Field>
       </div>
 
       <Field label="¿Cómo nos conociste?">
-        <Select>
+        <Select value={origen} onValueChange={setOrigen}>
           <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
           <SelectContent>
             {ORIGENES.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
@@ -302,16 +378,20 @@ function PartnerForm() {
       </Field>
 
       <Field label="¿Qué aporte podrías dar a nuestra comunidad de partnerships?">
-        <Textarea rows={4} placeholder="Contanos sobre tu red, tu experiencia o tu propuesta" />
+        <Textarea required name="aporte" rows={4} placeholder="Contanos sobre tu red, tu experiencia o tu propuesta" />
       </Field>
 
-      <Field label="Consulta o comentario">
-        <Textarea rows={3} placeholder="Algo más que quieras contarnos" />
+      <Field label="Consulta o comentario (opcional)">
+        <Textarea name="comentario" rows={3} placeholder="Algo más que quieras contarnos" />
       </Field>
+
+      {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
       <Button type="submit" className="w-full rounded-full py-6 text-sm font-black uppercase tracking-[0.15em]">
         Quiero ser partner
       </Button>
+
+      <ThanksDialog open={thanks} onOpenChange={setThanks} />
     </form>
   );
 }
@@ -320,6 +400,23 @@ function PartnerForm() {
 
 export function ContactSection() {
   const [tab, setTab] = useState<"contratar" | "partner">("contratar");
+  const [plan, setPlan] = useState("");
+
+  useEffect(() => {
+    const onPlan = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      setTab("contratar");
+      setPlan(detail);
+    };
+    window.addEventListener("huma-select-plan", onPlan);
+    return () => window.removeEventListener("huma-select-plan", onPlan);
+  }, []);
+
+  const art = tab === "contratar" ? hireArt : partnerArt;
+  const artAlt =
+    tab === "contratar"
+      ? "Equipo de cuatro personas trabajando junto a una laptop"
+      : "Dos personas conversando sobre una alianza de negocios";
 
   return (
     <section id="contacto" className="relative overflow-hidden border-t border-border/40 py-24">
@@ -333,17 +430,16 @@ export function ContactSection() {
           {/* Visual */}
           <div className="relative hidden overflow-hidden rounded-[2.5rem] border border-border/50 lg:block">
             <img
-              src={contactArt}
-              alt="Ilustración abstracta de equipos, personas y crecimiento"
+              src={art.url}
+              alt={artAlt}
               loading="lazy"
-              width={1024}
-              height={1280}
               className="h-full w-full object-cover"
             />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#3b1758]/85 to-transparent p-8">
-              <p className="text-2xl font-black leading-tight text-white">
-                RRHH tiene muchos procesos.
-                <br />HUMA los conecta en un solo lugar.
+              <p className="text-2xl leading-tight text-white">
+                {tab === "contratar"
+                  ? "RRHH tiene muchos procesos. HUMA los conecta en un solo lugar."
+                  : "Crecé junto a HUMA: partners que hacen equipo."}
               </p>
             </div>
           </div>
@@ -370,7 +466,7 @@ export function ContactSection() {
               ))}
             </div>
 
-            {tab === "contratar" ? <HireForm /> : <PartnerForm />}
+            {tab === "contratar" ? <HireForm plan={plan} setPlan={setPlan} /> : <PartnerForm />}
           </div>
         </div>
       </div>
