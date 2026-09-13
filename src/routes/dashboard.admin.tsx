@@ -3,18 +3,34 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Plus, ShieldCheck, Pencil, Trash2, Mail,
-  Sparkles, Settings2,
+  Plus, ShieldCheck, Pencil, Trash2, Mail, Sparkles, Settings2, UserPlus,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/admin")({ component: Admin });
 
 const VIOLET = "#6e1b87";
 const TURQ = "#17afb7";
+
+/** Módulos de la plataforma sobre los que se definen permisos. */
+const MODULES = [
+  "Resumen", "Onboarding", "Nómina", "Legajos", "Documentos", "Offboarding",
+  "Calendarios", "Analytics", "Encuestas", "Plantillas", "Administración", "Ajustes",
+] as const;
+
+type PermLevel = "Ver" | "Editar" | "Sin acceso";
+const PERM_LEVELS: PermLevel[] = ["Ver", "Editar", "Sin acceso"];
+type PermMap = Record<string, PermLevel>;
+
+const allPerms = (level: PermLevel): PermMap =>
+  Object.fromEntries(MODULES.map((m) => [m, level])) as PermMap;
 
 type Person = {
   id: string;
@@ -22,35 +38,35 @@ type Person = {
   email: string;
   role: string;
   initials: string;
-  photo?: string;
+  kind: "admin" | "collab";
+  external?: boolean;
+  perms: PermMap;
 };
 
-type Collab = Person & { permission: "Ver" | "Ver y editar" };
-
-const admins: Person[] = [
-  { id: "a1", name: "Sofía Almeida",   email: "sofia@huma.app",   role: "Admin de RRHH", initials: "SA" },
-  { id: "a2", name: "Florencia Méndez", email: "flor@huma.app",   role: "People Lead",   initials: "FM" },
-];
-
-const collaborators: Collab[] = [
-  { id: "c1", name: "Mateo Rivera",  email: "mateo@huma.app",  role: "Product Designer", initials: "MR", permission: "Ver y editar" },
-  { id: "c2", name: "Camila Torres", email: "camila@huma.app", role: "People Analyst",   initials: "CT", permission: "Ver" },
-  { id: "c3", name: "Noah Becker",   email: "noah@huma.app",   role: "DevOps",           initials: "NB", permission: "Ver" },
+const initialPeople: Person[] = [
+  { id: "a1", name: "Sofía Almeida", email: "sofia@huma.app", role: "Admin de RRHH", initials: "SA", kind: "admin", perms: allPerms("Editar") },
+  { id: "a2", name: "Florencia Méndez", email: "flor@huma.app", role: "People Lead", initials: "FM", kind: "admin", perms: allPerms("Editar") },
+  { id: "c1", name: "Mateo Rivera", email: "mateo@huma.app", role: "Product Designer", initials: "MR", kind: "collab", perms: { ...allPerms("Ver"), Administración: "Sin acceso", Ajustes: "Sin acceso" } },
+  { id: "c2", name: "Camila Torres", email: "camila@huma.app", role: "People Analyst", initials: "CT", kind: "collab", perms: { ...allPerms("Ver"), Nómina: "Editar", Administración: "Sin acceso" } },
+  { id: "c3", name: "Noah Becker", email: "noah@huma.app", role: "DevOps", initials: "NB", kind: "collab", perms: { ...allPerms("Sin acceso"), Resumen: "Ver", Calendarios: "Ver" } },
 ];
 
 const plans = [
-  { id: "starter", name: "Starter",    price: "USD 149", admins: 1, discount: null },
-  { id: "growth",  name: "Growth",     price: "USD 249", oldPrice: "USD 249", admins: 3, discount: null, current: true },
-  { id: "pro",     name: "Pro",        price: "USD 224", oldPrice: "USD 249", admins: 5, discount: "10% OFF" },
-  { id: "scale",   name: "Scale",      price: "USD 399", admins: 10, discount: null },
+  { id: "starter", name: "Starter", price: "USD 149", admins: 1, discount: null },
+  { id: "growth", name: "Growth", price: "USD 249", oldPrice: "USD 249", admins: 3, discount: null, current: true },
+  { id: "pro", name: "Pro", price: "USD 224", oldPrice: "USD 249", admins: 5, discount: "10% OFF" },
+  { id: "scale", name: "Scale", price: "USD 399", admins: 10, discount: null },
 ];
 
+const initialsOf = (name: string) =>
+  name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+
 function PersonCard({
-  p, permissionBadge, manageMode,
-}: { p: Person; permissionBadge: React.ReactNode; manageMode: boolean }) {
+  p, manageMode, onEdit, onDelete,
+}: { p: Person; manageMode: boolean; onEdit: () => void; onDelete: () => void }) {
   return (
     <Card className="flex items-center gap-4 p-4">
-      <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-sm font-bold text-white" style={{ background: VIOLET }}>
+      <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-sm font-bold text-white" style={{ background: p.kind === "admin" ? VIOLET : TURQ }}>
         {p.initials}
       </div>
       <div className="min-w-0 flex-1">
@@ -59,13 +75,22 @@ function PersonCard({
         <p className="truncate text-xs text-muted-foreground">{p.role}</p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
-        {permissionBadge}
+        {p.kind === "admin" ? (
+          <Badge className="gap-1 text-[11px]" style={{ background: "#ebdcf5", color: VIOLET }}>
+            <ShieldCheck className="h-3 w-3" /> Acceso completo
+          </Badge>
+        ) : (
+          <Badge className="text-[11px]" style={{ background: "#e6f6f7", color: TURQ }}>
+            Permisos personalizados
+          </Badge>
+        )}
+        {p.external && <Badge variant="outline" className="text-[10px]">Externo</Badge>}
         {manageMode && (
           <div className="flex gap-1">
-            <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px]">
-              <Pencil className="h-3 w-3" /> Editar
+            <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={onEdit}>
+              <Pencil className="h-3 w-3" /> Permisos
             </Button>
-            <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px] text-destructive">
+            <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px] text-destructive" onClick={onDelete}>
               <Trash2 className="h-3 w-3" /> Eliminar
             </Button>
           </div>
@@ -76,29 +101,77 @@ function PersonCard({
 }
 
 function Admin() {
+  const [people, setPeople] = useState<Person[]>(initialPeople);
   const [manageMode, setManageMode] = useState(false);
   const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Person | null>(null);
+  const [draftPerms, setDraftPerms] = useState<PermMap>(allPerms("Ver"));
+  const [inviteKind, setInviteKind] = useState<"admin" | "collab" | null>(null);
+  const [inviteName, setInviteName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("");
+
+  const admins = people.filter((p) => p.kind === "admin");
+  const collabs = people.filter((p) => p.kind === "collab");
+
+  const openEdit = (p: Person) => { setEditing(p); setDraftPerms({ ...p.perms }); };
+
+  const savePerms = () => {
+    if (!editing) return;
+    setPeople((prev) => prev.map((p) => (p.id === editing.id ? { ...p, perms: draftPerms } : p)));
+    toast.success(`Permisos actualizados para ${editing.name}`);
+    setEditing(null);
+  };
+
+  const submitInvite = () => {
+    if (!inviteKind) return;
+    const email = inviteEmail.trim().toLowerCase();
+    if (!inviteName.trim() || !/^\S+@\S+\.\S+$/.test(email)) {
+      toast.error("Completá nombre y un correo corporativo válido.");
+      return;
+    }
+    const isExternal = !email.endsWith("@huma.app");
+    setPeople((prev) => [
+      ...prev,
+      {
+        id: `p-${Date.now()}`,
+        name: inviteName.trim(),
+        email,
+        role: inviteRole.trim() || (inviteKind === "admin" ? "Administrador" : "Colaborador"),
+        initials: initialsOf(inviteName),
+        kind: inviteKind,
+        external: inviteKind === "admin" && isExternal,
+        perms: inviteKind === "admin" ? allPerms("Editar") : allPerms("Ver"),
+      },
+    ]);
+    toast.success(`Invitación enviada a ${email}`);
+    setInviteKind(null); setInviteName(""); setInviteEmail(""); setInviteRole("");
+  };
+
+  const removePerson = (p: Person) => {
+    setPeople((prev) => prev.filter((x) => x.id !== p.id));
+    toast.success(`${p.name} ya no tiene acceso`);
+  };
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-4xl font-black uppercase tracking-tight">ADMINISTRACIÓN</h1>
+        <p className="text-sm text-muted-foreground">Accesos, permisos por módulo y plan del workspace.</p>
       </div>
 
-      {/* Top action bar */}
       <div className="flex flex-wrap gap-2">
-        <Button className="gap-1.5"><Plus className="h-4 w-4" /> Agregar administrador</Button>
-        <Button className="gap-1.5" variant="secondary"><Plus className="h-4 w-4" /> Agregar colaborador con permisos</Button>
-        <Button
-          variant={manageMode ? "default" : "outline"}
-          className="gap-1.5"
-          onClick={() => setManageMode((v) => !v)}
-        >
+        <Button className="gap-1.5" onClick={() => setInviteKind("admin")}>
+          <Plus className="h-4 w-4" /> Agregar administrador
+        </Button>
+        <Button className="gap-1.5" variant="secondary" onClick={() => setInviteKind("collab")}>
+          <UserPlus className="h-4 w-4" /> Agregar colaborador con permisos
+        </Button>
+        <Button variant={manageMode ? "default" : "outline"} className="gap-1.5" onClick={() => setManageMode((v) => !v)}>
           <Settings2 className="h-4 w-4" /> {manageMode ? "Terminar de administrar" : "Administrar permisos"}
         </Button>
       </div>
 
-      {/* Administradores */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <div className="h-6 w-1 rounded-full" style={{ background: VIOLET }} />
@@ -106,26 +179,16 @@ function Admin() {
         </div>
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {admins.map((p) => (
-            <PersonCard
-              key={p.id}
-              p={p}
-              manageMode={manageMode}
-              permissionBadge={
-                <Badge className="gap-1 text-[11px]" style={{ background: "#ebdcf5", color: VIOLET }}>
-                  <ShieldCheck className="h-3 w-3" /> Administrador
-                </Badge>
-              }
-            />
+            <PersonCard key={p.id} p={p} manageMode={manageMode} onEdit={() => openEdit(p)} onDelete={() => removePerson(p)} />
           ))}
         </div>
 
-        {/* Plan limit notice */}
         <Card className="flex flex-wrap items-center justify-between gap-3 border-dashed p-4">
           <div>
             <p className="text-sm">
-              Tu plan permite hasta <span className="font-bold">2 administradores</span>.
+              Tu plan permite hasta <span className="font-bold">3 administradores</span>.
             </p>
-            <p className="text-xs text-muted-foreground">Cambiá de plan para agregar más miembros con permisos completos.</p>
+            <p className="text-xs text-muted-foreground">Cambiá de plan para agregar más miembros con acceso completo.</p>
           </div>
           <Button variant="outline" className="gap-1.5" onClick={() => setPlanModalOpen(true)}>
             <Sparkles className="h-4 w-4" /> Cambiar plan
@@ -133,29 +196,18 @@ function Admin() {
         </Card>
       </section>
 
-      {/* Colaboradores con permisos */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <div className="h-6 w-1 rounded-full" style={{ background: TURQ }} />
           <h2 className="text-lg font-bold uppercase tracking-tight">Personas con permisos</h2>
         </div>
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {collaborators.map((p) => (
-            <PersonCard
-              key={p.id}
-              p={p}
-              manageMode={manageMode}
-              permissionBadge={
-                <Badge className="text-[11px]" style={{ background: "#e6f6f7", color: TURQ }}>
-                  {p.permission}
-                </Badge>
-              }
-            />
+          {collabs.map((p) => (
+            <PersonCard key={p.id} p={p} manageMode={manageMode} onEdit={() => openEdit(p)} onDelete={() => removePerson(p)} />
           ))}
         </div>
       </section>
 
-      {/* Soporte */}
       <section>
         <Card className="p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -163,16 +215,86 @@ function Admin() {
               <h3 className="text-lg font-bold uppercase tracking-tight">¿Tenés alguna duda?</h3>
               <p className="text-sm text-muted-foreground">Contactate con el equipo de HUMA.</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline" className="gap-1.5">
-                <a href="mailto:hola@huma.app">
-                  <Mail className="h-4 w-4" /> Correo electrónico
-                </a>
-              </Button>
-            </div>
+            <Button asChild variant="outline" className="gap-1.5">
+              <a href="mailto:opsbyhuma@gmail.com">
+                <Mail className="h-4 w-4" /> Correo electrónico
+              </a>
+            </Button>
           </div>
         </Card>
       </section>
+
+      {/* Matriz de permisos por módulo */}
+      <Dialog open={!!editing} onOpenChange={(v) => { if (!v) setEditing(null); }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="uppercase tracking-tight">Permisos por módulo</DialogTitle>
+            <DialogDescription>{editing?.name} · {editing?.email}</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[55vh] space-y-1.5 overflow-y-auto pr-1">
+            {MODULES.map((m) => (
+              <div key={m} className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5">
+                <span className="text-sm font-medium">{m}</span>
+                <div className="flex gap-1">
+                  {PERM_LEVELS.map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => setDraftPerms((prev) => ({ ...prev, [m]: lvl }))}
+                      className={cn(
+                        "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                        draftPerms[m] === lvl
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border text-muted-foreground hover:bg-muted",
+                      )}
+                    >
+                      {lvl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>
+            <Button onClick={savePerms}>Guardar permisos</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Alta de administrador / colaborador */}
+      <Dialog open={!!inviteKind} onOpenChange={(v) => { if (!v) setInviteKind(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="uppercase tracking-tight">
+              {inviteKind === "admin" ? "Agregar administrador" : "Agregar colaborador con permisos"}
+            </DialogTitle>
+            <DialogDescription>
+              {inviteKind === "admin"
+                ? "Podés sumar administradores internos o externos usando su correo corporativo."
+                : "Definí después qué puede ver o editar en cada módulo."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-name">Nombre y apellido</Label>
+              <Input id="inv-name" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="Ej. Lucía Fernández" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-email">Correo corporativo</Label>
+              <Input id="inv-email" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="lucia@empresa.com" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-role">Puesto</Label>
+              <Input id="inv-role" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} placeholder="Ej. HR Business Partner" />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => setInviteKind(null)}>Cancelar</Button>
+            <Button onClick={submitInvite}>Enviar invitación</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={planModalOpen} onOpenChange={setPlanModalOpen}>
         <DialogContent className="max-w-3xl">

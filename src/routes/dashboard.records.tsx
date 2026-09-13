@@ -176,6 +176,96 @@ const DEFAULT_FOLDERS: DocFolder[] = [
     files: [] },
 ];
 
+/** Wizard de 3 pasos: seleccionar archivo → editar nombre → elegir carpeta. */
+function UploadWizard({
+  open, onOpenChange, personId, personName, defaultCategory,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  personId: string;
+  personName: string;
+  defaultCategory?: string;
+}) {
+  const [step, setStep] = useState(1);
+  const [fileName, setFileName] = useState("");
+  const [docName, setDocName] = useState("");
+  const [category, setCategory] = useState<string>(defaultCategory ?? DOC_CATEGORIES[0]);
+
+  const reset = () => { setStep(1); setFileName(""); setDocName(""); setCategory(defaultCategory ?? DOC_CATEGORIES[0]); };
+
+  const close = (v: boolean) => { if (!v) reset(); onOpenChange(v); };
+
+  const confirm = () => {
+    addLegajoDoc({ personId, personName, name: docName || fileName, category });
+    toast.success(`Documento cargado en ${category} · ${personName}`);
+    close(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="uppercase tracking-tight">Cargar archivo</DialogTitle>
+          <DialogDescription>Paso {step} de 3 · Legajo de {personName}</DialogDescription>
+        </DialogHeader>
+
+        {step === 1 && (
+          <div className="space-y-3">
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-8 text-center hover:bg-muted/40">
+              <UploadCloud className="h-6 w-6 text-primary" />
+              <span className="text-sm font-medium">Seleccionar archivo</span>
+              <span className="text-xs text-muted-foreground">PDF, imagen o documento</span>
+              <input
+                type="file"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  setFileName(f.name);
+                  setDocName(f.name.replace(/\.[^.]+$/, ""));
+                  setStep(2);
+                }}
+              />
+            </label>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">Archivo: {fileName}</p>
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nombre del documento</span>
+              <Input value={docName} onChange={(e) => setDocName(e.target.value)} placeholder="Ej. Contrato firmado" />
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Carpeta del legajo</span>
+            <UiSelect value={category} onValueChange={setCategory}>
+              <UiSelectTrigger><UiSelectValue placeholder="Elegí una carpeta" /></UiSelectTrigger>
+              <UiSelectContent>
+                {DOC_CATEGORIES.map((c) => <UiSelectItem key={c} value={c}>{c}</UiSelectItem>)}
+              </UiSelectContent>
+            </UiSelect>
+          </div>
+        )}
+
+        <DialogFooter className="gap-2 sm:justify-between">
+          <Button variant="ghost" onClick={() => (step === 1 ? close(false) : setStep(step - 1))}>
+            {step === 1 ? "Cancelar" : "Atrás"}
+          </Button>
+          {step === 2 && (
+            <Button disabled={!docName.trim()} onClick={() => setStep(3)}>Continuar</Button>
+          )}
+          {step === 3 && <Button onClick={confirm}>Cargar en el legajo</Button>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function FolderAccordion({ f }: { f: DocFolder }) {
   const [open, setOpen] = useState(false);
   return (
@@ -227,6 +317,17 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
   const d = detailFor(r);
   const [docsOpen, setDocsOpen] = useState(true);
   const [folders, setFolders] = useState<DocFolder[]>(DEFAULT_FOLDERS);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const storeDocs = useLegajoDocs();
+  const merged = useMemo(() => {
+    const mine = storeDocs.filter((doc) => doc.personId === r.fileNumber || doc.personName === r.name);
+    return folders.map((f) => {
+      const extra = mine
+        .filter((doc) => DOC_CATEGORY_FOLDER[doc.category] === f.id)
+        .map((doc) => ({ name: doc.name, size: "Cargado" }));
+      return extra.length ? { ...f, files: [...extra, ...f.files] } : f;
+    });
+  }, [folders, storeDocs, r.fileNumber, r.name]);
   return (
     <div className="space-y-6 p-6">
       <div>
@@ -286,20 +387,28 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
             }}>
               <FolderPlus className="h-3.5 w-3.5" /> Crear carpeta
             </Button>
-            <Button size="sm" className="gap-1.5" onClick={() => notify("Cargar documento")}>
-              <Upload className="h-3.5 w-3.5" /> Cargar documento
+            <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
+              <Upload className="h-3.5 w-3.5" /> Cargar archivo
             </Button>
           </div>
         </div>
         {docsOpen && (
           <div className="mt-3 space-y-2">
-            {folders.map((f) => <FolderAccordion key={f.id} f={f} />)}
+            {merged.map((f) => <FolderAccordion key={f.id} f={f} />)}
           </div>
         )}
       </div>
+
+      <UploadWizard
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        personId={r.fileNumber}
+        personName={r.name}
+      />
     </div>
   );
 }
+
 
 function RecordsPage() {
   const [q, setQ] = useState("");
@@ -309,6 +418,7 @@ function RecordsPage() {
   const [sortKey, setSortKey] = useState<SortKey>("fileNumber");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [uploadFor, setUploadFor] = useState<EnrichedRecord | null>(null);
 
   const areas = useMemo(() => Array.from(new Set(enriched.map((r) => r.area))).sort(), []);
   const countries = useMemo(() => Array.from(new Set(enriched.map((r) => r.country))).sort(), []);
@@ -435,8 +545,8 @@ function RecordsPage() {
                     <TableCell>
                       <div className="flex flex-wrap justify-end gap-1.5">
                         <Button variant="outline" size="sm" className="gap-1.5"
-                          onClick={() => notify(`PDF adjuntado a ${r.name}`)}>
-                          <Paperclip className="h-3.5 w-3.5" /> Adjuntar
+                          onClick={() => setUploadFor(r)}>
+                          <UploadCloud className="h-3.5 w-3.5" /> Cargar archivo
                         </Button>
                         <Button variant={isOpen ? "default" : "outline"} size="sm" className="gap-1.5"
                           onClick={() => setExpanded(isOpen ? null : r.fileNumber)}>
@@ -468,6 +578,15 @@ function RecordsPage() {
           </TableBody>
         </Table>
       </div>
+
+      {uploadFor && (
+        <UploadWizard
+          open={!!uploadFor}
+          onOpenChange={(v) => { if (!v) setUploadFor(null); }}
+          personId={uploadFor.fileNumber}
+          personName={uploadFor.name}
+        />
+      )}
     </div>
   );
 }
