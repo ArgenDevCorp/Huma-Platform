@@ -96,8 +96,7 @@ export function AuthLayout({ title, subtitle, children, footer, greeting }: {
             HUMA · Cultura que escucha
           </p>
           <p className="mt-6 text-3xl font-bold leading-tight tracking-tight sm:text-[2.5rem]">
-            HUMA convierte cada voz de tu equipo en claridad desde el primer
-            día de onboarding.
+            La plataforma de HR que impulsa la evolución de tus equipos.
           </p>
         </div>
       </div>
