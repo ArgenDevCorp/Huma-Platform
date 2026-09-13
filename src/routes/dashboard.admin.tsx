@@ -3,13 +3,29 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import {
   Plus, ShieldCheck, Pencil, Trash2, Mail,
-  Sparkles, Settings2,
+  Sparkles, Settings2, UserPlus,
 } from "lucide-react";
+import { toast } from "sonner";
+
+/** Módulos de la plataforma sobre los que se definen permisos. */
+const MODULES = [
+  "Resumen", "Onboarding", "Nómina", "Legajos", "Documentos", "Offboarding",
+  "Calendarios", "Analytics", "Encuestas", "Plantillas", "Administración", "Ajustes",
+] as const;
+
+type PermLevel = "Ver" | "Editar" | "Sin acceso";
+const PERM_LEVELS: PermLevel[] = ["Ver", "Editar", "Sin acceso"];
+
+function defaultPerms(level: PermLevel): Record<string, PermLevel> {
+  return Object.fromEntries(MODULES.map((m) => [m, level]));
+}
 
 export const Route = createFileRoute("/dashboard/admin")({ component: Admin });
 
