@@ -544,8 +544,8 @@ function RecordsPage() {
                     <TableCell>
                       <div className="flex flex-wrap justify-end gap-1.5">
                         <Button variant="outline" size="sm" className="gap-1.5"
-                          onClick={() => notify(`PDF adjuntado a ${r.name}`)}>
-                          <Paperclip className="h-3.5 w-3.5" /> Adjuntar
+                          onClick={() => setUploadFor(r)}>
+                          <UploadCloud className="h-3.5 w-3.5" /> Cargar archivo
                         </Button>
                         <Button variant={isOpen ? "default" : "outline"} size="sm" className="gap-1.5"
                           onClick={() => setExpanded(isOpen ? null : r.fileNumber)}>
