@@ -176,6 +176,96 @@ const DEFAULT_FOLDERS: DocFolder[] = [
     files: [] },
 ];
 
+/** Wizard de 3 pasos: seleccionar archivo → editar nombre → elegir carpeta. */
+function UploadWizard({
+  open, onOpenChange, personId, personName, defaultCategory,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  personId: string;
+  personName: string;
+  defaultCategory?: string;
+}) {
+  const [step, setStep] = useState(1);
+  const [fileName, setFileName] = useState("");
+  const [docName, setDocName] = useState("");
+  const [category, setCategory] = useState<string>(defaultCategory ?? DOC_CATEGORIES[0]);
+
+  const reset = () => { setStep(1); setFileName(""); setDocName(""); setCategory(defaultCategory ?? DOC_CATEGORIES[0]); };
+
+  const close = (v: boolean) => { if (!v) reset(); onOpenChange(v); };
+
+  const confirm = () => {
+    addLegajoDoc({ personId, personName, name: docName || fileName, category });
+    toast.success(`Documento cargado en ${category} · ${personName}`);
+    close(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="uppercase tracking-tight">Cargar archivo</DialogTitle>
+          <DialogDescription>Paso {step} de 3 · Legajo de {personName}</DialogDescription>
+        </DialogHeader>
+
+        {step === 1 && (
+          <div className="space-y-3">
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-8 text-center hover:bg-muted/40">
+              <UploadCloud className="h-6 w-6 text-primary" />
+              <span className="text-sm font-medium">Seleccionar archivo</span>
+              <span className="text-xs text-muted-foreground">PDF, imagen o documento</span>
+              <input
+                type="file"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  setFileName(f.name);
+                  setDocName(f.name.replace(/\.[^.]+$/, ""));
+                  setStep(2);
+                }}
+              />
+            </label>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">Archivo: {fileName}</p>
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nombre del documento</span>
+              <Input value={docName} onChange={(e) => setDocName(e.target.value)} placeholder="Ej. Contrato firmado" />
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Carpeta del legajo</span>
+            <UiSelect value={category} onValueChange={setCategory}>
+              <UiSelectTrigger><UiSelectValue placeholder="Elegí una carpeta" /></UiSelectTrigger>
+              <UiSelectContent>
+                {DOC_CATEGORIES.map((c) => <UiSelectItem key={c} value={c}>{c}</UiSelectItem>)}
+              </UiSelectContent>
+            </UiSelect>
+          </div>
+        )}
+
+        <DialogFooter className="gap-2 sm:justify-between">
+          <Button variant="ghost" onClick={() => (step === 1 ? close(false) : setStep(step - 1))}>
+            {step === 1 ? "Cancelar" : "Atrás"}
+          </Button>
+          {step === 2 && (
+            <Button disabled={!docName.trim()} onClick={() => setStep(3)}>Continuar</Button>
+          )}
+          {step === 3 && <Button onClick={confirm}>Cargar en el legajo</Button>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function FolderAccordion({ f }: { f: DocFolder }) {
   const [open, setOpen] = useState(false);
   return (
