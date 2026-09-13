@@ -317,6 +317,17 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
   const d = detailFor(r);
   const [docsOpen, setDocsOpen] = useState(true);
   const [folders, setFolders] = useState<DocFolder[]>(DEFAULT_FOLDERS);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const storeDocs = useLegajoDocs();
+  const merged = useMemo(() => {
+    const mine = storeDocs.filter((doc) => doc.personId === r.fileNumber || doc.personName === r.name);
+    return folders.map((f) => {
+      const extra = mine
+        .filter((doc) => DOC_CATEGORY_FOLDER[doc.category] === f.id)
+        .map((doc) => ({ name: doc.name, size: "Cargado" }));
+      return extra.length ? { ...f, files: [...extra, ...f.files] } : f;
+    });
+  }, [folders, storeDocs, r.fileNumber, r.name]);
   return (
     <div className="space-y-6 p-6">
       <div>
@@ -376,14 +387,14 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
             }}>
               <FolderPlus className="h-3.5 w-3.5" /> Crear carpeta
             </Button>
-            <Button size="sm" className="gap-1.5" onClick={() => notify("Cargar documento")}>
-              <Upload className="h-3.5 w-3.5" /> Cargar documento
+            <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
+              <Upload className="h-3.5 w-3.5" /> Cargar archivo
             </Button>
           </div>
         </div>
         {docsOpen && (
           <div className="mt-3 space-y-2">
-            {folders.map((f) => <FolderAccordion key={f.id} f={f} />)}
+            {merged.map((f) => <FolderAccordion key={f.id} f={f} />)}
           </div>
         )}
       </div>
