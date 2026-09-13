@@ -398,9 +398,17 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
           </div>
         )}
       </div>
+
+      <UploadWizard
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        personId={r.fileNumber}
+        personName={r.name}
+      />
     </div>
   );
 }
+
 
 function RecordsPage() {
   const [q, setQ] = useState("");
