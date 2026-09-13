@@ -418,6 +418,7 @@ function RecordsPage() {
   const [sortKey, setSortKey] = useState<SortKey>("fileNumber");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [uploadFor, setUploadFor] = useState<EnrichedRecord | null>(null);
 
   const areas = useMemo(() => Array.from(new Set(enriched.map((r) => r.area))).sort(), []);
   const countries = useMemo(() => Array.from(new Set(enriched.map((r) => r.country))).sort(), []);
