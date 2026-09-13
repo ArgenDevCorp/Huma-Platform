@@ -578,6 +578,15 @@ function RecordsPage() {
           </TableBody>
         </Table>
       </div>
+
+      {uploadFor && (
+        <UploadWizard
+          open={!!uploadFor}
+          onOpenChange={(v) => { if (!v) setUploadFor(null); }}
+          personId={uploadFor.fileNumber}
+          personName={uploadFor.name}
+        />
+      )}
     </div>
   );
 }
