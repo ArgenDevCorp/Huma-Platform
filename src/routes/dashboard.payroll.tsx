@@ -270,7 +270,7 @@ function ExitsTable({ rows, onCancel }: { rows: Exit[]; onCancel?: (name: string
             );
           })}
           {rows.length === 0 && (
-            <TableRow><TableCell colSpan={onOnboard ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
+            <TableRow><TableCell colSpan={onCancel ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
