@@ -437,27 +437,48 @@ function Payroll() {
     ["Nombre","Puesto","Área","Ingreso","Fecha de egreso","Mail corporativo","Mail personal","Estado"],
     filteredHistory.map((r) => [r.name, r.role, r.dept, r.joined, r.end, r.email, r.personalEmail, r.status]));
 
-  const [confirm, setConfirm] = useState<{ kind: "onb" | "off"; name: string } | null>(null);
+  type Kind = "onb" | "off" | "cancel" | "react";
+  const [confirm, setConfirm] = useState<{ kind: Kind; name: string; step: 1 | 2 } | null>(null);
+  const [exitDate, setExitDate] = useState(TODAY_ISO);
   const [flash, setFlash] = useState<string | null>(null);
   const [fU, setFU] = useState<Filters>(defaultFilters);
 
   const areasU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.dept))).sort(), []);
   const rolesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.role))).sort(), []);
   const countriesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.country))).sort(), []);
-  const filteredUpcoming = useMemo(() => applyEmployeeFilters(upcomingHires, fU), [fU]);
+  const filteredUpcoming = useMemo(
+    () => applyEmployeeFilters(upcomingHires, fU).filter((e) => store.overrides[e.name] !== "en_onboarding"),
+    [fU, store.overrides],
+  );
 
-  const doOnboard = (name: string) => setConfirm({ kind: "onb", name });
-  const doOffboard = (name: string) => setConfirm({ kind: "off", name });
-  const confirmAction = () => {
+  const open = (kind: Kind, name: string) => { setExitDate(TODAY_ISO); setConfirm({ kind, name, step: 1 }); };
+  const doOnboard = (name: string) => open("onb", name);
+  const doOffboard = (name: string) => open("off", name);
+  const doCancelExit = (name: string) => open("cancel", name);
+  const doReactivate = (name: string) => open("react", name);
+
+  const showFlash = (msg: string) => { setFlash(msg); setTimeout(() => setFlash(null), 3500); };
+
+  const finish = (mode?: "onb" | "direct") => {
     if (!confirm) return;
     const person = { id: confirm.name, name: confirm.name };
-    if (confirm.kind === "onb") peopleStore.startOnboarding(person);
-    else peopleStore.startOffboarding(person);
-    setFlash(confirm.kind === "onb"
-      ? `${confirm.name} fue agregado al módulo Onboarding.`
-      : `${confirm.name} fue agregado al módulo Offboarding.`);
+    if (confirm.kind === "onb") {
+      peopleStore.startOnboarding(person);
+      showFlash(`${confirm.name} fue agregado al módulo Onboarding.`);
+    } else if (confirm.kind === "off") {
+      peopleStore.startOffboarding(person, fmtDate(exitDate));
+      showFlash(`${confirm.name} fue agregado al módulo Offboarding. Egreso: ${fmtDate(exitDate)}.`);
+    } else if (confirm.kind === "cancel") {
+      peopleStore.cancelExit(person);
+      showFlash(`Se canceló la baja de ${confirm.name}.`);
+    } else if (mode === "onb") {
+      peopleStore.startOnboarding(person);
+      showFlash(`${confirm.name} fue reactivado e ingresó al módulo Onboarding.`);
+    } else {
+      peopleStore.reactivateToPayroll(person);
+      showFlash(`${confirm.name} volvió a Colaboradores actuales.`);
+    }
     setConfirm(null);
-    setTimeout(() => setFlash(null), 3500);
   };
 
   const exportUpcoming = () => downloadCsv("proximos-ingresos",
