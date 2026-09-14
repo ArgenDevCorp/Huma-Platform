@@ -349,13 +349,27 @@ function HistoryTable({
   );
 }
 
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
 function Payroll() {
   const [tab, setTab] = useState<Tab>("actuales");
   const [fA, setFA] = useState<Filters>(defaultFilters);
   const [fB, setFB] = useState<Filters>(defaultFilters);
   const [fH, setFH] = useState<Filters>(defaultFilters);
+  const store = usePeopleStore();
 
-  const activos = useMemo(() => employees.filter((e) => e.status !== "Baja"), []);
+  // Colaboradores actuales: sólo quienes ya tuvieron su primer día y no están
+  // en proceso de baja. Suma a los reactivados desde el historial.
+  const activos = useMemo(
+    () =>
+      employees.filter((e) => {
+        const stage = store.overrides[e.name];
+        if (stage === "en_offboarding" || stage === "baja") return false;
+        if (store.reactivated.includes(e.name)) return true;
+        return e.status !== "Baja" && e.joined <= TODAY_ISO;
+      }),
+    [store.overrides, store.reactivated],
+  );
   const areasA = useMemo(() => Array.from(new Set(activos.map((e) => e.dept))).sort(), [activos]);
   const rolesA = useMemo(() => Array.from(new Set(activos.map((e) => e.role))).sort(), [activos]);
   const countriesA = useMemo(() => Array.from(new Set(activos.map((e) => e.country))).sort(), [activos]);
