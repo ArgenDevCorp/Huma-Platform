@@ -228,7 +228,7 @@ function EmployeesTable({
   );
 }
 
-function ExitsTable({ rows, onOnboard }: { rows: Exit[]; onOnboard?: (name: string) => void }) {
+function ExitsTable({ rows, onCancel }: { rows: Exit[]; onCancel?: (name: string) => void }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
