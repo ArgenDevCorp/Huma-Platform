@@ -242,7 +242,7 @@ function ExitsTable({ rows, onCancel }: { rows: Exit[]; onCancel?: (name: string
             <TableHead>Antigüedad</TableHead>
             <TableHead>Mail personal</TableHead>
             <TableHead>Motivo</TableHead>
-            {onOnboard && <TableHead className="text-right">Acciones</TableHead>}
+            {onCancel && <TableHead className="text-right">Acciones</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
