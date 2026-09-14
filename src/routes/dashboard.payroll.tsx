@@ -552,7 +552,7 @@ function Payroll() {
       {tab === "bajas" && (
         <>
           <FiltersBar filters={fB} onChange={setFB} areas={areasX} roles={rolesX} countries={countriesX} onExport={exportBajas} />
-          <ExitsTable rows={filteredBajas} onOnboard={doOnboard} />
+          <ExitsTable rows={filteredBajas} onCancel={doCancelExit} />
         </>
       )}
 
