@@ -65,6 +65,19 @@ const dictionary: Record<string, string> = {
   "Pendiente": "Pending",
   "Completado": "Completed",
 
+  // Page titles
+  "RESUMEN": "OVERVIEW",
+  "ONBOARDING": "ONBOARDING",
+  "NÓMINA": "PAYROLL",
+  "LEGAJOS": "RECORDS",
+  "DOCUMENTOS": "DOCUMENTS",
+  "OFFBOARDING": "OFFBOARDING",
+  "CALENDARIO": "CALENDAR",
+  "ANALYTICS": "ANALYTICS",
+  "ENCUESTAS": "SURVEYS",
+  "PLANTILLAS": "TEMPLATES",
+  "ADMINISTRACIÓN": "ADMINISTRATION",
+
   // Settings screen
   "AJUSTES": "SETTINGS",
   "Apariencia": "Appearance",
