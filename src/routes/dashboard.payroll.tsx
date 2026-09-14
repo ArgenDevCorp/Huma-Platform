@@ -559,7 +559,7 @@ function Payroll() {
       {tab === "historial" && (
         <>
           <FiltersBar filters={fH} onChange={setFH} areas={areasH} roles={rolesH} countries={countriesH} onExport={exportHistory} />
-          <HistoryTable rows={filteredHistory} onOnboard={doOnboard} onOffboard={doOffboard} />
+          <HistoryTable rows={filteredHistory} onReactivate={doReactivate} onOffboard={doOffboard} />
         </>
       )}
 
@@ -567,23 +567,67 @@ function Payroll() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="uppercase tracking-tight">
-              {confirm?.kind === "onb" ? "Iniciar onboarding" : "Iniciar proceso de baja"}
+              {confirm?.kind === "onb" && "Iniciar onboarding"}
+              {confirm?.kind === "off" && (confirm.step === 1 ? "Iniciar proceso de baja" : "Fecha de egreso")}
+              {confirm?.kind === "cancel" && (confirm.step === 1 ? "Cancelar baja" : "Confirmar cancelación")}
+              {confirm?.kind === "react" && (confirm.step === 1 ? "Reactivar colaborador" : "¿Cómo lo reincorporás?")}
             </DialogTitle>
           </DialogHeader>
-          <p className="text-sm">
-            {confirm?.kind === "onb"
-              ? "¿Deseas iniciar el proceso de onboarding para:"
-              : "¿Deseas iniciar el proceso de baja para:"}
-          </p>
-          <p className="text-lg font-bold">{confirm?.name}</p>
+
+          {confirm?.step === 1 && (
+            <>
+              <p className="text-sm">
+                {confirm.kind === "onb" && "¿Deseas iniciar el proceso de onboarding para:"}
+                {confirm.kind === "off" && "¿Deseas iniciar el proceso de baja para:"}
+                {confirm.kind === "cancel" && "¿Deseas cancelar la baja de:"}
+                {confirm.kind === "react" && "¿Deseas reactivar a:"}
+              </p>
+              <p className="text-lg font-bold">{confirm.name}</p>
+            </>
+          )}
+
+          {confirm?.step === 2 && confirm.kind === "off" && (
+            <div className="space-y-2">
+              <p className="text-sm">Elegí la fecha de egreso de <span className="font-semibold">{confirm.name}</span>.</p>
+              <Input type="date" value={exitDate} onChange={(e) => setExitDate(e.target.value)} />
+            </div>
+          )}
+
+          {confirm?.step === 2 && confirm.kind === "cancel" && (
+            <p className="text-sm">
+              Se cancelará la baja de <span className="font-semibold">{confirm.name}</span> y volverá a
+              Colaboradores actuales. ¿Confirmás?
+            </p>
+          )}
+
+          {confirm?.step === 2 && confirm.kind === "react" && (
+            <div className="space-y-2">
+              <Button className="w-full justify-start gap-2 bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => finish("onb")}>
+                <Rocket className="h-4 w-4" /> Reactivar con proceso de onboarding
+              </Button>
+              <Button variant="outline" className="w-full justify-start gap-2" onClick={() => finish("direct")}>
+                <RotateCcw className="h-4 w-4" /> Activar directo en Nómina
+              </Button>
+            </div>
+          )}
+
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirm(null)}>Cancelar</Button>
-            <Button
-              className={confirm?.kind === "onb" ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-rose-600 text-white hover:bg-rose-700"}
-              onClick={confirmAction}
-            >
-              {confirm?.kind === "onb" ? "Sí, iniciar onboarding" : "Sí, iniciar baja"}
-            </Button>
+            {confirm && !(confirm.step === 2 && confirm.kind === "react") && (
+              <Button
+                className={confirm.kind === "off" ? "bg-rose-600 text-white hover:bg-rose-700" : "bg-emerald-600 text-white hover:bg-emerald-700"}
+                onClick={() => {
+                  if (confirm.kind === "onb") finish();
+                  else if (confirm.step === 1) setConfirm({ ...confirm, step: 2 });
+                  else finish();
+                }}
+              >
+                {confirm.kind === "onb" && "Sí, iniciar onboarding"}
+                {confirm.kind === "off" && (confirm.step === 1 ? "Continuar" : "Confirmar baja")}
+                {confirm.kind === "cancel" && (confirm.step === 1 ? "Continuar" : "Sí, cancelar la baja")}
+                {confirm.kind === "react" && "Continuar"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
