@@ -327,9 +327,9 @@ function HistoryTable({
               {showActions && (
                 <TableCell>
                   <div className="flex flex-wrap justify-end gap-1.5">
-                    {onOnboard && (
-                      <ActionButton icon={Rocket} tone="go" compact
-                        label="Iniciar onboarding" onClick={() => onOnboard(r.name)} />
+                    {onReactivate && r.status === "Baja" && (
+                      <ActionButton icon={RotateCcw} tone="go" compact
+                        label="Reactivar" onClick={() => onReactivate(r.name)} />
                     )}
                     {onOffboard && r.status === "Activo" && (
                       <ActionButton icon={UserX} tone="stop" compact
