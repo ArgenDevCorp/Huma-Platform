@@ -538,7 +538,7 @@ function Payroll() {
       {tab === "actuales" && (
         <>
           <FiltersBar filters={fA} onChange={setFA} areas={areasA} roles={rolesA} countries={countriesA} onExport={exportActivos} />
-          <EmployeesTable rows={filteredActivos} onOnboard={doOnboard} onOffboard={doOffboard} />
+          <EmployeesTable rows={filteredActivos} onOffboard={doOffboard} />
         </>
       )}
 
