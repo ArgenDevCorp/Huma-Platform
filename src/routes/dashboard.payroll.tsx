@@ -258,11 +258,11 @@ function ExitsTable({ rows, onCancel }: { rows: Exit[]; onCancel?: (name: string
                 <TableCell>{x.tenure}</TableCell>
                 <TableCell className="text-primary">{extra?.personalEmail ?? "—"}</TableCell>
                 <TableCell><Badge variant="secondary" className="text-[11px]">{x.reason}</Badge></TableCell>
-                {onOnboard && (
+                {onCancel && (
                   <TableCell>
                     <div className="flex justify-end">
-                      <ActionButton icon={Rocket} tone="go" compact
-                        label="Iniciar onboarding" onClick={() => onOnboard(x.name)} />
+                      <ActionButton icon={Undo2} tone="neutral" compact
+                        label="Cancelar baja" onClick={() => onCancel(x.name)} />
                     </div>
                   </TableCell>
                 )}
