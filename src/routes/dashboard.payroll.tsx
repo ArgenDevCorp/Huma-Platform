@@ -15,15 +15,15 @@ import {
 } from "@/components/ui/dialog";
 import {
   Users, UserMinus, History, TrendingUp, Search, Download,
-  Plus, Rocket, UserX, CalendarClock,
+  Plus, Rocket, UserX, CalendarClock, RotateCcw, Undo2,
 } from "lucide-react";
 import {
   employees, exits, exitExtras, personalEmails, upcomingHires,
-  type Employee, type Exit, type UpcomingHire,
+  type Employee, type Exit,
 } from "@/lib/sample-data";
 import { ActionButton } from "@/components/action-button";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { peopleStore } from "@/lib/people-store";
+import { peopleStore, usePeopleStore } from "@/lib/people-store";
 
 import { cn } from "@/lib/utils";
 
