@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -260,7 +261,7 @@ function Offboarding() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-4xl font-black uppercase tracking-tight">OFFBOARDING</h1>
+      <PageTitle>OFFBOARDING</PageTitle>
 
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-2">

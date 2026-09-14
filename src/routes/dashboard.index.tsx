@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -82,7 +83,7 @@ function Overview() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-4xl font-black uppercase tracking-tight">RESUMEN</h1>
+          <PageTitle>RESUMEN</PageTitle>
           <p className="mt-1 text-sm text-muted-foreground">
             Período: Año completo (Enero – Fecha actual)
           </p>

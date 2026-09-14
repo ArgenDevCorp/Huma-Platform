@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -186,7 +187,7 @@ function Templates() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-4xl font-black uppercase tracking-tight">PLANTILLAS</h1>
+        <PageTitle>PLANTILLAS</PageTitle>
         <p className="text-sm text-muted-foreground">Correos y comunicaciones listos para usar, con variables dinámicas.</p>
       </div>
 

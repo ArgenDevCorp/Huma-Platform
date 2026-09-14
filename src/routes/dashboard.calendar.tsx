@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import {
   Cake, Sparkles, UserPlus, UserMinus, Plus, ChevronLeft, ChevronRight,
@@ -262,7 +263,7 @@ function CalendarPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-4xl font-black uppercase tracking-tight">CALENDARIO</h1>
+        <PageTitle>CALENDARIO</PageTitle>
         <Button onClick={() => openNewAt(todayStr)} className="gap-2">
           <Plus className="h-4 w-4" /> Agregar evento
         </Button>

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { useMemo, useState, Fragment } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -467,7 +468,7 @@ function RecordsPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-4xl font-black uppercase tracking-tight">LEGAJOS</h1>
+          <PageTitle>LEGAJOS</PageTitle>
           <p className="text-sm text-muted-foreground">Documentación personal de cada colaborador.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

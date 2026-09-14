@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -489,7 +490,7 @@ function Payroll() {
     <TooltipProvider delayDuration={100}>
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-4xl font-black uppercase tracking-tight">NÓMINA</h1>
+        <PageTitle>NÓMINA</PageTitle>
         <Button className="gap-1.5 uppercase font-semibold" onClick={() => alert("Formulario de alta de nuevo colaborador")}>
           <Plus className="h-4 w-4" /> Agregar nuevo colaborador
         </Button>
