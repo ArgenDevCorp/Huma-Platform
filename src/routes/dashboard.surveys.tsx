@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -459,7 +460,7 @@ function Surveys() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-4xl font-black uppercase tracking-tight">ENCUESTAS</h1>
+        <PageTitle>ENCUESTAS</PageTitle>
         <Button className="gap-1.5"><Plus className="h-4 w-4" /> Crear nueva encuesta</Button>
       </div>
 

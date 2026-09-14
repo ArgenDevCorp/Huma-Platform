@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,15 +16,15 @@ import {
 } from "@/components/ui/dialog";
 import {
   Users, UserMinus, History, TrendingUp, Search, Download,
-  Plus, Rocket, UserX, CalendarClock,
+  Plus, Rocket, UserX, CalendarClock, RotateCcw, Undo2,
 } from "lucide-react";
 import {
   employees, exits, exitExtras, personalEmails, upcomingHires,
-  type Employee, type Exit, type UpcomingHire,
+  type Employee, type Exit,
 } from "@/lib/sample-data";
 import { ActionButton } from "@/components/action-button";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { peopleStore } from "@/lib/people-store";
+import { peopleStore, usePeopleStore } from "@/lib/people-store";
 
 import { cn } from "@/lib/utils";
 
@@ -228,7 +229,7 @@ function EmployeesTable({
   );
 }
 
-function ExitsTable({ rows, onOnboard }: { rows: Exit[]; onOnboard?: (name: string) => void }) {
+function ExitsTable({ rows, onCancel }: { rows: Exit[]; onCancel?: (name: string) => void }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
@@ -242,7 +243,7 @@ function ExitsTable({ rows, onOnboard }: { rows: Exit[]; onOnboard?: (name: stri
             <TableHead>Antigüedad</TableHead>
             <TableHead>Mail personal</TableHead>
             <TableHead>Motivo</TableHead>
-            {onOnboard && <TableHead className="text-right">Acciones</TableHead>}
+            {onCancel && <TableHead className="text-right">Acciones</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -258,11 +259,11 @@ function ExitsTable({ rows, onOnboard }: { rows: Exit[]; onOnboard?: (name: stri
                 <TableCell>{x.tenure}</TableCell>
                 <TableCell className="text-primary">{extra?.personalEmail ?? "—"}</TableCell>
                 <TableCell><Badge variant="secondary" className="text-[11px]">{x.reason}</Badge></TableCell>
-                {onOnboard && (
+                {onCancel && (
                   <TableCell>
                     <div className="flex justify-end">
-                      <ActionButton icon={Rocket} tone="go" compact
-                        label="Iniciar onboarding" onClick={() => onOnboard(x.name)} />
+                      <ActionButton icon={Undo2} tone="neutral" compact
+                        label="Cancelar baja" onClick={() => onCancel(x.name)} />
                     </div>
                   </TableCell>
                 )}
@@ -270,7 +271,7 @@ function ExitsTable({ rows, onOnboard }: { rows: Exit[]; onOnboard?: (name: stri
             );
           })}
           {rows.length === 0 && (
-            <TableRow><TableCell colSpan={onOnboard ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
+            <TableRow><TableCell colSpan={onCancel ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
           )}
         </TableBody>
       </Table>
@@ -286,13 +287,13 @@ type HistoryRow = {
 };
 
 function HistoryTable({
-  rows, onOnboard, onOffboard,
+  rows, onReactivate, onOffboard,
 }: {
   rows: HistoryRow[];
-  onOnboard?: (name: string) => void;
+  onReactivate?: (name: string) => void;
   onOffboard?: (name: string) => void;
 }) {
-  const showActions = !!(onOnboard || onOffboard);
+  const showActions = !!(onReactivate || onOffboard);
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
@@ -327,9 +328,9 @@ function HistoryTable({
               {showActions && (
                 <TableCell>
                   <div className="flex flex-wrap justify-end gap-1.5">
-                    {onOnboard && (
-                      <ActionButton icon={Rocket} tone="go" compact
-                        label="Iniciar onboarding" onClick={() => onOnboard(r.name)} />
+                    {onReactivate && r.status === "Baja" && (
+                      <ActionButton icon={RotateCcw} tone="go" compact
+                        label="Reactivar" onClick={() => onReactivate(r.name)} />
                     )}
                     {onOffboard && r.status === "Activo" && (
                       <ActionButton icon={UserX} tone="stop" compact
@@ -349,13 +350,27 @@ function HistoryTable({
   );
 }
 
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
 function Payroll() {
   const [tab, setTab] = useState<Tab>("actuales");
   const [fA, setFA] = useState<Filters>(defaultFilters);
   const [fB, setFB] = useState<Filters>(defaultFilters);
   const [fH, setFH] = useState<Filters>(defaultFilters);
+  const store = usePeopleStore();
 
-  const activos = useMemo(() => employees.filter((e) => e.status !== "Baja"), []);
+  // Colaboradores actuales: sólo quienes ya tuvieron su primer día y no están
+  // en proceso de baja. Suma a los reactivados desde el historial.
+  const activos = useMemo(
+    () =>
+      employees.filter((e) => {
+        const stage = store.overrides[e.name];
+        if (stage === "en_offboarding" || stage === "baja") return false;
+        if (store.reactivated.includes(e.name)) return true;
+        return e.status !== "Baja" && e.joined <= TODAY_ISO;
+      }),
+    [store.overrides, store.reactivated],
+  );
   const areasA = useMemo(() => Array.from(new Set(activos.map((e) => e.dept))).sort(), [activos]);
   const rolesA = useMemo(() => Array.from(new Set(activos.map((e) => e.role))).sort(), [activos]);
   const countriesA = useMemo(() => Array.from(new Set(activos.map((e) => e.country))).sort(), [activos]);
@@ -423,27 +438,48 @@ function Payroll() {
     ["Nombre","Puesto","Área","Ingreso","Fecha de egreso","Mail corporativo","Mail personal","Estado"],
     filteredHistory.map((r) => [r.name, r.role, r.dept, r.joined, r.end, r.email, r.personalEmail, r.status]));
 
-  const [confirm, setConfirm] = useState<{ kind: "onb" | "off"; name: string } | null>(null);
+  type Kind = "onb" | "off" | "cancel" | "react";
+  const [confirm, setConfirm] = useState<{ kind: Kind; name: string; step: 1 | 2 } | null>(null);
+  const [exitDate, setExitDate] = useState(TODAY_ISO);
   const [flash, setFlash] = useState<string | null>(null);
   const [fU, setFU] = useState<Filters>(defaultFilters);
 
   const areasU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.dept))).sort(), []);
   const rolesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.role))).sort(), []);
   const countriesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.country))).sort(), []);
-  const filteredUpcoming = useMemo(() => applyEmployeeFilters(upcomingHires, fU), [fU]);
+  const filteredUpcoming = useMemo(
+    () => applyEmployeeFilters(upcomingHires, fU).filter((e) => store.overrides[e.name] !== "en_onboarding"),
+    [fU, store.overrides],
+  );
 
-  const doOnboard = (name: string) => setConfirm({ kind: "onb", name });
-  const doOffboard = (name: string) => setConfirm({ kind: "off", name });
-  const confirmAction = () => {
+  const open = (kind: Kind, name: string) => { setExitDate(TODAY_ISO); setConfirm({ kind, name, step: 1 }); };
+  const doOnboard = (name: string) => open("onb", name);
+  const doOffboard = (name: string) => open("off", name);
+  const doCancelExit = (name: string) => open("cancel", name);
+  const doReactivate = (name: string) => open("react", name);
+
+  const showFlash = (msg: string) => { setFlash(msg); setTimeout(() => setFlash(null), 3500); };
+
+  const finish = (mode?: "onb" | "direct") => {
     if (!confirm) return;
     const person = { id: confirm.name, name: confirm.name };
-    if (confirm.kind === "onb") peopleStore.startOnboarding(person);
-    else peopleStore.startOffboarding(person);
-    setFlash(confirm.kind === "onb"
-      ? `${confirm.name} fue agregado al módulo Onboarding.`
-      : `${confirm.name} fue agregado al módulo Offboarding.`);
+    if (confirm.kind === "onb") {
+      peopleStore.startOnboarding(person);
+      showFlash(`${confirm.name} fue agregado al módulo Onboarding.`);
+    } else if (confirm.kind === "off") {
+      peopleStore.startOffboarding(person, fmtDate(exitDate));
+      showFlash(`${confirm.name} fue agregado al módulo Offboarding. Egreso: ${fmtDate(exitDate)}.`);
+    } else if (confirm.kind === "cancel") {
+      peopleStore.cancelExit(person);
+      showFlash(`Se canceló la baja de ${confirm.name}.`);
+    } else if (mode === "onb") {
+      peopleStore.startOnboarding(person);
+      showFlash(`${confirm.name} fue reactivado e ingresó al módulo Onboarding.`);
+    } else {
+      peopleStore.reactivateToPayroll(person);
+      showFlash(`${confirm.name} volvió a Colaboradores actuales.`);
+    }
     setConfirm(null);
-    setTimeout(() => setFlash(null), 3500);
   };
 
   const exportUpcoming = () => downloadCsv("proximos-ingresos",
@@ -454,7 +490,7 @@ function Payroll() {
     <TooltipProvider delayDuration={100}>
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-4xl font-black uppercase tracking-tight">NÓMINA</h1>
+        <PageTitle>NÓMINA</PageTitle>
         <Button className="gap-1.5 uppercase font-semibold" onClick={() => alert("Formulario de alta de nuevo colaborador")}>
           <Plus className="h-4 w-4" /> Agregar nuevo colaborador
         </Button>
@@ -503,7 +539,7 @@ function Payroll() {
       {tab === "actuales" && (
         <>
           <FiltersBar filters={fA} onChange={setFA} areas={areasA} roles={rolesA} countries={countriesA} onExport={exportActivos} />
-          <EmployeesTable rows={filteredActivos} onOnboard={doOnboard} onOffboard={doOffboard} />
+          <EmployeesTable rows={filteredActivos} onOffboard={doOffboard} />
         </>
       )}
 
@@ -517,14 +553,14 @@ function Payroll() {
       {tab === "bajas" && (
         <>
           <FiltersBar filters={fB} onChange={setFB} areas={areasX} roles={rolesX} countries={countriesX} onExport={exportBajas} />
-          <ExitsTable rows={filteredBajas} onOnboard={doOnboard} />
+          <ExitsTable rows={filteredBajas} onCancel={doCancelExit} />
         </>
       )}
 
       {tab === "historial" && (
         <>
           <FiltersBar filters={fH} onChange={setFH} areas={areasH} roles={rolesH} countries={countriesH} onExport={exportHistory} />
-          <HistoryTable rows={filteredHistory} onOnboard={doOnboard} onOffboard={doOffboard} />
+          <HistoryTable rows={filteredHistory} onReactivate={doReactivate} onOffboard={doOffboard} />
         </>
       )}
 
@@ -532,23 +568,67 @@ function Payroll() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="uppercase tracking-tight">
-              {confirm?.kind === "onb" ? "Iniciar onboarding" : "Iniciar proceso de baja"}
+              {confirm?.kind === "onb" && "Iniciar onboarding"}
+              {confirm?.kind === "off" && (confirm.step === 1 ? "Iniciar proceso de baja" : "Fecha de egreso")}
+              {confirm?.kind === "cancel" && (confirm.step === 1 ? "Cancelar baja" : "Confirmar cancelación")}
+              {confirm?.kind === "react" && (confirm.step === 1 ? "Reactivar colaborador" : "¿Cómo lo reincorporás?")}
             </DialogTitle>
           </DialogHeader>
-          <p className="text-sm">
-            {confirm?.kind === "onb"
-              ? "¿Deseas iniciar el proceso de onboarding para:"
-              : "¿Deseas iniciar el proceso de baja para:"}
-          </p>
-          <p className="text-lg font-bold">{confirm?.name}</p>
+
+          {confirm?.step === 1 && (
+            <>
+              <p className="text-sm">
+                {confirm.kind === "onb" && "¿Deseas iniciar el proceso de onboarding para:"}
+                {confirm.kind === "off" && "¿Deseas iniciar el proceso de baja para:"}
+                {confirm.kind === "cancel" && "¿Deseas cancelar la baja de:"}
+                {confirm.kind === "react" && "¿Deseas reactivar a:"}
+              </p>
+              <p className="text-lg font-bold">{confirm.name}</p>
+            </>
+          )}
+
+          {confirm?.step === 2 && confirm.kind === "off" && (
+            <div className="space-y-2">
+              <p className="text-sm">Elegí la fecha de egreso de <span className="font-semibold">{confirm.name}</span>.</p>
+              <Input type="date" value={exitDate} onChange={(e) => setExitDate(e.target.value)} />
+            </div>
+          )}
+
+          {confirm?.step === 2 && confirm.kind === "cancel" && (
+            <p className="text-sm">
+              Se cancelará la baja de <span className="font-semibold">{confirm.name}</span> y volverá a
+              Colaboradores actuales. ¿Confirmás?
+            </p>
+          )}
+
+          {confirm?.step === 2 && confirm.kind === "react" && (
+            <div className="space-y-2">
+              <Button className="w-full justify-start gap-2 bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => finish("onb")}>
+                <Rocket className="h-4 w-4" /> Reactivar con proceso de onboarding
+              </Button>
+              <Button variant="outline" className="w-full justify-start gap-2" onClick={() => finish("direct")}>
+                <RotateCcw className="h-4 w-4" /> Activar directo en Nómina
+              </Button>
+            </div>
+          )}
+
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirm(null)}>Cancelar</Button>
-            <Button
-              className={confirm?.kind === "onb" ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-rose-600 text-white hover:bg-rose-700"}
-              onClick={confirmAction}
-            >
-              {confirm?.kind === "onb" ? "Sí, iniciar onboarding" : "Sí, iniciar baja"}
-            </Button>
+            {confirm && !(confirm.step === 2 && confirm.kind === "react") && (
+              <Button
+                className={confirm.kind === "off" ? "bg-rose-600 text-white hover:bg-rose-700" : "bg-emerald-600 text-white hover:bg-emerald-700"}
+                onClick={() => {
+                  if (confirm.kind === "onb") finish();
+                  else if (confirm.step === 1) setConfirm({ ...confirm, step: 2 });
+                  else finish();
+                }}
+              >
+                {confirm.kind === "onb" && "Sí, iniciar onboarding"}
+                {confirm.kind === "off" && (confirm.step === 1 ? "Continuar" : "Confirmar baja")}
+                {confirm.kind === "cancel" && (confirm.step === 1 ? "Continuar" : "Sí, cancelar la baja")}
+                {confirm.kind === "react" && "Continuar"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

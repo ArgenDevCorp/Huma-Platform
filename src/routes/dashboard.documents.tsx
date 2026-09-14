@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -149,7 +150,7 @@ function DocumentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-4xl font-black uppercase tracking-tight">DOCUMENTOS</h1>
+          <PageTitle>DOCUMENTOS</PageTitle>
           <p className="text-sm text-muted-foreground">
             Gestioná, enviá y realizá el seguimiento de los documentos que necesitan firma dentro de tu empresa.
           </p>

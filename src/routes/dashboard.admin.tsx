@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -156,7 +157,7 @@ function Admin() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-4xl font-black uppercase tracking-tight">ADMINISTRACIÓN</h1>
+        <PageTitle>ADMINISTRACIÓN</PageTitle>
         <p className="text-sm text-muted-foreground">Accesos, permisos por módulo y plan del workspace.</p>
       </div>
 

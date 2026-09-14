@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -356,7 +357,7 @@ function Analytics() {
     <div className="space-y-10">
       {/* Title + period */}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-4xl font-black uppercase tracking-tight">ANALYTICS</h1>
+        <PageTitle>ANALYTICS</PageTitle>
         <div className="flex items-end gap-3">
           <DateField label="Desde" date={from} onChange={setFrom} />
           <DateField label="Hasta" date={to} onChange={setTo} />
