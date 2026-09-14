@@ -286,13 +286,13 @@ type HistoryRow = {
 };
 
 function HistoryTable({
-  rows, onOnboard, onOffboard,
+  rows, onReactivate, onOffboard,
 }: {
   rows: HistoryRow[];
-  onOnboard?: (name: string) => void;
+  onReactivate?: (name: string) => void;
   onOffboard?: (name: string) => void;
 }) {
-  const showActions = !!(onOnboard || onOffboard);
+  const showActions = !!(onReactivate || onOffboard);
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
       <Table>
