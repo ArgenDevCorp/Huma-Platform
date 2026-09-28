@@ -105,6 +105,7 @@ function PhaseCard({
   onMovePhaseDown: () => void;
   onHideStep: (id: number) => void;
 }) {
+  const [askDelete, setAskDelete] = useState(false);
   const visibleSteps = showHidden ? phase.steps : phase.steps.filter((s) => !hiddenIds.has(s.id));
   const done = phase.steps.filter((s) => s.done).length;
   const pct = phase.steps.length ? Math.round((done / phase.steps.length) * 100) : 0;
