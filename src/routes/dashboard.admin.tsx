@@ -209,6 +209,26 @@ function Admin() {
         </div>
       </section>
 
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="h-6 w-1 rounded-full" style={{ background: "#6e1b87" }} />
+          <h2 className="text-lg font-bold uppercase tracking-tight">Administradores externos</h2>
+        </div>
+        <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div>
+            <p className="font-bold">HUMA</p>
+            <p className="text-sm text-muted-foreground">opsbyhuma@gmail.com</p>
+            <p className="mt-2 max-w-xl text-xs text-muted-foreground">
+              Este usuario corresponde al equipo de HUMA y tiene permiso para acceder a la plataforma.
+              Los administradores de la empresa no pueden editar ni modificar sus permisos.
+            </p>
+          </div>
+          <span className="rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: "#6e1b87" }}>
+            Acceso completo · Protegido
+          </span>
+        </Card>
+      </section>
+
       <section>
         <Card className="p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -217,7 +237,7 @@ function Admin() {
               <p className="text-sm text-muted-foreground">Contactate con el equipo de HUMA.</p>
             </div>
             <Button asChild variant="outline" className="gap-1.5">
-              <a href="mailto:opsbyhuma@gmail.com">
+              <a href="https://mail.google.com/mail/?view=cm&fs=1&to=opsbyhuma@gmail.com" target="_blank" rel="noreferrer">
                 <Mail className="h-4 w-4" /> Correo electrónico
               </a>
             </Button>

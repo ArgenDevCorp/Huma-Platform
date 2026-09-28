@@ -216,10 +216,14 @@ const TIERS = [
 function Pricing() {
   const features = [
     "Onboarding",
-    "Analytics",
+    "Nómina",
+    "Legajos",
+    "Documentos",
+    "Offboarding",
     "Calendarios",
-    "Encuestas",
-    "Resúmenes inteligentes",
+    "Analytics",
+    "Encuestas + Resúmenes inteligentes",
+    "Plantillas",
   ];
 
   const [rates, setRates] = useState<FxRates | null>(null);
@@ -366,7 +370,7 @@ function FinalCTA() {
         </p>
 
         <div className="mt-8 flex items-center justify-center gap-5">
-          <SocialIcon href="mailto:opsbyhuma@gmail.com" label="Gmail" bg="#ffffff">
+          <SocialIcon href="https://mail.google.com/mail/?view=cm&fs=1&to=opsbyhuma@gmail.com" label="Gmail" bg="#ffffff">
             <GmailIcon />
           </SocialIcon>
           <SocialIcon label="WhatsApp" bg="#ffffff">

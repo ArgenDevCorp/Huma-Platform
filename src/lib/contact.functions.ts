@@ -1,0 +1,88 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const SPREADSHEET_ID = "1w2nHnZtR0_nLDETXVmw7TTJDkKml8rOzv1dawAb1kLU";
+const INBOX = "opsbyhuma@gmail.com";
+
+const schema = z.object({
+  form: z.enum(["Contratar HUMA", "Convertirte en Partner"]),
+  nombre: z.string().trim().min(1).max(100),
+  apellido: z.string().trim().min(1).max(100),
+  email: z.string().trim().email().max(255),
+  empresa: z.string().trim().max(200).default(""),
+  pais: z.string().trim().max(100).default(""),
+  telefono: z.string().trim().max(50).default(""),
+  plan: z.string().trim().max(100).default(""),
+  empleados: z.string().trim().max(50).default(""),
+  extra: z.record(z.string(), z.string().max(2000)).default({}),
+});
+
+const b64 = (s: string) =>
+  btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(""));
+const header = (v: string) => (/^[\x00-\x7F]*$/.test(v) ? v : `=?UTF-8?B?${b64(v)}?=`);
+
+async function gw(url: string, key: string, body: unknown) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.LOVABLE_API_KEY}`,
+      "X-Connection-Api-Key": key,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const t = await res.text();
+    console.error(`Gateway failed [${res.status}]: ${t}`);
+    throw new Error(`Gateway failed [${res.status}]`);
+  }
+}
+
+export const submitContactForm = createServerFn({ method: "POST" })
+  .inputValidator((d) => schema.parse(d))
+  .handler(async ({ data }) => {
+    const mailKey = process.env.GOOGLE_MAIL_API_KEY;
+    const sheetKey = process.env.GOOGLE_SHEETS_API_KEY;
+    if (!process.env.LOVABLE_API_KEY || !mailKey || !sheetKey) throw new Error("Conexión no configurada");
+
+    const extraText = Object.entries(data.extra).map(([k, v]) => `${k}: ${v}`).join(" | ");
+    const fecha = new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
+    const row = [fecha, data.nombre, data.apellido, data.email, data.empresa, data.pais, data.telefono, data.plan, data.empleados, extraText];
+    const sheet = data.form === "Contratar HUMA" ? "Contratar HUMA" : "Partners";
+
+    const lines = [
+      `Formulario: ${data.form}`,
+      `Nombre: ${data.nombre}`,
+      `Apellido: ${data.apellido}`,
+      `Email empresarial: ${data.email}`,
+      `Empresa: ${data.empresa || "-"}`,
+      `País: ${data.pais || "-"}`,
+      `Teléfono: ${data.telefono || "-"}`,
+      `Plan seleccionado: ${data.plan || "-"}`,
+      `Cantidad de empleados: ${data.empleados || "-"}`,
+      ...Object.entries(data.extra).map(([k, v]) => `${k}: ${v || "-"}`),
+      "",
+      `Recibido: ${fecha}`,
+    ];
+    const raw = b64(
+      [
+        `To: ${INBOX}`,
+        `Reply-To: ${data.email}`,
+        `Subject: ${header(`Nuevo formulario: ${data.form} — ${data.nombre} ${data.apellido}`)}`,
+        "MIME-Version: 1.0",
+        'Content-Type: text/plain; charset="UTF-8"',
+        "",
+        lines.join("\r\n"),
+      ].join("\r\n"),
+    ).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+    await Promise.all([
+      gw(
+        `https://connector-gateway.lovable.dev/google_sheets/v4/spreadsheets/${SPREADSHEET_ID}/values/'${sheet}'!A:J:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+        sheetKey,
+        { values: [row] },
+      ),
+      gw("https://connector-gateway.lovable.dev/google_mail/gmail/v1/users/me/messages/send", mailKey, { raw }),
+    ]);
+    return { ok: true };
+  });

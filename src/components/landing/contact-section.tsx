@@ -12,6 +12,7 @@ import {
 import { CalendarDays, CheckCircle2 } from "lucide-react";
 import hireArt from "@/assets/hire-team.png.asset.json";
 import partnerArt from "@/assets/partner-team.png.asset.json";
+import { submitContactForm } from "@/lib/contact.functions";
 
 export const HUMA_INBOX = "opsbyhuma@gmail.com";
 
@@ -193,19 +194,44 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
   const [thanks, setThanks] = useState(false);
   const [error, setError] = useState("");
   const necesitaDemo = medio === "Llamada" || medio === "Videollamada";
+  const [sending, setSending] = useState(false);
 
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+  useEffect(() => {
+    const map: Record<string, string> = { START: "1–30", GROWTH: "31–100", SCALE: "101–200" };
+    if (map[plan]) setEmpleados(map[plan]);
+  }, [plan]);
+
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!plan || !pais || !empleados || !origen || !medio || !horario || (pais === "Otro" && !otroPais.trim())) {
       setError("Completá todos los campos obligatorios antes de enviar.");
       return;
     }
     setError("");
-    // Destino de la solicitud: opsbyhuma@gmail.com
-    const data = Object.fromEntries(new FormData(e.currentTarget).entries());
-    console.info("[HUMA] Solicitud para", HUMA_INBOX, { ...data, plan, pais, otroPais, empleados, origen, medio, horario });
-    setThanks(true);
-    e.currentTarget.reset();
+    const form = e.currentTarget;
+    const d = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
+    setSending(true);
+    try {
+      await submitContactForm({
+        data: {
+          form: "Contratar HUMA",
+          nombre: d.nombre, apellido: d.apellido, email: d.email, empresa: d.empresa ?? "",
+          pais: pais === "Otro" ? `Otro: ${otroPais}` : pais,
+          telefono: `${d.area ?? ""} ${d.telefono ?? ""}`.trim(),
+          plan, empleados,
+          extra: {
+            "¿Cómo nos conociste?": origen, "Medio de comunicación": medio,
+            "Horario de contacto": horario, "Comentario": d.comentario ?? "",
+          },
+        },
+      });
+      setThanks(true);
+      form.reset(); setPais(""); setOtroPais(""); setOrigen(""); setMedio(""); setHorario(""); setEmpleados(""); setPlan("");
+    } catch {
+      setError("No pudimos enviar tu solicitud. Probá de nuevo en unos minutos.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -304,8 +330,8 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
 
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
-      <Button type="submit" className="w-full rounded-full py-6 text-sm font-black uppercase tracking-[0.15em]">
-        Enviar solicitud
+      <Button type="submit" disabled={sending} className="w-full rounded-full py-6 text-sm font-black uppercase tracking-[0.15em]">
+        {sending ? "Enviando..." : "Enviar solicitud"}
       </Button>
 
       <DemoScheduler open={demoOpen} onOpenChange={setDemoOpen} />
@@ -321,17 +347,34 @@ function PartnerForm() {
   const [thanks, setThanks] = useState(false);
   const [error, setError] = useState("");
 
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+  const [sending, setSending] = useState(false);
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!pais || !origen || (pais === "Otro" && !otroPais.trim())) {
       setError("Completá todos los campos obligatorios antes de enviar.");
       return;
     }
     setError("");
-    const data = Object.fromEntries(new FormData(e.currentTarget).entries());
-    console.info("[HUMA] Partner para", HUMA_INBOX, { ...data, pais, otroPais, origen });
-    setThanks(true);
-    e.currentTarget.reset();
+    const form = e.currentTarget;
+    const d = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
+    setSending(true);
+    try {
+      await submitContactForm({
+        data: {
+          form: "Convertirte en Partner",
+          nombre: d.nombre, apellido: d.apellido, email: d.email, empresa: d.empresa ?? "",
+          pais: pais === "Otro" ? `Otro: ${otroPais}` : pais,
+          telefono: `${d.area ?? ""} ${d.telefono ?? ""}`.trim(),
+          extra: { "¿Cómo nos conociste?": origen, "Aporte": d.aporte ?? "", "Comentario": d.comentario ?? "" },
+        },
+      });
+      setThanks(true);
+      form.reset(); setPais(""); setOtroPais(""); setOrigen("");
+    } catch {
+      setError("No pudimos enviar tu solicitud. Probá de nuevo en unos minutos.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -387,8 +430,8 @@ function PartnerForm() {
 
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
-      <Button type="submit" className="w-full rounded-full py-6 text-sm font-black uppercase tracking-[0.15em]">
-        Quiero ser partner
+      <Button type="submit" disabled={sending} className="w-full rounded-full py-6 text-sm font-black uppercase tracking-[0.15em]">
+        {sending ? "Enviando..." : "Quiero ser partner"}
       </Button>
 
       <ThanksDialog open={thanks} onOpenChange={setThanks} />

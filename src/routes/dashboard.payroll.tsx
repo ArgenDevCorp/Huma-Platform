@@ -471,7 +471,13 @@ function Payroll() {
       showFlash(`${confirm.name} fue agregado al módulo Offboarding. Egreso: ${fmtDate(exitDate)}.`);
     } else if (confirm.kind === "cancel") {
       peopleStore.cancelExit(person);
-      showFlash(`Se canceló la baja de ${confirm.name}.`);
+      if (mode === "onb") {
+        peopleStore.startOnboarding(person);
+        showFlash(`Se canceló la baja de ${confirm.name} y pasó a Onboarding.`);
+      } else {
+        peopleStore.reactivateToPayroll(person);
+        showFlash(`Se canceló la baja de ${confirm.name} y volvió a Colaboradores actuales.`);
+      }
     } else if (mode === "onb") {
       peopleStore.startOnboarding(person);
       showFlash(`${confirm.name} fue reactivado e ingresó al módulo Onboarding.`);
@@ -570,7 +576,7 @@ function Payroll() {
             <DialogTitle className="uppercase tracking-tight">
               {confirm?.kind === "onb" && "Iniciar onboarding"}
               {confirm?.kind === "off" && (confirm.step === 1 ? "Iniciar proceso de baja" : "Fecha de egreso")}
-              {confirm?.kind === "cancel" && (confirm.step === 1 ? "Cancelar baja" : "Confirmar cancelación")}
+              {confirm?.kind === "cancel" && (confirm.step === 1 ? "Cancelar baja" : "¿Qué querés hacer con este colaborador?")}
               {confirm?.kind === "react" && (confirm.step === 1 ? "Reactivar colaborador" : "¿Cómo lo reincorporás?")}
             </DialogTitle>
           </DialogHeader>
@@ -594,27 +600,20 @@ function Payroll() {
             </div>
           )}
 
-          {confirm?.step === 2 && confirm.kind === "cancel" && (
-            <p className="text-sm">
-              Se cancelará la baja de <span className="font-semibold">{confirm.name}</span> y volverá a
-              Colaboradores actuales. ¿Confirmás?
-            </p>
-          )}
-
-          {confirm?.step === 2 && confirm.kind === "react" && (
+          {confirm?.step === 2 && (confirm.kind === "react" || confirm.kind === "cancel") && (
             <div className="space-y-2">
               <Button className="w-full justify-start gap-2 bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => finish("onb")}>
-                <Rocket className="h-4 w-4" /> Reactivar con proceso de onboarding
+                <Rocket className="h-4 w-4" /> Iniciar proceso de onboarding
               </Button>
               <Button variant="outline" className="w-full justify-start gap-2" onClick={() => finish("direct")}>
-                <RotateCcw className="h-4 w-4" /> Activar directo en Nómina
+                <RotateCcw className="h-4 w-4" /> Pasar a colaboradores actuales
               </Button>
             </div>
           )}
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirm(null)}>Cancelar</Button>
-            {confirm && !(confirm.step === 2 && confirm.kind === "react") && (
+            {confirm && !(confirm.step === 2 && (confirm.kind === "react" || confirm.kind === "cancel")) && (
               <Button
                 className={confirm.kind === "off" ? "bg-rose-600 text-white hover:bg-rose-700" : "bg-emerald-600 text-white hover:bg-emerald-700"}
                 onClick={() => {
@@ -625,7 +624,7 @@ function Payroll() {
               >
                 {confirm.kind === "onb" && "Sí, iniciar onboarding"}
                 {confirm.kind === "off" && (confirm.step === 1 ? "Continuar" : "Confirmar baja")}
-                {confirm.kind === "cancel" && (confirm.step === 1 ? "Continuar" : "Sí, cancelar la baja")}
+                {confirm.kind === "cancel" && "Continuar"}
                 {confirm.kind === "react" && "Continuar"}
               </Button>
             )}

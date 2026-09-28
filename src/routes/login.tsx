@@ -55,7 +55,7 @@ function Login() {
   useEffect(() => {
     const hour = new Date().getHours();
     if (hour >= 5 && hour < 12) setGreeting({ text: "BUEN DÍA, HUMATE", icon: "sun" });
-    else if (hour >= 12 && hour < 20) setGreeting({ text: "BUENAS TARDES, HUMATE", icon: null });
+    else if (hour >= 12 && hour < 20) setGreeting({ text: "BUENAS TARDES, HUMATE", icon: "sun" });
     else setGreeting({ text: "BUENAS NOCHES, HUMATE", icon: "moon" });
     try {
       const saved = localStorage.getItem(EMAIL_KEY);

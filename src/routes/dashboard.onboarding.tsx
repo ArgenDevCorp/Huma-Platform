@@ -25,6 +25,12 @@ import {
 import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";
 import { toast } from "sonner";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/dashboard/onboarding")({ component: Onboarding });
 
@@ -85,8 +91,9 @@ function StepRow({
 
 function PhaseCard({
   phase, index, total, hiddenIds, showHidden,
-  onToggle, onMoveStep, onMovePhaseUp, onMovePhaseDown, onHideStep,
+  onToggle, onMoveStep, onMovePhaseUp, onMovePhaseDown, onHideStep, onDeletePhase,
 }: {
+  onDeletePhase: () => void;
   phase: OnbPhase;
   index: number;
   total: number;
@@ -98,6 +105,7 @@ function PhaseCard({
   onMovePhaseDown: () => void;
   onHideStep: (id: number) => void;
 }) {
+  const [askDelete, setAskDelete] = useState(false);
   const visibleSteps = showHidden ? phase.steps : phase.steps.filter((s) => !hiddenIds.has(s.id));
   const done = phase.steps.filter((s) => s.done).length;
   const pct = phase.steps.length ? Math.round((done / phase.steps.length) * 100) : 0;
@@ -118,6 +126,28 @@ function PhaseCard({
           <Button variant="ghost" size="icon" className="h-8 w-8" disabled={index === total - 1} onClick={onMovePhaseDown} aria-label="Bajar fase">
             <ArrowDown className="h-4 w-4" />
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Más opciones de la fase">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="text-destructive" onClick={() => setAskDelete(true)}>Eliminar fase</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Dialog open={askDelete} onOpenChange={setAskDelete}>
+            <DialogContent className="max-w-sm">
+              <DialogHeader>
+                <DialogTitle>¿Estás seguro de que querés eliminar esta fase?</DialogTitle>
+              </DialogHeader>
+              <p className="text-sm text-muted-foreground">{phase.title}</p>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setAskDelete(false)}>NO</Button>
+                <Button variant="destructive" onClick={() => { setAskDelete(false); onDeletePhase(); }}>SÍ, ELIMINAR FASE</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
       <div className="mt-4">
@@ -398,6 +428,7 @@ function Onboarding() {
               onMovePhaseUp={() => movePhase(i, -1)}
               onMovePhaseDown={() => movePhase(i, 1)}
               onHideStep={hideStep}
+              onDeletePhase={() => { setPhases((ps) => ps.filter((x) => x.id !== p.id)); toast.success("Fase eliminada."); }}
             />
           ))}
         </div>
