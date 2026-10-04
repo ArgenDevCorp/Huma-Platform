@@ -96,14 +96,32 @@ const tenureByArea = [
   { area: "Marketing", years: 1.9 },
 ];
 
-const cohortData = [
-  { cohort: "Enero", m3: 96, m6: 88, m12: 82 },
-  { cohort: "Febrero", m3: 94, m6: 86, m12: 80 },
-  { cohort: "Marzo", m3: 92, m6: 84, m12: 78 },
-  { cohort: "Abril", m3: 95, m6: 87, m12: 81 },
-  { cohort: "Mayo", m3: 97, m6: 90, m12: 85 },
-  { cohort: "Junio", m3: 93, m6: 85, m12: 79 },
+const MONTHS6 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep"];
+const cumulativeTurnover = MONTHS6.map((month, i) => ({
+  month, current: +(0.8 * (i + 1) + (i % 3) * 0.1).toFixed(1), prev: +(1.05 * (i + 1)).toFixed(1),
+}));
+const earlyTurnover = MONTHS6.map((month, i) => ({
+  month, exits: [1, 2, 0, 1, 3, 1, 2, 1, 0][i], rate: [8, 14, 0, 7, 18, 6, 12, 7, 0][i],
+}));
+const turnoverByArea = [
+  { name: "Ingeniería", value: 6.2 }, { name: "Ventas", value: 14.5 }, { name: "Diseño", value: 5.1 },
+  { name: "Marketing", value: 9.3 }, { name: "Soporte", value: 12.8 }, { name: "Personas", value: 4.0 },
 ];
+const turnoverByCountry = [
+  { name: "Argentina", value: 9.1 }, { name: "México", value: 11.4 }, { name: "Chile", value: 7.2 },
+  { name: "Colombia", value: 8.6 }, { name: "Uruguay", value: 5.3 }, { name: "Perú", value: 10.2 },
+];
+const exitTypes = [{ name: "Voluntarias", value: 8 }, { name: "Involuntarias", value: 4 }];
+const exitReasons = [
+  { name: "Mejor oferta", value: 4 }, { name: "Desarrollo profesional", value: 3 },
+  { name: "Desempeño", value: 2 }, { name: "Reestructuración", value: 2 }, { name: "Motivos personales", value: 1 },
+];
+const hiresByYear = [
+  { year: "2022", value: 38 }, { year: "2023", value: 51 }, { year: "2024", value: 64 },
+  { year: "2025", value: 58 }, { year: "2026", value: 42 },
+];
+const byGender = [{ name: "Mujeres", value: 142 }, { name: "Hombres", value: 136 }, { name: "No binario / otro", value: 8 }];
+const byModality = [{ name: "Híbrido", value: 151 }, { name: "Remoto", value: 82 }, { name: "Presencial", value: 53 }];
 
 const byArea = [
   { name: "Ingeniería", value: 86 },
@@ -330,6 +348,8 @@ const SECTIONS = [
   { id: "summary", label: "Resumen general" },
   { id: "payroll", label: "Evolución de nómina" },
   { id: "turnover", label: "Rotación y permanencia" },
+  { id: "exits", label: "Salidas" },
+  { id: "hires", label: "Ingresos" },
   { id: "composition", label: "Composición de nómina" },
   { id: "onboarding", label: "Onboarding" },
   { id: "climate", label: "Clima y encuestas" },
@@ -528,33 +548,136 @@ function Analytics() {
             </div>
           </ChartCard>
 
-          <ChartCard title="Cohorte de ingresos" subtitle="% activos a 3, 6 y 12 meses según mes de ingreso" data={cohortData} filename="cohorte-ingresos">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Cohorte</th>
-                    <th className="py-2 px-3 font-medium">3 m</th>
-                    <th className="py-2 px-3 font-medium">6 m</th>
-                    <th className="py-2 px-3 font-medium">12 m</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cohortData.map((c) => (
-                    <tr key={c.cohort} className="border-t border-border">
-                      <td className="py-2 pr-3 font-medium">{c.cohort}</td>
-                      {[c.m3, c.m6, c.m12].map((v, i) => (
-                        <td key={i} className="py-2 px-3">
-                          <div className="inline-flex w-16 justify-center rounded-md px-2 py-1 text-xs font-medium"
-                               style={{ background: heatColor(v), color: v > 82 ? "white" : "var(--foreground)" }}>
-                            {v}%
-                          </div>
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <ChartCard title="Rotación acumulada anual" subtitle="% acumulado mes a mes vs. año anterior" data={cumulativeTurnover} filename="rotacion-acumulada">
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={cumulativeTurnover}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} unit="%" />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Area type="monotone" dataKey="prev" name="Año anterior" stroke={VIOLET_GHOST} fill={VIOLET_GHOST} fillOpacity={0.3} />
+                  <Area type="monotone" dataKey="current" name="Año actual" stroke={VIOLET} fill={VIOLET} fillOpacity={0.25} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+
+          <ChartCard title="Rotación temprana" subtitle="Bajas antes de los 6 meses de antigüedad (%)" data={earlyTurnover} filename="rotacion-temprana">
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={earlyTurnover}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis yAxisId="l" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis yAxisId="r" orientation="right" stroke="var(--muted-foreground)" fontSize={12} unit="%" />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar yAxisId="l" dataKey="exits" name="Bajas < 6 meses" fill={TURQ} radius={[6,6,0,0]} />
+                  <Line yAxisId="r" type="monotone" dataKey="rate" name="Rotación temprana %" stroke={VIOLET} strokeWidth={2} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+
+          <ChartCard title="Rotación por área" subtitle="Tasa anual (%)" data={turnoverByArea} filename="rotacion-area">
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={turnoverByArea}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} unit="%" />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="value" name="Rotación %" fill={VIOLET_SOFT} radius={[6,6,0,0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+
+          <ChartCard title="Rotación por país" subtitle="Tasa anual (%)" data={turnoverByCountry} filename="rotacion-pais">
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={turnoverByCountry}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} unit="%" />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="value" name="Rotación %" fill={TURQ} radius={[6,6,0,0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+        </div>
+      </section>
+      )}
+
+      {/* Salidas */}
+      {show("exits") && (
+      <section className="space-y-3">
+        <SectionTitle id="exits">Salidas</SectionTitle>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ChartCard title="Tipo de salida" subtitle="Voluntarias vs. involuntarias" data={exitTypes} filename="tipo-salida">
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Pie data={exitTypes} dataKey="value" nameKey="name" outerRadius={80} innerRadius={45} paddingAngle={2}>
+                    {exitTypes.map((_, i) => (<Cell key={i} fill={PALETTE[i % PALETTE.length]} />))}
+                  </Pie>
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+          <ChartCard title="Motivos de salida" data={exitReasons} filename="motivos-salida">
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={exitReasons} layout="vertical">
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis type="number" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis dataKey="name" type="category" stroke="var(--muted-foreground)" fontSize={11} width={130} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="value" name="Bajas" fill={VIOLET} radius={[0,6,6,0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+        </div>
+      </section>
+      )}
+
+      {/* Ingresos */}
+      {show("hires") && (
+      <section className="space-y-3">
+        <SectionTitle id="hires">Ingresos</SectionTitle>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ChartCard title="Ingresos por mes" subtitle="Año actual vs. año anterior" data={monthly} filename="ingresos-mes">
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monthly}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="hiresPrev" name="Año anterior" fill={VIOLET_GHOST} radius={[6,6,0,0]} />
+                  <Bar dataKey="hires" name="Año actual" fill={VIOLET} radius={[6,6,0,0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+          <ChartCard title="Ingresos por año" data={hiresByYear} filename="ingresos-anio">
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={hiresByYear}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="year" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Bar dataKey="value" name="Ingresos" fill={TURQ} radius={[6,6,0,0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </ChartCard>
         </div>
@@ -570,6 +693,8 @@ function Analytics() {
             { title: "Distribución por área", data: byArea, type: "pie" as const, file: "comp-area" },
             { title: "Distribución por nacionalidad", data: byCountry, type: "pie" as const, file: "comp-pais" },
             { title: "Distribución por rango etario", data: byAge, type: "bar" as const, file: "comp-edad" },
+            { title: "Nómina por género", data: byGender, type: "pie" as const, file: "comp-genero" },
+            { title: "Nómina por modalidad", data: byModality, type: "pie" as const, file: "comp-modalidad" },
           ].map((c) => (
             <ChartCard key={c.title} title={c.title} data={c.data} filename={c.file}>
               <div className="h-64">
