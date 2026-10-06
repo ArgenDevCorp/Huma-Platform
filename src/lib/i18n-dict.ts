@@ -111,5 +111,5 @@ export const EN_DICT: Record<string, string> = {
   "Nómina vs. mes anterior": "Headcount vs. last month", "crecimiento neto": "net growth",
   "Agregar nuevo colaborador": "Add new employee", "Renuncia voluntaria": "Voluntary resignation",
   "Mejor oferta externa": "Better external offer", "Fin de proyecto": "End of project", "Motivos personales": "Personal reasons",
-  "Cambio de rubro": "Career change", "Despido": "Dismissal", "Buscar por nombre, apellido, área, puesto, país...": "Search by name, area, position, country...",
+  "Cambio de rubro": "Career change", "Despido": "Dismissal", "Buscar por nombre, apellido, área, puesto, país, modalidad o mail…": "Search by name, area, position, country, work mode or email…",
 };
