@@ -10,6 +10,7 @@ import { HumaLogo } from "@/components/huma-logo";
 import { HeroDecor } from "@/components/hero-decor";
 import { NotificationsPopover } from "@/components/notifications-popover";
 import { useT } from "@/lib/i18n";
+import { AutoTranslate } from "@/components/auto-translate";
 
 type NavItem = { id: string; to: string; label: string; icon: any; exact: boolean };
 const NAV_DEFAULT: NavItem[] = [
@@ -79,6 +80,7 @@ export function DashboardShell() {
 
   return (
     <div className="flex min-h-screen bg-muted/30">
+      <AutoTranslate />
       <aside className="relative hidden w-64 shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar lg:flex">
         <HeroDecor className="z-0 opacity-60" />
         <div className="relative z-10 flex flex-col gap-2 border-b border-sidebar-border px-5 py-4">
