@@ -107,4 +107,9 @@ export const EN_DICT: Record<string, string> = {
   Apariencia: "Appearance", "Modo claro": "Light mode", "Modo oscuro": "Dark mode", Idioma: "Language", Español: "Spanish",
   "Personalizar menú": "Customize menu", "Restaurar orden": "Restore default", "Nombre de la empresa": "Company name",
   "Subir logo": "Upload logo", "Logo del espacio de trabajo": "Workspace logo", "Logo institucional de la empresa": "Institutional logo",
+  "Bajas históricas": "Historical departures", "Empleados históricos": "Historical employees",
+  "Nómina vs. mes anterior": "Headcount vs. last month", "crecimiento neto": "net growth",
+  "Agregar nuevo colaborador": "Add new employee", "Renuncia voluntaria": "Voluntary resignation",
+  "Mejor oferta externa": "Better external offer", "Fin de proyecto": "End of project", "Motivos personales": "Personal reasons",
+  "Cambio de rubro": "Career change", "Despido": "Dismissal", "Buscar por nombre, apellido, área, puesto, país...": "Search by name, area, position, country...",
 };
