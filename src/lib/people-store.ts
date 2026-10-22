@@ -13,9 +13,46 @@ export type Notification = {
   read: boolean;
 };
 
+/** Persona dada de alta desde el formulario Nómina/Legajos. */
+export type AddedPerson = {
+  id: string; // n° de legajo, ej. LG-0011
+  name: string;
+  role: string;
+  dept: string;
+  lead: string;
+  modality: "Presencial" | "Híbrido" | "Remoto";
+  joined: string; // fecha de ingreso ISO
+  contractType: string;
+  jornada: string;
+  email: string; // corporativo
+  firstName: string;
+  lastName: string;
+  docType: string;
+  docNumber: string;
+  cuil: string;
+  birthday: string;
+  nationality: string;
+  country: string; // residencia
+  gender: string;
+  phone: string;
+  personalEmail: string;
+  hasChildren: boolean;
+  childrenCount?: number;
+  nativeLanguage: string;
+  secondaryLanguages: string[];
+  hasUniversity: boolean;
+  career?: string;
+  emergency: { name: string; relation: string; phone: string }[];
+  selfComplete: boolean;
+  preboardingToken?: string;
+  draft: boolean;
+};
+
 type State = {
   /** id de persona -> etapa forzada por acciones del usuario */
   overrides: Record<string, LifecycleStage>;
+  /** personas dadas de alta desde el formulario compartido */
+  addedPeople: AddedPerson[];
   /** nombres que iniciaron onboarding en esta sesión */
   startedOnboarding: string[];
   /** nombres enviados a offboarding en esta sesión */
@@ -33,6 +70,7 @@ const KEY = "huma-people-store";
 
 const initial: State = {
   overrides: {},
+  addedPeople: [],
   startedOnboarding: [],
   startedOffboarding: [],
   exitDates: {},
@@ -162,6 +200,39 @@ export const peopleStore = {
     });
   },
 
+
+  /** Siguiente n° de legajo correlativo (LG-00XX). */
+  nextLegajo(): string {
+    const nums = state.addedPeople
+      .map((p) => Number(p.id.replace(/\D/g, "")))
+      .filter((n) => !Number.isNaN(n));
+    const next = Math.max(10, ...nums) + 1;
+    return `LG-${String(next).padStart(4, "0")}`;
+  },
+
+  /** Alta nueva (o borrador) desde el formulario compartido Nómina/Legajos. */
+  addPerson(p: AddedPerson) {
+    setState((s) => {
+      const without = s.addedPeople.filter((x) => x.id !== p.id);
+      const stage: LifecycleStage = p.draft ? "proximo_ingreso" : p.joined > new Date().toISOString().slice(0, 10) ? "proximo_ingreso" : "activo";
+      return {
+        ...s,
+        addedPeople: [...without, p],
+        overrides: { ...s.overrides, [p.id]: stage, [p.name]: stage },
+      };
+    });
+    if (!p.draft) {
+      pushNotification({
+        kind: "onboarding",
+        title: "Nuevo colaborador",
+        body: `${p.name} fue dado de alta · Legajo ${p.id}.`,
+      });
+    }
+  },
+
+  removeDraft(id: string) {
+    setState((s) => ({ ...s, addedPeople: s.addedPeople.filter((x) => !(x.id === id && x.draft)) }));
+  },
 
   notifySigned(recipient: string, docName: string) {
     pushNotification({
