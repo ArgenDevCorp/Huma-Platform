@@ -201,6 +201,39 @@ export const peopleStore = {
   },
 
 
+  /** Siguiente n° de legajo correlativo (LG-00XX). */
+  nextLegajo(): string {
+    const nums = state.addedPeople
+      .map((p) => Number(p.id.replace(/\D/g, "")))
+      .filter((n) => !Number.isNaN(n));
+    const next = Math.max(10, ...nums) + 1;
+    return `LG-${String(next).padStart(4, "0")}`;
+  },
+
+  /** Alta nueva (o borrador) desde el formulario compartido Nómina/Legajos. */
+  addPerson(p: AddedPerson) {
+    setState((s) => {
+      const without = s.addedPeople.filter((x) => x.id !== p.id);
+      const stage: LifecycleStage = p.draft ? "proximo_ingreso" : p.joined > new Date().toISOString().slice(0, 10) ? "proximo_ingreso" : "activo";
+      return {
+        ...s,
+        addedPeople: [...without, p],
+        overrides: { ...s.overrides, [p.id]: stage, [p.name]: stage },
+      };
+    });
+    if (!p.draft) {
+      pushNotification({
+        kind: "onboarding",
+        title: "Nuevo colaborador",
+        body: `${p.name} fue dado de alta · Legajo ${p.id}.`,
+      });
+    }
+  },
+
+  removeDraft(id: string) {
+    setState((s) => ({ ...s, addedPeople: s.addedPeople.filter((x) => !(x.id === id && x.draft)) }));
+  },
+
   notifySigned(recipient: string, docName: string) {
     pushNotification({
       kind: "sign",
