@@ -1,3 +1,5 @@
+import { NewHireWizard } from "@/components/new-hire-wizard";
+import type { AddedPerson } from "@/lib/people-store";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
@@ -16,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Users, UserMinus, History, TrendingUp, Search, Download,
-  Plus, Rocket, UserX, CalendarClock, RotateCcw, Undo2,
+  Plus, Rocket, X, UserX, CalendarClock, RotateCcw, Undo2,
 } from "lucide-react";
 import {
   employees, exits, exitExtras, personalEmails, upcomingHires,
@@ -85,6 +87,8 @@ function FiltersBar({
   countries: string[];
   onExport: () => void;
 }) {
+  const activeCount = (Object.keys(defaultFilters) as (keyof Filters)[]).filter((k) => filters[k] !== defaultFilters[k]).length;
+  const ring = (k: keyof Filters) => (filters[k] !== defaultFilters[k] ? "border-primary ring-1 ring-primary/40" : "");
   return (
     <Card className="flex flex-wrap items-center gap-3 p-4">
       <div className="relative min-w-[240px] flex-1">
@@ -97,28 +101,28 @@ function FiltersBar({
         />
       </div>
       <Select value={filters.dept} onValueChange={(v) => onChange({ ...filters, dept: v })}>
-        <SelectTrigger className="w-[170px]"><SelectValue placeholder="Área" /></SelectTrigger>
+        <SelectTrigger className={`w-[170px] ${ring("dept")}`}><SelectValue placeholder="Área" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todas las áreas</SelectItem>
           {areas.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={filters.role} onValueChange={(v) => onChange({ ...filters, role: v })}>
-        <SelectTrigger className="w-[180px]"><SelectValue placeholder="Puesto" /></SelectTrigger>
+        <SelectTrigger className={`w-[180px] ${ring("role")}`}><SelectValue placeholder="Puesto" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todos los puestos</SelectItem>
           {roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={filters.country} onValueChange={(v) => onChange({ ...filters, country: v })}>
-        <SelectTrigger className="w-[170px]"><SelectValue placeholder="País" /></SelectTrigger>
+        <SelectTrigger className={`w-[170px] ${ring("country")}`}><SelectValue placeholder="País" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todos los países</SelectItem>
           {countries.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={filters.modality} onValueChange={(v) => onChange({ ...filters, modality: v })}>
-        <SelectTrigger className="w-[150px]"><SelectValue placeholder="Modalidad" /></SelectTrigger>
+        <SelectTrigger className={`w-[150px] ${ring("modality")}`}><SelectValue placeholder="Modalidad" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Todas</SelectItem>
           <SelectItem value="Presencial">Presencial</SelectItem>
@@ -126,6 +130,12 @@ function FiltersBar({
           <SelectItem value="Remoto">Remoto</SelectItem>
         </SelectContent>
       </Select>
+      {activeCount > 0 && (
+        <Button variant="ghost" onClick={() => onChange(defaultFilters)} className="gap-1.5 text-primary">
+          <X className="h-4 w-4" /> Limpiar filtros
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{activeCount}</span>
+        </Button>
+      )}
       <Button variant="outline" onClick={onExport} className="gap-1.5">
         <Download className="h-4 w-4" /> Descargar CSV
       </Button>
@@ -352,6 +362,16 @@ function HistoryTable({
 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
+function addedAsEmployees(list: AddedPerson[], which: "activo" | "proximo"): Employee[] {
+  return list
+    .filter((p) => !p.draft && (which === "proximo" ? p.joined > TODAY_ISO : p.joined <= TODAY_ISO))
+    .map((p) => ({
+      id: p.id, name: p.name, role: p.role, dept: p.dept, country: p.country, office: "—",
+      status: which === "proximo" ? "Onboarding" : "Activo", joined: p.joined, birthday: p.birthday,
+      modality: p.modality, lead: p.lead, email: p.email,
+    }));
+}
+
 function Payroll() {
   const [tab, setTab] = useState<Tab>("actuales");
   const [fA, setFA] = useState<Filters>(defaultFilters);
@@ -363,13 +383,13 @@ function Payroll() {
   // en proceso de baja. Suma a los reactivados desde el historial.
   const activos = useMemo(
     () =>
-      employees.filter((e) => {
+      [...employees, ...addedAsEmployees(store.addedPeople, "activo")].filter((e) => {
         const stage = store.overrides[e.name];
         if (stage === "en_offboarding" || stage === "baja") return false;
         if (store.reactivated.includes(e.name)) return true;
         return e.status !== "Baja" && e.joined <= TODAY_ISO;
       }),
-    [store.overrides, store.reactivated],
+    [store.overrides, store.reactivated, store.addedPeople],
   );
   const areasA = useMemo(() => Array.from(new Set(activos.map((e) => e.dept))).sort(), [activos]);
   const rolesA = useMemo(() => Array.from(new Set(activos.map((e) => e.role))).sort(), [activos]);
@@ -443,13 +463,14 @@ function Payroll() {
   const [exitDate, setExitDate] = useState(TODAY_ISO);
   const [flash, setFlash] = useState<string | null>(null);
   const [fU, setFU] = useState<Filters>(defaultFilters);
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   const areasU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.dept))).sort(), []);
   const rolesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.role))).sort(), []);
   const countriesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.country))).sort(), []);
   const filteredUpcoming = useMemo(
-    () => applyEmployeeFilters(upcomingHires, fU).filter((e) => store.overrides[e.name] !== "en_onboarding"),
-    [fU, store.overrides],
+    () => applyEmployeeFilters([...upcomingHires, ...addedAsEmployees(store.addedPeople, "proximo")], fU).filter((e) => store.overrides[e.name] !== "en_onboarding"),
+    [fU, store.overrides, store.addedPeople],
   );
 
   const open = (kind: Kind, name: string) => { setExitDate(TODAY_ISO); setConfirm({ kind, name, step: 1 }); };
@@ -495,9 +516,10 @@ function Payroll() {
   return (
     <TooltipProvider delayDuration={100}>
     <div className="space-y-8">
+      <NewHireWizard open={wizardOpen} onOpenChange={setWizardOpen} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>NÓMINA</PageTitle>
-        <Button className="gap-1.5 uppercase font-semibold" onClick={() => alert("Formulario de alta de nuevo colaborador")}>
+        <Button className="gap-1.5 uppercase font-semibold" onClick={() => setWizardOpen(true)}>
           <Plus className="h-4 w-4" /> Agregar nuevo colaborador
         </Button>
       </div>
@@ -612,7 +634,7 @@ function Payroll() {
           )}
 
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirm(null)}>Cancelar</Button>
+            <Button variant="ghost" onClick={() => setConfirm(null)}>{confirm?.kind === "cancel" ? "Volver" : "Cancelar"}</Button>
             {confirm && !(confirm.step === 2 && (confirm.kind === "react" || confirm.kind === "cancel")) && (
               <Button
                 className={confirm.kind === "off" ? "bg-rose-600 text-white hover:bg-rose-700" : "bg-emerald-600 text-white hover:bg-emerald-700"}
@@ -624,7 +646,7 @@ function Payroll() {
               >
                 {confirm.kind === "onb" && "Sí, iniciar onboarding"}
                 {confirm.kind === "off" && (confirm.step === 1 ? "Continuar" : "Confirmar baja")}
-                {confirm.kind === "cancel" && "Continuar"}
+                {confirm.kind === "cancel" && "Sí, cancelar baja"}
                 {confirm.kind === "react" && "Continuar"}
               </Button>
             )}
