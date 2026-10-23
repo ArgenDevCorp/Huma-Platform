@@ -26,6 +26,8 @@ import {
   SelectTrigger as UiSelectTrigger, SelectValue as UiSelectValue,
 } from "@/components/ui/select";
 import { personnelRecords, employees } from "@/lib/sample-data";
+import { NewHireWizard } from "@/components/new-hire-wizard";
+import { usePeopleStore } from "@/lib/people-store";
 import { cn } from "@/lib/utils";
 import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER } from "@/lib/doc-categories";
 import { addLegajoDoc, useLegajoDocs } from "@/lib/legajo-store";
@@ -420,9 +422,18 @@ function RecordsPage() {
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [uploadFor, setUploadFor] = useState<EnrichedRecord | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const store = usePeopleStore();
+  const allRecords = useMemo<EnrichedRecord[]>(() => [
+    ...enriched,
+    ...store.addedPeople.filter((p) => !p.draft && !enriched.some((r) => r.fileNumber === p.id)).map((p) => ({
+      fileNumber: p.id, name: p.name, area: p.dept, country: p.country, role: p.role, hasPdf: false,
+      joinedIso: p.joined, joinedYear: p.joined ? Number(p.joined.slice(0, 4)) : null,
+    })),
+  ], [store.addedPeople]);
 
-  const areas = useMemo(() => Array.from(new Set(enriched.map((r) => r.area))).sort(), []);
-  const countries = useMemo(() => Array.from(new Set(enriched.map((r) => r.country))).sort(), []);
+  const areas = useMemo(() => Array.from(new Set(allRecords.map((r) => r.area))).sort(), [allRecords]);
+  const countries = useMemo(() => Array.from(new Set(allRecords.map((r) => r.country))).sort(), [allRecords]);
   const years = useMemo(
     () => Array.from(new Set(enriched.map((r) => r.joinedYear).filter((y): y is number => y !== null))).sort((a, b) => b - a),
     [],
@@ -430,7 +441,7 @@ function RecordsPage() {
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const filtered = enriched.filter((r) => {
+    const filtered = allRecords.filter((r) => {
       const okQ = !needle || [r.fileNumber, r.name, r.role, r.area, r.country].join(" ").toLowerCase().includes(needle);
       const okA = area === "all" || r.area === area;
       const okC = country === "all" || r.country === country;
@@ -445,7 +456,7 @@ function RecordsPage() {
       return 0;
     });
     return sorted;
-  }, [q, area, country, year, sortKey, sortDir]);
+  }, [q, area, country, year, sortKey, sortDir, allRecords]);
 
   const toggleSort = (k: SortKey) => {
     if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -466,6 +477,7 @@ function RecordsPage() {
 
   return (
     <div className="space-y-8">
+      <NewHireWizard open={wizardOpen} onOpenChange={setWizardOpen} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <PageTitle>LEGAJOS</PageTitle>
@@ -473,9 +485,9 @@ function RecordsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary" className="rounded-full gap-1.5">
-            <FolderOpen className="h-3 w-3" /> {personnelRecords.length} legajos
+            <FolderOpen className="h-3 w-3" /> {allRecords.length} legajos
           </Badge>
-          <Button className="gap-1.5 uppercase font-semibold" onClick={() => notify("Crear nuevo legajo")}>
+          <Button className="gap-1.5 uppercase font-semibold" onClick={() => setWizardOpen(true)}>
             <Plus className="h-4 w-4" /> Crear nuevo legajo
           </Button>
         </div>
