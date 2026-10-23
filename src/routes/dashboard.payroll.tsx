@@ -1,6 +1,5 @@
 import { NewHireWizard } from "@/components/new-hire-wizard";
 import type { AddedPerson } from "@/lib/people-store";
-import type { Employee } from "@/lib/sample-data";
 import { createFileRoute } from "@tanstack/react-router";
 import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
@@ -19,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Users, UserMinus, History, TrendingUp, Search, Download,
-  Plus, Rocket, UserX, CalendarClock, RotateCcw, Undo2,
+  Plus, Rocket, X, UserX, CalendarClock, RotateCcw, Undo2,
 } from "lucide-react";
 import {
   employees, exits, exitExtras, personalEmails, upcomingHires,
