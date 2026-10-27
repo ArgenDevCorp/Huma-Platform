@@ -48,7 +48,8 @@ export type AddedPerson = {
   draft: boolean;
 };
 
-type State = {
+export type ExitDetails = { exitDate: string; type: "Renuncia" | "Desvinculación"; reason: string; personalEmail: string; rehireable: boolean };
+export type State = {
   /** id de persona -> etapa forzada por acciones del usuario */
   overrides: Record<string, LifecycleStage>;
   /** personas dadas de alta desde el formulario compartido */
@@ -59,6 +60,7 @@ type State = {
   startedOffboarding: string[];
   /** nombre -> fecha de egreso (ISO) elegida al dar de baja */
   exitDates: Record<string, string>;
+  exitDetails: Record<string, ExitDetails>;
   /** bajas canceladas en esta sesión */
   cancelledExits: string[];
   /** personas históricas reactivadas y enviadas directo a nómina */
@@ -74,6 +76,7 @@ const initial: State = {
   startedOnboarding: [],
   startedOffboarding: [],
   exitDates: {},
+  exitDetails: {},
   cancelledExits: [],
   reactivated: [],
   notifications: [],
@@ -145,12 +148,13 @@ export const peopleStore = {
     });
   },
 
-  startOffboarding(person: { id: string; name: string }, exitDate?: string) {
+  startOffboarding(person: { id: string; name: string }, exitDate?: string, details?: ExitDetails) {
     setState((s) => ({
       ...s,
       overrides: { ...s.overrides, [person.id]: "en_offboarding" },
       cancelledExits: s.cancelledExits.filter((n) => n !== person.name),
       exitDates: exitDate ? { ...s.exitDates, [person.name]: exitDate } : s.exitDates,
+      exitDetails: details ? { ...s.exitDetails, [person.name]: details } : s.exitDetails,
       startedOffboarding: s.startedOffboarding.includes(person.name)
         ? s.startedOffboarding
         : [...s.startedOffboarding, person.name],
@@ -172,6 +176,7 @@ export const peopleStore = {
         ...s,
         overrides: { ...s.overrides, [person.id]: "activo" },
         exitDates: restDates,
+        exitDetails: Object.fromEntries(Object.entries(s.exitDetails).filter(([name]) => name !== person.name)),
         startedOffboarding: s.startedOffboarding.filter((n) => n !== person.name),
         cancelledExits: s.cancelledExits.includes(person.name)
           ? s.cancelledExits
