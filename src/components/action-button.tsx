@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 type Tone = "go" | "stop" | "neutral";
 
@@ -25,7 +26,7 @@ export function ActionButton({
   className?: string;
 }) {
   return (
-    <button
+    <Button variant="ghost" size="sm"
       type="button"
       onClick={onClick}
       aria-label={label}
@@ -36,9 +37,8 @@ export function ActionButton({
         className,
       )}
     >
-      <span className={cn("h-2 w-2 shrink-0 rounded-full", DOT[tone])} />
       <Icon className="h-3.5 w-3.5 shrink-0" />
       <span className={cn("whitespace-nowrap", compact && "hidden xl:inline")}>{label}</span>
-    </button>
+    </Button>
   );
 }

@@ -81,7 +81,7 @@ export function DashboardShell() {
   return (
     <div className="flex min-h-screen bg-muted/30">
       <AutoTranslate />
-      <aside className="relative hidden w-64 shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar lg:flex">
         <HeroDecor className="z-0 opacity-60" />
         <div className="relative z-10 flex flex-col gap-2 border-b border-sidebar-border px-5 py-4">
           <Link to="/" className="flex items-center">
@@ -122,7 +122,7 @@ export function DashboardShell() {
             <div className="grid h-9 w-9 place-items-center rounded-full bg-accent text-accent-foreground text-sm font-medium">SA</div>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">Sofía Almeida</p>
-              <p className="truncate text-xs text-muted-foreground">{t("Admin de RRHH")}</p>
+              <p className="truncate text-xs text-muted-foreground">{t("HR Partner")}</p>
             </div>
           </div>
         </div>
