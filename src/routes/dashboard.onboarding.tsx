@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageTitle } from "@/components/page-title";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import {
   UserPlus, CheckCircle2, Calendar as CalIcon,
   Clock, User, Zap, MoreHorizontal, Link2,
   ListChecks, Pencil, ArrowUp, ArrowDown, GripVertical, UserSearch,
-  HelpCircle, EyeOff, Eye, Plus, Layers,
+  HelpCircle, EyeOff, Eye, Plus, Layers, Trash2,
 } from "lucide-react";
 import {
   onboardingPhases, onboardingNext7Days,
@@ -31,6 +31,15 @@ import {
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { usePeopleStore } from "@/lib/people-store";
+import { payrollModel } from "@/lib/payroll-model";
+import { reorderTask } from "@/lib/task-order";
+import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 export const Route = createFileRoute("/dashboard/onboarding")({ component: Onboarding });
 
@@ -48,132 +57,31 @@ const TASK_TO_STEP: Record<number, number> = {
   6: 104, // Asignar buddy y agenda de día 1
 };
 
-function StepRow({
-  step, onToggle, canUp, canDown, onUp, onDown, onHide,
-}: {
-  step: OnbStep; onToggle: (id: number) => void;
-  canUp: boolean; canDown: boolean;
-  onUp: () => void; onDown: () => void; onHide: () => void;
-}) {
-  return (
-    <li className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
-      <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
-      <Checkbox checked={step.done} onCheckedChange={() => onToggle(step.id)} className="shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className={cn("text-sm font-medium", step.done && "text-muted-foreground line-through")}>{step.title}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> {step.owner}</span>
-          <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {step.due}</span>
-          {step.automation && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-primary">
-              <Zap className="h-3 w-3" /> {step.automation}
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><User className="h-3.5 w-3.5" />Asignar</Button>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Pencil className="h-3.5 w-3.5" />Editar</Button>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={onHide} title="Ocultar tarea">
-          <EyeOff className="h-3.5 w-3.5" />Ocultar
-        </Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!canUp} onClick={onUp} aria-label="Subir tarea">
-          <ArrowUp className="h-4 w-4" />
-        </Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!canDown} onClick={onDown} aria-label="Bajar tarea">
-          <ArrowDown className="h-4 w-4" />
-        </Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
-      </div>
-    </li>
-  );
+function StepRow({ step, onToggle, onHide, onEdit, onDelete }: { step: OnbStep; onToggle: () => void; onHide: () => void; onEdit: () => void; onDelete: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: step.id });
+  return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
+    <Button variant="ghost" size="icon" className="h-8 w-8 cursor-grab touch-none" aria-label={`Mover tarea ${step.title}`} {...attributes} {...listeners}><GripVertical /></Button>
+    <Checkbox aria-label={`Completar ${step.title}`} checked={step.done} onCheckedChange={onToggle} />
+    <div className="min-w-0 flex-1"><p className={cn("text-sm font-medium", step.done && "line-through text-muted-foreground")}>{step.title}</p><div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground"><span>{step.owner}</span><span>{/^\d{4}-/.test(step.due) ? step.due.split('-').reverse().join('/') : step.due}</span></div></div>
+    <div className="flex gap-1"><Button variant="ghost" size="sm" onClick={onEdit}><Pencil />Editar</Button><Button variant="ghost" size="sm" onClick={onHide}><EyeOff />Ocultar</Button><Button variant="ghost" size="icon" aria-label={`Eliminar tarea ${step.title}`} title="Eliminar tarea" onClick={onDelete}><Trash2 /></Button></div>
+  </li>;
 }
-
-function PhaseCard({
-  phase, index, total, hiddenIds, showHidden,
-  onToggle, onMoveStep, onMovePhaseUp, onMovePhaseDown, onHideStep, onDeletePhase,
-}: {
-  onDeletePhase: () => void;
-  phase: OnbPhase;
-  index: number;
-  total: number;
-  hiddenIds: Set<number>;
-  showHidden: boolean;
-  onToggle: (phaseId: string, stepId: number) => void;
-  onMoveStep: (phaseId: string, stepIdx: number, dir: -1 | 1) => void;
-  onMovePhaseUp: () => void;
-  onMovePhaseDown: () => void;
-  onHideStep: (id: number) => void;
-}) {
+function PhaseCard({ phase, hiddenIds, showHidden, onToggle, onHideStep, onHidePhase, onNew, onEdit, onDelete, onReorder, onDeletePhase }: { phase: OnbPhase; hiddenIds: Set<number>; showHidden: boolean; onToggle: (phase: string, id: number) => void; onHideStep: (id: number) => void; onHidePhase: () => void; onNew: () => void; onEdit: (step: OnbStep) => void; onDelete: (step: OnbStep) => void; onReorder: (source: number, target: number) => void; onDeletePhase: () => void }) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const [askDelete, setAskDelete] = useState(false);
-  const visibleSteps = showHidden ? phase.steps : phase.steps.filter((s) => !hiddenIds.has(s.id));
-  const done = phase.steps.filter((s) => s.done).length;
-  const pct = phase.steps.length ? Math.round((done / phase.steps.length) * 100) : 0;
-  return (
-    <Card className="p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-semibold">{phase.title}</h3>
-          <p className="text-sm text-muted-foreground">{phase.subtitle}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="rounded-full px-3 py-1 text-xs font-semibold text-white" style={{ background: VIOLET }}>
-            {done}/{phase.steps.length} completados
-          </div>
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={index === 0} onClick={onMovePhaseUp} aria-label="Subir fase">
-            <ArrowUp className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={index === total - 1} onClick={onMovePhaseDown} aria-label="Bajar fase">
-            <ArrowDown className="h-4 w-4" />
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Más opciones de la fase">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem className="text-destructive" onClick={() => setAskDelete(true)}>Eliminar fase</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Dialog open={askDelete} onOpenChange={setAskDelete}>
-            <DialogContent className="max-w-sm">
-              <DialogHeader>
-                <DialogTitle>¿Estás seguro de que querés eliminar esta fase?</DialogTitle>
-              </DialogHeader>
-              <p className="text-sm text-muted-foreground">{phase.title}</p>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setAskDelete(false)}>NO</Button>
-                <Button variant="destructive" onClick={() => { setAskDelete(false); onDeletePhase(); }}>SÍ, ELIMINAR FASE</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </div>
-      </div>
-      <div className="mt-4">
-        <Progress value={pct} />
-      </div>
-      <ul className="mt-4 space-y-2">
-        {visibleSteps.map((s, i) => (
-          <StepRow
-            key={s.id}
-            step={s}
-            onToggle={(id) => onToggle(phase.id, id)}
-            canUp={i > 0}
-            canDown={i < visibleSteps.length - 1}
-            onUp={() => onMoveStep(phase.id, phase.steps.indexOf(s), -1)}
-            onDown={() => onMoveStep(phase.id, phase.steps.indexOf(s), 1)}
-            onHide={() => onHideStep(s.id)}
-          />
-        ))}
-      </ul>
-    </Card>
-  );
+  const steps = phase.steps.filter(s => showHidden || !hiddenIds.has(s.id));
+  const done = phase.steps.filter(s => s.done).length;
+  return <section className="border-t border-border py-5" aria-label={phase.title}>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg">{phase.title}</h3><p className="text-sm text-muted-foreground">{phase.subtitle}</p></div><div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">{done}/{phase.steps.length} completados</Badge><Button variant="outline" onClick={onNew}><Plus />Nueva tarea</Button><Button variant="ghost" onClick={onHidePhase}><EyeOff />Ocultar fase</Button><Button variant="ghost" size="icon" aria-label="Eliminar fase" onClick={() => setAskDelete(true)}><Trash2 /></Button></div></div>
+    <Progress className="mt-3" value={phase.steps.length ? done / phase.steps.length * 100 : 0} />
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => { if (over) onReorder(Number(active.id), Number(over.id)); }}><SortableContext items={steps.map(s => s.id)} strategy={verticalListSortingStrategy}><ul className="mt-4 space-y-2">{steps.map(step => <StepRow key={step.id} step={step} onToggle={() => onToggle(phase.id, step.id)} onHide={() => onHideStep(step.id)} onEdit={() => onEdit(step)} onDelete={() => onDelete(step)} />)}</ul></SortableContext></DndContext>
+    <Dialog open={askDelete} onOpenChange={setAskDelete}><DialogContent><DialogHeader><DialogTitle>¿Deseás eliminar esta fase?</DialogTitle></DialogHeader><p>{phase.title}</p><DialogFooter><Button variant="outline" onClick={() => setAskDelete(false)}>No, cancelar</Button><Button variant="destructive" onClick={() => { setAskDelete(false); onDeletePhase(); }}>Sí, eliminar fase</Button></DialogFooter></DialogContent></Dialog>
+  </section>;
 }
 
 function CollaboratorsInProgress({
-  selected, onSelect,
-}: { selected: string; onSelect: (id: string) => void }) {
+  selected, onSelect, hires,
+}: { selected: string; onSelect: (id: string) => void; hires: typeof newHiresInProgress }) {
   return (
     <Card className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -181,11 +89,11 @@ function CollaboratorsInProgress({
           <UserPlus className="h-4 w-4 text-primary" />
           <h3 className="text-lg font-semibold">Colaboradores en proceso de onboarding</h3>
         </div>
-        <Badge variant="secondary">{newHiresInProgress.length} en onboarding</Badge>
+        <Badge variant="secondary">{hires.length} en onboarding</Badge>
       </div>
       <div className="mt-4 -mx-1 overflow-x-auto pb-3 [scrollbar-color:theme(colors.primary/40)_transparent] [scrollbar-width:thin]">
         <div className="flex gap-4 px-1 min-w-full">
-          {newHiresInProgress.map((p) => {
+          {hires.map((p) => {
             const active = p.id === selected;
             return (
               <button
@@ -238,8 +146,17 @@ function CollaboratorsInProgress({
 
 
 function Onboarding() {
+  const store = usePeopleStore();
+  const model = useMemo(() => payrollModel(store, new Date().toLocaleDateString('sv-SE')), [store]);
+  const hires = model.all.filter(p => (store.overrides[p.id] ?? store.overrides[p.name]) === 'en_onboarding' || p.lifecycle === 'Próximo ingreso').map(p => ({ id: p.id, name: p.name, role: p.role, area: p.dept, joined: p.joined.split('-').reverse().join('/'), progress: 0, stepsDone: 0, stepsTotal: 0, nextAction: 'Iniciar checklist', owner: p.lead, initials: p.name.split(' ').map(w => w[0]).slice(0,2).join('') }));
+  const [hiddenPhases, setHiddenPhases] = useState<Set<string>>(new Set());
+  const [taskModal, setTaskModal] = useState<{ phase: string; step?: OnbStep } | null>(null);
+  const [taskForm, setTaskForm] = useState({ title: '', area: '', person: '', due: '' });
+  const [deleteTask, setDeleteTask] = useState<{ phase: string; step: OnbStep } | null>(null);
+  const [newPhase, setNewPhase] = useState(false);
+  const [phaseName, setPhaseName] = useState('');
   const [phases, setPhases] = useState<OnbPhase[]>(onboardingPhases);
-  const [selectedHire, setSelectedHire] = useState(newHiresInProgress[0].id);
+  const [selectedHire, setSelectedHire] = useState('');
   const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set());
   const [showHidden, setShowHidden] = useState(false);
   const checklistRef = useRef<HTMLDivElement | null>(null);
@@ -248,25 +165,6 @@ function Onboarding() {
     setPhases((ps) => ps.map((p) => p.id === phaseId
       ? { ...p, steps: p.steps.map((s) => s.id === stepId ? { ...s, done: !s.done } : s) }
       : p));
-
-  const moveStep = (phaseId: string, i: number, dir: -1 | 1) =>
-    setPhases((ps) => ps.map((p) => {
-      if (p.id !== phaseId) return p;
-      const j = i + dir;
-      if (j < 0 || j >= p.steps.length) return p;
-      const steps = [...p.steps];
-      [steps[i], steps[j]] = [steps[j], steps[i]];
-      return { ...p, steps };
-    }));
-
-  const movePhase = (i: number, dir: -1 | 1) =>
-    setPhases((ps) => {
-      const j = i + dir;
-      if (j < 0 || j >= ps.length) return ps;
-      const next = [...ps];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
 
   const hideStep = (id: number) =>
     setHiddenIds((s) => { const n = new Set(s); n.add(id); return n; });
@@ -304,6 +202,7 @@ function Onboarding() {
   };
 
   const generatePreboardingLink = () => {
+    if (!currentHire) return;
     const token = `${currentHire.id}-${Math.random().toString(36).slice(2, 8)}`;
     const url = `${window.location.origin}/preboarding/${token}`;
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).catch(() => {});
@@ -318,17 +217,22 @@ function Onboarding() {
   const stats = useMemo(() => ([
     {
       label: "Candidatos en proceso",
-      value: String(newHiresInProgress.length),
+      value: String(hires.length),
       Icon: UserSearch,
       tone: "violet" as const,
       help: "Personas que actualmente están dentro del proceso de onboarding. Coincide exactamente con el listado “Colaboradores en proceso de onboarding”.",
     },
-    { label: "Ingresos próximos 7 días", value: "2", Icon: CalIcon, tone: "turq" as const },
+    { label: "Ingresos próximos 7 días", value: String(model.upcoming.filter(p => p.joined <= new Date(Date.now() + 7 * 86400000).toLocaleDateString("sv-SE")).length), Icon: CalIcon, tone: "turq" as const },
     { label: "Tasa de finalización", value: "78%", Icon: CheckCircle2, tone: "yellow" as const },
-  ]), []);
+  ]), [hires.length]);
 
 
-  const currentHire = newHiresInProgress.find((h) => h.id === selectedHire)!;
+  const currentHire = hires.find(h => h.id === selectedHire) ?? hires[0];
+  const areas = Array.from(new Set(model.all.map(p => p.dept))).sort();
+  const openTask = (phase: string, step?: OnbStep) => { setTaskModal({ phase, step }); setTaskForm({ title: step?.title ?? '', area: step?.area ?? step?.owner ?? '', person: step?.person ?? '', due: step?.due && /^\d{4}-/.test(step.due) ? step.due : new Date().toLocaleDateString('sv-SE') }); };
+  const saveTask = () => { if (!taskModal || !taskForm.title.trim() || !taskForm.area.trim() || !taskForm.due) return; const step: OnbStep = { ...taskModal.step, id: taskModal.step?.id ?? Date.now(), title: taskForm.title.trim(), owner: taskForm.person.trim() ? `${taskForm.area} · ${taskForm.person}` : taskForm.area, area: taskForm.area, person: taskForm.person, due: taskForm.due, done: taskModal.step?.done ?? false }; setPhases(ps => ps.map(p => p.id === taskModal.phase ? { ...p, steps: taskModal.step ? p.steps.map(s => s.id === step.id ? step : s) : [...p.steps, step] } : p)); setTaskModal(null); toast.success(taskModal.step ? 'Tarea actualizada' : 'Tarea creada'); };
+  useEffect(() => { try { const raw = sessionStorage.getItem('huma-onboarding-checklist'); if (raw) { const saved = JSON.parse(raw); setPhases(saved.phases); setHiddenIds(new Set(saved.tasks)); setHiddenPhases(new Set(saved.hiddenPhases)); } } catch {} }, []);
+  useEffect(() => { sessionStorage.setItem('huma-onboarding-checklist', JSON.stringify({ phases, tasks: [...hiddenIds], hiddenPhases: [...hiddenPhases] })); }, [phases, hiddenIds, hiddenPhases]);
   const hiddenCount = hiddenIds.size;
 
   return (
@@ -373,7 +277,7 @@ function Onboarding() {
           })}
         </div>
 
-        <CollaboratorsInProgress selected={selectedHire} onSelect={selectAndScroll} />
+        <CollaboratorsInProgress hires={hires} selected={currentHire?.id ?? ""} onSelect={selectAndScroll} />
 
         {/* Checklist */}
         <div ref={checklistRef} className="space-y-4 scroll-mt-24">
@@ -386,7 +290,7 @@ function Onboarding() {
               <Select value={selectedHire} onValueChange={setSelectedHire}>
                 <SelectTrigger className="w-[260px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {newHiresInProgress.map((p) => (
+                  {hires.map((p) => (
                     <SelectItem key={p.id} value={p.id}>{p.name} · {p.role}</SelectItem>
                   ))}
                 </SelectContent>
@@ -396,43 +300,30 @@ function Onboarding() {
                   <Eye className="h-4 w-4" /> {showHidden ? "Ocultar tareas ocultas" : `Ver ocultas (${hiddenCount})`}
                 </Button>
               )}
-              <Button variant="outline" className="gap-1.5">
+              <Button variant="outline" className="gap-1.5" onClick={() => setNewPhase(true)}>
                 <Layers className="h-4 w-4" /> Nueva fase
               </Button>
-              <Button variant="outline" className="gap-1.5">
-                <Plus className="h-4 w-4" /> Nueva tarea
-              </Button>
+              {hiddenPhases.size > 0 && <Button variant="outline" onClick={() => setHiddenPhases(new Set())}><Eye />Desocultar fases ({hiddenPhases.size})</Button>}
             </div>
           </div>
 
           <Card className="p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-semibold">{currentHire.name}</p>
-                <p className="text-xs text-muted-foreground">{currentHire.role} · Ingreso {currentHire.joined}</p>
+                <p className="font-semibold">{currentHire?.name ?? "Sin colaborador seleccionado"}</p>
+                <p className="text-xs text-muted-foreground">{currentHire?.role} · Ingreso {currentHire?.joined}</p>
               </div>
-              <Badge variant="secondary">Mostrando el proceso de {currentHire.name.split(" ")[0]}</Badge>
+              <Badge variant="secondary">Mostrando el proceso de {currentHire?.name.split(" ")[0]}</Badge>
             </div>
           </Card>
 
-          {phases.map((p, i) => (
-            <PhaseCard
-              key={p.id}
-              phase={p}
-              index={i}
-              total={phases.length}
-              hiddenIds={hiddenIds}
-              showHidden={showHidden}
-              onToggle={toggle}
-              onMoveStep={moveStep}
-              onMovePhaseUp={() => movePhase(i, -1)}
-              onMovePhaseDown={() => movePhase(i, 1)}
-              onHideStep={hideStep}
-              onDeletePhase={() => { setPhases((ps) => ps.filter((x) => x.id !== p.id)); toast.success("Fase eliminada."); }}
-            />
-          ))}
+          {phases.filter(p => !hiddenPhases.has(p.id)).map(p => <PhaseCard key={p.id} phase={p} hiddenIds={hiddenIds} showHidden={showHidden} onToggle={toggle} onHideStep={hideStep} onHidePhase={() => setHiddenPhases(ids => new Set([...ids, p.id]))} onNew={() => openTask(p.id)} onEdit={step => openTask(p.id, step)} onDelete={step => setDeleteTask({ phase: p.id, step })} onReorder={(source, target) => setPhases(ps => ps.map(x => x.id === p.id ? { ...x, steps: reorderTask(x.steps, source, target) } : x))} onDeletePhase={() => setPhases(ps => ps.filter(x => x.id !== p.id))} />)}
+
         </div>
 
+        <Dialog open={!!taskModal} onOpenChange={v => !v && setTaskModal(null)}><DialogContent><DialogHeader><DialogTitle>{taskModal?.step ? 'Editar tarea' : 'Nueva tarea'}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={e => { e.preventDefault(); saveTask(); }}><div><Label htmlFor="task-name">Nombre de la tarea</Label><Input id="task-name" required value={taskForm.title} onChange={e => setTaskForm({ ...taskForm, title: e.target.value })} /></div><div><Label htmlFor="task-area">Área responsable</Label><Input id="task-area" required list="task-areas" value={taskForm.area} onChange={e => setTaskForm({ ...taskForm, area: e.target.value, person: '' })} /><datalist id="task-areas">{areas.map(a => <option key={a} value={a} />)}</datalist></div><div><Label htmlFor="task-person">Persona responsable (opcional)</Label><Input id="task-person" list="task-people" value={taskForm.person} onChange={e => setTaskForm({ ...taskForm, person: e.target.value })} /><datalist id="task-people">{model.all.filter(p => taskForm.area.split(/[,;/]/).map(v => v.trim().toLowerCase()).includes(p.dept.toLowerCase())).map(p => <option key={p.id} value={p.name} />)}</datalist></div><div><Label htmlFor="task-deadline">Fecha límite</Label><Input id="task-deadline" required type="date" value={taskForm.due} onChange={e => setTaskForm({ ...taskForm, due: e.target.value })} /></div><DialogFooter><Button type="button" variant="outline" onClick={() => setTaskModal(null)}>Cancelar</Button><Button type="submit">{taskModal?.step ? 'Guardar cambios' : 'Crear'}</Button></DialogFooter></form></DialogContent></Dialog>
+        <Dialog open={!!deleteTask} onOpenChange={v => !v && setDeleteTask(null)}><DialogContent><DialogHeader><DialogTitle>¿Desea eliminar esta tarea?</DialogTitle></DialogHeader><p>{deleteTask?.step.title}</p><DialogFooter><Button variant="outline" onClick={() => setDeleteTask(null)}>No, cancelar</Button><Button variant="destructive" onClick={() => { if (!deleteTask) return; setPhases(ps => ps.map(p => p.id === deleteTask.phase ? { ...p, steps: p.steps.filter(s => s.id !== deleteTask.step.id) } : p)); setDeleteTask(null); toast.success('Tarea eliminada'); }}>Sí, eliminar</Button></DialogFooter></DialogContent></Dialog>
+        <Dialog open={newPhase} onOpenChange={setNewPhase}><DialogContent><DialogHeader><DialogTitle>Nueva fase</DialogTitle></DialogHeader><Label htmlFor="phase-name">Nombre de la fase</Label><Input id="phase-name" value={phaseName} onChange={e => setPhaseName(e.target.value)} /><DialogFooter><Button variant="outline" onClick={() => setNewPhase(false)}>Cancelar</Button><Button disabled={!phaseName.trim()} onClick={() => { setPhases(ps => [...ps, { id: `phase-${Date.now()}`, title: phaseName.trim(), subtitle: '', steps: [] }]); setPhaseName(''); setNewPhase(false); }}>Crear</Button></DialogFooter></DialogContent></Dialog>
         {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
         <PendingTasks
           title="Pendientes de Onboarding"
