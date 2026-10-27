@@ -1,659 +1,94 @@
-import { NewHireWizard } from "@/components/new-hire-wizard";
-import type { AddedPerson } from "@/lib/people-store";
-import { createFileRoute } from "@tanstack/react-router";
-import { PageTitle } from "@/components/page-title";
-import { useMemo, useState } from "react";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  Users, UserMinus, History, TrendingUp, Search, Download,
-  Plus, Rocket, X, UserX, CalendarClock, RotateCcw, Undo2,
-} from "lucide-react";
-import {
-  employees, exits, exitExtras, personalEmails, upcomingHires,
-  type Employee, type Exit,
-} from "@/lib/sample-data";
-import { ActionButton } from "@/components/action-button";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { peopleStore, usePeopleStore } from "@/lib/people-store";
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import { PageTitle } from '@/components/page-title';
+import { NewHireWizard } from '@/components/new-hire-wizard';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Card } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Users, UserMinus, History, TrendingUp, Plus, Search, Download, X, Rocket, UserX, Undo2, RotateCcw, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { peopleStore, usePeopleStore, type ExitDetails } from '@/lib/people-store';
+import { payrollModel, type PayrollPerson } from '@/lib/payroll-model';
+import { toast } from 'sonner';
 
-import { cn } from "@/lib/utils";
-
-export const Route = createFileRoute("/dashboard/payroll")({ component: Payroll });
-
-const VIOLET = "#6e1b87";
-const TURQ = "#17afb7";
-const CORAL = "#c96a7e";
-
-type Tab = "actuales" | "proximos" | "bajas" | "historial";
-
-function fmtDate(iso: string) {
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
-}
-
-function KpiCard({ icon: Icon, label, value, sub, tone = "violet" }: any) {
-  const bg = tone === "turq" ? "#e6f6f7" : tone === "coral" ? "#fbe2e8" : "#ebdcf5";
-  const color = tone === "turq" ? TURQ : tone === "coral" ? CORAL : VIOLET;
-  return (
-    <Card className="p-5">
-      <div className="flex items-center gap-3">
-        <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: bg, color }}>
-          <Icon className="h-5 w-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-          <p className="text-2xl font-black tracking-tight">{value}</p>
-          {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-function downloadCsv(name: string, header: string[], rows: (string | number)[][]) {
-  const csv = [header, ...rows]
-    .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-    .join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `${name}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
-
-type Filters = { q: string; dept: string; role: string; country: string; modality: string };
-const defaultFilters: Filters = { q: "", dept: "all", role: "all", country: "all", modality: "all" };
-
-function FiltersBar({
-  filters, onChange, areas, roles, countries, onExport,
-}: {
-  filters: Filters;
-  onChange: (f: Filters) => void;
-  areas: string[];
-  roles: string[];
-  countries: string[];
-  onExport: () => void;
-}) {
-  const activeCount = (Object.keys(defaultFilters) as (keyof Filters)[]).filter((k) => filters[k] !== defaultFilters[k]).length;
-  const ring = (k: keyof Filters) => (filters[k] !== defaultFilters[k] ? "border-primary ring-1 ring-primary/40" : "");
-  return (
-    <Card className="flex flex-wrap items-center gap-3 p-4">
-      <div className="relative min-w-[240px] flex-1">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={filters.q}
-          onChange={(e) => onChange({ ...filters, q: e.target.value })}
-          placeholder="Buscar por nombre, apellido, área, puesto, país, modalidad o mail…"
-          className="pl-9"
-        />
-      </div>
-      <Select value={filters.dept} onValueChange={(v) => onChange({ ...filters, dept: v })}>
-        <SelectTrigger className={`w-[170px] ${ring("dept")}`}><SelectValue placeholder="Área" /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Todas las áreas</SelectItem>
-          {areas.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      <Select value={filters.role} onValueChange={(v) => onChange({ ...filters, role: v })}>
-        <SelectTrigger className={`w-[180px] ${ring("role")}`}><SelectValue placeholder="Puesto" /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Todos los puestos</SelectItem>
-          {roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      <Select value={filters.country} onValueChange={(v) => onChange({ ...filters, country: v })}>
-        <SelectTrigger className={`w-[170px] ${ring("country")}`}><SelectValue placeholder="País" /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Todos los países</SelectItem>
-          {countries.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      <Select value={filters.modality} onValueChange={(v) => onChange({ ...filters, modality: v })}>
-        <SelectTrigger className={`w-[150px] ${ring("modality")}`}><SelectValue placeholder="Modalidad" /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Todas</SelectItem>
-          <SelectItem value="Presencial">Presencial</SelectItem>
-          <SelectItem value="Híbrido">Híbrido</SelectItem>
-          <SelectItem value="Remoto">Remoto</SelectItem>
-        </SelectContent>
-      </Select>
-      {activeCount > 0 && (
-        <Button variant="ghost" onClick={() => onChange(defaultFilters)} className="gap-1.5 text-primary">
-          <X className="h-4 w-4" /> Limpiar filtros
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{activeCount}</span>
-        </Button>
-      )}
-      <Button variant="outline" onClick={onExport} className="gap-1.5">
-        <Download className="h-4 w-4" /> Descargar CSV
-      </Button>
-    </Card>
-  );
-}
-
-function applyEmployeeFilters(rows: Employee[], f: Filters) {
-  const q = f.q.trim().toLowerCase();
-  return rows.filter((e) => {
-    const hay = [e.name, e.role, e.dept, e.country, e.modality, e.email, e.lead].join(" ").toLowerCase();
-    const okQ = !q || hay.includes(q);
-    const okD = f.dept === "all" || e.dept === f.dept;
-    const okR = f.role === "all" || e.role === f.role;
-    const okC = f.country === "all" || e.country === f.country;
-    const okM = f.modality === "all" || e.modality === f.modality;
-    return okQ && okD && okR && okC && okM;
-  });
-}
-
-// For Exits/History we lack native country/modality — use lead employee mapping
-const employeeIndex: Record<string, Employee> = Object.fromEntries(employees.map((e) => [e.id, e]));
-function exitCountry(x: Exit) { return employeeIndex[x.id]?.country ?? "—"; }
-function exitModality(x: Exit) { return employeeIndex[x.id]?.modality ?? "Remoto"; }
-
-function exitRole(x: Exit) { return exitExtras[x.id]?.position ?? "—"; }
-function exitEmail(x: Exit) { return exitExtras[x.id]?.email ?? ""; }
-
-function applyExitFilters(rows: Exit[], f: Filters) {
-  const q = f.q.trim().toLowerCase();
-  return rows.filter((x) => {
-    const hay = [x.name, x.dept, x.reason, exitRole(x), exitCountry(x), exitModality(x), exitEmail(x)].join(" ").toLowerCase();
-    const okQ = !q || hay.includes(q);
-    const okD = f.dept === "all" || x.dept === f.dept;
-    const okR = f.role === "all" || exitRole(x) === f.role;
-    const okC = f.country === "all" || exitCountry(x) === f.country;
-    const okM = f.modality === "all" || exitModality(x) === f.modality;
-    return okQ && okD && okR && okC && okM;
-  });
-}
-
-function EmployeesTable({
-  rows, onOnboard, onOffboard,
-}: {
-  rows: Employee[];
-  onOnboard?: (name: string) => void;
-  onOffboard?: (name: string) => void;
-}) {
-  const showActions = !!(onOnboard || onOffboard);
-  return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Nombre</TableHead>
-            <TableHead>Puesto</TableHead>
-            <TableHead>Área</TableHead>
-            <TableHead>País de residencia</TableHead>
-            <TableHead>Modalidad</TableHead>
-            <TableHead>Ingreso</TableHead>
-            <TableHead>Fecha de nacimiento</TableHead>
-            <TableHead>Líder directo</TableHead>
-            <TableHead>Mail</TableHead>
-            {showActions && <TableHead className="text-right">Acciones</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((e) => (
-            <TableRow key={e.id}>
-              <TableCell className="font-medium">{e.name}</TableCell>
-              <TableCell>{e.role}</TableCell>
-              <TableCell>{e.dept}</TableCell>
-              <TableCell>{e.country}</TableCell>
-              <TableCell><Badge variant="secondary" className="text-[11px]">{e.modality}</Badge></TableCell>
-              <TableCell>{fmtDate(e.joined)}</TableCell>
-              <TableCell>{fmtDate(e.birthday)}</TableCell>
-              <TableCell>{e.lead}</TableCell>
-              <TableCell className="text-primary">{e.email}</TableCell>
-              {showActions && (
-                <TableCell>
-                  <div className="flex flex-wrap justify-end gap-1.5">
-                    {onOnboard && (
-                      <ActionButton icon={Rocket} tone="go" compact
-                        label="Iniciar onboarding" onClick={() => onOnboard(e.name)} />
-                    )}
-                    {onOffboard && (
-                      <ActionButton icon={UserX} tone="stop" compact
-                        label="Dar de baja" onClick={() => onOffboard(e.name)} />
-                    )}
-                  </div>
-                </TableCell>
-              )}
-            </TableRow>
-          ))}
-          {rows.length === 0 && (
-            <TableRow><TableCell colSpan={showActions ? 10 : 9} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </div>
-  );
-}
-
-function ExitsTable({ rows, onCancel }: { rows: Exit[]; onCancel?: (name: string) => void }) {
-  return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Nombre</TableHead>
-            <TableHead>Puesto</TableHead>
-            <TableHead>Área</TableHead>
-            <TableHead>Fecha de ingreso</TableHead>
-            <TableHead>Fecha de egreso</TableHead>
-            <TableHead>Antigüedad</TableHead>
-            <TableHead>Mail personal</TableHead>
-            <TableHead>Motivo</TableHead>
-            {onCancel && <TableHead className="text-right">Acciones</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((x) => {
-            const extra = exitExtras[x.id];
-            return (
-              <TableRow key={x.id}>
-                <TableCell className="font-medium">{x.name}</TableCell>
-                <TableCell>{extra?.position ?? "—"}</TableCell>
-                <TableCell>{x.dept}</TableCell>
-                <TableCell>{fmtDate(x.joined)}</TableCell>
-                <TableCell>{fmtDate(x.exitDate)}</TableCell>
-                <TableCell>{x.tenure}</TableCell>
-                <TableCell className="text-primary">{extra?.personalEmail ?? "—"}</TableCell>
-                <TableCell><Badge variant="secondary" className="text-[11px]">{x.reason}</Badge></TableCell>
-                {onCancel && (
-                  <TableCell>
-                    <div className="flex justify-end">
-                      <ActionButton icon={Undo2} tone="neutral" compact
-                        label="Cancelar baja" onClick={() => onCancel(x.name)} />
-                    </div>
-                  </TableCell>
-                )}
-              </TableRow>
-            );
-          })}
-          {rows.length === 0 && (
-            <TableRow><TableCell colSpan={onCancel ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </div>
-  );
-}
-
-type HistoryRow = {
-  id: string; name: string; dept: string; joined: string;
-  end: string; status: "Activo" | "Baja";
-  role: string; email: string; personalEmail: string;
-  country: string; modality: Employee["modality"];
-};
-
-function HistoryTable({
-  rows, onReactivate, onOffboard,
-}: {
-  rows: HistoryRow[];
-  onReactivate?: (name: string) => void;
-  onOffboard?: (name: string) => void;
-}) {
-  const showActions = !!(onReactivate || onOffboard);
-  return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Nombre</TableHead>
-            <TableHead>Puesto</TableHead>
-            <TableHead>Área</TableHead>
-            <TableHead>Ingreso</TableHead>
-            <TableHead>Fecha de egreso</TableHead>
-            <TableHead>Mail corporativo</TableHead>
-            <TableHead>Mail personal</TableHead>
-            <TableHead>Estado</TableHead>
-            {showActions && <TableHead className="text-right">Acciones</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={r.id}>
-              <TableCell className="font-medium">{r.name}</TableCell>
-              <TableCell>{r.role}</TableCell>
-              <TableCell>{r.dept}</TableCell>
-              <TableCell>{fmtDate(r.joined)}</TableCell>
-              <TableCell>{r.end}</TableCell>
-              <TableCell className="text-primary">{r.email}</TableCell>
-              <TableCell className="text-primary">{r.personalEmail}</TableCell>
-              <TableCell>
-                <Badge className={cn("text-[11px]", r.status === "Activo" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800")}>
-                  {r.status}
-                </Badge>
-              </TableCell>
-              {showActions && (
-                <TableCell>
-                  <div className="flex flex-wrap justify-end gap-1.5">
-                    {onReactivate && r.status === "Baja" && (
-                      <ActionButton icon={RotateCcw} tone="go" compact
-                        label="Reactivar" onClick={() => onReactivate(r.name)} />
-                    )}
-                    {onOffboard && r.status === "Activo" && (
-                      <ActionButton icon={UserX} tone="stop" compact
-                        label="Dar de baja" onClick={() => onOffboard(r.name)} />
-                    )}
-                  </div>
-                </TableCell>
-              )}
-            </TableRow>
-          ))}
-          {rows.length === 0 && (
-            <TableRow><TableCell colSpan={showActions ? 9 : 8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell></TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </div>
-  );
-}
-
-const TODAY_ISO = new Date().toISOString().slice(0, 10);
-
-function addedAsEmployees(list: AddedPerson[], which: "activo" | "proximo"): Employee[] {
-  return list
-    .filter((p) => !p.draft && (which === "proximo" ? p.joined > TODAY_ISO : p.joined <= TODAY_ISO))
-    .map((p) => ({
-      id: p.id, name: p.name, role: p.role, dept: p.dept, country: p.country, office: "—",
-      status: which === "proximo" ? "Onboarding" : "Activo", joined: p.joined, birthday: p.birthday,
-      modality: p.modality, lead: p.lead, email: p.email,
-    }));
-}
-
+export const Route = createFileRoute('/dashboard/payroll')({ component: Payroll, head: () => ({ meta: [{ title: 'Nómina | HUMA' }, { name: 'description', content: 'Gestioná ingresos, bajas y el historial de colaboradores en HUMA.' }, { property: 'og:title', content: 'Nómina | HUMA' }, { property: 'og:description', content: 'Ingresos, bajas y legajos conectados.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }) });
+type Tab = 'actuales' | 'proximos' | 'bajas' | 'historial';
+type SortKey = keyof PayrollPerson | 'tenure';
+type Filter = { q: string; dept: string; role: string; country: string; modality: string; lifecycle: string; reason: string; exitType: string };
+const EMPTY: Filter = { q: '', dept: 'all', role: 'all', country: 'all', modality: 'all', lifecycle: 'all', reason: 'all', exitType: 'all' };
+const today = () => new Date().toLocaleDateString('sv-SE');
+const fmt = (s: string) => s ? s.split('-').reverse().join('/') : '—';
+const tenure = (p: PayrollPerson) => Math.max(0, Math.floor((Date.parse(p.exitDate || today()) - Date.parse(p.joined)) / 86400000));
+const tabs: { id: Tab; label: string }[] = [{ id: 'actuales', label: 'Colaboradores actuales' }, { id: 'proximos', label: 'Próximos ingresos' }, { id: 'bajas', label: 'Bajas' }, { id: 'historial', label: 'Historial de empleados' }];
+const reasons = ['Mejor oferta externa', 'Motivos personales', 'Fin de proyecto', 'Desempeño', 'Reestructuración', 'Otro'];
+function Mail({ value }: { value: string }) { return value ? <a className="text-primary hover:underline" href={`mailto:${value}`}>{value}</a> : <>—</>; }
 function Payroll() {
-  const [tab, setTab] = useState<Tab>("actuales");
-  const [fA, setFA] = useState<Filters>(defaultFilters);
-  const [fB, setFB] = useState<Filters>(defaultFilters);
-  const [fH, setFH] = useState<Filters>(defaultFilters);
   const store = usePeopleStore();
-
-  // Colaboradores actuales: sólo quienes ya tuvieron su primer día y no están
-  // en proceso de baja. Suma a los reactivados desde el historial.
-  const activos = useMemo(
-    () =>
-      [...employees, ...addedAsEmployees(store.addedPeople, "activo")].filter((e) => {
-        const stage = store.overrides[e.name];
-        if (stage === "en_offboarding" || stage === "baja") return false;
-        if (store.reactivated.includes(e.name)) return true;
-        return e.status !== "Baja" && e.joined <= TODAY_ISO;
-      }),
-    [store.overrides, store.reactivated, store.addedPeople],
-  );
-  const areasA = useMemo(() => Array.from(new Set(activos.map((e) => e.dept))).sort(), [activos]);
-  const rolesA = useMemo(() => Array.from(new Set(activos.map((e) => e.role))).sort(), [activos]);
-  const countriesA = useMemo(() => Array.from(new Set(activos.map((e) => e.country))).sort(), [activos]);
-
-  const areasX = useMemo(() => Array.from(new Set(exits.map((x) => x.dept))).sort(), []);
-  const rolesX = useMemo(() => Array.from(new Set(exits.map((x) => exitRole(x)))).filter((r) => r !== "—").sort(), []);
-  const countriesX = useMemo(() => Array.from(new Set(exits.map((x) => exitCountry(x)))).filter((c) => c !== "—").sort(), []);
-
-  const filteredActivos = useMemo(() => applyEmployeeFilters(activos, fA), [activos, fA]);
-  const filteredBajas = useMemo(() => applyExitFilters(exits, fB), [fB]);
-
-  const historyRows: HistoryRow[] = useMemo(() => {
-    const rows: HistoryRow[] = [
-      ...activos.map((e) => ({
-        id: e.id, name: e.name, dept: e.dept, joined: e.joined,
-        end: "—", status: "Activo" as const,
-        role: e.role, email: e.email,
-        personalEmail: personalEmails[e.id] ?? "—",
-        country: e.country, modality: e.modality,
-      })),
-      ...exits.map((x) => {
-        const extra = exitExtras[x.id];
-        return {
-          id: x.id, name: x.name, dept: x.dept, joined: x.joined,
-          end: fmtDate(x.exitDate), status: "Baja" as const,
-          role: extra?.position ?? "—",
-          email: extra?.email ?? "—",
-          personalEmail: extra?.personalEmail ?? "—",
-          country: exitCountry(x),
-          modality: exitModality(x),
-        };
-      }),
-    ];
-    return rows.sort((a, b) => b.joined.localeCompare(a.joined));
-  }, [activos]);
-
-  const areasH = useMemo(() => Array.from(new Set(historyRows.map((r) => r.dept))).sort(), [historyRows]);
-  const rolesH = useMemo(() => Array.from(new Set(historyRows.map((r) => r.role))).filter((r) => r !== "—").sort(), [historyRows]);
-  const countriesH = useMemo(() => Array.from(new Set(historyRows.map((r) => r.country))).filter((c) => c !== "—").sort(), [historyRows]);
-  const filteredHistory = useMemo(() => {
-    const q = fH.q.trim().toLowerCase();
-    return historyRows.filter((r) => {
-      const hay = [r.name, r.role, r.dept, r.country, r.modality, r.email, r.personalEmail, r.status].join(" ").toLowerCase();
-      const okQ = !q || hay.includes(q);
-      const okD = fH.dept === "all" || r.dept === fH.dept;
-      const okR = fH.role === "all" || r.role === fH.role;
-      const okC = fH.country === "all" || r.country === fH.country;
-      const okM = fH.modality === "all" || r.modality === fH.modality;
-      return okQ && okD && okR && okC && okM;
-    });
-  }, [historyRows, fH]);
-
-  const exportActivos = () => downloadCsv("nomina-actual",
-    ["Nombre","Puesto","Área","País de residencia","Modalidad","Ingreso","Cumpleaños","Líder","Mail"],
-    filteredActivos.map((e) => [e.name, e.role, e.dept, e.country, e.modality, e.joined, e.birthday, e.lead, e.email]));
-
-  const exportBajas = () => downloadCsv("bajas",
-    ["Nombre","Puesto","Área","Ingreso","Fecha de egreso","Antigüedad","Mail personal","Motivo"],
-    filteredBajas.map((x) => {
-      const ex = exitExtras[x.id];
-      return [x.name, ex?.position ?? "", x.dept, x.joined, x.exitDate, x.tenure, ex?.personalEmail ?? "", x.reason];
-    }));
-
-  const exportHistory = () => downloadCsv("historial",
-    ["Nombre","Puesto","Área","Ingreso","Fecha de egreso","Mail corporativo","Mail personal","Estado"],
-    filteredHistory.map((r) => [r.name, r.role, r.dept, r.joined, r.end, r.email, r.personalEmail, r.status]));
-
-  type Kind = "onb" | "off" | "cancel" | "react";
-  const [confirm, setConfirm] = useState<{ kind: Kind; name: string; step: 1 | 2 } | null>(null);
-  const [exitDate, setExitDate] = useState(TODAY_ISO);
-  const [flash, setFlash] = useState<string | null>(null);
-  const [fU, setFU] = useState<Filters>(defaultFilters);
-  const [wizardOpen, setWizardOpen] = useState(false);
-
-  const areasU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.dept))).sort(), []);
-  const rolesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.role))).sort(), []);
-  const countriesU = useMemo(() => Array.from(new Set(upcomingHires.map((e) => e.country))).sort(), []);
-  const filteredUpcoming = useMemo(
-    () => applyEmployeeFilters([...upcomingHires, ...addedAsEmployees(store.addedPeople, "proximo")], fU).filter((e) => store.overrides[e.name] !== "en_onboarding"),
-    [fU, store.overrides, store.addedPeople],
-  );
-
-  const open = (kind: Kind, name: string) => { setExitDate(TODAY_ISO); setConfirm({ kind, name, step: 1 }); };
-  const doOnboard = (name: string) => open("onb", name);
-  const doOffboard = (name: string) => open("off", name);
-  const doCancelExit = (name: string) => open("cancel", name);
-  const doReactivate = (name: string) => open("react", name);
-
-  const showFlash = (msg: string) => { setFlash(msg); setTimeout(() => setFlash(null), 3500); };
-
-  const finish = (mode?: "onb" | "direct") => {
-    if (!confirm) return;
-    const person = { id: confirm.name, name: confirm.name };
-    if (confirm.kind === "onb") {
-      peopleStore.startOnboarding(person);
-      showFlash(`${confirm.name} fue agregado al módulo Onboarding.`);
-    } else if (confirm.kind === "off") {
-      peopleStore.startOffboarding(person, fmtDate(exitDate));
-      showFlash(`${confirm.name} fue agregado al módulo Offboarding. Egreso: ${fmtDate(exitDate)}.`);
-    } else if (confirm.kind === "cancel") {
-      peopleStore.cancelExit(person);
-      if (mode === "onb") {
-        peopleStore.startOnboarding(person);
-        showFlash(`Se canceló la baja de ${confirm.name} y pasó a Onboarding.`);
-      } else {
-        peopleStore.reactivateToPayroll(person);
-        showFlash(`Se canceló la baja de ${confirm.name} y volvió a Colaboradores actuales.`);
-      }
-    } else if (mode === "onb") {
-      peopleStore.startOnboarding(person);
-      showFlash(`${confirm.name} fue reactivado e ingresó al módulo Onboarding.`);
-    } else {
-      peopleStore.reactivateToPayroll(person);
-      showFlash(`${confirm.name} volvió a Colaboradores actuales.`);
-    }
-    setConfirm(null);
+  const model = useMemo(() => payrollModel(store, today()), [store]);
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<Tab>('actuales');
+  const [filters, setFilters] = useState<Record<Tab, Filter>>({ actuales: { ...EMPTY }, proximos: { ...EMPTY }, bajas: { ...EMPTY }, historial: { ...EMPTY } });
+  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'name', asc: true });
+  const [page, setPage] = useState(1);
+  const [wizard, setWizard] = useState(false);
+  const [confirm, setConfirm] = useState<{ person: PayrollPerson; kind: 'onb' | 'off' | 'cancel' | 'react'; step: number } | null>(null);
+  const [details, setDetails] = useState<ExitDetails>({ exitDate: today(), type: 'Renuncia', reason: reasons[0], personalEmail: '', rehireable: false });
+  const [other, setOther] = useState('');
+  const f = filters[tab];
+  const base = tab === 'actuales' ? model.active : tab === 'proximos' ? model.upcoming : tab === 'bajas' ? model.leaving : model.historical;
+  const fields: { key: keyof Filter; label: string }[] = [{ key: 'dept', label: 'Área' }, { key: 'role', label: 'Puesto' }, ...(tab === 'actuales' || tab === 'proximos' ? [{ key: 'country' as const, label: 'País' }, { key: 'modality' as const, label: 'Modalidad' }] : [{ key: 'lifecycle' as const, label: 'Estado' }]), ...(tab === 'bajas' ? [{ key: 'exitType' as const, label: 'Tipo de baja' }, { key: 'reason' as const, label: 'Motivo' }] : [])];
+  const activeFilters = Object.entries(f).filter(([k, v]) => v !== EMPTY[k as keyof Filter]).length;
+  const update = (next: Filter) => { setFilters(fs => ({ ...fs, [tab]: next })); setPage(1); };
+  const filtered = base.filter(p => Object.values(p).join(' ').toLocaleLowerCase().includes(f.q.trim().toLocaleLowerCase()) && fields.every(({ key }) => f[key] === 'all' || p[key as keyof PayrollPerson] === f[key])).sort((a, b) => {
+    const av = sort.key === 'tenure' ? tenure(a) : String(a[sort.key] ?? '');
+    const bv = sort.key === 'tenure' ? tenure(b) : String(b[sort.key] ?? '');
+    return (typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), 'es', { numeric: true })) * (sort.asc ? 1 : -1);
+  });
+  const pages = Math.max(1, Math.ceil(filtered.length / 10));
+  const currentPage = Math.min(page, pages);
+  const visible = filtered.slice((currentPage - 1) * 10, currentPage * 10);
+  const columns: { key: SortKey; label: string }[] = [{ key: 'name', label: 'Nombre' }, { key: 'role', label: 'Puesto' }, { key: 'dept', label: 'Área' }, ...(tab === 'actuales' || tab === 'proximos' ? [{ key: 'country' as const, label: 'País de residencia' }, { key: 'modality' as const, label: 'Modalidad' }] : []), { key: 'joined', label: 'Ingreso' }, ...(tab === 'actuales' || tab === 'proximos' ? [{ key: 'birthday' as const, label: 'Fecha de nacimiento' }, { key: 'lead' as const, label: 'Líder directo' }] : []), ...(tab === 'bajas' || tab === 'historial' ? [{ key: 'exitDate' as const, label: 'Fecha de egreso' }, { key: 'tenure' as const, label: 'Antigüedad' }] : []), ...(tab !== 'bajas' ? [{ key: 'email' as const, label: 'Mail corporativo' }] : []), ...(tab === 'bajas' || tab === 'historial' ? [{ key: 'personalEmail' as const, label: 'Mail personal' }] : []), ...(tab === 'bajas' ? [{ key: 'exitType' as const, label: 'Tipo de baja' }, { key: 'reason' as const, label: 'Motivo' }, { key: 'rehireable' as const, label: 'Recontratable' }] : []), { key: 'lifecycle', label: 'Estado' }];
+  const cellValue = (p: PayrollPerson, key: SortKey): string => key === 'tenure' ? `${Math.floor(tenure(p) / 365)} años · ${Math.floor(tenure(p) % 365 / 30)} meses` : key === 'rehireable' ? p.rehireable === null ? '—' : p.rehireable ? 'Sí' : 'No' : ['joined', 'exitDate', 'birthday'].includes(key) ? fmt(String(p[key] ?? '')) : String(p[key] ?? '—');
+  const exportCsv = () => {
+    const text = [columns.map(c => c.label), ...filtered.map(p => columns.map(c => cellValue(p, c.key)))].map(row => row.map(v => `"${v.replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = `huma-${tab}.csv`; a.click(); URL.revokeObjectURL(url);
   };
-
-  const exportUpcoming = () => downloadCsv("proximos-ingresos",
-    ["Nombre","Puesto","Área","País","Modalidad","Fecha de ingreso","Líder","Mail"],
-    filteredUpcoming.map((e) => [e.name, e.role, e.dept, e.country, e.modality, e.joined, e.lead, e.email]));
-
-  return (
-    <TooltipProvider delayDuration={100}>
-    <div className="space-y-8">
-      <NewHireWizard open={wizardOpen} onOpenChange={setWizardOpen} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>NÓMINA</PageTitle>
-        <Button className="gap-1.5 uppercase font-semibold" onClick={() => setWizardOpen(true)}>
-          <Plus className="h-4 w-4" /> Agregar nuevo colaborador
-        </Button>
-      </div>
-
-      {flash && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          {flash}
-        </div>
-      )}
-
-      {/* KPI Summary */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard icon={Users} label="Nómina actual" value={activos.length + 276} />
-        <KpiCard icon={UserMinus} label="Bajas históricas" value={exits.length + 33} tone="coral" />
-        <KpiCard icon={History} label="Empleados históricos" value={activos.length + exits.length + 309} tone="turq" />
-        <KpiCard icon={TrendingUp} label="Nómina vs. mes anterior" value="+3" sub="crecimiento neto" tone="turq" />
-      </div>
-
-      {/* Tabs */}
-      <div className="inline-flex flex-wrap rounded-2xl border border-border bg-card p-1.5 shadow-sm">
-        {([
-          { key: "actuales",  label: "Colaboradores actuales", Icon: Users,         color: VIOLET },
-          { key: "proximos",  label: "Próximos ingresos",      Icon: CalendarClock, color: "#7d4fb8" },
-          { key: "bajas",     label: "Bajas",                  Icon: UserMinus,     color: CORAL },
-          { key: "historial", label: "Historial de empleados", Icon: History,       color: TURQ },
-        ] as { key: Tab; label: string; Icon: any; color: string }[]).map((t) => {
-          const active = tab === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all",
-                active ? "text-white shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-              style={active ? { background: t.color } : undefined}
-            >
-              <t.Icon className="h-4 w-4" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {tab === "actuales" && (
-        <>
-          <FiltersBar filters={fA} onChange={setFA} areas={areasA} roles={rolesA} countries={countriesA} onExport={exportActivos} />
-          <EmployeesTable rows={filteredActivos} onOffboard={doOffboard} />
-        </>
-      )}
-
-      {tab === "proximos" && (
-        <>
-          <FiltersBar filters={fU} onChange={setFU} areas={areasU} roles={rolesU} countries={countriesU} onExport={exportUpcoming} />
-          <EmployeesTable rows={filteredUpcoming} onOnboard={doOnboard} />
-        </>
-      )}
-
-      {tab === "bajas" && (
-        <>
-          <FiltersBar filters={fB} onChange={setFB} areas={areasX} roles={rolesX} countries={countriesX} onExport={exportBajas} />
-          <ExitsTable rows={filteredBajas} onCancel={doCancelExit} />
-        </>
-      )}
-
-      {tab === "historial" && (
-        <>
-          <FiltersBar filters={fH} onChange={setFH} areas={areasH} roles={rolesH} countries={countriesH} onExport={exportHistory} />
-          <HistoryTable rows={filteredHistory} onReactivate={doReactivate} onOffboard={doOffboard} />
-        </>
-      )}
-
-      <Dialog open={confirm !== null} onOpenChange={(v) => !v && setConfirm(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="uppercase tracking-tight">
-              {confirm?.kind === "onb" && "Iniciar onboarding"}
-              {confirm?.kind === "off" && (confirm.step === 1 ? "Iniciar proceso de baja" : "Fecha de egreso")}
-              {confirm?.kind === "cancel" && (confirm.step === 1 ? "Cancelar baja" : "¿Qué querés hacer con este colaborador?")}
-              {confirm?.kind === "react" && (confirm.step === 1 ? "Reactivar colaborador" : "¿Cómo lo reincorporás?")}
-            </DialogTitle>
-          </DialogHeader>
-
-          {confirm?.step === 1 && (
-            <>
-              <p className="text-sm">
-                {confirm.kind === "onb" && "¿Deseas iniciar el proceso de onboarding para:"}
-                {confirm.kind === "off" && "¿Deseas iniciar el proceso de baja para:"}
-                {confirm.kind === "cancel" && "¿Deseas cancelar la baja de:"}
-                {confirm.kind === "react" && "¿Deseas reactivar a:"}
-              </p>
-              <p className="text-lg font-bold">{confirm.name}</p>
-            </>
-          )}
-
-          {confirm?.step === 2 && confirm.kind === "off" && (
-            <div className="space-y-2">
-              <p className="text-sm">Elegí la fecha de egreso de <span className="font-semibold">{confirm.name}</span>.</p>
-              <Input type="date" value={exitDate} onChange={(e) => setExitDate(e.target.value)} />
-            </div>
-          )}
-
-          {confirm?.step === 2 && (confirm.kind === "react" || confirm.kind === "cancel") && (
-            <div className="space-y-2">
-              <Button className="w-full justify-start gap-2 bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => finish("onb")}>
-                <Rocket className="h-4 w-4" /> Iniciar proceso de onboarding
-              </Button>
-              <Button variant="outline" className="w-full justify-start gap-2" onClick={() => finish("direct")}>
-                <RotateCcw className="h-4 w-4" /> Pasar a colaboradores actuales
-              </Button>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirm(null)}>{confirm?.kind === "cancel" ? "Volver" : "Cancelar"}</Button>
-            {confirm && !(confirm.step === 2 && (confirm.kind === "react" || confirm.kind === "cancel")) && (
-              <Button
-                className={confirm.kind === "off" ? "bg-rose-600 text-white hover:bg-rose-700" : "bg-emerald-600 text-white hover:bg-emerald-700"}
-                onClick={() => {
-                  if (confirm.kind === "onb") finish();
-                  else if (confirm.step === 1) setConfirm({ ...confirm, step: 2 });
-                  else finish();
-                }}
-              >
-                {confirm.kind === "onb" && "Sí, iniciar onboarding"}
-                {confirm.kind === "off" && (confirm.step === 1 ? "Continuar" : "Confirmar baja")}
-                {confirm.kind === "cancel" && "Sí, cancelar baja"}
-                {confirm.kind === "react" && "Continuar"}
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+  const open = (person: PayrollPerson, kind: 'onb' | 'off' | 'cancel' | 'react') => { setConfirm({ person, kind, step: 1 }); setDetails({ exitDate: today(), type: 'Renuncia', reason: reasons[0], personalEmail: person.personalEmail, rehireable: false }); setOther(''); };
+  const finish = (mode?: 'onb' | 'direct') => {
+    if (!confirm) return;
+    const { person, kind } = confirm;
+    if (kind === 'off') {
+      if (!details.exitDate || details.exitDate < person.joined || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.personalEmail) || (details.reason === 'Otro' && !other.trim())) { toast.error('Completá la fecha, el motivo y un mail personal válido.'); return; }
+      peopleStore.startOffboarding(person, details.exitDate, { ...details, reason: details.reason === 'Otro' ? other.trim() : details.reason });
+    } else if (kind === 'cancel') peopleStore.cancelExit(person);
+    else if (kind === 'onb' || mode === 'onb') peopleStore.startOnboarding(person);
+    else peopleStore.reactivateToPayroll(person);
+    setConfirm(null); toast.success(kind === 'off' ? 'Baja registrada' : kind === 'cancel' ? 'Baja cancelada' : kind === 'react' ? 'Colaborador reactivado' : 'Onboarding iniciado');
+    if (kind === 'onb' || mode === 'onb') navigate({ to: '/dashboard/onboarding' });
+  };
+  return <div className="space-y-6">
+    <NewHireWizard open={wizard} onOpenChange={setWizard} />
+    <div className="flex flex-wrap items-center justify-between gap-3"><PageTitle>NÓMINA</PageTitle><Button onClick={() => setWizard(true)}><Plus />Agregar nuevo colaborador</Button></div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[{ label: 'Nómina actual', value: model.counts.active, icon: Users }, { label: 'Bajas históricas', value: model.counts.exits, icon: UserMinus }, { label: 'Empleados históricos', value: model.counts.historical, icon: History }, { label: 'Nómina vs. mes anterior', value: `${model.counts.delta >= 0 ? '+' : ''}${model.counts.delta}`, icon: TrendingUp }].map(k => <Card key={k.label} className="flex items-center gap-3 p-5"><span className="rounded-md bg-primary/10 p-3 text-primary"><k.icon /></span><div><p className="text-xs text-muted-foreground">{k.label}</p><p className="text-2xl font-bold">{k.value}</p></div></Card>)}</div>
+    <div role="tablist" aria-label="Nómina" className="flex flex-wrap gap-2">{tabs.map(t => <Button key={t.id} role="tab" aria-selected={tab === t.id} variant={tab === t.id ? 'default' : 'outline'} onClick={() => { setTab(t.id); setPage(1); setSort({ key: 'name', asc: true }); }}>{t.label}{Object.entries(filters[t.id]).some(([k,v]) => v !== EMPTY[k as keyof Filter]) && <Badge variant="secondary">Filtros</Badge>}</Button>)}</div>
+    <div className="flex flex-wrap items-end gap-3 border-y border-border py-4">
+      <div className="min-w-52 flex-1"><Label htmlFor="payroll-search">Buscar en todos los campos</Label><div className="relative mt-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input id="payroll-search" className="pl-9" value={f.q} placeholder="Buscar colaboradores…" onChange={e => update({ ...f, q: e.target.value })} /></div></div>
+      {fields.map(({ key, label }) => <div key={key} className="w-40"><Label>{label}</Label><Select value={f[key]} onValueChange={v => update({ ...f, [key]: v })}><SelectTrigger aria-label={label} className={`mt-1 ${f[key] !== 'all' ? 'border-primary ring-1 ring-primary' : ''}`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{`Todos · ${label}`}</SelectItem>{Array.from(new Set(base.map(p => String(p[key as keyof PayrollPerson] ?? '')))).filter(Boolean).sort().map(v => <SelectItem value={v} key={v}>{v}</SelectItem>)}</SelectContent></Select></div>)}
+      {activeFilters > 0 && <Button variant="ghost" onClick={() => update({ ...EMPTY })}><X />Limpiar filtros <Badge variant="secondary">{activeFilters}</Badge></Button>}<Button variant="outline" onClick={exportCsv}><Download />Descargar CSV</Button>
     </div>
-    </TooltipProvider>
-  );
+    <div className="overflow-x-auto border border-border rounded-md"><Table><TableHeader><TableRow>{columns.map(c => <TableHead key={c.key} aria-sort={sort.key === c.key ? sort.asc ? 'ascending' : 'descending' : 'none'}><Button variant="ghost" size="sm" onClick={() => setSort({ key: c.key, asc: sort.key === c.key ? !sort.asc : true })}>{c.label}<ArrowUpDown className="h-3 w-3" /></Button></TableHead>)}<TableHead>Acciones</TableHead></TableRow></TableHeader><TableBody>{visible.map(p => <TableRow key={p.id}>{columns.map(c => <TableCell key={c.key}>{c.key === 'name' ? <Link to="/dashboard/records" search={{ person: p.name }} className="font-medium text-primary hover:underline">{p.name}</Link> : c.key === 'email' || c.key === 'personalEmail' ? <Mail value={p[c.key]} /> : c.key === 'lifecycle' ? <Badge variant={p.lifecycle === 'En proceso de baja' ? 'outline' : 'secondary'} className={p.lifecycle === 'En proceso de baja' ? 'bg-warning/20 text-warning-foreground' : ''}>{p.lifecycle}</Badge> : cellValue(p, c.key)}</TableCell>)}<TableCell><div className="flex flex-nowrap gap-1">{tab === 'proximos' ? <Button variant="ghost" size="sm" onClick={() => open(p, 'onb')}><Rocket />Iniciar onboarding</Button> : p.lifecycle === 'En proceso de baja' ? <Button variant="ghost" size="sm" onClick={() => open(p, 'cancel')}><Undo2 />Cancelar baja</Button> : p.lifecycle === 'Baja' ? <Button variant="ghost" size="sm" onClick={() => open(p, 'react')}><RotateCcw />Reactivar</Button> : <Button variant="ghost" size="sm" onClick={() => open(p, 'off')}><UserX />Dar de baja</Button>}</div></TableCell></TableRow>)}{visible.length === 0 && <TableRow><TableCell colSpan={columns.length + 1} className="py-8 text-center">Sin resultados</TableCell></TableRow>}</TableBody></Table></div>
+    <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"><div>Mostrando {filtered.length ? (currentPage - 1) * 10 + 1 : 0}–{Math.min(currentPage * 10, filtered.length)} de {filtered.length} legajos disponibles{tab === 'actuales' && <p className="text-xs">Nómina de ejemplo: {model.counts.active} personas en el total agregado.</p>}</div><div className="flex items-center gap-2"><Button variant="outline" size="icon" aria-label="Página anterior" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft /></Button>{currentPage} / {pages}<Button variant="outline" size="icon" aria-label="Página siguiente" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}><ChevronRight /></Button></div></div>
+    <Dialog open={!!confirm} onOpenChange={v => !v && setConfirm(null)}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>{confirm?.kind === 'off' ? 'Iniciar proceso de baja' : confirm?.kind === 'cancel' ? 'Cancelar baja' : confirm?.kind === 'react' ? 'Reactivar colaborador' : 'Iniciar onboarding'}</DialogTitle></DialogHeader><p className="font-semibold">{confirm?.person.name}</p>
+      {confirm?.step === 1 && <p>¿Deseás {confirm.kind === 'off' ? 'iniciar la baja' : confirm.kind === 'cancel' ? 'cancelar la baja en proceso' : confirm.kind === 'react' ? 'reactivar a este colaborador' : 'iniciar el onboarding'}?</p>}
+      {confirm?.step === 2 && confirm.kind === 'off' && <div className="space-y-3"><div><Label htmlFor="exit-date">Fecha de egreso</Label><Input id="exit-date" type="date" min={confirm.person.joined} value={details.exitDate} onChange={e => setDetails({ ...details, exitDate: e.target.value })} /></div><div><Label>Tipo de baja</Label><Select value={details.type} onValueChange={v => setDetails({ ...details, type: v as ExitDetails['type'] })}><SelectTrigger aria-label="Tipo de baja"><SelectValue /></SelectTrigger><SelectContent>{['Renuncia', 'Desvinculación'].map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></div><div><Label>Motivo</Label><Select value={details.reason} onValueChange={v => setDetails({ ...details, reason: v })}><SelectTrigger aria-label="Motivo"><SelectValue /></SelectTrigger><SelectContent>{reasons.map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></div>{details.reason === 'Otro' && <div><Label htmlFor="other-reason">Otro motivo</Label><Input id="other-reason" value={other} onChange={e => setOther(e.target.value)} /></div>}<div><Label htmlFor="personal-email">Mail personal</Label><Input id="personal-email" type="email" value={details.personalEmail} onChange={e => setDetails({ ...details, personalEmail: e.target.value })} /></div><Label className="flex items-center gap-2"><Checkbox checked={details.rehireable} onCheckedChange={v => setDetails({ ...details, rehireable: v === true })} />Recontratable</Label></div>}
+      {confirm?.step === 2 && confirm.kind === 'react' && <div className="flex flex-col gap-2"><Button onClick={() => finish('onb')}><Rocket />Iniciar proceso de onboarding</Button><Button variant="outline" onClick={() => finish('direct')}><RotateCcw />Pasar a colaboradores actuales</Button></div>}
+      <DialogFooter><Button variant="outline" onClick={() => setConfirm(null)}>{confirm?.kind === 'cancel' ? 'Volver' : 'Cancelar'}</Button>{confirm && !(confirm.kind === 'react' && confirm.step === 2) && <Button onClick={() => { if (confirm.kind === 'onb' || confirm.kind === 'cancel' || confirm.step === 2) finish(); else setConfirm({ ...confirm, step: 2 }); }}>{confirm.kind === 'off' ? confirm.step === 1 ? 'Sí, iniciar baja' : 'Guardar baja' : confirm.kind === 'cancel' ? 'Sí, cancelar baja' : confirm.kind === 'onb' ? 'Sí, iniciar onboarding' : 'Sí, reactivar'}</Button>}</DialogFooter>
+    </DialogContent></Dialog>
+  </div>;
 }
