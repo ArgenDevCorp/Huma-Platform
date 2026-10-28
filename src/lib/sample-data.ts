@@ -106,11 +106,13 @@ export type OnbCandidate = {
 
 // Candidatos en proceso = propuesta aceptada + contrato firmado, todavía NO iniciaron
 // su onboarding. Son exactamente las mismas personas que "Próximos ingresos" en Nómina.
+function daysFromToday(n: number) { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); }
+
 export const onboardingCandidates: OnbCandidate[] = [
-  { id: "C-01", name: "Martina López",  role: "Diseñadora Sr",       area: "Diseño",     startDate: "2026-09-01", stage: "Contrato firmado" },
-  { id: "C-02", name: "Andrés Ruiz",    role: "Ingeniero QA",        area: "Ingeniería", startDate: "2026-09-03", stage: "Contrato firmado" },
-  { id: "C-03", name: "Valeria Núñez",  role: "Content Strategist",  area: "Marketing",  startDate: "2026-09-08", stage: "Contrato firmado" },
-  { id: "C-04", name: "Diego Fuentes",  role: "Data Engineer",       area: "Analítica",  startDate: "2026-09-15", stage: "Contrato firmado" },
+  { id: "C-01", name: "Martina López",  role: "Diseñadora Sr",       area: "Diseño",     startDate: daysFromToday(3), stage: "Contrato firmado" },
+  { id: "C-02", name: "Andrés Ruiz",    role: "Ingeniero QA",        area: "Ingeniería", startDate: daysFromToday(6), stage: "Contrato firmado" },
+  { id: "C-03", name: "Valeria Núñez",  role: "Content Strategist",  area: "Marketing",  startDate: daysFromToday(12), stage: "Contrato firmado" },
+  { id: "C-04", name: "Diego Fuentes",  role: "Data Engineer",       area: "Analítica",  startDate: daysFromToday(21), stage: "Contrato firmado" },
 ];
 
 /** Próximos ingresos en Nómina — derivado de los candidatos, para no duplicar personas. */
@@ -268,6 +270,8 @@ export type OnbStep = {
   owner: string;
   due: string;
   automation?: string;
+  area?: string;
+  person?: string;
 };
 
 export const onboardingSteps: OnbStep[] = [
