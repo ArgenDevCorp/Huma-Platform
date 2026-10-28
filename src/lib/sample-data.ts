@@ -268,6 +268,8 @@ export type OnbStep = {
   owner: string;
   due: string;
   automation?: string;
+  area?: string;
+  person?: string;
 };
 
 export const onboardingSteps: OnbStep[] = [
