@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import {
   BarChart3, LayoutDashboard, ClipboardList,
   HeartPulse, Settings, LogOut, Calendar as CalendarIcon,
-  Users, UserMinus, FolderOpen, Sliders, FileText, FileSignature,
+  Users, UserMinus, FolderOpen, Sliders, FileText, FileSignature, Menu,
 } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import { HumaLogo } from "@/components/huma-logo";
 import { HumiChat } from "@/components/humi-chat";
@@ -78,6 +79,28 @@ export function DashboardShell() {
 
   const initials = (companyName || "HUMA").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
+  // El mismo menú se usa en la barra lateral (escritorio) y en el panel del celular.
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const navLinks = (onNavigate?: () => void) =>
+    nav.map((n) => {
+      const active = n.exact ? pathname === n.to : pathname.startsWith(n.to);
+      return (
+        <Link
+          key={n.id}
+          to={n.to}
+          onClick={onNavigate}
+          className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-sm transition-colors ${
+            active
+              ? "bg-lima font-semibold text-ciruela"
+              : "text-sidebar-foreground hover:bg-muted"
+          }`}
+        >
+          <n.icon className="h-4 w-4" />
+          {t(n.label)}
+        </Link>
+      );
+    });
+
   return (
     <div className="flex min-h-screen bg-background">
       <AutoTranslate />
@@ -98,23 +121,7 @@ export function DashboardShell() {
           </div>
         </div>
         <nav className="relative z-10 flex-1 space-y-1 overflow-y-auto p-3">
-          {nav.map((n) => {
-            const active = n.exact ? pathname === n.to : pathname.startsWith(n.to);
-            return (
-              <Link
-                key={n.id}
-                to={n.to}
-                className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-sm transition-colors ${
-                  active
-                    ? "bg-lima font-semibold text-ciruela"
-                    : "text-sidebar-foreground hover:bg-muted"
-                }`}
-              >
-                <n.icon className="h-4 w-4" />
-                {t(n.label)}
-              </Link>
-            );
-          })}
+          {navLinks()}
         </nav>
         <div className="relative z-10 border-t border-sidebar-border p-4">
           <div className="flex items-center gap-3">
@@ -128,7 +135,23 @@ export function DashboardShell() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-20 items-center justify-between gap-3 border-b border-border bg-background/80 px-6 backdrop-blur">
-          <div className="lg:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger asChild>
+                <button type="button" aria-label={t("Abrir menú")} className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-muted">
+                  <Menu className="h-5 w-5" />
+                </button>
+              </SheetTrigger>
+              <SheetContent side="left" className="flex w-72 flex-col gap-0 bg-sidebar p-0">
+                <SheetHeader className="border-b border-sidebar-border px-5 py-4 text-left">
+                  <SheetTitle><HumaLogo size="sm" /></SheetTitle>
+                  <SheetDescription className="truncate text-sm font-semibold text-foreground">{companyName}</SheetDescription>
+                </SheetHeader>
+                <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+                  {navLinks(() => setMobileOpen(false))}
+                </nav>
+              </SheetContent>
+            </Sheet>
             <Link to="/"><HumaLogo size="sm" /></Link>
           </div>
           <div className="hidden lg:block" />

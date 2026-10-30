@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyticsModel } from "@/lib/analytics-model";
+import { DEFAULT_GOALS, analyticsModel, buildAlerts, correlation, goalStatus, turnoverCost } from "@/lib/analytics-model";
 import { activeOn, payrollModel } from "@/lib/payroll-model";
 import { demoEmployees, demoExits } from "@/lib/demo-roster";
 import type { State } from "@/lib/people-store";
@@ -63,5 +63,36 @@ describe("analyticsModel", () => {
   it("splits exit types into voluntary and involuntary", () => {
     const total = ytd.exitTypes.reduce((s, x) => s + x.value, 0);
     expect(total).toBe(Number(kpi("exits").value));
+  });
+});
+
+describe("goals, cost and alerts", () => {
+  const climate = { name: "Clima 2026", fav: 71, enps: 23, areas: [{ name: "Soporte", fav: 52 }, { name: "Ventas", fav: 80 }] };
+
+  it("costs each exit of the period at the replacement cost", () => {
+    expect(turnoverCost(ytd, DEFAULT_GOALS).total).toBe(ytd.summary.exits * DEFAULT_GOALS.costPerExit);
+  });
+
+  it("marks each goal as met or not", () => {
+    const rows = goalStatus(ytd, climate, { ...DEFAULT_GOALS, fav: 75 });
+    expect(rows.find((r) => r.key === "fav")?.ok).toBe(false);
+    expect(rows.find((r) => r.key === "enps")?.ok).toBe(true);
+  });
+
+  it("alerts on areas with poor climate and on turnover above the goal", () => {
+    const alerts = buildAlerts(ytd, climate, { ...DEFAULT_GOALS, turnover: 0.5 });
+    expect(alerts.some((a) => a.text.includes("Soporte"))).toBe(true);
+    expect(alerts.some((a) => a.text.includes("rotación anualizada"))).toBe(true);
+    expect(alerts.some((a) => a.text.includes("Ventas"))).toBe(false);
+  });
+
+  it("keeps cohort retention between 0 and 100 and empty when it is too soon", () => {
+    for (const c of ytd.cohortRetention) for (const v of [c.m3, c.m6, c.m12]) if (v !== null) expect(v).toBeGreaterThanOrEqual(0);
+    expect(ytd.cohortRetention[ytd.cohortRetention.length - 1].m12).toBeNull();
+  });
+
+  it("computes correlation", () => {
+    expect(correlation([1, 2, 3, 4], [8, 6, 4, 2])).toBe(-1);
+    expect(correlation([1, 2], [1, 2])).toBeNull();
   });
 });
