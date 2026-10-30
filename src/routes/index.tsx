@@ -105,24 +105,26 @@ function Nav() {
 
 // Valores de marca sueltos sobre el lima, como etiquetas pegadas (brief, pág. 7).
 // Sobre lima no se usa lima: esas etiquetas van en ciruela con texto lima.
+// Una etiqueta por "renglón", alternando izquierda y derecha para que queden dispersas en vertical.
 const VALUES = [
-  { label: "Cercanía", cls: "bg-rosa text-ciruela -rotate-6", pos: "left-[4%] top-[2%]" },
-  { label: "Inteligencia", cls: "bg-ciruela text-lima rotate-6", pos: "left-[42%] top-[10%]" },
-  { label: "Orden", cls: "bg-rosa text-ciruela rotate-2", pos: "left-[22%] top-[27%]" },
-  { label: "Comprensión", cls: "bg-celeste text-ciruela -rotate-3", pos: "left-[0%] top-[45%]" },
-  { label: "Innovador", cls: "bg-lila text-ciruela rotate-6", pos: "left-[52%] top-[38%]" },
-  { label: "Guía", cls: "bg-ciruela text-lima -rotate-2", pos: "left-[30%] top-[58%]" },
+  { label: "Cercanía", cls: "bg-rosa text-ciruela -rotate-6", pos: "left-[4%] top-[0%]" },
+  { label: "Inteligencia", cls: "bg-ciruela text-lima rotate-6", pos: "left-[50%] top-[15%]" },
+  { label: "Orden", cls: "bg-rosa text-ciruela rotate-3", pos: "left-[18%] top-[31%]" },
+  { label: "Comprensión", cls: "bg-celeste text-ciruela -rotate-3", pos: "left-[46%] top-[47%]" },
+  { label: "Innovador", cls: "bg-lila text-ciruela rotate-6", pos: "left-[2%] top-[63%]" },
+  { label: "Guía", cls: "bg-ciruela text-lima -rotate-2", pos: "left-[40%] top-[80%]" },
 ];
 
 function HeroValues() {
   return (
     <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-      <div aria-hidden className="relative h-56 sm:h-64">
+      <div aria-hidden className="relative mb-6 h-80 sm:h-96">
         {VALUES.map((v) => (
           <span
             key={v.label}
             className={cn(
-              "absolute whitespace-nowrap px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] shadow-sm sm:px-4 sm:py-2 sm:text-sm",
+              // Al pasar el mouse la etiqueta sube y se endereza levemente.
+              "absolute cursor-default whitespace-nowrap px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] shadow-sm transition-[translate,rotate,scale,box-shadow] duration-300 ease-out hover:-translate-y-1.5 hover:rotate-0 hover:scale-105 hover:shadow-md motion-reduce:transition-none sm:px-4 sm:py-2 sm:text-sm",
               v.cls,
               v.pos,
             )}
