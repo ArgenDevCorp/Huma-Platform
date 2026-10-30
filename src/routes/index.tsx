@@ -410,14 +410,8 @@ function SocialIcon({
 }) {
   const cls =
     "grid h-16 w-16 place-items-center rounded-3xl transition-transform duration-300 hover:-translate-y-1 sm:h-20 sm:w-20";
-  if (!href) {
-    // Canal preparado: se activa al cargar la URL o el número real.
-    return (
-      <span aria-label={`${label} (próximamente)`} title={`${label} — próximamente`} className={`${cls} opacity-60`} style={{ background: bg }}>
-        {children}
-      </span>
-    );
-  }
+  // Canal sin link todavía: no se muestra. Aparece solo al cargarle la URL o el número real.
+  if (!href) return null;
   return (
     <a href={href} aria-label={label} target="_blank" rel="noreferrer" className={cls} style={{ background: bg }}>
       {children}
@@ -490,9 +484,9 @@ function Footer() {
           <p>© 2026 HUMA Labs. Recursos más simples, inteligentes y humanos.</p>
         </div>
         <div className="flex gap-6">
-          <a href="#" className="hover:text-foreground">Privacidad</a>
-          <a href="#" className="hover:text-foreground">Términos</a>
-          <a href="#" className="hover:text-foreground">Seguridad</a>
+          <Link to="/privacidad" className="hover:text-foreground">Privacidad</Link>
+          <Link to="/terminos" className="hover:text-foreground">Términos</Link>
+          <Link to="/seguridad" className="hover:text-foreground">Seguridad</Link>
         </div>
       </div>
     </footer>

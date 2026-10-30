@@ -21,6 +21,10 @@ export function AuthLayout({ title, subtitle, children, footer, greeting }: {
           <p className="mt-3 text-base text-muted-foreground">{subtitle}</p>
           <div className="mt-10">{children}</div>
           {footer && <div className="mt-6 text-center text-sm text-muted-foreground">{footer}</div>}
+          {/* Todavía no hay cuentas reales: se avisa para que nadie espere un mail o un registro. */}
+          <p className="mt-6 rounded-xl border border-dashed border-ciruela/30 bg-lila/20 px-4 py-3 text-xs leading-relaxed text-foreground/80">
+            <b>Modo demo:</b> podés entrar con cualquier mail y una contraseña de 6 caracteres o más. Las cuentas, el registro y los mails de recuperación todavía no están conectados.
+          </p>
         </div>
         <p className="text-xs text-muted-foreground">© 2026 HUMA Labs</p>
       </div>

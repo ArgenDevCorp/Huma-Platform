@@ -1,5 +1,5 @@
 import { employees, exits, exitExtras, personalEmails, upcomingHires, type Employee } from "@/lib/sample-data";
-import { demoEmployees, demoExitExtras, demoExits } from "@/lib/demo-roster";
+import { demoEmployees, demoExitExtras, demoExits, demoLeaving } from "@/lib/demo-roster";
 import type { State } from "@/lib/people-store";
 
 export type PayrollPerson = Employee & { personalEmail: string; exitDate: string; reason: string; exitType: string; rehireable: boolean | null; lifecycle: "Activo" | "En proceso de baja" | "Baja" | "Próximo ingreso" };
@@ -24,13 +24,14 @@ export function payrollModel(state: State, today: string) {
   const all: PayrollPerson[] = Array.from(new Map(seeds.map(p => [p.id, p])).values()).map(p => {
     const stage = state.overrides[p.id] ?? state.overrides[p.name];
     const details = state.exitDetails?.[p.name];
-    const seedExit = ALL_EXITS.find(x => x.id === p.id);
+    const leavingSeed = demoLeaving.find(x => x.id === p.id);
+    const seedExit = ALL_EXITS.find(x => x.id === p.id) ?? (leavingSeed ? { ...leavingSeed, name: p.name, dept: p.dept, joined: p.joined, tenure: "" } : undefined);
     const restored = stage !== 'en_offboarding' && stage !== 'baja' && (stage === "activo" || stage === "en_onboarding" || state.reactivated.includes(p.name) || state.cancelledExits.includes(p.name));
     const exitDate = restored ? "" : isoDate(details?.exitDate ?? state.exitDates[p.name] ?? seedExit?.exitDate ?? (stage === "en_offboarding" || stage === "baja" ? today : ""));
     const lifecycle = exitDate ? exitDate > today ? "En proceso de baja" : "Baja" : p.joined > today && stage !== 'activo' && !state.reactivated.includes(p.name) ? "Próximo ingreso" : "Activo";
     // Tipo de baja: el cargado, el del plantel demo o, si falta, deducido del motivo.
     const seedType = seedExit && !restored
-      ? EXIT_EXTRAS[p.id]?.type ?? (/desempeño|reestructuraci|fin de|despido/i.test(seedExit.reason) ? "Desvinculación" : "Renuncia")
+      ? EXIT_EXTRAS[p.id]?.type ?? leavingSeed?.type ?? (/desempeño|reestructuraci|fin de|despido/i.test(seedExit.reason) ? "Desvinculación" : "Renuncia")
       : undefined;
     return { ...p, personalEmail: details?.personalEmail ?? state.addedPeople.find(a => a.id === p.id)?.personalEmail ?? personalEmails[p.id] ?? EXIT_EXTRAS[p.id]?.personalEmail ?? "", exitDate, reason: details?.reason ?? (restored ? "" : seedExit?.reason ?? ""), exitType: details?.type ?? seedType ?? "—", rehireable: details?.rehireable ?? null, lifecycle };
   });

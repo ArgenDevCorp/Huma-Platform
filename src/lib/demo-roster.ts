@@ -103,6 +103,15 @@ export const demoEmployees: (Employee & { gender: Gender })[] = Array.from({ len
 
 export const demoExitExtras: Record<string, DemoExtras> = {};
 
+// Bajas en curso: su último día cae en las próximas semanas (relativo a hoy), así
+// Offboarding siempre tiene procesos para seguir en la demo.
+const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); };
+export const demoLeaving: { id: string; exitDate: string; reason: string; type: "Renuncia" | "Desvinculación" }[] = [
+  { id: "E-2014", exitDate: inDays(9), reason: "Mejor oferta externa", type: "Renuncia" },
+  { id: "E-2087", exitDate: inDays(16), reason: "Mudanza", type: "Renuncia" },
+  { id: "E-2152", exitDate: inDays(24), reason: "Reestructuración", type: "Desvinculación" },
+];
+
 export const demoExits: Exit[] = Array.from({ length: 34 }, (_, i) => {
   const p = person(`X-${930 + i}`);
   const exitDate = randomDate(2024, LAST_DATE);
