@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { PLANS, planLimits, readPlanId, writePlanId, type Plan } from "@/lib/plans";
 
 export const Route = createFileRoute("/dashboard/admin")({ head: () => humaHead("Administración", "Configuración de secciones, usuarios y permisos del espacio de trabajo."), component: Admin });
 
@@ -53,12 +54,7 @@ const initialPeople: Person[] = [
   { id: "c3", name: "Noah Becker", email: "noah@huma.app", role: "DevOps", initials: "NB", kind: "collab", perms: { ...allPerms("Sin acceso"), Resumen: "Ver", Calendarios: "Ver" } },
 ];
 
-const plans = [
-  { id: "starter", name: "Starter", price: "USD 149", admins: 1, discount: null },
-  { id: "growth", name: "Growth", price: "USD 249", oldPrice: "USD 249", admins: 3, discount: null, current: true },
-  { id: "pro", name: "Pro", price: "USD 224", oldPrice: "USD 249", admins: 5, discount: "10% OFF" },
-  { id: "scale", name: "Scale", price: "USD 399", admins: 10, discount: null },
-];
+const PEOPLE_KEY = "huma-admin-people";
 
 const initialsOf = (name: string) =>
   name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
@@ -104,6 +100,31 @@ function PersonCard({
 
 function Admin() {
   const [people, setPeople] = useState<Person[]>(initialPeople);
+  const [planId, setPlanId] = useState<Plan["id"]>("growth");
+  // Usuarios, permisos y plan se guardan localmente.
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    try { const raw = localStorage.getItem(PEOPLE_KEY); if (raw) setPeople(JSON.parse(raw) as Person[]); } catch { /* datos ilegibles: se usan los de ejemplo */ }
+    setPlanId(readPlanId());
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(people)); } catch { /* almacenamiento no disponible */ }
+  }, [people, loaded]);
+  const plan = PLANS.find((p) => p.id === planId) ?? PLANS[1];
+  const choosePlan = (p: Plan) => {
+    const adminCount = people.filter((x) => x.kind === "admin").length;
+    const collabCount = people.filter((x) => x.kind === "collab").length;
+    if (adminCount > p.admins || collabCount > p.collaborators) {
+      toast.error(`El plan ${p.name} permite ${p.admins} ${p.admins === 1 ? "administrador" : "administradores"} y ${p.collaborators} personas con permisos. Quitá miembros antes de cambiar.`);
+      return;
+    }
+    setPlanId(p.id);
+    writePlanId(p.id);
+    setPlanModalOpen(false);
+    toast.success(`Plan cambiado a ${p.name} · USD ${p.usd}/mes`);
+  };
   const [manageMode, setManageMode] = useState(false);
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [editing, setEditing] = useState<Person | null>(null);
@@ -127,6 +148,8 @@ function Admin() {
 
   const submitInvite = () => {
     if (!inviteKind) return;
+    if (inviteKind === "admin" && admins.length >= plan.admins) { toast.error(`Tu plan ${plan.name} permite hasta ${plan.admins} ${plan.admins === 1 ? "administrador" : "administradores"}. Cambiá de plan para sumar más.`); return; }
+    if (inviteKind === "collab" && collabs.length >= plan.collaborators) { toast.error(`Tu plan ${plan.name} permite hasta ${plan.collaborators} personas con permisos. Cambiá de plan para sumar más.`); return; }
     const email = inviteEmail.trim().toLowerCase();
     if (!inviteName.trim() || !/^\S+@\S+\.\S+$/.test(email)) {
       toast.error("Completá nombre y un correo corporativo válido.");
@@ -188,7 +211,7 @@ function Admin() {
         <Card className="flex flex-wrap items-center justify-between gap-3 border-dashed p-4">
           <div>
             <p className="text-sm">
-              Tu plan permite hasta <span className="font-bold">3 administradores</span>.
+              Plan <span className="font-bold">{plan.name}</span>: {admins.length} de {plan.admins} {plan.admins === 1 ? "administrador" : "administradores"} · {collabs.length} de {plan.collaborators} personas con permisos.
             </p>
             <p className="text-xs text-muted-foreground">Cambiá de plan para agregar más miembros con acceso completo.</p>
           </div>
@@ -323,34 +346,25 @@ function Admin() {
           <DialogHeader>
             <DialogTitle className="uppercase tracking-tight">Planes disponibles</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-            {plans.map((p) => (
-              <Card key={p.id} className={`p-4 ${p.current ? "ring-2 ring-primary" : ""}`}>
-                <div className="flex items-center justify-between">
+          <div className="grid gap-3 md:grid-cols-3">
+            {PLANS.map((p) => {
+              const current = p.id === plan.id;
+              return (
+                <Card key={p.id} className={`flex flex-col p-4 ${current ? "ring-2 ring-primary" : ""}`}>
                   <p className="text-sm font-bold uppercase tracking-tight">{p.name}</p>
-                  {p.discount && (
-                    <Badge className="text-[10px]" style={{ background: "#D7F54A", color: "#3A1747" }}>
-                      {p.discount}
-                    </Badge>
-                  )}
-                </div>
-                <div className="mt-3 flex items-baseline gap-2">
-                  <span className="text-2xl font-black">{p.price}</span>
-                  {p.oldPrice && p.oldPrice !== p.price && (
-                    <span className="text-xs text-muted-foreground line-through">{p.oldPrice}</span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">/ mes por workspace</p>
-                <ul className="mt-3 space-y-1 text-xs">
-                  <li>· Hasta {p.admins} administrador{p.admins > 1 ? "es" : ""}</li>
-                  <li>· Encuestas ilimitadas</li>
-                  <li>· Analytics avanzado</li>
-                </ul>
-                <Button className="mt-4 w-full" variant={p.current ? "outline" : "default"} disabled={p.current}>
-                  {p.current ? "Plan actual" : "Elegir plan"}
-                </Button>
-              </Card>
-            ))}
+                  <div className="mt-3 flex items-baseline gap-2">
+                    <span className="text-2xl font-black">USD {p.usd}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">/ mes por workspace</p>
+                  <ul className="mt-3 flex-1 space-y-1 text-xs">
+                    {planLimits(p).map((l) => <li key={l}>· {l}</li>)}
+                  </ul>
+                  <Button className="mt-4 w-full" variant={current ? "outline" : "default"} disabled={current} onClick={() => choosePlan(p)}>
+                    {current ? "Plan actual" : "Elegir plan"}
+                  </Button>
+                </Card>
+              );
+            })}
           </div>
         </DialogContent>
       </Dialog>

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { MODULES, ModuleCard } from "@/components/landing/module-cards";
 import { ContactSection, selectPlanAndScroll } from "@/components/landing/contact-section";
 import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
+import { PLANS, planLimits } from "@/lib/plans";
 
 
 
@@ -209,26 +210,13 @@ function ModulesSection() {
 
 /* ============== PRICING ============== */
 
-const TIERS = [
-  {
-    name: "START",
-    usd: 120,
-    cta: "ELEGIR START",
-    limits: ["Hasta 30 empleados", "Hasta 1 administrador", "Hasta 5 personas con permisos"],
-  },
-  {
-    name: "GROWTH",
-    usd: 249,
-    cta: "ELEGIR GROWTH",
-    limits: ["Hasta 100 empleados", "Hasta 3 administradores", "Hasta 10 personas con permisos"],
-  },
-  {
-    name: "SCALE",
-    usd: 449,
-    cta: "ELEGIR SCALE",
-    limits: ["Hasta 200 empleados", "Hasta 5 administradores", "Hasta 20 personas con permisos"],
-  },
-];
+// Mismos planes que Administración (src/lib/plans.ts).
+const TIERS = PLANS.map((p) => ({
+  name: p.name.toUpperCase(),
+  usd: p.usd,
+  cta: `ELEGIR ${p.name.toUpperCase()}`,
+  limits: planLimits(p),
+}));
 
 function Pricing() {
   const features = [
