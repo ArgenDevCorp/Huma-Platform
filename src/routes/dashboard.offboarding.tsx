@@ -12,9 +12,15 @@ import {
 } from "@/components/ui/select";
 import {
   UserMinus, User, MoreHorizontal, CheckCircle2, RotateCcw,
-  Clock, Zap, Pencil, ArrowUp, ArrowDown, GripVertical, EyeOff, Eye,
-  Plus, Layers,
+  Clock, Zap, Pencil, ArrowUp, ArrowDown, EyeOff, Eye,
+  Plus, Layers, Trash2,
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { validTask } from "@/lib/onboarding-model";
 import {
   offboardingPhases, offboardingInProgress,
   type OnbStep, type OnbPhase,
@@ -35,17 +41,18 @@ const TURQ = "#3A1747";
 const STORAGE_KEY = "huma-offboarding-checklists";
 type SavedChecklist = { phases: OnbPhase[]; tasks: number[] };
 
+type StepActions = { onAssign: (step: OnbStep) => void; onEdit: (step: OnbStep) => void; onDelete: (step: OnbStep) => void };
+
 function StepRow({
-  step, onToggle, canUp, canDown, onUp, onDown, onHide,
+  step, onToggle, canUp, canDown, onUp, onDown, onHide, onAssign, onEdit, onDelete,
 }: {
   step: OnbStep; onToggle: (id: number) => void;
   canUp: boolean; canDown: boolean;
   onUp: () => void; onDown: () => void; onHide: () => void;
-}) {
+} & StepActions) {
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
-      <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
-      <Checkbox checked={step.done} onCheckedChange={() => onToggle(step.id)} className="shrink-0" />
+      <Checkbox checked={step.done} onCheckedChange={() => onToggle(step.id)} className="shrink-0" aria-label={`Completar ${step.title}`} />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-medium", step.done && "text-muted-foreground line-through")}>{step.title}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
@@ -59,8 +66,8 @@ function StepRow({
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><User className="h-3.5 w-3.5" />Asignar</Button>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs"><Pencil className="h-3.5 w-3.5" />Editar</Button>
+        <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => onAssign(step)}><User className="h-3.5 w-3.5" />Asignar</Button>
+        <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => onEdit(step)}><Pencil className="h-3.5 w-3.5" />Editar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={onHide} title="Ocultar tarea">
           <EyeOff className="h-3.5 w-3.5" />Ocultar
         </Button>
@@ -70,7 +77,19 @@ function StepRow({
         <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!canDown} onClick={onDown} aria-label="Bajar tarea">
           <ArrowDown className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Más acciones para ${step.title}`}><MoreHorizontal className="h-4 w-4" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => onToggle(step.id)}>
+              <CheckCircle2 className="h-4 w-4" /> {step.done ? "Marcar como pendiente" : "Marcar como completada"}
+            </DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete(step)}>
+              <Trash2 className="h-4 w-4" /> Eliminar tarea
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </li>
   );
@@ -78,8 +97,8 @@ function StepRow({
 
 function PhaseCard({
   phase, index, total, hiddenIds, showHidden,
-  onToggle, onMoveStep, onMovePhaseUp, onMovePhaseDown, onHideStep,
-}: {
+  onToggle, onMoveStep, onMovePhaseUp, onMovePhaseDown, onHideStep, onAssign, onEdit, onDelete,
+}: StepActions & {
   phase: OnbPhase;
   index: number;
   total: number;
@@ -117,6 +136,9 @@ function PhaseCard({
         <Progress value={pct} />
       </div>
       <ul className="mt-4 space-y-2">
+        {visibleSteps.length === 0 && (
+          <li className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Sin tareas en esta fase. Usá "Nueva tarea" para agregar una.</li>
+        )}
         {visibleSteps.map((s, i) => (
           <StepRow
             key={s.id}
@@ -127,6 +149,9 @@ function PhaseCard({
             onUp={() => onMoveStep(phase.id, phase.steps.indexOf(s), -1)}
             onDown={() => onMoveStep(phase.id, phase.steps.indexOf(s), 1)}
             onHide={() => onHideStep(s.id)}
+            onAssign={onAssign}
+            onEdit={onEdit}
+            onDelete={onDelete}
           />
         ))}
       </ul>
@@ -303,6 +328,63 @@ function Offboarding() {
   const hideStep = (id: number) =>
     setHiddenIds((s) => { const n = new Set(s); n.add(id); return n; });
 
+  // ---- Crear / editar / asignar / eliminar tareas y fases ----
+  const today = new Date().toLocaleDateString('sv-SE');
+  const areas = Array.from(new Set(model.all.map(p => p.dept))).sort();
+  const [taskDialog, setTaskDialog] = useState<{ mode: 'new' | 'edit' | 'assign'; step?: OnbStep } | null>(null);
+  const [taskForm, setTaskForm] = useState({ phaseId: '', title: '', area: '', person: '', due: today });
+  const [deleteStep, setDeleteStep] = useState<OnbStep | null>(null);
+  const [phaseDialog, setPhaseDialog] = useState(false);
+  const [phaseForm, setPhaseForm] = useState({ title: '', subtitle: '' });
+  const phaseOf = (stepId: number) => phases.find(p => p.steps.some(s => s.id === stepId))?.id ?? '';
+  const openTask = (mode: 'new' | 'edit' | 'assign', step?: OnbStep) => {
+    setTaskForm({
+      phaseId: step ? phaseOf(step.id) : phases[0]?.id ?? '',
+      title: step?.title ?? '',
+      area: step?.area ?? step?.owner ?? '',
+      person: step?.person ?? '',
+      due: step?.due && /^\d{4}-/.test(step.due) ? step.due : today,
+    });
+    setTaskDialog({ mode, step });
+  };
+  const saveTask = () => {
+    if (!taskDialog) return;
+    if (!taskForm.phaseId) { toast.error('Primero creá una fase.'); return; }
+    if (!validTask(taskForm)) { toast.error('Completá nombre, área y una fecha válida.'); return; }
+    const person = taskForm.person.trim();
+    const fields = { title: taskForm.title.trim(), area: taskForm.area.trim(), person, owner: person ? `${taskForm.area.trim()} · ${person}` : taskForm.area.trim(), due: taskForm.due };
+    if (taskDialog.step) {
+      const id = taskDialog.step.id;
+      const updated = { ...taskDialog.step, ...fields };
+      const from = phaseOf(id);
+      // Misma fase: se reemplaza en su lugar. Otra fase: se mueve al final de la nueva.
+      setPhases(ps => from === taskForm.phaseId
+        ? ps.map(p => ({ ...p, steps: p.steps.map(s => s.id === id ? updated : s) }))
+        : ps.map(p => p.id === from ? { ...p, steps: p.steps.filter(s => s.id !== id) }
+          : p.id === taskForm.phaseId ? { ...p, steps: [...p.steps, updated] } : p));
+      toast.success(taskDialog.mode === 'assign' ? `Tarea asignada a ${fields.owner}` : 'Tarea actualizada');
+    } else {
+      const step: OnbStep = { id: Date.now(), done: false, ...fields };
+      setPhases(ps => ps.map(p => p.id === taskForm.phaseId ? { ...p, steps: [...p.steps, step] } : p));
+      toast.success('Tarea creada');
+    }
+    setTaskDialog(null);
+  };
+  const confirmDeleteStep = () => {
+    if (!deleteStep) return;
+    setPhases(ps => ps.map(p => ({ ...p, steps: p.steps.filter(s => s.id !== deleteStep.id) })));
+    setDeleteStep(null);
+    toast.success('Tarea eliminada');
+  };
+  const savePhase = () => {
+    if (!phaseForm.title.trim()) return;
+    setPhases(ps => [...ps, { id: `off-${Date.now()}`, title: phaseForm.title.trim(), subtitle: phaseForm.subtitle.trim(), steps: [] }]);
+    setPhaseForm({ title: '', subtitle: '' });
+    setPhaseDialog(false);
+    toast.success('Fase creada');
+  };
+  const stepActions: StepActions = { onAssign: s => openTask('assign', s), onEdit: s => openTask('edit', s), onDelete: setDeleteStep };
+
   const selectAndScroll = (id: string) => {
     setSelectedPerson(id);
     setTimeout(() => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
@@ -381,10 +463,10 @@ function Offboarding() {
                 <Eye className="h-4 w-4" /> {showHidden ? "Ocultar tareas ocultas" : `Ver ocultas (${hiddenCount})`}
               </Button>
             )}
-            <Button variant="outline" className="gap-1.5">
+            <Button variant="outline" className="gap-1.5" onClick={() => setPhaseDialog(true)}>
               <Layers className="h-4 w-4" /> Nueva fase
             </Button>
-            <Button variant="outline" className="gap-1.5">
+            <Button variant="outline" className="gap-1.5" onClick={() => openTask('new')}>
               <Plus className="h-4 w-4" /> Nueva tarea
             </Button>
           </div>
@@ -413,9 +495,68 @@ function Offboarding() {
             onMovePhaseUp={() => movePhase(i, -1)}
             onMovePhaseDown={() => movePhase(i, 1)}
             onHideStep={hideStep}
+            {...stepActions}
           />
         ))}
       </div>
+
+      <Dialog open={!!taskDialog} onOpenChange={v => !v && setTaskDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{taskDialog?.mode === 'new' ? 'Nueva tarea' : taskDialog?.mode === 'assign' ? 'Asignar tarea' : 'Editar tarea'}</DialogTitle>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={e => { e.preventDefault(); saveTask(); }}>
+            {taskDialog?.mode === 'assign' ? (
+              <p className="text-sm text-muted-foreground">{taskDialog.step?.title}</p>
+            ) : (
+              <>
+                <div>
+                  <Label htmlFor="off-task-phase">Fase</Label>
+                  <Select value={taskForm.phaseId} onValueChange={v => setTaskForm({ ...taskForm, phaseId: v })}>
+                    <SelectTrigger id="off-task-phase" className="mt-1"><SelectValue placeholder="Elegí una fase" /></SelectTrigger>
+                    <SelectContent>{phases.map(p => <SelectItem key={p.id} value={p.id}>{p.title}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div><Label htmlFor="off-task-name">Nombre de la tarea</Label><Input id="off-task-name" className="mt-1" required value={taskForm.title} onChange={e => setTaskForm({ ...taskForm, title: e.target.value })} /></div>
+              </>
+            )}
+            <div><Label htmlFor="off-task-area">Área responsable</Label><Input id="off-task-area" className="mt-1" required list="off-task-areas" value={taskForm.area} onChange={e => setTaskForm({ ...taskForm, area: e.target.value, person: '' })} /><datalist id="off-task-areas">{areas.map(a => <option key={a} value={a} />)}</datalist></div>
+            <div><Label htmlFor="off-task-person">Persona responsable{taskDialog?.mode === 'assign' ? '' : ' (opcional)'}</Label><Input id="off-task-person" className="mt-1" list="off-task-people" required={taskDialog?.mode === 'assign'} value={taskForm.person} onChange={e => setTaskForm({ ...taskForm, person: e.target.value })} /><datalist id="off-task-people">{model.active.filter(p => !taskForm.area || p.dept.toLowerCase() === taskForm.area.trim().toLowerCase()).map(p => <option key={p.id} value={p.name} />)}</datalist></div>
+            {taskDialog?.mode !== 'assign' && (
+              <div><Label htmlFor="off-task-due">Fecha límite</Label><Input id="off-task-due" className="mt-1" type="date" required value={taskForm.due} onChange={e => setTaskForm({ ...taskForm, due: e.target.value })} /></div>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setTaskDialog(null)}>Cancelar</Button>
+              <Button type="submit">{taskDialog?.mode === 'new' ? 'Crear tarea' : taskDialog?.mode === 'assign' ? 'Asignar' : 'Guardar cambios'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={phaseDialog} onOpenChange={setPhaseDialog}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Nueva fase</DialogTitle></DialogHeader>
+          <form className="space-y-4" onSubmit={e => { e.preventDefault(); savePhase(); }}>
+            <div><Label htmlFor="off-phase-name">Nombre de la fase</Label><Input id="off-phase-name" className="mt-1" required placeholder="Ej. Fase 4 · Seguimiento" value={phaseForm.title} onChange={e => setPhaseForm({ ...phaseForm, title: e.target.value })} /></div>
+            <div><Label htmlFor="off-phase-sub">Descripción (opcional)</Label><Input id="off-phase-sub" className="mt-1" value={phaseForm.subtitle} onChange={e => setPhaseForm({ ...phaseForm, subtitle: e.target.value })} /></div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setPhaseDialog(false)}>Cancelar</Button>
+              <Button type="submit" disabled={!phaseForm.title.trim()}>Crear fase</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!deleteStep} onOpenChange={v => !v && setDeleteStep(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>¿Eliminar esta tarea?</DialogTitle></DialogHeader>
+          <p className="text-sm">{deleteStep?.title}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteStep(null)}>No, cancelar</Button>
+            <Button variant="destructive" onClick={confirmDeleteStep}>Sí, eliminar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
       <PendingTasks
