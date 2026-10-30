@@ -221,6 +221,13 @@ h1, h2, h3, .font-display {
 /* Fotografía de marca: degradé ciruela → rosa, textos encima en lima o crema (brief pág. 6). */
 .huma-photo-gradient { background: linear-gradient(135deg, #3A1747 0%, #7A3A78 55%, #FF9EC7 100%); }
 
+/* Impresión de un solo bloque (ej. "Descargar PDF" del análisis de encuestas). */
+@media print {
+  body[data-printing] * { visibility: hidden; }
+  body[data-printing] .print-area, body[data-printing] .print-area * { visibility: visible; }
+  body[data-printing] .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; }
+}
+
 /* Patrón de marca con el isotipo (brief pág. 6) */
 .huma-pattern {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg transform='translate(20 20) scale(0.25)'%3E%3Crect x='26' y='16' width='38' height='128' rx='19' fill='%233A1747'/%3E%3Crect x='96' y='16' width='38' height='128' rx='19' fill='%233A1747'/%3E%3Cpath d='M14 88C34 60 58 106 80 80C100 56 124 66 148 76' fill='none' stroke='%23D7F54A' stroke-width='16' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");

@@ -1,7 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { SurveyTemplateDialog, LaunchSurveyDialog } from "@/components/survey-dialogs";
+import {
+  DEFAULT_CATEGORIES, readCategories, readLaunched, upsertTemplate, writeCategories, writeLaunched,
+  type LaunchedSurvey, type SurveyCategory, type SurveyTemplate,
+} from "@/lib/survey-model";
+import { usePeopleStore } from "@/lib/people-store";
+import { payrollModel } from "@/lib/payroll-model";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,52 +33,6 @@ export const Route = createFileRoute("/dashboard/surveys")({ head: () => humaHea
 const VIOLET = "#3A1747";
 const TURQ = "#3A1747";
 
-type Category = {
-  id: string;
-  label: string;
-  templates: { id: string; name: string; desc: string }[];
-};
-
-const CATEGORIES: Category[] = [
-  {
-    id: "pulse",
-    label: "Encuestas de Pulso",
-    templates: [
-      { id: "pulse-q1", name: "Q1", desc: "Pulso trimestral · Enero–Marzo" },
-      { id: "pulse-q2", name: "Q2", desc: "Pulso trimestral · Abril–Junio" },
-      { id: "pulse-q3", name: "Q3", desc: "Pulso trimestral · Julio–Septiembre" },
-      { id: "pulse-anual", name: "Anual", desc: "Cierre de año · resumen completo" },
-    ],
-  },
-  {
-    id: "clima",
-    label: "Encuestas de Clima",
-    templates: [
-      { id: "clima-general", name: "Clima Laboral General", desc: "Diagnóstico integral del clima" },
-      { id: "clima-lider",   name: "Liderazgo y Comunicación", desc: "Evaluación de mandos medios" },
-      { id: "clima-cultura", name: "Cultura Organizacional",   desc: "Alineamiento con valores" },
-    ],
-  },
-  {
-    id: "capacitacion",
-    label: "Encuestas de Capacitaciones",
-    templates: [
-      { id: "cap-interna", name: "Capacitación Interna", desc: "Evaluación de trainings internos" },
-      { id: "cap-externa", name: "Capacitación Externa", desc: "Feedback de proveedores externos" },
-      { id: "cap-programa", name: "Evaluación de Programa de Formación", desc: "Programa anual de desarrollo" },
-    ],
-  },
-  {
-    id: "eventos",
-    label: "Encuestas de Eventos",
-    templates: [
-      { id: "ev-fin",  name: "Evento de Fin de Año", desc: "Feedback post-fiesta" },
-      { id: "ev-mens", name: "Evento Mensual",       desc: "After-office, meetup, etc." },
-      { id: "ev-aniv", name: "Aniversario de la Empresa", desc: "Celebración anual" },
-    ],
-  },
-];
-
 // Resultados históricos (mock)
 type SurveyResult = {
   id: string;
@@ -93,8 +55,11 @@ const RESULTS: SurveyResult[] = [
 ];
 
 function CategoryAccordion({
-  cat, open, onToggle,
-}: { cat: Category; open: boolean; onToggle: () => void }) {
+  cat, open, onToggle, onView, onEdit, onUse,
+}: {
+  cat: SurveyCategory; open: boolean; onToggle: () => void;
+  onView: (t: SurveyTemplate) => void; onEdit: (t: SurveyTemplate) => void; onUse: (t: SurveyTemplate) => void;
+}) {
   return (
     <Card className="overflow-hidden p-0">
       <button
@@ -119,12 +84,12 @@ function CategoryAccordion({
             <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
               <div>
                 <p className="text-sm font-medium">{t.name}</p>
-                <p className="text-xs text-muted-foreground">{t.desc}</p>
+                <p className="text-xs text-muted-foreground">{t.desc}{t.desc ? " · " : ""}{t.questions.length} preguntas</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" className="gap-1.5"><Eye className="h-3.5 w-3.5" /> Ver</Button>
-                <Button size="sm" variant="outline" className="gap-1.5"><Pencil className="h-3.5 w-3.5" /> Editar</Button>
-                <Button size="sm" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Utilizar</Button>
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onView(t)}><Eye className="h-3.5 w-3.5" /> Ver</Button>
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onEdit(t)}><Pencil className="h-3.5 w-3.5" /> Editar</Button>
+                <Button size="sm" className="gap-1.5" onClick={() => onUse(t)}><Sparkles className="h-3.5 w-3.5" /> Utilizar</Button>
               </div>
             </li>
           ))}
@@ -209,6 +174,17 @@ function generatePlan(r: SurveyResult, pieData: { name: string; v: number }[], b
 }
 
 function IntelligentAnalysis({ r }: { r: SurveyResult }) {
+  const reportRef = useRef<HTMLDivElement | null>(null);
+  const printReport = () => {
+    const el = reportRef.current;
+    if (!el) return;
+    el.classList.add("print-area");
+    document.body.dataset.printing = "true";
+    const done = () => { el.classList.remove("print-area"); delete document.body.dataset.printing; window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    toast.info('Elegí "Guardar como PDF" en la ventana de impresión.');
+    window.print();
+  };
   // Datos mock que cambian según el tipo
   const isClima = r.categoryId === "clima";
   const isEvento = r.categoryId === "eventos";
@@ -254,7 +230,7 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
   ];
 
   return (
-    <div className="space-y-5 rounded-xl border border-border bg-muted/20 p-5">
+    <div ref={reportRef} className="space-y-5 rounded-xl border border-border bg-muted/20 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: "#CBB7FF", color: VIOLET }}>
@@ -265,8 +241,7 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
             <p className="text-xs text-muted-foreground">Insights generados automáticamente · dashboard según tipo de encuesta</p>
           </div>
         </div>
-        <Button size="sm" variant="outline" className="gap-1.5"
-          onClick={() => alert("Se descargará el PDF con logos, fecha, resumen inteligente, insights y gráficos.")}>
+        <Button size="sm" variant="outline" className="gap-1.5 print:hidden" onClick={printReport}>
           <Download className="h-3.5 w-3.5" /> Descargar PDF
         </Button>
       </div>
@@ -430,7 +405,44 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
 
 function Surveys() {
   const [tab, setTab] = useState<"plantillas" | "resultados">("plantillas");
-  const [openCat, setOpenCat] = useState<string>(CATEGORIES[0].id);
+  const [cats, setCats] = useState<SurveyCategory[]>(DEFAULT_CATEGORIES);
+  const [launched, setLaunched] = useState<LaunchedSurvey[]>([]);
+  useEffect(() => { setCats(readCategories()); setLaunched(readLaunched()); }, []);
+  const [openCat, setOpenCat] = useState<string>(DEFAULT_CATEGORIES[0].id);
+  const [dialog, setDialog] = useState<{ mode: "view" | "edit" | "create"; template?: SurveyTemplate; categoryId?: string } | null>(null);
+  const [launching, setLaunching] = useState<SurveyTemplate | null>(null);
+  const [query, setQuery] = useState("");
+
+  const store = usePeopleStore();
+  const people = useMemo(() => payrollModel(store, new Date().toLocaleDateString("sv-SE")).active, [store]);
+  const peopleAreas = useMemo(() => Array.from(new Set(people.map((p) => p.dept))).sort(), [people]);
+  const countFor = (area: string) => (area === "Toda la empresa" ? people.length : people.filter((p) => p.dept === area).length);
+  const categoryOf = (templateId: string) => cats.find((c) => c.templates.some((t) => t.id === templateId))?.id ?? cats[0]?.id ?? "";
+
+  const saveTemplate = (categoryId: string, t: SurveyTemplate) => {
+    const next = upsertTemplate(cats, categoryId, t);
+    setCats(next);
+    writeCategories(next);
+    setOpenCat(categoryId);
+    toast.success(dialog?.mode === "create" ? `Encuesta "${t.name}" creada` : "Cambios guardados");
+    setDialog(null);
+  };
+  const launch = (area: string, closesAt: string, name: string) => {
+    if (!launching) return;
+    const item: LaunchedSurvey = { id: `L-${Date.now()}`, templateId: launching.id, name, categoryId: categoryOf(launching.id), area, recipients: countFor(area), launchedAt: new Date().toISOString(), closesAt };
+    const next = [item, ...launched];
+    setLaunched(next);
+    writeLaunched(next);
+    setLaunching(null);
+    setTab("resultados");
+    toast.success(`Encuesta enviada a ${item.recipients} personas`, { description: `Se puede responder hasta el ${closesAt.split("-").reverse().join("/")}.` });
+  };
+  const closeSurvey = (id: string) => {
+    const next = launched.filter((l) => l.id !== id);
+    setLaunched(next);
+    writeLaunched(next);
+    toast.success("Encuesta cerrada");
+  };
 
   // Resultados
   const [fYear, setFYear] = useState("all");
@@ -445,8 +457,9 @@ function Surveys() {
   const filteredResults = useMemo(() => RESULTS.filter((r) =>
     (fYear === "all" || String(r.year) === fYear) &&
     (fType === "all" || r.type === fType) &&
-    (fArea === "all" || r.area === fArea)
-  ), [fYear, fType, fArea]);
+    (fArea === "all" || r.area === fArea) &&
+    (!query.trim() || [r.name, r.type, r.area].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+  ), [fYear, fType, fArea, query]);
 
   const downloadCsv = (r: SurveyResult) => {
     const csv = `Encuesta,Tipo,Área,Año,Respuestas,Total\n"${r.name}","${r.type}","${r.area}",${r.year},${r.responses},${r.total}`;
@@ -462,7 +475,7 @@ function Surveys() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle>ENCUESTAS</PageTitle>
-        <Button className="gap-1.5"><Plus className="h-4 w-4" /> Crear nueva encuesta</Button>
+        <Button className="gap-1.5" onClick={() => setDialog({ mode: "create", categoryId: openCat || cats[0]?.id })}><Plus className="h-4 w-4" /> Crear nueva encuesta</Button>
       </div>
 
       {/* Tabs */}
@@ -491,12 +504,15 @@ function Surveys() {
 
       {tab === "plantillas" && (
         <div className="space-y-3">
-          {CATEGORIES.map((c) => (
+          {cats.map((c) => (
             <CategoryAccordion
               key={c.id}
               cat={c}
               open={openCat === c.id}
               onToggle={() => setOpenCat(openCat === c.id ? "" : c.id)}
+              onView={(t) => setDialog({ mode: "view", template: t, categoryId: c.id })}
+              onEdit={(t) => setDialog({ mode: "edit", template: t, categoryId: c.id })}
+              onUse={setLaunching}
             />
           ))}
         </div>
@@ -527,10 +543,31 @@ function Surveys() {
               </SelectContent>
             </Select>
             <div className="relative min-w-[200px] flex-1">
-              <Input placeholder="Buscar encuesta…" className="pl-3" />
+              <Input placeholder="Buscar encuesta…" className="pl-3" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar encuesta" />
             </div>
           </Card>
 
+          {launched.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">En curso</p>
+              {launched.map((l) => (
+                <Card key={l.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold">{l.name}</p>
+                      <Badge className="bg-lima text-ciruela hover:bg-lima">En curso</Badge>
+                      <Badge variant="outline">{l.area}</Badge>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      0/{l.recipients} respuestas · Lanzada el {new Date(l.launchedAt).toLocaleDateString("es-AR")} · Cierra el {l.closesAt.split("-").reverse().join("/")}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => closeSurvey(l.id)}>Cerrar encuesta</Button>
+                </Card>
+              ))}
+              <p className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Finalizadas</p>
+            </div>
+          )}
           <div className="space-y-3">
             {filteredResults.map((r) => {
               const isOpen = analyzed === r.id;
@@ -573,6 +610,15 @@ function Surveys() {
           </div>
         </div>
       )}
+      <SurveyTemplateDialog
+        mode={dialog?.mode ?? null}
+        template={dialog?.template}
+        categoryId={dialog?.categoryId}
+        categories={cats}
+        onClose={() => setDialog(null)}
+        onSave={saveTemplate}
+      />
+      <LaunchSurveyDialog template={launching} areas={peopleAreas} countFor={countFor} onClose={() => setLaunching(null)} onLaunch={launch} />
     </div>
   );
 }
