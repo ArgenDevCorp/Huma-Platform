@@ -183,7 +183,7 @@ export function NewHireWizard({
     }
     if (form.startOnboarding) peopleStore.startOnboarding({ id: person.id, name: person.name });
     toast.success(`Alta de ${person.name} creada · Legajo ${person.id}`, {
-      action: { label: "Ver legajo", onClick: () => navigate({ to: "/dashboard/records" }) },
+      action: { label: "Ver legajo", onClick: () => navigate({ to: "/dashboard/records", search: { person: person.name } }) },
     });
     reset();
     onOpenChange(false);
