@@ -26,16 +26,7 @@ function routeFor(kind: string | undefined, title: string): string {
   return "/dashboard/onboarding";
 }
 
-const seed: Notif[] = [
-  { id: "n1", icon: Cake, title: "Cumpleaños hoy", body: "Hoy cumple años Raquel Márquez.", time: "Hace 1 h", read: false, to: routeFor(undefined, "Cumpleaños hoy") },
-  { id: "n2", icon: GraduationCap, title: "Primer mes en HUMA", body: "Felipe González cumple su primer mes en la empresa.", time: "Hace 3 h", read: false, to: routeFor(undefined, "Primer mes en HUMA onboarding") },
-  { id: "n3", icon: ClipboardCheck, title: "Encuesta pendiente", body: "Hay una encuesta pendiente para responder.", time: "Hoy, 09:14", read: false, to: routeFor(undefined, "Encuesta pendiente") },
-  { id: "n4", icon: UserPlus, title: "Nuevo ingreso", body: "Nuevo ingreso registrado: Mariana López.", time: "Ayer", read: true, to: routeFor(undefined, "Nuevo ingreso") },
-  { id: "n5", icon: CalendarPlus, title: "Onboarding pendiente", body: "Recordatorio: onboarding pendiente de Noah Becker.", time: "Hace 2 días", read: true, to: routeFor(undefined, "Onboarding pendiente") },
-];
-
 export function NotificationsPopover() {
-  const [items, setItems] = useState<Notif[]>(seed);
   const [open, setOpen] = useState(false);
   const store = usePeopleStore();
   const navigate = useNavigate();
@@ -47,16 +38,15 @@ export function NotificationsPopover() {
     body: n.body,
     time: n.time,
     read: n.read,
-    to: routeFor(n.kind, n.title),
+    to: n.to ?? routeFor(n.kind, n.title),
   }));
-  const all = [...live, ...items];
+  const all = live;
   const unread = all.filter((i) => !i.read).length;
 
-  const markAll = () => { peopleStore.markAllRead(); setItems((xs) => xs.map((x) => ({ ...x, read: true }))); };
-  const clearAll = () => { peopleStore.clearNotifications(); setItems([]); };
+  const markAll = () => peopleStore.markAllRead();
+  const clearAll = () => peopleStore.clearNotifications();
   const handleClick = (n: Notif) => {
     peopleStore.markRead(n.id);
-    setItems((xs) => xs.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     setOpen(false);
     navigate({ to: n.to });
   };
@@ -64,7 +54,7 @@ export function NotificationsPopover() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <Button variant="ghost"
           aria-label="Notificaciones"
           className="relative grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
@@ -74,9 +64,9 @@ export function NotificationsPopover() {
               {unread}
             </span>
           )}
-        </button>
+        </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-[380px] flex-col p-0">
+      <PopoverContent align="end" className="flex w-[min(380px,calc(100vw-24px))] flex-col p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div>
             <p className="text-sm font-semibold">Notificaciones</p>
@@ -93,7 +83,7 @@ export function NotificationsPopover() {
             </Button>
           </div>
         </div>
-        <div className="max-h-[420px] overflow-y-auto overscroll-contain">
+        <div data-notification-list className="max-h-[420px] overflow-y-auto overscroll-contain">
           {all.length === 0 ? (
             <div className="px-4 py-10 text-center text-sm text-muted-foreground">
               No hay notificaciones.
@@ -102,11 +92,11 @@ export function NotificationsPopover() {
             all.map((n) => {
               const Icon = n.icon;
               return (
-                <button
+                <Button variant="ghost"
                   key={n.id}
                   type="button"
                   onClick={() => handleClick(n)}
-                  className={`flex w-full cursor-pointer items-start gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors hover:bg-muted/50 ${
+                  className={`flex h-auto whitespace-normal w-full cursor-pointer items-start gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors hover:bg-muted/50 ${
                     n.read ? "opacity-60" : "bg-accent/40"
                   }`}
                 >
@@ -129,15 +119,15 @@ export function NotificationsPopover() {
                       {n.time}
                     </p>
                   </div>
-                </button>
+                </Button>
               );
             })
           )}
         </div>
         <div className="border-t border-border px-4 py-2.5 text-center">
-          <button type="button" className="cursor-pointer text-xs font-medium text-primary hover:underline">
+          <Button variant="ghost" type="button" onClick={() => document.querySelector("[data-notification-list]")?.scrollTo({ top: 0, behavior: "smooth" })} className="cursor-pointer text-xs font-medium text-primary hover:underline">
             Ver todas las notificaciones
-          </button>
+          </Button>
         </div>
       </PopoverContent>
     </Popover>

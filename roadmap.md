@@ -1,5 +1,6 @@
 # HUMA iteration
-- [x] Onboarding: create/edit/delete tasks, hide/restore phases, handle-based task ordering.
-- [x] Payroll: shared lifecycle, exit details, correct counters, filters, sorting, pagination, CSV, record links.
-- [x] Notifications and coherent demo dates; fixed navigation.
-- [x] Verify new-hire and lifecycle flows, language and layouts.
+- [ ] Correct onboarding selection, independent checklists, task persistence and drag controls; verify the complete flow.
+- [ ] Verify and correct exit, cancellation and reactivation across payroll, records, offboarding and calendar.
+- [ ] Complete draft recovery, new-hire validation and linked local preboarding documents.
+- [ ] Persist notification read state and verify filters, CSV, language and desktop/mobile layouts.
+- [ ] Add regression tests and page-specific metadata; check final errors.

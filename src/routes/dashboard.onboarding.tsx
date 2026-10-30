@@ -34,8 +34,9 @@ import {
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { usePeopleStore } from "@/lib/people-store";
+import { peopleStore, usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
+import { checklistFor, checklistStats, checklistPending, validTask } from '@/lib/onboarding-model';
 import { reorderTask } from "@/lib/task-order";
 import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
@@ -96,9 +97,8 @@ function CollaboratorsInProgress({
           {hires.map((p) => {
             const active = p.id === selected;
             return (
-              <button
+              <div
                 key={p.id}
-                type="button"
                 onClick={() => onSelect(p.id)}
                 className={cn(
                   "shrink-0 w-[300px] text-left rounded-2xl border p-4 transition-all hover:shadow-md",
@@ -107,8 +107,7 @@ function CollaboratorsInProgress({
               >
                 <div className="flex items-center gap-3">
                   <div
-                    className="grid h-12 w-12 place-items-center rounded-full text-sm font-bold text-white"
-                    style={{ background: VIOLET }}
+                    className="grid h-12 w-12 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
                   >
                     {p.initials}
                   </div>
@@ -135,7 +134,7 @@ function CollaboratorsInProgress({
                 >
                   Ver onboarding
                 </Button>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -148,7 +147,9 @@ function CollaboratorsInProgress({
 function Onboarding() {
   const store = usePeopleStore();
   const model = useMemo(() => payrollModel(store, new Date().toLocaleDateString('sv-SE')), [store]);
-  const hires = model.all.filter(p => (store.overrides[p.id] ?? store.overrides[p.name]) === 'en_onboarding' || p.lifecycle === 'Próximo ingreso').map(p => ({ id: p.id, name: p.name, role: p.role, area: p.dept, joined: p.joined.split('-').reverse().join('/'), progress: 0, stepsDone: 0, stepsTotal: 0, nextAction: 'Iniciar checklist', owner: p.lead, initials: p.name.split(' ').map(w => w[0]).slice(0,2).join('') }));
+  const rawHires = model.all.filter(p => (store.overrides[p.id] ?? store.overrides[p.name]) === 'en_onboarding' || p.lifecycle === 'Próximo ingreso').map(p => ({ id: p.id, name: p.name, role: p.role, area: p.dept, joined: p.joined.split('-').reverse().join('/'), progress: 0, stepsDone: 0, stepsTotal: 0, nextAction: 'Iniciar checklist', owner: p.lead, initials: p.name.split(' ').map(w => w[0]).slice(0,2).join('') }));
+  const [checklists, setChecklists] = useState<Record<string, { phases: OnbPhase[]; tasks: number[]; hiddenPhases: string[] }>>({});
+  const [checklistsReady, setChecklistsReady] = useState(false);
   const [hiddenPhases, setHiddenPhases] = useState<Set<string>>(new Set());
   const [taskModal, setTaskModal] = useState<{ phase: string; step?: OnbStep } | null>(null);
   const [taskForm, setTaskForm] = useState({ title: '', area: '', person: '', due: '' });
@@ -183,27 +184,19 @@ function Onboarding() {
     return false;
   };
 
-  const [extraDoneTaskIds, setExtraDoneTaskIds] = useState<number[]>([]);
-
-  const pendingDoneIds = useMemo(
-    () => onboardingNext7Days
-      .filter((t) => {
-        const stepId = TASK_TO_STEP[t.id];
-        return stepId ? findStepDone(stepId) : extraDoneTaskIds.includes(t.id);
-      })
-      .map((t) => t.id),
-    [phases, extraDoneTaskIds],
-  );
-
-  const completeTask = (taskId: number) => {
-    const stepId = TASK_TO_STEP[taskId];
-    if (stepId) setStepDone(stepId, true);
-    else setExtraDoneTaskIds((ids) => (ids.includes(taskId) ? ids : [...ids, taskId]));
-  };
+  const currentId = rawHires.find(h => h.id === selectedHire)?.id ?? rawHires[0]?.id ?? '';
+  const savedChecklist = checklists[currentId];
+  const hires = rawHires.map(h => {
+    const c = checklistStats(checklists[h.id]?.phases ?? checklistFor(h.joined.split('/').reverse().join('-')));
+    return { ...h, progress: c.progress, stepsDone: c.done, stepsTotal: c.total, nextAction: c.next?.title ?? 'Checklist completado', owner: c.next?.owner ?? h.owner };
+  });
+  const pendingTasks = checklistPending(phases, hires.find(h => h.id === currentId)?.name ?? '', new Date().toLocaleDateString('sv-SE'));
+  const pendingDoneIds = phases.flatMap(p => p.steps).filter(s => s.done).map(s => s.id);
+  const completeTask = (taskId: number) => setStepDone(taskId, true);
 
   const generatePreboardingLink = () => {
     if (!currentHire) return;
-    const token = `${currentHire.id}-${Math.random().toString(36).slice(2, 8)}`;
+    const token = peopleStore.preboardingLink(currentHire);
     const url = `${window.location.origin}/preboarding/${token}`;
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).catch(() => {});
     toast.success("Link de pre-boarding generado y copiado", { description: url });
@@ -223,16 +216,33 @@ function Onboarding() {
       help: "Personas que actualmente están dentro del proceso de onboarding. Coincide exactamente con el listado “Colaboradores en proceso de onboarding”.",
     },
     { label: "Ingresos próximos 7 días", value: String(model.upcoming.filter(p => p.joined <= new Date(Date.now() + 7 * 86400000).toLocaleDateString("sv-SE")).length), Icon: CalIcon, tone: "turq" as const },
-    { label: "Tasa de finalización", value: "78%", Icon: CheckCircle2, tone: "yellow" as const },
-  ]), [hires.length]);
+    { label: "Tasa de finalización", value: `${hires.length ? Math.round(hires.reduce((sum, h) => sum + h.progress, 0) / hires.length) : 0}%`, Icon: CheckCircle2, tone: "yellow" as const },
+  ]), [hires, model.upcoming]);
 
 
   const currentHire = hires.find(h => h.id === selectedHire) ?? hires[0];
   const areas = Array.from(new Set(model.all.map(p => p.dept))).sort();
   const openTask = (phase: string, step?: OnbStep) => { setTaskModal({ phase, step }); setTaskForm({ title: step?.title ?? '', area: step?.area ?? step?.owner ?? '', person: step?.person ?? '', due: step?.due && /^\d{4}-/.test(step.due) ? step.due : new Date().toLocaleDateString('sv-SE') }); };
-  const saveTask = () => { if (!taskModal || !taskForm.title.trim() || !taskForm.area.trim() || !taskForm.due) return; const step: OnbStep = { ...taskModal.step, id: taskModal.step?.id ?? Date.now(), title: taskForm.title.trim(), owner: taskForm.person.trim() ? `${taskForm.area} · ${taskForm.person}` : taskForm.area, area: taskForm.area, person: taskForm.person, due: taskForm.due, done: taskModal.step?.done ?? false }; setPhases(ps => ps.map(p => p.id === taskModal.phase ? { ...p, steps: taskModal.step ? p.steps.map(s => s.id === step.id ? step : s) : [...p.steps, step] } : p)); setTaskModal(null); toast.success(taskModal.step ? 'Tarea actualizada' : 'Tarea creada'); };
-  useEffect(() => { try { const raw = sessionStorage.getItem('huma-onboarding-checklist'); if (raw) { const saved = JSON.parse(raw); setPhases(saved.phases); setHiddenIds(new Set(saved.tasks)); setHiddenPhases(new Set(saved.hiddenPhases)); } } catch {} }, []);
-  useEffect(() => { sessionStorage.setItem('huma-onboarding-checklist', JSON.stringify({ phases, tasks: [...hiddenIds], hiddenPhases: [...hiddenPhases] })); }, [phases, hiddenIds, hiddenPhases]);
+  const saveTask = () => { if (!taskModal) return; if (!validTask(taskForm)) { toast.error('Completá nombre, área y una fecha válida.'); return; } const step: OnbStep = { ...taskModal.step, id: taskModal.step?.id ?? Date.now(), title: taskForm.title.trim(), owner: taskForm.person.trim() ? `${taskForm.area} · ${taskForm.person}` : taskForm.area, area: taskForm.area, person: taskForm.person, due: taskForm.due, done: taskModal.step?.done ?? false }; setPhases(ps => ps.map(p => p.id === taskModal.phase ? { ...p, steps: taskModal.step ? p.steps.map(s => s.id === step.id ? step : s) : [...p.steps, step] } : p)); setTaskModal(null); toast.success(taskModal.step ? 'Tarea actualizada' : 'Tarea creada'); };
+  useEffect(() => {
+    try { const raw = localStorage.getItem('huma-onboarding-checklists'); if (raw) setChecklists(JSON.parse(raw)); } catch {}
+    setChecklistsReady(true);
+  }, []);
+  useEffect(() => {
+    const hire = rawHires.find(h => h.id === currentId);
+    setPhases(savedChecklist?.phases ?? checklistFor(hire?.joined.split('/').reverse().join('-') ?? new Date().toLocaleDateString('sv-SE')));
+    setHiddenIds(new Set(savedChecklist?.tasks ?? []));
+    setHiddenPhases(new Set(savedChecklist?.hiddenPhases ?? []));
+    setShowHidden(false);
+  }, [currentId, checklistsReady]);
+  useEffect(() => {
+    if (!checklistsReady || !currentId) return;
+    setChecklists(all => {
+      const next = { ...all, [currentId]: { phases, tasks: [...hiddenIds], hiddenPhases: [...hiddenPhases] } };
+      localStorage.setItem('huma-onboarding-checklists', JSON.stringify(next));
+      return next;
+    });
+  }, [phases, hiddenIds, hiddenPhases]);
   const hiddenCount = hiddenIds.size;
 
   return (
@@ -287,14 +297,15 @@ function Onboarding() {
               <p className="text-xs text-muted-foreground">Personalizá el flujo por fases y tareas según tu empresa.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Select value={selectedHire} onValueChange={setSelectedHire}>
-                <SelectTrigger className="w-[260px]"><SelectValue /></SelectTrigger>
+              <Select value={currentId} onValueChange={setSelectedHire}>
+                <SelectTrigger className="w-full sm:w-[260px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {hires.map((p) => (
                     <SelectItem key={p.id} value={p.id}>{p.name} · {p.role}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              <Button variant="outline" disabled={!currentHire} onClick={generatePreboardingLink}><Link2 />Link de pre-boarding</Button>
               {hiddenCount > 0 && (
                 <Button variant="ghost" className="gap-1.5" onClick={() => setShowHidden((v) => !v)}>
                   <Eye className="h-4 w-4" /> {showHidden ? "Ocultar tareas ocultas" : `Ver ocultas (${hiddenCount})`}
@@ -327,7 +338,7 @@ function Onboarding() {
         {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
         <PendingTasks
           title="Pendientes de Onboarding"
-          tasks={onboardingNext7Days}
+          tasks={pendingTasks}
           doneIds={pendingDoneIds}
           onComplete={completeTask}
         />
