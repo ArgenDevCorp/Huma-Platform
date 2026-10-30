@@ -25,6 +25,16 @@ export function HandCircle({ className }: { className?: string }) {
   );
 }
 
+/** Signo "+" a mano: trazos apenas torcidos, como marcador. */
+export function HandPlus({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 60 60" aria-hidden className={cn("pointer-events-none", className)}>
+      <path d="M31 6C29 22 30 38 28 54" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" />
+      <path d="M6 31C22 28 39 30 54 27" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /** Flecha a mano. */
 export function HandArrow({ className }: { className?: string }) {
   return (
