@@ -1,19 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
-import { analyticsModel, type Direction, type KpiKey } from "@/lib/analytics-model";
+import {
+  DEFAULT_GOALS, analyticsModel, buildAlerts, climateVsTurnover, goalStatus, turnoverCost,
+  type ClimateSummary, type Direction, type Goals, type KpiKey,
+} from "@/lib/analytics-model";
+
+const GOALS_KEY = "huma-analytics-goals";
 import { downloadBlob } from "@/lib/file-store";
 import { ALL_AREAS, DEMO_RUNS, analyzeRun, type SurveyRun } from "@/lib/survey-results";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   CalendarIcon, TrendingDown, TrendingUp, Users, UserMinus, UserPlus,
-  Repeat, Clock, Hourglass, Sparkles, CheckCircle2, Activity, Cake, Award, Download,
+  Repeat, Clock, Hourglass, Sparkles, CheckCircle2, Activity, Award, Download, AlertTriangle, Target, Pencil,
 } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
@@ -31,7 +36,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart,
-  Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  LabelList, Legend, Line, Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { ChartCard } from "@/components/chart-card";
 
@@ -141,17 +146,15 @@ function OnboardingFunnel({ data }: { data: { name: string; value: number }[] })
 }
 
 // ---------- Section nav ----------
+// Pestañas: Panorama responde las preguntas clave; el detalle queda en cada pestaña.
 const SECTIONS = [
-  { id: "all", label: "Todo" },
-  { id: "summary", label: "Resumen general" },
-  { id: "payroll", label: "Evolución de nómina" },
-  { id: "turnover", label: "Rotación y permanencia" },
-  { id: "exits", label: "Salidas" },
-  { id: "hires", label: "Ingresos" },
-  { id: "composition", label: "Composición de nómina" },
+  { id: "panorama", label: "Panorama" },
+  { id: "nomina", label: "Nómina y crecimiento" },
+  { id: "rotacion", label: "Rotación y salidas" },
+  { id: "composition", label: "Composición" },
   { id: "onboarding", label: "Onboarding" },
-  { id: "climate", label: "Clima y encuestas" },
-  { id: "insights", label: "Insights inteligentes" },
+  { id: "climate", label: "Clima" },
+  { id: "all", label: "Ver todo" },
 ] as const;
 
 // ---------- Page ----------
@@ -161,7 +164,7 @@ function Analytics() {
   const [month, setMonth] = useState<string>("all");
   const [year, setYear] = useState<string>(String(new Date().getFullYear()));
   const [area, setArea] = useState<string>("all");
-  const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("all");
+  const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("panorama");
   const [downloadOpen, setDownloadOpen] = useState(false);
 
   // Mes y año fijan el período; "Desde" y "Hasta" permiten ajustarlo a mano.
@@ -216,16 +219,56 @@ function Analytics() {
     borderRadius: 8, fontSize: 12,
   }), []);
 
-  const show = (id: string) => section === "all" || section === id;
+  // Cada bloque pertenece a una pestaña.
+  const TAB_OF: Record<string, string> = {
+    panorama: "panorama", summary: "nomina", payroll: "nomina", hires: "nomina", cohorts: "nomina",
+    cost: "rotacion", turnover: "rotacion", exits: "rotacion",
+    composition: "composition", onboarding: "onboarding", climate: "climate", climateTurnover: "climate",
+  };
+  const show = (id: string) => section === "all" || TAB_OF[id] === section;
+
+  // ---------- Metas, alertas y costo ----------
+  const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  useEffect(() => {
+    try { const raw = localStorage.getItem(GOALS_KEY); if (raw) setGoals({ ...DEFAULT_GOALS, ...(JSON.parse(raw) as Partial<Goals>) }); } catch { /* sin almacenamiento */ }
+  }, []);
+  const saveGoals = (g: Goals) => {
+    setGoals(g);
+    try { localStorage.setItem(GOALS_KEY, JSON.stringify(g)); } catch { /* sin almacenamiento */ }
+    setGoalsOpen(false);
+    toast.success("Metas actualizadas");
+  };
+  const climateSummary: ClimateSummary = clima
+    ? { name: clima.rep.run.name, fav: clima.rep.overall.fav, enps: clima.rep.nps[0]?.score ?? null, areas: clima.rep.areas.map((x) => ({ name: x.name, fav: x.fav })) }
+    : null;
+  const goalRows = goalStatus(a, climateSummary, goals);
+  const alerts = buildAlerts(a, climateSummary, goals);
+  const cost = turnoverCost(a, goals);
+  const cvt = climateVsTurnover(a, climateSummary);
+  const sm = a.summary;
+  const usd = (n: number) => `USD ${n.toLocaleString("es-AR")}`;
+  const growthPct = sm.headcountYearAgo ? Math.round(((sm.headcount - sm.headcountYearAgo) / sm.headcountYearAgo) * 100) : 0;
+  const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+  const questions: { q: string; value: string; small?: boolean; answer: string; status?: { ok: boolean; label: string }; tab: (typeof SECTIONS)[number]["id"] }[] = [
+    { q: "¿Estamos creciendo?", value: signed(sm.net), answer: `${sm.hires} ingresos y ${sm.exits} bajas en el período. Nómina actual: ${sm.headcount} personas (${signed(growthPct)}% en un año).`, tab: "nomina" },
+    { q: "¿Se va la gente?", value: `${sm.turnover}%`, answer: `Rotación anualizada del período. ${sm.earlyShare}% de las bajas fue antes de los 6 meses.`, status: { ok: sm.turnover <= goals.turnover, label: sm.turnover <= goals.turnover ? `Dentro de la meta (≤ ${goals.turnover}%)` : `Sobre la meta (≤ ${goals.turnover}%)` }, tab: "rotacion" },
+    { q: "¿Por qué se van?", value: sm.topReason?.name ?? "—", small: true, answer: sm.exits ? `Es el motivo más frecuente (${sm.topReason?.value} de ${sm.exits} bajas). ${sm.voluntaryShare}% fueron renuncias.` : "No hubo bajas en el período.", tab: "rotacion" },
+    { q: "¿Cuánto nos cuesta?", value: usd(cost.total), small: true, answer: `Costo estimado de reemplazar ${sm.exits} personas (${usd(goals.costPerExit)} c/u). ${usd(cost.early)} son de bajas tempranas.`, tab: "rotacion" },
+    { q: "¿Cómo está el clima?", value: clima ? `${clima.rep.overall.fav}%` : "—", answer: clima ? `Favorabilidad en ${clima.rep.run.name}${clima.rep.nps[0] ? ` · eNPS ${signed(clima.rep.nps[0].score)}` : ""}.` : "Todavía no hay encuestas de clima finalizadas.", status: clima ? { ok: clima.rep.overall.fav >= goals.fav, label: clima.rep.overall.fav >= goals.fav ? `Dentro de la meta (≥ ${goals.fav}%)` : `Bajo la meta (≥ ${goals.fav}%)` } : undefined, tab: "climate" },
+  ];
 
   return (
     <div className="space-y-10">
       {/* Title + period */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageTitle>ANALYTICS</PageTitle>
-        <div className="flex items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <DateField label="Desde" date={from} onChange={setFrom} />
           <DateField label="Hasta" date={to} onChange={setTo} />
+          <Button onClick={() => setDownloadOpen(true)} variant="outline" className="gap-2">
+            <Download className="h-4 w-4" /> Descargar resumen
+          </Button>
         </div>
       </div>
 
@@ -286,10 +329,93 @@ function Analytics() {
         })}
       </div>
 
-      {/* 1. Resumen general */}
+      {/* Panorama: las preguntas clave, alertas y metas */}
+      {show("panorama") && (
+      <section className="space-y-4">
+        <SectionTitle id="panorama">Panorama</SectionTitle>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {questions.map((q) => (
+            <Card key={q.q} className="flex flex-col p-5">
+              <p className="text-xs font-semibold text-muted-foreground">{q.q}</p>
+              <p className={cn("mt-2 font-display font-extrabold leading-tight", q.small ? "text-xl" : "text-3xl")}>{q.value}</p>
+              <p className="mt-1.5 text-sm leading-snug text-foreground/80">{q.answer}</p>
+              {q.status && (
+                <span className={cn("mt-3 self-start rounded-full px-2.5 py-0.5 text-xs font-semibold", q.status.ok ? "bg-lima text-ciruela" : "bg-rosa text-ciruela")}>{q.status.label}</span>
+              )}
+              <button type="button" onClick={() => setSection(q.tab)} className="mt-auto self-start pt-3 text-xs font-semibold text-primary hover:underline">Ver detalle →</button>
+            </Card>
+          ))}
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr] [&>*]:min-w-0">
+          <Card className="p-5">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-destructive" />
+              <h3 className="font-semibold">Alertas</h3>
+              <span className="text-xs text-muted-foreground">· lo que se sale de lo esperado</span>
+            </div>
+            {alerts.length ? (
+              <ul className="mt-4 space-y-2.5">
+                {alerts.map((al, i) => (
+                  <li key={i} className="flex gap-3 rounded-xl border border-border p-3 text-sm">
+                    <span className={cn("h-fit shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase", al.level === "alta" ? "bg-rosa text-ciruela" : "bg-lila/70 text-ciruela")}>{al.level}</span>
+                    <span className="leading-snug">{al.text}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 rounded-xl bg-lima/30 p-3 text-sm">Sin alertas: todos los indicadores están dentro de las metas.</p>
+            )}
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Target className="h-4 w-4 text-primary" />
+                <h3 className="font-semibold">Metas</h3>
+              </div>
+              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setGoalsOpen(true)}><Pencil className="h-3.5 w-3.5" /> Editar metas</Button>
+            </div>
+            <ul className="mt-4 space-y-2">
+              {goalRows.map((g) => (
+                <li key={g.key} className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium">{g.label}</p>
+                    <p className="text-xs text-muted-foreground">Meta {g.rule}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="font-display text-lg font-extrabold">{g.key === "enps" ? signed(g.value) : g.value}{g.unit}</span>
+                    <span className={cn("grid h-6 w-6 place-items-center rounded-full", g.ok ? "bg-lima text-ciruela" : "bg-rosa text-ciruela")} aria-label={g.ok ? "Cumple" : "No cumple"}>
+                      {g.ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+
+        <Card className="p-5">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold">Lo que dicen los datos</h3>
+          </div>
+          <ol className="mt-4 grid gap-3 md:grid-cols-2">
+            {smartInsights.map((t, i) => (
+              <li key={i} className="flex gap-3 text-sm leading-relaxed">
+                <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-lima text-[11px] font-bold text-ciruela">{i + 1}</span>
+                <span>{t}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </section>
+      )}
+
+      {/* 1. Indicadores del período */}
       {show("summary") && (
       <section className="space-y-3">
-        <SectionTitle id="summary">Resumen general</SectionTitle>
+        <SectionTitle id="summary">Indicadores del período</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {kpis.map((k) => { const Icon = KPI_ICONS[k.key]; return (
             <Card key={k.key} className="p-5">
@@ -341,6 +467,31 @@ function Analytics() {
             </ResponsiveContainer>
           </div>
         </ChartCard>
+      </section>
+      )}
+
+      {/* Costo de la rotación */}
+      {show("cost") && (
+      <section className="space-y-3">
+        <SectionTitle id="cost">Costo de la rotación</SectionTitle>
+        <Card className="grid gap-4 p-5 md:grid-cols-[1.2fr_1fr_1fr_1fr] md:items-center">
+          <div>
+            <p className="text-xs text-muted-foreground">Costo estimado de las bajas del período</p>
+            <p className="mt-1 font-display text-4xl font-extrabold">{usd(cost.total)}</p>
+            <button type="button" onClick={() => setGoalsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">Supuesto: {usd(goals.costPerExit)} por reemplazo · editar</button>
+          </div>
+          {[
+            { label: "Renuncias", value: cost.voluntary, hint: `${sm.voluntaryExits} bajas voluntarias` },
+            { label: "Bajas tempranas (< 6 meses)", value: cost.early, hint: `${sm.earlyExits} bajas · inversión que no llegó a rendir` },
+            { label: "Por persona en nómina", value: sm.headcount ? Math.round(cost.total / sm.headcount) : 0, hint: "Costo de rotación por colaborador" },
+          ].map((k) => (
+            <div key={k.label} className="rounded-xl border border-border p-4">
+              <p className="text-xs text-muted-foreground">{k.label}</p>
+              <p className="mt-1 text-xl font-bold">{usd(k.value)}</p>
+              <p className="text-xs text-muted-foreground">{k.hint}</p>
+            </div>
+          ))}
+        </Card>
       </section>
       )}
 
@@ -426,20 +577,6 @@ function Analytics() {
             </div>
           </ChartCard>
 
-          <ChartCard title="Rotación por área" subtitle="Tasa anual (%)" data={turnoverByArea} filename="rotacion-area">
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={turnoverByArea}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={12} unit="%" />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="value" name="Rotación %" fill={VIOLET_SOFT} radius={[6,6,0,0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartCard>
-
           <ChartCard title="Rotación por país" subtitle="Tasa anual (%)" data={turnoverByCountry} filename="rotacion-pais">
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
@@ -495,24 +632,9 @@ function Analytics() {
       {/* Ingresos */}
       {show("hires") && (
       <section className="space-y-3">
-        <SectionTitle id="hires">Ingresos</SectionTitle>
+        <SectionTitle id="hires">Ingresos y crecimiento</SectionTitle>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-          <ChartCard title="Ingresos por mes" subtitle="Año actual vs. año anterior" data={monthly} filename="ingresos-mes">
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthly}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="hiresPrev" name="Año anterior" fill={VIOLET_GHOST} radius={[6,6,0,0]} />
-                  <Bar dataKey="hires" name="Año actual" fill={VIOLET} radius={[6,6,0,0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartCard>
-          <ChartCard title="Ingresos por año" data={hiresByYear} filename="ingresos-anio">
+          <ChartCard title="Ingresos por año" subtitle="Últimos 5 años" data={hiresByYear} filename="ingresos-anio" className="lg:col-span-2">
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={hiresByYear}>
@@ -525,7 +647,65 @@ function Analytics() {
               </ResponsiveContainer>
             </div>
           </ChartCard>
+          <ChartCard
+            title="Crecimiento de nómina por área"
+            subtitle="Año actual vs. año anterior"
+            data={growthByArea}
+            filename="crecimiento-area"
+            className="lg:col-span-2"
+          >
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={growthByArea}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="area" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="prev" name="Año anterior" fill={TURQ_SOFT} radius={[6,6,0,0]} />
+                  <Bar dataKey="curr" name="Actual" fill={VIOLET} radius={[6,6,0,0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+
         </div>
+      </section>
+      )}
+
+      {/* Retención por cohorte */}
+      {show("cohorts") && (
+      <section className="space-y-3">
+        <SectionTitle id="cohorts">Retención por cohorte de ingreso</SectionTitle>
+        <Card className="p-5">
+          <p className="text-xs text-muted-foreground">De las personas que ingresaron cada trimestre, qué porcentaje sigue en la empresa a los 3, 6 y 12 meses. Lima: 90% o más · lila: 75–89% · rosa: menos de 75%.</p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[480px] border-separate border-spacing-1 text-sm">
+              <thead>
+                <tr className="text-xs text-muted-foreground">
+                  <th className="text-left font-semibold">Cohorte</th>
+                  <th className="font-semibold">Ingresos</th>
+                  <th className="font-semibold">3 meses</th>
+                  <th className="font-semibold">6 meses</th>
+                  <th className="font-semibold">12 meses</th>
+                </tr>
+              </thead>
+              <tbody>
+                {a.cohortRetention.map((c) => (
+                  <tr key={c.cohort}>
+                    <td className="pr-2 font-medium">{c.cohort}</td>
+                    <td className="text-center text-muted-foreground">{c.hires}</td>
+                    {[c.m3, c.m6, c.m12].map((v, i) => (
+                      <td key={i} className={cn("rounded-md py-2 text-center font-semibold", v === null ? "bg-muted/50 text-muted-foreground" : v >= 90 ? "bg-lima text-ciruela" : v >= 75 ? "bg-lila/60 text-ciruela" : "bg-rosa text-ciruela")}>
+                        {v === null ? "—" : `${v}%`}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       </section>
       )}
 
@@ -535,23 +715,25 @@ function Analytics() {
         <SectionTitle id="composition">Composición actual de la nómina</SectionTitle>
         <div className="grid gap-4 lg:grid-cols-3">
           {[
-            { title: "Distribución por área", data: byArea, type: "pie" as const, file: "comp-area" },
-            { title: "Distribución por nacionalidad", data: byCountry, type: "pie" as const, file: "comp-pais" },
+            { title: "Distribución por área", data: byArea, type: "hbar" as const, file: "comp-area" },
+            { title: "Distribución por país", data: byCountry, type: "hbar" as const, file: "comp-pais" },
             { title: "Distribución por rango etario", data: byAge, type: "bar" as const, file: "comp-edad" },
-            { title: "Nómina por género", data: byGender, type: "pie" as const, file: "comp-genero" },
-            { title: "Nómina por modalidad", data: byModality, type: "pie" as const, file: "comp-modalidad" },
+            { title: "Nómina por género", data: byGender, type: "hbar" as const, file: "comp-genero" },
+            { title: "Nómina por modalidad", data: byModality, type: "hbar" as const, file: "comp-modalidad" },
           ].map((c) => (
             <ChartCard key={c.title} title={c.title} data={c.data} filename={c.file}>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  {c.type === "pie" ? (
-                    <PieChart>
+                  {c.type === "hbar" ? (
+                    <BarChart data={c.data} layout="vertical" margin={{ right: 32 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                      <XAxis type="number" stroke="var(--muted-foreground)" fontSize={12} allowDecimals={false} />
+                      <YAxis dataKey="name" type="category" stroke="var(--muted-foreground)" fontSize={11} width={110} />
                       <Tooltip contentStyle={tooltipStyle} />
-                      <Pie data={c.data} dataKey="value" nameKey="name" outerRadius={80} innerRadius={45} paddingAngle={2}>
-                        {c.data.map((_, i) => (<Cell key={i} fill={PALETTE[i % PALETTE.length]} />))}
-                      </Pie>
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
-                    </PieChart>
+                      <Bar dataKey="value" name="Personas" fill={VIOLET} radius={[0,6,6,0]}>
+                        <LabelList dataKey="value" position="right" fontSize={11} fill="var(--foreground)" />
+                      </Bar>
+                    </BarChart>
                   ) : (
                     <BarChart data={c.data}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
@@ -575,54 +757,6 @@ function Analytics() {
                   <YAxis stroke="var(--muted-foreground)" fontSize={12} />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Bar dataKey="value" fill={TURQ} radius={[6,6,0,0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartCard>
-
-          <ChartCard
-            title="Cumpleaños por mes"
-            data={birthdaysByMonth}
-            filename="cumpleanos-mes"
-            className="lg:col-span-2"
-            headerExtra={<Cake className="h-4 w-4 text-primary" />}
-          >
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={birthdaysByMonth}>
-                  <defs>
-                    <linearGradient id="bd" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={VIOLET_SOFT} stopOpacity={0.5} />
-                      <stop offset="100%" stopColor={VIOLET_SOFT} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="m" stroke="var(--muted-foreground)" fontSize={12} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Area type="monotone" dataKey="v" stroke={VIOLET} fill="url(#bd)" strokeWidth={2} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartCard>
-
-          <ChartCard
-            title="Crecimiento de nómina por área"
-            subtitle="Año actual vs. año anterior"
-            data={growthByArea}
-            filename="crecimiento-area"
-            className="lg:col-span-3"
-          >
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={growthByArea}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="area" stroke="var(--muted-foreground)" fontSize={12} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="prev" name="Año anterior" fill={TURQ_SOFT} radius={[6,6,0,0]} />
-                  <Bar dataKey="curr" name="Actual" fill={VIOLET} radius={[6,6,0,0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -671,6 +805,40 @@ function Analytics() {
           filename="embudo-onboarding"
         >
           <OnboardingFunnel data={onbFunnel} />
+        </ChartCard>
+      </section>
+      )}
+
+      {/* Clima vs. rotación */}
+      {show("climateTurnover") && cvt.points.length > 2 && (
+      <section className="space-y-3">
+        <SectionTitle id="climateTurnover">Clima vs. rotación por área</SectionTitle>
+        <ChartCard
+          title="¿Las áreas con peor clima rotan más?"
+          subtitle={`Favorabilidad (${climateSummary?.name}) vs. rotación de los últimos 12 meses`}
+          data={cvt.points}
+          filename="clima-vs-rotacion"
+        >
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <ScatterChart margin={{ top: 16, right: 24, bottom: 8, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis type="number" dataKey="fav" name="Favorabilidad" unit="%" domain={["dataMin - 5", "dataMax + 5"]} stroke="var(--muted-foreground)" fontSize={12} />
+                <YAxis type="number" dataKey="turnover" name="Rotación 12 meses" unit="%" stroke="var(--muted-foreground)" fontSize={12} />
+                <Tooltip contentStyle={tooltipStyle} cursor={{ strokeDasharray: "3 3" }} />
+                <Scatter data={cvt.points} fill={VIOLET}>
+                  <LabelList dataKey="area" position="top" fontSize={11} fill="var(--foreground)" />
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="mt-3 text-sm">
+            {cvt.r === null ? "No hay suficientes áreas para comparar." : cvt.r <= -0.3
+              ? `Sí: las áreas con menor favorabilidad tienden a rotar más (correlación ${cvt.r.toString().replace(".", ",")}). Priorizá las de arriba a la izquierda: peor clima y más rotación.`
+              : cvt.r >= 0.3
+                ? `No en este caso: la rotación no baja con mejor clima (correlación ${cvt.r.toString().replace(".", ",")}). Revisá otros motivos de salida.`
+                : `La relación es débil (correlación ${cvt.r.toString().replace(".", ",")}): el clima no explica por sí solo la rotación de cada área.`}
+          </p>
         </ChartCard>
       </section>
       )}
@@ -782,37 +950,7 @@ function Analytics() {
       </section>
       )}
 
-      {/* 7. Insights inteligentes */}
-      {show("insights") && (
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" />
-            <SectionTitle id="insights">Insights inteligentes</SectionTitle>
-          </div>
-          <Button onClick={() => setDownloadOpen(true)} className="gap-2 uppercase tracking-wide" style={{ background: VIOLET }}>
-            <Download className="h-4 w-4" /> Descargar resumen completo
-          </Button>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {smartInsights.map((t, i) => (
-            <Card
-              key={i}
-              className="p-4"
-              style={{
-                background: `linear-gradient(135deg, ${VIOLET_SOFT}1f, ${TURQ_SOFT}26)`,
-              }}
-            >
-              <div className="flex items-start gap-2">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <p className="text-sm leading-relaxed text-foreground/90">{t}</p>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
-      )}
-
+      <GoalsDialog open={goalsOpen} onOpenChange={setGoalsOpen} goals={goals} onSave={saveGoals} />
       <DownloadDialog open={downloadOpen} onOpenChange={setDownloadOpen} data={a} period={{ from: from ? isoOf(from) : "", to: to ? isoOf(to) : "", area }} />
     </div>
   );
@@ -886,6 +1024,48 @@ function DownloadDialog({ open, onOpenChange, data, period }: {
           <Button onClick={() => (fmtType === "csv" ? downloadCsv() : printPdf())} className="gap-2">
             <Download className="h-4 w-4" /> Descargar
           </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------- Metas ----------
+function GoalsDialog({ open, onOpenChange, goals, onSave }: { open: boolean; onOpenChange: (v: boolean) => void; goals: Goals; onSave: (g: Goals) => void }) {
+  const [draft, setDraft] = useState<Goals>(goals);
+  useEffect(() => { if (open) setDraft(goals); }, [open, goals]);
+  const fields: { key: keyof Goals; label: string; hint: string }[] = [
+    { key: "turnover", label: "Rotación anualizada máxima (%)", hint: "Bajas / nómina promedio, llevada a 12 meses." },
+    { key: "early", label: "Bajas antes de 6 meses, máximo (% de las bajas)", hint: "Señal de problemas de selección u onboarding." },
+    { key: "onb", label: "Onboarding completado, mínimo (%)", hint: "Ingresos del período que terminaron su onboarding." },
+    { key: "fav", label: "Favorabilidad de clima, mínima (%)", hint: "Respuestas 4 o 5 en la última encuesta de clima." },
+    { key: "enps", label: "eNPS mínimo", hint: "De −100 a +100." },
+    { key: "costPerExit", label: "Costo de reemplazar a una persona (USD)", hint: "Búsqueda, selección, onboarding y tiempo hasta ser productiva." },
+  ];
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Metas y supuestos</DialogTitle>
+          <DialogDescription>Se usan para las alertas, el estado de cada indicador y el costo de la rotación.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          {fields.map((fl) => (
+            <div key={fl.key} className="grid gap-1 sm:grid-cols-[1fr_120px] sm:items-center">
+              <div>
+                <Label htmlFor={`goal-${fl.key}`} className="text-sm">{fl.label}</Label>
+                <p className="text-xs text-muted-foreground">{fl.hint}</p>
+              </div>
+              <Input id={`goal-${fl.key}`} type="number" value={draft[fl.key]} onChange={(e) => setDraft({ ...draft, [fl.key]: Number(e.target.value) })} />
+            </div>
+          ))}
+        </div>
+        <DialogFooter className="gap-2 sm:justify-between">
+          <Button variant="ghost" onClick={() => setDraft(DEFAULT_GOALS)}>Restaurar valores sugeridos</Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
+            <Button onClick={() => onSave(draft)}>Guardar</Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

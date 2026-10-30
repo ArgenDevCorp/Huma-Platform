@@ -135,6 +135,7 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
   const yearAgo = shift(to, { y: -1 });
   const growthByArea = areas
     .map((area) => ({ area, curr: headcount(to, people.filter((p) => p.dept === area)), prev: headcount(yearAgo, people.filter((p) => p.dept === area)) }))
+    .filter((a) => a.curr || a.prev)
     .sort((a, b) => b.curr - a.curr);
 
   // Próximos aniversarios (desde hoy, 60 días)
@@ -185,10 +186,126 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
   if (exits.length) insights.push(`${Math.round((voluntary / exits.length) * 100)}% de las bajas del período fueron voluntarias.`);
   if (!insights.length) insights.push("No hay ingresos ni bajas en el período elegido.");
 
+  // Retención por cohorte: de quienes ingresaron cada trimestre, qué % sigue a los 3, 6 y 12 meses.
+  // Una celda queda vacía (null) si todavía no pasó ese tiempo para toda la cohorte.
+  const quarterStart = (iso: string) => `${iso.slice(0, 4)}-${String(Math.floor((Number(iso.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
+  const lastQ = quarterStart(to);
+  const cohortRetention = [7, 6, 5, 4, 3, 2, 1, 0].map((k) => {
+    const start = shift(lastQ, { m: -3 * k });
+    const end = shift(start, { m: 3, d: -1 });
+    const cohort = hiresIn(start, end);
+    const at = (months: number) => {
+      if (!cohort.length || shift(end, { m: months }) > f.today) return null;
+      const stayed = cohort.filter((p) => !p.exitDate || p.exitDate > shift(p.joined, { m: months })).length;
+      return Math.round((stayed / cohort.length) * 100);
+    };
+    const q = Math.floor((Number(start.slice(5, 7)) - 1) / 3) + 1;
+    return { cohort: `T${q} ${start.slice(2, 4)}`, hires: cohort.length, m3: at(3), m6: at(6), m12: at(12) };
+  }).filter((c) => c.hires > 0);
+
+  // Rotación de los últimos 12 meses por área (más estable que la del período para comparar áreas).
+  const yearBack = shift(to, { y: -1 });
+  const turnover12 = r1(turnover(yearBack, to));
+  const turnover12ByArea = areas.map((name) => {
+    const xs = people.filter((p) => p.dept === name);
+    return { name, value: r1(turnover(yearBack, to, xs)), exits: exitsIn(yearBack, to, xs).length, headcount: headcount(to, xs) };
+  }).sort((a, b) => b.value - a.value);
+
+  const earlyExits = exits.filter((p) => days(p.joined, p.exitDate) < 182).length;
+  const voluntaryExits = exitTypes[0].value;
+
   return {
     kpis, monthly, exitsByAreaDetail, exitsByTenure, tenureByArea, cumulativeTurnover, earlyTurnover,
     turnoverByArea, turnoverByCountry, exitTypes, exitReasons, hiresByYear, byGender, byModality, byArea,
     byCountry, byAge, byTenureBuckets, birthdaysByMonth, growthByArea, upcomingAnniversaries, onbKpis, onbFunnel,
     smartInsights: insights, year, areas: [...areas].sort(),
+    cohortRetention, turnover12, turnover12ByArea,
+    summary: {
+      headcount: activeNow.length,
+      headcountYearAgo: headcount(shift(to, { y: -1 })),
+      hires: hires.length, exits: exits.length, net: hires.length - exits.length,
+      turnover: r1(turnover(f.from, to)), earlyExits, voluntaryExits,
+      earlyShare: exits.length ? Math.round((earlyExits / exits.length) * 100) : 0,
+      voluntaryShare: exits.length ? Math.round((voluntaryExits / exits.length) * 100) : 0,
+      topReason: exitReasons[0] ?? null,
+      onbRate: Math.round(onbRate(hires)),
+    },
   };
+}
+
+// ---------- Metas, costo y alertas ----------
+export type Goals = {
+  /** Rotación anualizada máxima (%). */ turnover: number;
+  /** Máximo de bajas antes de los 6 meses, como % de las bajas. */ early: number;
+  /** Favorabilidad mínima de clima (%). */ fav: number;
+  /** eNPS mínimo. */ enps: number;
+  /** Finalización de onboarding mínima (%). */ onb: number;
+  /** Costo estimado de reemplazar a una persona (USD). */ costPerExit: number;
+};
+export const DEFAULT_GOALS: Goals = { turnover: 12, early: 25, fav: 70, enps: 20, onb: 90, costPerExit: 6000 };
+
+export type ClimateSummary = { name: string; fav: number; enps: number | null; areas: { name: string; fav: number | null }[] } | null;
+type Model = ReturnType<typeof analyticsModel>;
+
+/** Estado de cada meta con el valor actual. */
+export function goalStatus(m: Model, climate: ClimateSummary, g: Goals) {
+  const s = m.summary;
+  const rows = [
+    { key: "turnover", label: "Rotación anualizada", value: s.turnover, target: g.turnover, unit: "%", ok: s.turnover <= g.turnover, rule: `≤ ${g.turnover}%` },
+    { key: "early", label: "Bajas antes de 6 meses", value: s.earlyShare, target: g.early, unit: "%", ok: s.earlyShare <= g.early, rule: `≤ ${g.early}% de las bajas` },
+    { key: "onb", label: "Onboarding completado", value: s.onbRate, target: g.onb, unit: "%", ok: s.onbRate >= g.onb, rule: `≥ ${g.onb}%` },
+  ];
+  if (climate) {
+    rows.push({ key: "fav", label: "Favorabilidad de clima", value: climate.fav, target: g.fav, unit: "%", ok: climate.fav >= g.fav, rule: `≥ ${g.fav}%` });
+    if (climate.enps !== null) rows.push({ key: "enps", label: "eNPS", value: climate.enps, target: g.enps, unit: "", ok: climate.enps >= g.enps, rule: `≥ ${g.enps > 0 ? "+" : ""}${g.enps}` });
+  }
+  return rows;
+}
+
+/** Costo estimado de las bajas del período (bajas × costo de reemplazo). */
+export function turnoverCost(m: Model, g: Goals) {
+  return {
+    total: m.summary.exits * g.costPerExit,
+    voluntary: m.summary.voluntaryExits * g.costPerExit,
+    early: m.summary.earlyExits * g.costPerExit,
+  };
+}
+
+/** Correlación de Pearson entre dos series (null si no alcanza para calcularla). */
+export function correlation(xs: number[], ys: number[]) {
+  const n = xs.length;
+  if (n < 4) return null;
+  const mx = xs.reduce((s, v) => s + v, 0) / n, my = ys.reduce((s, v) => s + v, 0) / n;
+  const cov = xs.reduce((s, v, i) => s + (v - mx) * (ys[i] - my), 0);
+  const sx = Math.sqrt(xs.reduce((s, v) => s + (v - mx) ** 2, 0)), sy = Math.sqrt(ys.reduce((s, v) => s + (v - my) ** 2, 0));
+  return sx && sy ? Math.round((cov / (sx * sy)) * 100) / 100 : null;
+}
+
+/** Clima vs. rotación por área: favorabilidad de la última encuesta y rotación de los últimos 12 meses. */
+export function climateVsTurnover(m: Model, climate: ClimateSummary) {
+  if (!climate) return { points: [], r: null };
+  const points = climate.areas
+    .filter((a) => a.fav !== null)
+    .map((a) => ({ area: a.name, fav: a.fav as number, turnover: m.turnover12ByArea.find((t) => t.name === a.name)?.value ?? 0 }));
+  return { points, r: correlation(points.map((p) => p.fav), points.map((p) => p.turnover)) };
+}
+
+export type Alert = { level: "alta" | "media"; text: string };
+/** Alertas: lo que se sale de lo esperado y merece atención. */
+export function buildAlerts(m: Model, climate: ClimateSummary, g: Goals): Alert[] {
+  const alerts: Alert[] = [];
+  const s = m.summary;
+  if (s.turnover > g.turnover) alerts.push({ level: s.turnover > g.turnover * 1.5 ? "alta" : "media", text: `La rotación anualizada es ${s.turnover}%, por encima de la meta de ${g.turnover}%.` });
+  for (const a of m.turnover12ByArea) {
+    if (m.turnover12 > 0 && a.exits >= 3 && a.value >= m.turnover12 * 2) {
+      alerts.push({ level: "alta", text: `${a.name} rota ${(a.value / m.turnover12).toFixed(1).replace(".", ",")} veces más que el promedio en los últimos 12 meses (${a.value}% vs. ${m.turnover12}%).` });
+    }
+  }
+  if (s.exits >= 3 && s.earlyShare > g.early) alerts.push({ level: "media", text: `El ${s.earlyShare}% de las bajas del período fue antes de los 6 meses (meta: ${g.early}% o menos). Revisá selección y onboarding.` });
+  if (climate) {
+    for (const a of climate.areas) if (a.fav !== null && a.fav < 60) alerts.push({ level: a.fav < 50 ? "alta" : "media", text: `En ${a.name} la favorabilidad de clima es ${a.fav}% (${climate.name}).` });
+    if (climate.enps !== null && climate.enps < g.enps) alerts.push({ level: climate.enps < 0 ? "alta" : "media", text: `El eNPS es ${climate.enps > 0 ? "+" : ""}${climate.enps}, por debajo de la meta de ${g.enps > 0 ? "+" : ""}${g.enps}.` });
+  }
+  if (s.hires >= 3 && s.onbRate < g.onb) alerts.push({ level: "media", text: `Solo el ${s.onbRate}% de los ingresos del período completó el onboarding (meta: ${g.onb}%).` });
+  return alerts.sort((a, b) => (a.level === b.level ? 0 : a.level === "alta" ? -1 : 1));
 }
