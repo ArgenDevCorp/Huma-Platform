@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/select";
 
 import { CheckCircle2 } from "lucide-react";
-import { HumaIsotype, HumaLogo } from "@/components/huma-logo";
+import { HumaLogo } from "@/components/huma-logo";
 import { BrandPatternRow, HandCircle, HandUnderline, Sparkle } from "@/components/brand";
 import { cn } from "@/lib/utils";
 import { MODULES, ModuleCard } from "@/components/landing/module-cards";
@@ -103,46 +103,39 @@ function Nav() {
 
 /* ============== HERO ============== */
 
+// Valores de marca sueltos sobre el lima, como etiquetas pegadas (brief, pág. 7).
+// Sobre lima no se usa lima: esas etiquetas van en ciruela con texto lima.
 const VALUES = [
-  { label: "Cercanía", cls: "bg-rosa -rotate-6" },
-  { label: "Inteligencia", cls: "bg-lima rotate-6" },
-  { label: "Orden", cls: "bg-rosa" },
-  { label: "Comprensión", cls: "bg-celeste -rotate-3" },
-  { label: "Innovador", cls: "bg-lila rotate-6" },
-  { label: "Guía", cls: "bg-lima" },
+  { label: "Cercanía", cls: "bg-rosa text-ciruela -rotate-6", pos: "left-[4%] top-[2%]" },
+  { label: "Inteligencia", cls: "bg-ciruela text-lima rotate-6", pos: "left-[42%] top-[10%]" },
+  { label: "Orden", cls: "bg-rosa text-ciruela rotate-2", pos: "left-[22%] top-[27%]" },
+  { label: "Comprensión", cls: "bg-celeste text-ciruela -rotate-3", pos: "left-[0%] top-[45%]" },
+  { label: "Innovador", cls: "bg-lila text-ciruela rotate-6", pos: "left-[52%] top-[38%]" },
+  { label: "Guía", cls: "bg-ciruela text-lima -rotate-2", pos: "left-[30%] top-[58%]" },
 ];
 
-/** Mosaico de aplicaciones de marca (brief, pág. 7). */
-function BrandMosaic() {
+function HeroValues() {
   return (
-    <div aria-hidden className="grid grid-cols-6 gap-2.5 sm:gap-3">
-      <div className="col-span-3 grid aspect-[4/3] place-items-center rounded-3xl bg-ciruela">
-        <div className="grid h-20 w-20 place-items-center rounded-[1.4rem] bg-lima sm:h-24 sm:w-24">
-          <HumaIsotype variant="principal" className="h-14 w-14 sm:h-16 sm:w-16" />
-        </div>
-      </div>
-      <div className="col-span-3 flex flex-col justify-between rounded-3xl bg-lila p-4 text-ciruela sm:p-5">
-        <p className="text-sm font-medium leading-snug sm:text-base">Orden, claridad y cercanía para hacer crecer a tu equipo.</p>
-        <svg viewBox="0 0 200 40" className="mt-3 w-full text-lima" aria-hidden>
-          <path d="M4 26C40 2 70 40 104 22C138 4 160 30 196 16" fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round" />
-        </svg>
-      </div>
-      <div className="col-span-4 flex flex-col justify-end rounded-3xl huma-photo-gradient p-5 sm:p-6">
-        <HumaIsotype variant="negativo" className="mb-auto h-9 w-9" />
-        <p className="mt-6 max-w-xs font-display text-lg font-extrabold leading-tight text-lima sm:text-xl">
-          Digitalizá la gestión de tu equipo, sin perder la mirada humana.
-        </p>
-      </div>
-      <div className="col-span-2 relative min-h-36 overflow-hidden rounded-3xl bg-ciruela p-3">
-        {VALUES.map((v, i) => (
+    <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+      <div aria-hidden className="relative h-56 sm:h-64">
+        {VALUES.map((v) => (
           <span
             key={v.label}
-            className={cn("absolute whitespace-nowrap px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ciruela", v.cls)}
-            style={{ left: `${[6, 30, 20, 4, 34, 18][i]}%`, top: `${[10, 24, 42, 58, 70, 86][i] - 6}%` }}
+            className={cn(
+              "absolute whitespace-nowrap px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] shadow-sm sm:px-4 sm:py-2 sm:text-sm",
+              v.cls,
+              v.pos,
+            )}
           >
             {v.label}
           </span>
         ))}
+      </div>
+      <div className="rounded-3xl bg-lila p-6 text-ciruela sm:ml-auto sm:max-w-sm">
+        <p className="text-lg font-medium leading-snug">Orden, claridad y cercanía para hacer crecer a tu equipo.</p>
+        <svg viewBox="0 0 200 40" className="mt-4 w-full text-lima" aria-hidden>
+          <path d="M4 26C40 2 70 40 104 22C138 4 160 30 196 16" fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round" />
+        </svg>
       </div>
     </div>
   );
@@ -153,7 +146,7 @@ function Hero() {
     <section className="relative overflow-hidden bg-lima text-ciruela">
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-16 sm:py-24 lg:grid-cols-[1.1fr_1fr]">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.28em]">Plataforma de RR.HH. para pymes</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.28em]">Plataforma de RR.HH.</p>
           <h1 className="mt-6 text-5xl leading-[1.02] sm:text-7xl">
             Recursos Humanos,{" "}
             <span className="relative inline-block">
@@ -180,7 +173,7 @@ function Hero() {
             </Button>
           </div>
         </div>
-        <BrandMosaic />
+        <HeroValues />
       </div>
     </section>
   );

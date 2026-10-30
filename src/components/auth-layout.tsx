@@ -27,7 +27,7 @@ export function AuthLayout({ title, subtitle, children, footer, greeting }: {
 
       {/* Derecha — pieza institucional: fondo lima con la H Unión, como la portada del brief */}
       <div className="relative hidden overflow-hidden bg-lima text-ciruela lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <p className="text-xs font-semibold uppercase tracking-[0.28em]">Plataforma de RR.HH. para pymes</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.28em]">Plataforma de RR.HH.</p>
         <HumaIsotype variant="principal" className="mx-auto h-72 w-72 xl:h-80 xl:w-80" />
         <div>
           <p className="max-w-md font-display text-4xl font-extrabold leading-[1.05] tracking-tight">
