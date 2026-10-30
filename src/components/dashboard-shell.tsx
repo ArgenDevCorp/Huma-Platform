@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 
 import { HumaLogo } from "@/components/huma-logo";
-import { HeroDecor } from "@/components/hero-decor";
 import { NotificationsPopover } from "@/components/notifications-popover";
 import { useT } from "@/lib/i18n";
 import { AutoTranslate } from "@/components/auto-translate";
@@ -79,10 +78,9 @@ export function DashboardShell() {
   const initials = (companyName || "HUMA").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
   return (
-    <div className="flex min-h-screen bg-muted/30">
+    <div className="flex min-h-screen bg-background">
       <AutoTranslate />
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar lg:flex">
-        <HeroDecor className="z-0 opacity-60" />
         <div className="relative z-10 flex flex-col gap-2 border-b border-sidebar-border px-5 py-4">
           <Link to="/" className="flex items-center">
             <HumaLogo size="sm" />
@@ -105,10 +103,10 @@ export function DashboardShell() {
               <Link
                 key={n.id}
                 to={n.to}
-                className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
+                className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-sm transition-colors ${
                   active
-                    ? "bg-primary/15 text-primary font-medium"
-                    : "text-sidebar-foreground hover:bg-sidebar-accent"
+                    ? "bg-lima font-semibold text-ciruela"
+                    : "text-sidebar-foreground hover:bg-muted"
                 }`}
               >
                 <n.icon className="h-4 w-4" />
@@ -119,7 +117,7 @@ export function DashboardShell() {
         </nav>
         <div className="relative z-10 border-t border-sidebar-border p-4">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-accent text-accent-foreground text-sm font-medium">SA</div>
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-lila text-ciruela text-sm font-semibold">SA</div>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">Sofía Almeida</p>
               <p className="truncate text-xs text-muted-foreground">{t("HR Partner")}</p>

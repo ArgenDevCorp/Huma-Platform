@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronDown, ClipboardCheck, FileSignature, FolderOpen, LogOut, Mail, MessageSquareText, Users, type LucideIcon } from "lucide-react";
 
 export type ModuleItem = {
-  emoji: string;
+  icon: LucideIcon;
   name: string;
   question: string;
   solution: string;
@@ -13,98 +13,100 @@ export type ModuleItem = {
 
 export const MODULES: ModuleItem[] = [
   {
-    emoji: "📋",
+    icon: ClipboardCheck,
     name: "Onboarding",
     question: "¿Cada nuevo ingreso implica mil tareas y mensajes para coordinar?",
     solution:
       "Con HUMA organizás todo el proceso de onboarding en un solo lugar, desde el preboarding hasta los primeros meses del colaborador.",
     preview: ["Pre-boarding", "Día 1", "Primera semana", "Seguimiento"],
-    tint: "#E9D5FF",
+    tint: "#CBB7FF",
   },
   {
-    emoji: "👥",
+    icon: Users,
     name: "Nómina",
     question: "¿Tenés información de tus colaboradores repartida en distintos archivos?",
     solution:
       "Centralizá la información de tu equipo y accedé rápidamente a la nómina actual, históricos, bajas y próximos ingresos.",
     preview: ["Colaboradores actuales", "Próximos ingresos", "Bajas", "Historial"],
-    tint: "#dbf4d6",
+    tint: "#D7F54A",
   },
   {
-    emoji: "📁",
+    icon: FolderOpen,
     name: "Legajos",
     question: "¿Todavía buscás documentos de colaboradores entre carpetas y archivos?",
     solution:
       "Centralizá los legajos y documentos de cada persona en un único lugar, organizados y fáciles de encontrar.",
     preview: ["Personal", "Laboral", "Compensaciones", "Recibos"],
-    tint: "#F6E7A1",
+    tint: "#D7F54A",
   },
   {
-    emoji: "📄",
+    icon: FileSignature,
     name: "Documentos",
     question: "¿Enviar, firmar y guardar documentos todavía requiere varios pasos?",
     solution:
       "Gestioná documentos, firmas y archivado desde HUMA y mantené cada documento automáticamente asociado al legajo correspondiente.",
     preview: ["Enviar a firma", "Pendientes", "Firmados", "Archivado automático"],
-    tint: "#c9eef9",
+    tint: "#A9C9EE",
   },
   {
-    emoji: "🚪",
+    icon: LogOut,
     name: "Offboarding",
     question: "¿Una baja implica acordarte de todo lo que hay que hacer?",
     solution:
       "HUMA organiza el proceso de salida mediante tareas, responsables y seguimiento para que nada quede pendiente.",
     preview: ["Comunicación", "Devolución de equipos", "Documentación final"],
-    tint: "#f6d0cc",
+    tint: "#FF9EC7",
   },
   {
-    emoji: "📅",
+    icon: CalendarDays,
     name: "Calendarios",
     question: "¿Te enterás tarde de cumpleaños, aniversarios o ingresos?",
     solution:
       "HUMA organiza automáticamente los eventos importantes del equipo y permite generar acciones desde el calendario.",
     preview: ["Cumpleaños", "Aniversarios", "Ingresos", "Egresos"],
-    tint: "#dbf4d6",
+    tint: "#D7F54A",
   },
   {
-    emoji: "📊",
+    icon: BarChart3,
     name: "Analytics",
     question: "¿Tenés datos de personas pero te cuesta convertirlos en información útil?",
     solution:
       "Transformá los datos de tu equipo en información clara, métricas e insights que te permitan tomar decisiones basadas en datos y entender la evolución de tu organización.",
     preview: ["Rotación", "Ingresos y bajas", "Evolución de nómina"],
-    tint: "#E9D5FF",
+    tint: "#CBB7FF",
   },
   {
-    emoji: "📝",
+    icon: MessageSquareText,
     name: "Encuestas",
     question: "¿Hacés encuestas pero después cuesta interpretar todos los resultados?",
     solution:
       "Creá encuestas, analizá resultados y obtené insights inteligentes por área, dimensión y período.",
     highlight: "Resumen e insights generados con IA",
     preview: ["Pulso", "Clima", "Capacitaciones", "Eventos"],
-    tint: "#9de5de",
+    tint: "#A9C9EE",
   },
   {
-    emoji: "✉️",
+    icon: Mail,
     name: "Plantillas",
     question: "¿RRHH pierde tiempo redactando siempre los mismos mails?",
     solution:
       "Creá y reutilizá plantillas de comunicación para onboarding, cumpleaños, aniversarios, encuestas, eventos y mucho más.",
     preview: ["Bienvenida", "Cumpleaños", "Documentación", "Encuestas"],
-    tint: "#F6E7A1",
+    tint: "#D7F54A",
   },
 ];
 
 export function ModuleCard({ m }: { m: ModuleItem }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-border/50 bg-card p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">
-      <div className="absolute inset-x-0 top-0 h-1" style={{ background: m.tint }} />
+    <div className="group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-card p-5 transition-transform duration-300 hover:-translate-y-0.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className="text-2xl leading-none">{m.emoji}</span>
-          <h3 className="mt-3 text-lg uppercase tracking-tight text-foreground">{m.name}</h3>
+          {/* Ícono ciruela sobre un color de la paleta, como en el mosaico del brief */}
+          <span className="grid h-11 w-11 place-items-center rounded-2xl text-ciruela" style={{ background: m.tint }}>
+            <m.icon className="h-5 w-5" />
+          </span>
+          <h3 className="mt-4 text-xl text-foreground">{m.name}</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{m.question}</p>
         </div>
         <button
@@ -123,7 +125,7 @@ export function ModuleCard({ m }: { m: ModuleItem }) {
           <p className="text-sm leading-relaxed text-foreground/90">{m.solution}</p>
           {m.highlight ? (
             <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              ✨ {m.highlight}
+              {m.highlight}
             </p>
           ) : null}
         </div>

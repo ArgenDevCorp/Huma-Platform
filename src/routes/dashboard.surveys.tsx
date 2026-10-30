@@ -22,8 +22,8 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard/surveys")({ head: () => humaHead("Encuestas", "Encuestas de clima y seguimiento de respuestas del equipo."), component: Surveys });
 
-const VIOLET = "#6e1b87";
-const TURQ = "#17afb7";
+const VIOLET = "#3A1747";
+const TURQ = "#3A1747";
 
 type Category = {
   id: string;
@@ -103,7 +103,7 @@ function CategoryAccordion({
         className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-muted/40"
       >
         <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: VIOLET }}>
+          <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: "#CBB7FF", color: VIOLET }}>
             <FileText className="h-4 w-4" />
           </div>
           <div>
@@ -217,9 +217,9 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
   const pieData = [
     { name: "Ingeniería", v: 68, color: VIOLET },
     { name: "Comercial",  v: 52, color: TURQ },
-    { name: "Marketing",  v: 41, color: "#c96a7e" },
-    { name: "Personas",   v: 34, color: "#b78b1b" },
-    { name: "Diseño",     v: 19, color: "#7d4fb8" },
+    { name: "Marketing",  v: 41, color: "#3A1747" },
+    { name: "Personas",   v: 34, color: "#3A1747" },
+    { name: "Diseño",     v: 19, color: "#3A1747" },
   ];
   const bars = [
     { k: "Favorabilidad", v: 78 },
@@ -257,7 +257,7 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
     <div className="space-y-5 rounded-xl border border-border bg-muted/20 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: VIOLET }}>
+          <div className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: "#CBB7FF", color: VIOLET }}>
             <Brain className="h-4 w-4" />
           </div>
           <div>
@@ -372,7 +372,7 @@ function IntelligentAnalysis({ r }: { r: SurveyResult }) {
         </div>
       </div>
 
-      <div className="space-y-4 rounded-xl border-2 p-5" style={{ borderColor: VIOLET, background: "linear-gradient(135deg, #f7f0fb 0%, #eef8f9 100%)" }}>
+      <div className="space-y-4 rounded-xl border-2 p-5" style={{ borderColor: VIOLET, background: "linear-gradient(135deg, #FFFFFF 0%, #F7F5EE 100%)" }}>
         <div className="flex items-center gap-2">
           <div className="grid h-9 w-9 place-items-center rounded-xl text-white" style={{ background: VIOLET }}>
             <Lightbulb className="h-4 w-4" />

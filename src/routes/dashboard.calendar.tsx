@@ -37,12 +37,12 @@ type CalEvent = {
 };
 
 const TYPE_META: Record<EventType, { label: string; emoji: string; color: string; bg: string; icon: any }> = {
-  birthday:    { label: "Cumpleaños",              emoji: "🎂", color: "#b78b1b", bg: "#fdf3c4", icon: Cake },
-  anniversary: { label: "Aniversario",             emoji: "🎉", color: "#6e1b87", bg: "#ebdcf5", icon: Sparkles },
-  firstMonth:  { label: "Primer mes en la empresa",emoji: "🌱", color: "#0e8a90", bg: "#cdeee9", icon: Sprout },
-  ingreso:     { label: "Ingresos",                emoji: "👋", color: "#3aa074", bg: "#dff5e8", icon: UserPlus },
-  exit:        { label: "Egreso (Último día)",     emoji: "🚪", color: "#c96a7e", bg: "#fbe2e8", icon: UserMinus },
-  company:     { label: "Evento de la empresa",    emoji: "🏢", color: "#7d4fb8", bg: "#ece1f7", icon: Building2 },
+  birthday:    { label: "Cumpleaños",              emoji: "🎂", color: "#3A1747", bg: "#D7F54A", icon: Cake },
+  anniversary: { label: "Aniversario",             emoji: "🎉", color: "#3A1747", bg: "#CBB7FF", icon: Sparkles },
+  firstMonth:  { label: "Primer mes en la empresa",emoji: "🌱", color: "#3A1747", bg: "#A9C9EE", icon: Sprout },
+  ingreso:     { label: "Ingresos",                emoji: "👋", color: "#3A1747", bg: "#D7F54A", icon: UserPlus },
+  exit:        { label: "Egreso (Último día)",     emoji: "🚪", color: "#3A1747", bg: "#FF9EC7", icon: UserMinus },
+  company:     { label: "Evento de la empresa",    emoji: "🏢", color: "#3A1747", bg: "#CBB7FF", icon: Building2 },
 };
 
 const MONTHS = [
