@@ -1,3 +1,5 @@
+import { saveFile } from "@/lib/file-store";
+
 // Store compartido de documentos de legajo (useSyncExternalStore + localStorage)
 const STORAGE_KEY = "huma-legajo-docs";
 const PREBOARDING_KEY = "huma-preboarding-uploads";
@@ -10,6 +12,10 @@ export type LegajoDoc = {
   category: string;
   uploadedAt: string;
   source: "legajo" | "preboarding" | string;
+  /** Nombre original del archivo, con extensión; el contenido vive en file-store con el mismo id. */
+  fileName?: string;
+  /** Si el archivo ya existe en file-store con otro id (ej. un documento firmado), se reutiliza. */
+  fileId?: string;
 };
 
 type Listener = () => void;
@@ -39,6 +45,7 @@ function normalizePreboarding(entries: any[]): LegajoDoc[] {
     category: e.category ?? "Otros",
     uploadedAt: e.uploadedAt ?? e.date ?? new Date().toISOString(),
     source: "preboarding" as const,
+    fileName: e.fileName,
   }));
 }
 
@@ -91,10 +98,15 @@ export function addLegajoDoc(doc: Omit<LegajoDoc, "id" | "uploadedAt" | "source"
 }
 
 /** Guarda lo que sube la persona desde su link de pre-boarding y avisa a las vistas abiertas. */
-export function addPreboardingUploads(records: { token: string; personId: string; personName: string; name: string; category: string; size: number }[]) {
+export function addPreboardingUploads(records: { token: string; personId: string; personName: string; name: string; category: string; size: number; file?: File }[]) {
   const uploadedAt = new Date().toISOString();
   const current = readRaw(PREBOARDING_KEY);
-  const next = [...current, ...records.map((r, i) => ({ ...r, id: `preboarding-${Date.now()}-${i}`, uploadedAt }))];
+  const stamp = Date.now();
+  const next = [...current, ...records.map(({ file, ...r }, i) => {
+    const id = `preboarding-${stamp}-${i}`;
+    if (file) void saveFile(id, file);
+    return { ...r, id, uploadedAt, fileName: file?.name };
+  })];
   window.localStorage.setItem(PREBOARDING_KEY, JSON.stringify(next));
   emitChange();
 }

@@ -32,10 +32,10 @@ import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
 import { usePeopleStore } from "@/lib/people-store";
 import { cn } from "@/lib/utils";
 import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER } from "@/lib/doc-categories";
-import { addLegajoDoc, useLegajoDocs } from "@/lib/legajo-store";
+import { addLegajoDoc, useLegajoDocs, type LegajoDoc } from "@/lib/legajo-store";
+import { downloadBlob, downloadFile, saveFile, viewFile } from "@/lib/file-store";
 import { toast } from "sonner";
 
-const notify = (msg: string) => { if (typeof window !== "undefined") console.log(msg); };
 
 export const Route = createFileRoute("/dashboard/records")({ head: () => humaHead("Legajos", "Legajos digitales con datos personales, estado y documentación de cada colaborador."), component: RecordsPage, validateSearch: (search: Record<string, unknown>) => ({ person: typeof search.person === "string" ? search.person : undefined }) });
 
@@ -141,8 +141,37 @@ type DocFolder = {
   id: string;
   name: string;
   tooltip: string;
-  files: { name: string; size: string }[];
+  /** docId: documento cargado (su archivo vive en file-store). Sin docId es un documento de ejemplo. */
+  files: { name: string; size: string; docId?: string; fileName?: string; uploadedAt?: string; source?: string }[];
+  custom?: boolean;
 };
+
+// Carpetas creadas a mano, por legajo.
+const FOLDERS_KEY = "huma-legajo-folders";
+function readCustomFolders(personId: string): { id: string; name: string }[] {
+  try { return JSON.parse(localStorage.getItem(FOLDERS_KEY) || "{}")[personId] ?? []; } catch { return []; }
+}
+function writeCustomFolders(personId: string, folders: { id: string; name: string }[]) {
+  try {
+    const all = JSON.parse(localStorage.getItem(FOLDERS_KEY) || "{}");
+    localStorage.setItem(FOLDERS_KEY, JSON.stringify({ ...all, [personId]: folders }));
+  } catch { /* almacenamiento no disponible: la carpeta dura hasta recargar */ }
+}
+
+/** Ficha descargable del legajo (HTML imprimible) con datos y lista de documentos. */
+function downloadLegajoSheet(r: EnrichedRecord, docs: LegajoDoc[]) {
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const rows = [["N° de legajo", r.fileNumber], ["Nombre", r.name], ["Área", r.area], ["Puesto", r.role], ["País", r.country], ["Ingreso", r.joinedIso.split("-").reverse().join("/")], ["Estado", r.lifecycle ?? "—"]];
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Legajo ${esc(r.fileNumber)} · ${esc(r.name)}</title>
+<style>body{font-family:Inter,system-ui,sans-serif;color:#3A1747;margin:40px;max-width:720px}h1{font-size:28px;margin:0 0 4px}p.sub{color:#6E5A78;margin:0 0 24px}
+table{border-collapse:collapse;width:100%;margin-bottom:24px}td{border-bottom:1px solid #E6E1D6;padding:8px 4px;font-size:14px}td:first-child{color:#6E5A78;width:40%}
+h2{font-size:16px;margin:24px 0 8px}footer{margin-top:32px;font-size:12px;color:#6E5A78}</style></head><body>
+<h1>Legajo de ${esc(r.name)}</h1><p class="sub">HUMA · Ficha generada el ${new Date().toLocaleDateString("es-AR")}</p>
+<table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v || "—")}</td></tr>`).join("")}</table>
+<h2>Documentos cargados (${docs.length})</h2><table>${docs.length ? docs.map((d) => `<tr><td>${esc(d.category)}</td><td>${esc(d.name)}</td></tr>`).join("") : "<tr><td colspan=2>Sin documentos cargados.</td></tr>"}</table>
+<footer>Para guardarla como PDF, abrila y usá Imprimir → Guardar como PDF.</footer></body></html>`;
+  downloadBlob(new Blob([html], { type: "text/html;charset=utf-8" }), `legajo-${r.fileNumber}.html`);
+}
 
 const DEFAULT_FOLDERS: DocFolder[] = [
   { id: "personal", name: "Documentación Personal", tooltip: "Documentos personales necesarios para identificar al colaborador.",
@@ -184,25 +213,29 @@ const DEFAULT_FOLDERS: DocFolder[] = [
 
 /** Wizard de 3 pasos: seleccionar archivo → editar nombre → elegir carpeta. */
 function UploadWizard({
-  open, onOpenChange, personId, personName, defaultCategory,
+  open, onOpenChange, personId, personName, defaultCategory, extraFolders = [],
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   personId: string;
   personName: string;
   defaultCategory?: string;
+  /** Carpetas creadas a mano en este legajo. */
+  extraFolders?: string[];
 }) {
   const [step, setStep] = useState(1);
-  const [fileName, setFileName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const fileName = file?.name ?? "";
   const [docName, setDocName] = useState("");
   const [category, setCategory] = useState<string>(defaultCategory ?? DOC_CATEGORIES[0]);
 
-  const reset = () => { setStep(1); setFileName(""); setDocName(""); setCategory(defaultCategory ?? DOC_CATEGORIES[0]); };
+  const reset = () => { setStep(1); setFile(null); setDocName(""); setCategory(defaultCategory ?? DOC_CATEGORIES[0]); };
 
   const close = (v: boolean) => { if (!v) reset(); onOpenChange(v); };
 
-  const confirm = () => {
-    addLegajoDoc({ personId, personName, name: docName || fileName, category });
+  const confirm = async () => {
+    const doc = addLegajoDoc({ personId, personName, name: docName || fileName, category, fileName });
+    if (file) await saveFile(doc.id, file);
     toast.success(`Documento cargado en ${category} · ${personName}`);
     close(false);
   };
@@ -227,7 +260,7 @@ function UploadWizard({
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  setFileName(f.name);
+                  setFile(f);
                   setDocName(f.name.replace(/\.[^.]+$/, ""));
                   setStep(2);
                 }}
@@ -252,7 +285,7 @@ function UploadWizard({
             <UiSelect value={category} onValueChange={setCategory}>
               <UiSelectTrigger><UiSelectValue placeholder="Elegí una carpeta" /></UiSelectTrigger>
               <UiSelectContent>
-                {DOC_CATEGORIES.map((c) => <UiSelectItem key={c} value={c}>{c}</UiSelectItem>)}
+                {[...DOC_CATEGORIES, ...extraFolders].map((c) => <UiSelectItem key={c} value={c}>{c}</UiSelectItem>)}
               </UiSelectContent>
             </UiSelect>
           </div>
@@ -274,6 +307,7 @@ function UploadWizard({
 
 function FolderAccordion({ f }: { f: DocFolder }) {
   const [open, setOpen] = useState(false);
+  const [preview, setPreview] = useState<DocFolder["files"][number] | null>(null);
   return (
     <div className="rounded-lg border border-border bg-card">
       <button type="button" onClick={() => setOpen((v) => !v)}
@@ -299,22 +333,53 @@ function FolderAccordion({ f }: { f: DocFolder }) {
             <li className="text-xs text-muted-foreground px-2 py-1">Sin documentos cargados.</li>
           )}
           {f.files.map((doc) => (
-            <li key={doc.name} className="flex items-center gap-3 rounded-md border border-border bg-background p-2.5">
+            <li key={doc.docId ?? doc.name} className="flex items-center gap-3 rounded-md border border-border bg-background p-2.5">
               <FileText className="h-4 w-4 text-primary" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{doc.name}</p>
                 <p className="text-[11px] text-muted-foreground">{doc.size}</p>
               </div>
-              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => notify(`Ver ${doc.name}`)}>
+              <Button variant="ghost" size="sm" className="gap-1.5" onClick={async () => {
+                // Con archivo guardado se abre el original; si no, se muestra la ficha del documento.
+                if (doc.docId && await viewFile(doc.docId)) return;
+                setPreview(doc);
+              }}>
                 <Eye className="h-3.5 w-3.5" /> Ver
               </Button>
-              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => notify(`Descargar ${doc.name}`)}>
+              <Button
+                variant="ghost" size="sm" className="gap-1.5"
+                disabled={!doc.docId}
+                title={doc.docId ? undefined : "Documento de ejemplo: no tiene archivo para descargar"}
+                onClick={async () => {
+                  if (!doc.docId) return;
+                  const ok = await downloadFile(doc.docId, doc.fileName ?? doc.name);
+                  if (!ok) toast.error("Este documento no tiene un archivo guardado en este navegador.");
+                }}
+              >
                 <Download className="h-3.5 w-3.5" /> Descargar
               </Button>
             </li>
           ))}
         </ul>
       )}
+      <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{preview?.name}</DialogTitle>
+            <DialogDescription>
+              {preview?.docId ? "El archivo original no está guardado en este navegador." : "Documento de ejemplo: no tiene un archivo real asociado."}
+            </DialogDescription>
+          </DialogHeader>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">Carpeta</dt><dd>{f.name}</dd>
+            <dt className="text-muted-foreground">Archivo</dt><dd>{preview?.fileName ?? preview?.name}</dd>
+            <dt className="text-muted-foreground">Tamaño</dt><dd>{preview?.size}</dd>
+            {preview?.uploadedAt && (<><dt className="text-muted-foreground">Cargado</dt><dd>{new Date(preview.uploadedAt).toLocaleDateString("es-AR")}</dd></>)}
+            {preview?.source && (<><dt className="text-muted-foreground">Origen</dt><dd>{preview.source === "preboarding" ? "Pre-boarding" : preview.source === "firma" ? "Documento firmado" : "Carga manual"}</dd></>)}
+          </dl>
+          <DialogFooter><Button variant="outline" onClick={() => setPreview(null)}>Cerrar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -324,18 +389,34 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
   const person = people.addedPeople.find(p => p.id === r.fileNumber);
   const d: RecordDetail = person ? { dni: person.docNumber, nationality: person.nationality, gender: person.gender, hasChildren: person.hasChildren, childrenCount: person.childrenCount, residenceCountry: person.country, joinedDate: person.joined, birthDate: person.birthday, phone: person.phone, emergencyName: person.emergency[0]?.name ?? '—', emergencyRelation: person.emergency[0]?.relation ?? '—', emergencyPhone: person.emergency[0]?.phone ?? '—', personalEmail: person.personalEmail, hasUniversity: person.hasUniversity, career: person.career, nativeLanguage: person.nativeLanguage, secondaryLanguages: person.secondaryLanguages } : detailFor(r);
   const [docsOpen, setDocsOpen] = useState(true);
-  const [folders, setFolders] = useState<DocFolder[]>(DEFAULT_FOLDERS);
+  const [customFolders, setCustomFolders] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => setCustomFolders(readCustomFolders(r.fileNumber)), [r.fileNumber]);
+  const [newFolder, setNewFolder] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const storeDocs = useLegajoDocs();
   const merged = useMemo(() => {
     const mine = storeDocs.filter((doc) => doc.personId === r.fileNumber || doc.personName === r.name);
+    const folders: DocFolder[] = [
+      ...DEFAULT_FOLDERS,
+      ...customFolders.map((c) => ({ id: c.id, name: c.name, tooltip: "Carpeta creada para este legajo.", files: [], custom: true })),
+    ];
     return folders.map((f) => {
       const extra = mine
-        .filter((doc) => DOC_CATEGORY_FOLDER[doc.category] === f.id)
-        .map((doc) => ({ name: doc.name, size: "Cargado" }));
+        .filter((doc) => (f.custom ? doc.category === f.name : DOC_CATEGORY_FOLDER[doc.category] === f.id))
+        .map((doc) => ({ name: doc.name, size: doc.fileName ? `Cargado · ${doc.fileName}` : "Cargado", docId: doc.fileId ?? doc.id, fileName: doc.fileName, uploadedAt: doc.uploadedAt, source: doc.source }));
       return extra.length ? { ...f, files: [...extra, ...f.files] } : f;
     });
-  }, [folders, storeDocs, r.fileNumber, r.name]);
+  }, [customFolders, storeDocs, r.fileNumber, r.name]);
+  const createFolder = () => {
+    const name = newFolder?.trim();
+    if (!name) return;
+    if (merged.some((f) => f.name.toLowerCase() === name.toLowerCase())) { toast.error("Ya existe una carpeta con ese nombre."); return; }
+    const next = [...customFolders, { id: `f-${Date.now()}`, name }];
+    setCustomFolders(next);
+    writeCustomFolders(r.fileNumber, next);
+    setNewFolder(null);
+    toast.success(`Carpeta "${name}" creada`);
+  };
   return (
     <div className="space-y-6 p-6">
       <div>
@@ -388,11 +469,7 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
             {docsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => {
-              const name = window.prompt("Nombre de la carpeta");
-              if (!name) return;
-              setFolders((prev) => [...prev, { id: `f-${Date.now()}`, name, tooltip: "Carpeta personalizada", files: [] }]);
-            }}>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setNewFolder("")}>
               <FolderPlus className="h-3.5 w-3.5" /> Crear carpeta
             </Button>
             <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
@@ -412,13 +489,30 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
         onOpenChange={setUploadOpen}
         personId={r.fileNumber}
         personName={r.name}
+        extraFolders={customFolders.map((c) => c.name)}
       />
+      <Dialog open={newFolder !== null} onOpenChange={(v) => !v && setNewFolder(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Crear carpeta</DialogTitle>
+            <DialogDescription>Nueva carpeta en el legajo de {r.name}.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => { e.preventDefault(); createFolder(); }} className="space-y-4">
+            <Input autoFocus value={newFolder ?? ""} onChange={(e) => setNewFolder(e.target.value)} placeholder="Ej. Certificaciones" aria-label="Nombre de la carpeta" />
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setNewFolder(null)}>Cancelar</Button>
+              <Button type="submit" disabled={!newFolder?.trim()}>Crear carpeta</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
 
 function RecordsPage() {
+  const legajoDocs = useLegajoDocs();
   const [q, setQ] = useState("");
   const [area, setArea] = useState("all");
   const [country, setCountry] = useState("all");
@@ -591,8 +685,8 @@ function RecordsPage() {
                           <Eye className="h-3.5 w-3.5" /> {isOpen ? "Cerrar" : "Ver"}
                         </Button>
                         <Button variant="outline" size="sm" className="gap-1.5"
-                          disabled={!r.hasPdf}
-                          onClick={() => notify(`Descargando ${r.fileNumber}.pdf`)}>
+                          title="Descargar la ficha del legajo con sus datos y documentos"
+                          onClick={() => downloadLegajoSheet(r, legajoDocs.filter((d) => d.personId === r.fileNumber || d.personName === r.name))}>
                           <Download className="h-3.5 w-3.5" /> Descargar
                         </Button>
                       </div>
