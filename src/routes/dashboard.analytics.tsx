@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
@@ -8,6 +8,7 @@ import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
 import { analyticsModel, type Direction, type KpiKey } from "@/lib/analytics-model";
 import { downloadBlob } from "@/lib/file-store";
+import { ALL_AREAS, DEMO_RUNS, analyzeRun, type SurveyRun } from "@/lib/survey-results";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
@@ -38,12 +39,12 @@ export const Route = createFileRoute("/dashboard/analytics")({ head: () => humaH
 
 // ---------- Paleta del brief: ciruela, lima, rosa, lila y celeste (datos y UI) ----------
 const VIOLET = "#3A1747";      // ciruela
-const VIOLET_SOFT = "#CBB7FF"; // lila
-const VIOLET_GHOST = "#EEE7FF";
-const TURQ = "#A9C9EE";        // celeste
-const TURQ_SOFT = "#D7F54A";   // lima
+const VIOLET_SOFT = "#7254C9"; // violeta (lila oscurecido) · 5.5:1
+const VIOLET_GHOST = "#8A7799"; // ciruela apagado, para "año anterior" · 4:1
+const TURQ = "#3E77BD";        // azul (celeste oscurecido) · 4.6:1
+const TURQ_SOFT = "#6E8A0A";   // lima oscurecido · 4:1
 const TURQ_GHOST = "#EEFBC0";
-const ROSE = "#FF9EC7";        // rosa
+const ROSE = "#D6457F";        // rosa profundo · 4.2:1
 
 // Los datos de nómina, rotación, ingresos, composición, onboarding e insights se calculan
 // en src/lib/analytics-model.ts con las mismas personas que Nómina.
@@ -51,53 +52,7 @@ const KPI_ICONS: Record<KpiKey, typeof Users> = { payroll: Users, hires: UserPlu
 // Unidad de la variación: porcentaje, puntos porcentuales o personas.
 const DELTA_UNIT: Record<KpiKey, string> = { payroll: "%", hires: "%", exits: "%", turnover: " pp", net: "", tenure: "%", toExit: "%", onb: " pp" };
 
-// Clima: todavía no hay respuestas reales en la app; se muestran datos de ejemplo.
-// Clima
-const climaKpis = [
-  { label: "Tasa de respuesta", value: "87%", delta: 3.2, dir: "higherGood" as Direction },
-  { label: "Favorabilidad general", value: "82%", delta: 1.4, dir: "higherGood" as Direction },
-  { label: "eNPS", value: "+38", delta: 4, dir: "higherGood" as Direction },
-  { label: "vs. encuesta anterior", value: "+2.1 pts", delta: 2.1, dir: "higherGood" as Direction },
-];
-
-const favByArea = [
-  { area: "Diseño", value: 88 },
-  { area: "RRHH", value: 86 },
-  { area: "Ingeniería", value: 84 },
-  { area: "Operaciones", value: 80 },
-  { area: "Marketing", value: 76 },
-  { area: "Comercial", value: 68 },
-];
-
-const favEvolution = [
-  { q: "T1 '24", value: 76 },
-  { q: "T2 '24", value: 78 },
-  { q: "T3 '24", value: 80 },
-  { q: "T4 '24", value: 81 },
-  { q: "T1 '25", value: 82 },
-  { q: "T2 '25", value: 83 },
-];
-
-const dimensions = [
-  { dim: "Liderazgo", value: 82 },
-  { dim: "Claridad de objetivos", value: 79 },
-  { dim: "Bienestar", value: 76 },
-  { dim: "Comunicación", value: 74 },
-  { dim: "Reconocimiento", value: 71 },
-  { dim: "Pertenencia", value: 84 },
-];
-
-const heatmapDims = ["Liderazgo", "Claridad", "Bienestar", "Comunicación", "Reconocimiento", "Pertenencia"];
-const heatmap = [
-  { area: "Ingeniería", scores: [84, 82, 78, 76, 72, 86] },
-  { area: "Comercial", scores: [68, 72, 70, 66, 64, 74] },
-  { area: "Diseño", scores: [88, 84, 82, 80, 78, 90] },
-  { area: "Marketing", scores: [76, 78, 74, 72, 70, 80] },
-  { area: "Operaciones", scores: [80, 78, 76, 74, 72, 82] },
-  { area: "RRHH", scores: [86, 84, 82, 80, 78, 88] },
-];
-
-const PALETTE = [VIOLET, VIOLET_SOFT, TURQ, TURQ_SOFT, VIOLET_GHOST, ROSE];
+const PALETTE = [VIOLET, VIOLET_SOFT, ROSE, TURQ, TURQ_SOFT, VIOLET_GHOST];
 
 // ---------- Helpers ----------
 function DeltaPill({ value, suffix, dir = "neutral", unit = "%" }: { value: number; suffix: string; dir?: Direction; unit?: string }) {
@@ -143,11 +98,8 @@ function SectionTitle({ children, id }: { children: React.ReactNode; id?: string
   return <h2 id={id} className="text-lg font-semibold tracking-tight scroll-mt-24">{children}</h2>;
 }
 
-function heatColor(v: number) {
-  const t = Math.max(0, Math.min(1, (v - 60) / 30));
-  const alpha = 0.12 + t * 0.65;
-  return `rgba(110, 27, 135, ${alpha.toFixed(2)})`;
-}
+/** Misma escala que en Encuestas: lima fortaleza, lila atención, rosa foco. */
+const heatClass = (v: number | null) => (v === null ? "bg-muted/50 text-muted-foreground" : v >= 75 ? "bg-lima text-ciruela" : v >= 60 ? "bg-lila/60 text-ciruela" : "bg-rosa text-ciruela");
 
 // Onboarding funnel — taller, gradient, with conversion % between steps
 function OnboardingFunnel({ data }: { data: { name: string; value: number }[] }) {
@@ -235,6 +187,28 @@ function Analytics() {
     byCountry, byAge, byTenureBuckets, birthdaysByMonth, growthByArea, upcomingAnniversaries, onbKpis, onbFunnel,
     smartInsights,
   } = a;
+
+  // Clima y encuestas: la última encuesta de clima finalizada y la evolución de clima y pulsos.
+  const clima = useMemo(() => {
+    let finished: SurveyRun[] = [];
+    try { finished = JSON.parse(localStorage.getItem("huma-surveys-finished") ?? "[]") as SurveyRun[]; } catch { /* sin almacenamiento */ }
+    const runs = [...finished, ...DEMO_RUNS].filter((r) => r.area === ALL_AREAS).sort((x, y) => x.date.localeCompare(y.date));
+    const latest = [...runs].reverse().find((r) => r.categoryId === "clima");
+    if (!latest) return null;
+    const rep = analyzeRun(latest, runs, people);
+    const evolution = runs.filter((r) => (r.categoryId === "clima" || r.categoryId === "pulse") && r.date <= today).map((r) => {
+      const x = r.id === latest.id ? rep : analyzeRun(r, runs, people);
+      return { q: r.name.replace(/^Pulso mensual · /, "Pulso ").replace(/^Clima laboral /, "Clima "), value: x.overall.fav, enps: x.nps[0]?.score ?? null };
+    });
+    return { rep, evolution };
+  }, [people, today]);
+  // Meses futuros: sin datos (null) en lugar de 0, para que la línea no caiga.
+  const monthlyChart = monthly.map((m) => (m.payroll ? m : { ...m, hires: null, exits: null, payroll: null }));
+  const favByArea = (clima?.rep.areas ?? []).filter((x) => x.fav !== null).map((x) => ({ area: x.name, value: x.fav as number })).sort((x, y) => y.value - x.value);
+  const favEvolution = clima?.evolution ?? [];
+  const dimensions = (clima?.rep.dims ?? []).map((d) => ({ dim: d.name, value: d.fav }));
+  const heatmapDims = dimensions.map((d) => d.dim);
+  const heatmap = (clima?.rep.areas ?? []).filter((x) => x.fav !== null).map((x) => ({ area: x.name, scores: heatmapDims.map((d) => x.dims[d] ?? null) }));
   const yearOptions = Array.from({ length: Number(today.slice(0, 4)) - 2019 + 1 }, (_, i) => 2019 + i).reverse();
 
   const tooltipStyle = useMemo(() => ({
@@ -344,25 +318,25 @@ function Analytics() {
       <section className="space-y-3">
         <SectionTitle id="payroll">Evolución de nómina</SectionTitle>
         <ChartCard
-          title="Ingresos, bajas, rotación y nómina total"
-          subtitle="Comparación con año anterior"
+          title="Ingresos, bajas y nómina total"
+          subtitle="Ingresos y bajas del mes (eje izquierdo) · nómina a fin de mes (eje derecho)"
           data={monthly}
           filename="evolucion-nomina"
         >
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={monthly}>
+              {/* Cada magnitud con su eje, y los meses que todavía no pasaron quedan vacíos. */}
+              <ComposedChart data={monthlyChart}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
-                <YAxis yAxisId="l" stroke="var(--muted-foreground)" fontSize={12} />
-                <YAxis yAxisId="r" orientation="right" stroke="var(--muted-foreground)" fontSize={12} unit="%" />
+                <YAxis yAxisId="l" stroke="var(--muted-foreground)" fontSize={12} allowDecimals={false} />
+                <YAxis yAxisId="r" orientation="right" stroke="var(--muted-foreground)" fontSize={12} domain={["dataMin - 10", "dataMax + 10"]} allowDecimals={false} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar yAxisId="l" dataKey="hiresPrev" name="Ingresos año ant." fill={VIOLET_GHOST} radius={[6,6,0,0]} />
                 <Bar yAxisId="l" dataKey="hires" name="Ingresos" fill={VIOLET} radius={[6,6,0,0]} />
-                <Bar yAxisId="l" dataKey="exits" name="Bajas" fill={VIOLET_SOFT} radius={[6,6,0,0]} />
-                <Line yAxisId="l" type="monotone" dataKey="payroll" name="Nómina total" stroke={TURQ} strokeWidth={2} dot={false} />
-                <Line yAxisId="r" type="monotone" dataKey="turnover" name="Rotación %" stroke={TURQ_SOFT} strokeWidth={2} dot={false} />
+                <Bar yAxisId="l" dataKey="exits" name="Bajas" fill={ROSE} radius={[6,6,0,0]} />
+                <Line yAxisId="r" type="linear" dataKey="payroll" name="Nómina a fin de mes" stroke={TURQ} strokeWidth={2.5} dot={{ r: 3 }} connectNulls={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -428,7 +402,7 @@ function Analytics() {
                   <YAxis stroke="var(--muted-foreground)" fontSize={12} unit="%" />
                   <Tooltip contentStyle={tooltipStyle} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Area type="monotone" dataKey="prev" name="Año anterior" stroke={VIOLET_GHOST} fill={VIOLET_GHOST} fillOpacity={0.3} />
+                  <Area type="monotone" dataKey="prev" name="Año anterior" stroke={VIOLET_GHOST} strokeDasharray="5 4" strokeWidth={2} fill="none" />
                   <Area type="monotone" dataKey="current" name="Año actual" stroke={VIOLET} fill={VIOLET} fillOpacity={0.25} />
                 </AreaChart>
               </ResponsiveContainer>
@@ -706,22 +680,25 @@ function Analytics() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <SectionTitle id="climate">Clima y encuestas</SectionTitle>
-          <Badge variant="outline" className="border-ciruela/30 text-xs" title="Las encuestas todavía no se responden dentro de HUMA.">Datos de ejemplo</Badge>
+          {clima && <Link to="/dashboard/surveys" className="rounded-full border border-ciruela/30 px-2.5 py-0.5 text-xs font-medium hover:bg-lila/30">Fuente: {clima.rep.run.name} · {clima.rep.responses} respuestas</Link>}
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {climaKpis.map((k) => (
+          {clima && [
+            { label: "Participación", value: `${clima.rep.participation}%`, hint: `${clima.rep.responses} de ${clima.rep.invited} personas` },
+            { label: "Favorabilidad general", value: `${clima.rep.overall.fav}%`, hint: `${clima.rep.overall.unf}% desfavorable` },
+            { label: "eNPS", value: clima.rep.nps[0] ? `${clima.rep.nps[0].score > 0 ? "+" : ""}${clima.rep.nps[0].score}` : "—", hint: clima.rep.nps[0] ? `${clima.rep.nps[0].promoters}% promotores · ${clima.rep.nps[0].detractors}% detractores` : "" },
+            { label: "Vs. edición anterior", value: clima.rep.comparison ? `${clima.rep.comparison.delta > 0 ? "+" : ""}${clima.rep.comparison.delta} pp` : "—", hint: clima.rep.comparison ? clima.rep.comparison.name : "Sin edición anterior" },
+          ].map((k) => (
             <Card key={k.label} className="p-5">
               <p className="text-xs text-muted-foreground">{k.label}</p>
               <p className="mt-1 text-2xl font-bold tracking-tight">{k.value}</p>
-              <div className="mt-3">
-                <DeltaPill value={k.delta} suffix="vs anterior" dir={k.dir} />
-              </div>
+              <p className="mt-2 text-xs text-muted-foreground">{k.hint}</p>
             </Card>
           ))}
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-          <ChartCard title="Favorabilidad por área" data={favByArea} filename="favorabilidad-area">
+          <ChartCard title="Favorabilidad por área" subtitle="% de respuestas 4 o 5 · áreas con 5 respuestas o más" data={favByArea} filename="favorabilidad-area">
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={favByArea} layout="vertical">
@@ -735,7 +712,7 @@ function Analytics() {
             </div>
           </ChartCard>
 
-          <ChartCard title="Evolución de favorabilidad" subtitle="Por trimestre" data={favEvolution} filename="favorabilidad-evolucion">
+          <ChartCard title="Evolución de favorabilidad" subtitle="Encuestas de clima y pulsos de toda la empresa" data={favEvolution} filename="favorabilidad-evolucion">
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={favEvolution}>
@@ -747,23 +724,25 @@ function Analytics() {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="q" stroke="var(--muted-foreground)" fontSize={12} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={12} domain={[60, 100]} unit="%" />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} domain={[0, 100]} unit="%" />
                   <Tooltip contentStyle={tooltipStyle} />
-                  <Area type="monotone" dataKey="value" stroke={TURQ} fill="url(#fav)" strokeWidth={2} />
+                  <Area type="linear" dataKey="value" name="Favorabilidad" stroke={TURQ} fill="url(#fav)" strokeWidth={2.5} dot={{ r: 3 }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </ChartCard>
 
-          <ChartCard title="Puntajes por dimensión" data={dimensions} filename="dimensiones" className="lg:col-span-2">
+          <ChartCard title="Favorabilidad por dimensión" subtitle={clima?.rep.run.name} data={dimensions} filename="dimensiones" className="lg:col-span-2">
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dimensions}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="dim" stroke="var(--muted-foreground)" fontSize={12} />
+                  <XAxis dataKey="dim" stroke="var(--muted-foreground)" fontSize={11} interval={0} angle={-20} textAnchor="end" height={60} />
                   <YAxis stroke="var(--muted-foreground)" fontSize={12} domain={[0, 100]} unit="%" />
                   <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="value" fill={VIOLET_SOFT} radius={[6,6,0,0]} />
+                  <Bar dataKey="value" name="Favorable" radius={[6,6,0,0]}>
+                    {dimensions.map((d) => <Cell key={d.dim} fill={d.value >= 75 ? VIOLET : d.value >= 60 ? VIOLET_SOFT : ROSE} />)}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -771,7 +750,7 @@ function Analytics() {
 
           <Card className="p-5 lg:col-span-2">
             <h3 className="font-semibold">Heatmap · áreas vs. dimensiones</h3>
-            <p className="text-xs text-muted-foreground">Detectá rápidamente puntajes bajos por área</p>
+            <p className="text-xs text-muted-foreground">Favorabilidad por área y dimensión. Lima: fortaleza (75%+) · lila: atención (60–74%) · rosa: foco (&lt;60%).</p>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
@@ -788,9 +767,8 @@ function Analytics() {
                       <td className="py-2 pr-3 font-medium">{row.area}</td>
                       {row.scores.map((s, i) => (
                         <td key={i} className="py-2 px-2">
-                          <div className="flex h-9 items-center justify-center rounded-md font-medium"
-                               style={{ background: heatColor(s), color: s > 82 ? "white" : "var(--foreground)" }}>
-                            {s}
+                          <div className={cn("flex h-9 items-center justify-center rounded-md font-semibold", heatClass(s))}>
+                            {s === null ? "—" : `${s}%`}
                           </div>
                         </td>
                       ))}

@@ -64,7 +64,10 @@ export function SurveyTemplateDialog({
             {template?.questions.map((q, i) => (
               <li key={q.id} className="flex items-start justify-between gap-3 rounded-xl border border-border p-3">
                 <span className="text-sm"><span className="mr-2 font-semibold">{i + 1}.</span>{q.text}</span>
-                <Badge variant="secondary" className="shrink-0">{QUESTION_TYPES[q.type]}</Badge>
+                <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                  {q.dimension && <Badge variant="outline">{q.dimension}</Badge>}
+                  <Badge variant="secondary">{QUESTION_TYPES[q.type]}</Badge>
+                </span>
               </li>
             ))}
           </ol>
@@ -91,6 +94,10 @@ export function SurveyTemplateDialog({
                     <SelectTrigger className="w-40" aria-label={`Tipo de la pregunta ${i + 1}`}><SelectValue /></SelectTrigger>
                     <SelectContent>{Object.entries(QUESTION_TYPES).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
                   </Select>
+                  {/* El tema agrupa preguntas en los resultados (por ejemplo, Liderazgo). */}
+                  {q.type !== "texto" && (
+                    <Input className="w-32" value={q.dimension ?? ""} onChange={(e) => setQ(i, { dimension: e.target.value || undefined })} placeholder="Tema" aria-label={`Tema de la pregunta ${i + 1}`} />
+                  )}
                   <Button type="button" variant="ghost" size="icon" aria-label={`Quitar pregunta ${i + 1}`} disabled={questions.length === 1} onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
