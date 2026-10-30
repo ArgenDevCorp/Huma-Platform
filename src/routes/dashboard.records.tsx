@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/select";
 import { personnelRecords, employees } from "@/lib/sample-data";
 import { NewHireWizard } from "@/components/new-hire-wizard";
-import { payrollModel } from "@/lib/payroll-model";
+import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
 import { usePeopleStore } from "@/lib/people-store";
 import { cn } from "@/lib/utils";
 import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER } from "@/lib/doc-categories";
@@ -47,6 +47,7 @@ type EnrichedRecord = {
   hasPdf: boolean;
   joinedYear: number | null;
   joinedIso: string;
+  lifecycle?: PayrollPerson["lifecycle"];
 };
 
 const enriched: EnrichedRecord[] = personnelRecords.map((r) => {
@@ -429,7 +430,7 @@ function RecordsPage() {
   const store = usePeopleStore();
   const allRecords = useMemo<EnrichedRecord[]>(() => payrollModel(store, new Date().toLocaleDateString('sv-SE')).all.map(p => {
     const seed = enriched.find(r => r.name === p.name);
-    return { fileNumber: seed?.fileNumber ?? p.id, name: p.name, area: p.dept, country: p.country, role: p.role, hasPdf: seed?.hasPdf ?? false, joinedIso: p.joined, joinedYear: Number(p.joined.slice(0,4)) };
+    return { fileNumber: seed?.fileNumber ?? p.id, name: p.name, area: p.dept, country: p.country, role: p.role, hasPdf: seed?.hasPdf ?? false, joinedIso: p.joined, joinedYear: Number(p.joined.slice(0,4)), lifecycle: p.lifecycle };
   }), [store]);
   const { person: targetPerson } = Route.useSearch();
   useEffect(() => {
@@ -540,6 +541,7 @@ function RecordsPage() {
               <TableHead><SortHeader label="Área"       active={sortKey === "area"}       dir={sortDir} onClick={() => toggleSort("area")} /></TableHead>
               <TableHead><SortHeader label="País"       active={sortKey === "country"}    dir={sortDir} onClick={() => toggleSort("country")} /></TableHead>
               <TableHead><SortHeader label="Puesto"     active={sortKey === "role"}       dir={sortDir} onClick={() => toggleSort("role")} /></TableHead>
+              <TableHead>Estado</TableHead>
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
           </TableHeader>
@@ -562,6 +564,20 @@ function RecordsPage() {
                     <TableCell>{r.country}</TableCell>
                     <TableCell>{r.role}</TableCell>
                     <TableCell>
+                      {r.lifecycle && (
+                        <Badge
+                          variant={r.lifecycle === "Activo" ? "secondary" : "outline"}
+                          className={cn(
+                            "whitespace-nowrap",
+                            r.lifecycle === "En proceso de baja" && "bg-warning/20 text-warning-foreground",
+                            r.lifecycle === "Baja" && "text-muted-foreground",
+                          )}
+                        >
+                          {r.lifecycle}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
                       <div className="flex flex-wrap justify-end gap-1.5">
                         <Button variant="outline" size="sm" className="gap-1.5"
                           onClick={() => setUploadFor(r)}>
@@ -581,7 +597,7 @@ function RecordsPage() {
                   </TableRow>
                   {isOpen && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={7} className="bg-muted/20 p-0">
+                      <TableCell colSpan={8} className="bg-muted/20 p-0">
                         <RecordDetailPanel r={r} />
                       </TableCell>
                     </TableRow>
@@ -591,7 +607,7 @@ function RecordsPage() {
             })}
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell>
+                <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Sin resultados</TableCell>
               </TableRow>
             )}
           </TableBody>
