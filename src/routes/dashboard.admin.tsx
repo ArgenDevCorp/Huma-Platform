@@ -11,8 +11,13 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Plus, ShieldCheck, Pencil, Trash2, Mail, Sparkles, Settings2, UserPlus,
+  Plus, ShieldCheck, Pencil, Trash2, Mail, Sparkles, Settings2, UserPlus, CreditCard, CalendarClock, ArrowUpRight, ArrowDownRight,
 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  billingCycle, fmtDate, fmtUsd, planById, planChangeQuote, readBilling, settleBilling, writeBilling, type Billing,
+} from "@/lib/billing";
+import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { PLANS, planLimits, readPlanId, writePlanId, type Plan } from "@/lib/plans";
@@ -103,27 +108,54 @@ function Admin() {
   const [planId, setPlanId] = useState<Plan["id"]>("growth");
   // Usuarios, permisos y plan se guardan localmente.
   const [loaded, setLoaded] = useState(false);
+  const today = new Date().toLocaleDateString("sv-SE");
+  const [billing, setBilling] = useState<Billing | null>(null);
+  const [fx, setFx] = useState<FxRates | null>(null);
   useEffect(() => {
     try { const raw = localStorage.getItem(PEOPLE_KEY); if (raw) setPeople(JSON.parse(raw) as Person[]); } catch { /* datos ilegibles: se usan los de ejemplo */ }
-    setPlanId(readPlanId());
+    // Se ponen al día los débitos mensuales y se aplica la baja de plan programada si ya llegó.
+    const stored = readPlanId();
+    const settled = settleBilling(readBilling(stored, today), stored, today);
+    setPlanId(settled.planId);
+    writePlanId(settled.planId);
+    setBilling(settled.billing);
+    writeBilling(settled.billing);
+    if (settled.applied) toast.info(`Tu plan cambió a ${settled.applied.name}, como estaba programado.`);
+    getExchangeRates().then(setFx);
     setLoaded(true);
-  }, []);
+  }, [today]);
   useEffect(() => {
     if (!loaded) return;
     try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(people)); } catch { /* almacenamiento no disponible */ }
   }, [people, loaded]);
   const plan = PLANS.find((p) => p.id === planId) ?? PLANS[1];
-  const choosePlan = (p: Plan) => {
-    const adminCount = people.filter((x) => x.kind === "admin").length;
-    const collabCount = people.filter((x) => x.kind === "collab").length;
-    if (adminCount > p.admins || collabCount > p.collaborators) {
-      toast.error(`El plan ${p.name} permite ${p.admins} ${p.admins === 1 ? "administrador" : "administradores"} y ${p.collaborators} personas con permisos. Quitá miembros antes de cambiar.`);
-      return;
+  // Elegir un plan abre la confirmación con lo que se va a debitar.
+  const [target, setTarget] = useState<Plan | null>(null);
+  const [accepted, setAccepted] = useState(false);
+  const choosePlan = (p: Plan) => { setTarget(p); setAccepted(false); setPlanModalOpen(false); };
+  const country = COUNTRIES.find((c) => c.code === billing?.method.countryCode) ?? COUNTRIES[0];
+  const local = (usd: number) => (fx && country.currency !== "USD" ? ` (≈ ${formatLocal(usd, country, fx)})` : "");
+  const methodLabel = billing ? `${billing.method.brand} terminada en ${billing.method.last4}` : "";
+  const saveBilling = (b: Billing) => { setBilling(b); writeBilling(b); };
+  const confirmChange = () => {
+    if (!target || !billing) return;
+    const q = planChangeQuote(plan, target, billing.since, today);
+    if (q.kind === "upgrade") {
+      setPlanId(target.id);
+      writePlanId(target.id);
+      // Si había una baja programada, queda sin efecto.
+      saveBilling({ ...billing, scheduled: undefined, history: [...billing.history, { date: today, concept: `Cambio ${plan.name} → ${target.name} · diferencia proporcional`, usd: q.amount }] });
+      toast.success(`Plan cambiado a ${target.name}`, { description: `Se debitaron ${fmtUsd(q.amount)} de tu ${methodLabel}.` });
+    } else {
+      saveBilling({ ...billing, scheduled: { planId: target.id, on: q.effective } });
+      toast.success(`Cambio a ${target.name} programado para el ${fmtDate(q.effective)}`, { description: `Hasta entonces seguís con ${plan.name}.` });
     }
-    setPlanId(p.id);
-    writePlanId(p.id);
-    setPlanModalOpen(false);
-    toast.success(`Plan cambiado a ${p.name} · USD ${p.usd}/mes`);
+    setTarget(null);
+  };
+  const cancelScheduled = () => {
+    if (!billing) return;
+    saveBilling({ ...billing, scheduled: undefined });
+    toast.success(`Seguís con el plan ${plan.name}`);
   };
   const [manageMode, setManageMode] = useState(false);
   const [planModalOpen, setPlanModalOpen] = useState(false);
@@ -233,6 +265,59 @@ function Admin() {
         </div>
       </section>
 
+      {billing && (() => {
+        const cycle = billingCycle(billing.since, today);
+        const nextPlan = billing.scheduled && billing.scheduled.on <= cycle.next ? planById(billing.scheduled.planId) : plan;
+        return (
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="h-6 w-1 rounded-full" style={{ background: VIOLET }} />
+              <h2 className="text-lg font-bold uppercase tracking-tight">Plan y facturación</h2>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              <Card className="p-5">
+                <p className="text-xs text-muted-foreground">Plan actual</p>
+                <p className="mt-1 font-display text-2xl font-extrabold">{plan.name}</p>
+                <p className="text-sm">{fmtUsd(plan.usd)} por mes{local(plan.usd)}</p>
+                <Button size="sm" variant="outline" className="mt-3 gap-1.5" onClick={() => setPlanModalOpen(true)}><Sparkles className="h-3.5 w-3.5" /> Cambiar plan</Button>
+              </Card>
+              <Card className="p-5">
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarClock className="h-3.5 w-3.5" /> Próximo débito</p>
+                <p className="mt-1 font-display text-2xl font-extrabold">{fmtDate(cycle.next)}</p>
+                <p className="text-sm">{fmtUsd(nextPlan.usd)} · plan {nextPlan.name}{local(nextPlan.usd)}</p>
+                <p className="mt-2 text-xs text-muted-foreground">Se debita el día {Number(billing.since.slice(8, 10))} de cada mes (alta: {fmtDate(billing.since)}).</p>
+              </Card>
+              <Card className="p-5">
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><CreditCard className="h-3.5 w-3.5" /> Medio de pago</p>
+                <p className="mt-1 font-display text-2xl font-extrabold">{billing.method.brand} •••• {billing.method.last4}</p>
+                <p className="text-sm">{country.flag} {country.name} · {country.currency}</p>
+                <p className="mt-2 text-xs text-muted-foreground">Para cambiarlo, escribinos a opsbyhuma@gmail.com.</p>
+              </Card>
+            </div>
+            {billing.scheduled && (
+              <Card className="flex flex-wrap items-center justify-between gap-3 border-rosa bg-rosa/15 p-4">
+                <p className="text-sm">
+                  El <b>{fmtDate(billing.scheduled.on)}</b> tu plan pasa de <b>{plan.name}</b> a <b>{planById(billing.scheduled.planId).name}</b>. Hasta entonces seguís usando {plan.name}.
+                </p>
+                <Button size="sm" variant="outline" onClick={cancelScheduled}>Cancelar el cambio</Button>
+              </Card>
+            )}
+            <Card className="p-5">
+              <p className="mb-3 text-sm font-semibold">Últimos débitos</p>
+              <ul className="divide-y divide-border text-sm">
+                {[...billing.history].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 6).map((c, i) => (
+                  <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span className="text-muted-foreground">{fmtDate(c.date)}</span>
+                    <span className="flex-1 px-2">{c.concept}</span>
+                    <span className="font-semibold">{fmtUsd(c.usd)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </section>
+        );
+      })()}
+
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <div className="h-6 w-1 rounded-full" style={{ background: "#3A1747" }} />
@@ -341,10 +426,68 @@ function Admin() {
         </DialogContent>
       </Dialog>
 
+      {/* Confirmación del cambio de plan */}
+      <Dialog open={!!target} onOpenChange={(v) => { if (!v) setTarget(null); }}>
+        <DialogContent className="max-w-lg">
+          {target && billing && (() => {
+            const q = planChangeQuote(plan, target, billing.since, today);
+            const up = q.kind === "upgrade";
+            const admins = people.filter((x) => x.kind === "admin").length;
+            const collabs = people.filter((x) => x.kind === "collab").length;
+            const overLimit = !up && (admins > target.admins || collabs > target.collaborators);
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    {up ? <ArrowUpRight className="h-5 w-5 text-primary" /> : <ArrowDownRight className="h-5 w-5 text-primary" />}
+                    Vas a cambiar tu plan {plan.name} por el plan {target.name}
+                  </DialogTitle>
+                  <DialogDescription>{target.name} incluye:</DialogDescription>
+                </DialogHeader>
+                <ul className="grid gap-1.5 rounded-xl bg-muted/50 p-4 text-sm">
+                  {planLimits(target).map((l, i) => {
+                    const before = planLimits(plan)[i];
+                    return <li key={l} className="flex items-center justify-between gap-2"><span>{l}</span>{before !== l && <span className="text-xs text-muted-foreground">antes: {before.replace(/^Hasta /, "")}</span>}</li>;
+                  })}
+                </ul>
+                {up ? (
+                  <div className="space-y-2 text-sm">
+                    <p>Tu mes en curso va del {fmtDate(q.cycle.start)} al {fmtDate(q.cycle.next)} y quedan <b>{q.cycle.daysLeft} de {q.cycle.totalDays} días</b>.</p>
+                    <div className="rounded-xl border-2 border-ciruela p-4">
+                      <p>Si aceptás, hoy se debitarán de tu <b>{methodLabel}</b>:</p>
+                      <p className="mt-1 font-display text-3xl font-extrabold">{fmtUsd(q.amount)}</p>
+                      <p className="text-xs text-muted-foreground">({fmtUsd(target.usd)} − {fmtUsd(plan.usd)}) × {q.cycle.daysLeft}/{q.cycle.totalDays} días{local(q.amount)}</p>
+                    </div>
+                    <p className="text-muted-foreground">El cambio es inmediato. Desde el {fmtDate(q.cycle.next)} se debitarán {fmtUsd(target.usd)} por mes{local(target.usd)}.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 text-sm">
+                    <p>Tu mes ya está pago, así que el cambio se aplica el <b>{fmtDate(q.effective)}</b>, en tu próximo débito. Hasta entonces seguís usando {plan.name}.</p>
+                    <p>Hoy no se debita nada. Desde el {fmtDate(q.effective)} se debitarán <b>{fmtUsd(target.usd)} por mes</b> de tu {methodLabel}{local(target.usd)}.</p>
+                    {overLimit && (
+                      <p className="rounded-xl bg-rosa/25 p-3">Antes del {fmtDate(q.effective)} tenés que quedar dentro de los límites de {target.name}: hoy hay {admins} {admins === 1 ? "administrador" : "administradores"} (máximo {target.admins}) y {collabs} personas con permisos (máximo {target.collaborators}).</p>
+                    )}
+                  </div>
+                )}
+                <label className="flex items-start gap-2 text-sm">
+                  <Checkbox checked={accepted} onCheckedChange={(v) => setAccepted(v === true)} className="mt-0.5" />
+                  <span>{up ? `Acepto el débito de ${fmtUsd(q.amount)} y el nuevo valor mensual.` : `Acepto el cambio a ${target.name} desde el ${fmtDate(q.effective)}.`}</span>
+                </label>
+                <DialogFooter className="gap-2">
+                  <Button variant="ghost" onClick={() => setTarget(null)}>Cancelar</Button>
+                  <Button disabled={!accepted} onClick={confirmChange}>{up ? `Aceptar y pagar ${fmtUsd(q.amount)}` : "Programar cambio"}</Button>
+                </DialogFooter>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={planModalOpen} onOpenChange={setPlanModalOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="uppercase tracking-tight">Planes disponibles</DialogTitle>
+            <DialogDescription>Precios por mes. Si subís de plan, hoy se debita la diferencia por los días que quedan del mes; si bajás, el cambio se aplica en el próximo débito.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 md:grid-cols-3">
             {PLANS.map((p) => {
@@ -359,8 +502,9 @@ function Admin() {
                   <ul className="mt-3 flex-1 space-y-1 text-xs">
                     {planLimits(p).map((l) => <li key={l}>· {l}</li>)}
                   </ul>
+                  {billing?.scheduled?.planId === p.id && <p className="mt-2 text-xs font-semibold text-primary">Programado desde el {fmtDate(billing.scheduled.on)}</p>}
                   <Button className="mt-4 w-full" variant={current ? "outline" : "default"} disabled={current} onClick={() => choosePlan(p)}>
-                    {current ? "Plan actual" : "Elegir plan"}
+                    {current ? "Plan actual" : p.usd > plan.usd ? "Subir a este plan" : "Bajar a este plan"}
                   </Button>
                 </Card>
               );
