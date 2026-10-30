@@ -55,6 +55,9 @@ function useScrollProgress() {
   return p;
 }
 
+/** Alto visible debajo del menú fijo: cada sección entra en una pantalla en escritorio. */
+export const SCREEN = "scroll-mt-[84px] lg:flex lg:min-h-[calc(100svh-84px)] lg:flex-col lg:justify-center";
+
 function smoothScrollTo(id: string) {
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -68,7 +71,7 @@ function Nav() {
   };
   return (
     <header className="sticky top-0 z-40 border-b border-ciruela/10 bg-crema/85 backdrop-blur-md dark:border-crema/10 dark:bg-[#24102D]/85">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-2 px-4 sm:h-24 sm:px-6">
+      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
         <Link to="/" className="flex shrink-0 items-center" aria-label="huma, inicio">
           {/* En celulares el logo grande y los dos botones no entran en una sola fila */}
           <span className="sm:hidden"><HumaLogo size="sm" /></span>
@@ -119,7 +122,7 @@ const VALUES = [
 function HeroValues() {
   return (
     <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-      <div aria-hidden className="relative mb-6 h-80 sm:h-96">
+      <div aria-hidden className="relative mb-6 h-72 sm:h-80">
         {VALUES.map((v) => (
           <span
             key={v.label}
@@ -146,11 +149,11 @@ function HeroValues() {
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden bg-lima text-ciruela">
-      <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-16 sm:py-24 lg:grid-cols-[1.1fr_1fr]">
+    <section className={cn("relative overflow-hidden bg-lima text-ciruela", SCREEN)}>
+      <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-6 py-14 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:py-8">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.28em]">Plataforma de RR.HH.</p>
-          <h1 className="mt-6 text-5xl leading-[1.02] sm:text-7xl">
+          <h1 className="mt-5 text-5xl leading-[1.02] sm:text-7xl lg:text-6xl xl:text-7xl">
             <span className="sr-only">Recursos Humanos, más simple, más inteligente.</span>
             <span aria-hidden>
               Recursos Humanos,
@@ -167,12 +170,12 @@ function Hero() {
               </span>
             </span>
           </h1>
-          <p className="mt-8 max-w-xl text-lg leading-relaxed">
+          <p className="mt-7 max-w-xl text-lg leading-relaxed">
             <span className="font-display text-[1.15em] font-extrabold lowercase tracking-[-0.045em]">huma</span>{" "}
             ordena y simplifica la gestión de personas en pymes y startups. Tecnología, datos y una
             mirada humana para acompañar a tu equipo en cada etapa, todo en un solo lugar.
           </p>
-          <div className="mt-10 flex flex-wrap items-center gap-3">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button size="lg" className="h-12 rounded-full px-7 text-base" onClick={() => smoothScrollTo("contacto")}>
               Contactarme con HUMA
             </Button>
@@ -196,19 +199,19 @@ function Hero() {
 
 function ModulesSection() {
   return (
-    <section id="modulos" className="relative overflow-hidden bg-background py-24 sm:py-28">
-      <div className="relative z-10 mx-auto max-w-6xl px-6">
-        <div className="mb-16 text-center">
-          <h2 className="relative mx-auto inline-block text-4xl sm:text-5xl">
+    <section id="modulos" className={cn("relative overflow-hidden bg-background py-20", SCREEN, "lg:py-6")}>
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-6">
+        <div className="mb-6 text-center">
+          <h2 className="relative mx-auto inline-block text-4xl sm:text-5xl lg:text-4xl xl:text-5xl">
             HUMA te acompaña en cada etapa.
             <Sparkle className="absolute -right-9 -top-6 h-9 w-9 sm:-right-12 sm:h-11 sm:w-11" />
           </h2>
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground">
+          <p className="mx-auto mt-2 max-w-2xl text-base text-muted-foreground sm:text-lg">
             Gestioná cada etapa de la experiencia de tus colaboradores desde un solo lugar.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map((m) => (
             <ModuleCard key={m.name} m={m} />
           ))}
@@ -260,25 +263,26 @@ function Pricing() {
   const rate = country && rates ? rates.rates[country.currency] : null;
 
   return (
-    <section id="precios" className="relative overflow-hidden bg-white py-24 dark:bg-[#2D1338] sm:py-28">
-      <div className="relative z-10 mx-auto max-w-7xl px-6">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="relative inline-block text-5xl sm:text-7xl">
-            Precios
-            <HandCircle className="absolute -inset-x-6 -inset-y-3 h-[calc(100%+1.5rem)] w-[calc(100%+3rem)] text-rosa" />
-          </h2>
-          <p className="mt-5 text-lg text-muted-foreground">
-            Elegí tu plan según la cantidad de empleados
-          </p>
-        </div>
+    <section id="precios" className={cn("relative overflow-hidden bg-white py-20 dark:bg-[#2D1338]", SCREEN, "lg:py-8")}>
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-6">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <h2 className="relative inline-block text-5xl sm:text-6xl">
+              Precios
+              <HandCircle className="absolute -inset-x-6 -inset-y-3 h-[calc(100%+1.5rem)] w-[calc(100%+3rem)] text-rosa" />
+            </h2>
+            <p className="mt-4 text-lg text-muted-foreground">
+              Elegí tu plan según la cantidad de empleados
+            </p>
+          </div>
 
         {/* Conversor de moneda */}
-        <div className="mx-auto mt-10 flex max-w-xl flex-col items-center gap-3 rounded-3xl border border-border/60 bg-card/70 p-5 backdrop-blur-sm">
-          <p className="text-sm font-black uppercase tracking-[0.15em] text-muted-foreground">
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <p className="text-xs font-black uppercase tracking-[0.15em] text-muted-foreground">
             🌎 Elegí tu moneda
           </p>
           <Select value={countryCode} onValueChange={setCountryCode}>
-            <SelectTrigger className="w-full max-w-xs rounded-full">
+            <SelectTrigger className="w-64 rounded-full">
               <SelectValue placeholder="Seleccioná tu país" />
             </SelectTrigger>
             <SelectContent>
@@ -299,13 +303,14 @@ function Pricing() {
             </p>
           ) : null}
         </div>
+        </div>
 
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
           {TIERS.map((t, i) => (
             <div
               key={t.name}
               className={cn(
-                "group relative flex flex-col overflow-hidden rounded-[2rem] p-8 text-ciruela transition-transform duration-300 hover:-translate-y-1.5",
+                "group relative flex flex-col overflow-hidden rounded-[2rem] p-6 text-ciruela transition-transform duration-300 hover:-translate-y-1.5 lg:p-7",
                 ["bg-lila", "bg-lima ring-4 ring-ciruela", "bg-celeste"][i],
               )}
             >
@@ -314,8 +319,8 @@ function Pricing() {
                   Más elegido
                 </span>
               )}
-              <p className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{t.name.charAt(0) + t.name.slice(1).toLowerCase()}</p>
-              <div className="mt-6 flex items-baseline gap-2">
+              <p className="font-display text-4xl font-extrabold tracking-tight">{t.name.charAt(0) + t.name.slice(1).toLowerCase()}</p>
+              <div className="mt-3 flex items-baseline gap-2">
                 <p className="text-5xl font-black tracking-tight">${t.usd}</p>
                 <p className="text-sm font-medium opacity-80">USD / mes</p>
               </div>
@@ -325,24 +330,15 @@ function Pricing() {
                 </p>
               ) : null}
 
-              <ul className="mt-5 space-y-1.5 text-sm font-semibold opacity-90">
+              <ul className="mt-4 flex-1 space-y-2 text-sm font-semibold">
                 {t.limits.map((l) => (
-                  <li key={l}>· {l}</li>
-                ))}
-              </ul>
-
-              <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                {features.map((f) => (
-                  <li key={f} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: "#3A1747" }} />
-                    <span className="opacity-90">{f}</span>
-                  </li>
+                  <li key={l} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: "#3A1747" }} />{l}</li>
                 ))}
               </ul>
 
               <button
                 onClick={() => selectPlanAndScroll(t.name)}
-                className="mt-8 w-full rounded-full bg-ciruela px-5 py-4 text-sm font-semibold uppercase tracking-[0.14em] text-crema transition-opacity hover:opacity-90"
+                className="mt-6 w-full rounded-full bg-ciruela px-5 py-4 text-sm font-semibold uppercase tracking-[0.14em] text-crema transition-opacity hover:opacity-90"
               >
                 {t.cta}
               </button>
@@ -350,7 +346,16 @@ function Pricing() {
           ))}
         </div>
 
-        <p className="mx-auto mt-8 max-w-2xl text-center text-xs text-muted-foreground">
+        {/* Todos los planes incluyen todos los módulos: se muestran una sola vez. */}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <span className="mr-1 text-xs font-black uppercase tracking-[0.15em] text-muted-foreground">Todos los planes incluyen</span>
+          {features.map((f) => (
+            <span key={f} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium">
+              <CheckCircle2 className="h-3.5 w-3.5" style={{ color: "#3A1747" }} />{f}
+            </span>
+          ))}
+        </div>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-xs text-muted-foreground">
           El valor en moneda local es aproximado y puede variar según el tipo de cambio vigente.
         </p>
       </div>
@@ -362,7 +367,7 @@ function Pricing() {
 
 function FinalCTA() {
   return (
-    <section id="contactanos" className="relative overflow-hidden bg-ciruela py-24 sm:py-28">
+    <section id="contactanos" className={cn("relative overflow-hidden bg-ciruela py-24 sm:py-28", "scroll-mt-[84px]")}>
       <div className="relative mx-auto max-w-5xl px-6 text-center text-crema">
         {/* El patrón va sobre rosa, como en el brief (pág. 6) */}
         <div className="mb-12 inline-flex rounded-full bg-rosa px-5 py-2.5">

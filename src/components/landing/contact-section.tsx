@@ -10,8 +10,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { CalendarDays, CheckCircle2 } from "lucide-react";
-import hireArt from "@/assets/hire-team.png.asset.json";
-import partnerArt from "@/assets/partner-team.png.asset.json";
+import { HumaIsotype } from "@/components/huma-logo";
+import { HumiAvatar } from "@/components/humi-avatar";
+import { HandArrow, HandUnderline, Sparkle } from "@/components/brand";
 import { submitContactForm } from "@/lib/contact.functions";
 
 export const HUMA_INBOX = "opsbyhuma@gmail.com";
@@ -34,8 +35,8 @@ export function selectPlanAndScroll(plan: string) {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5">
-      <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="space-y-1">
+      <Label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </Label>
       {children}
@@ -235,82 +236,55 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
   };
 
   return (
-    <form className="space-y-5" onSubmit={submit}>
-      <h3 className="text-2xl tracking-tight">¿Estás listo para potenciar a tu empresa?</h3>
-
-      <div className="grid gap-4 sm:grid-cols-2">
+    <form className="space-y-3" onSubmit={submit}>
+      <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Nombre"><Input required name="nombre" placeholder="Ailu" /></Field>
         <Field label="Apellido"><Input required name="apellido" placeholder="Sommer" /></Field>
-      </div>
-
-      <Field label="Correo empresarial">
-        <Input required name="email" type="email" placeholder="nombre@empresa.com" />
-      </Field>
-      <Field label="Nombre de la empresa"><Input required name="empresa" placeholder="Empresa S.A." /></Field>
-
-      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Correo empresarial"><Input required name="email" type="email" placeholder="nombre@empresa.com" /></Field>
+        <Field label="Nombre de la empresa"><Input required name="empresa" placeholder="Empresa S.A." /></Field>
         <Field label="Cantidad de empleados">
           <Select value={empleados} onValueChange={setEmpleados}>
             <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
-            <SelectContent>
-              {TAMANIOS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-            </SelectContent>
+            <SelectContent>{TAMANIOS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
         <Field label="País">
           <Select value={pais} onValueChange={setPais}>
             <SelectTrigger><SelectValue placeholder="Elegí tu país" /></SelectTrigger>
-            <SelectContent>
-              {PAISES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-            </SelectContent>
+            <SelectContent>{PAISES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
-      </div>
-
-      {pais === "Otro" && (
-        <Field label="¿De qué país sos?">
-          <Input required value={otroPais} onChange={(e) => setOtroPais(e.target.value)} placeholder="Escribí tu país" />
+        {pais === "Otro" && (
+          <Field label="¿De qué país sos?"><Input required value={otroPais} onChange={(e) => setOtroPais(e.target.value)} placeholder="Escribí tu país" /></Field>
+        )}
+        <Field label="Plan de interés">
+          <Select value={plan} onValueChange={setPlan}>
+            <SelectTrigger><SelectValue placeholder="Elegí un plan" /></SelectTrigger>
+            <SelectContent>{PLANES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+          </Select>
         </Field>
-      )}
-
-      <Field label="Plan de interés">
-        <Select value={plan} onValueChange={setPlan}>
-          <SelectTrigger><SelectValue placeholder="Elegí un plan" /></SelectTrigger>
-          <SelectContent>
-            {PLANES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </Field>
-
-      <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-        <Field label="Código de área"><Input required name="area" placeholder="+54 11" /></Field>
-        <Field label="Número de teléfono"><Input required name="telefono" placeholder="5555 5555" /></Field>
-      </div>
-
-      <Field label="¿Cómo nos conociste?">
-        <Select value={origen} onValueChange={setOrigen}>
-          <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
-          <SelectContent>
-            {ORIGENES.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </Field>
-
-      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Teléfono">
+          <div className="flex gap-2">
+            <Input required name="area" placeholder="+54 11" className="w-24" aria-label="Código de área" />
+            <Input required name="telefono" placeholder="5555 5555" aria-label="Número de teléfono" />
+          </div>
+        </Field>
+        <Field label="¿Cómo nos conociste?">
+          <Select value={origen} onValueChange={setOrigen}>
+            <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
+            <SelectContent>{ORIGENES.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+          </Select>
+        </Field>
         <Field label="Medio de comunicación">
           <Select value={medio} onValueChange={setMedio}>
             <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
-            <SelectContent>
-              {MEDIOS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-            </SelectContent>
+            <SelectContent>{MEDIOS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
         <Field label="Horario de contacto">
           <Select value={horario} onValueChange={setHorario}>
             <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
-            <SelectContent>
-              {HORARIOS.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
-            </SelectContent>
+            <SelectContent>{HORARIOS.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
       </div>
@@ -325,12 +299,12 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
       )}
 
       <Field label="Consulta o comentario (opcional)">
-        <Textarea name="comentario" rows={4} placeholder="Contanos qué necesitás" />
+        <Textarea name="comentario" rows={2} placeholder="Contanos qué necesitás" />
       </Field>
 
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
-      <Button type="submit" disabled={sending} className="w-full rounded-full py-6 text-sm font-black uppercase tracking-[0.15em]">
+      <Button type="submit" disabled={sending} className="w-full rounded-full py-4 text-sm font-black uppercase tracking-[0.15em]">
         {sending ? "Enviando..." : "Enviar solicitud"}
       </Button>
 
@@ -378,59 +352,47 @@ function PartnerForm() {
   };
 
   return (
-    <form className="space-y-5" onSubmit={submit}>
-      <h3 className="text-2xl tracking-tight">¿Querés ser partner de HUMA?</h3>
-
-      <div className="grid gap-4 sm:grid-cols-2">
+    <form className="space-y-3" onSubmit={submit}>
+      <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Nombre"><Input required name="nombre" placeholder="Nombre" /></Field>
         <Field label="Apellido"><Input required name="apellido" placeholder="Apellido" /></Field>
-      </div>
-
-      <Field label="Correo empresarial">
-        <Input required name="email" type="email" placeholder="nombre@empresa.com" />
-      </Field>
-      <Field label="Nombre de la empresa"><Input required name="empresa" placeholder="Empresa S.A." /></Field>
-
-      <Field label="País">
-        <Select value={pais} onValueChange={setPais}>
-          <SelectTrigger><SelectValue placeholder="Elegí tu país" /></SelectTrigger>
-          <SelectContent>
-            {PAISES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </Field>
-
-      {pais === "Otro" && (
-        <Field label="¿De qué país sos?">
-          <Input required value={otroPais} onChange={(e) => setOtroPais(e.target.value)} placeholder="Escribí tu país" />
+        <Field label="Correo empresarial"><Input required name="email" type="email" placeholder="nombre@empresa.com" /></Field>
+        <Field label="Nombre de la empresa"><Input required name="empresa" placeholder="Empresa S.A." /></Field>
+        <Field label="País">
+          <Select value={pais} onValueChange={setPais}>
+            <SelectTrigger><SelectValue placeholder="Elegí tu país" /></SelectTrigger>
+            <SelectContent>{PAISES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+          </Select>
         </Field>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-        <Field label="Código de área"><Input required name="area" placeholder="+54 11" /></Field>
-        <Field label="Número de teléfono"><Input required name="telefono" placeholder="5555 5555" /></Field>
+        {pais === "Otro" && (
+          <Field label="¿De qué país sos?"><Input required value={otroPais} onChange={(e) => setOtroPais(e.target.value)} placeholder="Escribí tu país" /></Field>
+        )}
+        <Field label="Teléfono">
+          <div className="flex gap-2">
+            <Input required name="area" placeholder="+54 11" className="w-24" aria-label="Código de área" />
+            <Input required name="telefono" placeholder="5555 5555" aria-label="Número de teléfono" />
+          </div>
+        </Field>
+        <Field label="¿Cómo nos conociste?">
+          <Select value={origen} onValueChange={setOrigen}>
+            <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
+            <SelectContent>{ORIGENES.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+          </Select>
+        </Field>
       </div>
 
-      <Field label="¿Cómo nos conociste?">
-        <Select value={origen} onValueChange={setOrigen}>
-          <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
-          <SelectContent>
-            {ORIGENES.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </Field>
-
-      <Field label="¿Qué aporte podrías dar a nuestra comunidad de partnerships?">
-        <Textarea required name="aporte" rows={4} placeholder="Contanos sobre tu red, tu experiencia o tu propuesta" />
-      </Field>
-
-      <Field label="Consulta o comentario (opcional)">
-        <Textarea name="comentario" rows={3} placeholder="Algo más que quieras contarnos" />
-      </Field>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Field label="¿Qué aporte podrías dar a nuestra comunidad?">
+          <Textarea required name="aporte" rows={3} placeholder="Contanos sobre tu red, tu experiencia o tu propuesta" />
+        </Field>
+        <Field label="Consulta o comentario (opcional)">
+          <Textarea name="comentario" rows={3} placeholder="Algo más que quieras contarnos" />
+        </Field>
+      </div>
 
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
-      <Button type="submit" disabled={sending} className="w-full rounded-full py-6 text-sm font-black uppercase tracking-[0.15em]">
+      <Button type="submit" disabled={sending} className="w-full rounded-full py-4 text-sm font-black uppercase tracking-[0.15em]">
         {sending ? "Enviando..." : "Quiero ser partner"}
       </Button>
 
@@ -455,60 +417,64 @@ export function ContactSection() {
     return () => window.removeEventListener("huma-select-plan", onPlan);
   }, []);
 
-  const art = tab === "contratar" ? hireArt : partnerArt;
-  const artAlt =
-    tab === "contratar"
-      ? "Equipo de cuatro personas trabajando junto a una laptop"
-      : "Dos personas conversando sobre una alianza de negocios";
-
   return (
-    <section id="contacto" className="relative overflow-hidden bg-background py-24">
+    <section id="contacto" className="relative scroll-mt-[84px] overflow-hidden bg-lila py-16 lg:flex lg:min-h-[calc(100svh-84px)] lg:flex-col lg:justify-center lg:py-4">
+      {/* Formas de la paleta alrededor del formulario (decorativas). */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-lima" />
+        <div className="absolute -right-16 top-10 h-56 w-56 rounded-[45%_55%_60%_40%] bg-rosa" />
+        <div className="absolute -bottom-28 left-[8%] h-80 w-80 rounded-[60%_40%_45%_55%] bg-celeste" />
+        <div className="absolute -bottom-20 right-[14%] h-48 w-48 rounded-full bg-ciruela" />
+        <HumaIsotype variant="principal" className="absolute right-[4%] top-[42%] hidden h-28 w-28 -rotate-12 xl:block" />
+        <Sparkle className="absolute left-[18%] top-[12%] h-10 w-10" />
+        <Sparkle className="absolute bottom-[16%] right-[6%] h-8 w-8" />
+        <span className="absolute left-[3%] top-[44%] hidden -rotate-6 bg-rosa px-4 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-ciruela shadow-sm xl:block">Cercanía</span>
+        <span className="absolute left-[5%] top-[60%] hidden rotate-3 bg-ciruela px-4 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-lima shadow-sm xl:block">Orden</span>
+        <HandArrow className="absolute left-[9%] top-[30%] hidden h-14 w-24 rotate-12 text-ciruela xl:block" />
+      </div>
 
-      <div className="mx-auto max-w-7xl px-6">
-        <div className="grid items-stretch gap-10 lg:grid-cols-[0.85fr_1.15fr]">
-          {/* Visual */}
-          <div className="relative hidden overflow-hidden rounded-[2.5rem] border border-border/50 lg:block">
-            <img
-              src={art.url}
-              alt={artAlt}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-            {/* Fotografía de marca: degradé ciruela → rosa con texto en lima (brief pág. 6) */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-ciruela/90 via-ciruela/45 to-rosa/55" />
-            <div className="absolute inset-x-0 bottom-0 p-8">
-              <p className="font-display text-3xl font-extrabold leading-tight text-lima">
-                {tab === "contratar"
-                  ? "RRHH tiene muchos procesos. HUMA los conecta en un solo lugar."
-                  : "Crecé junto a HUMA: partners que hacen equipo."}
-              </p>
-            </div>
+      <div className="relative mx-auto w-full max-w-4xl px-4 sm:px-6">
+        <div className="mb-4 text-center text-ciruela">
+          <h2 className="text-4xl sm:text-5xl lg:text-4xl">
+            {tab === "contratar" ? (
+              <>¿Listo para{" "}
+                <span className="relative inline-block">potenciar<HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-rosa" /></span>{" "}
+                a tu empresa?</>
+            ) : (
+              <>Crecé junto a{" "}
+                <span className="relative inline-block">HUMA<HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-rosa" /></span></>
+            )}
+          </h2>
+          <p className="mt-2 text-sm text-ciruela/80 sm:text-base">
+            {tab === "contratar" ? "Contanos de tu equipo y te contactamos en menos de 48 h." : "Sumate a la red de partners que acercan HUMA a más equipos."}
+          </p>
+        </div>
+
+        <div className="relative rounded-[2.5rem] border-[3px] border-ciruela bg-card p-5 shadow-[8px_8px_0_0_#3A1747] sm:p-6 lg:p-5">
+          {/* Humi saluda desde el borde de la tarjeta */}
+          <div aria-hidden className="absolute -right-5 -top-10 hidden h-20 w-20 place-items-center rounded-full border-[3px] border-ciruela bg-lima sm:grid">
+            <HumiAvatar className="humi-float h-14 w-14" waving />
           </div>
 
-          {/* Formularios */}
-          <div className="rounded-[2.5rem] border border-border bg-card p-7 sm:p-10">
-            <div className="mb-8 grid grid-cols-2 gap-2 rounded-full border border-border/60 bg-secondary/60 p-1.5">
-              {([
-                ["contratar", "Contratar HUMA"],
-                ["partner", "Convertite en partner"],
-              ] as const).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setTab(id)}
-                  className={`rounded-full px-4 py-3 text-xs font-semibold uppercase tracking-[0.12em] transition-all ${
-                    tab === id
-                      ? "bg-ciruela text-crema"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {tab === "contratar" ? <HireForm plan={plan} setPlan={setPlan} /> : <PartnerForm />}
+          <div className="mx-auto mb-4 grid max-w-lg grid-cols-2 gap-2 rounded-full border border-border/60 bg-secondary/60 p-1.5">
+            {([
+              ["contratar", "Contratar HUMA"],
+              ["partner", "Convertite en partner"],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`rounded-full px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition-all ${
+                  tab === id ? "bg-ciruela text-crema" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
+
+          {tab === "contratar" ? <HireForm plan={plan} setPlan={setPlan} /> : <PartnerForm />}
         </div>
       </div>
     </section>
