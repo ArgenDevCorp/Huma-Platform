@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -19,7 +20,7 @@ import { employees } from "@/lib/sample-data";
 import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER } from "@/lib/doc-categories";
 import { peopleStore } from "@/lib/people-store";
 
-export const Route = createFileRoute("/dashboard/documents")({ component: DocumentsPage });
+export const Route = createFileRoute("/dashboard/documents")({ head: () => humaHead("Documentos", "Envío de documentos para firma y seguimiento de su estado."), component: DocumentsPage });
 
 type DocStatus = "pending" | "signed" | "expired" | "cancelled";
 type SignDoc = {

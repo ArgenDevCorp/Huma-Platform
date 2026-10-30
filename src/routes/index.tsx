@@ -66,9 +66,11 @@ function Nav() {
   };
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-md">
-      <div className="mx-auto flex h-24 max-w-7xl items-center justify-between px-6">
-        <Link to="/" className="flex items-center">
-          <HumaLogo size="lg" />
+      <div className="mx-auto flex h-24 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
+        <Link to="/" className="flex shrink-0 items-center">
+          {/* En celulares el logo grande y los dos botones no entran en una sola fila */}
+          <span className="sm:hidden"><HumaLogo size="sm" /></span>
+          <span className="hidden sm:inline-flex"><HumaLogo size="lg" /></span>
         </Link>
         <nav className="hidden items-center gap-10 text-base font-medium text-muted-foreground md:flex">
           <a href="#modulos" onClick={handle("modulos")} className="transition-colors hover:text-foreground">
@@ -81,15 +83,15 @@ function Nav() {
             Contacto
           </a>
         </nav>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3">
           <Link to="/login">
-            <Button variant="ghost" className="h-10 text-sm font-semibold uppercase tracking-wide">
+            <Button variant="ghost" className="h-10 px-2 text-xs font-semibold uppercase tracking-wide sm:px-4 sm:text-sm">
               Soy Humate
             </Button>
           </Link>
           <Button
             onClick={() => smoothScrollTo("contacto")}
-            className="h-10 rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-6 text-sm font-semibold text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
+            className="h-10 rounded-full bg-gradient-to-r from-[#6e1b87] to-[#896bcf] px-3 text-xs font-semibold sm:px-6 sm:text-sm text-white shadow-md shadow-[#896bcf]/30 hover:opacity-95"
           >
             Quiero ser parte
           </Button>

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,8 @@ import { CheckCircle2, FileText, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { HumaLogo } from "@/components/huma-logo";
 import { DOC_CATEGORIES } from "@/lib/doc-categories";
+import { addPreboardingUploads } from "@/lib/legajo-store";
+import { usePeopleStore } from "@/lib/people-store";
 
 export const Route = createFileRoute("/preboarding/$token")({
   component: PreboardingUpload,
@@ -24,17 +26,6 @@ export const Route = createFileRoute("/preboarding/$token")({
   }),
 });
 
-type PreboardingUploadRecord = {
-  token: string;
-  personId: string;
-  name: string;
-  category: string;
-  size: number;
-  uploadedAt: string;
-};
-
-const STORAGE_KEY = "huma-preboarding-uploads";
-
 type PendingFile = {
   id: string;
   file: File;
@@ -44,7 +35,15 @@ type PendingFile = {
 
 function PreboardingUpload() {
   const { token } = Route.useParams();
-  const personId = token.split("-")[0] || token;
+  // El token se resuelve contra los links generados en Onboarding o en el alta,
+  // así los documentos quedan vinculados al legajo de la persona correcta.
+  const store = usePeopleStore();
+  const linked = store.preboardingLinks[token];
+  const added = store.addedPeople.find((p) => p.preboardingToken === token);
+  // Los links viven en el navegador: hasta montar en el cliente no se puede saber si el token es válido.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const person = linked ?{ id: linked.personId, name: linked.personName } : added ? { id: added.id, name: added.name } : null;
 
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -84,19 +83,20 @@ function PreboardingUpload() {
       toast.error("Agregá al menos un documento antes de enviar");
       return;
     }
+    if (!person) return;
+    if (files.some((f) => !f.name.trim())) {
+      toast.error("Cada documento necesita un nombre");
+      return;
+    }
     try {
-      const existingRaw = window.localStorage.getItem(STORAGE_KEY);
-      const existing: PreboardingUploadRecord[] = existingRaw ? JSON.parse(existingRaw) : [];
-      const uploadedAt = new Date().toISOString();
-      const records: PreboardingUploadRecord[] = files.map((f) => ({
+      addPreboardingUploads(files.map((f) => ({
         token,
-        personId,
-        name: f.name,
+        personId: person.id,
+        personName: person.name,
+        name: f.name.trim(),
         category: f.category,
         size: f.file.size,
-        uploadedAt,
-      }));
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...existing, ...records]));
+      })));
       setSubmitted(true);
       toast.success("Documentación enviada correctamente");
     } catch {
@@ -111,7 +111,14 @@ function PreboardingUpload() {
           <HumaLogo />
         </div>
 
-        {submitted ? (
+        {!mounted ? null : !person ? (
+          <Card className="p-10 text-center">
+            <h1 className="text-2xl font-black tracking-tight">Link no válido</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Este link de pre-boarding no existe o ya no está activo. Pedile a RRHH que te envíe uno nuevo.
+            </p>
+          </Card>
+        ) : submitted ? (
           <Card className="p-10 text-center">
             <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-300">
               <CheckCircle2 className="h-8 w-8" />
@@ -123,7 +130,7 @@ function PreboardingUpload() {
           </Card>
         ) : (
           <Card className="p-8">
-            <h1 className="text-2xl font-black tracking-tight">¡Bienvenido/a a HUMA!</h1>
+            <h1 className="text-2xl font-black tracking-tight">¡Bienvenido/a a HUMA, {person.name.split(" ")[0]}!</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Antes de tu primer día necesitamos que nos envíes tu documentación de ingreso.
               Subí tus archivos en formato PDF, indicá un nombre y la categoría correspondiente.

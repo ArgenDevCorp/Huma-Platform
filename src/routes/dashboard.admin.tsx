@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -15,7 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/dashboard/admin")({ component: Admin });
+export const Route = createFileRoute("/dashboard/admin")({ head: () => humaHead("Administración", "Configuración de secciones, usuarios y permisos del espacio de trabajo."), component: Admin });
 
 const VIOLET = "#6e1b87";
 const TURQ = "#17afb7";

@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { AuthLayout } from "@/components/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FormEvent } from "react";
 
-export const Route = createFileRoute("/register")({ component: Register });
+export const Route = createFileRoute("/register")({ head: () => humaHead("Crear cuenta", "Creá tu cuenta de HUMA y empezá a gestionar el onboarding de tu equipo."), component: Register });
 
 function Register() {
   const navigate = useNavigate();

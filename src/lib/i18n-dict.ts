@@ -112,4 +112,29 @@ export const EN_DICT: Record<string, string> = {
   "Agregar nuevo colaborador": "Add new employee", "Renuncia voluntaria": "Voluntary resignation",
   "Mejor oferta externa": "Better external offer", "Fin de proyecto": "End of project", "Motivos personales": "Personal reasons",
   "Cambio de rubro": "Career change", "Despido": "Dismissal", "Buscar por nombre, apellido, área, puesto, país, modalidad o mail…": "Search by name, area, position, country, work mode or email…",
+  // Estados del ciclo de vida, pendientes y altas
+  "En proceso de baja": "Leaving", "Próximo ingreso": "Upcoming hire",
+  "Buscar en todos los campos": "Search all fields", "Buscar colaboradores…": "Search employees…",
+  "No hay bajas en curso.": "No departures in progress.", "Sin tareas para este período.": "No tasks for this period.",
+  "Tareas que deben realizarse hoy": "Tasks due today", "Tareas programadas para mañana": "Tasks scheduled for tomorrow",
+  "Tareas futuras": "Upcoming tasks", "Checklist completado": "Checklist completed",
+  "Altas en borrador": "Draft hires", "¿Eliminar este borrador?": "Delete this draft?", "Borrador": "Draft",
+  "Link no válido": "Invalid link", "Ver offboarding": "View offboarding", "Ver onboarding": "View onboarding",
+  "Nueva tarea": "New task", "Nueva fase": "New phase", "Ocultar": "Hide",
+  "Ocultar fase": "Hide phase", "Subir": "Move up", "Bajar": "Move down",
+  // Fragmentos: React separa "{n} en offboarding" en nodos de texto distintos
+  "en offboarding": "in offboarding", "en onboarding": "in onboarding", "· ordenadas cronológicamente": "· sorted by date",
+  "pasos completados": "steps completed", "de": "of", "Último día:": "Last day:",
 };
+
+/** Textos con partes variables (números, nombres) que no entran en el diccionario fijo. */
+export const EN_PATTERNS: [RegExp, string][] = [
+  [/^(\d+) en offboarding$/, "$1 in offboarding"],
+  [/^(\d+) en onboarding$/, "$1 in onboarding"],
+  [/^(\d+) de (\d+) pasos completados$/, "$1 of $2 steps completed"],
+  [/^(\d+)\/(\d+) completados$/, "$1/$2 completed"],
+  [/^Todos · (.+)$/, "All · $1"],
+  [/^(Hoy|Mañana|Próximos 7 días) · ordenadas cronológicamente$/, "$1 · sorted by date"],
+  [/^Último día: (.+)$/, "Last day: $1"],
+  [/^Altas en borrador \((\d+)\)$/, "Draft hires ($1)"],
+];

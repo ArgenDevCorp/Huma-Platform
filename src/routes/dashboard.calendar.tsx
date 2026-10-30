@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import {
@@ -16,9 +17,11 @@ import {
 } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { employees } from "@/lib/sample-data";
+import { usePeopleStore } from "@/lib/people-store";
+import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
+import { peopleEvents } from "@/lib/people-events";
 
-export const Route = createFileRoute("/dashboard/calendar")({ component: CalendarPage });
+export const Route = createFileRoute("/dashboard/calendar")({ head: () => humaHead("Calendario", "Ingresos, últimos días, cumpleaños y aniversarios del equipo en un solo calendario."), component: CalendarPage });
 
 type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" | "company";
 
@@ -51,63 +54,13 @@ function pad(n: number) { return n.toString().padStart(2, "0"); }
 function fmt(y: number, m: number, d: number) { return `${y}-${pad(m + 1)}-${pad(d)}`; }
 function todayParts() { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth(), d: t.getDate() }; }
 
-function autoEventsFor(year: number, month: number): CalEvent[] {
-  const out: CalEvent[] = [];
-  employees.forEach((e) => {
-    const [, bm, bd] = e.birthday.split("-").map(Number);
-    if (bm - 1 === month) {
-      out.push({
-        id: `auto-b-${e.id}-${year}`,
-        date: fmt(year, month, bd),
-        type: "birthday",
-        title: `Cumple de ${e.name}`,
-        person: e.name,
-        team: e.dept,
-        auto: true,
-      });
-    }
-    const [jy, jm, jd] = e.joined.split("-").map(Number);
-    if (jm - 1 === month && year > jy) {
-      out.push({
-        id: `auto-a-${e.id}-${year}`,
-        date: fmt(year, month, jd),
-        type: "anniversary",
-        title: `Aniversario · ${e.name}`,
-        person: e.name,
-        team: e.dept,
-        auto: true,
-      });
-    }
-    if (year === jy) {
-      const fm2 = new Date(jy, jm - 1, jd);
-      fm2.setDate(fm2.getDate() + 30);
-      if (fm2.getMonth() === month && fm2.getFullYear() === year) {
-        out.push({
-          id: `auto-fm-${e.id}`,
-          date: fmt(fm2.getFullYear(), fm2.getMonth(), fm2.getDate()),
-          type: "firstMonth",
-          title: `Primer mes · ${e.name}`,
-          person: e.name,
-          team: e.dept,
-          auto: true,
-        });
-      }
-      if (jm - 1 === month) {
-        out.push({
-          id: `auto-i-${e.id}`,
-          date: fmt(year, month, jd),
-          type: "ingreso",
-          title: `Ingreso · ${e.name}`,
-          person: e.name,
-          team: e.dept,
-          auto: true,
-        });
-      }
-    }
-  });
-  // Sample exits and company events
+// Los eventos automáticos salen del modelo compartido de personas: así las bajas,
+// cancelaciones y reactivaciones de Nómina se reflejan también en el calendario.
+function autoEventsFor(people: PayrollPerson[], year: number, month: number): CalEvent[] {
+  const prefix = `${year}-${pad(month + 1)}`;
+  const out: CalEvent[] = peopleEvents(people, year).filter((e) => e.date.startsWith(prefix));
+  // Evento de empresa de ejemplo
   if (month === 5 && year === 2025) {
-    out.push({ id: "exit-1", date: "2025-06-22", type: "exit", title: "Último día · Gustavo Índigo", person: "Gustavo Índigo", team: "Comercial", auto: true });
     out.push({ id: "co-1", date: "2025-06-30", type: "company", title: "All-Hands trimestral", team: "Toda la empresa", auto: true });
   }
   return out;
@@ -126,7 +79,9 @@ function CalendarPage() {
     new Set<EventType>(["birthday","anniversary","firstMonth","ingreso","exit","company"]),
   );
 
-  const auto = useMemo(() => autoEventsFor(year, month), [year, month]);
+  const store = usePeopleStore();
+  const people = useMemo(() => payrollModel(store, new Date().toLocaleDateString("sv-SE")).all, [store]);
+  const auto = useMemo(() => autoEventsFor(people, year, month), [people, year, month]);
   const all = useMemo(
     () => [
       ...auto,

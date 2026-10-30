@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -15,9 +16,10 @@ import {
   Plus, Layers,
 } from "lucide-react";
 import {
-  offboardingPhases, offboardingInProgress, offboardingNext7Days,
+  offboardingPhases, offboardingInProgress,
   type OnbStep, type OnbPhase,
 } from "@/lib/sample-data";
+import { checklistStats, markStepDone, offboardingChecklistFor, pendingAcross } from "@/lib/onboarding-model";
 import { cn } from "@/lib/utils";
 import { payrollModel } from "@/lib/payroll-model";
 import { peopleStore, usePeopleStore } from "@/lib/people-store";
@@ -25,11 +27,13 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { PendingTasks } from "@/components/pending-tasks";
 
-export const Route = createFileRoute("/dashboard/offboarding")({ component: Offboarding });
+export const Route = createFileRoute("/dashboard/offboarding")({ head: () => humaHead("Offboarding", "Bajas en curso con su checklist de salida y tareas pendientes por persona."), component: Offboarding });
 
 const CORAL = "#c96a7e";
 const VIOLET = "#6e1b87";
 const TURQ = "#17afb7";
+const STORAGE_KEY = "huma-offboarding-checklists";
+type SavedChecklist = { phases: OnbPhase[]; tasks: number[] };
 
 function StepRow({
   step, onToggle, canUp, canDown, onUp, onDown, onHide,
@@ -46,7 +50,7 @@ function StepRow({
         <p className={cn("text-sm font-medium", step.done && "text-muted-foreground line-through")}>{step.title}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> {step.owner}</span>
-          <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {step.due}</span>
+          <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {/^\d{4}-/.test(step.due) ? step.due.split("-").reverse().join("/") : step.due}</span>
           {step.automation && (
             <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-primary">
               <Zap className="h-3 w-3" /> {step.automation}
@@ -216,12 +220,58 @@ function PeopleInProgress({
 function Offboarding() {
   const store = usePeopleStore();
   const model = useMemo(() => payrollModel(store, new Date().toLocaleDateString('sv-SE')), [store]);
-  const people = model.leaving.filter(p => p.lifecycle === 'En proceso de baja' || store.startedOffboarding.includes(p.name)).map(p => ({ id: p.id, name: p.name, role: p.role, area: p.dept, lastDay: p.exitDate.split('-').reverse().join('/'), progress: 0, stepsDone: 0, stepsTotal: 7, nextAction: 'Revisar documentación de salida', owner: p.lead, initials: p.name.split(' ').map(w => w[0]).slice(0,2).join('') }));
+  const leaving = model.leaving.filter(p => p.lifecycle === 'En proceso de baja' || store.startedOffboarding.includes(p.name));
   const [cancelPerson, setCancelPerson] = useState<{ id: string; name: string } | null>(null);
 
+  // Cada persona en offboarding tiene su propio checklist, guardado localmente.
+  const [checklists, setChecklists] = useState<Record<string, SavedChecklist>>({});
+  const [checklistsReady, setChecklistsReady] = useState(false);
+  const [loadedId, setLoadedId] = useState('');
   const [phases, setPhases] = useState<OnbPhase[]>(offboardingPhases);
   const [selectedPerson, setSelectedPerson] = useState('');
   const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set());
+  const currentId = leaving.find(p => p.id === selectedPerson)?.id ?? leaving[0]?.id ?? '';
+  const phasesFor = (id: string, exitDate: string) =>
+    id === currentId && loadedId === currentId ? phases : checklists[id]?.phases ?? offboardingChecklistFor(exitDate);
+  const people = leaving.map(p => {
+    const c = checklistStats(phasesFor(p.id, p.exitDate));
+    return { id: p.id, name: p.name, role: p.role, area: p.dept, lastDay: p.exitDate.split('-').reverse().join('/'), progress: c.progress, stepsDone: c.done, stepsTotal: c.total, nextAction: c.next?.title ?? 'Checklist completado', owner: c.next?.owner ?? p.lead, initials: p.name.split(' ').map(w => w[0]).slice(0,2).join('') };
+  });
+  const persistChecklist = (id: string, checklist: SavedChecklist) =>
+    setChecklists(all => {
+      const next = { ...all, [id]: checklist };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* almacenamiento no disponible: se mantiene en memoria */ }
+      return next;
+    });
+  useEffect(() => {
+    try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) setChecklists(JSON.parse(raw)); } catch { /* datos guardados ilegibles: se usa el checklist por defecto */ }
+    setChecklistsReady(true);
+  }, []);
+  useEffect(() => {
+    const person = leaving.find(p => p.id === currentId);
+    const saved = checklists[currentId];
+    setPhases(saved?.phases ?? offboardingChecklistFor(person?.exitDate ?? new Date().toLocaleDateString('sv-SE')));
+    setHiddenIds(new Set(saved?.tasks ?? []));
+    setShowHidden(false);
+    setLoadedId(checklistsReady ? currentId : '');
+  }, [currentId, checklistsReady]);
+  useEffect(() => {
+    // Solo guardar cuando las fases en pantalla ya son las de la persona actual.
+    if (!checklistsReady || !currentId || loadedId !== currentId) return;
+    persistChecklist(currentId, { phases, tasks: [...hiddenIds] });
+  }, [phases, hiddenIds, loadedId]);
+
+  const pendingRows = pendingAcross(leaving.map(p => ({ id: p.id, name: p.name, phases: phasesFor(p.id, p.exitDate) })), new Date().toLocaleDateString('sv-SE'));
+  const completeTask = (taskId: number) => {
+    const row = pendingRows.find(r => r.task.id === taskId);
+    if (!row) return;
+    if (row.personId === currentId) { setPhases(ps => markStepDone(ps, row.stepId)); return; }
+    const person = leaving.find(p => p.id === row.personId);
+    persistChecklist(row.personId, {
+      phases: markStepDone(phasesFor(row.personId, person?.exitDate ?? ''), row.stepId),
+      tasks: checklists[row.personId]?.tasks ?? [],
+    });
+  };
   const [showHidden, setShowHidden] = useState(false);
   const [cancelledExits, setCancelledExits] = useState<string[]>([]);
   const checklistRef = useRef<HTMLDivElement | null>(null);
@@ -263,7 +313,7 @@ function Offboarding() {
   ]), [people.length]);
 
 
-  const current = people.find(h => h.id === selectedPerson) ?? people[0];
+  const current = people.find(h => h.id === currentId);
   const hiddenCount = hiddenIds.size;
 
   return (
@@ -311,7 +361,7 @@ function Offboarding() {
       <Dialog open={!!cancelPerson} onOpenChange={v => !v && setCancelPerson(null)}><DialogContent><DialogHeader><DialogTitle>Cancelar baja</DialogTitle></DialogHeader><p>¿Deseás cancelar la baja de {cancelPerson?.name}?</p><DialogFooter><Button variant="outline" onClick={() => setCancelPerson(null)}>Volver</Button><Button onClick={() => { if (!cancelPerson) return; peopleStore.cancelExit(cancelPerson); setCancelPerson(null); toast.success('Baja cancelada'); }}>Sí, cancelar baja</Button></DialogFooter></DialogContent></Dialog>
       {people.length === 0 && <p className="text-muted-foreground">No hay bajas en curso.</p>}
       {/* Checklist */}
-      <div ref={checklistRef} className="space-y-4 scroll-mt-24">
+      <div ref={checklistRef} className={cn("space-y-4 scroll-mt-24", !current && "hidden")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Checklist de offboarding</h2>
@@ -370,7 +420,9 @@ function Offboarding() {
       {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
       <PendingTasks
         title="Pendientes de Offboarding"
-        tasks={offboardingNext7Days}
+        tasks={pendingRows.map(r => r.task)}
+        doneIds={pendingRows.filter(r => r.done).map(r => r.task.id)}
+        onComplete={completeTask}
         accent="bg-rose-500/12 text-rose-600 dark:text-rose-300"
       />
 

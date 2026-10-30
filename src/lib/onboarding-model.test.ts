@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import {
+  checklistFor, checklistPending, checklistStats, markStepDone,
+  offboardingChecklistFor, pendingAcross, validIsoDate, validTask,
+} from "@/lib/onboarding-model";
+import { reorderTask } from "@/lib/task-order";
+
+describe("checklistFor", () => {
+  it("starts every hire's checklist with no completed steps", () => {
+    const steps = checklistFor("2026-11-02").flatMap((p) => p.steps);
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.every((s) => !s.done)).toBe(true);
+  });
+
+  it("dates steps relative to the hire date", () => {
+    const steps = checklistFor("2026-11-02").flatMap((p) => p.steps);
+    expect(steps.find((s) => s.id === 101)?.due).toBe("2026-10-30"); // 3 días antes
+    expect(steps.find((s) => s.id === 201)?.due).toBe("2026-11-02"); // día 1
+  });
+
+  it("returns independent copies for each hire", () => {
+    const a = checklistFor("2026-11-02");
+    const b = checklistFor("2026-11-02");
+    a[0].steps[0].done = true;
+    expect(b[0].steps[0].done).toBe(false);
+  });
+});
+
+describe("offboardingChecklistFor", () => {
+  it("dates steps around the last day and starts undone", () => {
+    const steps = offboardingChecklistFor("2026-11-20").flatMap((p) => p.steps);
+    expect(steps.every((s) => !s.done)).toBe(true);
+    expect(steps.find((s) => s.id === 512)?.due).toBe("2026-11-20"); // revocar accesos el último día
+    expect(steps.find((s) => s.id === 523)?.due).toBe("2026-11-23");
+  });
+});
+
+describe("checklistStats", () => {
+  it("counts progress and the next pending step", () => {
+    const phases = markStepDone(checklistFor("2026-11-02"), 101);
+    const stats = checklistStats(phases);
+    expect(stats.done).toBe(1);
+    expect(stats.next?.id).toBe(102);
+    expect(stats.progress).toBe(Math.round((1 / stats.total) * 100));
+  });
+});
+
+describe("checklistPending", () => {
+  it("buckets tasks into today, tomorrow and the week, ignoring later ones", () => {
+    const tasks = checklistPending(checklistFor("2026-11-02"), "Ana", "2026-10-31");
+    const byId = Object.fromEntries(tasks.map((t) => [t.id, t.bucket]));
+    expect(byId[101]).toBe("today"); // vencida (30/10) cuenta como hoy
+    expect(byId[103]).toBe("tomorrow"); // 01/11
+    expect(byId[201]).toBe("week"); // 02/11
+    expect(byId[401]).toBeUndefined(); // a más de 7 días
+  });
+});
+
+describe("pendingAcross", () => {
+  const people = [
+    { id: "A", name: "Ana", phases: markStepDone(checklistFor("2026-11-02"), 101) },
+    { id: "B", name: "Bruno", phases: checklistFor("2026-11-01") },
+  ];
+  const rows = pendingAcross(people, "2026-10-31");
+
+  it("includes tasks from every person, sorted by due date", () => {
+    expect(new Set(rows.map((r) => r.personId))).toEqual(new Set(["A", "B"]));
+    const dues = rows.map((r) => r.task.due);
+    expect([...dues].sort()).toEqual(dues);
+  });
+
+  it("gives each row a unique id even when people share step ids", () => {
+    const ids = rows.map((r) => r.task.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("marks done only for the person who completed the step", () => {
+    expect(rows.find((r) => r.personId === "A" && r.stepId === 101)?.done).toBe(true);
+    expect(rows.find((r) => r.personId === "B" && r.stepId === 101)?.done).toBe(false);
+  });
+});
+
+describe("validTask / validIsoDate", () => {
+  it("requires name, area and a real ISO date", () => {
+    expect(validTask({ title: "Kit", area: "RRHH", due: "2026-11-02" })).toBe(true);
+    expect(validTask({ title: " ", area: "RRHH", due: "2026-11-02" })).toBe(false);
+    expect(validIsoDate("2026-02-30")).toBe(false);
+    expect(validIsoDate("02/11/2026")).toBe(false);
+  });
+});
+
+describe("reorderTask", () => {
+  const steps = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  it("moves a task to the target position", () => {
+    expect(reorderTask(steps, 3, 1).map((s) => s.id)).toEqual([3, 1, 2]);
+    expect(reorderTask(steps, 1, 2).map((s) => s.id)).toEqual([2, 1, 3]);
+  });
+  it("ignores unknown ids", () => {
+    expect(reorderTask(steps, 9, 1)).toBe(steps);
+  });
+});
