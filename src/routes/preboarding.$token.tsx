@@ -96,6 +96,7 @@ function PreboardingUpload() {
         name: f.name.trim(),
         category: f.category,
         size: f.file.size,
+        file: f.file,
       })));
       setSubmitted(true);
       toast.success("Documentación enviada correctamente");

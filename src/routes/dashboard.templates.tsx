@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { UseTemplateDialog } from "@/components/use-template-dialog";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,7 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/dashboard/templates")({ head: () => humaHead("Plantillas", "Plantillas de mails y documentos reutilizables para RRHH."), component: Templates });
 
 const VIOLET = "#3A1747";
+const TEMPLATES_KEY = "huma-email-templates";
 
 type Template = {
   id: string;
@@ -93,6 +95,17 @@ type NewTemplateStep = "menu" | "from-existing" | "from-huma";
 
 function Templates() {
   const [items, setItems] = useState<Template[]>(DEFAULT_TEMPLATES);
+  const [using, setUsing] = useState<Template | null>(null);
+  // Las plantillas (editadas, copiadas o nuevas) se guardan localmente.
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    try { const raw = localStorage.getItem(TEMPLATES_KEY); if (raw) setItems(JSON.parse(raw) as Template[]); } catch { /* datos ilegibles: se usan las de ejemplo */ }
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem(TEMPLATES_KEY, JSON.stringify(items)); } catch { /* almacenamiento no disponible */ }
+  }, [items, loaded]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [draft, setDraft] = useState<Template | null>(null);
@@ -241,7 +254,7 @@ function Templates() {
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openTemplate(t.id, "edit")}>
                 <Pencil className="h-3.5 w-3.5" /> Editar
               </Button>
-              <Button size="sm" className="gap-1.5" onClick={() => toast.success(`Se utilizará "${t.name}" para enviar un correo.`)}>
+              <Button size="sm" className="gap-1.5" onClick={() => setUsing(t)}>
                 <Rocket className="h-3.5 w-3.5" /> Utilizar
               </Button>
               <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => setDeleteId(t.id)}>
@@ -397,6 +410,8 @@ function Templates() {
       </Dialog>
 
       {/* Confirmación de eliminación */}
+      <UseTemplateDialog template={using} onClose={() => setUsing(null)} />
+
       <AlertDialog open={deleteId !== null} onOpenChange={(v) => !v && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

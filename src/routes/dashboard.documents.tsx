@@ -17,8 +17,11 @@ import {
   Clock, CheckCircle2, AlertTriangle, Search, ArrowLeft, ArrowRight,
 } from "lucide-react";
 import { employees } from "@/lib/sample-data";
-import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER } from "@/lib/doc-categories";
+import { DOC_CATEGORIES } from "@/lib/doc-categories";
 import { peopleStore } from "@/lib/people-store";
+import { addLegajoDoc } from "@/lib/legajo-store";
+import { downloadFile, saveFile, viewFile } from "@/lib/file-store";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/documents")({ head: () => humaHead("Documentos", "Envío de documentos para firma y seguimiento de su estado."), component: DocumentsPage });
 
@@ -33,10 +36,13 @@ type SignDoc = {
   signedAt?: string;
   status: DocStatus;
   message?: string;
+  /** Archivo PDF real (file-store); lo comparten todos los destinatarios del mismo envío. */
+  fileId?: string;
+  /** Último recordatorio de firma enviado (ISO). */
+  remindedAt?: string;
 };
 
 const STORAGE_KEY = "huma-documents";
-const SIGNED_KEY = "huma-signed-docs"; // consumed by Records / Legajos
 
 const DEMO: SignDoc[] = [
   { id: "D-1001", name: "Contrato de trabajo.pdf", type: "Contrato",   recipient: "Mateo Rivera",   sentAt: "2026-08-12", dueDate: "2026-08-20", status: "pending" },
@@ -56,13 +62,10 @@ function readDocs(): SignDoc[] {
 function writeDocs(list: SignDoc[]) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch {}
 }
+/** Archiva el documento firmado en el legajo del destinatario (con su archivo, si lo hay). */
 function pushSignedToRecords(d: SignDoc) {
-  try {
-    const raw = localStorage.getItem(SIGNED_KEY);
-    const list = raw ? (JSON.parse(raw) as any[]) : [];
-    list.push({ recipient: d.recipient, name: d.name, signedAt: d.signedAt, folder: DOC_CATEGORY_FOLDER[d.type] ?? "laboral" });
-    localStorage.setItem(SIGNED_KEY, JSON.stringify(list));
-  } catch {}
+  const person = employees.find((e) => e.name === d.recipient);
+  addLegajoDoc({ personId: person?.id ?? d.recipient, personName: d.recipient, name: d.name.replace(/.pdf$/i, ""), category: d.type, source: "firma", fileName: d.name, fileId: d.fileId });
 }
 
 const STATUS_LABEL: Record<DocStatus, string> = {
@@ -115,21 +118,32 @@ function DocumentsPage() {
   const pendingList = docs.filter((d) => d.status !== "signed").filter(matches);
   const signedList = docs.filter((d) => d.status === "signed").filter(matches);
 
-  const resend = (id: string) => alert("Aviso de firma reenviado al colaborador.");
-  const view = (d: SignDoc) => alert(`Vista previa: ${d.name}`);
+  const [preview, setPreview] = useState<SignDoc | null>(null);
+  const resend = (d: SignDoc) => {
+    setDocs((prev) => prev.map((x) => (x.id === d.id ? { ...x, remindedAt: new Date().toISOString() } : x)));
+    toast.success(`Recordatorio de firma enviado a ${d.recipient}`);
+  };
+  // Con archivo guardado se abre el PDF original; si no, se muestra la ficha del documento.
+  const view = async (d: SignDoc) => { if (d.fileId && await viewFile(d.fileId)) return; setPreview(d); };
+  const download = async (d: SignDoc) => {
+    if (!d.fileId || !(await downloadFile(d.fileId, d.name))) toast.error("Este documento no tiene un archivo guardado en este navegador.");
+  };
   const cancel = (id: string) =>
     setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, status: "cancelled" } : d)));
-  const markSigned = (id: string) =>
-    setDocs((prev) => prev.map((d) => {
-      if (d.id !== id) return d;
-      const signed: SignDoc = { ...d, status: "signed", signedAt: new Date().toISOString().slice(0, 10) };
-      pushSignedToRecords(signed);
-      peopleStore.notifySigned(signed.recipient, signed.name);
-      return signed;
-    }));
+  const markSigned = (id: string) => {
+    const d = docs.find((x) => x.id === id);
+    if (!d) return;
+    const signed: SignDoc = { ...d, status: "signed", signedAt: new Date().toISOString().slice(0, 10) };
+    // Los efectos van fuera del updater: React puede ejecutarlo dos veces y duplicaría legajo y aviso.
+    setDocs((prev) => prev.map((x) => (x.id === id ? signed : x)));
+    pushSignedToRecords(signed);
+    peopleStore.notifySigned(signed.recipient, signed.name);
+  };
 
-  const addDoc = (draft: Omit<SignDoc, "id" | "sentAt" | "status">) => {
+  const addDoc = (draft: Omit<SignDoc, "id" | "sentAt" | "status" | "fileId">, file?: File) => {
     const created: SignDoc[] = [];
+    const fileId = file ? `sign-${Date.now()}` : undefined;
+    if (file && fileId) void saveFile(fileId, file);
     // If multiple recipients pass comma-separated in recipient (handled in wizard), split
     const targets = draft.recipient.split("||").filter(Boolean);
     for (const t of targets) {
@@ -142,9 +156,11 @@ function DocumentsPage() {
         dueDate: draft.dueDate,
         message: draft.message,
         status: "pending",
+        fileId,
       });
     }
     setDocs((prev) => [...created, ...prev]);
+    toast.success(created.length === 1 ? `Documento enviado a ${created[0].recipient}` : `Documento enviado a ${created.length} personas`);
   };
 
   return (
@@ -214,11 +230,12 @@ function DocumentsPage() {
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   {d.recipient} · {d.type} · Enviado {d.sentAt}
                   {d.dueDate && <> · Vence {d.dueDate}</>}
+                  {d.remindedAt && <> · Recordatorio enviado el {new Date(d.remindedAt).toLocaleDateString("es-AR")}</>}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {d.status === "pending" && (
-                  <Button size="sm" variant="outline" className="gap-1.5" onClick={() => resend(d.id)}>
+                  <Button size="sm" variant="outline" className="gap-1.5" onClick={() => resend(d)}>
                     <Bell className="h-3.5 w-3.5" /> Reenviar aviso
                   </Button>
                 )}
@@ -257,14 +274,14 @@ function DocumentsPage() {
                   <StatusBadge s={d.status} />
                 </div>
                 <p className="mt-0.5 text-sm text-muted-foreground">
-                  {d.recipient} · Firmado {d.signedAt} · Archivado en Legajo → Documentación Laboral
+                  {d.recipient} · Firmado {d.signedAt} · Archivado en Legajo → {d.type}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => view(d)}>
                   <Eye className="h-3.5 w-3.5" /> Ver
                 </Button>
-                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => alert(`Descargando ${d.name}`)}>
+                <Button size="sm" variant="outline" className="gap-1.5" disabled={!d.fileId} title={d.fileId ? undefined : "Documento de ejemplo: no tiene archivo para descargar"} onClick={() => download(d)}>
                   <Download className="h-3.5 w-3.5" /> Descargar
                 </Button>
               </div>
@@ -274,6 +291,26 @@ function DocumentsPage() {
       )}
 
       <NewDocumentDialog open={openNew} onOpenChange={setOpenNew} onCreate={addDoc} />
+      <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{preview?.name}</DialogTitle>
+            <DialogDescription>{preview?.fileId ? "El PDF original no está guardado en este navegador." : "Documento de ejemplo: no tiene un PDF real asociado."}</DialogDescription>
+          </DialogHeader>
+          {preview && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">Destinatario</dt><dd>{preview.recipient}</dd>
+              <dt className="text-muted-foreground">Tipo</dt><dd>{preview.type}</dd>
+              <dt className="text-muted-foreground">Estado</dt><dd>{STATUS_LABEL[preview.status]}</dd>
+              <dt className="text-muted-foreground">Enviado</dt><dd>{preview.sentAt}</dd>
+              {preview.dueDate && (<><dt className="text-muted-foreground">Vence</dt><dd>{preview.dueDate}</dd></>)}
+              {preview.signedAt && (<><dt className="text-muted-foreground">Firmado</dt><dd>{preview.signedAt}</dd></>)}
+              {preview.message && (<><dt className="text-muted-foreground">Mensaje</dt><dd>{preview.message}</dd></>)}
+            </dl>
+          )}
+          <DialogFooter><Button variant="outline" onClick={() => setPreview(null)}>Cerrar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -313,10 +350,11 @@ function NewDocumentDialog({
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  onCreate: (d: Omit<SignDoc, "id" | "sentAt" | "status">) => void;
+  onCreate: (d: Omit<SignDoc, "id" | "sentAt" | "status" | "fileId">, file?: File) => void;
 }) {
   const [step, setStep] = useState(1);
   const [fileName, setFileName] = useState("");
+  const [file, setFile] = useState<File | undefined>();
   const [docType, setDocType] = useState<string>(DOC_CATEGORIES[1]);
   const [recipients, setRecipients] = useState<string[]>([]);
   const [q, setQ] = useState("");
@@ -325,7 +363,7 @@ function NewDocumentDialog({
 
   useEffect(() => {
     if (open) {
-      setStep(1); setFileName(""); setDocType(DOC_CATEGORIES[1]);
+      setStep(1); setFileName(""); setFile(undefined); setDocType(DOC_CATEGORIES[1]);
       setRecipients([]); setQ(""); setDueDate(""); setMessage("");
     }
   }, [open]);
@@ -351,7 +389,7 @@ function NewDocumentDialog({
       recipient: recipients.join("||"),
       dueDate: dueDate || undefined,
       message: message || undefined,
-    });
+    }, file);
     onOpenChange(false);
   };
 
@@ -374,7 +412,7 @@ function NewDocumentDialog({
             <div className="space-y-2">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">📤 Subir PDF</label>
               <Input type="file" accept="application/pdf"
-                onChange={(e) => setFileName(e.target.files?.[0]?.name || "")} />
+                onChange={(e) => { const f = e.target.files?.[0]; setFile(f); setFileName(f?.name || ""); }} />
               {fileName && <p className="text-xs text-muted-foreground">Seleccionado: {fileName}</p>}
             </div>
             <div className="grid gap-2 sm:grid-cols-2">

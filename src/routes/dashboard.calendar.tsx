@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { readCustomEvents, writeCustomEvents } from "@/lib/calendar-store";
 import {
   Cake, Sparkles, UserPlus, UserMinus, Plus, ChevronLeft, ChevronRight,
   Mail, Clock, MoreHorizontal, Trash2, PartyPopper, Sprout, Building2, ClipboardList,
@@ -73,6 +74,10 @@ function CalendarPage() {
   const [view, setView] = useState<"month" | "week">("month");
   const [weekAnchor, setWeekAnchor] = useState<Date>(new Date());
   const [custom, setCustom] = useState<CalEvent[]>([]);
+  // Los eventos propios se guardan localmente (antes se perdían al recargar).
+  const [customLoaded, setCustomLoaded] = useState(false);
+  useEffect(() => { setCustom(readCustomEvents<CalEvent>()); setCustomLoaded(true); }, []);
+  useEffect(() => { if (customLoaded) writeCustomEvents(custom); }, [custom, customLoaded]);
   const [editing, setEditing] = useState<CalEvent | null>(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [activeTypes, setActiveTypes] = useState<Set<EventType>>(

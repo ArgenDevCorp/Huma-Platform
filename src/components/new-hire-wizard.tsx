@@ -11,6 +11,7 @@ import { UploadCloud, X, Plus, Pencil } from "lucide-react";
 import { employees, upcomingHires } from "@/lib/sample-data";
 import { DOC_CATEGORIES } from "@/lib/doc-categories";
 import { addLegajoDoc } from "@/lib/legajo-store";
+import { saveFile } from "@/lib/file-store";
 import { peopleStore, usePeopleStore, type AddedPerson } from "@/lib/people-store";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
@@ -31,7 +32,8 @@ const PHONE_CODES = ["+54", "+56", "+52", "+57", "+51", "+593", "+598", "+34", "
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Emergency = { name: string; relation: string; phone: string };
-type DocFile = { name: string; category: string };
+// file: el archivo real; no se guarda en el borrador (solo nombre y carpeta).
+type DocFile = { name: string; category: string; file?: File };
 
 export type Draft = AddedPerson;
 
@@ -179,7 +181,7 @@ export function NewHireWizard({
     // El token se conserva entre guardados del borrador para no romper un link ya enviado.
     preboardingToken: form.selfComplete ? draft?.preboardingToken ?? `pb-${crypto.randomUUID()}` : undefined,
     draft: isDraft,
-    draftDocs: isDraft ? form.docs : undefined,
+    draftDocs: isDraft ? form.docs.map(({ name, category }) => ({ name, category })) : undefined,
   });
 
   const saveDraft = () => {
@@ -205,7 +207,8 @@ export function NewHireWizard({
       toast.info("Link de pre-boarding copiado", { description: url });
     }
     for (const d of form.docs) {
-      addLegajoDoc({ personId: person.id, personName: person.name, name: d.name, category: d.category });
+      const doc = addLegajoDoc({ personId: person.id, personName: person.name, name: d.name, category: d.category, fileName: d.file?.name });
+      if (d.file) void saveFile(doc.id, d.file);
     }
     if (form.startOnboarding) peopleStore.startOnboarding({ id: person.id, name: person.name });
     toast.success(`Alta de ${person.name} creada · Legajo ${person.id}`, {
@@ -468,7 +471,7 @@ export function NewHireWizard({
                 <span className="text-xs text-muted-foreground">Opcional · se guardan en el legajo</span>
                 <input type="file" multiple className="hidden" onChange={(e) => {
                   const files = Array.from(e.target.files ?? []);
-                  if (files.length) set("docs", [...form.docs, ...files.map((f) => ({ name: f.name, category: DOC_CATEGORIES[0] as string }))]);
+                  if (files.length) set("docs", [...form.docs, ...files.map((f) => ({ name: f.name, category: DOC_CATEGORIES[0] as string, file: f }))]);
                   e.target.value = "";
                 }} />
               </label>

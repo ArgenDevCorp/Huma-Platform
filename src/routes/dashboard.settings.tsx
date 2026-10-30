@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { useCallback, useEffect, useState } from "react";
@@ -58,7 +59,7 @@ function LogoUploader({
 }: { label: string; description: string; storageKey: string; aspect?: "square" | "wide" }) {
   const [dataUrl, setDataUrl] = useLocal<string | null>(storageKey, null);
   const onFile = (f: File) => {
-    if (f.size > 1024 * 1024) { alert("El archivo supera 1 MB"); return; }
+    if (f.size > 1024 * 1024) { toast.error("El logo supera 1 MB. Elegí una imagen más liviana."); return; }
     const reader = new FileReader();
     reader.onload = () => setDataUrl(reader.result as string);
     reader.readAsDataURL(f);
