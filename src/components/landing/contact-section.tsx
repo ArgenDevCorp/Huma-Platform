@@ -462,11 +462,7 @@ export function ContactSection() {
       : "Dos personas conversando sobre una alianza de negocios";
 
   return (
-    <section id="contacto" className="relative overflow-hidden border-t border-border/40 py-24">
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-[6%] top-16 h-80 w-80 rounded-full bg-[#E9D5FF]/40 blur-3xl" />
-        <div className="absolute bottom-10 right-[8%] h-80 w-80 rounded-full bg-[#dbf4d6]/40 blur-3xl" />
-      </div>
+    <section id="contacto" className="relative overflow-hidden bg-background py-24">
 
       <div className="mx-auto max-w-7xl px-6">
         <div className="grid items-stretch gap-10 lg:grid-cols-[0.85fr_1.15fr]">
@@ -478,8 +474,10 @@ export function ContactSection() {
               loading="lazy"
               className="h-full w-full object-cover"
             />
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#3b1758]/85 to-transparent p-8">
-              <p className="text-2xl leading-tight text-white">
+            {/* Fotografía de marca: degradé ciruela → rosa con texto en lima (brief pág. 6) */}
+            <div className="absolute inset-0 bg-gradient-to-tr from-ciruela/90 via-ciruela/45 to-rosa/55" />
+            <div className="absolute inset-x-0 bottom-0 p-8">
+              <p className="font-display text-3xl font-extrabold leading-tight text-lima">
                 {tab === "contratar"
                   ? "RRHH tiene muchos procesos. HUMA los conecta en un solo lugar."
                   : "Crecé junto a HUMA: partners que hacen equipo."}
@@ -488,7 +486,7 @@ export function ContactSection() {
           </div>
 
           {/* Formularios */}
-          <div className="rounded-[2.5rem] border border-border/50 bg-card/80 p-7 shadow-[0_25px_70px_-40px_rgba(110,27,135,0.5)] backdrop-blur-sm sm:p-10">
+          <div className="rounded-[2.5rem] border border-border bg-card p-7 sm:p-10">
             <div className="mb-8 grid grid-cols-2 gap-2 rounded-full border border-border/60 bg-secondary/60 p-1.5">
               {([
                 ["contratar", "Contratar HUMA"],
@@ -498,9 +496,9 @@ export function ContactSection() {
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
-                  className={`rounded-full px-4 py-3 text-xs font-black uppercase tracking-[0.12em] transition-all ${
+                  className={`rounded-full px-4 py-3 text-xs font-semibold uppercase tracking-[0.12em] transition-all ${
                     tab === id
-                      ? "bg-gradient-to-r from-[#6e1b87] to-[#896bcf] text-white shadow-md"
+                      ? "bg-ciruela text-crema"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >

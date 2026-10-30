@@ -15,9 +15,9 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard/")({ head: () => humaHead("Resumen", "Indicadores clave de RRHH: ingresos, bajas, rotación y clima laboral de tu empresa."), component: Overview });
 
-const VIOLET = "#6e1b87";
-const TURQ = "#17afb7";
-const CORAL = "#c96a7e";
+const VIOLET = "#3A1747";
+const TURQ = "#3A1747";
+const CORAL = "#3A1747";
 
 type KpiToneKey = "violet" | "turq" | "coral" | "yellow";
 type Delta = { text: string; positive: boolean; vs: string };
@@ -31,10 +31,10 @@ type KpiCardProps = {
 
 function KpiCard({ icon: Icon, label, value, delta, tone = "violet" }: KpiCardProps) {
   const toneStyles: Record<KpiToneKey, { bg: string; color: string }> = {
-    violet: { bg: "#ebdcf5", color: VIOLET },
-    turq:   { bg: "#e6f6f7", color: TURQ },
-    coral:  { bg: "#fbe2e8", color: CORAL },
-    yellow: { bg: "#fdf3c4", color: "#b78b1b" },
+    violet: { bg: "#CBB7FF", color: VIOLET },
+    turq:   { bg: "#A9C9EE", color: TURQ },
+    coral:  { bg: "#FF9EC7", color: CORAL },
+    yellow: { bg: "#D7F54A", color: "#3A1747" },
   };
   const t = toneStyles[tone];
   return (
@@ -71,11 +71,11 @@ type ResumenEvent = {
 };
 
 const eventsNext7Days: ResumenEvent[] = [
-  { id: "e1", icon: Cake,       color: "#b78b1b", bg: "#fdf3c4", title: "Cumple de Ana Martínez", detail: "Diseño",     when: "Hoy" },
-  { id: "e2", icon: UserPlus,   color: TURQ,      bg: "#e6f6f7", title: "Ingreso · Martina López", detail: "Diseño",    when: "En 2 días" },
-  { id: "e3", icon: PartyPopper,color: VIOLET,    bg: "#ebdcf5", title: "Aniversario · Camila Torres", detail: "3 años · Personas", when: "En 3 días" },
-  { id: "e4", icon: LogOut,     color: CORAL,     bg: "#fbe2e8", title: "Último día · Gustavo Índigo", detail: "Comercial", when: "En 5 días" },
-  { id: "e5", icon: Building2,  color: "#7d4fb8", bg: "#ece1f7", title: "All-Hands trimestral", detail: "Toda la empresa", when: "En 7 días" },
+  { id: "e1", icon: Cake,       color: "#3A1747", bg: "#D7F54A", title: "Cumple de Ana Martínez", detail: "Diseño",     when: "Hoy" },
+  { id: "e2", icon: UserPlus,   color: TURQ,      bg: "#A9C9EE", title: "Ingreso · Martina López", detail: "Diseño",    when: "En 2 días" },
+  { id: "e3", icon: PartyPopper,color: VIOLET,    bg: "#CBB7FF", title: "Aniversario · Camila Torres", detail: "3 años · Personas", when: "En 3 días" },
+  { id: "e4", icon: LogOut,     color: CORAL,     bg: "#FF9EC7", title: "Último día · Gustavo Índigo", detail: "Comercial", when: "En 5 días" },
+  { id: "e5", icon: Building2,  color: "#3A1747", bg: "#CBB7FF", title: "All-Hands trimestral", detail: "Toda la empresa", when: "En 7 días" },
 ];
 
 function Overview() {
@@ -144,7 +144,7 @@ function Overview() {
       <Card className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: VIOLET }}>
+            <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "#CBB7FF", color: VIOLET }}>
               <CalendarDays className="h-5 w-5" />
             </div>
             <div>
@@ -182,16 +182,16 @@ function Overview() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {[
-            { emoji: "🚀", title: "Onboarding",       desc: "Gestioná incorporaciones, checklists y tareas por fase.",     to: "/dashboard/onboarding",  cta: "Abrir Onboarding",     Icon: ClipboardList, tone: "#ebdcf5", color: VIOLET },
-            { emoji: "👥", title: "Nómina",           desc: "Consultá colaboradores activos, bajas e historial.",           to: "/dashboard/payroll",     cta: "Abrir Nómina",         Icon: Users,        tone: "#e6f6f7", color: TURQ   },
-            { emoji: "📁", title: "Legajos",          desc: "Accedé a la documentación personal de cada colaborador.",       to: "/dashboard/records",     cta: "Abrir Legajos",        Icon: FolderOpen,   tone: "#fdf3c4", color: "#b78b1b" },
-            { emoji: "👋", title: "Offboarding",      desc: "Gestioná bajas, tareas pendientes y seguimiento de egresos.",   to: "/dashboard/offboarding", cta: "Abrir Offboarding",    Icon: UserMinus,    tone: "#fbe2e8", color: CORAL  },
-            { emoji: "📅", title: "Calendarios",      desc: "Cumpleaños, ingresos, egresos y eventos de la empresa.",        to: "/dashboard/calendar",    cta: "Abrir Calendarios",    Icon: CalendarDays, tone: "#ece1f7", color: "#7d4fb8" },
-            { emoji: "📊", title: "Analytics Highlights", desc: "Visualizá los principales indicadores y métricas de tu organización.", to: "/dashboard/analytics", cta: "Abrir Analytics",  Icon: BarChart3,    tone: "#ebdcf5", color: VIOLET },
-            { emoji: "💬", title: "Encuestas de clima",   desc: "Consultá resultados, respuestas y evolución del clima laboral.",       to: "/dashboard/surveys",   cta: "Abrir Encuestas",  Icon: MessageSquareHeart, tone: "#e6f6f7", color: TURQ },
-            { emoji: "📄", title: "Plantillas",           desc: "Correos y comunicaciones listos para usar con variables dinámicas.",   to: "/dashboard/templates", cta: "Abrir Plantillas", Icon: FileText,     tone: "#ece1f7", color: "#7d4fb8" },
-            { emoji: "⚙️", title: "Ajustes",              desc: "Personalizá menú, logos, idioma y modo claro/oscuro del workspace.",    to: "/dashboard/settings",  cta: "Abrir Ajustes",    Icon: Settings,     tone: "#fdf3c4", color: "#b78b1b" },
-            { emoji: "⚙️", title: "Administración",   desc: "Configurá usuarios, roles, permisos e integraciones.",          to: "/dashboard/admin",       cta: "Abrir Administración", Icon: Settings,     tone: "#fbe2e8", color: CORAL  },
+            { emoji: "🚀", title: "Onboarding",       desc: "Gestioná incorporaciones, checklists y tareas por fase.",     to: "/dashboard/onboarding",  cta: "Abrir Onboarding",     Icon: ClipboardList, tone: "#CBB7FF", color: VIOLET },
+            { emoji: "👥", title: "Nómina",           desc: "Consultá colaboradores activos, bajas e historial.",           to: "/dashboard/payroll",     cta: "Abrir Nómina",         Icon: Users,        tone: "#A9C9EE", color: TURQ   },
+            { emoji: "📁", title: "Legajos",          desc: "Accedé a la documentación personal de cada colaborador.",       to: "/dashboard/records",     cta: "Abrir Legajos",        Icon: FolderOpen,   tone: "#D7F54A", color: "#3A1747" },
+            { emoji: "👋", title: "Offboarding",      desc: "Gestioná bajas, tareas pendientes y seguimiento de egresos.",   to: "/dashboard/offboarding", cta: "Abrir Offboarding",    Icon: UserMinus,    tone: "#FF9EC7", color: CORAL  },
+            { emoji: "📅", title: "Calendarios",      desc: "Cumpleaños, ingresos, egresos y eventos de la empresa.",        to: "/dashboard/calendar",    cta: "Abrir Calendarios",    Icon: CalendarDays, tone: "#CBB7FF", color: "#3A1747" },
+            { emoji: "📊", title: "Analytics Highlights", desc: "Visualizá los principales indicadores y métricas de tu organización.", to: "/dashboard/analytics", cta: "Abrir Analytics",  Icon: BarChart3,    tone: "#CBB7FF", color: VIOLET },
+            { emoji: "💬", title: "Encuestas de clima",   desc: "Consultá resultados, respuestas y evolución del clima laboral.",       to: "/dashboard/surveys",   cta: "Abrir Encuestas",  Icon: MessageSquareHeart, tone: "#A9C9EE", color: TURQ },
+            { emoji: "📄", title: "Plantillas",           desc: "Correos y comunicaciones listos para usar con variables dinámicas.",   to: "/dashboard/templates", cta: "Abrir Plantillas", Icon: FileText,     tone: "#CBB7FF", color: "#3A1747" },
+            { emoji: "⚙️", title: "Ajustes",              desc: "Personalizá menú, logos, idioma y modo claro/oscuro del workspace.",    to: "/dashboard/settings",  cta: "Abrir Ajustes",    Icon: Settings,     tone: "#D7F54A", color: "#3A1747" },
+            { emoji: "⚙️", title: "Administración",   desc: "Configurá usuarios, roles, permisos e integraciones.",          to: "/dashboard/admin",       cta: "Abrir Administración", Icon: Settings,     tone: "#FF9EC7", color: CORAL  },
           ].map((m) => (
             <Card key={m.title} className="group flex flex-col p-5 transition-all hover:-translate-y-0.5 hover:shadow-md">
               <div className="flex items-start justify-between gap-3">

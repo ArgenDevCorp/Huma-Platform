@@ -22,7 +22,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/templates")({ head: () => humaHead("Plantillas", "Plantillas de mails y documentos reutilizables para RRHH."), component: Templates });
 
-const VIOLET = "#6e1b87";
+const VIOLET = "#3A1747";
 
 type Template = {
   id: string;
@@ -220,7 +220,7 @@ function Templates() {
       <div className="space-y-2">
         {items.map((t) => (
           <Card key={t.id} className="flex flex-wrap items-center gap-4 p-4 transition-shadow hover:shadow-sm">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: VIOLET }}>
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: "#CBB7FF", color: VIOLET }}>
               <Mail className="h-4 w-4" />
             </div>
             <div className="min-w-[12rem] flex-1">

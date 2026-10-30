@@ -18,8 +18,8 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/admin")({ head: () => humaHead("Administración", "Configuración de secciones, usuarios y permisos del espacio de trabajo."), component: Admin });
 
-const VIOLET = "#6e1b87";
-const TURQ = "#17afb7";
+const VIOLET = "#3A1747";
+const TURQ = "#3A1747";
 
 /** Módulos de la plataforma sobre los que se definen permisos. */
 const MODULES = [
@@ -78,11 +78,11 @@ function PersonCard({
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         {p.kind === "admin" ? (
-          <Badge className="gap-1 text-[11px]" style={{ background: "#ebdcf5", color: VIOLET }}>
+          <Badge className="gap-1 text-[11px]" style={{ background: "#CBB7FF", color: VIOLET }}>
             <ShieldCheck className="h-3 w-3" /> Acceso completo
           </Badge>
         ) : (
-          <Badge className="text-[11px]" style={{ background: "#e6f6f7", color: TURQ }}>
+          <Badge className="text-[11px]" style={{ background: "#A9C9EE", color: TURQ }}>
             Permisos personalizados
           </Badge>
         )}
@@ -212,7 +212,7 @@ function Admin() {
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <div className="h-6 w-1 rounded-full" style={{ background: "#6e1b87" }} />
+          <div className="h-6 w-1 rounded-full" style={{ background: "#3A1747" }} />
           <h2 className="text-lg font-bold uppercase tracking-tight">Administradores externos</h2>
         </div>
         <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
@@ -224,7 +224,7 @@ function Admin() {
               Los administradores de la empresa no pueden editar ni modificar sus permisos.
             </p>
           </div>
-          <span className="rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: "#6e1b87" }}>
+          <span className="rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: "#3A1747" }}>
             Acceso completo · Protegido
           </span>
         </Card>
@@ -329,7 +329,7 @@ function Admin() {
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-bold uppercase tracking-tight">{p.name}</p>
                   {p.discount && (
-                    <Badge className="text-[10px]" style={{ background: "#fdf3c4", color: "#b78b1b" }}>
+                    <Badge className="text-[10px]" style={{ background: "#D7F54A", color: "#3A1747" }}>
                       {p.discount}
                     </Badge>
                   )}

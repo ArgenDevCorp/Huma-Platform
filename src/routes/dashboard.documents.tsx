@@ -77,7 +77,7 @@ function StatusBadge({ s }: { s: DocStatus }) {
     pending:   { bg: "#fef3c7", fg: "#92400e", icon: <Clock className="h-3 w-3" />,          label: "⏳ Pendiente" },
     signed:    { bg: "#d1fae5", fg: "#065f46", icon: <CheckCircle2 className="h-3 w-3" />,   label: "🟢 Firmado" },
     expired:   { bg: "#fee2e2", fg: "#991b1b", icon: <AlertTriangle className="h-3 w-3" />,  label: "🔴 Vencido" },
-    cancelled: { bg: "#e5e7eb", fg: "#374151", icon: <X className="h-3 w-3" />,              label: "⚫ Cancelado" },
+    cancelled: { bg: "#e5e7eb", fg: "#3A1747", icon: <X className="h-3 w-3" />,              label: "⚫ Cancelado" },
   };
   const c = map[s];
   return (
@@ -162,7 +162,7 @@ function DocumentsPage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard icon={<FileText className="h-4 w-4" />} label="Total de documentos"   value={kpis.total}   tint="#ede9fe" fg="#6e1b87" />
+        <KpiCard icon={<FileText className="h-4 w-4" />} label="Total de documentos"   value={kpis.total}   tint="#EEE7FF" fg="#3A1747" />
         <KpiCard icon={<Clock className="h-4 w-4" />}    label="Pendientes de firma"   value={kpis.pending} tint="#fef3c7" fg="#92400e" />
         <KpiCard icon={<CheckCircle2 className="h-4 w-4" />} label="Firmados"          value={kpis.signed}  tint="#d1fae5" fg="#065f46" />
         <KpiCard icon={<AlertTriangle className="h-4 w-4" />} label="Vencidos"         value={kpis.expired} tint="#fee2e2" fg="#991b1b" />
@@ -203,7 +203,7 @@ function DocumentsPage() {
           )}
           {pendingList.map((d) => (
             <Card key={d.id} className="flex flex-wrap items-start gap-4 p-5">
-              <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: "#ebdcf5", color: "#6e1b87" }}>
+              <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: "#CBB7FF", color: "#3A1747" }}>
                 <FileSignature className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">

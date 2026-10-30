@@ -30,14 +30,14 @@ import { ChartCard } from "@/components/chart-card";
 
 export const Route = createFileRoute("/dashboard/analytics")({ head: () => humaHead("Analytics", "Métricas de rotación, clima laboral y satisfacción por área."), component: Analytics });
 
-// ---------- Palette ----------
-const VIOLET = "#6e1b87";
-const VIOLET_SOFT = "#8d64c6";
-const VIOLET_GHOST = "#d6c2ea";
-const TURQ = "#17afb7";
-const TURQ_SOFT = "#83d7c4";
-const TURQ_GHOST = "#cdeee9";
-const ROSE = "#e8a4b3";
+// ---------- Paleta del brief: ciruela, lima, rosa, lila y celeste (datos y UI) ----------
+const VIOLET = "#3A1747";      // ciruela
+const VIOLET_SOFT = "#CBB7FF"; // lila
+const VIOLET_GHOST = "#EEE7FF";
+const TURQ = "#A9C9EE";        // celeste
+const TURQ_SOFT = "#D7F54A";   // lima
+const TURQ_GHOST = "#EEFBC0";
+const ROSE = "#FF9EC7";        // rosa
 
 // ---------- Mocked data ----------
 type Direction = "higherGood" | "lowerGood" | "neutral";
@@ -265,9 +265,9 @@ function DeltaPill({ value, suffix, dir = "neutral" }: { value: number; suffix: 
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-        good ? "text-white" : "bg-rose-100 text-rose-700",
+        good ? "bg-lima text-ciruela" : "bg-rosa text-ciruela",
       )}
-      style={good ? { background: TURQ } : undefined}
+      
     >
       <Icon className="h-3 w-3" />
       {value > 0 ? "+" : ""}{value}% {suffix}

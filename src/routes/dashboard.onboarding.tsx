@@ -45,8 +45,8 @@ import { CSS } from "@dnd-kit/utilities";
 
 export const Route = createFileRoute("/dashboard/onboarding")({ head: () => humaHead("Onboarding", "Seguimiento de cada incorporación con checklists por fases y tareas pendientes."), component: Onboarding });
 
-const VIOLET = "#6e1b87";
-const TURQ = "#17afb7";
+const VIOLET = "#3A1747";
+const TURQ = "#3A1747";
 
 // Vincula cada tarea de "Pendientes de Onboarding" con su paso equivalente
 // dentro del checklist por fases, para mantener un único estado de completado.
@@ -285,9 +285,9 @@ function Onboarding() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {stats.map((k) => {
             const tones = {
-              violet: { bg: "#ebdcf5", color: VIOLET },
-              turq:   { bg: "#e6f6f7", color: TURQ },
-              yellow: { bg: "#fdf3c4", color: "#b78b1b" },
+              violet: { bg: "#CBB7FF", color: VIOLET },
+              turq:   { bg: "#A9C9EE", color: TURQ },
+              yellow: { bg: "#D7F54A", color: "#3A1747" },
             };
             const t = tones[k.tone];
             return (

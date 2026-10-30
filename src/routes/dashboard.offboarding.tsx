@@ -29,9 +29,9 @@ import { PendingTasks } from "@/components/pending-tasks";
 
 export const Route = createFileRoute("/dashboard/offboarding")({ head: () => humaHead("Offboarding", "Bajas en curso con su checklist de salida y tareas pendientes por persona."), component: Offboarding });
 
-const CORAL = "#c96a7e";
-const VIOLET = "#6e1b87";
-const TURQ = "#17afb7";
+const CORAL = "#3A1747";
+const VIOLET = "#3A1747";
+const TURQ = "#3A1747";
 const STORAGE_KEY = "huma-offboarding-checklists";
 type SavedChecklist = { phases: OnbPhase[]; tasks: number[] };
 
@@ -324,9 +324,9 @@ function Offboarding() {
       <div className="grid gap-4 sm:grid-cols-2">
         {stats.map((k) => {
           const tones = {
-            coral:  { bg: "#fbe2e8", color: CORAL },
-            violet: { bg: "#ebdcf5", color: VIOLET },
-            turq:   { bg: "#e6f6f7", color: TURQ },
+            coral:  { bg: "#FF9EC7", color: CORAL },
+            violet: { bg: "#CBB7FF", color: VIOLET },
+            turq:   { bg: "#A9C9EE", color: TURQ },
           };
           const t = tones[k.tone];
           return (
