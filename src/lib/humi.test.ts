@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { GUIDE, HUMI_GREETING, SUPPORT_EMAIL, humiReply, otherReply, sectionReply, taskReply } from "@/lib/humi";
+
+const ctx = { active: 286, upcoming: 4, leaving: 2, exits: 39 };
+const intent = (q: string) => humiReply(q, ctx).intent;
+
+describe("Humi menu", () => {
+  it("starts by offering every section plus Otro", () => {
+    const labels = HUMI_GREETING.choices!.map((c) => c.label);
+    expect(labels).toEqual([...GUIDE.map((s) => s.label), "Otro"]);
+  });
+
+  it("lists a section's tasks with a link to it", () => {
+    const r = sectionReply("documents");
+    expect(r.choices!.some((c) => c.label === "Enviar un documento a firmar")).toBe(true);
+    expect(r.links).toEqual([{ label: "Ir a Documentos", to: "/dashboard/documents" }]);
+  });
+
+  it("gives numbered steps for a task", () => {
+    expect(taskReply("payroll", "offboard").steps!.length).toBeGreaterThan(2);
+  });
+
+  it("every task has steps and a route", () => {
+    for (const s of GUIDE) {
+      expect(s.to).toMatch(/^\/dashboard/);
+      for (const t of s.tasks) expect(t.steps.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("Otro asks the person to write their question", () => {
+    expect(otherReply().text).toMatch(/Contame con qué puedo ayudarte/);
+  });
+});
+
+describe("humiReply (free text)", () => {
+  it("finds the step-by-step for common questions, without accents or capitals", () => {
+    expect(intent("¿Cómo doy de alta a alguien?")).toMatch(/\/hire$/);
+    expect(intent("como lanzo una ENCUESTA de clima")).toBe("surveys/launch");
+    expect(intent("quiero cambiar el idioma a ingles")).toBe("settings/language");
+    expect(intent("necesito enviar a firmar un contrato")).toBe("documents/send");
+    expect(intent("como mando el link de preboarding")).toBe("onboarding/preboarding");
+    expect(intent("quiero crear una carpeta en el legajo")).toBe("records/folder");
+  });
+
+  it("prefers the more specific phrase", () => {
+    expect(intent("¿Cómo puedo cancelar baja de alguien?")).toMatch(/cancel/);
+    expect(intent("quiero dar de baja a una persona")).toMatch(/offboard|start/);
+  });
+
+  it("shows a section's options when only the section is named", () => {
+    expect(intent("encuestas")).toBe("section:surveys");
+  });
+
+  it("answers headcount with live numbers", () => {
+    const r = humiReply("¿Cuántas personas hay en nómina?", ctx);
+    expect(r.intent).toBe("headcount");
+    expect(r.text).toContain("286");
+  });
+
+  it("sends anything it doesn't know to support", () => {
+    const r = humiReply("¿cuál es la capital de Mongolia?", ctx);
+    expect(r.intent).toBe("fallback");
+    expect(r.support).toBe(true);
+    expect(r.text).toContain(SUPPORT_EMAIL);
+  });
+});
