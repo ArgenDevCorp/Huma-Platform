@@ -26,7 +26,7 @@ import {
   SelectTrigger as UiSelectTrigger, SelectValue as UiSelectValue,
 } from "@/components/ui/select";
 import { personnelRecords, employees } from "@/lib/sample-data";
-import { NewHireWizard } from "@/components/new-hire-wizard";
+import { NewHireWizard, PendingDrafts } from "@/components/new-hire-wizard";
 import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
 import { usePeopleStore } from "@/lib/people-store";
 import { cn } from "@/lib/utils";
@@ -499,6 +499,8 @@ function RecordsPage() {
           </Button>
         </div>
       </div>
+
+      <PendingDrafts />
 
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <div className="relative min-w-[240px] flex-1">

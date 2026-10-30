@@ -90,6 +90,15 @@ export function addLegajoDoc(doc: Omit<LegajoDoc, "id" | "uploadedAt" | "source"
   return newDoc;
 }
 
+/** Guarda lo que sube la persona desde su link de pre-boarding y avisa a las vistas abiertas. */
+export function addPreboardingUploads(records: { token: string; personId: string; personName: string; name: string; category: string; size: number }[]) {
+  const uploadedAt = new Date().toISOString();
+  const current = readRaw(PREBOARDING_KEY);
+  const next = [...current, ...records.map((r, i) => ({ ...r, id: `preboarding-${Date.now()}-${i}`, uploadedAt }))];
+  window.localStorage.setItem(PREBOARDING_KEY, JSON.stringify(next));
+  emitChange();
+}
+
 export function docsForPerson(personId: string): LegajoDoc[] {
   return getSnapshot().filter((d) => d.personId === personId);
 }

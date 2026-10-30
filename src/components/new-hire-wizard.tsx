@@ -111,8 +111,13 @@ export function NewHireWizard({
     ? `${form.firstName}.${form.lastName}@huma.app`.toLowerCase().replace(/\s+/g, "")
     : "";
 
-  const existingDocs = useMemo(() => new Set(employees.map((e) => e.email.toLowerCase())), []);
-  const existingDocNumbers = useMemo(() => new Set(store.addedPeople.map((p) => p.docNumber).filter(Boolean)), [store.addedPeople]);
+  // Al retomar un borrador, sus propios datos no cuentan como duplicados.
+  const others = useMemo(() => store.addedPeople.filter((p) => p.id !== legajo && !p.draft), [store.addedPeople, legajo]);
+  const existingDocs = useMemo(
+    () => new Set([...employees.map((e) => e.email), ...others.map((p) => p.email)].filter(Boolean).map((e) => e.toLowerCase())),
+    [others],
+  );
+  const existingDocNumbers = useMemo(() => new Set(others.map((p) => p.docNumber).filter(Boolean)), [others]);
 
   // ---- validaciones por campo ----
   const errors: Record<string, string> = {};
@@ -125,6 +130,12 @@ export function NewHireWizard({
     const age = (new Date(form.joined).getTime() - new Date(form.birthday).getTime()) / (365.25 * 24 * 3600 * 1000);
     if (age < 16) errors.birthday = "Debe tener 16 años o más a la fecha de ingreso";
   }
+  if (form.birthday && form.birthday > today) errors.birthday = "La fecha de nacimiento no puede ser futura";
+  if (form.docNumber && !/^[A-Za-z0-9.-]{5,15}$/.test(form.docNumber)) errors.docNumber = "Número de documento inválido";
+  if (form.cuil && !/^\d{2}-?\d{7,8}-?\d$/.test(form.cuil)) errors.cuil = "Formato de CUIL inválido (ej. 20-12345678-9)";
+  if (form.phone && !/^[\d\s-]{6,15}$/.test(form.phone)) errors.phone = "Teléfono inválido";
+  if (form.hasChildren && form.childrenCount && !(Number(form.childrenCount) >= 1)) errors.childrenCount = "Indicá un número válido";
+  if (form.emergency.some((e) => (e.name || e.phone) && !(e.name.trim() && e.phone.trim()))) errors.emergency = "Cada contacto necesita nombre y teléfono";
 
   const err = (k: string) => (touched[k] ? errors[k] : undefined);
 
@@ -133,8 +144,9 @@ export function NewHireWizard({
   const step2Ok = form.selfComplete
     ? !!(form.firstName && form.lastName && form.personalEmail) && !errors.personalEmail
     : !!(form.firstName && form.lastName && form.docNumber && form.birthday && form.nationality && form.country && form.personalEmail)
-      && !errors.docNumber && !errors.birthday && !errors.personalEmail;
-  const canNext = step === 1 ? step1Ok : step === 2 ? step2Ok : true;
+      && !errors.docNumber && !errors.birthday && !errors.personalEmail && !errors.cuil && !errors.phone && !errors.childrenCount;
+  const step3Ok = !errors.emergency;
+  const canNext = step === 1 ? step1Ok : step === 2 ? step2Ok : step === 3 ? step3Ok : true;
 
   const hasData = JSON.stringify(form) !== JSON.stringify(emptyForm(today));
 
@@ -157,27 +169,41 @@ export function NewHireWizard({
     email: corpEmail, docType: form.docType, docNumber: form.docNumber, cuil: form.cuil,
     birthday: form.birthday, nationality: form.nationality, country: form.country,
     gender: form.gender === "Otro" ? form.genderOther : form.gender,
-    phone: form.phone ? `${form.phoneCode} ${form.phone}` : "",
+    phone: form.phone ? `${form.phoneCode} ${form.phone.trim()}` : "",
     personalEmail: form.personalEmail,
     hasChildren: form.hasChildren, childrenCount: form.hasChildren ? Number(form.childrenCount) || undefined : undefined,
     nativeLanguage: form.nativeLanguage, secondaryLanguages: form.secondaryLanguages,
     hasUniversity: form.hasUniversity, career: form.hasUniversity ? form.career : undefined,
     emergency: form.emergency.filter((e) => e.name),
     selfComplete: form.selfComplete,
-    preboardingToken: form.selfComplete ? `pb-${Math.random().toString(36).slice(2, 10)}` : undefined,
+    // El token se conserva entre guardados del borrador para no romper un link ya enviado.
+    preboardingToken: form.selfComplete ? draft?.preboardingToken ?? `pb-${crypto.randomUUID()}` : undefined,
     draft: isDraft,
+    draftDocs: isDraft ? form.docs : undefined,
   });
 
   const saveDraft = () => {
     peopleStore.addPerson(toPerson(true));
-    toast.info(`Borrador guardado · ${legajo}`);
+    toast.info(`Borrador guardado · ${legajo}`, { description: "Podés retomarlo desde Nómina o Legajos." });
     reset();
     onOpenChange(false);
   };
 
   const confirm = () => {
+    if (!step1Ok || !step2Ok || !step3Ok) {
+      setTouched((t) => ({ ...t, email: true, docNumber: true, birthday: true, personalEmail: true, cuil: true, phone: true, childrenCount: true }));
+      setStep(!step1Ok ? 1 : !step2Ok ? 2 : 3);
+      toast.error("Revisá los datos obligatorios antes de dar de alta.");
+      return;
+    }
     const person = toPerson(false);
     peopleStore.addPerson(person);
+    if (person.selfComplete) {
+      const token = peopleStore.preboardingLink(person);
+      const url = `${window.location.origin}/preboarding/${token}`;
+      navigator.clipboard?.writeText(url).catch(() => {});
+      toast.info("Link de pre-boarding copiado", { description: url });
+    }
     for (const d of form.docs) {
       addLegajoDoc({ personId: person.id, personName: person.name, name: d.name, category: d.category });
     }
@@ -329,7 +355,7 @@ export function NewHireWizard({
                     <Field label="N° de documento" required error={err("docNumber")}>
                       <Input value={form.docNumber} onChange={(e) => set("docNumber", e.target.value)} onBlur={() => touch("docNumber")} />
                     </Field>
-                    <Field label="CUIL / identificación fiscal"><Input value={form.cuil} onChange={(e) => set("cuil", e.target.value)} /></Field>
+                    <Field label="CUIL / identificación fiscal" error={err("cuil")}><Input value={form.cuil} onChange={(e) => set("cuil", e.target.value)} onBlur={() => touch("cuil")} /></Field>
                     <Field label="Fecha de nacimiento" required error={err("birthday")}>
                       <Input type="date" value={form.birthday} onChange={(e) => set("birthday", e.target.value)} onBlur={() => touch("birthday")} />
                     </Field>
@@ -354,21 +380,21 @@ export function NewHireWizard({
                     {form.gender === "Otro" && (
                       <Field label="¿Cuál?"><Input value={form.genderOther} onChange={(e) => set("genderOther", e.target.value)} /></Field>
                     )}
-                    <Field label="Teléfono">
+                    <Field label="Teléfono" error={err("phone")}>
                       <div className="flex gap-2">
                         <Select value={form.phoneCode} onValueChange={(v) => set("phoneCode", v)}>
                           <SelectTrigger className="w-[90px]"><SelectValue /></SelectTrigger>
                           <SelectContent>{PHONE_CODES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                         </Select>
-                        <Input value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="9 11 5555-5555" />
+                        <Input value={form.phone} onChange={(e) => set("phone", e.target.value)} onBlur={() => touch("phone")} placeholder="9 11 5555-5555" />
                       </div>
                     </Field>
-                    <Field label="¿Tiene hijos?">
+                    <Field label="¿Tiene hijos?" error={err("childrenCount")}>
                       <div className="flex items-center gap-3 pt-2">
                         <Switch checked={form.hasChildren} onCheckedChange={(v) => set("hasChildren", v)} />
                         <span className="text-sm">{form.hasChildren ? "Sí" : "No"}</span>
                         {form.hasChildren && (
-                          <Input className="w-24" type="number" min={1} value={form.childrenCount} onChange={(e) => set("childrenCount", e.target.value)} placeholder="Cant." />
+                          <Input className="w-24" type="number" min={1} value={form.childrenCount} onChange={(e) => set("childrenCount", e.target.value)} onBlur={() => touch("childrenCount")} placeholder="Cant." />
                         )}
                       </div>
                     </Field>
@@ -430,6 +456,7 @@ export function NewHireWizard({
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => set("emergency", [...form.emergency, { name: "", relation: "", phone: "" }])}>
                 <Plus className="h-3.5 w-3.5" /> Agregar otro contacto
               </Button>
+              {errors.emergency && <p className="text-xs text-rose-600">{errors.emergency}</p>}
             </div>
           )}
 
@@ -539,14 +566,67 @@ function formFromDraft(d: AddedPerson): Form {
     contractType: d.contractType, jornada: d.jornada, email: d.email,
     firstName: d.firstName, lastName: d.lastName, docType: d.docType, docNumber: d.docNumber,
     cuil: d.cuil, birthday: d.birthday, nationality: d.nationality, country: d.country,
-    gender: d.gender, personalEmail: d.personalEmail, hasChildren: d.hasChildren,
+    ...restoredGender(d.gender), ...restoredPhone(d.phone),
+    personalEmail: d.personalEmail, hasChildren: d.hasChildren,
     childrenCount: d.childrenCount ? String(d.childrenCount) : "",
     nativeLanguage: d.nativeLanguage, secondaryLanguages: d.secondaryLanguages,
     hasUniversity: d.hasUniversity, career: d.career ?? "",
-    selfComplete: d.selfComplete, emergency: d.emergency, docs: [],
+    selfComplete: d.selfComplete, emergency: d.emergency, docs: d.draftDocs ?? [],
   };
+}
+function restoredGender(g: string) {
+  return !g || GENEROS.includes(g) ? { gender: g, genderOther: "" } : { gender: "Otro", genderOther: g };
+}
+function restoredPhone(p: string) {
+  const code = PHONE_CODES.find((c) => p.startsWith(`${c} `));
+  return code ? { phoneCode: code, phone: p.slice(code.length + 1) } : { phone: p };
 }
 
 export function DraftBadge() {
   return <Badge className="bg-amber-100 text-amber-800 text-[10px]">Borrador</Badge>;
+}
+
+/** Altas guardadas como borrador, para retomarlas o descartarlas (Nómina y Legajos). */
+export function PendingDrafts() {
+  const store = usePeopleStore();
+  const drafts = store.addedPeople.filter((p) => p.draft);
+  const [editing, setEditing] = useState<AddedPerson | null>(null);
+  const [removing, setRemoving] = useState<AddedPerson | null>(null);
+  if (!drafts.length && !editing) return null;
+  return (
+    <>
+      {drafts.length > 0 && (
+        <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-4 dark:border-amber-500/30 dark:bg-amber-500/5">
+          <p className="text-sm font-semibold">Altas en borrador ({drafts.length})</p>
+          <ul className="mt-2 space-y-2">
+            {drafts.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2.5">
+                <DraftBadge />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  {d.name} <span className="font-normal text-muted-foreground">· {d.role || "Sin puesto"} · Legajo {d.id}</span>
+                </span>
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditing(d)}><Pencil className="h-3.5 w-3.5" />Continuar</Button>
+                <Button size="sm" variant="ghost" aria-label={`Eliminar borrador de ${d.name}`} onClick={() => setRemoving(d)}><X className="h-4 w-4" /></Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {editing && (
+        <NewHireWizard key={editing.id} open draft={editing} onOpenChange={(v) => { if (!v) setEditing(null); }} />
+      )}
+      <Dialog open={!!removing} onOpenChange={(v) => !v && setRemoving(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>¿Eliminar este borrador?</DialogTitle>
+            <DialogDescription>{removing?.name} · Legajo {removing?.id}. Esta acción no se puede deshacer.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => setRemoving(null)}>Volver</Button>
+            <Button className="bg-rose-600 text-white hover:bg-rose-700" onClick={() => { if (removing) peopleStore.removeDraft(removing.id); setRemoving(null); toast.success("Borrador eliminado"); }}>Sí, eliminar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }

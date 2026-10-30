@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { PageTitle } from '@/components/page-title';
-import { NewHireWizard } from '@/components/new-hire-wizard';
+import { NewHireWizard, PendingDrafts } from '@/components/new-hire-wizard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -76,6 +76,7 @@ function Payroll() {
     <NewHireWizard open={wizard} onOpenChange={setWizard} />
     <div className="flex flex-wrap items-center justify-between gap-3"><PageTitle>NÓMINA</PageTitle><Button onClick={() => setWizard(true)}><Plus />Agregar nuevo colaborador</Button></div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[{ label: 'Nómina actual', value: model.counts.active, icon: Users }, { label: 'Bajas históricas', value: model.counts.exits, icon: UserMinus }, { label: 'Empleados históricos', value: model.counts.historical, icon: History }, { label: 'Nómina vs. mes anterior', value: `${model.counts.delta >= 0 ? '+' : ''}${model.counts.delta}`, icon: TrendingUp }].map(k => <Card key={k.label} className="flex items-center gap-3 p-5"><span className="rounded-md bg-primary/10 p-3 text-primary"><k.icon /></span><div><p className="text-xs text-muted-foreground">{k.label}</p><p className="text-2xl font-bold">{k.value}</p></div></Card>)}</div>
+    <PendingDrafts />
     <div role="tablist" aria-label="Nómina" className="flex flex-wrap gap-2">{tabs.map(t => <Button key={t.id} role="tab" aria-selected={tab === t.id} variant={tab === t.id ? 'default' : 'outline'} onClick={() => { setTab(t.id); setPage(1); setSort({ key: 'name', asc: true }); }}>{t.label}{Object.entries(filters[t.id]).some(([k,v]) => v !== EMPTY[k as keyof Filter]) && <Badge variant="secondary">Filtros</Badge>}</Button>)}</div>
     <div className="flex flex-wrap items-end gap-3 border-y border-border py-4">
       <div className="min-w-52 flex-1"><Label htmlFor="payroll-search">Buscar en todos los campos</Label><div className="relative mt-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input id="payroll-search" className="pl-9" value={f.q} placeholder="Buscar colaboradores…" onChange={e => update({ ...f, q: e.target.value })} /></div></div>
