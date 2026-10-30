@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageTitle } from "@/components/page-title";
-import { useMemo, useState, Fragment } from "react";
+import { useEffect, useMemo, useState, Fragment } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { personnelRecords, employees } from "@/lib/sample-data";
 import { NewHireWizard } from "@/components/new-hire-wizard";
+import { payrollModel } from "@/lib/payroll-model";
 import { usePeopleStore } from "@/lib/people-store";
 import { cn } from "@/lib/utils";
 import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER } from "@/lib/doc-categories";
@@ -35,7 +36,7 @@ import { toast } from "sonner";
 
 const notify = (msg: string) => { if (typeof window !== "undefined") console.log(msg); };
 
-export const Route = createFileRoute("/dashboard/records")({ component: RecordsPage });
+export const Route = createFileRoute("/dashboard/records")({ component: RecordsPage, validateSearch: (search: Record<string, unknown>) => ({ person: typeof search.person === "string" ? search.person : undefined }) });
 
 type EnrichedRecord = {
   fileNumber: string;
@@ -84,7 +85,7 @@ function SortHeader({
 type RecordDetail = {
   dni: string;
   nationality: string;
-  gender: "Femenino" | "Masculino" | "Ninguna de las dos me representa";
+  gender: string;
   hasChildren: boolean;
   childrenCount?: number;
   residenceCountry: string;
@@ -317,7 +318,9 @@ function FolderAccordion({ f }: { f: DocFolder }) {
 }
 
 function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
-  const d = detailFor(r);
+  const people = usePeopleStore();
+  const person = people.addedPeople.find(p => p.id === r.fileNumber);
+  const d: RecordDetail = person ? { dni: person.docNumber, nationality: person.nationality, gender: person.gender, hasChildren: person.hasChildren, childrenCount: person.childrenCount, residenceCountry: person.country, joinedDate: person.joined, birthDate: person.birthday, phone: person.phone, emergencyName: person.emergency[0]?.name ?? '—', emergencyRelation: person.emergency[0]?.relation ?? '—', emergencyPhone: person.emergency[0]?.phone ?? '—', personalEmail: person.personalEmail, hasUniversity: person.hasUniversity, career: person.career, nativeLanguage: person.nativeLanguage, secondaryLanguages: person.secondaryLanguages } : detailFor(r);
   const [docsOpen, setDocsOpen] = useState(true);
   const [folders, setFolders] = useState<DocFolder[]>(DEFAULT_FOLDERS);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -424,19 +427,22 @@ function RecordsPage() {
   const [uploadFor, setUploadFor] = useState<EnrichedRecord | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
   const store = usePeopleStore();
-  const allRecords = useMemo<EnrichedRecord[]>(() => [
-    ...enriched,
-    ...store.addedPeople.filter((p) => !p.draft && !enriched.some((r) => r.fileNumber === p.id)).map((p) => ({
-      fileNumber: p.id, name: p.name, area: p.dept, country: p.country, role: p.role, hasPdf: false,
-      joinedIso: p.joined, joinedYear: p.joined ? Number(p.joined.slice(0, 4)) : null,
-    })),
-  ], [store.addedPeople]);
+  const allRecords = useMemo<EnrichedRecord[]>(() => payrollModel(store, new Date().toLocaleDateString('sv-SE')).all.map(p => {
+    const seed = enriched.find(r => r.name === p.name);
+    return { fileNumber: seed?.fileNumber ?? p.id, name: p.name, area: p.dept, country: p.country, role: p.role, hasPdf: seed?.hasPdf ?? false, joinedIso: p.joined, joinedYear: Number(p.joined.slice(0,4)) };
+  }), [store]);
+  const { person: targetPerson } = Route.useSearch();
+  useEffect(() => {
+    if (!targetPerson) return;
+    const person = allRecords.find(r => r.name === targetPerson || r.fileNumber === targetPerson);
+    if (person) { setQ(person.name); setArea('all'); setCountry('all'); setYear('all'); setExpanded(person.fileNumber); }
+  }, [targetPerson, allRecords]);
 
   const areas = useMemo(() => Array.from(new Set(allRecords.map((r) => r.area))).sort(), [allRecords]);
   const countries = useMemo(() => Array.from(new Set(allRecords.map((r) => r.country))).sort(), [allRecords]);
   const years = useMemo(
-    () => Array.from(new Set(enriched.map((r) => r.joinedYear).filter((y): y is number => y !== null))).sort((a, b) => b - a),
-    [],
+    () => Array.from(new Set(allRecords.map((r) => r.joinedYear).filter((y): y is number => y !== null))).sort((a, b) => b - a),
+    [allRecords],
   );
 
   const rows = useMemo(() => {

@@ -19,8 +19,10 @@ import {
   type OnbStep, type OnbPhase,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
-import { peopleStore } from "@/lib/people-store";
+import { payrollModel } from "@/lib/payroll-model";
+import { peopleStore, usePeopleStore } from "@/lib/people-store";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { PendingTasks } from "@/components/pending-tasks";
 
 export const Route = createFileRoute("/dashboard/offboarding")({ component: Offboarding });
@@ -129,12 +131,13 @@ function PhaseCard({
 }
 
 function PeopleInProgress({
-  selected, onSelect, onCancelExit, cancelled,
+  selected, onSelect, onCancelExit, cancelled, people,
 }: {
   selected: string;
   onSelect: (id: string) => void;
   onCancelExit: (p: { id: string; name: string }) => void;
   cancelled: string[];
+  people: typeof offboardingInProgress;
 }) {
 
   return (
@@ -144,15 +147,14 @@ function PeopleInProgress({
           <UserMinus className="h-4 w-4" style={{ color: CORAL }} />
           <h3 className="text-lg font-semibold">Colaboradores en proceso de offboarding</h3>
         </div>
-        <Badge variant="secondary">{offboardingInProgress.length} en offboarding</Badge>
+        <Badge variant="secondary">{people.length} en offboarding</Badge>
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {offboardingInProgress.map((p) => {
+        {people.map((p) => {
           const active = p.id === selected;
           return (
-            <button
+            <div
               key={p.id}
-              type="button"
               onClick={() => onSelect(p.id)}
               className={cn(
                 "text-left rounded-2xl border p-4 transition-all hover:shadow-md",
@@ -202,7 +204,7 @@ function PeopleInProgress({
                 )}
               </div>
 
-            </button>
+            </div>
           );
         })}
       </div>
@@ -212,8 +214,13 @@ function PeopleInProgress({
 
 
 function Offboarding() {
+  const store = usePeopleStore();
+  const model = useMemo(() => payrollModel(store, new Date().toLocaleDateString('sv-SE')), [store]);
+  const people = model.leaving.filter(p => p.lifecycle === 'En proceso de baja' || store.startedOffboarding.includes(p.name)).map(p => ({ id: p.id, name: p.name, role: p.role, area: p.dept, lastDay: p.exitDate.split('-').reverse().join('/'), progress: 0, stepsDone: 0, stepsTotal: 7, nextAction: 'Revisar documentación de salida', owner: p.lead, initials: p.name.split(' ').map(w => w[0]).slice(0,2).join('') }));
+  const [cancelPerson, setCancelPerson] = useState<{ id: string; name: string } | null>(null);
+
   const [phases, setPhases] = useState<OnbPhase[]>(offboardingPhases);
-  const [selectedPerson, setSelectedPerson] = useState(offboardingInProgress[0].id);
+  const [selectedPerson, setSelectedPerson] = useState('');
   const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set());
   const [showHidden, setShowHidden] = useState(false);
   const [cancelledExits, setCancelledExits] = useState<string[]>([]);
@@ -252,11 +259,11 @@ function Offboarding() {
   };
 
   const stats = useMemo(() => ([
-    { label: "Bajas en curso", value: String(offboardingInProgress.length), Icon: UserMinus, tone: "coral" as const },
-  ]), []);
+    { label: "Bajas en curso", value: String(people.length), Icon: UserMinus, tone: "coral" as const },
+  ]), [people.length]);
 
 
-  const current = offboardingInProgress.find((h) => h.id === selectedPerson)!;
+  const current = people.find(h => h.id === selectedPerson) ?? people[0];
   const hiddenCount = hiddenIds.size;
 
   return (
@@ -289,17 +296,20 @@ function Offboarding() {
       </div>
 
       <PeopleInProgress
-        selected={selectedPerson}
+        people={people}
+        selected={current?.id ?? ""}
         onSelect={selectAndScroll}
         cancelled={cancelledExits}
-        onCancelExit={(p) => {
-          setCancelledExits((prev) => (prev.includes(p.name) ? prev : [...prev, p.name]));
-          peopleStore.cancelExit(p);
-          toast.success(`Baja cancelada para ${p.name}`);
+        onCancelExit={p => {
+          const person = model.all.find(x => x.id === p.id);
+          if (person?.lifecycle === 'En proceso de baja') setCancelPerson(p);
+          else toast.info('La baja ya se concretó. Reactivá al colaborador desde Nómina.');
         }}
       />
 
 
+      <Dialog open={!!cancelPerson} onOpenChange={v => !v && setCancelPerson(null)}><DialogContent><DialogHeader><DialogTitle>Cancelar baja</DialogTitle></DialogHeader><p>¿Deseás cancelar la baja de {cancelPerson?.name}?</p><DialogFooter><Button variant="outline" onClick={() => setCancelPerson(null)}>Volver</Button><Button onClick={() => { if (!cancelPerson) return; peopleStore.cancelExit(cancelPerson); setCancelPerson(null); toast.success('Baja cancelada'); }}>Sí, cancelar baja</Button></DialogFooter></DialogContent></Dialog>
+      {people.length === 0 && <p className="text-muted-foreground">No hay bajas en curso.</p>}
       {/* Checklist */}
       <div ref={checklistRef} className="space-y-4 scroll-mt-24">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -308,10 +318,10 @@ function Offboarding() {
             <p className="text-xs text-muted-foreground">Personalizá el flujo por fases y tareas según tu empresa.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={selectedPerson} onValueChange={setSelectedPerson}>
+            <Select value={current?.id ?? ""} onValueChange={setSelectedPerson}>
               <SelectTrigger className="w-[260px]"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {offboardingInProgress.map((p) => (
+                {people.map((p) => (
                   <SelectItem key={p.id} value={p.id}>{p.name} · {p.role}</SelectItem>
                 ))}
               </SelectContent>
@@ -333,10 +343,10 @@ function Offboarding() {
         <Card className="p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="font-semibold">{current.name}</p>
-              <p className="text-xs text-muted-foreground">{current.role} · Último día: {current.lastDay}</p>
+              <p className="font-semibold">{current?.name}</p>
+              <p className="text-xs text-muted-foreground">{current?.role} · Último día: {current?.lastDay}</p>
             </div>
-            <Badge variant="secondary">Mostrando el proceso de {current.name.split(" ")[0]}</Badge>
+            <Badge variant="secondary">Mostrando el proceso de {current?.name.split(" ")[0]}</Badge>
           </div>
         </Card>
 
