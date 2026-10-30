@@ -7,7 +7,7 @@ import {
 
 import { CheckCircle2 } from "lucide-react";
 import { HumaLogo } from "@/components/huma-logo";
-import { BrandPatternRow, HandCircle, HandUnderline, Sparkle } from "@/components/brand";
+import { BrandPatternRow, HandCircle, HandPlus, HandUnderline, Sparkle } from "@/components/brand";
 import { cn } from "@/lib/utils";
 import { MODULES, ModuleCard } from "@/components/landing/module-cards";
 import { ContactSection, selectPlanAndScroll } from "@/components/landing/contact-section";
@@ -151,16 +151,26 @@ function Hero() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.28em]">Plataforma de RR.HH.</p>
           <h1 className="mt-6 text-5xl leading-[1.02] sm:text-7xl">
-            Recursos Humanos,{" "}
-            <span className="relative inline-block">
-              más simple
-              <HandUnderline className="absolute -bottom-3 left-0 h-4 w-full text-rosa sm:-bottom-4 sm:h-5" />
+            <span className="sr-only">Recursos Humanos, más simple, más inteligente.</span>
+            <span aria-hidden>
+              Recursos Humanos,
+              <span className="mt-2 flex items-center gap-2 sm:mt-3 sm:gap-3">
+                <HandPlus className="h-9 w-9 shrink-0 -rotate-6 text-rosa sm:h-14 sm:w-14" />
+                <span className="relative inline-block">
+                  simple
+                  <HandUnderline className="absolute -bottom-3 left-0 h-4 w-full text-rosa sm:-bottom-4 sm:h-5" />
+                </span>
+              </span>
+              <span className="mt-3 flex items-center gap-2 sm:mt-4 sm:gap-3">
+                <HandPlus className="h-9 w-9 shrink-0 rotate-[8deg] text-rosa sm:h-14 sm:w-14" />
+                inteligente
+              </span>
             </span>
-            . Más inteligente.
           </h1>
           <p className="mt-8 max-w-xl text-lg leading-relaxed">
-            HUMA es una plataforma que ayuda a los equipos de RR.HH. a mejorar el onboarding, medir
-            el clima laboral y visualizar las métricas que realmente importan, todo en un solo lugar.
+            <span className="font-display text-[1.15em] font-extrabold lowercase tracking-[-0.045em]">huma</span>{" "}
+            ordena y simplifica la gestión de personas en pymes y startups. Tecnología, datos y una
+            mirada humana para acompañar a tu equipo en cada etapa, todo en un solo lugar.
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-3">
             <Button size="lg" className="h-12 rounded-full px-7 text-base" onClick={() => smoothScrollTo("contacto")}>
