@@ -58,10 +58,16 @@ const TASK_TO_STEP: Record<number, number> = {
   6: 104, // Asignar buddy y agenda de día 1
 };
 
-function StepRow({ step, onToggle, onHide, onEdit, onDelete }: { step: OnbStep; onToggle: () => void; onHide: () => void; onEdit: () => void; onDelete: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: step.id });
-  return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3">
-    <Button variant="ghost" size="icon" className="h-8 w-8 cursor-grab touch-none" aria-label={`Mover tarea ${step.title}`} {...attributes} {...listeners}><GripVertical /></Button>
+function StepRow({ step, onToggle, onHide, onEdit, onDelete, onMoveUp, onMoveDown }: { step: OnbStep; onToggle: () => void; onHide: () => void; onEdit: () => void; onDelete: () => void; onMoveUp?: () => void; onMoveDown?: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
+  return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("relative flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3", isDragging && "z-10 shadow-lg ring-2 ring-primary/30")}>
+    <div className="flex items-center">
+      <Button variant="ghost" size="icon" className="h-8 w-8 cursor-grab touch-none active:cursor-grabbing" aria-label={`Mover tarea ${step.title}`} {...attributes} {...listeners}><GripVertical /></Button>
+      <div className="flex flex-col">
+        <Button variant="ghost" size="icon" className="h-4 w-6" aria-label={`Subir tarea ${step.title}`} title="Subir" disabled={!onMoveUp} onClick={onMoveUp}><ArrowUp className="h-3 w-3" /></Button>
+        <Button variant="ghost" size="icon" className="h-4 w-6" aria-label={`Bajar tarea ${step.title}`} title="Bajar" disabled={!onMoveDown} onClick={onMoveDown}><ArrowDown className="h-3 w-3" /></Button>
+      </div>
+    </div>
     <Checkbox aria-label={`Completar ${step.title}`} checked={step.done} onCheckedChange={onToggle} />
     <div className="min-w-0 flex-1"><p className={cn("text-sm font-medium", step.done && "line-through text-muted-foreground")}>{step.title}</p><div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground"><span>{step.owner}</span><span>{/^\d{4}-/.test(step.due) ? step.due.split('-').reverse().join('/') : step.due}</span></div></div>
     <div className="flex gap-1"><Button variant="ghost" size="sm" onClick={onEdit}><Pencil />Editar</Button><Button variant="ghost" size="sm" onClick={onHide}><EyeOff />Ocultar</Button><Button variant="ghost" size="icon" aria-label={`Eliminar tarea ${step.title}`} title="Eliminar tarea" onClick={onDelete}><Trash2 /></Button></div>
@@ -75,7 +81,8 @@ function PhaseCard({ phase, hiddenIds, showHidden, onToggle, onHideStep, onHideP
   return <section className="border-t border-border py-5" aria-label={phase.title}>
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg">{phase.title}</h3><p className="text-sm text-muted-foreground">{phase.subtitle}</p></div><div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">{done}/{phase.steps.length} completados</Badge><Button variant="outline" onClick={onNew}><Plus />Nueva tarea</Button><Button variant="ghost" onClick={onHidePhase}><EyeOff />Ocultar fase</Button><Button variant="ghost" size="icon" aria-label="Eliminar fase" onClick={() => setAskDelete(true)}><Trash2 /></Button></div></div>
     <Progress className="mt-3" value={phase.steps.length ? done / phase.steps.length * 100 : 0} />
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => { if (over) onReorder(Number(active.id), Number(over.id)); }}><SortableContext items={steps.map(s => s.id)} strategy={verticalListSortingStrategy}><ul className="mt-4 space-y-2">{steps.map(step => <StepRow key={step.id} step={step} onToggle={() => onToggle(phase.id, step.id)} onHide={() => onHideStep(step.id)} onEdit={() => onEdit(step)} onDelete={() => onDelete(step)} />)}</ul></SortableContext></DndContext>
+    {/* id fijo por fase: evita que los ids autogenerados de dnd-kit difieran entre SSR y cliente. */}
+    <DndContext id={`onb-dnd-${phase.id}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => { if (over) onReorder(Number(active.id), Number(over.id)); }}><SortableContext items={steps.map(s => s.id)} strategy={verticalListSortingStrategy}><ul className="mt-4 space-y-2">{steps.map((step, i) => <StepRow key={step.id} step={step} onToggle={() => onToggle(phase.id, step.id)} onHide={() => onHideStep(step.id)} onEdit={() => onEdit(step)} onDelete={() => onDelete(step)} onMoveUp={i > 0 ? () => onReorder(step.id, steps[i - 1].id) : undefined} onMoveDown={i < steps.length - 1 ? () => onReorder(step.id, steps[i + 1].id) : undefined} />)}</ul></SortableContext></DndContext>
     <Dialog open={askDelete} onOpenChange={setAskDelete}><DialogContent><DialogHeader><DialogTitle>¿Deseás eliminar esta fase?</DialogTitle></DialogHeader><p>{phase.title}</p><DialogFooter><Button variant="outline" onClick={() => setAskDelete(false)}>No, cancelar</Button><Button variant="destructive" onClick={() => { setAskDelete(false); onDeletePhase(); }}>Sí, eliminar fase</Button></DialogFooter></DialogContent></Dialog>
   </section>;
 }
@@ -150,6 +157,7 @@ function Onboarding() {
   const rawHires = model.all.filter(p => (store.overrides[p.id] ?? store.overrides[p.name]) === 'en_onboarding' || p.lifecycle === 'Próximo ingreso').map(p => ({ id: p.id, name: p.name, role: p.role, area: p.dept, joined: p.joined.split('-').reverse().join('/'), progress: 0, stepsDone: 0, stepsTotal: 0, nextAction: 'Iniciar checklist', owner: p.lead, initials: p.name.split(' ').map(w => w[0]).slice(0,2).join('') }));
   const [checklists, setChecklists] = useState<Record<string, { phases: OnbPhase[]; tasks: number[]; hiddenPhases: string[] }>>({});
   const [checklistsReady, setChecklistsReady] = useState(false);
+  const [loadedId, setLoadedId] = useState('');
   const [hiddenPhases, setHiddenPhases] = useState<Set<string>>(new Set());
   const [taskModal, setTaskModal] = useState<{ phase: string; step?: OnbStep } | null>(null);
   const [taskForm, setTaskForm] = useState({ title: '', area: '', person: '', due: '' });
@@ -190,9 +198,39 @@ function Onboarding() {
     const c = checklistStats(checklists[h.id]?.phases ?? checklistFor(h.joined.split('/').reverse().join('-')));
     return { ...h, progress: c.progress, stepsDone: c.done, stepsTotal: c.total, nextAction: c.next?.title ?? 'Checklist completado', owner: c.next?.owner ?? h.owner };
   });
-  const pendingTasks = checklistPending(phases, hires.find(h => h.id === currentId)?.name ?? '', new Date().toLocaleDateString('sv-SE'));
-  const pendingDoneIds = phases.flatMap(p => p.steps).filter(s => s.done).map(s => s.id);
-  const completeTask = (taskId: number) => setStepDone(taskId, true);
+  type SavedChecklist = { phases: OnbPhase[]; tasks: number[]; hiddenPhases: string[] };
+  const persistChecklist = (hireId: string, checklist: SavedChecklist) =>
+    setChecklists(all => {
+      const next = { ...all, [hireId]: checklist };
+      try { localStorage.setItem('huma-onboarding-checklists', JSON.stringify(next)); } catch { /* almacenamiento no disponible: se mantiene en memoria */ }
+      return next;
+    });
+  const phasesFor = (hireId: string, joined: string) =>
+    hireId === currentId ? phases : checklists[hireId]?.phases ?? checklistFor(joined.split('/').reverse().join('-'));
+
+  // Pendientes de todos los colaboradores en onboarding. PendingTasks usa ids numéricos,
+  // así que cada fila recibe un id propio y se guarda a qué persona y paso corresponde.
+  const today = new Date().toLocaleDateString('sv-SE');
+  const pendingRows = rawHires
+    .flatMap(h => checklistPending(phasesFor(h.id, h.joined), h.name, today).map(t => ({ task: t, hireId: h.id, stepId: t.id, joined: h.joined })))
+    .sort((a, b) => a.task.due.localeCompare(b.task.due))
+    .map((r, i) => ({ ...r, task: { ...r.task, id: i + 1 } }));
+  const pendingTasks = pendingRows.map(r => r.task);
+  const pendingDoneIds = pendingRows
+    .filter(r => phasesFor(r.hireId, r.joined).some(p => p.steps.some(s => s.id === r.stepId && s.done)))
+    .map(r => r.task.id);
+  const completeTask = (taskId: number) => {
+    const row = pendingRows.find(r => r.task.id === taskId);
+    if (!row) return;
+    if (row.hireId === currentId) { setStepDone(row.stepId, true); return; }
+    const saved = checklists[row.hireId];
+    const base = phasesFor(row.hireId, row.joined);
+    persistChecklist(row.hireId, {
+      phases: base.map(p => ({ ...p, steps: p.steps.map(s => s.id === row.stepId ? { ...s, done: true } : s) })),
+      tasks: saved?.tasks ?? [],
+      hiddenPhases: saved?.hiddenPhases ?? [],
+    });
+  };
 
   const generatePreboardingLink = () => {
     if (!currentHire) return;
@@ -234,15 +272,14 @@ function Onboarding() {
     setHiddenIds(new Set(savedChecklist?.tasks ?? []));
     setHiddenPhases(new Set(savedChecklist?.hiddenPhases ?? []));
     setShowHidden(false);
+    setLoadedId(checklistsReady ? currentId : '');
   }, [currentId, checklistsReady]);
   useEffect(() => {
-    if (!checklistsReady || !currentId) return;
-    setChecklists(all => {
-      const next = { ...all, [currentId]: { phases, tasks: [...hiddenIds], hiddenPhases: [...hiddenPhases] } };
-      localStorage.setItem('huma-onboarding-checklists', JSON.stringify(next));
-      return next;
-    });
-  }, [phases, hiddenIds, hiddenPhases]);
+    // Solo guardar cuando las fases en pantalla ya son las del colaborador actual;
+    // si no, el checklist por defecto pisaría el guardado al recargar o cambiar de persona.
+    if (!checklistsReady || !currentId || loadedId !== currentId) return;
+    persistChecklist(currentId, { phases, tasks: [...hiddenIds], hiddenPhases: [...hiddenPhases] });
+  }, [phases, hiddenIds, hiddenPhases, loadedId]);
   const hiddenCount = hiddenIds.size;
 
   return (

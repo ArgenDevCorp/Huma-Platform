@@ -11,7 +11,8 @@ export function checklistFor(joined: string): OnbPhase[] {
   return onboardingPhases.map(phase => ({ ...phase, steps: phase.steps.map(step => {
     const d = new Date(`${joined}T12:00:00Z`);
     d.setUTCDate(d.getUTCDate() + (offsets[step.id] ?? 0));
-    return { ...step, area: step.owner, due: d.toISOString().slice(0, 10) };
+    // Cada colaborador arranca su propio checklist sin tareas completadas.
+    return { ...step, area: step.owner, due: d.toISOString().slice(0, 10), done: false };
   }) }));
 }
 export function checklistStats(phases: OnbPhase[]) {
@@ -19,7 +20,7 @@ export function checklistStats(phases: OnbPhase[]) {
   const done = steps.filter(s => s.done).length;
   return { done, total: steps.length, progress: steps.length ? Math.round(done / steps.length * 100) : 0, next: steps.find(s => !s.done) };
 }
-export function checklistPending(phases: OnbPhase[], person: string, today: string): Next7Task[] {
+export function checklistPending(phases: OnbPhase[], person: string, today: string): (Next7Task & { due: string; days: number })[] {
   return phases.flatMap(p => p.steps).filter(s => validIsoDate(s.due)).map((s: OnbStep) => {
     const days = Math.round((Date.parse(s.due) - Date.parse(today)) / 86400000);
     return { id: s.id, title: s.title, person, owner: s.owner, when: days <= 0 ? `${days < 0 ? s.due.split('-').reverse().join('/') + ' · ' : ''}Hoy` : days === 1 ? 'Mañana' : s.due.split('-').reverse().join('/'), bucket: (days <= 0 ? 'today' : days === 1 ? 'tomorrow' : 'week') as Next7Task['bucket'], status: 'Pendiente' as const, days, due: s.due };
