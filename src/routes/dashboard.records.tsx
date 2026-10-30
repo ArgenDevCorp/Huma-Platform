@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState, Fragment } from "react";
 import { Card } from "@/components/ui/card";
@@ -36,7 +37,7 @@ import { toast } from "sonner";
 
 const notify = (msg: string) => { if (typeof window !== "undefined") console.log(msg); };
 
-export const Route = createFileRoute("/dashboard/records")({ component: RecordsPage, validateSearch: (search: Record<string, unknown>) => ({ person: typeof search.person === "string" ? search.person : undefined }) });
+export const Route = createFileRoute("/dashboard/records")({ head: () => humaHead("Legajos", "Legajos digitales con datos personales, estado y documentación de cada colaborador."), component: RecordsPage, validateSearch: (search: Record<string, unknown>) => ({ person: typeof search.person === "string" ? search.person : undefined }) });
 
 type EnrichedRecord = {
   fileNumber: string;

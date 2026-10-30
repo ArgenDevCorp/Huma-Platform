@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -26,7 +27,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { PendingTasks } from "@/components/pending-tasks";
 
-export const Route = createFileRoute("/dashboard/offboarding")({ component: Offboarding });
+export const Route = createFileRoute("/dashboard/offboarding")({ head: () => humaHead("Offboarding", "Bajas en curso con su checklist de salida y tareas pendientes por persona."), component: Offboarding });
 
 const CORAL = "#c96a7e";
 const VIOLET = "#6e1b87";

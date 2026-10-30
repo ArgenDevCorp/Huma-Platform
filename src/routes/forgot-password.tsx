@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { AuthLayout } from "@/components/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState, type FormEvent } from "react";
 
-export const Route = createFileRoute("/forgot-password")({ component: Forgot });
+export const Route = createFileRoute("/forgot-password")({ head: () => humaHead("Recuperar contraseña", "Recibí un link para restablecer tu contraseña de HUMA."), component: Forgot });
 
 function Forgot() {
   const [sent, setSent] = useState(false);

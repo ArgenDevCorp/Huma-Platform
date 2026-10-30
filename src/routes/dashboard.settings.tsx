@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
-export const Route = createFileRoute("/dashboard/settings")({ component: Settings });
+export const Route = createFileRoute("/dashboard/settings")({ head: () => humaHead("Ajustes", "Idioma, logos y preferencias de tu espacio de trabajo en HUMA."), component: Settings });
 
 type MenuItem = { id: string; label: string; enabled: boolean };
 

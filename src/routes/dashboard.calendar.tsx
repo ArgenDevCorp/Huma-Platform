@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import {
@@ -20,7 +21,7 @@ import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
 import { peopleEvents } from "@/lib/people-events";
 
-export const Route = createFileRoute("/dashboard/calendar")({ component: CalendarPage });
+export const Route = createFileRoute("/dashboard/calendar")({ head: () => humaHead("Calendario", "Ingresos, últimos días, cumpleaños y aniversarios del equipo en un solo calendario."), component: CalendarPage });
 
 type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" | "company";
 

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -42,7 +43,7 @@ import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useS
 import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-export const Route = createFileRoute("/dashboard/onboarding")({ component: Onboarding });
+export const Route = createFileRoute("/dashboard/onboarding")({ head: () => humaHead("Onboarding", "Seguimiento de cada incorporación con checklists por fases y tareas pendientes."), component: Onboarding });
 
 const VIOLET = "#6e1b87";
 const TURQ = "#17afb7";

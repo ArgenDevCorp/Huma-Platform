@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -19,7 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/dashboard/templates")({ component: Templates });
+export const Route = createFileRoute("/dashboard/templates")({ head: () => humaHead("Plantillas", "Plantillas de mails y documentos reutilizables para RRHH."), component: Templates });
 
 const VIOLET = "#6e1b87";
 

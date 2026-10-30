@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
@@ -27,7 +28,7 @@ import {
 } from "recharts";
 import { ChartCard } from "@/components/chart-card";
 
-export const Route = createFileRoute("/dashboard/analytics")({ component: Analytics });
+export const Route = createFileRoute("/dashboard/analytics")({ head: () => humaHead("Analytics", "Métricas de rotación, clima laboral y satisfacción por área."), component: Analytics });
 
 // ---------- Palette ----------
 const VIOLET = "#6e1b87";

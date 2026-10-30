@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -19,7 +20,7 @@ import {
 } from "recharts";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/dashboard/surveys")({ component: Surveys });
+export const Route = createFileRoute("/dashboard/surveys")({ head: () => humaHead("Encuestas", "Encuestas de clima y seguimiento de respuestas del equipo."), component: Surveys });
 
 const VIOLET = "#6e1b87";
 const TURQ = "#17afb7";
