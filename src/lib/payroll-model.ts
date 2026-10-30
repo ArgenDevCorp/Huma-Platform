@@ -12,9 +12,9 @@ export function payrollModel(state: State, today: string) {
     const stage = state.overrides[p.id] ?? state.overrides[p.name];
     const details = state.exitDetails?.[p.name];
     const seedExit = exits.find(x => x.id === p.id);
-    const restored = stage === "activo" || stage === "en_onboarding" || state.reactivated.includes(p.name) || state.cancelledExits.includes(p.name);
+    const restored = stage !== 'en_offboarding' && stage !== 'baja' && (stage === "activo" || stage === "en_onboarding" || state.reactivated.includes(p.name) || state.cancelledExits.includes(p.name));
     const exitDate = restored ? "" : isoDate(details?.exitDate ?? state.exitDates[p.name] ?? seedExit?.exitDate ?? (stage === "en_offboarding" || stage === "baja" ? today : ""));
-    const lifecycle = exitDate ? exitDate > today ? "En proceso de baja" : "Baja" : p.joined > today && !state.reactivated.includes(p.name) ? "Próximo ingreso" : "Activo";
+    const lifecycle = exitDate ? exitDate > today ? "En proceso de baja" : "Baja" : p.joined > today && stage !== 'activo' && !state.reactivated.includes(p.name) ? "Próximo ingreso" : "Activo";
     return { ...p, personalEmail: details?.personalEmail ?? state.addedPeople.find(a => a.id === p.id)?.personalEmail ?? personalEmails[p.id] ?? exitExtras[p.id]?.personalEmail ?? "", exitDate, reason: details?.reason ?? seedExit?.reason ?? "", exitType: details?.type ?? "—", rehireable: details?.rehireable ?? null, lifecycle };
   });
   const active = all.filter(p => p.lifecycle === "Activo" || p.lifecycle === "En proceso de baja");

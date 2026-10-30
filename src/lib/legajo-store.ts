@@ -16,6 +16,7 @@ type Listener = () => void;
 
 let listeners: Listener[] = [];
 let cache: LegajoDoc[] | null = null;
+const serverDocs: LegajoDoc[] = [];
 
 function readRaw(key: string): LegajoDoc[] {
   if (typeof window === "undefined") return [];
@@ -70,7 +71,7 @@ export function getSnapshot(): LegajoDoc[] {
 }
 
 export function getServerSnapshot(): LegajoDoc[] {
-  return [];
+  return serverDocs;
 }
 
 export function addLegajoDoc(doc: Omit<LegajoDoc, "id" | "uploadedAt" | "source"> & { source?: string }) {
