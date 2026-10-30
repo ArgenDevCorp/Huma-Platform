@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileSignature } from "lucide-react";
 import { peopleStore, usePeopleStore } from "@/lib/people-store";
 import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } from "lucide-react";
@@ -41,7 +41,11 @@ export function NotificationsPopover() {
     to: n.to ?? routeFor(n.kind, n.title),
   }));
   const all = live;
-  const unread = all.filter((i) => !i.read).length;
+  // El estado de leído vive en el navegador: hasta montar en el cliente el servidor
+  // solo conoce las notificaciones iniciales y el contador mostraría un valor viejo.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const unread = mounted ? all.filter((i) => !i.read).length : 0;
 
   const markAll = () => peopleStore.markAllRead();
   const clearAll = () => peopleStore.clearNotifications();

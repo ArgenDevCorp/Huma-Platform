@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useT } from "@/lib/i18n";
-import { EN_DICT } from "@/lib/i18n-dict";
+import { EN_DICT, EN_PATTERNS } from "@/lib/i18n-dict";
 
 /**
  * Traduce automáticamente todo el texto visible del panel (texto, placeholders,
@@ -14,6 +14,10 @@ function tr(s: string): string | null {
   if (!key) return null;
   const hit = EN_DICT[key];
   if (hit) return s.replace(key, hit);
+  for (const [re, out] of EN_PATTERNS) {
+    // Las partes variables (ej. "Área" en "Todos · Área") también pasan por el diccionario.
+    if (re.test(key)) return s.replace(key, key.replace(re, (...m) => out.replace(/\$(\d)/g, (_, i) => EN_DICT[m[Number(i)]] ?? m[Number(i)])));
+  }
   return null;
 }
 
@@ -26,7 +30,7 @@ function translateNode(root: Node, en: boolean) {
       const cur = n.nodeValue ?? "";
       if (en) {
         const orig = ORIGINAL.get(n);
-        const base = orig !== undefined && EN_DICT[orig.trim()] && cur === tr(orig) ? orig : cur;
+        const base = orig !== undefined && tr(orig) !== null && cur === tr(orig) ? orig : cur;
         const out = tr(base);
         if (out && out !== cur) { ORIGINAL.set(n, base); n.nodeValue = out; }
       } else {

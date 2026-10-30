@@ -503,7 +503,7 @@ function Analytics() {
       {show("turnover") && (
       <section className="space-y-3">
         <SectionTitle id="turnover">Rotación y permanencia</SectionTitle>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <ChartCard title="Bajas por área" subtitle="Cantidad y tasa de rotación (%)" data={exitsByAreaDetail} filename="bajas-por-area">
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
@@ -616,7 +616,7 @@ function Analytics() {
       {show("exits") && (
       <section className="space-y-3">
         <SectionTitle id="exits">Salidas</SectionTitle>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <ChartCard title="Tipo de salida" subtitle="Voluntarias vs. involuntarias" data={exitTypes} filename="tipo-salida">
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -651,7 +651,7 @@ function Analytics() {
       {show("hires") && (
       <section className="space-y-3">
         <SectionTitle id="hires">Ingresos</SectionTitle>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <ChartCard title="Ingresos por mes" subtitle="Año actual vs. año anterior" data={monthly} filename="ingresos-mes">
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -846,7 +846,7 @@ function Analytics() {
           ))}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <ChartCard title="Favorabilidad por área" data={favByArea} filename="favorabilidad-area">
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">

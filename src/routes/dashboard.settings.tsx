@@ -68,7 +68,7 @@ function LogoUploader({
         <h3 className="text-base font-semibold">{label}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{description}</p>
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <div className={cn(
           "grid shrink-0 place-items-center rounded-xl border border-dashed border-border bg-muted/40 overflow-hidden",
           aspect === "square" ? "h-20 w-20" : "h-20 w-52",
@@ -258,7 +258,7 @@ function Settings() {
       {/* Logos */}
       <section className="space-y-3">
         <h2 className="text-lg font-bold uppercase tracking-tight">{T("Logos","Logos")}</h2>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <LogoUploader
             label={T("Logo del espacio de trabajo","Workspace logo")}
             description={T(
