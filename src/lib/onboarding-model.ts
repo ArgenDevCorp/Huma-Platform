@@ -1,4 +1,4 @@
-import { onboardingPhases, type OnbPhase, type OnbStep, type Next7Task } from '@/lib/sample-data';
+import { onboardingPhases, offboardingPhases, type OnbPhase, type OnbStep, type Next7Task } from '@/lib/sample-data';
 
 export function validIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
@@ -14,6 +14,31 @@ export function checklistFor(joined: string): OnbPhase[] {
     // Cada colaborador arranca su propio checklist sin tareas completadas.
     return { ...step, area: step.owner, due: d.toISOString().slice(0, 10), done: false };
   }) }));
+}
+/** Checklist de offboarding propio de cada persona, con fechas relativas a su último día. */
+export function offboardingChecklistFor(exitDate: string): OnbPhase[] {
+  const offsets: Record<number, number> = { 501: -14, 502: -13, 511: -2, 512: 0, 513: 0, 521: -1, 522: 1, 523: 3 };
+  return offboardingPhases.map(phase => ({ ...phase, steps: phase.steps.map(step => {
+    const d = new Date(`${exitDate}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + (offsets[step.id] ?? 0));
+    return { ...step, area: step.owner, due: d.toISOString().slice(0, 10), done: false };
+  }) }));
+}
+export function markStepDone(phases: OnbPhase[], stepId: number): OnbPhase[] {
+  return phases.map(p => ({ ...p, steps: p.steps.map(s => s.id === stepId ? { ...s, done: true } : s) }));
+}
+/**
+ * Pendientes de varias personas a la vez. PendingTasks usa ids numéricos, así que cada
+ * fila recibe un id propio y se guarda a qué persona y paso corresponde.
+ */
+export function pendingAcross(people: { id: string; name: string; phases: OnbPhase[] }[], today: string) {
+  return people
+    .flatMap(p => checklistPending(p.phases, p.name, today).map(task => ({
+      task, personId: p.id, stepId: task.id,
+      done: p.phases.some(ph => ph.steps.some(s => s.id === task.id && s.done)),
+    })))
+    .sort((a, b) => a.task.due.localeCompare(b.task.due))
+    .map((r, i) => ({ ...r, task: { ...r.task, id: i + 1 } }));
 }
 export function checklistStats(phases: OnbPhase[]) {
   const steps = phases.flatMap(p => p.steps);

@@ -36,7 +36,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { peopleStore, usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
-import { checklistFor, checklistStats, checklistPending, validTask } from '@/lib/onboarding-model';
+import { checklistFor, checklistStats, pendingAcross, markStepDone, validTask } from '@/lib/onboarding-model';
 import { reorderTask } from "@/lib/task-order";
 import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
@@ -208,25 +208,18 @@ function Onboarding() {
   const phasesFor = (hireId: string, joined: string) =>
     hireId === currentId ? phases : checklists[hireId]?.phases ?? checklistFor(joined.split('/').reverse().join('-'));
 
-  // Pendientes de todos los colaboradores en onboarding. PendingTasks usa ids numéricos,
-  // así que cada fila recibe un id propio y se guarda a qué persona y paso corresponde.
-  const today = new Date().toLocaleDateString('sv-SE');
-  const pendingRows = rawHires
-    .flatMap(h => checklistPending(phasesFor(h.id, h.joined), h.name, today).map(t => ({ task: t, hireId: h.id, stepId: t.id, joined: h.joined })))
-    .sort((a, b) => a.task.due.localeCompare(b.task.due))
-    .map((r, i) => ({ ...r, task: { ...r.task, id: i + 1 } }));
+  // Pendientes de todos los colaboradores en onboarding, no solo del seleccionado.
+  const pendingRows = pendingAcross(rawHires.map(h => ({ id: h.id, name: h.name, phases: phasesFor(h.id, h.joined) })), new Date().toLocaleDateString('sv-SE'));
   const pendingTasks = pendingRows.map(r => r.task);
-  const pendingDoneIds = pendingRows
-    .filter(r => phasesFor(r.hireId, r.joined).some(p => p.steps.some(s => s.id === r.stepId && s.done)))
-    .map(r => r.task.id);
+  const pendingDoneIds = pendingRows.filter(r => r.done).map(r => r.task.id);
   const completeTask = (taskId: number) => {
     const row = pendingRows.find(r => r.task.id === taskId);
     if (!row) return;
-    if (row.hireId === currentId) { setStepDone(row.stepId, true); return; }
-    const saved = checklists[row.hireId];
-    const base = phasesFor(row.hireId, row.joined);
-    persistChecklist(row.hireId, {
-      phases: base.map(p => ({ ...p, steps: p.steps.map(s => s.id === row.stepId ? { ...s, done: true } : s) })),
+    if (row.personId === currentId) { setStepDone(row.stepId, true); return; }
+    const hire = rawHires.find(h => h.id === row.personId);
+    const saved = checklists[row.personId];
+    persistChecklist(row.personId, {
+      phases: markStepDone(phasesFor(row.personId, hire?.joined ?? ''), row.stepId),
       tasks: saved?.tasks ?? [],
       hiddenPhases: saved?.hiddenPhases ?? [],
     });
