@@ -99,15 +99,15 @@ export const MODULES: ModuleItem[] = [
 export function ModuleCard({ m }: { m: ModuleItem }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-card p-5 transition-transform duration-300 hover:-translate-y-0.5">
+    <div className="group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-card p-4 transition-transform duration-300 hover:-translate-y-0.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {/* Ícono ciruela sobre un color de la paleta, como en el mosaico del brief */}
-          <span className="grid h-11 w-11 place-items-center rounded-2xl text-ciruela" style={{ background: m.tint }}>
+          <span className="grid h-10 w-10 place-items-center rounded-2xl text-ciruela" style={{ background: m.tint }}>
             <m.icon className="h-5 w-5" />
           </span>
-          <h3 className="mt-4 text-xl text-foreground">{m.name}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{m.question}</p>
+          <h3 className="mt-3 text-xl text-foreground">{m.name}</h3>
+          <p className="mt-1 text-sm leading-snug text-muted-foreground">{m.question}</p>
         </div>
         <button
           type="button"
