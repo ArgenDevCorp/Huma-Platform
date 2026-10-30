@@ -2,6 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { usePeopleStore } from "@/lib/people-store";
+import { payrollModel } from "@/lib/payroll-model";
+import { analyticsModel, type Direction, type KpiKey } from "@/lib/analytics-model";
+import { downloadBlob } from "@/lib/file-store";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
@@ -39,165 +45,13 @@ const TURQ_SOFT = "#D7F54A";   // lima
 const TURQ_GHOST = "#EEFBC0";
 const ROSE = "#FF9EC7";        // rosa
 
-// ---------- Mocked data ----------
-type Direction = "higherGood" | "lowerGood" | "neutral";
+// Los datos de nómina, rotación, ingresos, composición, onboarding e insights se calculan
+// en src/lib/analytics-model.ts con las mismas personas que Nómina.
+const KPI_ICONS: Record<KpiKey, typeof Users> = { payroll: Users, hires: UserPlus, exits: UserMinus, turnover: Repeat, net: Activity, tenure: Clock, toExit: Hourglass, onb: CheckCircle2 };
+// Unidad de la variación: porcentaje, puntos porcentuales o personas.
+const DELTA_UNIT: Record<KpiKey, string> = { payroll: "%", hires: "%", exits: "%", turnover: " pp", net: "", tenure: "%", toExit: "%", onb: " pp" };
 
-const kpiCards: {
-  key: string; label: string; value: string; unit?: string;
-  icon: typeof Users; monthly: number; yearly: number; dir: Direction;
-}[] = [
-  { key: "payroll", label: "Nómina actual", value: "286", unit: "personas", icon: Users, monthly: 2.1, yearly: 8.4, dir: "higherGood" },
-  { key: "hires", label: "Ingresos", value: "42", unit: "del período", icon: UserPlus, monthly: 12, yearly: 18, dir: "higherGood" },
-  { key: "exits", label: "Bajas", value: "12", unit: "del período", icon: UserMinus, monthly: -15, yearly: -20, dir: "lowerGood" },
-  { key: "turnover", label: "Rotación", value: "8.4%", unit: "anualizada", icon: Repeat, monthly: -1.2, yearly: -3.6, dir: "lowerGood" },
-  { key: "net", label: "Variación neta de nómina", value: "+30", unit: "personas", icon: Activity, monthly: 8, yearly: 14, dir: "higherGood" },
-  { key: "tenure", label: "Antigüedad promedio", value: "3.2 años", icon: Clock, monthly: 0.4, yearly: 6.1, dir: "higherGood" },
-  { key: "toExit", label: "Promedio hasta la baja", value: "2.1 años", icon: Hourglass, monthly: -2.4, yearly: -4.8, dir: "higherGood" },
-  { key: "onb", label: "Finalización de onboarding", value: "78%", icon: CheckCircle2, monthly: 4.2, yearly: 9.8, dir: "higherGood" },
-];
-
-const monthly = [
-  { month: "Ene", hires: 8, exits: 3, hiresPrev: 6, exitsPrev: 5, payroll: 260 },
-  { month: "Feb", hires: 12, exits: 4, hiresPrev: 10, exitsPrev: 5, payroll: 268 },
-  { month: "Mar", hires: 15, exits: 5, hiresPrev: 9, exitsPrev: 6, payroll: 278 },
-  { month: "Abr", hires: 10, exits: 6, hiresPrev: 11, exitsPrev: 7, payroll: 282 },
-  { month: "May", hires: 18, exits: 4, hiresPrev: 12, exitsPrev: 6, payroll: 296 },
-  { month: "Jun", hires: 14, exits: 3, hiresPrev: 13, exitsPrev: 5, payroll: 307 },
-  { month: "Jul", hires: 20, exits: 5, hiresPrev: 14, exitsPrev: 7, payroll: 322 },
-  { month: "Ago", hires: 17, exits: 4, hiresPrev: 11, exitsPrev: 6, payroll: 335 },
-  { month: "Sep", hires: 13, exits: 2, hiresPrev: 10, exitsPrev: 4, payroll: 346 },
-  { month: "Oct", hires: 15, exits: 1, hiresPrev: 9, exitsPrev: 3, payroll: 360 },
-  { month: "Nov", hires: 12, exits: 0, hiresPrev: 8, exitsPrev: 2, payroll: 372 },
-  { month: "Dic", hires: 8, exits: 1, hiresPrev: 7, exitsPrev: 2, payroll: 379 },
-].map((d) => ({ ...d, turnover: +((d.exits / (d.hires + 30)) * 100).toFixed(1) }));
-
-const exitsByAreaDetail = [
-  { area: "Comercial", exits: 18, rate: 14.2 },
-  { area: "Marketing", exits: 11, rate: 11.5 },
-  { area: "Operaciones", exits: 8, rate: 7.4 },
-  { area: "RRHH", exits: 5, rate: 6.8 },
-  { area: "Ingeniería", exits: 4, rate: 4.1 },
-  { area: "Diseño", exits: 2, rate: 5.2 },
-];
-
-const exitsByTenure = [
-  { range: "0-3 m", value: 14 },
-  { range: "3-6 m", value: 9 },
-  { range: "6-12 m", value: 7 },
-  { range: "1-2 años", value: 4 },
-  { range: "2+ años", value: 3 },
-];
-
-const tenureByArea = [
-  { area: "RRHH", years: 4.6 },
-  { area: "Operaciones", years: 4.2 },
-  { area: "Ingeniería", years: 3.8 },
-  { area: "Diseño", years: 3.1 },
-  { area: "Comercial", years: 2.4 },
-  { area: "Marketing", years: 1.9 },
-];
-
-const MONTHS6 = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep"];
-const cumulativeTurnover = MONTHS6.map((month, i) => ({
-  month, current: +(0.8 * (i + 1) + (i % 3) * 0.1).toFixed(1), prev: +(1.05 * (i + 1)).toFixed(1),
-}));
-const earlyTurnover = MONTHS6.map((month, i) => ({
-  month, exits: [1, 2, 0, 1, 3, 1, 2, 1, 0][i], rate: [8, 14, 0, 7, 18, 6, 12, 7, 0][i],
-}));
-const turnoverByArea = [
-  { name: "Ingeniería", value: 6.2 }, { name: "Ventas", value: 14.5 }, { name: "Diseño", value: 5.1 },
-  { name: "Marketing", value: 9.3 }, { name: "Soporte", value: 12.8 }, { name: "Personas", value: 4.0 },
-];
-const turnoverByCountry = [
-  { name: "Argentina", value: 9.1 }, { name: "México", value: 11.4 }, { name: "Chile", value: 7.2 },
-  { name: "Colombia", value: 8.6 }, { name: "Uruguay", value: 5.3 }, { name: "Perú", value: 10.2 },
-];
-const exitTypes = [{ name: "Voluntarias", value: 8 }, { name: "Involuntarias", value: 4 }];
-const exitReasons = [
-  { name: "Mejor oferta", value: 4 }, { name: "Desarrollo profesional", value: 3 },
-  { name: "Desempeño", value: 2 }, { name: "Reestructuración", value: 2 }, { name: "Motivos personales", value: 1 },
-];
-const hiresByYear = [
-  { year: "2022", value: 38 }, { year: "2023", value: 51 }, { year: "2024", value: 64 },
-  { year: "2025", value: 58 }, { year: "2026", value: 42 },
-];
-const byGender = [{ name: "Mujeres", value: 142 }, { name: "Hombres", value: 136 }, { name: "No binario / otro", value: 8 }];
-const byModality = [{ name: "Híbrido", value: 151 }, { name: "Remoto", value: 82 }, { name: "Presencial", value: 53 }];
-
-const byArea = [
-  { name: "Ingeniería", value: 86 },
-  { name: "Comercial", value: 64 },
-  { name: "Operaciones", value: 42 },
-  { name: "Marketing", value: 38 },
-  { name: "Diseño", value: 24 },
-  { name: "RRHH", value: 18 },
-  { name: "Soporte", value: 14 },
-];
-
-const byCountry = [
-  { name: "Argentina", value: 112 },
-  { name: "España", value: 62 },
-  { name: "México", value: 48 },
-  { name: "Brasil", value: 34 },
-  { name: "Otros", value: 30 },
-];
-
-const byAge = [
-  { name: "18-25", value: 38 },
-  { name: "26-35", value: 132 },
-  { name: "36-45", value: 78 },
-  { name: "46+", value: 38 },
-];
-
-const byTenureBuckets = [
-  { name: "0-3 m", value: 28 },
-  { name: "3-6 m", value: 36 },
-  { name: "6-12 m", value: 52 },
-  { name: "1-2 años", value: 74 },
-  { name: "2+ años", value: 96 },
-];
-
-const birthdaysByMonth = [
-  { m: "Ene", v: 18 }, { m: "Feb", v: 22 }, { m: "Mar", v: 26 },
-  { m: "Abr", v: 19 }, { m: "May", v: 24 }, { m: "Jun", v: 31 },
-  { m: "Jul", v: 28 }, { m: "Ago", v: 21 }, { m: "Sep", v: 17 },
-  { m: "Oct", v: 23 }, { m: "Nov", v: 25 }, { m: "Dic", v: 32 },
-];
-
-const growthByArea = [
-  { area: "Ingeniería", curr: 86, prev: 72 },
-  { area: "Comercial", curr: 64, prev: 58 },
-  { area: "Operaciones", curr: 42, prev: 38 },
-  { area: "Marketing", curr: 38, prev: 30 },
-  { area: "Diseño", curr: 24, prev: 22 },
-  { area: "RRHH", curr: 18, prev: 16 },
-];
-
-const upcomingAnniversaries = [
-  { name: "Ana Martínez", area: "Diseño", years: 3, date: "12 jun" },
-  { name: "Lucas Pereira", area: "Ingeniería", years: 4, date: "20 jun" },
-  { name: "Mateo Rivera", area: "Soporte", years: 5, date: "28 jun" },
-  { name: "Priya Shah", area: "Marketing", years: 3, date: "5 jul" },
-];
-
-// Onboarding funnel (improved)
-const onbKpis = [
-  { label: "En onboarding", value: "24" },
-  { label: "Iniciados", value: "42" },
-  { label: "Completados", value: "33" },
-  { label: "Tasa de finalización", value: "78%" },
-];
-
-const onbFunnel = [
-  { name: "Ingreso registrado", value: 42 },
-  { name: "Bienvenida enviada", value: 41 },
-  { name: "Documentación completa", value: 38 },
-  { name: "Kit enviado", value: 36 },
-  { name: "Contrato firmado", value: 35 },
-  { name: "Onboarding completado", value: 33 },
-  { name: "Encuesta de primer mes respondida", value: 28 },
-];
-
+// Clima: todavía no hay respuestas reales en la app; se muestran datos de ejemplo.
 // Clima
 const climaKpis = [
   { label: "Tasa de respuesta", value: "87%", delta: 3.2, dir: "higherGood" as Direction },
@@ -243,19 +97,10 @@ const heatmap = [
   { area: "RRHH", scores: [86, 84, 82, 80, 78, 88] },
 ];
 
-const smartInsights = [
-  "El área Comercial concentra el 38% de las bajas del último trimestre.",
-  "La rotación de Marketing aumentó respecto al mes anterior.",
-  "El 42% de las bajas ocurrió durante los primeros 90 días.",
-  "La tasa de finalización de onboarding es del 78%.",
-  "RRHH tiene el mayor puntaje de claridad de objetivos.",
-  "Comercial presenta menor percepción de acompañamiento de liderazgo.",
-];
-
 const PALETTE = [VIOLET, VIOLET_SOFT, TURQ, TURQ_SOFT, VIOLET_GHOST, ROSE];
 
 // ---------- Helpers ----------
-function DeltaPill({ value, suffix, dir = "neutral" }: { value: number; suffix: string; dir?: Direction }) {
+function DeltaPill({ value, suffix, dir = "neutral", unit = "%" }: { value: number; suffix: string; dir?: Direction; unit?: string }) {
   const Icon = value >= 0 ? TrendingUp : TrendingDown;
   const good =
     dir === "neutral" ? value >= 0
@@ -270,7 +115,7 @@ function DeltaPill({ value, suffix, dir = "neutral" }: { value: number; suffix: 
       
     >
       <Icon className="h-3 w-3" />
-      {value > 0 ? "+" : ""}{value}% {suffix}
+      {value > 0 ? "+" : ""}{value}{unit} {suffix}
     </span>
   );
 }
@@ -367,6 +212,31 @@ function Analytics() {
   const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("all");
   const [downloadOpen, setDownloadOpen] = useState(false);
 
+  // Mes y año fijan el período; "Desde" y "Hasta" permiten ajustarlo a mano.
+  const isoOf = (d: Date) => d.toLocaleDateString("sv-SE");
+  const today = isoOf(new Date());
+  const applyPeriod = (y: string, m: string) => {
+    const start = m === "all" ? `${y}-01-01` : `${y}-${m.padStart(2, "0")}-01`;
+    const endDate = m === "all" ? new Date(Number(y), 11, 31) : new Date(Number(y), Number(m), 0);
+    const end = isoOf(endDate) > today ? today : isoOf(endDate);
+    setFrom(new Date(`${start}T12:00:00`));
+    setTo(new Date(`${end}T12:00:00`));
+  };
+  const store = usePeopleStore();
+  const people = useMemo(() => payrollModel(store, today).all, [store, today]);
+  const a = useMemo(() => analyticsModel(people, {
+    from: from ? isoOf(from) : `${year}-01-01`,
+    to: to ? isoOf(to) : today,
+    area, today,
+  }), [people, from, to, area, today, year]);
+  const {
+    kpis, monthly, exitsByAreaDetail, exitsByTenure, tenureByArea, cumulativeTurnover, earlyTurnover,
+    turnoverByArea, turnoverByCountry, exitTypes, exitReasons, hiresByYear, byGender, byModality, byArea,
+    byCountry, byAge, byTenureBuckets, birthdaysByMonth, growthByArea, upcomingAnniversaries, onbKpis, onbFunnel,
+    smartInsights,
+  } = a;
+  const yearOptions = Array.from({ length: Number(today.slice(0, 4)) - 2019 + 1 }, (_, i) => 2019 + i).reverse();
+
   const tooltipStyle = useMemo(() => ({
     background: "var(--popover)", border: "1px solid var(--border)",
     borderRadius: 8, fontSize: 12,
@@ -389,7 +259,7 @@ function Analytics() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <Label className="text-xs text-muted-foreground">Mes</Label>
-          <Select value={month} onValueChange={setMonth}>
+          <Select value={month} onValueChange={(v) => { setMonth(v); applyPeriod(year, v); }}>
             <SelectTrigger className="w-[150px]"><SelectValue placeholder="Todos" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos</SelectItem>
@@ -401,10 +271,10 @@ function Analytics() {
         </div>
         <div className="flex flex-col gap-1">
           <Label className="text-xs text-muted-foreground">Año</Label>
-          <Select value={year} onValueChange={setYear}>
+          <Select value={year} onValueChange={(v) => { setYear(v); applyPeriod(v, month); }}>
             <SelectTrigger className="w-[120px]"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {[2023,2024,2025,2026].map((y)=>(<SelectItem key={y} value={String(y)}>{y}</SelectItem>))}
+              {yearOptions.map((y)=>(<SelectItem key={y} value={String(y)}>{y}</SelectItem>))}
             </SelectContent>
           </Select>
         </div>
@@ -414,7 +284,7 @@ function Analytics() {
             <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas las áreas</SelectItem>
-              {byArea.map((a)=>(<SelectItem key={a.name} value={a.name}>{a.name}</SelectItem>))}
+              {a.areas.map((name)=>(<SelectItem key={name} value={name}>{name}</SelectItem>))}
             </SelectContent>
           </Select>
         </div>
@@ -447,7 +317,7 @@ function Analytics() {
       <section className="space-y-3">
         <SectionTitle id="summary">Resumen general</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {kpiCards.map((k) => (
+          {kpis.map((k) => { const Icon = KPI_ICONS[k.key]; return (
             <Card key={k.key} className="p-5">
               <div className="flex items-start justify-between">
                 <div className="min-w-0">
@@ -456,15 +326,15 @@ function Analytics() {
                   {k.unit && <p className="text-xs text-muted-foreground">{k.unit}</p>}
                 </div>
                 <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <k.icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4" />
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <DeltaPill value={k.monthly} suffix="vs mes ant." dir={k.dir} />
-                <DeltaPill value={k.yearly} suffix="vs año ant." dir={k.dir} />
+                <DeltaPill value={k.monthly} suffix={k.key === "payroll" || k.key === "tenure" ? "vs mes ant." : "vs período ant."} dir={k.dir} unit={DELTA_UNIT[k.key]} />
+                <DeltaPill value={k.yearly} suffix="vs año ant." dir={k.dir} unit={DELTA_UNIT[k.key]} />
               </div>
             </Card>
-          ))}
+          ); })}
         </div>
       </section>
       )}
@@ -822,7 +692,7 @@ function Analytics() {
         </div>
         <ChartCard
           title="Embudo de onboarding"
-          subtitle="De ingreso a encuesta de primer mes respondida"
+          subtitle="Ingresos del período · etapas estimadas según los días desde el ingreso"
           data={onbFunnel}
           filename="embudo-onboarding"
         >
@@ -834,7 +704,10 @@ function Analytics() {
       {/* 6. Clima y experiencia */}
       {show("climate") && (
       <section className="space-y-3">
-        <SectionTitle id="climate">Clima y encuestas</SectionTitle>
+        <div className="flex flex-wrap items-center gap-2">
+          <SectionTitle id="climate">Clima y encuestas</SectionTitle>
+          <Badge variant="outline" className="border-ciruela/30 text-xs" title="Las encuestas todavía no se responden dentro de HUMA.">Datos de ejemplo</Badge>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {climaKpis.map((k) => (
             <Card key={k.label} className="p-5">
@@ -962,35 +835,41 @@ function Analytics() {
       </section>
       )}
 
-      <DownloadDialog open={downloadOpen} onOpenChange={setDownloadOpen} />
+      <DownloadDialog open={downloadOpen} onOpenChange={setDownloadOpen} data={a} period={{ from: from ? isoOf(from) : "", to: to ? isoOf(to) : "", area }} />
     </div>
   );
 }
 
 // ---------- Download dialog ----------
-function DownloadDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [analysis, setAnalysis] = useState("period");
-  const [fmtType, setFmtType] = useState("pdf");
+function DownloadDialog({ open, onOpenChange, data, period }: {
+  open: boolean; onOpenChange: (v: boolean) => void;
+  data: ReturnType<typeof analyticsModel>;
+  period: { from: string; to: string; area: string };
+}) {
+  const [fmtType, setFmtType] = useState<"pdf" | "csv">("pdf");
+  const fmt = (d: string) => d.split("-").reverse().join("/");
 
-  const handleDownload = () => {
-    const payload = {
-      generatedAt: new Date().toISOString(),
-      period: { from, to },
-      analysis,
-      format: fmtType,
-      includes: ["KPIs principales", "Gráficos seleccionados", "Insights automáticos", "Comparativas"],
-    };
-    const ext = fmtType === "csv" ? "csv" : fmtType === "image" ? "png.txt" : fmtType === "ppt" ? "pptx.txt" : "pdf.txt";
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "text/plain;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `huma-resumen-analytics.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+  const downloadCsv = () => {
+    const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows: (string | number)[][] = [
+      ["Resumen de Analytics · HUMA"], ["Período", `${fmt(period.from)} – ${fmt(period.to)}`], ["Área", period.area === "all" ? "Todas" : period.area], [],
+      ["Indicador", "Valor", "Variación vs período/mes anterior", "Variación vs año anterior"],
+      ...data.kpis.map((k) => [k.label, k.value, `${k.monthly}${DELTA_UNIT[k.key]}`, `${k.yearly}${DELTA_UNIT[k.key]}`]), [],
+      [`Evolución mensual ${data.year}`, "Ingresos", "Bajas", "Nómina a fin de mes", "Ingresos año anterior", "Bajas año anterior"],
+      ...data.monthly.map((m) => [m.month, m.hires, m.exits, m.payroll, m.hiresPrev, m.exitsPrev]), [],
+      ["Bajas por área", "Bajas", "Rotación anualizada %"], ...data.exitsByAreaDetail.map((x) => [x.area, x.exits, x.rate]), [],
+      ["Motivos de salida", "Cantidad"], ...data.exitReasons.map((x) => [x.name, x.value]), [],
+      ["Nómina por área", "Personas"], ...data.byArea.map((x) => [x.name, x.value]), [],
+      ["Insights"], ...data.smartInsights.map((t) => [t]),
+    ];
+    const csv = rows.map((r) => r.map(q).join(",")).join("\r\n");
+    downloadBlob(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }), `huma-analytics-${period.from}-a-${period.to}.csv`);
+    toast.success("Resumen descargado en CSV");
+  };
+  const printPdf = () => {
     onOpenChange(false);
+    // Se imprime la página de Analytics completa; el navegador permite guardarla como PDF.
+    setTimeout(() => { toast.info('Elegí "Guardar como PDF" en la ventana de impresión.'); window.print(); }, 300);
   };
 
   return (
@@ -998,63 +877,35 @@ function DownloadDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Descargar resumen completo</DialogTitle>
-          <DialogDescription>Personalizá el período, análisis y formato del reporte.</DialogDescription>
+          <DialogDescription>
+            Período {fmt(period.from)} – {fmt(period.to)} · {period.area === "all" ? "todas las áreas" : period.area}. Para cambiarlo, usá los filtros de arriba.
+          </DialogDescription>
         </DialogHeader>
-        <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Desde</Label>
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Hasta</Label>
-              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Tipo de análisis</Label>
-            <Select value={analysis} onValueChange={setAnalysis}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="period">Solo período seleccionado</SelectItem>
-                <SelectItem value="prevMonth">Comparar con mes anterior</SelectItem>
-                <SelectItem value="prevYear">Comparar con mismo período del año anterior</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Formato de descarga</Label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {[
-                { id: "pdf", label: "PDF" },
-                { id: "image", label: "Imagen" },
-                { id: "ppt", label: "Presentación" },
-                { id: "csv", label: "CSV / Excel" },
-              ].map((f) => {
-                const active = fmtType === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    onClick={() => setFmtType(f.id)}
-                    className={cn(
-                      "rounded-lg border px-3 py-2 text-sm font-medium transition-all",
-                      active ? "border-transparent text-white shadow-sm" : "border-border hover:border-primary/40",
-                    )}
-                    style={active ? { background: VIOLET } : undefined}
-                  >
-                    {f.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
-            El reporte incluirá: KPIs principales, gráficos seleccionados, insights automáticos y comparativas.
+        <div className="space-y-1.5">
+          <Label className="text-xs">Formato de descarga</Label>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              { id: "pdf", label: "PDF", hint: "La página con todos los gráficos" },
+              { id: "csv", label: "CSV / Excel", hint: "Indicadores, evolución mensual y tablas" },
+            ] as const).map((o) => {
+              const active = fmtType === o.id;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => setFmtType(o.id)}
+                  className={cn("rounded-lg border px-3 py-2 text-left text-sm transition-all", active ? "border-transparent bg-ciruela text-crema" : "border-border hover:border-primary/40")}
+                >
+                  <span className="font-semibold">{o.label}</span>
+                  <span className={cn("block text-xs", active ? "text-crema/80" : "text-muted-foreground")}>{o.hint}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={handleDownload} className="gap-2" style={{ background: VIOLET }}>
+          <Button onClick={() => (fmtType === "csv" ? downloadCsv() : printPdf())} className="gap-2">
             <Download className="h-4 w-4" /> Descargar
           </Button>
         </DialogFooter>

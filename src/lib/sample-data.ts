@@ -62,19 +62,20 @@ export type Employee = {
   modality: "Presencial" | "Híbrido" | "Remoto";
   lead: string;
   email: string;
+  gender?: "Mujer" | "Hombre" | "No binario";
 };
 
 export const employees: Employee[] = [
-  { id: "E-1042", name: "Ana Martínez", role: "Diseñadora de Producto", dept: "Diseño", country: "España", office: "Madrid", status: "Activo", joined: "2023-04-12", birthday: "1992-06-04", modality: "Híbrido", lead: "Priya Shah", email: "ana.martinez@huma.com" },
-  { id: "E-1043", name: "Lucas Pereira", role: "Ingeniero Backend", dept: "Ingeniería", country: "Argentina", office: "Buenos Aires", status: "Activo", joined: "2022-11-03", birthday: "1989-06-12", modality: "Remoto", lead: "Noah Becker", email: "lucas.pereira@huma.com" },
-  { id: "E-1044", name: "Sofía Almeida", role: "HR Partner", dept: "Personas", country: "Portugal", office: "Lisboa", status: "Onboarding", joined: "2025-05-02", birthday: "1995-07-20", modality: "Híbrido", lead: "Florencia Méndez", email: "sofia.almeida@huma.com" },
-  { id: "E-1045", name: "Liam Carter", role: "Ejecutivo de Ventas", dept: "Ventas", country: "EE.UU.", office: "Nueva York", status: "Activo", joined: "2024-01-19", birthday: "1990-06-28", modality: "Presencial", lead: "Mateo Rivera", email: "liam.carter@huma.com" },
-  { id: "E-1046", name: "Yuki Tanaka", role: "Analista de Datos", dept: "Analítica", country: "Japón", office: "Tokio", status: "Activo", joined: "2024-09-23", birthday: "1993-08-02", modality: "Remoto", lead: "Priya Shah", email: "yuki.tanaka@huma.com" },
-  { id: "E-1047", name: "Mateo Rivera", role: "Líder de Soporte", dept: "Soporte", country: "México", office: "CDMX", status: "Activo", joined: "2021-06-10", birthday: "1987-06-18", modality: "Híbrido", lead: "Florencia Méndez", email: "mateo.rivera@huma.com" },
-  { id: "E-1048", name: "Priya Shah", role: "Gerente de Marketing", dept: "Marketing", country: "Reino Unido", office: "Londres", status: "Activo", joined: "2023-08-14", birthday: "1991-07-05", modality: "Presencial", lead: "Florencia Méndez", email: "priya.shah@huma.com" },
-  { id: "E-1049", name: "Noah Becker", role: "Ingeniero DevOps", dept: "Ingeniería", country: "Alemania", office: "Berlín", status: "Onboarding", joined: "2025-05-15", birthday: "1994-06-22", modality: "Remoto", lead: "Lucas Pereira", email: "noah.becker@huma.com" },
-  { id: "E-1050", name: "Camila Torres", role: "People Analyst", dept: "Personas", country: "Argentina", office: "Buenos Aires", status: "Activo", joined: "2022-06-28", birthday: "1993-11-14", modality: "Híbrido", lead: "Florencia Méndez", email: "camila.torres@huma.com" },
-  { id: "E-1051", name: "Felipe González", role: "Especialista de Marca", dept: "Marketing", country: "Chile", office: "Santiago", status: "Activo", joined: "2024-03-11", birthday: "1988-09-30", modality: "Remoto", lead: "Priya Shah", email: "felipe.gonzalez@huma.com" },
+  { id: "E-1042", name: "Ana Martínez", role: "Diseñadora de Producto", dept: "Diseño", country: "España", office: "Madrid", status: "Activo", joined: "2023-04-12", birthday: "1992-06-04", modality: "Híbrido", lead: "Priya Shah", email: "ana.martinez@huma.com", gender: "Mujer" },
+  { id: "E-1043", name: "Lucas Pereira", role: "Ingeniero Backend", dept: "Ingeniería", country: "Argentina", office: "Buenos Aires", status: "Activo", joined: "2022-11-03", birthday: "1989-06-12", modality: "Remoto", lead: "Noah Becker", email: "lucas.pereira@huma.com", gender: "Hombre" },
+  { id: "E-1044", name: "Sofía Almeida", role: "HR Partner", dept: "Personas", country: "Portugal", office: "Lisboa", status: "Onboarding", joined: "2025-05-02", birthday: "1995-07-20", modality: "Híbrido", lead: "Florencia Méndez", email: "sofia.almeida@huma.com", gender: "Mujer" },
+  { id: "E-1045", name: "Liam Carter", role: "Ejecutivo de Ventas", dept: "Ventas", country: "EE.UU.", office: "Nueva York", status: "Activo", joined: "2024-01-19", birthday: "1990-06-28", modality: "Presencial", lead: "Mateo Rivera", email: "liam.carter@huma.com", gender: "Hombre" },
+  { id: "E-1046", name: "Yuki Tanaka", role: "Analista de Datos", dept: "Analítica", country: "Japón", office: "Tokio", status: "Activo", joined: "2024-09-23", birthday: "1993-08-02", modality: "Remoto", lead: "Priya Shah", email: "yuki.tanaka@huma.com", gender: "Mujer" },
+  { id: "E-1047", name: "Mateo Rivera", role: "Líder de Soporte", dept: "Soporte", country: "México", office: "CDMX", status: "Activo", joined: "2021-06-10", birthday: "1987-06-18", modality: "Híbrido", lead: "Florencia Méndez", email: "mateo.rivera@huma.com", gender: "Hombre" },
+  { id: "E-1048", name: "Priya Shah", role: "Gerente de Marketing", dept: "Marketing", country: "Reino Unido", office: "Londres", status: "Activo", joined: "2023-08-14", birthday: "1991-07-05", modality: "Presencial", lead: "Florencia Méndez", email: "priya.shah@huma.com", gender: "Mujer" },
+  { id: "E-1049", name: "Noah Becker", role: "Ingeniero DevOps", dept: "Ingeniería", country: "Alemania", office: "Berlín", status: "Onboarding", joined: "2025-05-15", birthday: "1994-06-22", modality: "Remoto", lead: "Lucas Pereira", email: "noah.becker@huma.com", gender: "Hombre" },
+  { id: "E-1050", name: "Camila Torres", role: "People Analyst", dept: "Personas", country: "Argentina", office: "Buenos Aires", status: "Activo", joined: "2022-06-28", birthday: "1993-11-14", modality: "Híbrido", lead: "Florencia Méndez", email: "camila.torres@huma.com", gender: "Mujer" },
+  { id: "E-1051", name: "Felipe González", role: "Especialista de Marca", dept: "Marketing", country: "Chile", office: "Santiago", status: "Activo", joined: "2024-03-11", birthday: "1988-09-30", modality: "Remoto", lead: "Priya Shah", email: "felipe.gonzalez@huma.com", gender: "Hombre" },
 ];
 
 export type Exit = {
