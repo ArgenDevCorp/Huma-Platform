@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { UploadCloud, X, Plus, Pencil } from "lucide-react";
 import { employees, upcomingHires } from "@/lib/sample-data";
+import { payrollModel } from "@/lib/payroll-model";
 import { DOC_CATEGORIES } from "@/lib/doc-categories";
 import { addLegajoDoc } from "@/lib/legajo-store";
 import { saveFile } from "@/lib/file-store";
@@ -67,6 +68,16 @@ const emptyForm = (today: string): Form => ({
   startOnboarding: false,
 });
 
+/** Lista de opciones que siempre permite escribir una nueva si no está la que buscás. */
+function Combo({ id, value, onChange, options, placeholder, onBlur }: { id: string; value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; onBlur?: () => void }) {
+  return (
+    <>
+      <Input id={id} list={`${id}-options`} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} placeholder={placeholder} autoComplete="off" />
+      <datalist id={`${id}-options`}>{options.map((o) => <option key={o} value={o} />)}</datalist>
+    </>
+  );
+}
+
 function Field({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
@@ -93,18 +104,16 @@ export function NewHireWizard({
   const [form, setForm] = useState<Form>(() => (draft ? formFromDraft(draft) : emptyForm(today)));
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [discardOpen, setDiscardOpen] = useState(false);
-  const [newRole, setNewRole] = useState("");
-  const [addingRole, setAddingRole] = useState(false);
-  const [extraRoles, setExtraRoles] = useState<string[]>([]);
 
   const legajo = draft?.id ?? peopleStore.nextLegajo();
 
+  const active = useMemo(() => payrollModel(store, today).active, [store, today]);
   const roles = useMemo(
-    () => Array.from(new Set([...employees.map((e) => e.role), ...upcomingHires.map((e) => e.role), ...extraRoles])).sort(),
-    [extraRoles],
+    () => Array.from(new Set([...active.map((e) => e.role), ...upcomingHires.map((e) => e.role)].filter((r) => r && r !== "—"))).sort(),
+    [active],
   );
-  const areas = useMemo(() => Array.from(new Set(employees.map((e) => e.dept))).sort(), []);
-  const leads = useMemo(() => employees.filter((e) => e.status === "Activo").map((e) => e.name).sort(), []);
+  const areas = useMemo(() => Array.from(new Set(active.map((e) => e.dept))).sort(), [active]);
+  const leads = useMemo(() => active.map((e) => e.name).sort(), [active]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const touch = (k: string) => setTouched((t) => ({ ...t, [k]: true }));
@@ -139,7 +148,7 @@ export function NewHireWizard({
   if (form.hasChildren && form.childrenCount && !(Number(form.childrenCount) >= 1)) errors.childrenCount = "Indicá un número válido";
   if (form.emergency.some((e) => (e.name || e.phone) && !(e.name.trim() && e.phone.trim()))) errors.emergency = "Cada contacto necesita nombre y teléfono";
 
-  const err = (k: string) => (touched[k] ? errors[k] : undefined);
+  const err = (k: string) => (touched[k] || form[k as keyof Form] ? errors[k] : undefined);
 
   // ---- obligatorios por paso ----
   const step1Ok = !!(form.role && form.dept && form.lead && form.modality && form.joined && form.contractType) && !errors.email;
@@ -149,6 +158,12 @@ export function NewHireWizard({
       && !errors.docNumber && !errors.birthday && !errors.personalEmail && !errors.cuil && !errors.phone && !errors.childrenCount;
   const step3Ok = !errors.emergency;
   const canNext = step === 1 ? step1Ok : step === 2 ? step2Ok : step === 3 ? step3Ok : true;
+  const missing: string[] = step === 1
+    ? ([["Puesto", form.role], ["Área", form.dept], ["Líder directo", form.lead], ["Modalidad", form.modality], ["Fecha de ingreso", form.joined], ["Tipo de contratación", form.contractType]] as const).filter(([, v]) => !v).map(([k]) => k)
+    : step === 2
+      ? ([["Nombre", form.firstName], ["Apellido", form.lastName], ["Mail personal", form.personalEmail], ...(form.selfComplete ? [] : [["N° de documento", form.docNumber], ["Fecha de nacimiento", form.birthday], ["Nacionalidad", form.nationality], ["País de residencia", form.country]] as const)] as const).filter(([, v]) => !v).map(([k]) => k)
+      : [];
+  const invalid = Object.keys(errors).filter((k) => (step === 1 ? k === "email" : step === 2 ? k !== "email" && k !== "emergency" : step === 3 ? k === "emergency" : false));
 
   const hasData = JSON.stringify(form) !== JSON.stringify(emptyForm(today));
 
@@ -268,53 +283,25 @@ export function NewHireWizard({
                 <Input value={legajo} disabled className="bg-muted/50" />
               </Field>
               <Field label="Puesto" required>
-                {addingRole ? (
-                  <div className="flex gap-2">
-                    <Input autoFocus value={newRole} onChange={(e) => setNewRole(e.target.value)} placeholder="Nuevo puesto" />
-                    <Button size="sm" onClick={() => { if (newRole.trim()) { setExtraRoles((r) => [...r, newRole.trim()]); set("role", newRole.trim()); } setAddingRole(false); setNewRole(""); }}>OK</Button>
-                  </div>
-                ) : (
-                  <Select value={form.role} onValueChange={(v) => v === "__new__" ? setAddingRole(true) : set("role", v)}>
-                    <SelectTrigger><SelectValue placeholder="Elegí un puesto" /></SelectTrigger>
-                    <SelectContent>
-                      {roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-                      <SelectItem value="__new__">+ Agregar nuevo</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
+                <Combo id="nh-role" value={form.role} onChange={(v) => set("role", v)} options={roles} placeholder="Elegí o escribí un puesto" />
               </Field>
               <Field label="Área" required>
-                <Select value={form.dept} onValueChange={(v) => set("dept", v)}>
-                  <SelectTrigger><SelectValue placeholder="Elegí un área" /></SelectTrigger>
-                  <SelectContent>{areas.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
-                </Select>
+                <Combo id="nh-dept" value={form.dept} onChange={(v) => set("dept", v)} options={areas} placeholder="Elegí o escribí un área" />
               </Field>
               <Field label="Líder directo" required>
-                <Select value={form.lead} onValueChange={(v) => set("lead", v)}>
-                  <SelectTrigger><SelectValue placeholder="Buscar colaborador activo" /></SelectTrigger>
-                  <SelectContent>{leads.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent>
-                </Select>
+                <Combo id="nh-lead" value={form.lead} onChange={(v) => set("lead", v)} options={form.dept ? [...leads.filter((l) => active.find((p) => p.name === l)?.dept === form.dept), ...leads.filter((l) => active.find((p) => p.name === l)?.dept !== form.dept)] : leads} placeholder="Buscá o escribí un nombre" />
               </Field>
               <Field label="Modalidad" required>
-                <Select value={form.modality} onValueChange={(v) => set("modality", v)}>
-                  <SelectTrigger><SelectValue placeholder="Elegí modalidad" /></SelectTrigger>
-                  <SelectContent>{MODALIDADES.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-                </Select>
+                <Combo id="nh-modality" value={form.modality} onChange={(v) => set("modality", v)} options={MODALIDADES} placeholder="Elegí o escribí una modalidad" />
               </Field>
               <Field label="Fecha de ingreso" required>
                 <Input type="date" value={form.joined} onChange={(e) => set("joined", e.target.value)} />
               </Field>
               <Field label="Tipo de contratación" required>
-                <Select value={form.contractType} onValueChange={(v) => set("contractType", v)}>
-                  <SelectTrigger><SelectValue placeholder="Elegí tipo" /></SelectTrigger>
-                  <SelectContent>{CONTRATOS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
-                </Select>
+                <Combo id="nh-contract" value={form.contractType} onChange={(v) => set("contractType", v)} options={CONTRATOS} placeholder="Elegí o escribí un tipo" />
               </Field>
               <Field label="Jornada">
-                <Select value={form.jornada} onValueChange={(v) => set("jornada", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{JORNADAS.map((j) => <SelectItem key={j} value={j}>{j}</SelectItem>)}</SelectContent>
-                </Select>
+                <Combo id="nh-jornada" value={form.jornada} onChange={(v) => set("jornada", v)} options={JORNADAS} placeholder="Ej. Full time" />
               </Field>
               <Field label="Mail corporativo" error={err("email")}>
                 <Input
@@ -363,16 +350,10 @@ export function NewHireWizard({
                       <Input type="date" value={form.birthday} onChange={(e) => set("birthday", e.target.value)} onBlur={() => touch("birthday")} />
                     </Field>
                     <Field label="Nacionalidad" required>
-                      <Select value={form.nationality} onValueChange={(v) => set("nationality", v)}>
-                        <SelectTrigger><SelectValue placeholder="Elegí país" /></SelectTrigger>
-                        <SelectContent>{PAISES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <Combo id="nh-nationality" value={form.nationality} onChange={(v) => set("nationality", v)} options={PAISES} placeholder="Elegí o escribí un país" />
                     </Field>
                     <Field label="País de residencia" required>
-                      <Select value={form.country} onValueChange={(v) => set("country", v)}>
-                        <SelectTrigger><SelectValue placeholder="Elegí país" /></SelectTrigger>
-                        <SelectContent>{PAISES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <Combo id="nh-country" value={form.country} onChange={(v) => set("country", v)} options={PAISES} placeholder="Elegí o escribí un país" />
                     </Field>
                     <Field label="Género">
                       <Select value={form.gender} onValueChange={(v) => set("gender", v)}>
@@ -385,10 +366,7 @@ export function NewHireWizard({
                     )}
                     <Field label="Teléfono" error={err("phone")}>
                       <div className="flex gap-2">
-                        <Select value={form.phoneCode} onValueChange={(v) => set("phoneCode", v)}>
-                          <SelectTrigger className="w-[90px]"><SelectValue /></SelectTrigger>
-                          <SelectContent>{PHONE_CODES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
-                        </Select>
+                        <div className="w-[96px] shrink-0"><Combo id="nh-phonecode" value={form.phoneCode} onChange={(v) => set("phoneCode", v)} options={PHONE_CODES} placeholder="+54" /></div>
                         <Input value={form.phone} onChange={(e) => set("phone", e.target.value)} onBlur={() => touch("phone")} placeholder="9 11 5555-5555" />
                       </div>
                     </Field>
@@ -402,14 +380,11 @@ export function NewHireWizard({
                       </div>
                     </Field>
                     <Field label="Idioma nativo">
-                      <Select value={form.nativeLanguage} onValueChange={(v) => set("nativeLanguage", v)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>{IDIOMAS.map((i) => <SelectItem key={i} value={i}>{i}</SelectItem>)}</SelectContent>
-                      </Select>
+                      <Combo id="nh-language" value={form.nativeLanguage} onChange={(v) => set("nativeLanguage", v)} options={IDIOMAS} placeholder="Elegí o escribí un idioma" />
                     </Field>
                     <Field label="Idiomas secundarios">
                       <div className="flex flex-wrap gap-1.5 rounded-md border border-border p-2">
-                        {IDIOMAS.filter((i) => i !== form.nativeLanguage).map((i) => {
+                        {Array.from(new Set([...IDIOMAS, ...form.secondaryLanguages])).filter((i) => i !== form.nativeLanguage).map((i) => {
                           const on = form.secondaryLanguages.includes(i);
                           return (
                             <button key={i} type="button"
@@ -419,6 +394,15 @@ export function NewHireWizard({
                             </button>
                           );
                         })}
+                        <input
+                          aria-label="Agregar otro idioma"
+                          placeholder="+ Otro idioma"
+                          className="w-28 rounded-full border border-dashed border-border bg-transparent px-2.5 py-1 text-xs outline-none focus:border-primary"
+                          onKeyDown={(e) => {
+                            const v = e.currentTarget.value.trim();
+                            if (e.key === "Enter" && v) { e.preventDefault(); if (!form.secondaryLanguages.includes(v)) set("secondaryLanguages", [...form.secondaryLanguages, v]); e.currentTarget.value = ""; }
+                          }}
+                        />
                       </div>
                     </Field>
                     <Field label="Estudios universitarios">
@@ -443,10 +427,7 @@ export function NewHireWizard({
                 <div key={i} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-3">
                   <Field label="Nombre"><Input value={c.name} onChange={(e) => set("emergency", form.emergency.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /></Field>
                   <Field label="Parentesco">
-                    <Select value={c.relation} onValueChange={(v) => set("emergency", form.emergency.map((x, j) => j === i ? { ...x, relation: v } : x))}>
-                      <SelectTrigger><SelectValue placeholder="Elegí" /></SelectTrigger>
-                      <SelectContent>{PARENTESCOS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-                    </Select>
+                    <Combo id={`nh-relation-${i}`} value={c.relation} onChange={(v) => set("emergency", form.emergency.map((x, j) => j === i ? { ...x, relation: v } : x))} options={PARENTESCOS} placeholder="Elegí o escribí" />
                   </Field>
                   <div className="flex items-end gap-2">
                     <Field label="Teléfono"><Input value={c.phone} onChange={(e) => set("emergency", form.emergency.map((x, j) => j === i ? { ...x, phone: e.target.value } : x))} /></Field>
@@ -525,7 +506,14 @@ export function NewHireWizard({
               <Button variant="outline" onClick={saveDraft}>Guardar borrador</Button>
             </div>
             {step < 5 ? (
-              <Button disabled={!canNext} onClick={() => setStep(step + 1)}>Siguiente</Button>
+              <div className="flex flex-col items-end gap-1">
+                <Button disabled={!canNext} onClick={() => setStep(step + 1)}>Siguiente</Button>
+                {!canNext && (
+                  <p className="max-w-xs text-right text-[11px] text-muted-foreground">
+                    {missing.length ? `Falta completar: ${missing.join(", ")}.` : invalid.length ? "Revisá los campos marcados en rojo." : ""}
+                  </p>
+                )}
+              </div>
             ) : (
               <div className="flex gap-2">
                 {form.startOnboarding && (

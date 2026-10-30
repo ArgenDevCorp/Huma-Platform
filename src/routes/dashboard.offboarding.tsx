@@ -44,14 +44,14 @@ type SavedChecklist = { phases: OnbPhase[]; tasks: number[] };
 type StepActions = { onAssign: (step: OnbStep) => void; onEdit: (step: OnbStep) => void; onDelete: (step: OnbStep) => void };
 
 function StepRow({
-  step, onToggle, canUp, canDown, onUp, onDown, onHide, onAssign, onEdit, onDelete,
+  step, hidden, onToggle, canUp, canDown, onUp, onDown, onHide, onAssign, onEdit, onDelete,
 }: {
-  step: OnbStep; onToggle: (id: number) => void;
+  step: OnbStep; hidden?: boolean; onToggle: (id: number) => void;
   canUp: boolean; canDown: boolean;
   onUp: () => void; onDown: () => void; onHide: () => void;
 } & StepActions) {
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
+    <li className={cn("flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm", hidden && "border-dashed opacity-60")}>
       <Checkbox checked={step.done} onCheckedChange={() => onToggle(step.id)} className="shrink-0" aria-label={`Completar ${step.title}`} />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-medium", step.done && "text-muted-foreground line-through")}>{step.title}</p>
@@ -68,8 +68,8 @@ function StepRow({
       <div className="flex items-center gap-1">
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => onAssign(step)}><User className="h-3.5 w-3.5" />Asignar</Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => onEdit(step)}><Pencil className="h-3.5 w-3.5" />Editar</Button>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={onHide} title="Ocultar tarea">
-          <EyeOff className="h-3.5 w-3.5" />Ocultar
+        <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={onHide} title={hidden ? "Volver a mostrar" : "Ocultar tarea"}>
+          {hidden ? <><Eye className="h-3.5 w-3.5" />Mostrar</> : <><EyeOff className="h-3.5 w-3.5" />Ocultar</>}
         </Button>
         <Button variant="ghost" size="icon" className="h-7 w-7" disabled={!canUp} onClick={onUp} aria-label="Subir tarea">
           <ArrowUp className="h-4 w-4" />
@@ -96,20 +96,23 @@ function StepRow({
 }
 
 function PhaseCard({
-  phase, index, total, hiddenIds, showHidden,
-  onToggle, onMoveStep, onMovePhaseUp, onMovePhaseDown, onHideStep, onAssign, onEdit, onDelete,
+  phase, index, total, hiddenIds,
+  onToggle, onMoveStep, onMovePhaseUp, onMovePhaseDown, onHideStep, onUnhideStep, onAssign, onEdit, onDelete,
 }: StepActions & {
   phase: OnbPhase;
   index: number;
   total: number;
   hiddenIds: Set<number>;
-  showHidden: boolean;
   onToggle: (phaseId: string, stepId: number) => void;
   onMoveStep: (phaseId: string, stepIdx: number, dir: -1 | 1) => void;
   onMovePhaseUp: () => void;
   onMovePhaseDown: () => void;
   onHideStep: (id: number) => void;
+  onUnhideStep: (id: number) => void;
 }) {
+  // Las tareas ocultas se ven y se recuperan dentro de su propia fase.
+  const [showHidden, setShowHidden] = useState(false);
+  const hiddenHere = phase.steps.filter((s) => hiddenIds.has(s.id)).length;
   const visibleSteps = showHidden ? phase.steps : phase.steps.filter((s) => !hiddenIds.has(s.id));
   const done = phase.steps.filter((s) => s.done).length;
   const pct = phase.steps.length ? Math.round((done / phase.steps.length) * 100) : 0;
@@ -148,13 +151,20 @@ function PhaseCard({
             canDown={i < visibleSteps.length - 1}
             onUp={() => onMoveStep(phase.id, phase.steps.indexOf(s), -1)}
             onDown={() => onMoveStep(phase.id, phase.steps.indexOf(s), 1)}
-            onHide={() => onHideStep(s.id)}
+            hidden={hiddenIds.has(s.id)}
+            onHide={() => (hiddenIds.has(s.id) ? onUnhideStep(s.id) : onHideStep(s.id))}
             onAssign={onAssign}
             onEdit={onEdit}
             onDelete={onDelete}
           />
         ))}
       </ul>
+      {hiddenHere > 0 && (
+        <Button variant="ghost" size="sm" className="mt-2 gap-1.5 text-muted-foreground" onClick={() => setShowHidden((v) => !v)}>
+          {showHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          {showHidden ? "Esconder tareas ocultas" : `Ver ${hiddenHere} ${hiddenHere === 1 ? "tarea oculta" : "tareas ocultas"} de esta fase`}
+        </Button>
+      )}
     </Card>
   );
 }
@@ -277,7 +287,6 @@ function Offboarding() {
     const saved = checklists[currentId];
     setPhases(saved?.phases ?? offboardingChecklistFor(person?.exitDate ?? new Date().toLocaleDateString('sv-SE')));
     setHiddenIds(new Set(saved?.tasks ?? []));
-    setShowHidden(false);
     setLoadedId(checklistsReady ? currentId : '');
   }, [currentId, checklistsReady]);
   useEffect(() => {
@@ -297,7 +306,6 @@ function Offboarding() {
       tasks: checklists[row.personId]?.tasks ?? [],
     });
   };
-  const [showHidden, setShowHidden] = useState(false);
   const [cancelledExits, setCancelledExits] = useState<string[]>([]);
   const checklistRef = useRef<HTMLDivElement | null>(null);
 
@@ -327,6 +335,8 @@ function Offboarding() {
 
   const hideStep = (id: number) =>
     setHiddenIds((s) => { const n = new Set(s); n.add(id); return n; });
+  const unhideStep = (id: number) =>
+    setHiddenIds((s) => { const n = new Set(s); n.delete(id); return n; });
 
   // ---- Crear / editar / asignar / eliminar tareas y fases ----
   const today = new Date().toLocaleDateString('sv-SE');
@@ -396,7 +406,6 @@ function Offboarding() {
 
 
   const current = people.find(h => h.id === currentId);
-  const hiddenCount = hiddenIds.size;
 
   return (
     <div className="space-y-8">
@@ -458,11 +467,6 @@ function Offboarding() {
                 ))}
               </SelectContent>
             </Select>
-            {hiddenCount > 0 && (
-              <Button variant="ghost" className="gap-1.5" onClick={() => setShowHidden((v) => !v)}>
-                <Eye className="h-4 w-4" /> {showHidden ? "Ocultar tareas ocultas" : `Ver ocultas (${hiddenCount})`}
-              </Button>
-            )}
             <Button variant="outline" className="gap-1.5" onClick={() => setPhaseDialog(true)}>
               <Layers className="h-4 w-4" /> Nueva fase
             </Button>
@@ -489,12 +493,12 @@ function Offboarding() {
             index={i}
             total={phases.length}
             hiddenIds={hiddenIds}
-            showHidden={showHidden}
             onToggle={toggle}
             onMoveStep={moveStep}
             onMovePhaseUp={() => movePhase(i, -1)}
             onMovePhaseDown={() => movePhase(i, 1)}
             onHideStep={hideStep}
+            onUnhideStep={unhideStep}
             {...stepActions}
           />
         ))}

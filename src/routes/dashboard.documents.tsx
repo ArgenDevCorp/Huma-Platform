@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import { employees } from "@/lib/sample-data";
 import { DOC_CATEGORIES } from "@/lib/doc-categories";
-import { peopleStore } from "@/lib/people-store";
+import { peopleStore, usePeopleStore } from "@/lib/people-store";
+import { payrollModel } from "@/lib/payroll-model";
 import { addLegajoDoc } from "@/lib/legajo-store";
 import { downloadFile, saveFile, viewFile } from "@/lib/file-store";
 import { toast } from "sonner";
@@ -119,9 +120,21 @@ function DocumentsPage() {
   const signedList = docs.filter((d) => d.status === "signed").filter(matches);
 
   const [preview, setPreview] = useState<SignDoc | null>(null);
+  // El recordatorio se abre en Gmail listo para enviar, como en Plantillas.
+  const store = usePeopleStore();
+  const emailOf = useMemo(() => {
+    const all = payrollModel(store, new Date().toLocaleDateString("sv-SE")).all;
+    return (name: string) => all.find((p) => p.name === name)?.email ?? "";
+  }, [store]);
   const resend = (d: SignDoc) => {
+    const to = emailOf(d.recipient);
+    const first = d.recipient.split(" ")[0];
+    const due = d.dueDate ? ` antes del ${d.dueDate.split("-").reverse().join("/")}` : "";
+    const subject = `Recordatorio: firma pendiente de ${d.name.replace(/\.pdf$/i, "")}`;
+    const body = `Hola ${first},\n\nTe recordamos que tenés pendiente la firma de "${d.name}"${due}.\nSi tenés alguna duda, respondé este mail.\n\n¡Gracias!`;
+    window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, "_blank", "noopener");
     setDocs((prev) => prev.map((x) => (x.id === d.id ? { ...x, remindedAt: new Date().toISOString() } : x)));
-    toast.success(`Recordatorio de firma enviado a ${d.recipient}`);
+    toast.success(`Recordatorio listo en Gmail para ${d.recipient}`, { description: to ? `Para: ${to}` : "No encontramos su mail: completalo en Gmail." });
   };
   // Con archivo guardado se abre el PDF original; si no, se muestra la ficha del documento.
   const view = async (d: SignDoc) => { if (d.fileId && await viewFile(d.fileId)) return; setPreview(d); };

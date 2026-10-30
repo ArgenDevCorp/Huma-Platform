@@ -65,3 +65,13 @@ describe("peopleEvents", () => {
     expect(types).not.toContain("anniversary");
   });
 });
+
+describe("demo leavers", () => {
+  it("keeps people in the middle of an exit so Offboarding always has work", () => {
+    const today = new Date().toLocaleDateString("sv-SE");
+    const m = payrollModel(base, today);
+    const leaving = m.all.filter((p) => p.lifecycle === "En proceso de baja");
+    expect(leaving.length).toBeGreaterThanOrEqual(3);
+    expect(leaving.every((p) => p.exitDate > today && p.reason)).toBe(true);
+  });
+});
