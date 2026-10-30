@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 
 import { HumaLogo } from "@/components/huma-logo";
+import { HumiChat } from "@/components/humi-chat";
 import { NotificationsPopover } from "@/components/notifications-popover";
 import { useT } from "@/lib/i18n";
 import { AutoTranslate } from "@/components/auto-translate";
@@ -145,6 +146,7 @@ export function DashboardShell() {
         <main className="flex-1 p-6 lg:p-8">
           <Outlet />
         </main>
+        <HumiChat />
       </div>
     </div>
   );
