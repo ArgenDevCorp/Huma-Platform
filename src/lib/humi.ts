@@ -50,14 +50,14 @@ export const GUIDE: GuideSection[] = [
     ],
   },
   {
-    id: "overview", label: "Resumen", to: "/dashboard",
-    intro: "Resumen es tu página de inicio con la foto general de tu equipo.",
-    keys: ["resumen", "inicio", "home", "dashboard", "panel principal"],
+    id: "overview", label: "Inicio", to: "/dashboard",
+    intro: "Inicio te cuenta las novedades de la semana de tu equipo.",
+    keys: ["resumen", "inicio", "home", "dashboard", "panel principal", "novedades", "semana"],
     tasks: [
-      { id: "read", title: "Entender el Resumen", keys: ["resumen", "inicio", "panel principal", "que muestra el resumen"], steps: [
-        "Arriba ves los indicadores: ingresos, bajas históricas, personas en onboarding y nómina actual.",
-        "Más abajo, el calendario con los eventos de los próximos 7 días (cumpleaños, aniversarios, ingresos). \"Ver calendario\" te lleva al mes completo.",
-        "Al final, \"Accesos rápidos\": una tarjeta por módulo para entrar directo.",
+      { id: "read", title: "Entender el Inicio", keys: ["resumen", "inicio", "panel principal", "novedades de la semana", "que muestra el inicio"], steps: [
+        "Arriba te saluda por tu nombre y te cuenta cuántas novedades hay esta semana.",
+        "Las novedades están agrupadas: cumpleaños y aniversarios, eventos de la empresa, ingresos, bajas y personas en onboarding.",
+        "Tocá cualquier novedad para ir directo: al calendario, al legajo de la persona, a su onboarding o a su baja.",
       ] },
     ],
   },

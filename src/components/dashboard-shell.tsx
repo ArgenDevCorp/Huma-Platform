@@ -11,11 +11,15 @@ import { HumaLogo } from "@/components/huma-logo";
 import { HumiChat } from "@/components/humi-chat";
 import { NotificationsPopover } from "@/components/notifications-popover";
 import { useT } from "@/lib/i18n";
+import { fullName, initialsOf, readCurrentUser, type CurrentUser } from "@/lib/current-user";
+
+// En el servidor no hay localStorage: se arranca con la persona de la demo y se actualiza al montar.
+const readCurrentUserSafe = (): CurrentUser => ({ firstName: "Sofía", lastName: "Almeida", role: "HR Partner" });
 import { AutoTranslate } from "@/components/auto-translate";
 
 type NavItem = { id: string; to: string; label: string; icon: any; exact: boolean };
 const NAV_DEFAULT: NavItem[] = [
-  { id: "overview",    to: "/dashboard",              label: "Resumen",        icon: LayoutDashboard, exact: true },
+  { id: "overview",    to: "/dashboard",              label: "Inicio",         icon: LayoutDashboard, exact: true },
   { id: "onboarding",  to: "/dashboard/onboarding",   label: "Onboarding",     icon: ClipboardList,   exact: false },
   { id: "payroll",     to: "/dashboard/payroll",      label: "Nómina",         icon: Users,           exact: false },
   { id: "records",     to: "/dashboard/records",      label: "Legajos",        icon: FolderOpen,      exact: false },
@@ -47,6 +51,8 @@ export function DashboardShell() {
   const [nav, setNav] = useState(NAV_DEFAULT);
   const [logo, setLogo] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState<string>("HUMA");
+  const [user, setUser] = useState<CurrentUser>(readCurrentUserSafe);
+  useEffect(() => setUser(readCurrentUser()), []);
 
   useEffect(() => {
     const applyAll = () => {
@@ -125,10 +131,10 @@ export function DashboardShell() {
         </nav>
         <div className="relative z-10 border-t border-sidebar-border p-4">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-lila text-ciruela text-sm font-semibold">SA</div>
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-lila text-ciruela text-sm font-semibold">{initialsOf(user)}</div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">Sofía Almeida</p>
-              <p className="truncate text-xs text-muted-foreground">{t("HR Partner")}</p>
+              <p className="truncate text-sm font-medium">{fullName(user)}</p>
+              <p className="truncate text-xs text-muted-foreground">{t(user.role)}</p>
             </div>
           </div>
         </div>

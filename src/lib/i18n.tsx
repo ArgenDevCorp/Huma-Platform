@@ -27,6 +27,7 @@ const LANG_KEY = "huma-lang";
 const dictionary: Record<string, string> = {
   // Sidebar / nav
   "Resumen": "Overview",
+  "Inicio": "Home",
   "Onboarding": "Onboarding",
   "Nómina": "Payroll",
   "Legajos": "Records",

@@ -33,7 +33,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { PendingTasks } from "@/components/pending-tasks";
 
-export const Route = createFileRoute("/dashboard/offboarding")({ head: () => humaHead("Offboarding", "Bajas en curso con su checklist de salida y tareas pendientes por persona."), component: Offboarding });
+export const Route = createFileRoute("/dashboard/offboarding")({ head: () => humaHead("Offboarding", "Bajas en curso con su checklist de salida y tareas pendientes por persona."), component: Offboarding, validateSearch: (search: Record<string, unknown>): { person?: string } => ({ person: typeof search.person === "string" ? search.person : undefined }) });
 
 const CORAL = "#3A1747";
 const VIOLET = "#3A1747";
@@ -399,6 +399,12 @@ function Offboarding() {
     setSelectedPerson(id);
     setTimeout(() => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
+  const { person: targetPerson } = Route.useSearch();
+  useEffect(() => {
+    const hit = targetPerson && leaving.find((p) => p.name === targetPerson);
+    if (hit) selectAndScroll(hit.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetPerson, leaving.length]);
 
   const stats = useMemo(() => ([
     { label: "Bajas en curso", value: String(people.length), Icon: UserMinus, tone: "coral" as const },
