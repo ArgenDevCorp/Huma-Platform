@@ -56,7 +56,8 @@ export const GUIDE: GuideSection[] = [
     tasks: [
       { id: "read", title: "Entender el Inicio", keys: ["resumen", "inicio", "panel principal", "novedades de la semana", "que muestra el inicio"], steps: [
         "Arriba te saluda por tu nombre y te cuenta cuántas novedades hay esta semana.",
-        "Las novedades están agrupadas: cumpleaños y aniversarios, eventos de la empresa, ingresos, bajas y personas en onboarding.",
+        "A la izquierda, lo que hay que gestionar: próximos ingresos (quienes están por arrancar su onboarding) y las bajas planificadas para la semana.",
+        "A la derecha, los cumpleaños, los aniversarios en la empresa y los eventos de la semana.",
         "Tocá cualquier novedad para ir directo: al calendario, al legajo de la persona, a su onboarding o a su baja.",
       ] },
     ],

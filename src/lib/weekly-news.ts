@@ -1,9 +1,11 @@
-// Novedades de la semana para Inicio: cumpleaños y aniversarios, eventos de la empresa,
-// ingresos, bajas y personas en onboarding. Cada novedad lleva a donde se puede actuar.
+// Novedades de la semana para Inicio: próximos ingresos, bajas planificadas, cumpleaños,
+// aniversarios y eventos de la empresa. Cada novedad lleva a donde se puede actuar.
 import type { PayrollPerson } from "@/lib/payroll-model";
 import { peopleEvents } from "@/lib/people-events";
 
-export type NewsCategory = "celebraciones" | "eventos" | "ingresos" | "bajas" | "onboarding";
+export type NewsCategory = "ingresos" | "bajas" | "cumpleanos" | "aniversarios" | "eventos";
+/** Cuántas semanas hacia adelante se muestran los próximos ingresos. */
+export const UPCOMING_WEEKS = 3;
 export type NewsLink =
   | { to: "/dashboard/calendar"; search: { date: string } }
   | { to: "/dashboard/records"; search: { person: string } }
@@ -52,14 +54,17 @@ export function weeklyNews(people: PayrollPerson[], custom: CustomEventLite[], o
   const year = Number(start.slice(0, 4));
   const items: NewsItem[] = [];
 
-  // Cumpleaños, aniversarios y primer mes (de quienes siguen en la empresa).
+  // Cumpleaños y aniversarios (solo el aniversario anual), de quienes siguen en la empresa.
   const auto = [...peopleEvents(people, year), ...(end.slice(0, 4) !== start.slice(0, 4) ? peopleEvents(people, year + 1) : [])];
   for (const e of auto) {
-    if (!inWeek(e.date) || !["birthday", "anniversary", "firstMonth"].includes(e.type)) continue;
-    const p = people.find((x) => x.name === e.person);
-    const years = p && e.type === "anniversary" ? Number(e.date.slice(0, 4)) - Number(p.joined.slice(0, 4)) : 0;
-    const what = e.type === "birthday" ? "Cumple años" : e.type === "anniversary" ? `Cumple ${years} ${years === 1 ? "año" : "años"} en la empresa` : "Cumple su primer mes";
-    items.push({ id: e.id, category: "celebraciones", kind: e.type, title: e.person, detail: `${what} · ${e.team}`, date: e.date, link: { to: "/dashboard/calendar", search: { date: e.date } } });
+    if (!inWeek(e.date)) continue;
+    if (e.type === "birthday") {
+      items.push({ id: e.id, category: "cumpleanos", kind: e.type, title: e.person, detail: `Cumple años · ${e.team}`, date: e.date, link: { to: "/dashboard/calendar", search: { date: e.date } } });
+    } else if (e.type === "anniversary") {
+      const p = people.find((x) => x.name === e.person);
+      const years = p ? Number(e.date.slice(0, 4)) - Number(p.joined.slice(0, 4)) : 0;
+      items.push({ id: e.id, category: "aniversarios", kind: e.type, title: e.person, detail: `Cumple ${years} ${years === 1 ? "año" : "años"} en la empresa · ${e.team}`, date: e.date, link: { to: "/dashboard/calendar", search: { date: e.date } } });
+    }
   }
 
   // Eventos cargados en Calendarios.
@@ -67,27 +72,15 @@ export function weeklyNews(people: PayrollPerson[], custom: CustomEventLite[], o
     items.push({ id: `evento-${i}-${e.date}`, category: "eventos", kind: "company", title: e.title, detail: e.team || "Toda la empresa", date: e.date, link: { to: "/dashboard/calendar", search: { date: e.date } } });
   });
 
-  // Ingresos de la semana: van a su onboarding si lo tienen, si no a su legajo.
-  const ingresos = people.filter((p) => inWeek(p.joined) && p.lifecycle !== "Baja");
-  for (const p of ingresos) {
-    items.push({
-      id: `ingreso-${p.id}`, category: "ingresos", kind: "ingreso", title: p.name, detail: `${p.role} · ${p.dept}`, date: p.joined,
-      link: onboardingIds.has(p.id) ? { to: "/dashboard/onboarding", search: { person: p.name } } : { to: "/dashboard/records", search: { person: p.name } },
-    });
+  // Próximos ingresos: personas que están por arrancar (desde hoy y en las próximas semanas).
+  const until = addDays(end, UPCOMING_WEEKS * 7);
+  for (const p of people.filter((x) => x.lifecycle !== "Baja" && x.joined >= today && x.joined <= until && (onboardingIds.has(x.id) || x.lifecycle === "Próximo ingreso"))) {
+    items.push({ id: `ingreso-${p.id}`, category: "ingresos", kind: "ingreso", title: p.name, detail: `Ingresa el ${fmt(p.joined)} · ${p.role} · ${p.dept}`, date: p.joined, link: { to: "/dashboard/onboarding", search: { person: p.name } } });
   }
 
-  // Bajas: último día esta semana. Si todavía no se fue, a su offboarding.
-  for (const p of people.filter((x) => inWeek(x.exitDate))) {
-    items.push({
-      id: `baja-${p.id}`, category: "bajas", kind: "exit", title: p.name, detail: `Último día · ${p.role} · ${p.dept}`, date: p.exitDate,
-      link: p.exitDate >= today ? { to: "/dashboard/offboarding", search: { person: p.name } } : { to: "/dashboard/records", search: { person: p.name } },
-    });
-  }
-
-  // En onboarding: quienes están incorporándose y no entraron ya en "Ingresos" (ingresan en las próximas 3 semanas).
-  const shown = new Set(ingresos.map((p) => p.id));
-  for (const p of people.filter((x) => onboardingIds.has(x.id) && !shown.has(x.id) && x.joined > end && x.joined <= addDays(end, 21))) {
-    items.push({ id: `onb-${p.id}`, category: "onboarding", kind: "onboarding", title: p.name, detail: `Ingresa el ${fmt(p.joined)} · ${p.role}`, date: p.joined, link: { to: "/dashboard/onboarding", search: { person: p.name } } });
+  // Bajas planificadas: último día entre hoy y el domingo.
+  for (const p of people.filter((x) => x.exitDate && x.exitDate >= today && x.exitDate <= end)) {
+    items.push({ id: `baja-${p.id}`, category: "bajas", kind: "exit", title: p.name, detail: `Último día · ${p.role} · ${p.dept}`, date: p.exitDate, link: { to: "/dashboard/offboarding", search: { person: p.name } } });
   }
 
   return items.sort((a, b) => a.date.localeCompare(b.date));

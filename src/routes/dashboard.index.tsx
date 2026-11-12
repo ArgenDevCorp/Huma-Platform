@@ -2,29 +2,30 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { Card } from "@/components/ui/card";
 import {
-  Cake, PartyPopper, Sprout, Building2, UserPlus, LogOut, ClipboardList, ChevronRight, type LucideIcon,
+  Cake, PartyPopper, Building2, UserPlus, LogOut, ChevronRight, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
 import { readCustomEvents } from "@/lib/calendar-store";
 import { greetingName, readCurrentUser } from "@/lib/current-user";
-import { dayLabel, weekLabel, weeklyNews, type NewsCategory, type NewsItem } from "@/lib/weekly-news";
+import { UPCOMING_WEEKS, dayLabel, weekLabel, weeklyNews, type NewsCategory, type NewsItem } from "@/lib/weekly-news";
 import { HandUnderline } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/dashboard/")({ head: () => humaHead("Inicio", "Las novedades de la semana de tu equipo: cumpleaños, eventos, ingresos, bajas y onboarding."), component: Home });
+export const Route = createFileRoute("/dashboard/")({ head: () => humaHead("Inicio", "Las novedades de la semana de tu equipo: próximos ingresos, bajas, cumpleaños, aniversarios y eventos."), component: Home });
 
-const CATEGORIES: { id: NewsCategory; title: string; empty: string; icon: LucideIcon; tint: string; all: { label: string; to: string } }[] = [
-  { id: "celebraciones", title: "Cumpleaños y aniversarios", empty: "Nadie cumple años ni aniversario esta semana.", icon: Cake, tint: "#D7F54A", all: { label: "Ver calendario", to: "/dashboard/calendar" } },
-  { id: "eventos", title: "Eventos", empty: "No hay eventos de la empresa esta semana.", icon: Building2, tint: "#CBB7FF", all: { label: "Ver calendario", to: "/dashboard/calendar" } },
-  { id: "ingresos", title: "Ingresos", empty: "Nadie ingresa esta semana.", icon: UserPlus, tint: "#A9C9EE", all: { label: "Ver nómina", to: "/dashboard/payroll" } },
-  { id: "bajas", title: "Bajas", empty: "No hay últimos días esta semana.", icon: LogOut, tint: "#FF9EC7", all: { label: "Ver offboarding", to: "/dashboard/offboarding" } },
-  { id: "onboarding", title: "Nuevas personas en onboarding", empty: "No hay incorporaciones en camino.", icon: ClipboardList, tint: "#CBB7FF", all: { label: "Ver onboarding", to: "/dashboard/onboarding" } },
+// Izquierda: lo que hay que gestionar (ingresos y bajas). Derecha: celebraciones y eventos.
+const CATEGORIES: { id: NewsCategory; title: string; hint: string; empty: string; icon: LucideIcon; tint: string; column: 0 | 1; all: { label: string; to: string } }[] = [
+  { id: "ingresos", title: "Próximos ingresos", hint: `por arrancar su onboarding · próximas ${UPCOMING_WEEKS + 1} semanas`, empty: "No hay ingresos en camino.", icon: UserPlus, tint: "#A9C9EE", column: 0, all: { label: "Ver onboarding", to: "/dashboard/onboarding" } },
+  { id: "bajas", title: "Bajas", hint: "planificadas para esta semana", empty: "No hay bajas planificadas esta semana.", icon: LogOut, tint: "#FF9EC7", column: 0, all: { label: "Ver offboarding", to: "/dashboard/offboarding" } },
+  { id: "cumpleanos", title: "Cumpleaños", hint: "esta semana", empty: "Nadie cumple años esta semana.", icon: Cake, tint: "#D7F54A", column: 1, all: { label: "Ver calendario", to: "/dashboard/calendar" } },
+  { id: "aniversarios", title: "Aniversarios", hint: "esta semana", empty: "No hay aniversarios esta semana.", icon: PartyPopper, tint: "#CBB7FF", column: 1, all: { label: "Ver calendario", to: "/dashboard/calendar" } },
+  { id: "eventos", title: "Eventos", hint: "esta semana", empty: "No hay eventos de la empresa esta semana.", icon: Building2, tint: "#CBB7FF", column: 1, all: { label: "Ver calendario", to: "/dashboard/calendar" } },
 ];
 /** Filas visibles por bloque antes de "Ver más". */
 const MAX_ROWS = 8;
-const KIND_ICON: Record<string, LucideIcon> = { birthday: Cake, anniversary: PartyPopper, firstMonth: Sprout };
+const KIND_ICON: Record<string, LucideIcon> = { birthday: Cake, anniversary: PartyPopper };
 
 function NewsRow({ item, today }: { item: NewsItem; today: string }) {
   const cat = CATEGORIES.find((c) => c.id === item.category)!;
@@ -107,9 +108,8 @@ function Home() {
         })}
       </div>
 
-      {/* Cumpleaños a la izquierda (suele ser la lista más larga); el resto apilado a la derecha. */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        {[CATEGORIES.slice(0, 1), CATEGORIES.slice(1)].map((column, ci) => (
+        {[CATEGORIES.filter((c) => c.column === 0), CATEGORIES.filter((c) => c.column === 1)].map((column, ci) => (
         <div key={ci} className="space-y-4">
         {column.map((c) => {
           const items = byCat(c.id);
@@ -122,7 +122,7 @@ function Home() {
                   <span className="grid h-10 w-10 place-items-center rounded-xl text-ciruela" style={{ background: c.tint }}><c.icon className="h-5 w-5" /></span>
                   <div>
                     <h2 className="text-lg">{c.title}</h2>
-                    <p className="text-xs text-muted-foreground">{items.length} esta semana</p>
+                    <p className="text-xs text-muted-foreground">{items.length} {c.hint}</p>
                   </div>
                 </div>
                 <Link to={c.all.to as never} className="text-xs font-semibold text-primary hover:underline">{c.all.label} →</Link>
