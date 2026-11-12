@@ -1,247 +1,155 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
-import { PageTitle } from "@/components/page-title";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Link } from "@tanstack/react-router";
 import {
-  Users, UserMinus, Activity, UserPlus, History, ClipboardList,
-  ArrowUpRight, ArrowDownRight, Cake, PartyPopper, LogOut, Building2,
-  CalendarDays, BarChart3, MessageSquareHeart, FolderOpen, Settings, FileText,
-  FileSignature, ShieldCheck, Sprout, type LucideIcon,
+  Cake, PartyPopper, Sprout, Building2, UserPlus, LogOut, ClipboardList, ChevronRight, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { summaryKpis } from "@/lib/sample-data";
 import { usePeopleStore } from "@/lib/people-store";
-import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
-import { peopleEvents } from "@/lib/people-events";
+import { payrollModel } from "@/lib/payroll-model";
 import { readCustomEvents } from "@/lib/calendar-store";
+import { greetingName, readCurrentUser } from "@/lib/current-user";
+import { dayLabel, weekLabel, weeklyNews, type NewsCategory, type NewsItem } from "@/lib/weekly-news";
+import { HandUnderline } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/dashboard/")({ head: () => humaHead("Resumen", "Indicadores clave de RRHH: ingresos, bajas, rotación y clima laboral de tu empresa."), component: Overview });
+export const Route = createFileRoute("/dashboard/")({ head: () => humaHead("Inicio", "Las novedades de la semana de tu equipo: cumpleaños, eventos, ingresos, bajas y onboarding."), component: Home });
 
-const VIOLET = "#3A1747";
-const TURQ = "#3A1747";
-const CORAL = "#3A1747";
+const CATEGORIES: { id: NewsCategory; title: string; empty: string; icon: LucideIcon; tint: string; all: { label: string; to: string } }[] = [
+  { id: "celebraciones", title: "Cumpleaños y aniversarios", empty: "Nadie cumple años ni aniversario esta semana.", icon: Cake, tint: "#D7F54A", all: { label: "Ver calendario", to: "/dashboard/calendar" } },
+  { id: "eventos", title: "Eventos", empty: "No hay eventos de la empresa esta semana.", icon: Building2, tint: "#CBB7FF", all: { label: "Ver calendario", to: "/dashboard/calendar" } },
+  { id: "ingresos", title: "Ingresos", empty: "Nadie ingresa esta semana.", icon: UserPlus, tint: "#A9C9EE", all: { label: "Ver nómina", to: "/dashboard/payroll" } },
+  { id: "bajas", title: "Bajas", empty: "No hay últimos días esta semana.", icon: LogOut, tint: "#FF9EC7", all: { label: "Ver offboarding", to: "/dashboard/offboarding" } },
+  { id: "onboarding", title: "Nuevas personas en onboarding", empty: "No hay incorporaciones en camino.", icon: ClipboardList, tint: "#CBB7FF", all: { label: "Ver onboarding", to: "/dashboard/onboarding" } },
+];
+/** Filas visibles por bloque antes de "Ver más". */
+const MAX_ROWS = 8;
+const KIND_ICON: Record<string, LucideIcon> = { birthday: Cake, anniversary: PartyPopper, firstMonth: Sprout };
 
-type KpiToneKey = "violet" | "turq" | "coral" | "yellow";
-type Delta = { text: string; positive: boolean; vs: string };
-type KpiCardProps = {
-  icon: LucideIcon;
-  label: string;
-  value: React.ReactNode;
-  delta?: Delta;
-  tone?: KpiToneKey;
-};
-
-function KpiCard({ icon: Icon, label, value, delta, tone = "violet" }: KpiCardProps) {
-  const toneStyles: Record<KpiToneKey, { bg: string; color: string }> = {
-    violet: { bg: "#CBB7FF", color: VIOLET },
-    turq:   { bg: "#A9C9EE", color: TURQ },
-    coral:  { bg: "#FF9EC7", color: CORAL },
-    yellow: { bg: "#D7F54A", color: "#3A1747" },
-  };
-  const t = toneStyles[tone];
+function NewsRow({ item, today }: { item: NewsItem; today: string }) {
+  const cat = CATEGORIES.find((c) => c.id === item.category)!;
+  const Icon = KIND_ICON[item.kind] ?? cat.icon;
+  const past = item.date < today;
+  const when = dayLabel(item.date, today);
   return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: t.bg, color: t.color }}>
-          <Icon className="h-5 w-5" />
-        </div>
-        {delta && (
-          <span className={cn(
-            "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold",
-            delta.positive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700",
-          )}>
-            {delta.positive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-            {delta.text}
-          </span>
-        )}
-      </div>
-      <p className="mt-4 text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className="mt-1 text-3xl font-black tracking-tight">{value}</p>
-      {delta && <p className="mt-1 text-[11px] text-muted-foreground">{delta.vs}</p>}
-    </Card>
+    <li>
+      <Link
+        to={item.link.to}
+        search={item.link.search as never}
+        className={cn("group flex items-center gap-3 rounded-2xl border border-border bg-card p-3 transition-all hover:-translate-y-0.5 hover:border-ciruela/30 hover:shadow-sm", past && "opacity-70")}
+      >
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ciruela" style={{ background: cat.tint }}>
+          <Icon className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{item.title}</span>
+          <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>
+        </span>
+        <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold", when === "Hoy" ? "bg-lima text-ciruela" : "bg-muted text-muted-foreground")}>{when}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      </Link>
+    </li>
   );
 }
 
-type ResumenEvent = {
-  id: string;
-  icon: LucideIcon;
-  color: string;
-  bg: string;
-  title: string;
-  detail: string;
-  when: string;
-};
-
-const EVENT_STYLE: Record<string, { icon: LucideIcon; bg: string }> = {
-  birthday: { icon: Cake, bg: "#D7F54A" },
-  ingreso: { icon: UserPlus, bg: "#A9C9EE" },
-  anniversary: { icon: PartyPopper, bg: "#CBB7FF" },
-  firstMonth: { icon: Sprout, bg: "#A9C9EE" },
-  exit: { icon: LogOut, bg: "#FF9EC7" },
-  company: { icon: Building2, bg: "#CBB7FF" },
-};
-
-/** Próximos 7 días: eventos automáticos de las personas + eventos cargados en Calendarios. */
-function upcomingEvents(people: PayrollPerson[], today: string): ResumenEvent[] {
-  const limit = new Date(`${today}T12:00:00Z`); limit.setUTCDate(limit.getUTCDate() + 7);
-  const end = limit.toISOString().slice(0, 10);
-  const year = Number(today.slice(0, 4));
-  const auto = [...peopleEvents(people, year), ...peopleEvents(people, year + 1)]
-    .map((e) => ({ date: e.date, type: e.type, title: e.title, detail: e.team }));
-  const custom = readCustomEvents().map((e) => ({ date: e.date, type: e.type, title: e.title, detail: e.team ?? "Toda la empresa" }));
-  return [...auto, ...custom]
-    .filter((e) => e.date >= today && e.date <= end)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 8)
-    .map((e, i) => {
-      const days = Math.round((Date.parse(e.date) - Date.parse(today)) / 86400000);
-      const st = EVENT_STYLE[e.type] ?? EVENT_STYLE.company;
-      return { id: `${e.type}-${i}`, icon: st.icon, bg: st.bg, color: "#3A1747", title: e.title, detail: e.detail, when: days === 0 ? "Hoy" : days === 1 ? "Mañana" : `En ${days} días` };
-    });
-}
-
-function Overview() {
-  // Mismos datos que Nómina, Onboarding y Calendarios, para que los números coincidan.
+function Home() {
+  // Mismos datos que Nómina, Onboarding y Calendarios.
   const store = usePeopleStore();
   const today = new Date().toLocaleDateString("sv-SE");
   const model = useMemo(() => payrollModel(store, today), [store, today]);
-  const inOnboarding = model.all.filter((p) => (store.overrides[p.id] ?? store.overrides[p.name]) === "en_onboarding" || p.lifecycle === "Próximo ingreso").length;
-  const [events, setEvents] = useState<ResumenEvent[]>([]);
-  useEffect(() => setEvents(upcomingEvents(model.all, today)), [model, today]);
+  const onboardingIds = useMemo(
+    () => new Set(model.all.filter((p) => (store.overrides[p.id] ?? store.overrides[p.name]) === "en_onboarding" || p.lifecycle === "Próximo ingreso").map((p) => p.id)),
+    [model, store.overrides],
+  );
+  // Nombre y eventos propios viven en el navegador: se leen al montar.
+  const [name, setName] = useState("");
+  const [news, setNews] = useState<NewsItem[] | null>(null);
+  useEffect(() => { setName(greetingName(readCurrentUser())); }, []);
+  useEffect(() => { setNews(weeklyNews(model.all, readCustomEvents(), onboardingIds, today)); }, [model, onboardingIds, today]);
+
+  const [expanded, setExpanded] = useState<Set<NewsCategory>>(new Set());
+  const byCat = (id: NewsCategory) => (news ?? []).filter((n) => n.category === id);
+  const total = news?.length ?? 0;
+  const todayCount = (news ?? []).filter((n) => n.date === today).length;
+
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <PageTitle>RESUMEN</PageTitle>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Período: Año completo (Enero – Fecha actual)
-          </p>
-        </div>
-      </div>
-
-      {/* KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <KpiCard
-          icon={Users}
-          label="Ingresos"
-          value={summaryKpis.hires.value}
-          delta={{ text: summaryKpis.hires.delta, positive: summaryKpis.hires.positive, vs: summaryKpis.hires.vs }}
-        />
-        <KpiCard
-          icon={UserMinus}
-          label="Bajas históricas"
-          value={model.counts.exits}
-          tone="coral"
-        />
-        <KpiCard
-          icon={Activity}
-          label="Tasa de rotación"
-          value={summaryKpis.turnover.value}
-          delta={{ text: summaryKpis.turnover.delta, positive: summaryKpis.turnover.positive, vs: summaryKpis.turnover.vs }}
-          tone="turq"
-        />
-        <KpiCard
-          icon={ClipboardList}
-          label="Personas en onboarding"
-          value={inOnboarding}
-          tone="yellow"
-        />
-        <KpiCard
-          icon={UserPlus}
-          label="Nómina actual"
-          value={model.counts.active}
-        />
-        <KpiCard
-          icon={History}
-          label="Empleados históricos"
-          value={model.counts.historical}
-          tone="turq"
-        />
-      </div>
-
-      {/* Separator */}
-      <div className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-border" />
-        <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Resumen por módulos</span>
-        <div className="h-px flex-1 bg-border" />
-      </div>
-
-      {/* Module summary — Calendar */}
-      <Card className="p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "#CBB7FF", color: VIOLET }}>
-              <CalendarDays className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold">Calendario</h3>
-              <p className="text-xs text-muted-foreground">Próximos eventos · siguientes 7 días</p>
-            </div>
-          </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/dashboard/calendar">Ver calendario</Link>
-          </Button>
-        </div>
-
-        <ul className="mt-5 grid gap-2.5 md:grid-cols-2">
-          {events.length === 0 && (
-            <li className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground md:col-span-2">No hay eventos en los próximos 7 días.</li>
-          )}
-          {events.map((e) => (
-            <li key={e.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-shadow hover:shadow-sm">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg" style={{ background: e.bg, color: e.color }}>
-                <e.icon className="h-4 w-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{e.title}</p>
-                <p className="truncate text-xs text-muted-foreground">{e.detail}</p>
-              </div>
-              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{e.when}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      {/* Quick access to modules */}
       <div>
-        <div className="mb-4 flex items-center gap-3">
-          <div className="h-px flex-1 bg-border" />
-          <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Accesos rápidos</span>
-          <div className="h-px flex-1 bg-border" />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {[
-            { title: "Onboarding",     desc: "Gestioná incorporaciones, checklists y tareas por fase.",           to: "/dashboard/onboarding",  cta: "Abrir Onboarding",     Icon: ClipboardList,      tone: "#CBB7FF" },
-            { title: "Nómina",         desc: "Consultá colaboradores activos, bajas e historial.",                 to: "/dashboard/payroll",     cta: "Abrir Nómina",         Icon: Users,              tone: "#A9C9EE" },
-            { title: "Legajos",        desc: "Accedé a la documentación personal de cada colaborador.",           to: "/dashboard/records",     cta: "Abrir Legajos",        Icon: FolderOpen,         tone: "#D7F54A" },
-            { title: "Documentos",     desc: "Enviá documentos a firmar y seguí su estado.",                       to: "/dashboard/documents",   cta: "Abrir Documentos",     Icon: FileSignature,      tone: "#FF9EC7" },
-            { title: "Offboarding",    desc: "Gestioná bajas, tareas pendientes y seguimiento de egresos.",        to: "/dashboard/offboarding", cta: "Abrir Offboarding",    Icon: UserMinus,          tone: "#FF9EC7" },
-            { title: "Calendarios",    desc: "Cumpleaños, ingresos, egresos y eventos de la empresa.",             to: "/dashboard/calendar",    cta: "Abrir Calendarios",    Icon: CalendarDays,       tone: "#CBB7FF" },
-            { title: "Analytics",      desc: "Visualizá los principales indicadores y métricas de tu organización.", to: "/dashboard/analytics", cta: "Abrir Analytics",      Icon: BarChart3,          tone: "#A9C9EE" },
-            { title: "Encuestas",      desc: "Lanzá encuestas y consultá resultados y clima laboral.",             to: "/dashboard/surveys",     cta: "Abrir Encuestas",      Icon: MessageSquareHeart, tone: "#D7F54A" },
-            { title: "Plantillas",     desc: "Correos listos para usar con variables dinámicas.",                  to: "/dashboard/templates",   cta: "Abrir Plantillas",     Icon: FileText,           tone: "#CBB7FF" },
-            { title: "Administración", desc: "Usuarios, roles, permisos y plan del workspace.",                    to: "/dashboard/admin",       cta: "Abrir Administración", Icon: ShieldCheck,        tone: "#FF9EC7" },
-            { title: "Ajustes",        desc: "Menú, logos, idioma y modo claro/oscuro del workspace.",             to: "/dashboard/settings",    cta: "Abrir Ajustes",        Icon: Settings,           tone: "#D7F54A" },
-          ].map((m) => (
-            <Card key={m.title} className="group flex flex-col p-5 transition-all hover:-translate-y-0.5 hover:shadow-md">
-              <div className="flex items-start justify-between gap-3">
-                <div className="grid h-11 w-11 place-items-center rounded-xl text-lg text-ciruela" style={{ background: m.tone }}>
-                  <m.Icon className="h-5 w-5" />
+        <h1 className="text-5xl sm:text-6xl">
+          Hola,{" "}
+          <span className="relative inline-block">
+            {name || " "}
+            <HandUnderline className="absolute -bottom-3 left-0 h-4 w-full text-rosa" />
+          </span>
+        </h1>
+        <p className="mt-6 text-lg">Te contamos las novedades de la semana.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {weekLabel(today)}
+          {news && ` · ${total} ${total === 1 ? "novedad" : "novedades"}${todayCount ? ` · ${todayCount} para hoy` : ""}`}
+        </p>
+      </div>
+
+      {/* Resumen en números: cada uno lleva a su bloque */}
+      <div className="flex flex-wrap gap-2">
+        {CATEGORIES.map((c) => {
+          const n = byCat(c.id).length;
+          return (
+            <a
+              key={c.id}
+              href={`#${c.id}`}
+              onClick={(e) => { e.preventDefault(); document.getElementById(c.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+              className={cn("inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors hover:border-ciruela/40", n ? "border-border bg-card font-medium" : "border-dashed border-border text-muted-foreground")}
+            >
+              <span className="grid h-6 w-6 place-items-center rounded-full text-ciruela" style={{ background: c.tint }}><c.icon className="h-3.5 w-3.5" /></span>
+              <b className="font-display text-base">{n}</b> {c.title.toLowerCase()}
+            </a>
+          );
+        })}
+      </div>
+
+      {/* Cumpleaños a la izquierda (suele ser la lista más larga); el resto apilado a la derecha. */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        {[CATEGORIES.slice(0, 1), CATEGORIES.slice(1)].map((column, ci) => (
+        <div key={ci} className="space-y-4">
+        {column.map((c) => {
+          const items = byCat(c.id);
+          const open = expanded.has(c.id);
+          const visible = open ? items : items.slice(0, MAX_ROWS);
+          return (
+            <Card key={c.id} id={c.id} className="scroll-mt-24 p-5">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl text-ciruela" style={{ background: c.tint }}><c.icon className="h-5 w-5" /></span>
+                  <div>
+                    <h2 className="text-lg">{c.title}</h2>
+                    <p className="text-xs text-muted-foreground">{items.length} esta semana</p>
+                  </div>
                 </div>
+                <Link to={c.all.to as never} className="text-xs font-semibold text-primary hover:underline">{c.all.label} →</Link>
               </div>
-              <p className="mt-4 text-base font-semibold tracking-tight">{m.title}</p>
-              <p className="mt-1 flex-1 text-sm text-muted-foreground">{m.desc}</p>
-              <Button size="sm" className="mt-4 w-full" asChild>
-                <Link to={m.to as any}>{m.cta} →</Link>
-              </Button>
+              {news === null ? (
+                <div className="h-16 animate-pulse rounded-2xl bg-muted/60" />
+              ) : items.length ? (
+                <>
+                  <ul className="space-y-2">{visible.map((it) => <NewsRow key={it.id} item={it} today={today} />)}</ul>
+                  {items.length > MAX_ROWS && (
+                    <button
+                      type="button"
+                      onClick={() => setExpanded((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })}
+                      className="mt-3 w-full rounded-full border border-border py-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-ciruela/40 hover:text-foreground"
+                    >
+                      {open ? "Ver menos" : `Ver ${items.length - MAX_ROWS} más`}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{c.empty}</p>
+              )}
             </Card>
-          ))}
+          );
+        })}
         </div>
+        ))}
       </div>
     </div>
   );

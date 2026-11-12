@@ -43,7 +43,7 @@ import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useS
 import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-export const Route = createFileRoute("/dashboard/onboarding")({ head: () => humaHead("Onboarding", "Seguimiento de cada incorporación con checklists por fases y tareas pendientes."), component: Onboarding });
+export const Route = createFileRoute("/dashboard/onboarding")({ head: () => humaHead("Onboarding", "Seguimiento de cada incorporación con checklists por fases y tareas pendientes."), component: Onboarding, validateSearch: (search: Record<string, unknown>): { person?: string } => ({ person: typeof search.person === "string" ? search.person : undefined }) });
 
 const VIOLET = "#3A1747";
 const TURQ = "#3A1747";
@@ -248,6 +248,12 @@ function Onboarding() {
     setSelectedHire(id);
     setTimeout(() => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
+  const { person: targetPerson } = Route.useSearch();
+  useEffect(() => {
+    const hit = targetPerson && rawHires.find((h) => h.name === targetPerson);
+    if (hit) selectAndScroll(hit.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetPerson, rawHires.length]);
 
   const stats = useMemo(() => ([
     {

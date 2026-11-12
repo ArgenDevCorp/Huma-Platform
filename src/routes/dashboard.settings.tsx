@@ -16,7 +16,7 @@ export const Route = createFileRoute("/dashboard/settings")({ head: () => humaHe
 type MenuItem = { id: string; label: string; enabled: boolean };
 
 const DEFAULT_ORDER: MenuItem[] = [
-  { id: "overview",    label: "Resumen",        enabled: true },
+  { id: "overview",    label: "Inicio",         enabled: true },
   { id: "onboarding",  label: "Onboarding",     enabled: true },
   { id: "payroll",     label: "Nómina",         enabled: true },
   { id: "records",     label: "Legajos",        enabled: true },
@@ -213,7 +213,7 @@ function Settings() {
               >
                 <GripVertical className="h-4 w-4 text-muted-foreground" />
                 <span className={cn("text-sm font-medium flex-1", it.enabled === false && "text-muted-foreground line-through")}>
-                  {it.label}
+                  {DEFAULT_ORDER.find((d) => d.id === it.id)?.label ?? it.label}
                 </span>
                 <Badge variant="secondary" className="text-[10px]">{i + 1}</Badge>
                 <button

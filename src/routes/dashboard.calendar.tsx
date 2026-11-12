@@ -22,7 +22,7 @@ import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
 import { peopleEvents } from "@/lib/people-events";
 
-export const Route = createFileRoute("/dashboard/calendar")({ head: () => humaHead("Calendario", "Ingresos, últimos días, cumpleaños y aniversarios del equipo en un solo calendario."), component: CalendarPage });
+export const Route = createFileRoute("/dashboard/calendar")({ head: () => humaHead("Calendario", "Ingresos, últimos días, cumpleaños y aniversarios del equipo en un solo calendario."), component: CalendarPage, validateSearch: (search: Record<string, unknown>): { date?: string } => ({ date: typeof search.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? search.date : undefined }) });
 
 type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" | "company";
 
@@ -69,8 +69,10 @@ function autoEventsFor(people: PayrollPerson[], year: number, month: number): Ca
 
 function CalendarPage() {
   const t = todayParts();
-  const [year, setYear] = useState(t.y);
-  const [month, setMonth] = useState(t.m);
+  // Desde Inicio se puede abrir el calendario en una fecha (?date=).
+  const { date: targetDate } = Route.useSearch();
+  const [year, setYear] = useState(targetDate ? Number(targetDate.slice(0, 4)) : t.y);
+  const [month, setMonth] = useState(targetDate ? Number(targetDate.slice(5, 7)) - 1 : t.m);
   const [view, setView] = useState<"month" | "week">("month");
   const [weekAnchor, setWeekAnchor] = useState<Date>(new Date());
   const [custom, setCustom] = useState<CalEvent[]>([]);

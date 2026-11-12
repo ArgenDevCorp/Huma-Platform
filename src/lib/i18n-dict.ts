@@ -1,7 +1,7 @@
 // Diccionario ES → EN usado por el traductor automático del panel.
 export const EN_DICT: Record<string, string> = {
   // Navegación y títulos
-  Resumen: "Overview", Nómina: "Payroll", Legajos: "Records", Documentos: "Documents",
+  Resumen: "Overview", Inicio: "Home", Nómina: "Payroll", Legajos: "Records", Documentos: "Documents",
   Calendarios: "Calendars", Calendario: "Calendar", Encuestas: "Surveys", Plantillas: "Templates",
   Administración: "Administration", Ajustes: "Settings", Salir: "Log out", "Admin de RRHH": "HR Admin",
   RESUMEN: "OVERVIEW", NÓMINA: "PAYROLL", LEGAJOS: "RECORDS", DOCUMENTOS: "DOCUMENTS",

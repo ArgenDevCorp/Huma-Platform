@@ -29,7 +29,7 @@ const TURQ = "#3A1747";
 
 /** Módulos de la plataforma sobre los que se definen permisos. */
 const MODULES = [
-  "Resumen", "Onboarding", "Nómina", "Legajos", "Documentos", "Offboarding",
+  "Inicio", "Onboarding", "Nómina", "Legajos", "Documentos", "Offboarding",
   "Calendarios", "Analytics", "Encuestas", "Plantillas", "Administración", "Ajustes",
 ] as const;
 
@@ -56,7 +56,7 @@ const initialPeople: Person[] = [
   { id: "a2", name: "Florencia Méndez", email: "flor@huma.app", role: "People Lead", initials: "FM", kind: "admin", perms: allPerms("Editar") },
   { id: "c1", name: "Mateo Rivera", email: "mateo@huma.app", role: "Product Designer", initials: "MR", kind: "collab", perms: { ...allPerms("Ver"), Administración: "Sin acceso", Ajustes: "Sin acceso" } },
   { id: "c2", name: "Camila Torres", email: "camila@huma.app", role: "People Analyst", initials: "CT", kind: "collab", perms: { ...allPerms("Ver"), Nómina: "Editar", Administración: "Sin acceso" } },
-  { id: "c3", name: "Noah Becker", email: "noah@huma.app", role: "DevOps", initials: "NB", kind: "collab", perms: { ...allPerms("Sin acceso"), Resumen: "Ver", Calendarios: "Ver" } },
+  { id: "c3", name: "Noah Becker", email: "noah@huma.app", role: "DevOps", initials: "NB", kind: "collab", perms: { ...allPerms("Sin acceso"), Inicio: "Ver", Calendarios: "Ver" } },
 ];
 
 const PEOPLE_KEY = "huma-admin-people";
@@ -112,7 +112,8 @@ function Admin() {
   const [billing, setBilling] = useState<Billing | null>(null);
   const [fx, setFx] = useState<FxRates | null>(null);
   useEffect(() => {
-    try { const raw = localStorage.getItem(PEOPLE_KEY); if (raw) setPeople(JSON.parse(raw) as Person[]); } catch { /* datos ilegibles: se usan los de ejemplo */ }
+    // "Resumen" pasó a llamarse "Inicio": los permisos guardados con el nombre anterior se conservan.
+    try { const raw = localStorage.getItem(PEOPLE_KEY); if (raw) setPeople((JSON.parse(raw) as Person[]).map((p) => (p.perms.Resumen && !p.perms.Inicio ? { ...p, perms: { ...p.perms, Inicio: p.perms.Resumen } } : p))); } catch { /* datos ilegibles: se usan los de ejemplo */ }
     // Se ponen al día los débitos mensuales y se aplica la baja de plan programada si ya llegó.
     const stored = readPlanId();
     const settled = settleBilling(readBilling(stored, today), stored, today);
