@@ -27,31 +27,39 @@ describe("week", () => {
 describe("weeklyNews", () => {
   const people = [
     person({ id: "A", name: "Ana Cumple", birthday: "1992-11-14" }),
-    person({ id: "B", name: "Beto Nuevo", joined: "2026-11-10" }),
+    person({ id: "B", name: "Beto Arranca", joined: "2026-11-13", lifecycle: "Próximo ingreso" }),
     person({ id: "C", name: "Caro Sale", exitDate: "2026-11-13", lifecycle: "En proceso de baja" }),
     person({ id: "D", name: "Dani Viene", joined: "2026-11-24", lifecycle: "Próximo ingreso" }),
     person({ id: "E", name: "Eli Aniversario", joined: "2022-11-09" }),
     person({ id: "F", name: "Fede Otra Semana", birthday: "1990-11-20" }),
+    person({ id: "G", name: "Gabi Ya Entró", joined: "2026-11-10" }),
+    person({ id: "H", name: "Hugo Primer Mes", joined: "2026-10-11" }),
+    person({ id: "I", name: "Iri Se Fue Ayer", exitDate: "2026-11-11", lifecycle: "Baja" }),
+    person({ id: "J", name: "Juan Muy Lejos", joined: "2027-01-20", lifecycle: "Próximo ingreso" }),
   ];
-  const news = weeklyNews(people, [{ date: "2026-11-13", title: "After office", team: "Toda la empresa" }], new Set(["B", "D"]), TODAY);
+  const news = weeklyNews(people, [{ date: "2026-11-13", title: "After office", team: "Toda la empresa" }], new Set(["B", "D", "J"]), TODAY);
   const of = (c: string) => news.filter((n) => n.category === c).map((n) => n.title);
 
-  it("groups this week's news by category", () => {
-    expect(of("celebraciones")).toEqual(expect.arrayContaining(["Ana Cumple", "Eli Aniversario"]));
-    expect(of("celebraciones")).not.toContain("Fede Otra Semana");
-    expect(of("eventos")).toEqual(["After office"]);
-    expect(of("ingresos")).toEqual(["Beto Nuevo"]);
-    expect(of("bajas")).toEqual(["Caro Sale"]);
-    expect(of("onboarding")).toEqual(["Dani Viene"]);
+  it("shows people about to start in the coming weeks", () => {
+    expect(of("ingresos")).toEqual(["Beto Arranca", "Dani Viene"]);
   });
-
+  it("shows only exits planned from today to Sunday", () => {
+    expect(of("bajas")).toEqual(["Caro Sale"]);
+  });
+  it("splits birthdays and yearly anniversaries (no first month)", () => {
+    expect(of("cumpleanos")).toEqual(["Ana Cumple"]);
+    expect(of("aniversarios")).toEqual(["Eli Aniversario"]);
+    expect(news.some((n) => n.title === "Hugo Primer Mes")).toBe(false);
+  });
+  it("lists company events", () => {
+    expect(of("eventos")).toEqual(["After office"]);
+  });
   it("links each item to where you can act", () => {
     const find = (t: string) => news.find((n) => n.title === t)!.link;
     expect(find("Ana Cumple")).toEqual({ to: "/dashboard/calendar", search: { date: "2026-11-14" } });
-    expect(find("Beto Nuevo")).toEqual({ to: "/dashboard/onboarding", search: { person: "Beto Nuevo" } });
+    expect(find("Beto Arranca")).toEqual({ to: "/dashboard/onboarding", search: { person: "Beto Arranca" } });
     expect(find("Caro Sale")).toEqual({ to: "/dashboard/offboarding", search: { person: "Caro Sale" } });
   });
-
   it("says how many years someone completes", () => {
     expect(news.find((n) => n.title === "Eli Aniversario")!.detail).toMatch(/Cumple 4 años en la empresa/);
   });
