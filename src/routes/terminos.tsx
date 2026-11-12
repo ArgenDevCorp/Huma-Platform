@@ -25,7 +25,9 @@ function Terms() {
       <section>
         <h2>3. Planes, precios y facturación</h2>
         <ul>
-          <li>Los planes (Start, Growth y Scale) se cobran por mes, el mismo día del alta de la empresa, con el medio de pago registrado.</li>
+          <li>Los planes (Esencial, Pro y HUMA+) se cobran por colaborador activo, con un mínimo mensual por plan. Se debitan por mes, el mismo día del alta de la empresa, con el medio de pago registrado; también se pueden pagar por año (equivale a 10 meses).</li>
+          <li>Esencial y Pro tienen un setup inicial de USD 250 por única vez, bonificado con pago anual. En HUMA+ está incluido.</li>
+          <li>Para más de 200 colaboradores existe el plan Empresas, con precio por volumen.</li>
           <li>Si se sube de plan, el cambio es inmediato y se cobra la diferencia proporcional a los días que quedan del mes.</li>
           <li>Si se baja de plan, el cambio se aplica en el próximo débito; el mes en curso no se reintegra.</li>
           <li>Los precios están expresados en dólares estadounidenses; el equivalente en moneda local es aproximado y depende de la cotización del día.</li>

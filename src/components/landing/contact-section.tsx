@@ -14,6 +14,7 @@ import { HumaIsotype } from "@/components/huma-logo";
 import { HumiAvatar } from "@/components/humi-avatar";
 import { HandArrow, HandUnderline, Sparkle } from "@/components/brand";
 import { submitContactForm } from "@/lib/contact.functions";
+import { INTEREST_OPTIONS } from "@/lib/pricing";
 
 export const HUMA_INBOX = "opsbyhuma@gmail.com";
 
@@ -25,7 +26,8 @@ const ORIGENES = ["RRSS", "LinkedIn", "Recomendación", "Búsqueda en Google", "
 const MEDIOS = ["Llamada", "Videollamada", "WhatsApp", "Correo electrónico"];
 const HORARIOS = ["Mañana", "Tarde", "Noche"];
 const TAMANIOS = ["1–30", "31–100", "101–200", "+200"];
-export const PLANES = ["START", "GROWTH", "SCALE", "Plan personalizado"];
+// Mismas opciones que los planes de la sección Precios (src/lib/pricing.ts).
+export const PLANES = INTEREST_OPTIONS;
 
 /** Permite que los botones de precios preseleccionen un plan y hagan scroll. */
 export function selectPlanAndScroll(plan: string) {
@@ -198,8 +200,8 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    const map: Record<string, string> = { START: "1–30", GROWTH: "31–100", SCALE: "101–200" };
-    if (map[plan]) setEmpleados(map[plan]);
+    // Empresas es para más de 200 colaboradores.
+    if (plan === "Empresas (+200)") setEmpleados("+200");
   }, [plan]);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
