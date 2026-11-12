@@ -314,7 +314,7 @@ export const GUIDE: GuideSection[] = [
         "Entrá a Administración.",
         "Tocá \"Agregar administrador\" (acceso completo) o \"Agregar colaborador con permisos\" (acceso a algunos módulos).",
         "Completá nombre y apellido, correo corporativo y puesto, y tocá \"Enviar invitación\".",
-      ], tip: "La cantidad de personas con acceso depende de tu plan." },
+      ], tip: "La cantidad de administradores depende de tu plan; los líderes con permisos son ilimitados." },
       { id: "permissions", title: "Cambiar permisos", keys: ["permisos", "editar permisos", "rol", "que puede ver", "modulos"], steps: [
         "En Administración, tocá el lápiz en la persona.",
         "En \"Permisos por módulo\" elegí qué puede ver o editar.",
@@ -323,9 +323,9 @@ export const GUIDE: GuideSection[] = [
       { id: "remove", title: "Quitar un acceso", keys: ["quitar acceso", "eliminar usuario", "sacar acceso", "borrar usuario"], steps: [
         "En Administración, tocá el tacho en la persona y confirmá.",
       ] },
-      { id: "plan", title: "Cambiar de plan", keys: ["plan", "cambiar plan", "precio", "precios", "suscripcion", "upgrade", "start", "growth", "scale"], steps: [
+      { id: "plan", title: "Cambiar de plan", keys: ["plan", "cambiar plan", "precio", "precios", "suscripcion", "upgrade", "esencial", "pro", "huma+", "empresas"], steps: [
         "En Administración bajá a \"Planes disponibles\" (o tocá \"Cambiar plan\").",
-        "Hay tres: Start, Growth y Scale; cambian cuántos administradores y colaboradores con permisos podés tener.",
+        "Hay tres: Esencial, Pro y HUMA+. Se paga por colaborador activo, con un mínimo por plan, y cambian las funciones y la cantidad de administradores.",
         "Tocá \"Elegir plan\" en el que quieras: el cambio es inmediato.",
       ] },
     ],

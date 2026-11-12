@@ -4,6 +4,8 @@ import { BarChart3, CalendarDays, ChevronDown, ClipboardCheck, FileSignature, Fo
 export type ModuleItem = {
   icon: LucideIcon;
   name: string;
+  /** Bajada corta debajo del nombre. */
+  subtitle?: string;
   question: string;
   solution: string;
   highlight?: string;
@@ -23,7 +25,8 @@ export const MODULES: ModuleItem[] = [
   },
   {
     icon: Users,
-    name: "Nómina",
+    name: "Mi equipo",
+    subtitle: "Base de colaboradores",
     question: "¿Tenés información de tus colaboradores repartida en distintos archivos?",
     solution:
       "Centralizá la información de tu equipo y accedé rápidamente a la nómina actual, históricos, bajas y próximos ingresos.",
@@ -107,6 +110,7 @@ export function ModuleCard({ m }: { m: ModuleItem }) {
             <m.icon className="h-5 w-5" />
           </span>
           <h3 className="mt-3 text-xl text-foreground">{m.name}</h3>
+          {m.subtitle && <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ciruela/70">{m.subtitle}</p>}
           <p className="mt-1 text-sm leading-snug text-muted-foreground">{m.question}</p>
         </div>
         <button

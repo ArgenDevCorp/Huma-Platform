@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,9 @@ import {
 import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { PLANS, planLimits, readPlanId, writePlanId, type Plan } from "@/lib/plans";
+import { PLANS, needsEnterprise, planLimits, priceFor, readPlanId, writePlanId, type Plan } from "@/lib/plans";
+import { usePeopleStore } from "@/lib/people-store";
+import { payrollModel } from "@/lib/payroll-model";
 
 export const Route = createFileRoute("/dashboard/admin")({ head: () => humaHead("Administración", "Configuración de secciones, usuarios y permisos del espacio de trabajo."), component: Admin });
 
@@ -105,18 +107,21 @@ function PersonCard({
 
 function Admin() {
   const [people, setPeople] = useState<Person[]>(initialPeople);
-  const [planId, setPlanId] = useState<Plan["id"]>("growth");
+  const [planId, setPlanId] = useState<Plan["id"]>("pro");
   // Usuarios, permisos y plan se guardan localmente.
   const [loaded, setLoaded] = useState(false);
   const today = new Date().toLocaleDateString("sv-SE");
   const [billing, setBilling] = useState<Billing | null>(null);
   const [fx, setFx] = useState<FxRates | null>(null);
+  // El precio depende de los colaboradores activos de la nómina.
+  const store = usePeopleStore();
+  const seats = useMemo(() => payrollModel(store, today).active.length, [store, today]);
   useEffect(() => {
     // "Resumen" pasó a llamarse "Inicio": los permisos guardados con el nombre anterior se conservan.
     try { const raw = localStorage.getItem(PEOPLE_KEY); if (raw) setPeople((JSON.parse(raw) as Person[]).map((p) => (p.perms.Resumen && !p.perms.Inicio ? { ...p, perms: { ...p.perms, Inicio: p.perms.Resumen } } : p))); } catch { /* datos ilegibles: se usan los de ejemplo */ }
     // Se ponen al día los débitos mensuales y se aplica la baja de plan programada si ya llegó.
     const stored = readPlanId();
-    const settled = settleBilling(readBilling(stored, today), stored, today);
+    const settled = settleBilling(readBilling(stored, today, seats), stored, today, seats);
     setPlanId(settled.planId);
     writePlanId(settled.planId);
     setBilling(settled.billing);
@@ -124,6 +129,7 @@ function Admin() {
     if (settled.applied) toast.info(`Tu plan cambió a ${settled.applied.name}, como estaba programado.`);
     getExchangeRates().then(setFx);
     setLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today]);
   useEffect(() => {
     if (!loaded) return;
@@ -140,7 +146,7 @@ function Admin() {
   const saveBilling = (b: Billing) => { setBilling(b); writeBilling(b); };
   const confirmChange = () => {
     if (!target || !billing) return;
-    const q = planChangeQuote(plan, target, billing.since, today);
+    const q = planChangeQuote(plan, target, billing.since, today, seats);
     if (q.kind === "upgrade") {
       setPlanId(target.id);
       writePlanId(target.id);
@@ -181,8 +187,7 @@ function Admin() {
 
   const submitInvite = () => {
     if (!inviteKind) return;
-    if (inviteKind === "admin" && admins.length >= plan.admins) { toast.error(`Tu plan ${plan.name} permite hasta ${plan.admins} ${plan.admins === 1 ? "administrador" : "administradores"}. Cambiá de plan para sumar más.`); return; }
-    if (inviteKind === "collab" && collabs.length >= plan.collaborators) { toast.error(`Tu plan ${plan.name} permite hasta ${plan.collaborators} personas con permisos. Cambiá de plan para sumar más.`); return; }
+    if (inviteKind === "admin" && admins.length >= plan.admins) { toast.error(`Tu plan ${plan.name} permite hasta ${plan.admins} administradores. Cambiá de plan para sumar más.`); return; }
     const email = inviteEmail.trim().toLowerCase();
     if (!inviteName.trim() || !/^\S+@\S+\.\S+$/.test(email)) {
       toast.error("Completá nombre y un correo corporativo válido.");
@@ -244,9 +249,9 @@ function Admin() {
         <Card className="flex flex-wrap items-center justify-between gap-3 border-dashed p-4">
           <div>
             <p className="text-sm">
-              Plan <span className="font-bold">{plan.name}</span>: {admins.length} de {plan.admins} {plan.admins === 1 ? "administrador" : "administradores"} · {collabs.length} de {plan.collaborators} personas con permisos.
+              Plan <span className="font-bold">{plan.name}</span>: {admins.length} de {plan.admins} administradores · {collabs.length} personas con permisos (líderes ilimitados).
             </p>
-            <p className="text-xs text-muted-foreground">Cambiá de plan para agregar más miembros con acceso completo.</p>
+            <p className="text-xs text-muted-foreground">Cambiá de plan para sumar más administradores.</p>
           </div>
           <Button variant="outline" className="gap-1.5" onClick={() => setPlanModalOpen(true)}>
             <Sparkles className="h-4 w-4" /> Cambiar plan
@@ -279,13 +284,14 @@ function Admin() {
               <Card className="p-5">
                 <p className="text-xs text-muted-foreground">Plan actual</p>
                 <p className="mt-1 font-display text-2xl font-extrabold">{plan.name}</p>
-                <p className="text-sm">{fmtUsd(plan.usd)} por mes{local(plan.usd)}</p>
+                <p className="text-sm">{fmtUsd(priceFor(plan, seats))} por mes{local(priceFor(plan, seats))}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{seats} colaboradores activos × {fmtUsd(plan.perSeat)} · mín. {fmtUsd(plan.minimum)}</p>
                 <Button size="sm" variant="outline" className="mt-3 gap-1.5" onClick={() => setPlanModalOpen(true)}><Sparkles className="h-3.5 w-3.5" /> Cambiar plan</Button>
               </Card>
               <Card className="p-5">
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarClock className="h-3.5 w-3.5" /> Próximo débito</p>
                 <p className="mt-1 font-display text-2xl font-extrabold">{fmtDate(cycle.next)}</p>
-                <p className="text-sm">{fmtUsd(nextPlan.usd)} · plan {nextPlan.name}{local(nextPlan.usd)}</p>
+                <p className="text-sm">{fmtUsd(priceFor(nextPlan, seats))} · plan {nextPlan.name}{local(priceFor(nextPlan, seats))}</p>
                 <p className="mt-2 text-xs text-muted-foreground">Se debita el día {Number(billing.since.slice(8, 10))} de cada mes (alta: {fmtDate(billing.since)}).</p>
               </Card>
               <Card className="p-5">
@@ -295,6 +301,14 @@ function Admin() {
                 <p className="mt-2 text-xs text-muted-foreground">Para cambiarlo, escribinos a opsbyhuma@gmail.com.</p>
               </Card>
             </div>
+            {needsEnterprise(seats) && (
+              <Card className="flex flex-wrap items-center justify-between gap-3 border-lila bg-lila/25 p-4">
+                <p className="text-sm">Tienen <b>{seats} colaboradores activos</b>: con más de 200 les conviene el plan <b>Empresas</b>, con precio por volumen.</p>
+                <Button size="sm" variant="outline" asChild>
+                  <a href={`https://mail.google.com/mail/?view=cm&fs=1&to=opsbyhuma@gmail.com&su=${encodeURIComponent("Plan Empresas")}&body=${encodeURIComponent(`Hola, somos ${seats} colaboradores y queremos conocer el plan Empresas.`)}`} target="_blank" rel="noreferrer">Hablar con ventas</a>
+                </Button>
+              </Card>
+            )}
             {billing.scheduled && (
               <Card className="flex flex-wrap items-center justify-between gap-3 border-rosa bg-rosa/15 p-4">
                 <p className="text-sm">
@@ -431,11 +445,10 @@ function Admin() {
       <Dialog open={!!target} onOpenChange={(v) => { if (!v) setTarget(null); }}>
         <DialogContent className="max-w-lg">
           {target && billing && (() => {
-            const q = planChangeQuote(plan, target, billing.since, today);
+            const q = planChangeQuote(plan, target, billing.since, today, seats);
             const up = q.kind === "upgrade";
             const admins = people.filter((x) => x.kind === "admin").length;
-            const collabs = people.filter((x) => x.kind === "collab").length;
-            const overLimit = !up && (admins > target.admins || collabs > target.collaborators);
+            const overLimit = !up && admins > target.admins;
             return (
               <>
                 <DialogHeader>
@@ -450,23 +463,25 @@ function Admin() {
                     const before = planLimits(plan)[i];
                     return <li key={l} className="flex items-center justify-between gap-2"><span>{l}</span>{before !== l && <span className="text-xs text-muted-foreground">antes: {before.replace(/^Hasta /, "")}</span>}</li>;
                   })}
+                  {target.includes.slice(0, 4).map((f) => <li key={f} className="text-muted-foreground">· {f}</li>)}
                 </ul>
+                <p className="text-sm">Con tus <b>{seats} colaboradores activos</b>: {fmtUsd(q.fromPrice)} por mes en {plan.name} → <b>{fmtUsd(q.nextAmount)} por mes</b> en {target.name}.</p>
                 {up ? (
                   <div className="space-y-2 text-sm">
                     <p>Tu mes en curso va del {fmtDate(q.cycle.start)} al {fmtDate(q.cycle.next)} y quedan <b>{q.cycle.daysLeft} de {q.cycle.totalDays} días</b>.</p>
                     <div className="rounded-xl border-2 border-ciruela p-4">
                       <p>Si aceptás, hoy se debitarán de tu <b>{methodLabel}</b>:</p>
                       <p className="mt-1 font-display text-3xl font-extrabold">{fmtUsd(q.amount)}</p>
-                      <p className="text-xs text-muted-foreground">({fmtUsd(target.usd)} − {fmtUsd(plan.usd)}) × {q.cycle.daysLeft}/{q.cycle.totalDays} días{local(q.amount)}</p>
+                      <p className="text-xs text-muted-foreground">({fmtUsd(q.nextAmount)} − {fmtUsd(q.fromPrice)}) × {q.cycle.daysLeft}/{q.cycle.totalDays} días{local(q.amount)}</p>
                     </div>
-                    <p className="text-muted-foreground">El cambio es inmediato. Desde el {fmtDate(q.cycle.next)} se debitarán {fmtUsd(target.usd)} por mes{local(target.usd)}.</p>
+                    <p className="text-muted-foreground">El cambio es inmediato. Desde el {fmtDate(q.cycle.next)} se debitarán {fmtUsd(q.nextAmount)} por mes{local(q.nextAmount)}, según los colaboradores activos de cada mes.</p>
                   </div>
                 ) : (
                   <div className="space-y-2 text-sm">
                     <p>Tu mes ya está pago, así que el cambio se aplica el <b>{fmtDate(q.effective)}</b>, en tu próximo débito. Hasta entonces seguís usando {plan.name}.</p>
-                    <p>Hoy no se debita nada. Desde el {fmtDate(q.effective)} se debitarán <b>{fmtUsd(target.usd)} por mes</b> de tu {methodLabel}{local(target.usd)}.</p>
+                    <p>Hoy no se debita nada. Desde el {fmtDate(q.effective)} se debitarán <b>{fmtUsd(q.nextAmount)} por mes</b> de tu {methodLabel}{local(q.nextAmount)}.</p>
                     {overLimit && (
-                      <p className="rounded-xl bg-rosa/25 p-3">Antes del {fmtDate(q.effective)} tenés que quedar dentro de los límites de {target.name}: hoy hay {admins} {admins === 1 ? "administrador" : "administradores"} (máximo {target.admins}) y {collabs} personas con permisos (máximo {target.collaborators}).</p>
+                      <p className="rounded-xl bg-rosa/25 p-3">Antes del {fmtDate(q.effective)} tenés que quedar dentro de los límites de {target.name}: hoy hay {admins} administradores y {target.name} permite hasta {target.admins}.</p>
                     )}
                   </div>
                 )}
@@ -488,24 +503,25 @@ function Admin() {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="uppercase tracking-tight">Planes disponibles</DialogTitle>
-            <DialogDescription>Precios por mes. Si subís de plan, hoy se debita la diferencia por los días que quedan del mes; si bajás, el cambio se aplica en el próximo débito.</DialogDescription>
+            <DialogDescription>Precio por colaborador activo, con un mínimo por plan; acá ves cuánto pagarían hoy con {seats} colaboradores. Si subís de plan, hoy se debita la diferencia por los días que quedan del mes; si bajás, el cambio se aplica en el próximo débito.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 md:grid-cols-3">
             {PLANS.map((p) => {
               const current = p.id === plan.id;
               return (
                 <Card key={p.id} className={`flex flex-col p-4 ${current ? "ring-2 ring-primary" : ""}`}>
-                  <p className="text-sm font-bold uppercase tracking-tight">{p.name}</p>
+                  <p className="font-display text-xl font-extrabold">{p.name}</p>
+                  <p className="text-xs text-muted-foreground">{p.tagline}</p>
                   <div className="mt-3 flex items-baseline gap-2">
-                    <span className="text-2xl font-black">USD {p.usd}</span>
+                    <span className="text-2xl font-black">{fmtUsd(priceFor(p, seats))}</span>
+                    <span className="text-xs text-muted-foreground">/ mes</span>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">/ mes por workspace</p>
                   <ul className="mt-3 flex-1 space-y-1 text-xs">
                     {planLimits(p).map((l) => <li key={l}>· {l}</li>)}
                   </ul>
                   {billing?.scheduled?.planId === p.id && <p className="mt-2 text-xs font-semibold text-primary">Programado desde el {fmtDate(billing.scheduled.on)}</p>}
                   <Button className="mt-4 w-full" variant={current ? "outline" : "default"} disabled={current} onClick={() => choosePlan(p)}>
-                    {current ? "Plan actual" : p.usd > plan.usd ? "Subir a este plan" : "Bajar a este plan"}
+                    {current ? "Plan actual" : priceFor(p, seats) > priceFor(plan, seats) ? "Subir a este plan" : "Bajar a este plan"}
                   </Button>
                 </Card>
               );

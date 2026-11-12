@@ -1,18 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-
-import { CheckCircle2 } from "lucide-react";
 import { HumaLogo } from "@/components/huma-logo";
-import { BrandPatternRow, HandCircle, HandPlus, HandUnderline, Sparkle } from "@/components/brand";
+import { BrandPatternRow, HandPlus, HandUnderline, Sparkle } from "@/components/brand";
 import { cn } from "@/lib/utils";
 import { MODULES, ModuleCard } from "@/components/landing/module-cards";
-import { ContactSection, selectPlanAndScroll } from "@/components/landing/contact-section";
-import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
-import { PLANS, planLimits } from "@/lib/plans";
+import { ContactSection } from "@/components/landing/contact-section";
+import { PricingSection } from "@/components/landing/pricing-section";
 
 
 
@@ -24,7 +18,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "HUMA conecta onboarding, nómina, legajos, documentos, encuestas y analytics de RRHH en un solo lugar.",
+          "HUMA conecta onboarding, tu base de colaboradores, legajos, documentos, encuestas y analytics de RRHH en un solo lugar.",
       },
       { property: "og:title", content: "HUMA — Recursos Humanos, más simple. Más inteligente." },
       {
@@ -221,148 +215,6 @@ function ModulesSection() {
   );
 }
 
-/* ============== PRICING ============== */
-
-// Mismos planes que Administración (src/lib/plans.ts).
-const TIERS = PLANS.map((p) => ({
-  name: p.name.toUpperCase(),
-  usd: p.usd,
-  cta: `ELEGIR ${p.name.toUpperCase()}`,
-  limits: planLimits(p),
-}));
-
-function Pricing() {
-  const features = [
-    "Onboarding",
-    "Nómina",
-    "Legajos",
-    "Documentos",
-    "Offboarding",
-    "Calendarios",
-    "Analytics",
-    "Encuestas + Resúmenes inteligentes",
-    "Plantillas",
-  ];
-
-  const [rates, setRates] = useState<FxRates | null>(null);
-  const [countryCode, setCountryCode] = useState<string>("");
-
-  useEffect(() => {
-    let alive = true;
-    getExchangeRates().then((r) => alive && setRates(r));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const country = useMemo(
-    () => COUNTRIES.find((c) => c.code === countryCode) ?? null,
-    [countryCode],
-  );
-
-  const rate = country && rates ? rates.rates[country.currency] : null;
-
-  return (
-    <section id="precios" className={cn("relative overflow-hidden bg-white py-20 dark:bg-[#2D1338]", SCREEN, "lg:py-8")}>
-      <div className="relative z-10 mx-auto w-full max-w-6xl px-6">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <h2 className="relative inline-block text-5xl sm:text-6xl">
-              Precios
-              <HandCircle className="absolute -inset-x-6 -inset-y-3 h-[calc(100%+1.5rem)] w-[calc(100%+3rem)] text-rosa" />
-            </h2>
-            <p className="mt-4 text-lg text-muted-foreground">
-              Elegí tu plan según la cantidad de empleados
-            </p>
-          </div>
-
-        {/* Conversor de moneda */}
-        <div className="flex flex-col items-start gap-2 sm:items-end">
-          <p className="text-xs font-black uppercase tracking-[0.15em] text-muted-foreground">
-            🌎 Elegí tu moneda
-          </p>
-          <Select value={countryCode} onValueChange={setCountryCode}>
-            <SelectTrigger className="w-64 rounded-full">
-              <SelectValue placeholder="Seleccioná tu país" />
-            </SelectTrigger>
-            <SelectContent>
-              {COUNTRIES.map((c) => (
-                <SelectItem key={c.code} value={c.code}>
-                  {c.flag} {c.name} ({c.currency})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {country && rate ? (
-            <p className="text-sm font-semibold text-foreground">
-              1 USD ={" "}
-              {rate.toLocaleString("es-AR", { maximumFractionDigits: 2 })} {country.currency}
-              <span className="ml-2 text-xs font-normal text-muted-foreground">
-                ({rates?.source})
-              </span>
-            </p>
-          ) : null}
-        </div>
-        </div>
-
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
-          {TIERS.map((t, i) => (
-            <div
-              key={t.name}
-              className={cn(
-                "group relative flex flex-col overflow-hidden rounded-[2rem] p-6 text-ciruela transition-transform duration-300 hover:-translate-y-1.5 lg:p-7",
-                ["bg-lila", "bg-lima ring-4 ring-ciruela", "bg-celeste"][i],
-              )}
-            >
-              {i === 1 && (
-                <span className="mb-3 self-start rounded-full bg-ciruela px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-lima">
-                  Más elegido
-                </span>
-              )}
-              <p className="font-display text-4xl font-extrabold tracking-tight">{t.name.charAt(0) + t.name.slice(1).toLowerCase()}</p>
-              <div className="mt-3 flex items-baseline gap-2">
-                <p className="text-5xl font-black tracking-tight">${t.usd}</p>
-                <p className="text-sm font-medium opacity-80">USD / mes</p>
-              </div>
-              {country && rates ? (
-                <p className="mt-2 text-sm font-semibold opacity-75">
-                  ≈ {formatLocal(t.usd, country, rates)} / mes
-                </p>
-              ) : null}
-
-              <ul className="mt-4 flex-1 space-y-2 text-sm font-semibold">
-                {t.limits.map((l) => (
-                  <li key={l} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: "#3A1747" }} />{l}</li>
-                ))}
-              </ul>
-
-              <button
-                onClick={() => selectPlanAndScroll(t.name)}
-                className="mt-6 w-full rounded-full bg-ciruela px-5 py-4 text-sm font-semibold uppercase tracking-[0.14em] text-crema transition-opacity hover:opacity-90"
-              >
-                {t.cta}
-              </button>
-            </div>
-          ))}
-        </div>
-
-        {/* Todos los planes incluyen todos los módulos: se muestran una sola vez. */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <span className="mr-1 text-xs font-black uppercase tracking-[0.15em] text-muted-foreground">Todos los planes incluyen</span>
-          {features.map((f) => (
-            <span key={f} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium">
-              <CheckCircle2 className="h-3.5 w-3.5" style={{ color: "#3A1747" }} />{f}
-            </span>
-          ))}
-        </div>
-        <p className="mx-auto mt-4 max-w-2xl text-center text-xs text-muted-foreground">
-          El valor en moneda local es aproximado y puede variar según el tipo de cambio vigente.
-        </p>
-      </div>
-    </section>
-  );
-}
-
 /* ============== CONTACTANOS (FINAL) ============== */
 
 function FinalCTA() {
@@ -505,7 +357,7 @@ function Landing() {
       <main>
         <Hero />
         <ModulesSection />
-        <Pricing />
+        <PricingSection />
         <ContactSection />
         <FinalCTA />
       </main>
