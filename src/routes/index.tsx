@@ -94,9 +94,9 @@ function Nav() {
         </div>
       </div>
 
-      {/* Avance de lectura: la onda rosa de la H se dibuja a medida que se baja. */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[7px] h-[14px]">
-        <div className="huma-wave-line h-full transition-[width] duration-150 ease-out" style={{ width: `${progress * 100}%` }} />
+      {/* Avance de lectura: línea rosa recta que crece a medida que se baja. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px]">
+        <div className="h-full bg-rosa transition-[width] duration-150 ease-out" style={{ width: `${progress * 100}%` }} />
       </div>
     </header>
   );
