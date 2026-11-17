@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { HumaLogo } from "@/components/huma-logo";
-import { BrandPatternRow, HandPlus, HandUnderline, Sparkle } from "@/components/brand";
+import { BrandPointer, HandCircle, HandUnderline } from "@/components/brand";
 import { cn } from "@/lib/utils";
 import { MODULES, ModuleCard } from "@/components/landing/module-cards";
 import { ContactSection } from "@/components/landing/contact-section";
@@ -64,7 +64,7 @@ function Nav() {
     smoothScrollTo(id);
   };
   return (
-    <header className="sticky top-0 z-40 border-b border-ciruela/10 bg-crema/85 backdrop-blur-md dark:border-crema/10 dark:bg-[#24102D]/85">
+    <header className="sticky top-0 z-40 border-b border-ciruela/15 bg-white/90 backdrop-blur-md dark:border-crema/10 dark:bg-[#24102D]/90">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
         <Link to="/" className="flex shrink-0 items-center" aria-label="huma, inicio">
           {/* En celulares el logo grande y los dos botones no entran en una sola fila */}
@@ -72,9 +72,9 @@ function Nav() {
           <span className="hidden sm:inline-flex"><HumaLogo size="md" /></span>
         </Link>
         <nav className="hidden items-center gap-10 text-base font-medium md:flex">
-          <a href="#modulos" onClick={handle("modulos")} className="transition-opacity hover:opacity-70">Producto</a>
-          <a href="#precios" onClick={handle("precios")} className="transition-opacity hover:opacity-70">Precios</a>
-          <a href="#contacto" onClick={handle("contacto")} className="transition-opacity hover:opacity-70">Contacto</a>
+          <a href="#modulos" onClick={handle("modulos")} className="font-display transition-opacity hover:opacity-70">Producto</a>
+          <a href="#precios" onClick={handle("precios")} className="font-display transition-opacity hover:opacity-70">Precios</a>
+          <a href="#contacto" onClick={handle("contacto")} className="font-display transition-opacity hover:opacity-70">Contacto</a>
         </nav>
         <div className="flex items-center gap-1.5 sm:gap-3">
           <Link to="/login">
@@ -84,7 +84,7 @@ function Nav() {
           </Link>
           <Button
             onClick={() => smoothScrollTo("contacto")}
-            className="h-10 rounded-full px-3 text-xs font-semibold sm:px-6 sm:text-sm"
+            className="h-10 rounded-none px-3 text-xs font-semibold sm:px-6 sm:text-sm"
           >
             Quiero ser parte
           </Button>
@@ -101,90 +101,56 @@ function Nav() {
 
 /* ============== HERO ============== */
 
-// Valores de marca sueltos sobre el lima, como etiquetas pegadas (brief, pág. 7).
-// Sobre lima no se usa lima: esas etiquetas van en ciruela con texto lima.
-// Una etiqueta por "renglón", alternando izquierda y derecha para que queden dispersas en vertical.
-const VALUES = [
-  { label: "Cercanía", cls: "bg-rosa text-ciruela -rotate-6", pos: "left-[4%] top-[0%]" },
-  { label: "Inteligencia", cls: "bg-ciruela text-lima rotate-6", pos: "left-[50%] top-[15%]" },
-  { label: "Orden", cls: "bg-rosa text-ciruela rotate-3", pos: "left-[18%] top-[31%]" },
-  { label: "Comprensión", cls: "bg-celeste text-ciruela -rotate-3", pos: "left-[46%] top-[47%]" },
-  { label: "Innovador", cls: "bg-lila text-ciruela rotate-6", pos: "left-[2%] top-[63%]" },
-  { label: "Guía", cls: "bg-ciruela text-lima -rotate-2", pos: "left-[40%] top-[80%]" },
-];
-
-function HeroValues() {
-  return (
-    <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-      <div aria-hidden className="relative mb-6 h-72 sm:h-80">
-        {VALUES.map((v) => (
-          <span
-            key={v.label}
-            className={cn(
-              // Al pasar el mouse la etiqueta sube y se endereza levemente.
-              "absolute cursor-default whitespace-nowrap px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] shadow-sm transition-[translate,rotate,scale,box-shadow] duration-300 ease-out hover:-translate-y-1.5 hover:rotate-0 hover:scale-105 hover:shadow-md motion-reduce:transition-none sm:px-4 sm:py-2 sm:text-sm",
-              v.cls,
-              v.pos,
-            )}
-          >
-            {v.label}
-          </span>
-        ))}
-      </div>
-      <div className="rounded-3xl bg-lila p-6 text-ciruela sm:ml-auto sm:max-w-sm">
-        <p className="text-lg font-medium leading-snug">Orden, claridad y cercanía para hacer crecer a tu equipo.</p>
-        <svg viewBox="0 0 200 40" className="mt-4 w-full text-lima" aria-hidden>
-          <path d="M4 26C40 2 70 40 104 22C138 4 160 30 196 16" fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round" />
-        </svg>
-      </div>
-    </div>
-  );
-}
-
 function Hero() {
   return (
-    <section className={cn("relative overflow-hidden bg-lima text-ciruela", SCREEN)}>
-      <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-6 py-14 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:py-8">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.28em]">Plataforma de RR.HH.</p>
-          <h1 className="mt-5 text-5xl leading-[1.02] sm:text-7xl lg:text-6xl xl:text-7xl">
-            <span className="sr-only">Recursos Humanos, más simple, más inteligente.</span>
-            <span aria-hidden>
-              Recursos Humanos,
-              <span className="mt-2 flex items-center gap-2 sm:mt-3 sm:gap-3">
-                <HandPlus className="h-9 w-9 shrink-0 -rotate-6 text-rosa sm:h-14 sm:w-14" />
-                <span className="relative inline-block">
-                  simple
-                  <HandUnderline className="absolute -bottom-3 left-0 h-4 w-full text-rosa sm:-bottom-4 sm:h-5" />
-                </span>
-              </span>
-              <span className="mt-3 flex items-center gap-2 sm:mt-4 sm:gap-3">
-                <HandPlus className="h-9 w-9 shrink-0 rotate-[8deg] text-rosa sm:h-14 sm:w-14" />
-                inteligente
-              </span>
+    <section className={cn("huma-hero-gradient relative overflow-hidden text-ciruela", SCREEN)}>
+      <div className="mx-auto w-full max-w-6xl px-6 py-20 sm:py-24 lg:py-10">
+        <div className="max-w-3xl">
+          <h1 className="text-[2.6rem] leading-[1.08] sm:text-6xl lg:text-[4.2rem]">
+            El{" "}
+            <span className="relative inline-block">
+              software ideal
+              <HandUnderline className="absolute -bottom-2 left-[2%] h-3 w-[96%] text-rosa sm:-bottom-3 sm:h-4" width={3} />
+            </span>{" "}
+            para gestionar a tus equipos de{" "}
+            <span className="relative inline-block">
+              <BrandPointer className="absolute -left-9 top-[0.18em] h-6 w-6 sm:-left-11 sm:h-8 sm:w-8" />
+              forma
+            </span>{" "}
+            <span className="relative inline-block whitespace-nowrap">
+              simple y humana.
+              <HandCircle className="absolute -inset-x-[6%] -inset-y-[28%] h-[156%] w-[112%] text-rosa" width={3} />
             </span>
           </h1>
-          <p className="mt-7 max-w-xl text-lg leading-relaxed">
-            <span className="font-display text-[1.15em] font-extrabold lowercase tracking-[-0.045em]">huma</span>{" "}
-            ordena y simplifica la gestión de personas en pymes y startups. Tecnología, datos y una
-            mirada humana para acompañar a tu equipo en cada etapa, todo en un solo lugar.
+          <p className="mt-8 max-w-xl text-lg leading-relaxed text-ciruela/85">
+            Centralizá tus procesos de RR.HH., transformá datos en claridad y liberá tiempo para acompañar a las personas de tu empresa.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Button size="lg" className="h-12 rounded-full px-7 text-base" onClick={() => smoothScrollTo("contacto")}>
-              Contactarme con HUMA
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="h-12 rounded-full border-2 border-ciruela bg-transparent px-7 text-base text-ciruela hover:bg-ciruela hover:text-crema"
-              onClick={() => smoothScrollTo("modulos")}
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => smoothScrollTo("contacto")}
+              className="border border-ciruela bg-rosa px-6 py-3 text-sm font-medium text-ciruela transition-colors hover:bg-[#ffb3d4]"
             >
-              Conocé más
-            </Button>
+              Quiero asesoramiento
+            </button>
+            <button
+              type="button"
+              onClick={() => smoothScrollTo("modulos")}
+              className="border border-ciruela bg-ciruela px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            >
+              Ver soluciones
+            </button>
           </div>
         </div>
-        <HeroValues />
       </div>
+      {/* "Conocé más" en lima, abajo a la derecha, como en la propuesta */}
+      <button
+        type="button"
+        onClick={() => smoothScrollTo("modulos")}
+        className="absolute bottom-8 right-6 border border-ciruela bg-lima px-6 py-3 text-sm font-medium text-ciruela transition-transform hover:-translate-y-0.5 sm:right-10"
+      >
+        Conocé más
+      </button>
     </section>
   );
 }
@@ -196,9 +162,12 @@ function ModulesSection() {
     <section id="modulos" className={cn("relative overflow-hidden bg-background py-20", SCREEN, "lg:py-6")}>
       <div className="relative z-10 mx-auto w-full max-w-6xl px-6">
         <div className="mb-6 text-center">
-          <h2 className="relative mx-auto inline-block text-4xl sm:text-5xl lg:text-4xl xl:text-5xl">
-            HUMA te acompaña en cada etapa.
-            <Sparkle className="absolute -right-9 -top-6 h-9 w-9 sm:-right-12 sm:h-11 sm:w-11" />
+          <h2 className="mx-auto text-4xl sm:text-5xl lg:text-4xl xl:text-5xl">
+            HUMA te acompaña en{" "}
+            <span className="relative inline-block">
+              cada etapa.
+              <HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-rosa" width={3} />
+            </span>
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-base text-muted-foreground sm:text-lg">
             Gestioná cada etapa de la experiencia de tus colaboradores desde un solo lugar.
@@ -217,18 +186,36 @@ function ModulesSection() {
 
 /* ============== CONTACTANOS (FINAL) ============== */
 
+// Atributos de la marca como etiquetas rectas apenas giradas (manual, pág. 31).
+const VALUE_TAGS = [
+  { label: "Cercanía", cls: "bg-rosa text-ciruela -rotate-6" },
+  { label: "Inteligencia", cls: "bg-lima text-ciruela rotate-3" },
+  { label: "Orden", cls: "bg-ciruela text-white ring-1 ring-white/40 -rotate-2" },
+  { label: "Comprensión", cls: "bg-celeste text-ciruela rotate-2" },
+  { label: "Guía", cls: "bg-lima text-ciruela -rotate-3" },
+  { label: "Innovador", cls: "bg-white text-rosa rotate-6" },
+  { label: "Humano", cls: "bg-rosa text-ciruela -rotate-1" },
+];
+
 function FinalCTA() {
   return (
     <section id="contactanos" className={cn("relative overflow-hidden bg-ciruela py-24 sm:py-28", "scroll-mt-[84px]")}>
       <div className="relative mx-auto max-w-5xl px-6 text-center text-crema">
-        {/* El patrón va sobre rosa, como en el brief (pág. 6) */}
-        <div className="mb-12 inline-flex rounded-full bg-rosa px-5 py-2.5">
-          <BrandPatternRow count={7} className="flex-nowrap justify-center" />
+        <div aria-hidden className="mx-auto mb-12 flex max-w-xl flex-wrap justify-center gap-2">
+          {VALUE_TAGS.map((v) => (
+            <span key={v.label} className={cn("px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] transition-transform duration-300 hover:-translate-y-1 hover:rotate-0", v.cls)}>{v.label}</span>
+          ))}
         </div>
         <h2 className="text-4xl leading-tight sm:text-6xl">
           Llevá calma y claridad a tu equipo,
           <br />
-          <span className="text-lima">sumate vos también a HUMA.</span>
+          <span className="text-lima">
+            sumate vos también a{" "}
+            <span className="relative inline-block">
+              HUMA.
+              <HandCircle className="absolute -inset-x-[14%] -inset-y-[24%] h-[148%] w-[128%] text-rosa" width={2.5} />
+            </span>
+          </span>
         </h2>
 
         <p className="mt-10 text-sm font-semibold uppercase tracking-[0.3em] text-crema/80">
@@ -266,7 +253,7 @@ function SocialIcon({
   bg: string;
 }) {
   const cls =
-    "grid h-16 w-16 place-items-center rounded-3xl transition-transform duration-300 hover:-translate-y-1 sm:h-20 sm:w-20";
+    "grid h-16 w-16 place-items-center rounded-md transition-transform duration-300 hover:-translate-y-1 sm:h-20 sm:w-20";
   // Canal sin link todavía: no se muestra. Aparece solo al cargarle la URL o el número real.
   if (!href) return null;
   return (

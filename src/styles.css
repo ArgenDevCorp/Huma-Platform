@@ -5,12 +5,13 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
+  /* Manual de marca: bloques y botones de esquinas rectas; solo un leve redondeo de 2 a 6 px. */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
+  --radius-3xl: 6px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -50,16 +51,18 @@
   --font-sans: "Area Normal", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Bricolage Grotesque", "Area Normal", "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  /* Paleta del brief de marca HUMA (pág. 5) */
-  --color-lima: #D7F54A;     /* Protagonista: fondos, ícono, destacados */
-  --color-ciruela: #3A1747;  /* Oscuro de marca: texto, logo, fondos oscuros */
-  --color-rosa: #FF9EC7;     /* Acento humano: onda del isotipo, trazos */
-  --color-lila: #CBB7FF;     /* Secundario: bloques, etiquetas, gráficos */
-  --color-celeste: #A9C9EE;  /* Datos y UI: plataforma, gráficos, tarjetas */
-  --color-crema: #F7F5EE;    /* Fondo: base clara de piezas y plataforma */
+  /* Paleta del manual de marca (nov 2026, pág. 19-20).
+     Primarios: ciruela y lima. Secundarios: celeste, blanco y rosa.
+     No combinar celeste sobre lima ni celeste sobre blanco. */
+  --color-lima: #E8FD65;     /* Primario: fondos, ícono, destacados */
+  --color-ciruela: #3A1747;  /* Primario oscuro: texto, logo, fondos oscuros */
+  --color-rosa: #FF9EC7;     /* Secundario: onda del isotipo, trazos finos, punto del logo */
+  --color-celeste: #A9C9EE;  /* Secundario: bloques de datos y etiquetas */
+  --color-crema: #FFFBF5;    /* Fondo cálido de las piezas del manual */
 }
 
-/* Tipografía del brief: Bricolage Grotesque ExtraBold para títulos, Area Normal para textos. */
+/* Tipografía del manual: Bricolage Grotesque (regular/medium) en títulos y frases destacadas,
+   Area Normal en textos. El peso ExtraBold queda solo para el logo y números grandes. */
 html, body { font-family: var(--font-sans); }
 /* Fondo crema y texto ciruela en toda la app (antes quedaban sin color base).
    Va en la capa base para que las utilidades de Tailwind (border-ciruela, etc.) sigan ganando. */
@@ -68,18 +71,21 @@ html, body { font-family: var(--font-sans); }
   body { background-color: var(--background); color: var(--foreground); }
   *, ::before, ::after { border-color: var(--border); }
 }
-h1, h2, h3, .font-display {
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
+/* En la capa base: así font-extrabold, tracking-* o leading-* puestos a mano siguen ganando
+   (logo, números grandes). */
+@layer base {
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+  }
 }
 
-/* Reglas de texto del brief: siempre ciruela sobre fondos claros, crema o lima sobre ciruela.
-   Rosa, lila y celeste no se usan para texto. Fuera de la paleta: marrón, verde oliva y casi negro. */
+/* Texto ciruela sobre fondos claros; blanco, lima o rosa sobre ciruela. */
 :root {
-  --radius: 1rem;
-  --background: #F7F5EE;                         /* crema */
+  --radius: 4px;
+  --background: #FFFBF5;                         /* crema del manual */
   --foreground: #3A1747;                         /* ciruela */
   --card: #FFFFFF;
   --card-foreground: #3A1747;
@@ -87,15 +93,15 @@ h1, h2, h3, .font-display {
   --popover-foreground: #3A1747;
   --primary: #3A1747;                            /* botones e íconos en ciruela */
   --primary-foreground: #F7F5EE;
-  --secondary: #EEE7FF;                          /* lila suave */
+  --secondary: #E4EEFA;                          /* celeste suave */
   --secondary-foreground: #3A1747;
   --muted: #EFEDE4;
   --muted-foreground: #6E5A78;                   /* ciruela atenuado, AA sobre crema */
-  --accent: #EEFBC0;                             /* lima suave para hover */
+  --accent: #F6FEC7;                             /* lima suave para hover */
   --accent-foreground: #3A1747;
   --destructive: #C2264B;
   --destructive-foreground: #FFFFFF;
-  --success: #D7F54A;                            /* lima */
+  --success: #E8FD65;                            /* lima */
   --success-foreground: #3A1747;
   --warning: #FF9EC7;                            /* rosa */
   --warning-foreground: #3A1747;
@@ -103,15 +109,15 @@ h1, h2, h3, .font-display {
   --input: #E1DBCE;
   --ring: #3A1747;
   --chart-1: #3A1747;                            /* ciruela */
-  --chart-2: #D7F54A;                            /* lima */
+  --chart-2: #E8FD65;                            /* lima */
   --chart-3: #FF9EC7;                            /* rosa */
-  --chart-4: #CBB7FF;                            /* lila */
+  --chart-4: #A9C9EE;                            /* celeste */
   --chart-5: #A9C9EE;                            /* celeste */
   --sidebar: #FFFFFF;
   --sidebar-foreground: #3A1747;
   --sidebar-primary: #3A1747;
   --sidebar-primary-foreground: #F7F5EE;
-  --sidebar-accent: #D7F54A;
+  --sidebar-accent: #E8FD65;
   --sidebar-accent-foreground: #3A1747;
   --sidebar-border: #E6E1D6;
   --sidebar-ring: #3A1747;
@@ -125,7 +131,7 @@ h1, h2, h3, .font-display {
   --card-foreground: #F7F5EE;
   --popover: #3A1747;
   --popover-foreground: #F7F5EE;
-  --primary: #D7F54A;                            /* lima */
+  --primary: #E8FD65;                            /* lima */
   --primary-foreground: #3A1747;
   --secondary: #4A2559;
   --secondary-foreground: #F7F5EE;
@@ -135,26 +141,26 @@ h1, h2, h3, .font-display {
   --accent-foreground: #F7F5EE;
   --destructive: #FF7A9C;
   --destructive-foreground: #24102D;
-  --success: #D7F54A;
+  --success: #E8FD65;
   --success-foreground: #3A1747;
   --warning: #FF9EC7;
   --warning-foreground: #3A1747;
   --border: rgb(247 245 238 / 14%);
   --input: rgb(247 245 238 / 20%);
-  --ring: #D7F54A;
-  --chart-1: #D7F54A;
+  --ring: #E8FD65;
+  --chart-1: #E8FD65;
   --chart-2: #FF9EC7;
-  --chart-3: #CBB7FF;
+  --chart-3: #A9C9EE;
   --chart-4: #A9C9EE;
   --chart-5: #F7F5EE;
   --sidebar: #2D1338;
   --sidebar-foreground: #F7F5EE;
-  --sidebar-primary: #D7F54A;
+  --sidebar-primary: #E8FD65;
   --sidebar-primary-foreground: #3A1747;
-  --sidebar-accent: #D7F54A;
+  --sidebar-accent: #E8FD65;
   --sidebar-accent-foreground: #3A1747;
   --sidebar-border: rgb(247 245 238 / 12%);
-  --sidebar-ring: #D7F54A;
+  --sidebar-ring: #E8FD65;
   color-scheme: dark;
 }
 
@@ -209,7 +215,7 @@ h1, h2, h3, .font-display {
 /* Superficies de tarjetas y vistas previas */
 .huma-glass { background: #FFFFFF; border: 1px solid #E6E1D6; }
 .dark .huma-glass { background: #3A1747; border: 1px solid rgb(247 245 238 / 14%); }
-.huma-glass-violet { background: #CBB7FF; border: 1px solid #CBB7FF; }
+.huma-glass-violet { background: #A9C9EE; border: 1px solid #A9C9EE; }
 .dark .huma-glass-violet { background: #4A2559; border: 1px solid rgb(247 245 238 / 14%); }
 .huma-card { background: #FFFFFF; border: 1px solid #E6E1D6; color: #3A1747; }
 .dark .huma-card { background: #3A1747; border: 1px solid rgb(247 245 238 / 14%); color: #F7F5EE; }
@@ -218,8 +224,21 @@ h1, h2, h3, .font-display {
 .huma-ink-soft { color: rgb(58 23 71 / 72%); }
 .dark .huma-ink-soft { color: rgb(247 245 238 / 72%); }
 
-/* Fotografía de marca: degradé ciruela → rosa, textos encima en lima o crema (brief pág. 6). */
+/* Degradés del manual (pág. 28 y 34): blanco que se funde en rosa y termina en ciruela. */
 .huma-photo-gradient { background: linear-gradient(135deg, #3A1747 0%, #7A3A78 55%, #FF9EC7 100%); }
+.huma-hero-gradient {
+  background:
+    radial-gradient(ellipse 60% 70% at 100% 100%, #3A1747 0%, rgb(58 23 71 / 0.75) 30%, transparent 62%),
+    radial-gradient(ellipse 70% 60% at 0% 100%, #FF9EC7 0%, transparent 60%),
+    radial-gradient(ellipse 55% 55% at 100% 20%, #FF9EC7 0%, transparent 65%),
+    #FFFFFF;
+}
+.dark .huma-hero-gradient {
+  background:
+    radial-gradient(ellipse 60% 70% at 100% 100%, #FF9EC7 0%, transparent 60%),
+    radial-gradient(ellipse 70% 60% at 0% 100%, rgb(255 158 199 / 0.45) 0%, transparent 60%),
+    #24102D;
+}
 
 /* Impresión de un solo bloque (ej. "Descargar PDF" del análisis de encuestas). */
 @media print {
@@ -230,7 +249,7 @@ h1, h2, h3, .font-display {
 
 /* Patrón de marca con el isotipo (brief pág. 6) */
 .huma-pattern {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg transform='translate(20 20) scale(0.25)'%3E%3Crect x='26' y='16' width='38' height='128' rx='19' fill='%233A1747'/%3E%3Crect x='96' y='16' width='38' height='128' rx='19' fill='%233A1747'/%3E%3Cpath d='M14 88C34 60 58 106 80 80C100 56 124 66 148 76' fill='none' stroke='%23D7F54A' stroke-width='16' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg transform='translate(20 20) scale(0.25)'%3E%3Crect x='26' y='16' width='38' height='128' rx='19' fill='%233A1747'/%3E%3Crect x='96' y='16' width='38' height='128' rx='19' fill='%233A1747'/%3E%3Cpath d='M14 88C34 60 58 106 80 80C100 56 124 66 148 76' fill='none' stroke='%23E8FD65' stroke-width='16' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 64px 64px;
 }
 

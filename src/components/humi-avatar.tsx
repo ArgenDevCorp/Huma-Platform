@@ -14,11 +14,11 @@ export function HumiAvatar({ className, waving = false }: { className?: string; 
       </g>
       {/* brote */}
       <path d="M50 18C50 13 50 10 51 6" fill="none" stroke="#3A1747" strokeWidth="3" strokeLinecap="round" />
-      <path d="M50 12C43 6 35 8 35 8C38 15 46 16 50 12Z" fill="#D7F54A" stroke="#3A1747" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M51 9C57 2 65 4 65 4C62 11 55 12 51 9Z" fill="#D7F54A" stroke="#3A1747" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M50 12C43 6 35 8 35 8C38 15 46 16 50 12Z" fill="#E8FD65" stroke="#3A1747" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M51 9C57 2 65 4 65 4C62 11 55 12 51 9Z" fill="#E8FD65" stroke="#3A1747" strokeWidth="2.5" strokeLinejoin="round" />
       {/* cuerpo */}
       <path d="M50 17C73 17 85 35 85 57C85 79 70 92 50 92C30 92 15 79 15 57C15 35 27 17 50 17Z" fill="#FFFDF8" stroke="#3A1747" strokeWidth="3" />
-      <ellipse cx="50" cy="77" rx="23" ry="11" fill="#CBB7FF" opacity="0.4" />
+      <ellipse cx="50" cy="77" rx="23" ry="11" fill="#A9C9EE" opacity="0.4" />
       {/* cara */}
       <ellipse cx="39" cy="51" rx="3.8" ry="4.8" fill="#3A1747" />
       <ellipse cx="61" cy="51" rx="3.8" ry="4.8" fill="#3A1747" />

@@ -233,7 +233,7 @@ function Templates() {
       <div className="space-y-2">
         {items.map((t) => (
           <Card key={t.id} className="flex flex-wrap items-center gap-4 p-4 transition-shadow hover:shadow-sm">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: "#CBB7FF", color: VIOLET }}>
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: "#A9C9EE", color: VIOLET }}>
               <Mail className="h-4 w-4" />
             </div>
             <div className="min-w-[12rem] flex-1">

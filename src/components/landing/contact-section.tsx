@@ -12,7 +12,7 @@ import {
 import { CalendarDays, CheckCircle2 } from "lucide-react";
 import { HumaIsotype } from "@/components/huma-logo";
 import { HumiAvatar } from "@/components/humi-avatar";
-import { HandArrow, HandUnderline, Sparkle } from "@/components/brand";
+import { HandArrow, HandUnderline } from "@/components/brand";
 import { submitContactForm } from "@/lib/contact.functions";
 import { INTEREST_OPTIONS } from "@/lib/pricing";
 
@@ -306,7 +306,7 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
 
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
-      <Button type="submit" disabled={sending} className="w-full rounded-full py-4 text-sm font-black uppercase tracking-[0.15em]">
+      <Button type="submit" disabled={sending} className="w-full rounded-none py-4 text-sm font-black uppercase tracking-[0.15em]">
         {sending ? "Enviando..." : "Enviar solicitud"}
       </Button>
 
@@ -394,7 +394,7 @@ function PartnerForm() {
 
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
-      <Button type="submit" disabled={sending} className="w-full rounded-full py-4 text-sm font-black uppercase tracking-[0.15em]">
+      <Button type="submit" disabled={sending} className="w-full rounded-none py-4 text-sm font-black uppercase tracking-[0.15em]">
         {sending ? "Enviando..." : "Quiero ser partner"}
       </Button>
 
@@ -420,17 +420,15 @@ export function ContactSection() {
   }, []);
 
   return (
-    <section id="contacto" className="relative scroll-mt-[84px] overflow-hidden bg-lila py-16 lg:flex lg:min-h-[calc(100svh-84px)] lg:flex-col lg:justify-center lg:py-4">
+    <section id="contacto" className="relative scroll-mt-[84px] overflow-hidden bg-rosa py-16 lg:flex lg:min-h-[calc(100svh-84px)] lg:flex-col lg:justify-center lg:py-4">
       {/* Formas de la paleta alrededor del formulario (decorativas). */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-lima" />
-        <div className="absolute -right-16 top-10 h-56 w-56 rounded-[45%_55%_60%_40%] bg-rosa" />
-        <div className="absolute -bottom-28 left-[8%] h-80 w-80 rounded-[60%_40%_45%_55%] bg-celeste" />
-        <div className="absolute -bottom-20 right-[14%] h-48 w-48 rounded-full bg-ciruela" />
-        <HumaIsotype variant="principal" className="absolute right-[4%] top-[42%] hidden h-28 w-28 -rotate-12 xl:block" />
-        <Sparkle className="absolute left-[18%] top-[12%] h-10 w-10" />
-        <Sparkle className="absolute bottom-[16%] right-[6%] h-8 w-8" />
-        <span className="absolute left-[3%] top-[44%] hidden -rotate-6 bg-rosa px-4 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-ciruela shadow-sm xl:block">Cercanía</span>
+        <div className="absolute -left-20 -top-20 h-64 w-64 bg-lima" />
+        <div className="absolute -right-12 top-12 h-52 w-52 bg-ciruela" />
+        <div className="absolute -bottom-24 left-[8%] h-72 w-72 bg-ciruela" />
+        <div className="absolute -bottom-16 right-[14%] h-40 w-40 bg-lima" />
+        <HumaIsotype variant="rosa" className="absolute right-[4%] top-[42%] hidden h-20 w-28 xl:block" />
+        <span className="absolute left-[3%] top-[44%] hidden -rotate-6 bg-lima px-4 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-ciruela shadow-sm xl:block">Cercanía</span>
         <span className="absolute left-[5%] top-[60%] hidden rotate-3 bg-ciruela px-4 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-lima shadow-sm xl:block">Orden</span>
         <HandArrow className="absolute left-[9%] top-[30%] hidden h-14 w-24 rotate-12 text-ciruela xl:block" />
       </div>
@@ -440,11 +438,11 @@ export function ContactSection() {
           <h2 className="text-4xl sm:text-5xl lg:text-4xl">
             {tab === "contratar" ? (
               <>¿Listo para{" "}
-                <span className="relative inline-block">potenciar<HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-rosa" /></span>{" "}
+                <span className="relative inline-block">potenciar<HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-white" width={3} /></span>{" "}
                 a tu empresa?</>
             ) : (
               <>Crecé junto a{" "}
-                <span className="relative inline-block">HUMA<HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-rosa" /></span></>
+                <span className="relative inline-block">HUMA<HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-white" width={3} /></span></>
             )}
           </h2>
           <p className="mt-2 text-sm text-ciruela/80 sm:text-base">
@@ -452,13 +450,13 @@ export function ContactSection() {
           </p>
         </div>
 
-        <div className="relative rounded-[2.5rem] border-[3px] border-ciruela bg-card p-5 shadow-[8px_8px_0_0_#3A1747] sm:p-6 lg:p-5">
+        <div className="relative rounded-md border-[3px] border-ciruela bg-card p-5 sm:p-6 lg:p-5">
           {/* Humi saluda desde el borde de la tarjeta */}
           <div aria-hidden className="absolute -right-5 -top-10 hidden h-20 w-20 place-items-center rounded-full border-[3px] border-ciruela bg-lima sm:grid">
             <HumiAvatar className="humi-float h-14 w-14" waving />
           </div>
 
-          <div className="mx-auto mb-4 grid max-w-lg grid-cols-2 gap-2 rounded-full border border-border/60 bg-secondary/60 p-1.5">
+          <div className="mx-auto mb-4 grid max-w-lg grid-cols-2 gap-2 rounded-none border border-border/60 bg-secondary/60 p-1.5">
             {([
               ["contratar", "Contratar HUMA"],
               ["partner", "Convertite en partner"],
@@ -467,7 +465,7 @@ export function ContactSection() {
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`rounded-full px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition-all ${
+                className={`rounded-none px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition-all ${
                   tab === id ? "bg-ciruela text-crema" : "text-muted-foreground hover:text-foreground"
                 }`}
               >

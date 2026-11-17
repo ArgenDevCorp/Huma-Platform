@@ -38,12 +38,12 @@ type CalEvent = {
 };
 
 const TYPE_META: Record<EventType, { label: string; emoji: string; color: string; bg: string; icon: any }> = {
-  birthday:    { label: "Cumpleaños",              emoji: "🎂", color: "#3A1747", bg: "#D7F54A", icon: Cake },
-  anniversary: { label: "Aniversario",             emoji: "🎉", color: "#3A1747", bg: "#CBB7FF", icon: Sparkles },
+  birthday:    { label: "Cumpleaños",              emoji: "🎂", color: "#3A1747", bg: "#E8FD65", icon: Cake },
+  anniversary: { label: "Aniversario",             emoji: "🎉", color: "#3A1747", bg: "#A9C9EE", icon: Sparkles },
   firstMonth:  { label: "Primer mes en la empresa",emoji: "🌱", color: "#3A1747", bg: "#A9C9EE", icon: Sprout },
-  ingreso:     { label: "Ingresos",                emoji: "👋", color: "#3A1747", bg: "#D7F54A", icon: UserPlus },
+  ingreso:     { label: "Ingresos",                emoji: "👋", color: "#3A1747", bg: "#E8FD65", icon: UserPlus },
   exit:        { label: "Egreso (Último día)",     emoji: "🚪", color: "#3A1747", bg: "#FF9EC7", icon: UserMinus },
-  company:     { label: "Evento de la empresa",    emoji: "🏢", color: "#3A1747", bg: "#CBB7FF", icon: Building2 },
+  company:     { label: "Evento de la empresa",    emoji: "🏢", color: "#3A1747", bg: "#A9C9EE", icon: Building2 },
 };
 
 const MONTHS = [

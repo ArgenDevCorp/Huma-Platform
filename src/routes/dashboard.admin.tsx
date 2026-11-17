@@ -81,7 +81,7 @@ function PersonCard({
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         {p.kind === "admin" ? (
-          <Badge className="gap-1 text-[11px]" style={{ background: "#CBB7FF", color: VIOLET }}>
+          <Badge className="gap-1 text-[11px]" style={{ background: "#A9C9EE", color: VIOLET }}>
             <ShieldCheck className="h-3 w-3" /> Acceso completo
           </Badge>
         ) : (
@@ -302,7 +302,7 @@ function Admin() {
               </Card>
             </div>
             {needsEnterprise(seats) && (
-              <Card className="flex flex-wrap items-center justify-between gap-3 border-lila bg-lila/25 p-4">
+              <Card className="flex flex-wrap items-center justify-between gap-3 border-celeste bg-celeste/25 p-4">
                 <p className="text-sm">Tienen <b>{seats} colaboradores activos</b>: con más de 200 les conviene el plan <b>Empresas</b>, con precio por volumen.</p>
                 <Button size="sm" variant="outline" asChild>
                   <a href={`https://mail.google.com/mail/?view=cm&fs=1&to=opsbyhuma@gmail.com&su=${encodeURIComponent("Plan Empresas")}&body=${encodeURIComponent(`Hola, somos ${seats} colaboradores y queremos conocer el plan Empresas.`)}`} target="_blank" rel="noreferrer">Hablar con ventas</a>

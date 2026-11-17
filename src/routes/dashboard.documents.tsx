@@ -191,7 +191,7 @@ function DocumentsPage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard icon={<FileText className="h-4 w-4" />} label="Total de documentos"   value={kpis.total}   tint="#EEE7FF" fg="#3A1747" />
+        <KpiCard icon={<FileText className="h-4 w-4" />} label="Total de documentos"   value={kpis.total}   tint="#E4EEFA" fg="#3A1747" />
         <KpiCard icon={<Clock className="h-4 w-4" />}    label="Pendientes de firma"   value={kpis.pending} tint="#fef3c7" fg="#92400e" />
         <KpiCard icon={<CheckCircle2 className="h-4 w-4" />} label="Firmados"          value={kpis.signed}  tint="#d1fae5" fg="#065f46" />
         <KpiCard icon={<AlertTriangle className="h-4 w-4" />} label="Vencidos"         value={kpis.expired} tint="#fee2e2" fg="#991b1b" />
@@ -232,7 +232,7 @@ function DocumentsPage() {
           )}
           {pendingList.map((d) => (
             <Card key={d.id} className="flex flex-wrap items-start gap-4 p-5">
-              <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: "#CBB7FF", color: "#3A1747" }}>
+              <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: "#A9C9EE", color: "#3A1747" }}>
                 <FileSignature className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">

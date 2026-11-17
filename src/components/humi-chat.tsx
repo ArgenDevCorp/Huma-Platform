@@ -110,7 +110,7 @@ export function HumiChat() {
                     {(m.links?.length || m.support) && (
                       <div className="flex flex-wrap gap-1.5 pt-0.5">
                         {m.links?.map((l) => (
-                          <Link key={l.to + l.label} to={l.to} className="inline-flex items-center gap-1 rounded-full border border-ciruela/20 bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-lila/40">
+                          <Link key={l.to + l.label} to={l.to} className="inline-flex items-center gap-1 rounded-full border border-ciruela/20 bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-celeste/40">
                             {l.label} <ArrowRight className="h-3 w-3" />
                           </Link>
                         ))}
@@ -134,8 +134,8 @@ export function HumiChat() {
                         className={cn(
                           "rounded-full border px-3 py-1.5 text-left text-xs transition-colors",
                           c.kind === "menu" ? "border-dashed border-border text-muted-foreground hover:text-foreground"
-                            : c.kind === "other" ? "border-ciruela/30 font-medium hover:bg-lila/30"
-                            : "border-border hover:border-primary/40 hover:bg-lila/30",
+                            : c.kind === "other" ? "border-ciruela/30 font-medium hover:bg-celeste/30"
+                            : "border-border hover:border-primary/40 hover:bg-celeste/30",
                         )}
                       >
                         {c.label}
@@ -176,7 +176,7 @@ export function HumiChat() {
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Cerrar chat con Humi" : "Abrir chat con Humi"}
         aria-expanded={open}
-        className="group grid h-16 w-16 place-items-center rounded-full border-[3px] border-ciruela bg-lima shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lila"
+        className="group grid h-16 w-16 place-items-center rounded-full border-[3px] border-ciruela bg-lima shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste"
       >
         <HumiAvatar className="humi-float h-12 w-12" waving />
       </button>

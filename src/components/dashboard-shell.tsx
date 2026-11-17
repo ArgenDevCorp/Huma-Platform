@@ -95,7 +95,7 @@ export function DashboardShell() {
           key={n.id}
           to={n.to}
           onClick={onNavigate}
-          className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-sm transition-colors ${
+          className={`flex items-center gap-3 rounded-md px-3.5 py-2 text-sm transition-colors ${
             active
               ? "bg-lima font-semibold text-ciruela"
               : "text-sidebar-foreground hover:bg-muted"
@@ -131,7 +131,7 @@ export function DashboardShell() {
         </nav>
         <div className="relative z-10 border-t border-sidebar-border p-4">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-lila text-ciruela text-sm font-semibold">{initialsOf(user)}</div>
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-celeste text-ciruela text-sm font-semibold">{initialsOf(user)}</div>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{fullName(user)}</p>
               <p className="truncate text-xs text-muted-foreground">{t(user.role)}</p>

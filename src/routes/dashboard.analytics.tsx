@@ -48,7 +48,7 @@ const VIOLET_SOFT = "#7254C9"; // violeta (lila oscurecido) · 5.5:1
 const VIOLET_GHOST = "#8A7799"; // ciruela apagado, para "año anterior" · 4:1
 const TURQ = "#3E77BD";        // azul (celeste oscurecido) · 4.6:1
 const TURQ_SOFT = "#6E8A0A";   // lima oscurecido · 4:1
-const TURQ_GHOST = "#EEFBC0";
+const TURQ_GHOST = "#F6FEC7";
 const ROSE = "#D6457F";        // rosa profundo · 4.2:1
 
 // Los datos de nómina, rotación, ingresos, composición, onboarding e insights se calculan
@@ -103,8 +103,8 @@ function SectionTitle({ children, id }: { children: React.ReactNode; id?: string
   return <h2 id={id} className="text-lg font-semibold tracking-tight scroll-mt-24">{children}</h2>;
 }
 
-/** Misma escala que en Encuestas: lima fortaleza, lila atención, rosa foco. */
-const heatClass = (v: number | null) => (v === null ? "bg-muted/50 text-muted-foreground" : v >= 75 ? "bg-lima text-ciruela" : v >= 60 ? "bg-lila/60 text-ciruela" : "bg-rosa text-ciruela");
+/** Misma escala que en Encuestas: lima fortaleza, celeste atención, rosa foco. */
+const heatClass = (v: number | null) => (v === null ? "bg-muted/50 text-muted-foreground" : v >= 75 ? "bg-lima text-ciruela" : v >= 60 ? "bg-celeste/60 text-ciruela" : "bg-rosa text-ciruela");
 
 // Onboarding funnel — taller, gradient, with conversion % between steps
 function OnboardingFunnel({ data }: { data: { name: string; value: number }[] }) {
@@ -358,7 +358,7 @@ function Analytics() {
               <ul className="mt-4 space-y-2.5">
                 {alerts.map((al, i) => (
                   <li key={i} className="flex gap-3 rounded-xl border border-border p-3 text-sm">
-                    <span className={cn("h-fit shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase", al.level === "alta" ? "bg-rosa text-ciruela" : "bg-lila/70 text-ciruela")}>{al.level}</span>
+                    <span className={cn("h-fit shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase", al.level === "alta" ? "bg-rosa text-ciruela" : "bg-celeste/70 text-ciruela")}>{al.level}</span>
                     <span className="leading-snug">{al.text}</span>
                   </li>
                 ))}
@@ -678,7 +678,7 @@ function Analytics() {
       <section className="space-y-3">
         <SectionTitle id="cohorts">Retención por cohorte de ingreso</SectionTitle>
         <Card className="p-5">
-          <p className="text-xs text-muted-foreground">De las personas que ingresaron cada trimestre, qué porcentaje sigue en la empresa a los 3, 6 y 12 meses. Lima: 90% o más · lila: 75–89% · rosa: menos de 75%.</p>
+          <p className="text-xs text-muted-foreground">De las personas que ingresaron cada trimestre, qué porcentaje sigue en la empresa a los 3, 6 y 12 meses. Lima: 90% o más · celeste: 75–89% · rosa: menos de 75%.</p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[480px] border-separate border-spacing-1 text-sm">
               <thead>
@@ -696,7 +696,7 @@ function Analytics() {
                     <td className="pr-2 font-medium">{c.cohort}</td>
                     <td className="text-center text-muted-foreground">{c.hires}</td>
                     {[c.m3, c.m6, c.m12].map((v, i) => (
-                      <td key={i} className={cn("rounded-md py-2 text-center font-semibold", v === null ? "bg-muted/50 text-muted-foreground" : v >= 90 ? "bg-lima text-ciruela" : v >= 75 ? "bg-lila/60 text-ciruela" : "bg-rosa text-ciruela")}>
+                      <td key={i} className={cn("rounded-md py-2 text-center font-semibold", v === null ? "bg-muted/50 text-muted-foreground" : v >= 90 ? "bg-lima text-ciruela" : v >= 75 ? "bg-celeste/60 text-ciruela" : "bg-rosa text-ciruela")}>
                         {v === null ? "—" : `${v}%`}
                       </td>
                     ))}
@@ -848,7 +848,7 @@ function Analytics() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <SectionTitle id="climate">Clima y encuestas</SectionTitle>
-          {clima && <Link to="/dashboard/surveys" className="rounded-full border border-ciruela/30 px-2.5 py-0.5 text-xs font-medium hover:bg-lila/30">Fuente: {clima.rep.run.name} · {clima.rep.responses} respuestas</Link>}
+          {clima && <Link to="/dashboard/surveys" className="rounded-full border border-ciruela/30 px-2.5 py-0.5 text-xs font-medium hover:bg-celeste/30">Fuente: {clima.rep.run.name} · {clima.rep.responses} respuestas</Link>}
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {clima && [
@@ -918,7 +918,7 @@ function Analytics() {
 
           <Card className="p-5 lg:col-span-2">
             <h3 className="font-semibold">Heatmap · áreas vs. dimensiones</h3>
-            <p className="text-xs text-muted-foreground">Favorabilidad por área y dimensión. Lima: fortaleza (75%+) · lila: atención (60–74%) · rosa: foco (&lt;60%).</p>
+            <p className="text-xs text-muted-foreground">Favorabilidad por área y dimensión. Lima: fortaleza (75%+) · celeste: atención (60–74%) · rosa: foco (&lt;60%).</p>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>

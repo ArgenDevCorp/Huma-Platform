@@ -26,7 +26,7 @@ function SeatsSlider({ value, onChange }: { value: number; onChange: (v: number)
       <SliderPrimitive.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-ciruela/15">
         <SliderPrimitive.Range className="absolute h-full rounded-full bg-ciruela" />
       </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb className="block h-7 w-7 rounded-full border-[3px] border-ciruela bg-lima shadow-md transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lila" />
+      <SliderPrimitive.Thumb className="block h-7 w-7 rounded-full border-[3px] border-ciruela bg-lima shadow-md transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-celeste" />
     </SliderPrimitive.Root>
   );
 }
@@ -66,7 +66,7 @@ export function PricingSection() {
           <button
             type="button"
             onClick={() => selectPlanAndScroll("Clientes Fundadores")}
-            className="shrink-0 rounded-full bg-ciruela px-5 py-3 text-sm font-semibold text-crema transition-opacity hover:opacity-90"
+            className="shrink-0 rounded-none bg-ciruela px-5 py-3 text-sm font-semibold text-crema transition-opacity hover:opacity-90"
           >
             Quiero ser fundador
           </button>
@@ -74,7 +74,7 @@ export function PricingSection() {
 
         {/* Título */}
         <div className="mx-auto max-w-4xl text-center">
-          <span className="inline-block rounded-full bg-lima px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-ciruela">
+          <span className="inline-block rounded-none bg-lima px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-ciruela">
             Precios de lanzamiento
           </span>
           <h2 className="mt-5 text-4xl leading-[1.05] sm:text-5xl">
@@ -93,7 +93,7 @@ export function PricingSection() {
         {/* Mensual / anual, calculadora y moneda */}
         <div className="mx-auto mt-10 grid max-w-4xl gap-6 rounded-3xl border border-border bg-crema/60 p-5 dark:bg-card sm:p-6 lg:grid-cols-[auto_1fr_auto] lg:items-center lg:gap-8">
           <div className="flex flex-col items-start gap-2">
-            <div role="radiogroup" aria-label="Forma de pago" className="inline-flex rounded-full border border-border bg-card p-1">
+            <div role="radiogroup" aria-label="Forma de pago" className="inline-flex rounded-none border border-border bg-card p-1">
               {(["mensual", "anual"] as const).map((b) => (
                 <button
                   key={b}
@@ -101,13 +101,13 @@ export function PricingSection() {
                   role="radio"
                   aria-checked={billing === b}
                   onClick={() => setBilling(b)}
-                  className={cn("rounded-full px-5 py-2 text-sm font-semibold capitalize transition-colors", billing === b ? "bg-ciruela text-crema" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("rounded-none px-5 py-2 text-sm font-semibold capitalize transition-colors", billing === b ? "bg-ciruela text-crema" : "text-muted-foreground hover:text-foreground")}
                 >
                   {b === "mensual" ? "Mensual" : "Anual"}
                 </button>
               ))}
             </div>
-            <span className={cn("rounded-full bg-lima px-2.5 py-0.5 text-xs font-semibold text-ciruela transition-opacity", annual ? "opacity-100" : "opacity-0")} aria-hidden={!annual}>
+            <span className={cn("rounded-none bg-lima px-2.5 py-0.5 text-xs font-semibold text-ciruela transition-opacity", annual ? "opacity-100" : "opacity-0")} aria-hidden={!annual}>
               2 meses gratis
             </span>
           </div>
@@ -123,7 +123,7 @@ export function PricingSection() {
                 max={MAX_SEATS}
                 value={seats}
                 onChange={(e) => setSeatsSafe(Number(e.target.value))}
-                className="h-9 w-24 rounded-full text-center font-semibold"
+                className="h-9 w-24 rounded-none text-center font-semibold"
               />
             </div>
             <div className="mt-3"><SeatsSlider value={seats} onChange={setSeatsSafe} /></div>
@@ -133,7 +133,7 @@ export function PricingSection() {
           <div className="flex flex-col items-start gap-2 lg:items-end">
             <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">🌎 Elegí tu moneda</p>
             <Select value={countryCode} onValueChange={setCountryCode}>
-              <SelectTrigger className="w-56 rounded-full bg-card"><SelectValue placeholder="Seleccioná tu país" /></SelectTrigger>
+              <SelectTrigger className="w-56 rounded-none bg-card"><SelectValue placeholder="Seleccioná tu país" /></SelectTrigger>
               <SelectContent>
                 {COUNTRIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.flag} {c.name} ({c.currency})</SelectItem>)}
               </SelectContent>
@@ -145,7 +145,7 @@ export function PricingSection() {
         </div>
 
         {seats >= MAX_SEATS && (
-          <p className="mx-auto mt-4 max-w-4xl rounded-2xl bg-lila/40 px-4 py-3 text-center text-sm font-medium">
+          <p className="mx-auto mt-4 max-w-4xl rounded-2xl bg-celeste/40 px-4 py-3 text-center text-sm font-medium">
             ¿Más de 200 colaboradores?{" "}
             <button type="button" onClick={() => selectPlanAndScroll("Empresas (+200)")} className="font-semibold underline underline-offset-2">
               Hablemos de un plan Empresas.
@@ -161,12 +161,12 @@ export function PricingSection() {
               <article
                 key={p.id}
                 className={cn(
-                  "relative flex flex-col rounded-[2rem] border bg-card p-6 sm:p-7",
-                  p.recommended ? "border-[3px] border-lima shadow-[0_0_0_6px_rgba(215,245,74,0.25)]" : "border-border",
+                  "relative flex flex-col rounded-md border bg-card p-6 sm:p-7",
+                  p.recommended ? "border-[3px] border-lima shadow-[0_0_0_6px_rgba(232,253,101,0.25)]" : "border-border",
                 )}
               >
                 {p.recommended && (
-                  <span className="absolute -top-3.5 left-7 rounded-full bg-lima px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-ciruela">
+                  <span className="absolute -top-3.5 left-7 rounded-none bg-lima px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-ciruela">
                     Recomendado
                   </span>
                 )}
@@ -187,7 +187,7 @@ export function PricingSection() {
                   type="button"
                   onClick={() => selectPlanAndScroll(p.name)}
                   className={cn(
-                    "mt-6 w-full rounded-full px-5 py-3.5 text-sm font-semibold transition-opacity hover:opacity-90",
+                    "mt-6 w-full rounded-none px-5 py-3.5 text-sm font-semibold transition-opacity hover:opacity-90",
                     p.recommended ? "bg-lima text-ciruela" : "bg-ciruela text-crema",
                   )}
                 >
@@ -219,7 +219,7 @@ export function PricingSection() {
           <button
             type="button"
             onClick={() => selectPlanAndScroll("Empresas (+200)")}
-            className="shrink-0 rounded-full border-2 border-lima px-5 py-2.5 text-sm font-semibold text-lima transition-colors hover:bg-lima hover:text-ciruela"
+            className="shrink-0 rounded-none border-2 border-lima px-5 py-2.5 text-sm font-semibold text-lima transition-colors hover:bg-lima hover:text-ciruela"
           >
             Hablar con ventas
           </button>
@@ -231,7 +231,7 @@ export function PricingSection() {
             type="button"
             aria-expanded={showTable}
             onClick={() => setShowTable((v) => !v)}
-            className="inline-flex items-center gap-2 rounded-full border border-border px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ciruela/40"
+            className="inline-flex items-center gap-2 rounded-none border border-border px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ciruela/40"
           >
             {showTable ? "Ocultar comparación" : "Ver comparación completa"}
             <ChevronDown className={cn("h-4 w-4 transition-transform", showTable && "rotate-180")} />
