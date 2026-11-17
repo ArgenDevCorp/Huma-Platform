@@ -3,7 +3,7 @@ import * as SliderPrimitive from "@radix-ui/react-slider";
 import { Check, ChevronDown, Minus, Sparkles, Users } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { HandUnderline } from "@/components/brand";
+import { HandCircle, HandUnderline } from "@/components/brand";
 import { selectPlanAndScroll } from "@/components/landing/contact-section";
 import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
 import {
@@ -51,15 +51,20 @@ export function PricingSection() {
     <section id="precios" className="relative scroll-mt-[84px] overflow-hidden bg-white py-20 dark:bg-[#2D1338] lg:py-24">
       <div className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6">
         {/* Clientes Fundadores */}
-        <div className="mb-12 flex flex-col items-start gap-4 rounded-3xl bg-rosa p-5 text-ciruela sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="relative mb-12 flex flex-col items-start gap-4 rounded-md bg-rosa p-5 text-ciruela sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex items-start gap-3">
-            <Sparkles className="mt-0.5 h-5 w-5 shrink-0" />
+            <span className="mt-0.5 shrink-0 bg-ciruela px-2 py-1 font-display text-sm font-extrabold text-lima">5</span>
             <div>
               <p className="font-display text-lg font-extrabold leading-snug sm:text-xl">
-                Programa Clientes Fundadores: 30% off durante 12 meses. Solo 5 lugares.
+                Buscamos{" "}
+                <span className="relative inline-block">
+                  5 empresas
+                  <HandCircle className="absolute -inset-x-[10%] -inset-y-[30%] h-[160%] w-[120%] text-ciruela" width={2} />
+                </span>{" "}
+                para construir HUMA juntas.
               </p>
-              <p className="mt-1 text-sm text-ciruela/80">
-                A cambio de feedback mensual sobre la plataforma. Precio final mínimo de USD 150 por mes.
+              <p className="mt-1 text-sm text-ciruela/85">
+                Vos nos contás qué funciona y qué falta. Nosotras te damos 30% de descuento durante un año. Un trato justo.
               </p>
             </div>
           </div>
@@ -68,7 +73,7 @@ export function PricingSection() {
             onClick={() => selectPlanAndScroll("Clientes Fundadores")}
             className="shrink-0 rounded-none bg-ciruela px-5 py-3 text-sm font-semibold text-crema transition-opacity hover:opacity-90"
           >
-            Quiero ser fundador
+            Quiero uno de los 5 lugares
           </button>
         </div>
 
@@ -86,7 +91,11 @@ export function PricingSection() {
             con tu equipo
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
-            Pagás solo por los colaboradores activos. Sin saltos de precio, sin módulos ocultos.
+            <span className="font-semibold text-ciruela">Precios claros. Como tiene que ser.</span> Pagás según cuántas personas tiene tu equipo.{" "}
+            <span className="relative inline-block whitespace-nowrap text-ciruela">
+              Sin letra chica.
+              <HandUnderline className="absolute -bottom-1.5 left-0 h-2.5 w-full text-rosa" width={2.5} />
+            </span>
           </p>
         </div>
 
@@ -212,9 +221,9 @@ export function PricingSection() {
         </div>
 
         {/* Empresas */}
-        <div className="mt-5 flex flex-col items-start gap-3 rounded-3xl bg-ciruela px-6 py-5 text-crema sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-5 flex flex-col items-start gap-3 rounded-md bg-ciruela px-6 py-5 text-crema sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm sm:text-base">
-            <span className="font-display text-lg font-extrabold text-lima">Empresas</span> · +200 colaboradores — precio por volumen e implementación a medida
+            <span className="font-display text-lg font-extrabold text-lima">Empresas.</span> ¿Tu compañía cuenta con más de 200 colaboradores? ¡Hablemos y lo armamos a medida!
           </p>
           <button
             type="button"

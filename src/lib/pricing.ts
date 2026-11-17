@@ -35,13 +35,13 @@ export const PRICING_PLANS: PricingPlan[] = [
     cta: "Elegir Pro",
   },
   {
-    id: "humaplus", name: "HUMA+", tagline: "Software + especialista RR.HH.", perSeat: 8, minimum: 400, admins: 10, support: "Prioritario",
+    id: "humaplus", name: "HUMA+", tagline: "Atención VIP + especialista en RR.HH.", perSeat: 8, minimum: 400, admins: 10, support: "Atención VIP",
     includes: [
       "Todo lo de Pro",
       "Implementación y migración incluidas",
       "2 h mensuales de consultoría con especialista en RR.HH.",
       "Reporte trimestral con recomendaciones",
-      "Soporte prioritario",
+      "Atención VIP: tus consultas pasan primero",
     ],
     cta: "Elegir HUMA+",
   },
@@ -74,7 +74,7 @@ export const COMPARISON: { label: string; values: [boolean | string, boolean | s
   { label: "Implementación y migración", values: [false, false, true] },
   { label: "Consultoría con especialista en RR.HH.", values: [false, false, true] },
   { label: "Reporte trimestral", values: [false, false, true] },
-  { label: "Soporte", values: ["Email", "WhatsApp y email", "Prioritario"] },
+  { label: "Soporte", values: ["Email", "WhatsApp y email", "Atención VIP"] },
   { label: "Admins", values: ["2", "5", "10"] },
   { label: "Líderes", values: ["Ilimitados", "Ilimitados", "Ilimitados"] },
 ];
