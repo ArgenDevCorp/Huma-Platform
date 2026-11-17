@@ -163,7 +163,7 @@ function writeCustomFolders(personId: string, folders: { id: string; name: strin
 /** Ficha descargable del legajo (HTML imprimible) con datos y lista de documentos. */
 function downloadLegajoSheet(r: EnrichedRecord, docs: LegajoDoc[]) {
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  const rows = [["N° de legajo", r.fileNumber], ["Nombre", r.name], ["Área", r.area], ["Puesto", r.role], ["País", r.country], ["Ingreso", r.joinedIso.split("-").reverse().join("/")], ["Estado", r.lifecycle ?? "—"]];
+  const rows = [["N° de legajo", r.fileNumber], ["Nombre", r.name], ["Área", r.area], ["Puesto", r.role], ["País", r.country], ["Ingreso", (r.joinedIso || "").split("-").reverse().join("/")], ["Estado", r.lifecycle ?? "—"]];
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Legajo ${esc(r.fileNumber)} · ${esc(r.name)}</title>
 <style>body{font-family:Inter,system-ui,sans-serif;color:#3A1747;margin:40px;max-width:720px}h1{font-size:28px;margin:0 0 4px}p.sub{color:#6E5A78;margin:0 0 24px}
 table{border-collapse:collapse;width:100%;margin-bottom:24px}td{border-bottom:1px solid #E6E1D6;padding:8px 4px;font-size:14px}td:first-child{color:#6E5A78;width:40%}
@@ -531,7 +531,7 @@ function RecordsPage() {
   const store = usePeopleStore();
   const allRecords = useMemo<EnrichedRecord[]>(() => payrollModel(store, new Date().toLocaleDateString('sv-SE')).all.map(p => {
     const seed = ENRICHED_BY_NAME.get(p.name);
-    return { fileNumber: seed?.fileNumber ?? p.id, name: p.name, area: p.dept, country: p.country, role: p.role, hasPdf: seed?.hasPdf ?? false, joinedIso: p.joined, joinedYear: Number(p.joined.slice(0,4)), lifecycle: p.lifecycle };
+    return { fileNumber: seed?.fileNumber ?? p.id, name: p.name ?? "Sin nombre", area: p.dept ?? "—", country: p.country ?? "—", role: p.role ?? "—", hasPdf: seed?.hasPdf ?? false, joinedIso: p.joined ?? "", joinedYear: p.joined ? Number(String(p.joined).slice(0, 4)) : null, lifecycle: p.lifecycle };
   }), [store]);
   const { person: targetPerson } = Route.useSearch();
   useEffect(() => {

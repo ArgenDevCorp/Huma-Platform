@@ -36,14 +36,25 @@ function ErrorComponent({ error, reset }: import("@tanstack/react-router").Error
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold">This page didn't load</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{(error as Error)?.message}</p>
-        <button
-          onClick={() => { router.invalidate(); reset(); }}
-          className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          Try again
-        </button>
+        <h1 className="text-xl font-semibold">Esta pantalla no se pudo abrir</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Probá de nuevo. Si vuelve a pasar, sacale una captura a este mensaje así lo revisamos:
+        </p>
+        <p className="mt-3 break-words rounded-md bg-muted px-3 py-2 font-mono text-xs">{(error as Error)?.message || String(error)}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <button
+            onClick={() => { router.invalidate(); reset(); }}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            Probar de nuevo
+          </button>
+          <button
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center justify-center rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+          >
+            Recargar la página
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -101,6 +112,20 @@ function RootComponent() {
     } catch {
       document.documentElement.classList.remove("dark");
     }
+  }, []);
+  useEffect(() => {
+    // Si se publicó una versión nueva mientras la pestaña estaba abierta, las pantallas que
+    // todavía no se cargaron apuntan a archivos viejos y no abren: se recarga una vez para traer
+    // la versión actual.
+    const onPreloadError = (e: Event) => {
+      e.preventDefault();
+      if (sessionStorage.getItem("huma-reloaded-for-update")) return;
+      sessionStorage.setItem("huma-reloaded-for-update", "1");
+      window.location.reload();
+    };
+    window.addEventListener("vite:preloadError", onPreloadError);
+    const clear = window.setTimeout(() => sessionStorage.removeItem("huma-reloaded-for-update"), 10_000);
+    return () => { window.removeEventListener("vite:preloadError", onPreloadError); window.clearTimeout(clear); };
   }, []);
   return (
     <QueryClientProvider client={queryClient}>

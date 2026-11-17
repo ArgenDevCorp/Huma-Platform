@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { HandCircle } from "@/components/brand";
 import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
 import { peopleEvents } from "@/lib/people-events";
@@ -38,12 +39,12 @@ type CalEvent = {
 };
 
 const TYPE_META: Record<EventType, { label: string; emoji: string; color: string; bg: string; icon: any }> = {
-  birthday:    { label: "Cumpleaños",              emoji: "🎂", color: "#3A1747", bg: "#E8FD65", icon: Cake },
-  anniversary: { label: "Aniversario",             emoji: "🎉", color: "#3A1747", bg: "#A9C9EE", icon: Sparkles },
+  birthday:    { label: "Cumpleaños",              emoji: "🎂", color: "#3A1747", bg: "#FF9EC7", icon: Cake },
+  anniversary: { label: "Aniversario",             emoji: "🎉", color: "#3A1747", bg: "#E8FD65", icon: Sparkles },
   firstMonth:  { label: "Primer mes en la empresa",emoji: "🌱", color: "#3A1747", bg: "#A9C9EE", icon: Sprout },
-  ingreso:     { label: "Ingresos",                emoji: "👋", color: "#3A1747", bg: "#E8FD65", icon: UserPlus },
-  exit:        { label: "Egreso (Último día)",     emoji: "🚪", color: "#3A1747", bg: "#FF9EC7", icon: UserMinus },
-  company:     { label: "Evento de la empresa",    emoji: "🏢", color: "#3A1747", bg: "#A9C9EE", icon: Building2 },
+  ingreso:     { label: "Ingresos",                emoji: "👋", color: "#E8FD65", bg: "#3A1747", icon: UserPlus },
+  exit:        { label: "Egreso (Último día)",     emoji: "🚪", color: "#3A1747", bg: "#EFEDE4", icon: UserMinus },
+  company:     { label: "Evento de la empresa",    emoji: "🏢", color: "#FFFBF5", bg: "#6E5A78", icon: Building2 },
 };
 
 const MONTHS = [
@@ -277,7 +278,7 @@ function CalendarPage() {
               key={k}
               onClick={() => toggleType(k)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+                "inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-all",
                 !active && "opacity-40 grayscale",
               )}
               style={{ background: m.bg, color: m.color }}
@@ -306,7 +307,7 @@ function CalendarPage() {
                   key={i}
                   onClick={() => c.date && openNewAt(c.date)}
                   className={cn(
-                    "group relative min-h-[110px] cursor-pointer border-b border-r border-border p-2 transition-colors hover:bg-accent/30",
+                    "group relative min-h-[110px] cursor-pointer border-b border-r border-border p-2 transition-colors hover:bg-rosa/10",
                     c.day ? "" : "bg-muted/20",
                     (i + 1) % 7 === 0 && "border-r-0",
                   )}
@@ -316,16 +317,17 @@ function CalendarPage() {
                       <div className="mb-1 flex items-center justify-between">
                         <span
                           className={cn(
-                            "inline-grid h-6 w-6 place-items-center rounded-full text-xs font-medium",
-                            isToday ? "bg-primary text-primary-foreground" : "text-foreground",
+                            "relative inline-grid h-6 w-6 place-items-center text-xs",
+                            isToday ? "font-bold text-ciruela dark:text-crema" : "font-medium text-foreground",
                           )}
                         >
                           {c.day}
+                          {isToday && <HandCircle className="absolute -inset-1 h-8 w-8 text-rosa" width={2} />}
                         </span>
                         {evs.length > 0 && (
                           <div className="flex gap-0.5">
                             {Array.from(new Set(evs.map((e) => e.type))).slice(0, 4).map((t) => (
-                              <span key={t} className="h-1.5 w-1.5 rounded-full" style={{ background: TYPE_META[t].color }} />
+                              <span key={t} className="h-2 w-2 rounded-full ring-1 ring-ciruela/20" style={{ background: TYPE_META[t].bg }} />
                             ))}
                           </div>
                         )}
@@ -338,7 +340,7 @@ function CalendarPage() {
                             <button
                               key={e.id}
                               onClick={(ev) => { ev.stopPropagation(); openExisting(e); }}
-                              className="flex w-full items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-left text-[11px] font-medium leading-tight transition-transform hover:scale-[1.02]"
+                              className="flex w-full items-center gap-1 truncate rounded-sm px-1.5 py-0.5 text-left text-[11px] font-medium leading-tight transition-transform hover:scale-[1.02]"
                               style={{ background: m.bg, color: m.color }}
                               title={e.title}
                             >
@@ -393,7 +395,7 @@ function CalendarPage() {
                       <button
                         key={e.id}
                         onClick={(ev) => { ev.stopPropagation(); openExisting(e); }}
-                        className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-medium hover:scale-[1.02] transition-transform"
+                        className="flex w-full items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-xs font-medium hover:scale-[1.02] transition-transform"
                         style={{ background: m.bg, color: m.color }}
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -426,14 +428,14 @@ function CalendarPage() {
           return (
             <Card key={e.id} className="p-3 transition-shadow hover:shadow-md">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl" style={{ background: m.bg, color: m.color }}>
+                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-md" style={{ background: m.bg, color: m.color }}>
                   <span className="text-base font-black leading-none">{pad(day)}</span>
                   <span className="mt-0.5 text-[9px] uppercase tracking-wider">{MONTHS[month].slice(0, 3)}</span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <Icon className="h-3 w-3" style={{ color: m.color }} />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: m.color }}>
+                    <Icon className="h-3 w-3 text-muted-foreground" />
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                       {m.label}
                     </span>
                   </div>
