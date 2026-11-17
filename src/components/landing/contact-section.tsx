@@ -223,8 +223,8 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
           telefono: `${d.area ?? ""} ${d.telefono ?? ""}`.trim(),
           plan, empleados,
           extra: {
-            "¿Cómo nos conociste?": origen, "Medio de comunicación": medio,
-            "Horario de contacto": horario, "Comentario": d.comentario ?? "",
+            "¿Cómo nos conociste?": origen, "¿Cómo preferís que te contactemos?": medio,
+            "¿En qué horario?": horario, "Comentario": d.comentario ?? "",
           },
         },
       });
@@ -244,7 +244,7 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
         <Field label="Apellido"><Input required name="apellido" placeholder="Sommer" /></Field>
         <Field label="Correo empresarial"><Input required name="email" type="email" placeholder="nombre@empresa.com" /></Field>
         <Field label="Nombre de la empresa"><Input required name="empresa" placeholder="Empresa S.A." /></Field>
-        <Field label="Cantidad de empleados">
+        <Field label="Cantidad de colaboradores">
           <Select value={empleados} onValueChange={setEmpleados}>
             <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
             <SelectContent>{TAMANIOS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
@@ -277,13 +277,13 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
             <SelectContent>{ORIGENES.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
-        <Field label="Medio de comunicación">
+        <Field label="¿Cómo preferís que te contactemos?">
           <Select value={medio} onValueChange={setMedio}>
             <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
             <SelectContent>{MEDIOS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
-        <Field label="Horario de contacto">
+        <Field label="¿En qué horario?">
           <Select value={horario} onValueChange={setHorario}>
             <SelectTrigger><SelectValue placeholder="Elegí una opción" /></SelectTrigger>
             <SelectContent>{HORARIOS.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
@@ -300,7 +300,7 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
         </div>
       )}
 
-      <Field label="Consulta o comentario (opcional)">
+      <Field label="¿Algo más que quieras contarnos? (opcional)">
         <Textarea name="comentario" rows={2} placeholder="Contanos qué necesitás" />
       </Field>
 
@@ -387,7 +387,7 @@ function PartnerForm() {
         <Field label="¿Qué aporte podrías dar a nuestra comunidad?">
           <Textarea required name="aporte" rows={3} placeholder="Contanos sobre tu red, tu experiencia o tu propuesta" />
         </Field>
-        <Field label="Consulta o comentario (opcional)">
+        <Field label="¿Algo más que quieras contarnos? (opcional)">
           <Textarea name="comentario" rows={3} placeholder="Algo más que quieras contarnos" />
         </Field>
       </div>
@@ -445,8 +445,10 @@ export function ContactSection() {
                 <span className="relative inline-block">HUMA<HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-white" width={3} /></span></>
             )}
           </h2>
-          <p className="mt-2 text-sm text-ciruela/80 sm:text-base">
-            {tab === "contratar" ? "Contanos de tu equipo y te contactamos en menos de 48 h." : "Sumate a la red de partners que acercan HUMA a más equipos."}
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-ciruela/85 sm:text-base">
+            {tab === "contratar"
+              ? "Contanos de tu equipo y te contactamos en menos de 48 h."
+              : "¿Tenés un producto o servicio para equipos de trabajo? Sumate como partner. Las empresas que usan HUMA acceden a beneficios exclusivos de nuestros partners: catering, viandas, merch de bienvenida, servicio técnico y más. Vos sumás un descuento y llegás a equipos que buscan exactamente lo que ofrecés."}
           </p>
         </div>
 

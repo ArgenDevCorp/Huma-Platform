@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { MODULES, ModuleCard } from "@/components/landing/module-cards";
 import { ContactSection } from "@/components/landing/contact-section";
 import { PricingSection } from "@/components/landing/pricing-section";
+import { AboutSection } from "@/components/landing/about-section";
 
 
 
@@ -71,9 +72,10 @@ function Nav() {
           <span className="sm:hidden"><HumaLogo size="sm" /></span>
           <span className="hidden sm:inline-flex"><HumaLogo size="md" /></span>
         </Link>
-        <nav className="hidden items-center gap-10 text-base font-medium md:flex">
+        <nav className="hidden items-center gap-8 text-base font-medium lg:flex">
           <a href="#modulos" onClick={handle("modulos")} className="font-display transition-opacity hover:opacity-70">Producto</a>
           <a href="#precios" onClick={handle("precios")} className="font-display transition-opacity hover:opacity-70">Precios</a>
+          <a href="#nosotros" onClick={handle("nosotros")} className="font-display transition-opacity hover:opacity-70">Quiénes somos</a>
           <a href="#contacto" onClick={handle("contacto")} className="font-display transition-opacity hover:opacity-70">Contacto</a>
         </nav>
         <div className="flex items-center gap-1.5 sm:gap-3">
@@ -91,9 +93,9 @@ function Nav() {
         </div>
       </div>
 
-      {/* Barra de progreso de lectura */}
-      <div className="h-[3px] w-full">
-        <div className="h-full bg-rosa transition-[width] duration-150 ease-out" style={{ width: `${progress * 100}%` }} />
+      {/* Avance de lectura: la onda rosa de la H se dibuja a medida que se baja. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[7px] h-[14px]">
+        <div className="huma-wave-line h-full transition-[width] duration-150 ease-out" style={{ width: `${progress * 100}%` }} />
       </div>
     </header>
   );
@@ -174,7 +176,7 @@ function ModulesSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map((m) => (
             <ModuleCard key={m.name} m={m} />
           ))}
@@ -218,54 +220,32 @@ function FinalCTA() {
           </span>
         </h2>
 
-        <p className="mt-10 text-sm font-semibold uppercase tracking-[0.3em] text-crema/80">
-          Contactanos
-        </p>
-
-        <div className="mt-8 flex items-center justify-center gap-5">
-          <SocialIcon href="https://mail.google.com/mail/?view=cm&fs=1&to=opsbyhuma@gmail.com" label="Gmail" bg="#F7F5EE">
-            <GmailIcon />
-          </SocialIcon>
-          <SocialIcon label="WhatsApp" bg="#F7F5EE">
-            <WhatsappIcon />
-          </SocialIcon>
-          <SocialIcon label="Instagram" bg="#F7F5EE">
-            <InstagramIcon />
-          </SocialIcon>
-          <SocialIcon label="LinkedIn" bg="#F7F5EE">
-            <LinkedinIcon />
-          </SocialIcon>
-        </div>
+        {(SOCIAL.linkedin || SOCIAL.instagram) && (
+          <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
+            {SOCIAL.linkedin && <SocialLink href={SOCIAL.linkedin} label="Seguinos en LinkedIn"><LinkedinIcon /></SocialLink>}
+            {SOCIAL.instagram && <SocialLink href={SOCIAL.instagram} label="Seguinos en Instagram"><InstagramIcon /></SocialLink>}
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-function SocialIcon({
-  href,
-  label,
-  children,
-  bg,
-}: {
-  href?: string;
-  label: string;
-  children: React.ReactNode;
-  bg: string;
-}) {
-  const cls =
-    "grid h-16 w-16 place-items-center rounded-md transition-transform duration-300 hover:-translate-y-1 sm:h-20 sm:w-20";
-  // Canal sin link todavía: no se muestra. Aparece solo al cargarle la URL o el número real.
-  if (!href) return null;
+// Redes de HUMA: cuando tengan link, aparecen los accesos en el cierre y en el pie.
+const SOCIAL = { linkedin: "", instagram: "" };
+
+function SocialLink({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
   return (
-    <a href={href} aria-label={label} target="_blank" rel="noreferrer" className={cls} style={{ background: bg }}>
+    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 border border-white/40 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white hover:text-ciruela">
       {children}
+      {label}
     </a>
   );
 }
 
 function LinkedinIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
       <rect x="2" y="2" width="20" height="20" rx="4" fill="#0A66C2" />
       <path
         fill="#fff"
@@ -275,34 +255,9 @@ function LinkedinIcon() {
   );
 }
 
-function GmailIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
-
-      <path fill="#4285F4" d="M22 6.5v11a1.5 1.5 0 0 1-1.5 1.5H18V8.3l-6 4.5-6-4.5V19H3.5A1.5 1.5 0 0 1 2 17.5v-11A1.5 1.5 0 0 1 3.5 5H4l8 6 8-6h.5A1.5 1.5 0 0 1 22 6.5Z" />
-      <path fill="#34A853" d="M18 19V8.3l4-3V17.5a1.5 1.5 0 0 1-1.5 1.5H18Z" />
-      <path fill="#FBBC04" d="M6 19V8.3L2 5.3V17.5A1.5 1.5 0 0 0 3.5 19H6Z" />
-      <path fill="#EA4335" d="M6 8.3 12 12.8 18 8.3V5L12 9.5 6 5v3.3Z" />
-      <path fill="#C5221F" d="M2 5.3 6 8.3V5H3.5A1.5 1.5 0 0 0 2 6.5v-1.2Z" />
-    </svg>
-  );
-}
-
-function WhatsappIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
-
-      <path
-        fill="#25D366"
-        d="M20.5 3.5A11 11 0 0 0 3.2 17l-1.2 4.5L6.7 20a11 11 0 0 0 13.8-16.5Zm-8.5 17a9 9 0 0 1-4.6-1.3l-.3-.2-2.7.8.8-2.6-.2-.3A9 9 0 1 1 12 20.5Zm5-6.7c-.3-.1-1.6-.8-1.9-.9-.3-.1-.4-.1-.6.1l-.8 1c-.2.2-.3.2-.6.1-1.6-.8-2.7-1.4-3.8-3.2-.3-.5.3-.4.8-1.4.1-.2 0-.3 0-.5l-.9-2c-.2-.5-.4-.4-.6-.5h-.5c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.2 3.4 5.3 4.6 2 .8 2.7.8 3.7.7.6-.1 1.7-.7 2-1.3.2-.7.2-1.2.2-1.3-.1-.1-.3-.2-.6-.3Z"
-      />
-    </svg>
-  );
-}
-
 function InstagramIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-11 w-11" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
 
       <defs>
         <radialGradient id="igGrad" cx="30%" cy="110%" r="120%">
@@ -325,9 +280,11 @@ function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 text-sm text-muted-foreground md:flex-row">
         <div className="flex flex-col items-center gap-3 sm:flex-row">
           <HumaLogo size="sm" />
-          <p>© 2026 HUMA Labs. Recursos más simples, inteligentes y humanos.</p>
+          <p>© 2026 HUMA Labs. Gestión de personas, hecha por personas.</p>
         </div>
         <div className="flex gap-6">
+          {SOCIAL.linkedin && <a href={SOCIAL.linkedin} target="_blank" rel="noreferrer" className="hover:text-foreground">LinkedIn</a>}
+          {SOCIAL.instagram && <a href={SOCIAL.instagram} target="_blank" rel="noreferrer" className="hover:text-foreground">Instagram</a>}
           <Link to="/privacidad" className="hover:text-foreground">Privacidad</Link>
           <Link to="/terminos" className="hover:text-foreground">Términos</Link>
           <Link to="/seguridad" className="hover:text-foreground">Seguridad</Link>
@@ -345,6 +302,7 @@ function Landing() {
         <Hero />
         <ModulesSection />
         <PricingSection />
+        <AboutSection className={SCREEN} />
         <ContactSection />
         <FinalCTA />
       </main>

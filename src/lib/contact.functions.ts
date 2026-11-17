@@ -59,7 +59,7 @@ export const submitContactForm = createServerFn({ method: "POST" })
       `País: ${data.pais || "-"}`,
       `Teléfono: ${data.telefono || "-"}`,
       `Plan seleccionado: ${data.plan || "-"}`,
-      `Cantidad de empleados: ${data.empleados || "-"}`,
+      `Cantidad de colaboradores: ${data.empleados || "-"}`,
       ...Object.entries(data.extra).map(([k, v]) => `${k}: ${v || "-"}`),
       "",
       `Recibido: ${fecha}`,

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HandUnderline } from "@/components/brand";
 import { BarChart3, CalendarDays, ChevronDown, ClipboardCheck, FileSignature, FolderOpen, LogOut, Mail, MessageSquareText, Users, type LucideIcon } from "lucide-react";
 
 export type ModuleItem = {
@@ -25,8 +26,7 @@ export const MODULES: ModuleItem[] = [
   },
   {
     icon: Users,
-    name: "Mi equipo",
-    subtitle: "Base de colaboradores",
+    name: "Base de colaboradores",
     question: "¿Tenés información de tus colaboradores repartida en distintos archivos?",
     solution:
       "Centralizá la información de tu equipo y accedé rápidamente a la nómina actual, históricos, bajas y próximos ingresos.",
@@ -56,7 +56,7 @@ export const MODULES: ModuleItem[] = [
     name: "Offboarding",
     question: "¿Una baja implica acordarte de todo lo que hay que hacer?",
     solution:
-      "HUMA organiza el proceso de salida mediante tareas, responsables y seguimiento para que nada quede pendiente.",
+      "Las despedidas ya son difíciles. Desde HUMA nos ocupamos de organizar el proceso de salida mediante tareas, responsables y seguimiento para que nada quede pendiente.",
     preview: ["Comunicación", "Devolución de equipos", "Documentación final"],
     tint: "#FF9EC7",
   },
@@ -65,7 +65,7 @@ export const MODULES: ModuleItem[] = [
     name: "Calendarios",
     question: "¿Te enterás tarde de cumpleaños, aniversarios o ingresos?",
     solution:
-      "HUMA organiza automáticamente los eventos importantes del equipo y permite generar acciones desde el calendario.",
+      "Cumpleaños, aniversarios e ingresos se organizan solos. El saludo sale a tiempo, siempre.",
     preview: ["Cumpleaños", "Aniversarios", "Ingresos", "Egresos"],
     tint: "#E8FD65",
   },
@@ -126,6 +126,7 @@ export function ModuleCard({ m }: { m: ModuleItem }) {
 
       {open && (
         <div className="mt-4 border-t border-border/50 pt-3">
+          <HandUnderline className="mb-2 h-2 w-16 text-rosa" width={2.5} />
           <p className="text-sm leading-relaxed text-foreground/90">{m.solution}</p>
           {m.highlight ? (
             <p className="mt-3 inline-flex items-center gap-2 rounded-none bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
