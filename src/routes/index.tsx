@@ -8,6 +8,7 @@ import { MODULES, ModuleCard } from "@/components/landing/module-cards";
 import { ContactSection } from "@/components/landing/contact-section";
 import { PricingSection } from "@/components/landing/pricing-section";
 import { AboutSection } from "@/components/landing/about-section";
+import { MIDDLE_SECTION, SectionHeader } from "@/components/landing/section-header";
 
 
 
@@ -161,20 +162,11 @@ function Hero() {
 
 function ModulesSection() {
   return (
-    <section id="modulos" className={cn("relative overflow-hidden bg-background py-20", SCREEN, "lg:py-6")}>
-      <div className="relative z-10 mx-auto w-full max-w-6xl px-6">
-        <div className="mb-6 text-center">
-          <h2 className="mx-auto text-4xl sm:text-5xl lg:text-4xl xl:text-5xl">
-            HUMA te acompaña en{" "}
-            <span className="relative inline-block">
-              cada etapa.
-              <HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-rosa" width={3} />
-            </span>
-          </h2>
-          <p className="mx-auto mt-2 max-w-2xl text-base text-muted-foreground sm:text-lg">
-            Gestioná cada etapa de la experiencia de tus colaboradores desde un solo lugar.
-          </p>
-        </div>
+    <section id="modulos" className={cn(MIDDLE_SECTION, SCREEN, "lg:py-10")}>
+      <div className="mx-auto w-full max-w-6xl px-6">
+        <SectionHeader tag="Producto" before="HUMA te acompaña en " highlight="cada etapa." className="mb-8">
+          Gestioná cada etapa de la experiencia de tus colaboradores desde un solo lugar.
+        </SectionHeader>
 
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map((m) => (
