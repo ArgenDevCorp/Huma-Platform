@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
-import { Check, ChevronDown, Minus, Sparkles, Users } from "lucide-react";
+import { Check, ChevronDown, Minus, Users } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { HandCircle, HandUnderline } from "@/components/brand";
+import { CARD, MIDDLE_SECTION, SectionHeader } from "@/components/landing/section-header";
 import { selectPlanAndScroll } from "@/components/landing/contact-section";
 import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
 import {
@@ -48,59 +48,32 @@ export function PricingSection() {
   const setSeatsSafe = (v: number) => setSeats(Math.min(MAX_SEATS, Math.max(1, Math.round(v) || 1)));
 
   return (
-    <section id="precios" className="relative scroll-mt-[84px] overflow-hidden bg-white py-20 dark:bg-[#2D1338] lg:py-24">
-      <div className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6">
+    <section id="precios" className={cn(MIDDLE_SECTION, "scroll-mt-[84px] overflow-hidden")}>
+      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+        <SectionHeader tag="Precios de lanzamiento" before="Precios simples, que " highlight="crecen" after=" con tu equipo">
+          <span className="font-semibold text-ciruela dark:text-crema">Precios claros. Como tiene que ser.</span> Pagás según cuántas personas tiene tu equipo. Sin letra chica.
+        </SectionHeader>
+
         {/* Clientes Fundadores */}
-        <div className="relative mb-12 flex flex-col items-start gap-4 rounded-md bg-rosa p-5 text-ciruela sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 shrink-0 bg-ciruela px-2 py-1 font-display text-sm font-extrabold text-lima">5</span>
-            <div>
-              <p className="font-display text-lg font-extrabold leading-snug sm:text-xl">
-                Buscamos{" "}
-                <span className="relative inline-block">
-                  5 empresas
-                  <HandCircle className="absolute -inset-x-[10%] -inset-y-[30%] h-[160%] w-[120%] text-ciruela" width={2} />
-                </span>{" "}
-                para construir HUMA juntas.
-              </p>
-              <p className="mt-1 text-sm text-ciruela/85">
-                Vos nos contás qué funciona y qué falta. Nosotras te damos 30% de descuento durante un año. Un trato justo.
-              </p>
-            </div>
+        <div className={cn("mx-auto mt-10 flex max-w-4xl flex-col items-start gap-4 border-l-4 border-l-rosa p-5 sm:flex-row sm:items-center sm:justify-between", CARD)}>
+          <div>
+            <span className="inline-block bg-rosa px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ciruela">Clientes fundadores</span>
+            <p className="mt-2 font-display text-lg leading-snug">Buscamos 5 empresas para construir HUMA juntas.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Vos nos contás qué funciona y qué falta. Nosotras te damos 30% de descuento durante un año. Un trato justo.
+            </p>
           </div>
           <button
             type="button"
             onClick={() => selectPlanAndScroll("Clientes Fundadores")}
-            className="shrink-0 rounded-none bg-ciruela px-5 py-3 text-sm font-semibold text-crema transition-opacity hover:opacity-90"
+            className="shrink-0 bg-ciruela px-5 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
           >
             Quiero uno de los 5 lugares
           </button>
         </div>
 
-        {/* Título */}
-        <div className="mx-auto max-w-4xl text-center">
-          <span className="inline-block rounded-none bg-lima px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-ciruela">
-            Precios de lanzamiento
-          </span>
-          <h2 className="mt-5 text-4xl leading-[1.05] sm:text-5xl">
-            Precios simples, que{" "}
-            <span className="relative inline-block">
-              crecen
-              <HandUnderline className="absolute -bottom-2 left-0 h-3 w-full text-rosa" />
-            </span>{" "}
-            con tu equipo
-          </h2>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
-            <span className="font-semibold text-ciruela">Precios claros. Como tiene que ser.</span> Pagás según cuántas personas tiene tu equipo.{" "}
-            <span className="relative inline-block whitespace-nowrap text-ciruela">
-              Sin letra chica.
-              <HandUnderline className="absolute -bottom-1.5 left-0 h-2.5 w-full text-rosa" width={2.5} />
-            </span>
-          </p>
-        </div>
-
         {/* Mensual / anual, calculadora y moneda */}
-        <div className="mx-auto mt-10 grid max-w-4xl gap-6 rounded-3xl border border-border bg-crema/60 p-5 dark:bg-card sm:p-6 lg:grid-cols-[auto_1fr_auto] lg:items-center lg:gap-8">
+        <div className="mx-auto mt-4 grid max-w-4xl gap-6 border border-ciruela/15 bg-white p-5 dark:bg-card sm:p-6 lg:grid-cols-[auto_1fr_auto] lg:items-center lg:gap-8">
           <div className="flex flex-col items-start gap-2">
             <div role="radiogroup" aria-label="Forma de pago" className="inline-flex rounded-none border border-border bg-card p-1">
               {(["mensual", "anual"] as const).map((b) => (
@@ -247,7 +220,7 @@ export function PricingSection() {
           </button>
         </div>
         {showTable && (
-          <div className="mt-6 overflow-x-auto rounded-3xl border border-border">
+          <div className="mt-6 overflow-x-auto border border-ciruela/15">
             <table className="w-full min-w-[620px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-crema/60 dark:bg-card">

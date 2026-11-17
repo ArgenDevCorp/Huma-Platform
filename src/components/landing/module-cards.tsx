@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { HandUnderline } from "@/components/brand";
+import { CARD } from "@/components/landing/section-header";
+import { cn } from "@/lib/utils";
 import { BarChart3, CalendarDays, ChevronDown, ClipboardCheck, FileSignature, FolderOpen, LogOut, Mail, MessageSquareText, Users, type LucideIcon } from "lucide-react";
 
 export type ModuleItem = {
@@ -102,11 +103,10 @@ export const MODULES: ModuleItem[] = [
 export function ModuleCard({ m }: { m: ModuleItem }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-card p-4 transition-transform duration-300 hover:-translate-y-0.5">
+    <div className={cn("group relative flex flex-col overflow-hidden p-5 transition-colors hover:border-ciruela/40", CARD)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          {/* Ícono ciruela sobre un color de la paleta, como en el mosaico del brief */}
-          <span className="grid h-10 w-10 place-items-center rounded-2xl text-ciruela" style={{ background: m.tint }}>
+          <span className="grid h-10 w-10 place-items-center bg-rosa text-ciruela">
             <m.icon className="h-5 w-5" />
           </span>
           <h3 className="mt-3 text-xl text-foreground">{m.name}</h3>
@@ -126,7 +126,6 @@ export function ModuleCard({ m }: { m: ModuleItem }) {
 
       {open && (
         <div className="mt-4 border-t border-border/50 pt-3">
-          <HandUnderline className="mb-2 h-2 w-16 text-rosa" width={2.5} />
           <p className="text-sm leading-relaxed text-foreground/90">{m.solution}</p>
           {m.highlight ? (
             <p className="mt-3 inline-flex items-center gap-2 rounded-none bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
