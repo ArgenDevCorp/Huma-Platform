@@ -300,9 +300,9 @@ function Onboarding() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {stats.map((k) => {
             const tones = {
-              violet: { bg: "#CBB7FF", color: VIOLET },
+              violet: { bg: "#A9C9EE", color: VIOLET },
               turq:   { bg: "#A9C9EE", color: TURQ },
-              yellow: { bg: "#D7F54A", color: "#3A1747" },
+              yellow: { bg: "#E8FD65", color: "#3A1747" },
             };
             const t = tones[k.tone];
             return (

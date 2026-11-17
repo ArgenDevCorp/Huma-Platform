@@ -14,11 +14,11 @@ type Report = ReturnType<typeof analyzeRun>;
 export const SURVEY_COLORS = { fav: "#3A1747", neu: "#C9BFD3", unf: "#D6457F", line2: "#7254C9" };
 const STATUS_STYLE = {
   good: "bg-lima text-ciruela",
-  watch: "bg-lila text-ciruela",
+  watch: "bg-celeste text-ciruela",
   risk: "bg-rosa text-ciruela",
 } as const;
-/** Celda del mapa de calor: lima si es fortaleza, lila si está en zona media, rosa si es foco. */
-const heat = (v: number | null) => (v === null ? "bg-muted/50 text-muted-foreground" : v >= 75 ? "bg-lima text-ciruela" : v >= 60 ? "bg-lila/60 text-ciruela" : "bg-rosa text-ciruela");
+/** Celda del mapa de calor: lima si es fortaleza, celeste si está en zona media, rosa si es foco. */
+const heat = (v: number | null) => (v === null ? "bg-muted/50 text-muted-foreground" : v >= 75 ? "bg-lima text-ciruela" : v >= 60 ? "bg-celeste/60 text-ciruela" : "bg-rosa text-ciruela");
 const fmtDate = (d: string) => d.split("-").reverse().join("/");
 
 function Section({ title, hint, children, className }: { title: string; hint?: string; children: React.ReactNode; className?: string }) {
@@ -88,7 +88,7 @@ export function SurveyReport({ report }: { report: Report }) {
     <div ref={ref} className="space-y-4">
       {/* Encabezado */}
       <div className="relative overflow-hidden rounded-2xl bg-ciruela p-6 text-crema">
-        <HumaIsotype variant="negativo" className="pointer-events-none absolute -right-6 -top-6 h-36 w-36 opacity-15" />
+        <HumaIsotype variant="negativo" className="pointer-events-none absolute right-6 top-6 hidden h-12 w-[4.5rem] sm:block" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lima">Resumen inteligente</p>
@@ -223,7 +223,7 @@ export function SurveyReport({ report }: { report: Report }) {
 
       {/* Mapa de calor por área */}
       {shownAreas.length > 1 && (
-        <Section title="Mapa por área" hint={`Favorabilidad por área y dimensión. Lima: fortaleza (75%+) · lila: atención (60–74%) · rosa: foco (<60%). Áreas con menos de ${MIN_GROUP} respuestas no se muestran para cuidar el anonimato.`}>
+        <Section title="Mapa por área" hint={`Favorabilidad por área y dimensión. Lima: fortaleza (75%+) · celeste: atención (60–74%) · rosa: foco (<60%). Áreas con menos de ${MIN_GROUP} respuestas no se muestran para cuidar el anonimato.`}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] border-separate border-spacing-1 text-xs">
               <thead>

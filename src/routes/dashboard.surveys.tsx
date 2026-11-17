@@ -44,7 +44,7 @@ function CategoryAccordion({
         className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-muted/40"
       >
         <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 place-items-center rounded-xl bg-lila text-ciruela">
+          <div className="grid h-9 w-9 place-items-center rounded-xl bg-celeste text-ciruela">
             <FileText className="h-4 w-4" />
           </div>
           <div>

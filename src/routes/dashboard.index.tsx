@@ -19,9 +19,9 @@ export const Route = createFileRoute("/dashboard/")({ head: () => humaHead("Inic
 const CATEGORIES: { id: NewsCategory; title: string; hint: string; empty: string; icon: LucideIcon; tint: string; column: 0 | 1; all: { label: string; to: string } }[] = [
   { id: "ingresos", title: "Próximos ingresos", hint: `por arrancar su onboarding · próximas ${UPCOMING_WEEKS + 1} semanas`, empty: "No hay ingresos en camino.", icon: UserPlus, tint: "#A9C9EE", column: 0, all: { label: "Ver onboarding", to: "/dashboard/onboarding" } },
   { id: "bajas", title: "Bajas", hint: "planificadas para esta semana", empty: "No hay bajas planificadas esta semana.", icon: LogOut, tint: "#FF9EC7", column: 0, all: { label: "Ver offboarding", to: "/dashboard/offboarding" } },
-  { id: "cumpleanos", title: "Cumpleaños", hint: "esta semana", empty: "Nadie cumple años esta semana.", icon: Cake, tint: "#D7F54A", column: 1, all: { label: "Ver calendario", to: "/dashboard/calendar" } },
-  { id: "aniversarios", title: "Aniversarios", hint: "esta semana", empty: "No hay aniversarios esta semana.", icon: PartyPopper, tint: "#CBB7FF", column: 1, all: { label: "Ver calendario", to: "/dashboard/calendar" } },
-  { id: "eventos", title: "Eventos", hint: "esta semana", empty: "No hay eventos de la empresa esta semana.", icon: Building2, tint: "#CBB7FF", column: 1, all: { label: "Ver calendario", to: "/dashboard/calendar" } },
+  { id: "cumpleanos", title: "Cumpleaños", hint: "esta semana", empty: "Nadie cumple años esta semana.", icon: Cake, tint: "#E8FD65", column: 1, all: { label: "Ver calendario", to: "/dashboard/calendar" } },
+  { id: "aniversarios", title: "Aniversarios", hint: "esta semana", empty: "No hay aniversarios esta semana.", icon: PartyPopper, tint: "#A9C9EE", column: 1, all: { label: "Ver calendario", to: "/dashboard/calendar" } },
+  { id: "eventos", title: "Eventos", hint: "esta semana", empty: "No hay eventos de la empresa esta semana.", icon: Building2, tint: "#A9C9EE", column: 1, all: { label: "Ver calendario", to: "/dashboard/calendar" } },
 ];
 /** Filas visibles por bloque antes de "Ver más". */
 const MAX_ROWS = 8;
@@ -46,7 +46,7 @@ function NewsRow({ item, today }: { item: NewsItem; today: string }) {
           <span className="block truncate text-sm font-semibold">{item.title}</span>
           <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>
         </span>
-        <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold", when === "Hoy" ? "bg-lima text-ciruela" : "bg-muted text-muted-foreground")}>{when}</span>
+        <span className={cn("shrink-0 rounded-sm px-2.5 py-0.5 text-[11px] font-semibold", when === "Hoy" ? "bg-lima text-ciruela" : "bg-muted text-muted-foreground")}>{when}</span>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
       </Link>
     </li>
@@ -99,7 +99,7 @@ function Home() {
               key={c.id}
               href={`#${c.id}`}
               onClick={(e) => { e.preventDefault(); document.getElementById(c.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-              className={cn("inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors hover:border-ciruela/40", n ? "border-border bg-card font-medium" : "border-dashed border-border text-muted-foreground")}
+              className={cn("inline-flex items-center gap-2 rounded-md border px-3.5 py-1.5 text-sm transition-colors hover:border-ciruela/40", n ? "border-border bg-card font-medium" : "border-dashed border-border text-muted-foreground")}
             >
               <span className="grid h-6 w-6 place-items-center rounded-full text-ciruela" style={{ background: c.tint }}><c.icon className="h-3.5 w-3.5" /></span>
               <b className="font-display text-base">{n}</b> {c.title.toLowerCase()}
@@ -136,7 +136,7 @@ function Home() {
                     <button
                       type="button"
                       onClick={() => setExpanded((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })}
-                      className="mt-3 w-full rounded-full border border-border py-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-ciruela/40 hover:text-foreground"
+                      className="mt-3 w-full rounded-md border border-border py-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-ciruela/40 hover:text-foreground"
                     >
                       {open ? "Ver menos" : `Ver ${items.length - MAX_ROWS} más`}
                     </button>

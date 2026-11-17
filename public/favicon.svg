@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
-  <!-- Ícono de app del brief: fondo lima, H Unión al ~65 %. Por debajo de 20 px se engrosa la onda. -->
-  <rect width="160" height="160" rx="36" fill="#D7F54A"/>
-  <g transform="translate(28 28) scale(0.65)">
-    <rect x="26" y="16" width="38" height="128" rx="19" fill="#3A1747"/>
-    <rect x="96" y="16" width="38" height="128" rx="19" fill="#3A1747"/>
-    <path d="M14 88C34 60 58 106 80 80C100 56 124 66 148 76" fill="none" stroke="#FF9EC7" stroke-width="20" stroke-linecap="round"/>
+  <!-- Ícono de app del manual (pág. 38 y 40): fondo lima con la H y su onda rosa. -->
+  <rect width="160" height="160" rx="32" fill="#E8FD65"/>
+  <g transform="translate(6 26) scale(0.18)">
+    <path d="M228 102H363Q356 300 363 498H228Q235 300 228 102Z" fill="#3A1747"/>
+    <path d="M145 347C190 300 215 280 245 284C290 290 320 340 372 338C420 336 460 260 520 232C570 210 630 240 671 315" fill="none" stroke="#FF9EC7" stroke-width="72"/>
+    <path d="M478 102H612Q604 300 612 498H478Q486 300 478 102Z" fill="#3A1747"/>
   </g>
 </svg>

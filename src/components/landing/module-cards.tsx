@@ -21,7 +21,7 @@ export const MODULES: ModuleItem[] = [
     solution:
       "Con HUMA organizás todo el proceso de onboarding en un solo lugar, desde el preboarding hasta los primeros meses del colaborador.",
     preview: ["Pre-boarding", "Día 1", "Primera semana", "Seguimiento"],
-    tint: "#CBB7FF",
+    tint: "#FF9EC7",
   },
   {
     icon: Users,
@@ -31,7 +31,7 @@ export const MODULES: ModuleItem[] = [
     solution:
       "Centralizá la información de tu equipo y accedé rápidamente a la nómina actual, históricos, bajas y próximos ingresos.",
     preview: ["Colaboradores actuales", "Próximos ingresos", "Bajas", "Historial"],
-    tint: "#D7F54A",
+    tint: "#E8FD65",
   },
   {
     icon: FolderOpen,
@@ -40,7 +40,7 @@ export const MODULES: ModuleItem[] = [
     solution:
       "Centralizá los legajos y documentos de cada persona en un único lugar, organizados y fáciles de encontrar.",
     preview: ["Personal", "Laboral", "Compensaciones", "Recibos"],
-    tint: "#D7F54A",
+    tint: "#E8FD65",
   },
   {
     icon: FileSignature,
@@ -49,7 +49,7 @@ export const MODULES: ModuleItem[] = [
     solution:
       "Gestioná documentos, firmas y archivado desde HUMA y mantené cada documento automáticamente asociado al legajo correspondiente.",
     preview: ["Enviar a firma", "Pendientes", "Firmados", "Archivado automático"],
-    tint: "#A9C9EE",
+    tint: "#FF9EC7",
   },
   {
     icon: LogOut,
@@ -67,7 +67,7 @@ export const MODULES: ModuleItem[] = [
     solution:
       "HUMA organiza automáticamente los eventos importantes del equipo y permite generar acciones desde el calendario.",
     preview: ["Cumpleaños", "Aniversarios", "Ingresos", "Egresos"],
-    tint: "#D7F54A",
+    tint: "#E8FD65",
   },
   {
     icon: BarChart3,
@@ -76,7 +76,7 @@ export const MODULES: ModuleItem[] = [
     solution:
       "Transformá los datos de tu equipo en información clara, métricas e insights que te permitan tomar decisiones basadas en datos y entender la evolución de tu organización.",
     preview: ["Rotación", "Ingresos y bajas", "Evolución de nómina"],
-    tint: "#CBB7FF",
+    tint: "#FF9EC7",
   },
   {
     icon: MessageSquareText,
@@ -86,7 +86,7 @@ export const MODULES: ModuleItem[] = [
       "Creá encuestas, analizá resultados y obtené insights inteligentes por área, dimensión y período.",
     highlight: "Resumen e insights generados con IA",
     preview: ["Pulso", "Clima", "Capacitaciones", "Eventos"],
-    tint: "#A9C9EE",
+    tint: "#FF9EC7",
   },
   {
     icon: Mail,
@@ -95,7 +95,7 @@ export const MODULES: ModuleItem[] = [
     solution:
       "Creá y reutilizá plantillas de comunicación para onboarding, cumpleaños, aniversarios, encuestas, eventos y mucho más.",
     preview: ["Bienvenida", "Cumpleaños", "Documentación", "Encuestas"],
-    tint: "#D7F54A",
+    tint: "#E8FD65",
   },
 ];
 
@@ -128,7 +128,7 @@ export function ModuleCard({ m }: { m: ModuleItem }) {
         <div className="mt-4 border-t border-border/50 pt-3">
           <p className="text-sm leading-relaxed text-foreground/90">{m.solution}</p>
           {m.highlight ? (
-            <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+            <p className="mt-3 inline-flex items-center gap-2 rounded-none bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
               {m.highlight}
             </p>
           ) : null}

@@ -422,7 +422,7 @@ function Offboarding() {
         {stats.map((k) => {
           const tones = {
             coral:  { bg: "#FF9EC7", color: CORAL },
-            violet: { bg: "#CBB7FF", color: VIOLET },
+            violet: { bg: "#A9C9EE", color: VIOLET },
             turq:   { bg: "#A9C9EE", color: TURQ },
           };
           const t = tones[k.tone];
