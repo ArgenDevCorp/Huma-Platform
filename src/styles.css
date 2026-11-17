@@ -93,7 +93,7 @@ html, body { font-family: var(--font-sans); }
   --popover-foreground: #3A1747;
   --primary: #3A1747;                            /* botones e íconos en ciruela */
   --primary-foreground: #F7F5EE;
-  --secondary: #E4EEFA;                          /* celeste suave */
+  --secondary: #FFE3EF;                          /* rosa suave (antes celeste: ahora se reparte la paleta) */
   --secondary-foreground: #3A1747;
   --muted: #EFEDE4;
   --muted-foreground: #6E5A78;                   /* ciruela atenuado, AA sobre crema */
@@ -112,7 +112,7 @@ html, body { font-family: var(--font-sans); }
   --chart-2: #E8FD65;                            /* lima */
   --chart-3: #FF9EC7;                            /* rosa */
   --chart-4: #A9C9EE;                            /* celeste */
-  --chart-5: #A9C9EE;                            /* celeste */
+  --chart-5: #9C8BA3;                            /* ciruela apagado */
   --sidebar: #FFFFFF;
   --sidebar-foreground: #3A1747;
   --sidebar-primary: #3A1747;
@@ -239,6 +239,47 @@ html, body { font-family: var(--font-sans); }
     radial-gradient(ellipse 70% 60% at 0% 100%, rgb(255 158 199 / 0.45) 0%, transparent 60%),
     #24102D;
 }
+
+/* Secciones del medio de la landing: blanco con manchas muy esfumadas de la paleta, que
+   retoman el degradé del inicio sin competir con el contenido. Cada sección las ubica distinto. */
+.huma-soft-bg {
+  background:
+    radial-gradient(ellipse 45% 40% at 0% 0%, rgb(255 158 199 / 0.28) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 45% at 100% 100%, rgb(232 253 101 / 0.30) 0%, transparent 70%),
+    #FFFFFF;
+}
+.huma-soft-bg.huma-soft-alt {
+  background:
+    radial-gradient(ellipse 45% 35% at 100% 0%, rgb(255 158 199 / 0.26) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 0% 60%, rgb(169 201 238 / 0.22) 0%, transparent 70%),
+    radial-gradient(ellipse 45% 35% at 90% 100%, rgb(232 253 101 / 0.26) 0%, transparent 70%),
+    #FFFFFF;
+}
+.dark .huma-soft-bg {
+  background:
+    radial-gradient(ellipse 45% 40% at 0% 0%, rgb(255 158 199 / 0.14) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 45% at 100% 100%, rgb(232 253 101 / 0.08) 0%, transparent 70%),
+    #2D1338;
+}
+
+/* Chat de Humi: degradé muy esfumado de rosa, lima y celeste sobre crema. */
+.huma-humi-bg {
+  background:
+    radial-gradient(ellipse 80% 45% at 100% 0%, rgb(255 158 199 / 0.30) 0%, transparent 70%),
+    radial-gradient(ellipse 70% 40% at 0% 55%, rgb(169 201 238 / 0.22) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 40% at 60% 100%, rgb(232 253 101 / 0.28) 0%, transparent 70%),
+    #FFFBF5;
+}
+.dark .huma-humi-bg {
+  background:
+    radial-gradient(ellipse 80% 45% at 100% 0%, rgb(255 158 199 / 0.16) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 40% at 60% 100%, rgb(232 253 101 / 0.08) 0%, transparent 70%),
+    #2D1338;
+}
+
+/* Trazo a mano que se dibuja al pasar el mouse (ej. el círculo de "Soy Humate"). */
+.huma-draw path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.45s ease-out; }
+.group:hover .huma-draw path, .group:focus-visible .huma-draw path { stroke-dashoffset: 0; }
 
 /* Impresión de un solo bloque (ej. "Descargar PDF" del análisis de encuestas). */
 @media print {
