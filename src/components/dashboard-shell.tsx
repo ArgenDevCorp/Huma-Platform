@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
+import { HandTick, HandUnderline } from "@/components/brand";
 import { HumaLogo } from "@/components/huma-logo";
 import { HumiChat } from "@/components/humi-chat";
 import { NotificationsPopover } from "@/components/notifications-popover";
@@ -97,12 +98,21 @@ export function DashboardShell() {
           onClick={onNavigate}
           className={`flex items-center gap-3 rounded-md px-3.5 py-2 text-sm transition-colors ${
             active
-              ? "bg-lima font-semibold text-ciruela"
+              ? "font-semibold text-ciruela dark:text-crema"
               : "text-sidebar-foreground hover:bg-muted"
           }`}
         >
-          <n.icon className="h-4 w-4" />
-          {t(n.label)}
+          {active ? (
+            <span className="relative h-4 w-4 shrink-0 rounded-[2px] border-[1.5px] border-ciruela dark:border-crema">
+              <HandTick className="absolute -left-[1px] -top-[6px] h-[22px] w-[22px] text-rosa" width={2.4} />
+            </span>
+          ) : (
+            <n.icon className="h-4 w-4 shrink-0" />
+          )}
+          <span className="relative">
+            {t(n.label)}
+            {active && <HandUnderline className="absolute -bottom-1.5 -left-1 h-2 w-[calc(100%+0.5rem)] text-rosa" width={2} />}
+          </span>
         </Link>
       );
     });
@@ -131,7 +141,7 @@ export function DashboardShell() {
         </nav>
         <div className="relative z-10 border-t border-sidebar-border p-4">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-celeste text-ciruela text-sm font-semibold">{initialsOf(user)}</div>
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-rosa text-ciruela text-sm font-semibold">{initialsOf(user)}</div>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{fullName(user)}</p>
               <p className="truncate text-xs text-muted-foreground">{t(user.role)}</p>

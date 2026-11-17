@@ -3,7 +3,8 @@ import * as SliderPrimitive from "@radix-ui/react-slider";
 import { Check, ChevronDown, Minus, Users } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CARD, MIDDLE_SECTION, SectionHeader } from "@/components/landing/section-header";
+import { MIDDLE_SECTION, SectionHeader, StickerButton } from "@/components/landing/section-header";
+import { HandCircle } from "@/components/brand";
 import { selectPlanAndScroll } from "@/components/landing/contact-section";
 import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
 import {
@@ -48,34 +49,30 @@ export function PricingSection() {
   const setSeatsSafe = (v: number) => setSeats(Math.min(MAX_SEATS, Math.max(1, Math.round(v) || 1)));
 
   return (
-    <section id="precios" className={cn(MIDDLE_SECTION, "scroll-mt-[84px] overflow-hidden")}>
+    <section id="precios" className={cn(MIDDLE_SECTION, "huma-soft-alt scroll-mt-[84px] overflow-hidden")}>
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-        <SectionHeader tag="Precios de lanzamiento" before="Precios simples, que " highlight="crecen" after=" con tu equipo">
+        <SectionHeader tag="Precios" before="Precios simples, que " highlight="crecen" after=" con tu equipo">
           <span className="font-semibold text-ciruela dark:text-crema">Precios claros. Como tiene que ser.</span> Pagás según cuántas personas tiene tu equipo. Sin letra chica.
         </SectionHeader>
 
-        {/* Clientes Fundadores */}
-        <div className={cn("mx-auto mt-10 flex max-w-4xl flex-col items-start gap-4 border-l-4 border-l-rosa p-5 sm:flex-row sm:items-center sm:justify-between", CARD)}>
-          <div>
-            <span className="inline-block bg-rosa px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ciruela">Clientes fundadores</span>
-            <p className="mt-2 font-display text-lg leading-snug">Buscamos 5 empresas para construir HUMA juntas.</p>
-            <p className="mt-1 text-sm text-muted-foreground">
+        {/* Clientes Fundadores: bloque ciruela con la etiqueta torcida que se sale del cuadro. */}
+        <div className="relative mx-auto mt-14 flex max-w-4xl flex-col items-start gap-6 bg-ciruela px-6 pb-7 pt-9 text-crema sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <span className="absolute -top-4 left-5 -rotate-[4deg] bg-rosa px-4 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-ciruela shadow-[3px_3px_0_0_#E8FD65]">
+            Clientes fundadores
+          </span>
+          <div className="max-w-xl">
+            <p className="font-display text-2xl leading-snug">Buscamos 5 empresas para construir HUMA juntas.</p>
+            <p className="mt-2 text-sm leading-relaxed text-crema/80">
               Vos nos contás qué funciona y qué falta. Nosotras te damos 30% de descuento durante un año. Un trato justo.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => selectPlanAndScroll("Clientes Fundadores")}
-            className="shrink-0 bg-ciruela px-5 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
-          >
-            Quiero uno de los 5 lugares
-          </button>
+          <StickerButton onClick={() => selectPlanAndScroll("Clientes Fundadores")}>Quiero ser parte</StickerButton>
         </div>
 
-        {/* Mensual / anual, calculadora y moneda */}
-        <div className="mx-auto mt-4 grid max-w-4xl gap-6 border border-ciruela/15 bg-white p-5 dark:bg-card sm:p-6 lg:grid-cols-[auto_1fr_auto] lg:items-center lg:gap-8">
-          <div className="flex flex-col items-start gap-2">
-            <div role="radiogroup" aria-label="Forma de pago" className="inline-flex rounded-none border border-border bg-card p-1">
+        {/* Calculadora: se lee como una frase, sin cajas. */}
+        <div className="mx-auto mt-16 max-w-3xl text-center">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <div role="radiogroup" aria-label="Forma de pago" className="inline-flex border border-ciruela/20 bg-white p-1 dark:bg-card">
               {(["mensual", "anual"] as const).map((b) => (
                 <button
                   key={b}
@@ -83,21 +80,22 @@ export function PricingSection() {
                   role="radio"
                   aria-checked={billing === b}
                   onClick={() => setBilling(b)}
-                  className={cn("rounded-none px-5 py-2 text-sm font-semibold capitalize transition-colors", billing === b ? "bg-ciruela text-crema" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("px-5 py-2 text-sm font-semibold transition-colors", billing === b ? "bg-ciruela text-crema" : "text-muted-foreground hover:text-foreground")}
                 >
                   {b === "mensual" ? "Mensual" : "Anual"}
                 </button>
               ))}
             </div>
-            <span className={cn("rounded-none bg-lima px-2.5 py-0.5 text-xs font-semibold text-ciruela transition-opacity", annual ? "opacity-100" : "opacity-0")} aria-hidden={!annual}>
+            <span className={cn("rotate-[5deg] bg-lima px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-ciruela transition-all", annual ? "scale-100 opacity-100" : "scale-75 opacity-0")} aria-hidden={!annual}>
               2 meses gratis
             </span>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="seats" className="text-sm font-semibold">Cantidad de colaboradores</label>
-              <Input
+          <p className="mt-10 font-display text-3xl leading-snug sm:text-4xl">
+            Somos un equipo de{" "}
+            <span className="relative mx-4 inline-block">
+              <label htmlFor="seats" className="sr-only">Cantidad de colaboradores</label>
+              <input
                 id="seats"
                 type="number"
                 inputMode="numeric"
@@ -105,29 +103,31 @@ export function PricingSection() {
                 max={MAX_SEATS}
                 value={seats}
                 onChange={(e) => setSeatsSafe(Number(e.target.value))}
-                className="h-9 w-24 rounded-none text-center font-semibold"
+                className="relative z-10 w-[3.2ch] bg-transparent text-center font-extrabold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
-            </div>
-            <div className="mt-3"><SeatsSlider value={seats} onChange={setSeatsSafe} /></div>
-            <div className="mt-1 flex justify-between text-[11px] text-muted-foreground"><span>1</span><span>{MAX_SEATS}</span></div>
-          </div>
+              <HandCircle className="absolute -inset-x-4 -inset-y-2 h-[calc(100%+1rem)] w-[calc(100%+2rem)] text-rosa" width={2.5} />
+            </span>{" "}
+            personas
+          </p>
+          <div className="mx-auto mt-6 max-w-xl"><SeatsSlider value={seats} onChange={setSeatsSafe} /></div>
+          <div className="mx-auto mt-1 flex max-w-xl justify-between text-[11px] text-muted-foreground"><span>1</span><span>{MAX_SEATS}</span></div>
 
-          <div className="flex flex-col items-start gap-2 lg:items-end">
-            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">🌎 Elegí tu moneda</p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+            <span className="text-sm font-medium">🌎 Ver los precios en</span>
             <Select value={countryCode} onValueChange={setCountryCode}>
-              <SelectTrigger className="w-56 rounded-none bg-card"><SelectValue placeholder="Seleccioná tu país" /></SelectTrigger>
+              <SelectTrigger className="w-56 -rotate-1 border-ciruela/30 bg-white dark:bg-card"><SelectValue placeholder="Seleccioná tu país" /></SelectTrigger>
               <SelectContent>
                 {COUNTRIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.flag} {c.name} ({c.currency})</SelectItem>)}
               </SelectContent>
             </Select>
             {country && rate ? (
-              <p className="text-xs text-muted-foreground">1 USD = {rate.toLocaleString("es-AR", { maximumFractionDigits: 2 })} {country.currency}</p>
+              <span className="w-full text-xs text-muted-foreground">1 USD = {rate.toLocaleString("es-AR", { maximumFractionDigits: 2 })} {country.currency}</span>
             ) : null}
           </div>
         </div>
 
         {seats >= MAX_SEATS && (
-          <p className="mx-auto mt-4 max-w-4xl rounded-2xl bg-celeste/40 px-4 py-3 text-center text-sm font-medium">
+          <p className="mx-auto mt-4 max-w-3xl bg-rosa/30 px-4 py-3 text-center text-sm font-medium">
             ¿Más de 200 colaboradores?{" "}
             <button type="button" onClick={() => selectPlanAndScroll("Empresas (+200)")} className="font-semibold underline underline-offset-2">
               Hablemos de un plan Empresas.

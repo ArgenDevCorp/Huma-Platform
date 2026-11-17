@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import {
   Search, Paperclip, Eye, Download, FolderOpen, ArrowUp, ArrowDown, ArrowUpDown,
-  Plus, ChevronDown, ChevronUp, FileText, Upload, FolderPlus, HelpCircle, Folder, UploadCloud,
+  Plus, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, FileText, Upload, FolderPlus, HelpCircle, Folder, UploadCloud,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
@@ -60,6 +60,8 @@ const enriched: EnrichedRecord[] = personnelRecords.map((r) => {
     joinedYear: iso ? Number(iso.slice(0, 4)) : null,
   };
 });
+
+const ENRICHED_BY_NAME = new Map(enriched.map((r) => [r.name, r]));
 
 type SortKey = "fileNumber" | "name" | "area" | "country" | "role";
 type SortDir = "asc" | "desc";
@@ -511,8 +513,12 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
 }
 
 
+/** Legajos por página: con cientos de personas, mostrar todo junto hacía la página muy pesada. */
+const PAGE_SIZE = 25;
+
 function RecordsPage() {
   const legajoDocs = useLegajoDocs();
+  const [page, setPage] = useState(0);
   const [q, setQ] = useState("");
   const [area, setArea] = useState("all");
   const [country, setCountry] = useState("all");
@@ -524,7 +530,7 @@ function RecordsPage() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const store = usePeopleStore();
   const allRecords = useMemo<EnrichedRecord[]>(() => payrollModel(store, new Date().toLocaleDateString('sv-SE')).all.map(p => {
-    const seed = enriched.find(r => r.name === p.name);
+    const seed = ENRICHED_BY_NAME.get(p.name);
     return { fileNumber: seed?.fileNumber ?? p.id, name: p.name, area: p.dept, country: p.country, role: p.role, hasPdf: seed?.hasPdf ?? false, joinedIso: p.joined, joinedYear: Number(p.joined.slice(0,4)), lifecycle: p.lifecycle };
   }), [store]);
   const { person: targetPerson } = Route.useSearch();
@@ -559,6 +565,12 @@ function RecordsPage() {
     });
     return sorted;
   }, [q, area, country, year, sortKey, sortDir, allRecords]);
+
+  // Al cambiar la búsqueda, los filtros o el orden, se vuelve a la primera página.
+  useEffect(() => { setPage(0); }, [q, area, country, year, sortKey, sortDir]);
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = rows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   const toggleSort = (k: SortKey) => {
     if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -643,7 +655,7 @@ function RecordsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((r) => {
+            {pageRows.map((r) => {
               const isOpen = expanded === r.fileNumber;
               return (
                 <Fragment key={r.fileNumber}>
@@ -709,6 +721,22 @@ function RecordsPage() {
             )}
           </TableBody>
         </Table>
+        {rows.length > PAGE_SIZE && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm">
+            <span className="text-muted-foreground">
+              {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, rows.length)} de {rows.length} legajos
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button variant="outline" size="sm" className="gap-1" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
+                <ChevronLeft className="h-4 w-4" /> Anterior
+              </Button>
+              <span className="px-2 tabular-nums">Página {safePage + 1} de {pageCount}</span>
+              <Button variant="outline" size="sm" className="gap-1" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)}>
+                Siguiente <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {uploadFor && (

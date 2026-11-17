@@ -9,6 +9,7 @@ import { ContactSection } from "@/components/landing/contact-section";
 import { PricingSection } from "@/components/landing/pricing-section";
 import { AboutSection } from "@/components/landing/about-section";
 import { MIDDLE_SECTION, SectionHeader } from "@/components/landing/section-header";
+import { SOCIAL } from "@/components/landing/social";
 
 
 
@@ -80,10 +81,10 @@ function Nav() {
           <a href="#contacto" onClick={handle("contacto")} className="font-display transition-opacity hover:opacity-70">Contacto</a>
         </nav>
         <div className="flex items-center gap-1.5 sm:gap-3">
-          <Link to="/login">
-            <Button variant="ghost" className="h-10 px-2 text-xs font-semibold sm:px-4 sm:text-sm">
-              Soy Humate
-            </Button>
+          {/* Al pasar, en vez de un fondo se dibuja el óvalo a mano de la marca. */}
+          <Link to="/login" className="group relative inline-flex h-10 items-center px-2 text-xs font-semibold sm:px-4 sm:text-sm">
+            <span className="relative z-10">Soy Humate</span>
+            <HandCircle className="huma-draw absolute inset-x-0 -inset-y-0.5 h-[calc(100%+4px)] w-full text-rosa" width={2} />
           </Link>
           <Button
             onClick={() => smoothScrollTo("contacto")}
@@ -223,8 +224,6 @@ function FinalCTA() {
   );
 }
 
-// Redes de HUMA: cuando tengan link, aparecen los accesos en el cierre y en el pie.
-const SOCIAL = { linkedin: "", instagram: "" };
 
 function SocialLink({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
   return (

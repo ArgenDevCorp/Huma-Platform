@@ -6,7 +6,7 @@ import { HumaIsotype } from "@/components/huma-logo";
  * resaltar palabras clave (subrayados y óvalos) y el patrón con la H.
  * Los trazos mantienen su grosor fino aunque se estiren (non-scaling-stroke).
  */
-const THIN = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", vectorEffect: "non-scaling-stroke" } as const;
+const THIN = { pathLength: 1, fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", vectorEffect: "non-scaling-stroke" } as const;
 
 /** Subrayado a mano: va absoluto debajo de la palabra que acompaña. Trazo fino, con un leve doble final. */
 export function HandUnderline({ className, width = 2.5 }: { className?: string; width?: number }) {
@@ -27,6 +27,18 @@ export function HandCircle({ className, width = 2.5 }: { className?: string; wid
 }
 
 /** Signo "+" a mano: trazos apenas torcidos, como marcador. */
+/**
+ * Tilde a mano (manual, pág. 36): un trazo rosa que entra en el casillero y se escapa por arriba.
+ * Va absoluto sobre un cuadrado; `className` define tamaño y color.
+ */
+export function HandTick({ className, width = 2.2 }: { className?: string; width?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={cn("pointer-events-none overflow-visible", className)}>
+      <path d="M3 13.5C5 15 6.6 17 7.8 19.5C11 12.5 15.5 6 23 -1" strokeWidth={width} {...THIN} />
+    </svg>
+  );
+}
+
 export function HandPlus({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 60 60" aria-hidden className={cn("pointer-events-none", className)}>

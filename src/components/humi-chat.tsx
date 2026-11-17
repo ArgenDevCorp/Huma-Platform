@@ -71,7 +71,7 @@ export function HumiChat() {
           role="dialog"
           aria-label="Chat con Humi"
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-          className="humi-pop flex h-[min(560px,calc(100dvh-7rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-border bg-card text-card-foreground shadow-2xl"
+          className="humi-pop flex h-[min(560px,calc(100dvh-7rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-border huma-humi-bg text-card-foreground shadow-2xl"
         >
           <header className="flex items-center gap-3 bg-ciruela px-4 py-3 text-crema">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lima">
@@ -91,7 +91,7 @@ export function HumiChat() {
               <div key={m.id} className="space-y-2">
                 <div className={cn("flex", m.from === "user" ? "justify-end" : "items-end gap-2")}>
                   {m.from === "humi" && <HumiAvatar className="mb-0.5 h-7 w-7 shrink-0" />}
-                  <div className={cn("max-w-[85%] space-y-2 rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed", m.from === "user" ? "rounded-br-md bg-lima text-ciruela" : "rounded-bl-md bg-muted")}>
+                  <div className={cn("max-w-[85%] space-y-2 rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed", m.from === "user" ? "rounded-br-md bg-lima text-ciruela" : "rounded-bl-md bg-white/85 shadow-sm dark:bg-card/85")}>
                     <p>{m.text}</p>
                     {m.steps && (
                       <ol className="space-y-1.5">
@@ -110,7 +110,7 @@ export function HumiChat() {
                     {(m.links?.length || m.support) && (
                       <div className="flex flex-wrap gap-1.5 pt-0.5">
                         {m.links?.map((l) => (
-                          <Link key={l.to + l.label} to={l.to} className="inline-flex items-center gap-1 rounded-full border border-ciruela/20 bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-celeste/40">
+                          <Link key={l.to + l.label} to={l.to} className="inline-flex items-center gap-1 rounded-full border border-ciruela/20 bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-rosa/25">
                             {l.label} <ArrowRight className="h-3 w-3" />
                           </Link>
                         ))}
@@ -132,10 +132,10 @@ export function HumiChat() {
                         type="button"
                         onClick={() => choose(c)}
                         className={cn(
-                          "rounded-full border px-3 py-1.5 text-left text-xs transition-colors",
+                          "rounded-full border bg-white/70 px-3 py-1.5 text-left text-xs transition-colors dark:bg-card/70",
                           c.kind === "menu" ? "border-dashed border-border text-muted-foreground hover:text-foreground"
-                            : c.kind === "other" ? "border-ciruela/30 font-medium hover:bg-celeste/30"
-                            : "border-border hover:border-primary/40 hover:bg-celeste/30",
+                            : c.kind === "other" ? "border-ciruela/30 font-medium hover:bg-rosa/25"
+                            : "border-border hover:border-primary/40 hover:bg-rosa/25",
                         )}
                       >
                         {c.label}
@@ -148,14 +148,14 @@ export function HumiChat() {
             {typing && (
               <div className="flex items-end gap-2">
                 <HumiAvatar className="mb-0.5 h-7 w-7 shrink-0" />
-                <div className="flex gap-1 rounded-2xl rounded-bl-md bg-muted px-3.5 py-3" aria-label="Humi está escribiendo">
+                <div className="flex gap-1 rounded-2xl rounded-bl-md bg-white/85 px-3.5 py-3 dark:bg-card/85" aria-label="Humi está escribiendo">
                   {[0, 1, 2].map((i) => <span key={i} className="humi-dot h-1.5 w-1.5 rounded-full bg-ciruela/60" style={{ animationDelay: `${i * 0.15}s` }} />)}
                 </div>
               </div>
             )}
           </div>
 
-          <form onSubmit={(e) => { e.preventDefault(); ask(input); }} className="flex items-center gap-2 border-t border-border p-3">
+          <form onSubmit={(e) => { e.preventDefault(); ask(input); }} className="flex items-center gap-2 border-t border-border/60 bg-white/60 p-3 backdrop-blur-sm dark:bg-card/60">
             <input
               ref={inputRef}
               value={input}
