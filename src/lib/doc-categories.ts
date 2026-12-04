@@ -17,12 +17,12 @@ export type DocCategory = (typeof DOC_CATEGORIES)[number];
 export const DOC_CATEGORY_FOLDER: Record<string, string> = {
   "Documentación Personal": "personal",
   "Documentación Laboral": "laboral",
-  "Compensaciones": "compensaciones",
+  Compensaciones: "compensaciones",
   "Recibos de Sueldo": "recibos",
   "Licencias y Ausencias": "licencias",
   "Formación y Desarrollo": "formacion",
   "Evaluaciones de Desempeño": "evaluaciones",
-  "Beneficios": "beneficios",
-  "Offboarding": "offboarding",
-  "Otros": "otros",
+  Beneficios: "beneficios",
+  Offboarding: "offboarding",
+  Otros: "otros",
 };

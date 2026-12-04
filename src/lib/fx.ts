@@ -12,12 +12,12 @@ export type Country = {
 
 export const COUNTRIES: Country[] = [
   { code: "AR", name: "Argentina", flag: "🇦🇷", currency: "ARS", symbol: "$" },
-  { code: "MX", name: "México",    flag: "🇲🇽", currency: "MXN", symbol: "$" },
-  { code: "CO", name: "Colombia",  flag: "🇨🇴", currency: "COP", symbol: "$" },
-  { code: "CL", name: "Chile",     flag: "🇨🇱", currency: "CLP", symbol: "$" },
-  { code: "UY", name: "Uruguay",   flag: "🇺🇾", currency: "UYU", symbol: "$" },
-  { code: "PE", name: "Perú",      flag: "🇵🇪", currency: "PEN", symbol: "S/" },
-  { code: "EC", name: "Ecuador",   flag: "🇪🇨", currency: "USD", symbol: "$" },
+  { code: "MX", name: "México", flag: "🇲🇽", currency: "MXN", symbol: "$" },
+  { code: "CO", name: "Colombia", flag: "🇨🇴", currency: "COP", symbol: "$" },
+  { code: "CL", name: "Chile", flag: "🇨🇱", currency: "CLP", symbol: "$" },
+  { code: "UY", name: "Uruguay", flag: "🇺🇾", currency: "UYU", symbol: "$" },
+  { code: "PE", name: "Perú", flag: "🇵🇪", currency: "PEN", symbol: "S/" },
+  { code: "EC", name: "Ecuador", flag: "🇪🇨", currency: "USD", symbol: "$" },
 ];
 
 export type FxRates = {
@@ -37,7 +37,6 @@ const MOCK: FxRates = {
 export async function getExchangeRates(): Promise<FxRates> {
   return MOCK;
 }
-
 
 export function formatLocal(amountUsd: number, country: Country, rates: FxRates) {
   const rate = rates.rates[country.currency] ?? 1;

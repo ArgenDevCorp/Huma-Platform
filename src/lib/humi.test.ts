@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { GUIDE, HUMI_GREETING, SUPPORT_EMAIL, humiReply, otherReply, sectionReply, taskReply } from "@/lib/humi";
+import {
+  GUIDE,
+  HUMI_GREETING,
+  SUPPORT_EMAIL,
+  humiReply,
+  otherReply,
+  sectionReply,
+  taskReply,
+} from "@/lib/humi";
 
 const ctx = { active: 286, upcoming: 4, leaving: 2, exits: 39 };
 const intent = (q: string) => humiReply(q, ctx).intent;

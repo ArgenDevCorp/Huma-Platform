@@ -19,7 +19,8 @@ const schema = z.object({
 
 const b64 = (s: string) =>
   btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(""));
-const header = (v: string) => (/^[\x00-\x7F]*$/.test(v) ? v : `=?UTF-8?B?${b64(v)}?=`);
+// Solo ASCII imprimible va sin codificar; cualquier otro (incluidos \r\n) se codifica en RFC 2047.
+const header = (v: string) => (/^[\x20-\x7E]*$/.test(v) ? v : `=?UTF-8?B?${b64(v)}?=`);
 
 async function gw(url: string, key: string, body: unknown) {
   const res = await fetch(url, {
@@ -43,11 +44,27 @@ export const submitContactForm = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const mailKey = process.env.GOOGLE_MAIL_API_KEY;
     const sheetKey = process.env.GOOGLE_SHEETS_API_KEY;
-    if (!process.env.LOVABLE_API_KEY || !mailKey || !sheetKey) throw new Error("Conexión no configurada");
+    if (!process.env.LOVABLE_API_KEY || !mailKey || !sheetKey)
+      throw new Error("Conexión no configurada");
 
-    const extraText = Object.entries(data.extra).map(([k, v]) => `${k}: ${v}`).join(" | ");
-    const fecha = new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
-    const row = [fecha, data.nombre, data.apellido, data.email, data.empresa, data.pais, data.telefono, data.plan, data.empleados, extraText];
+    const extraText = Object.entries(data.extra)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(" | ");
+    const fecha = new Date().toLocaleString("es-AR", {
+      timeZone: "America/Argentina/Buenos_Aires",
+    });
+    const row = [
+      fecha,
+      data.nombre,
+      data.apellido,
+      data.email,
+      data.empresa,
+      data.pais,
+      data.telefono,
+      data.plan,
+      data.empleados,
+      extraText,
+    ];
     const sheet = data.form === "Contratar HUMA" ? "Contratar HUMA" : "Partners";
 
     const lines = [
@@ -74,7 +91,10 @@ export const submitContactForm = createServerFn({ method: "POST" })
         "",
         lines.join("\r\n"),
       ].join("\r\n"),
-    ).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    )
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
 
     await Promise.all([
       gw(
@@ -82,7 +102,11 @@ export const submitContactForm = createServerFn({ method: "POST" })
         sheetKey,
         { values: [row] },
       ),
-      gw("https://connector-gateway.lovable.dev/google_mail/gmail/v1/users/me/messages/send", mailKey, { raw }),
+      gw(
+        "https://connector-gateway.lovable.dev/google_mail/gmail/v1/users/me/messages/send",
+        mailKey,
+        { raw },
+      ),
     ]);
     return { ok: true };
   });

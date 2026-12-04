@@ -1,7 +1,15 @@
 {
+  // Nitro (preset cloudflare-module) lee este archivo en el build y genera
+  // .output/server/wrangler.json con `main` y assets; ese es el que usa `wrangler deploy`.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tanstack-start-app",
+  "name": "huma-web",
   "compatibility_date": "2025-09-24",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "src/server.ts",
+  "observability": { "enabled": true },
+  "env": {
+    "staging": {
+      "name": "huma-web-staging",
+      "observability": { "enabled": true },
+    },
+  },
 }

@@ -2,24 +2,44 @@ import { describe, expect, it } from "vitest";
 import { payrollModel } from "@/lib/payroll-model";
 import type { State } from "@/lib/people-store";
 import { DEFAULT_CATEGORIES } from "@/lib/survey-model";
-import { DEMO_RUNS, MIN_GROUP, analyzeRun, generateResponses, runFromLaunched } from "@/lib/survey-results";
+import {
+  DEMO_RUNS,
+  MIN_GROUP,
+  analyzeRun,
+  generateResponses,
+  runFromLaunched,
+} from "@/lib/survey-results";
 
 const base: State = {
-  overrides: {}, addedPeople: [], startedOnboarding: [], startedOffboarding: [],
-  exitDates: {}, exitDetails: {}, cancelledExits: [], reactivated: [],
-  notifications: [], preboardingLinks: {},
+  overrides: {},
+  addedPeople: [],
+  startedOnboarding: [],
+  startedOffboarding: [],
+  exitDates: {},
+  exitDetails: {},
+  cancelledExits: [],
+  reactivated: [],
+  notifications: [],
+  preboardingLinks: {},
 };
 const people = payrollModel(base, "2026-10-30").all;
 const run = (id: string) => DEMO_RUNS.find((r) => r.id === id)!;
 
 describe("survey templates", () => {
   it("have the four survey types with real questions", () => {
-    expect(DEFAULT_CATEGORIES.map((c) => c.id)).toEqual(["pulse", "clima", "capacitacion", "eventos"]);
-    for (const c of DEFAULT_CATEGORIES) for (const t of c.templates) {
-      expect(t.questions.length).toBeGreaterThanOrEqual(4);
-      // Toda pregunta cerrada tiene un tema para poder analizarla.
-      for (const q of t.questions.filter((x) => x.type !== "texto")) expect(q.dimension).toBeTruthy();
-    }
+    expect(DEFAULT_CATEGORIES.map((c) => c.id)).toEqual([
+      "pulse",
+      "clima",
+      "capacitacion",
+      "eventos",
+    ]);
+    for (const c of DEFAULT_CATEGORIES)
+      for (const t of c.templates) {
+        expect(t.questions.length).toBeGreaterThanOrEqual(4);
+        // Toda pregunta cerrada tiene un tema para poder analizarla.
+        for (const q of t.questions.filter((x) => x.type !== "texto"))
+          expect(q.dimension).toBeTruthy();
+      }
   });
 });
 
@@ -42,7 +62,9 @@ describe("survey results", () => {
     const r = run("r-clima-26");
     const rep = analyzeRun(r, DEMO_RUNS, people);
     const q = rep.questions[0];
-    const vals = rep.rawResponses.map((x) => x.answers[q.id]).filter((v): v is number => typeof v === "number");
+    const vals = rep.rawResponses
+      .map((x) => x.answers[q.id])
+      .filter((v): v is number => typeof v === "number");
     expect(q.fav).toBe(Math.round((vals.filter((v) => v >= 4).length / vals.length) * 100));
     expect(rep.responses).toBe(rep.rawResponses.length);
   });
@@ -65,8 +87,20 @@ describe("survey results", () => {
   });
 
   it("keeps the questions a launched survey was sent with", () => {
-    const questions = [{ id: "x-1", text: "Pregunta propia", type: "escala" as const, dimension: "General" }];
-    const r = runFromLaunched({ id: "L-1", name: "Mi encuesta", templateId: "clima-anual", categoryId: "clima", area: "Ventas", questions }, "2026-10-30");
+    const questions = [
+      { id: "x-1", text: "Pregunta propia", type: "escala" as const, dimension: "General" },
+    ];
+    const r = runFromLaunched(
+      {
+        id: "L-1",
+        name: "Mi encuesta",
+        templateId: "clima-anual",
+        categoryId: "clima",
+        area: "Ventas",
+        questions,
+      },
+      "2026-10-30",
+    );
     expect(r.questions).toEqual(questions);
   });
 });

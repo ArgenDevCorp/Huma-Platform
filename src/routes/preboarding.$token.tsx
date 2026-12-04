@@ -4,7 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { CheckCircle2, FileText, Upload, X } from "lucide-react";
 import { toast } from "sonner";
@@ -20,7 +24,8 @@ export const Route = createFileRoute("/preboarding/$token")({
       { title: "Pre-boarding · Subí tu documentación — HUMA" },
       {
         name: "description",
-        content: "Subí tu documentación de ingreso de forma simple y segura antes de tu primer día.",
+        content:
+          "Subí tu documentación de ingreso de forma simple y segura antes de tu primer día.",
       },
     ],
   }),
@@ -43,7 +48,11 @@ function PreboardingUpload() {
   // Los links viven en el navegador: hasta montar en el cliente no se puede saber si el token es válido.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const person = linked ?{ id: linked.personId, name: linked.personName } : added ? { id: added.id, name: added.name } : null;
+  const person = linked
+    ? { id: linked.personId, name: linked.personName }
+    : added
+      ? { id: added.id, name: added.name }
+      : null;
 
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -51,7 +60,9 @@ function PreboardingUpload() {
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
-    const pdfs = Array.from(list).filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
+    const pdfs = Array.from(list).filter(
+      (f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"),
+    );
     if (pdfs.length === 0) {
       toast.error("Solo se admiten archivos PDF");
       return;
@@ -89,15 +100,17 @@ function PreboardingUpload() {
       return;
     }
     try {
-      addPreboardingUploads(files.map((f) => ({
-        token,
-        personId: person.id,
-        personName: person.name,
-        name: f.name.trim(),
-        category: f.category,
-        size: f.file.size,
-        file: f.file,
-      })));
+      addPreboardingUploads(
+        files.map((f) => ({
+          token,
+          personId: person.id,
+          personName: person.name,
+          name: f.name.trim(),
+          category: f.category,
+          size: f.file.size,
+          file: f.file,
+        })),
+      );
       setSubmitted(true);
       toast.success("Documentación enviada correctamente");
     } catch {
@@ -116,7 +129,8 @@ function PreboardingUpload() {
           <Card className="p-10 text-center">
             <h1 className="text-2xl font-black tracking-tight">Link no válido</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Este link de pre-boarding no existe o ya no está activo. Pedile a RRHH que te envíe uno nuevo.
+              Este link de pre-boarding no existe o ya no está activo. Pedile a RRHH que te envíe
+              uno nuevo.
             </p>
           </Card>
         ) : submitted ? (
@@ -126,19 +140,25 @@ function PreboardingUpload() {
             </div>
             <h1 className="mt-4 text-2xl font-black tracking-tight">¡Documentación enviada!</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Gracias por completar tu pre-boarding. El equipo de RRHH revisará tus documentos a la brevedad.
+              Gracias por completar tu pre-boarding. El equipo de RRHH revisará tus documentos a la
+              brevedad.
             </p>
           </Card>
         ) : (
           <Card className="p-8">
-            <h1 className="text-2xl font-black tracking-tight">¡Bienvenido/a a HUMA, {person.name.split(" ")[0]}!</h1>
+            <h1 className="text-2xl font-black tracking-tight">
+              ¡Bienvenido/a a HUMA, {person.name.split(" ")[0]}!
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Antes de tu primer día necesitamos que nos envíes tu documentación de ingreso.
-              Subí tus archivos en formato PDF, indicá un nombre y la categoría correspondiente.
+              Antes de tu primer día necesitamos que nos envíes tu documentación de ingreso. Subí
+              tus archivos en formato PDF, indicá un nombre y la categoría correspondiente.
             </p>
 
             <div
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
               onDragLeave={() => setDragOver(false)}
               onDrop={onDrop}
               className={`mt-6 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-10 text-center transition-colors ${
@@ -147,14 +167,19 @@ function PreboardingUpload() {
             >
               <Upload className="h-8 w-8 text-muted-foreground" />
               <p className="text-sm font-medium">Arrastrá tus archivos PDF aquí</p>
-              <p className="text-xs text-muted-foreground">o hacé clic para seleccionarlos desde tu equipo</p>
+              <p className="text-xs text-muted-foreground">
+                o hacé clic para seleccionarlos desde tu equipo
+              </p>
               <label>
                 <input
                   type="file"
                   accept="application/pdf"
                   multiple
                   className="hidden"
-                  onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
+                  onChange={(e) => {
+                    addFiles(e.target.files);
+                    e.target.value = "";
+                  }}
                 />
                 <span className="mt-2 inline-flex cursor-pointer items-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent">
                   Elegir archivos
@@ -165,7 +190,10 @@ function PreboardingUpload() {
             {files.length > 0 && (
               <ul className="mt-6 space-y-3">
                 {files.map((f) => (
-                  <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3">
+                  <li
+                    key={f.id}
+                    className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3"
+                  >
                     <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                       <FileText className="h-4 w-4" />
                     </div>
@@ -175,16 +203,29 @@ function PreboardingUpload() {
                         onChange={(e) => updateFile(f.id, { name: e.target.value })}
                         placeholder="Nombre del documento"
                       />
-                      <Select value={f.category} onValueChange={(v) => updateFile(f.id, { category: v })}>
-                        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      <Select
+                        value={f.category}
+                        onValueChange={(v) => updateFile(f.id, { category: v })}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
                         <SelectContent>
                           {DOC_CATEGORIES.map((c) => (
-                            <SelectItem key={c} value={c}>{c}</SelectItem>
+                            <SelectItem key={c} value={c}>
+                              {c}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => removeFile(f.id)} aria-label="Quitar archivo">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0"
+                      onClick={() => removeFile(f.id)}
+                      aria-label="Quitar archivo"
+                    >
                       <X className="h-4 w-4" />
                     </Button>
                   </li>

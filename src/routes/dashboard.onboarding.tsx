@@ -7,43 +7,100 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import {
-  UserPlus, CheckCircle2, Calendar as CalIcon,
-  Clock, User, Zap, MoreHorizontal, Link2,
-  ListChecks, Pencil, ArrowUp, ArrowDown, GripVertical, UserSearch,
-  HelpCircle, EyeOff, Eye, Plus, Layers, Trash2,
+  UserPlus,
+  CheckCircle2,
+  Calendar as CalIcon,
+  Clock,
+  User,
+  Zap,
+  MoreHorizontal,
+  Link2,
+  ListChecks,
+  Pencil,
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
+  UserSearch,
+  HelpCircle,
+  EyeOff,
+  Eye,
+  Plus,
+  Layers,
+  Trash2,
 } from "lucide-react";
 import {
-  onboardingPhases, onboardingNext7Days,
-  newHiresInProgress, type OnbStep, type OnbPhase,
+  onboardingPhases,
+  onboardingNext7Days,
+  newHiresInProgress,
+  type OnbStep,
+  type OnbPhase,
 } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";
 import { toast } from "sonner";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { peopleStore, usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
-import { checklistFor, checklistStats, pendingAcross, markStepDone, validTask } from '@/lib/onboarding-model';
+import {
+  checklistFor,
+  checklistStats,
+  pendingAcross,
+  markStepDone,
+  validTask,
+} from "@/lib/onboarding-model";
 import { reorderTask } from "@/lib/task-order";
-import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import {
+  DndContext,
+  PointerSensor,
+  TouchSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+  sortableKeyboardCoordinates,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-export const Route = createFileRoute("/dashboard/onboarding")({ head: () => humaHead("Onboarding", "Seguimiento de cada incorporación con checklists por fases y tareas pendientes."), component: Onboarding, validateSearch: (search: Record<string, unknown>): { person?: string } => ({ person: typeof search.person === "string" ? search.person : undefined }) });
+export const Route = createFileRoute("/dashboard/onboarding")({
+  head: () =>
+    humaHead(
+      "Onboarding",
+      "Seguimiento de cada incorporación con checklists por fases y tareas pendientes.",
+    ),
+  component: Onboarding,
+  validateSearch: (search: Record<string, unknown>): { person?: string } => ({
+    person: typeof search.person === "string" ? search.person : undefined,
+  }),
+});
 
 const VIOLET = "#3A1747";
 const TURQ = "#3A1747";
@@ -59,47 +116,269 @@ const TASK_TO_STEP: Record<number, number> = {
   6: 104, // Asignar buddy y agenda de día 1
 };
 
-function StepRow({ step, hidden, onToggle, onHide, onEdit, onDelete, onMoveUp, onMoveDown }: { step: OnbStep; hidden?: boolean; onToggle: () => void; onHide: () => void; onEdit: () => void; onDelete: () => void; onMoveUp?: () => void; onMoveDown?: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
-  return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("relative flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3", hidden && "border-dashed opacity-60", isDragging && "z-10 shadow-lg ring-2 ring-primary/30")}>
-    <div className="flex items-center">
-      <Button variant="ghost" size="icon" className="h-8 w-8 cursor-grab touch-none active:cursor-grabbing" aria-label={`Mover tarea ${step.title}`} {...attributes} {...listeners}><GripVertical /></Button>
-      <div className="flex flex-col">
-        <Button variant="ghost" size="icon" className="h-4 w-6" aria-label={`Subir tarea ${step.title}`} title="Subir" disabled={!onMoveUp} onClick={onMoveUp}><ArrowUp className="h-3 w-3" /></Button>
-        <Button variant="ghost" size="icon" className="h-4 w-6" aria-label={`Bajar tarea ${step.title}`} title="Bajar" disabled={!onMoveDown} onClick={onMoveDown}><ArrowDown className="h-3 w-3" /></Button>
+function StepRow({
+  step,
+  hidden,
+  onToggle,
+  onHide,
+  onEdit,
+  onDelete,
+  onMoveUp,
+  onMoveDown,
+}: {
+  step: OnbStep;
+  hidden?: boolean;
+  onToggle: () => void;
+  onHide: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: step.id,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        "relative flex flex-wrap items-center gap-3 rounded-md border border-border bg-card p-3",
+        hidden && "border-dashed opacity-60",
+        isDragging && "z-10 shadow-lg ring-2 ring-primary/30",
+      )}
+    >
+      <div className="flex items-center">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 cursor-grab touch-none active:cursor-grabbing"
+          aria-label={`Mover tarea ${step.title}`}
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical />
+        </Button>
+        <div className="flex flex-col">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-4 w-6"
+            aria-label={`Subir tarea ${step.title}`}
+            title="Subir"
+            disabled={!onMoveUp}
+            onClick={onMoveUp}
+          >
+            <ArrowUp className="h-3 w-3" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-4 w-6"
+            aria-label={`Bajar tarea ${step.title}`}
+            title="Bajar"
+            disabled={!onMoveDown}
+            onClick={onMoveDown}
+          >
+            <ArrowDown className="h-3 w-3" />
+          </Button>
+        </div>
       </div>
-    </div>
-    <Checkbox aria-label={`Completar ${step.title}`} checked={step.done} onCheckedChange={onToggle} />
-    <div className="min-w-0 flex-1"><p className={cn("text-sm font-medium", step.done && "line-through text-muted-foreground")}>{step.title}</p><div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground"><span>{step.owner}</span><span>{/^\d{4}-/.test(step.due) ? step.due.split('-').reverse().join('/') : step.due}</span></div></div>
-    <div className="flex gap-1"><Button variant="ghost" size="sm" onClick={onEdit}><Pencil />Editar</Button><Button variant="ghost" size="sm" onClick={onHide}>{hidden ? <><Eye />Mostrar</> : <><EyeOff />Ocultar</>}</Button><Button variant="ghost" size="icon" aria-label={`Eliminar tarea ${step.title}`} title="Eliminar tarea" onClick={onDelete}><Trash2 /></Button></div>
-  </li>;
+      <Checkbox
+        aria-label={`Completar ${step.title}`}
+        checked={step.done}
+        onCheckedChange={onToggle}
+      />
+      <div className="min-w-0 flex-1">
+        <p className={cn("text-sm font-medium", step.done && "line-through text-muted-foreground")}>
+          {step.title}
+        </p>
+        <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
+          <span>{step.owner}</span>
+          <span>
+            {/^\d{4}-/.test(step.due) ? step.due.split("-").reverse().join("/") : step.due}
+          </span>
+        </div>
+      </div>
+      <div className="flex gap-1">
+        <Button variant="ghost" size="sm" onClick={onEdit}>
+          <Pencil />
+          Editar
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onHide}>
+          {hidden ? (
+            <>
+              <Eye />
+              Mostrar
+            </>
+          ) : (
+            <>
+              <EyeOff />
+              Ocultar
+            </>
+          )}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Eliminar tarea ${step.title}`}
+          title="Eliminar tarea"
+          onClick={onDelete}
+        >
+          <Trash2 />
+        </Button>
+      </div>
+    </li>
+  );
 }
-function PhaseCard({ phase, hiddenIds, onToggle, onHideStep, onUnhideStep, onHidePhase, onNew, onEdit, onDelete, onReorder, onDeletePhase }: { phase: OnbPhase; hiddenIds: Set<number>; onToggle: (phase: string, id: number) => void; onHideStep: (id: number) => void; onUnhideStep: (id: number) => void; onHidePhase: () => void; onNew: () => void; onEdit: (step: OnbStep) => void; onDelete: (step: OnbStep) => void; onReorder: (source: number, target: number) => void; onDeletePhase: () => void }) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 5 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+function PhaseCard({
+  phase,
+  hiddenIds,
+  onToggle,
+  onHideStep,
+  onUnhideStep,
+  onHidePhase,
+  onNew,
+  onEdit,
+  onDelete,
+  onReorder,
+  onDeletePhase,
+}: {
+  phase: OnbPhase;
+  hiddenIds: Set<number>;
+  onToggle: (phase: string, id: number) => void;
+  onHideStep: (id: number) => void;
+  onUnhideStep: (id: number) => void;
+  onHidePhase: () => void;
+  onNew: () => void;
+  onEdit: (step: OnbStep) => void;
+  onDelete: (step: OnbStep) => void;
+  onReorder: (source: number, target: number) => void;
+  onDeletePhase: () => void;
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const [askDelete, setAskDelete] = useState(false);
   // Las tareas ocultas se ven y se recuperan dentro de su propia fase.
   const [showHidden, setShowHidden] = useState(false);
-  const hiddenHere = phase.steps.filter(s => hiddenIds.has(s.id)).length;
-  const steps = phase.steps.filter(s => showHidden || !hiddenIds.has(s.id));
-  const done = phase.steps.filter(s => s.done).length;
-  return <section className="border-t border-border py-5" aria-label={phase.title}>
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg">{phase.title}</h3><p className="text-sm text-muted-foreground">{phase.subtitle}</p></div><div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">{done}/{phase.steps.length} completados</Badge><Button variant="outline" onClick={onNew}><Plus />Nueva tarea</Button><Button variant="ghost" onClick={onHidePhase}><EyeOff />Ocultar fase</Button><Button variant="ghost" size="icon" aria-label="Eliminar fase" onClick={() => setAskDelete(true)}><Trash2 /></Button></div></div>
-    <Progress className="mt-3" value={phase.steps.length ? done / phase.steps.length * 100 : 0} />
-    {/* id fijo por fase: evita que los ids autogenerados de dnd-kit difieran entre SSR y cliente. */}
-    <DndContext id={`onb-dnd-${phase.id}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => { if (over) onReorder(Number(active.id), Number(over.id)); }}><SortableContext items={steps.map(s => s.id)} strategy={verticalListSortingStrategy}><ul className="mt-4 space-y-2">{steps.map((step, i) => <StepRow key={step.id} step={step} hidden={hiddenIds.has(step.id)} onToggle={() => onToggle(phase.id, step.id)} onHide={() => (hiddenIds.has(step.id) ? onUnhideStep(step.id) : onHideStep(step.id))} onEdit={() => onEdit(step)} onDelete={() => onDelete(step)} onMoveUp={i > 0 ? () => onReorder(step.id, steps[i - 1].id) : undefined} onMoveDown={i < steps.length - 1 ? () => onReorder(step.id, steps[i + 1].id) : undefined} />)}</ul></SortableContext></DndContext>
-    {hiddenHere > 0 && (
-      <Button variant="ghost" size="sm" className="mt-2 gap-1.5 text-muted-foreground" onClick={() => setShowHidden(v => !v)}>
-        {showHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        {showHidden ? "Esconder tareas ocultas" : `Ver ${hiddenHere} ${hiddenHere === 1 ? "tarea oculta" : "tareas ocultas"} de esta fase`}
-      </Button>
-    )}
-    <Dialog open={askDelete} onOpenChange={setAskDelete}><DialogContent><DialogHeader><DialogTitle>¿Deseás eliminar esta fase?</DialogTitle></DialogHeader><p>{phase.title}</p><DialogFooter><Button variant="outline" onClick={() => setAskDelete(false)}>No, cancelar</Button><Button variant="destructive" onClick={() => { setAskDelete(false); onDeletePhase(); }}>Sí, eliminar fase</Button></DialogFooter></DialogContent></Dialog>
-  </section>;
+  const hiddenHere = phase.steps.filter((s) => hiddenIds.has(s.id)).length;
+  const steps = phase.steps.filter((s) => showHidden || !hiddenIds.has(s.id));
+  const done = phase.steps.filter((s) => s.done).length;
+  return (
+    <section className="border-t border-border py-5" aria-label={phase.title}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-lg">{phase.title}</h3>
+          <p className="text-sm text-muted-foreground">{phase.subtitle}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary">
+            {done}/{phase.steps.length} completados
+          </Badge>
+          <Button variant="outline" onClick={onNew}>
+            <Plus />
+            Nueva tarea
+          </Button>
+          <Button variant="ghost" onClick={onHidePhase}>
+            <EyeOff />
+            Ocultar fase
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Eliminar fase"
+            onClick={() => setAskDelete(true)}
+          >
+            <Trash2 />
+          </Button>
+        </div>
+      </div>
+      <Progress
+        className="mt-3"
+        value={phase.steps.length ? (done / phase.steps.length) * 100 : 0}
+      />
+      {/* id fijo por fase: evita que los ids autogenerados de dnd-kit difieran entre SSR y cliente. */}
+      <DndContext
+        id={`onb-dnd-${phase.id}`}
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={({ active, over }) => {
+          if (over) onReorder(Number(active.id), Number(over.id));
+        }}
+      >
+        <SortableContext items={steps.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+          <ul className="mt-4 space-y-2">
+            {steps.map((step, i) => (
+              <StepRow
+                key={step.id}
+                step={step}
+                hidden={hiddenIds.has(step.id)}
+                onToggle={() => onToggle(phase.id, step.id)}
+                onHide={() =>
+                  hiddenIds.has(step.id) ? onUnhideStep(step.id) : onHideStep(step.id)
+                }
+                onEdit={() => onEdit(step)}
+                onDelete={() => onDelete(step)}
+                onMoveUp={i > 0 ? () => onReorder(step.id, steps[i - 1].id) : undefined}
+                onMoveDown={
+                  i < steps.length - 1 ? () => onReorder(step.id, steps[i + 1].id) : undefined
+                }
+              />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
+      {hiddenHere > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-2 gap-1.5 text-muted-foreground"
+          onClick={() => setShowHidden((v) => !v)}
+        >
+          {showHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          {showHidden
+            ? "Esconder tareas ocultas"
+            : `Ver ${hiddenHere} ${hiddenHere === 1 ? "tarea oculta" : "tareas ocultas"} de esta fase`}
+        </Button>
+      )}
+      <Dialog open={askDelete} onOpenChange={setAskDelete}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>¿Deseás eliminar esta fase?</DialogTitle>
+          </DialogHeader>
+          <p>{phase.title}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAskDelete(false)}>
+              No, cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setAskDelete(false);
+                onDeletePhase();
+              }}
+            >
+              Sí, eliminar fase
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
 }
 
 function CollaboratorsInProgress({
-  selected, onSelect, hires,
-}: { selected: string; onSelect: (id: string) => void; hires: typeof newHiresInProgress }) {
+  selected,
+  onSelect,
+  hires,
+}: {
+  selected: string;
+  onSelect: (id: string) => void;
+  hires: typeof newHiresInProgress;
+}) {
   return (
     <Card className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -123,14 +402,14 @@ function CollaboratorsInProgress({
                 )}
               >
                 <div className="flex items-center gap-3">
-                  <div
-                    className="grid h-12 w-12 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
-                  >
+                  <div className="grid h-12 w-12 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
                     {p.initials}
                   </div>
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{p.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{p.role} · {p.area}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {p.role} · {p.area}
+                    </p>
                   </div>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
@@ -138,16 +417,23 @@ function CollaboratorsInProgress({
                   <span className="font-semibold text-foreground">{p.progress}%</span>
                 </div>
                 <Progress value={p.progress} className="mt-1.5" />
-                <p className="mt-2 text-xs text-muted-foreground">{p.stepsDone} de {p.stepsTotal} pasos completados</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {p.stepsDone} de {p.stepsTotal} pasos completados
+                </p>
                 <div className="mt-3 rounded-lg bg-muted/50 p-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Próxima acción</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Próxima acción
+                  </p>
                   <p className="mt-0.5 text-sm font-medium line-clamp-2">{p.nextAction}</p>
                   <p className="mt-1 text-[11px] text-muted-foreground">Responsable: {p.owner}</p>
                 </div>
                 <Button
                   className="mt-3 w-full"
                   variant={active ? "default" : "outline"}
-                  onClick={(e) => { e.stopPropagation(); onSelect(p.id); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(p.id);
+                  }}
                 >
                   Ver onboarding
                 </Button>
@@ -160,40 +446,77 @@ function CollaboratorsInProgress({
   );
 }
 
-
 function Onboarding() {
   const store = usePeopleStore();
-  const model = useMemo(() => payrollModel(store, new Date().toLocaleDateString('sv-SE')), [store]);
-  const rawHires = model.all.filter(p => (store.overrides[p.id] ?? store.overrides[p.name]) === 'en_onboarding' || p.lifecycle === 'Próximo ingreso').map(p => ({ id: p.id, name: p.name, role: p.role, area: p.dept, joined: p.joined.split('-').reverse().join('/'), progress: 0, stepsDone: 0, stepsTotal: 0, nextAction: 'Iniciar checklist', owner: p.lead, initials: p.name.split(' ').map(w => w[0]).slice(0,2).join('') }));
-  const [checklists, setChecklists] = useState<Record<string, { phases: OnbPhase[]; tasks: number[]; hiddenPhases: string[] }>>({});
+  const model = useMemo(() => payrollModel(store, new Date().toLocaleDateString("sv-SE")), [store]);
+  const rawHires = model.all
+    .filter(
+      (p) =>
+        (store.overrides[p.id] ?? store.overrides[p.name]) === "en_onboarding" ||
+        p.lifecycle === "Próximo ingreso",
+    )
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      role: p.role,
+      area: p.dept,
+      joined: p.joined.split("-").reverse().join("/"),
+      progress: 0,
+      stepsDone: 0,
+      stepsTotal: 0,
+      nextAction: "Iniciar checklist",
+      owner: p.lead,
+      initials: p.name
+        .split(" ")
+        .map((w) => w[0])
+        .slice(0, 2)
+        .join(""),
+    }));
+  const [checklists, setChecklists] = useState<
+    Record<string, { phases: OnbPhase[]; tasks: number[]; hiddenPhases: string[] }>
+  >({});
   const [checklistsReady, setChecklistsReady] = useState(false);
-  const [loadedId, setLoadedId] = useState('');
+  const [loadedId, setLoadedId] = useState("");
   const [hiddenPhases, setHiddenPhases] = useState<Set<string>>(new Set());
   const [taskModal, setTaskModal] = useState<{ phase: string; step?: OnbStep } | null>(null);
-  const [taskForm, setTaskForm] = useState({ title: '', area: '', person: '', due: '' });
+  const [taskForm, setTaskForm] = useState({ title: "", area: "", person: "", due: "" });
   const [deleteTask, setDeleteTask] = useState<{ phase: string; step: OnbStep } | null>(null);
   const [newPhase, setNewPhase] = useState(false);
-  const [phaseName, setPhaseName] = useState('');
+  const [phaseName, setPhaseName] = useState("");
   const [phases, setPhases] = useState<OnbPhase[]>(onboardingPhases);
-  const [selectedHire, setSelectedHire] = useState('');
+  const [selectedHire, setSelectedHire] = useState("");
   const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set());
   const checklistRef = useRef<HTMLDivElement | null>(null);
 
   const toggle = (phaseId: string, stepId: number) =>
-    setPhases((ps) => ps.map((p) => p.id === phaseId
-      ? { ...p, steps: p.steps.map((s) => s.id === stepId ? { ...s, done: !s.done } : s) }
-      : p));
+    setPhases((ps) =>
+      ps.map((p) =>
+        p.id === phaseId
+          ? { ...p, steps: p.steps.map((s) => (s.id === stepId ? { ...s, done: !s.done } : s)) }
+          : p,
+      ),
+    );
 
   const hideStep = (id: number) =>
-    setHiddenIds((s) => { const n = new Set(s); n.add(id); return n; });
+    setHiddenIds((s) => {
+      const n = new Set(s);
+      n.add(id);
+      return n;
+    });
   const unhideStep = (id: number) =>
-    setHiddenIds((s) => { const n = new Set(s); n.delete(id); return n; });
+    setHiddenIds((s) => {
+      const n = new Set(s);
+      n.delete(id);
+      return n;
+    });
 
   const setStepDone = (stepId: number, value: boolean) =>
-    setPhases((ps) => ps.map((p) => ({
-      ...p,
-      steps: p.steps.map((s) => (s.id === stepId ? { ...s, done: value } : s)),
-    })));
+    setPhases((ps) =>
+      ps.map((p) => ({
+        ...p,
+        steps: p.steps.map((s) => (s.id === stepId ? { ...s, done: value } : s)),
+      })),
+    );
 
   const findStepDone = (stepId: number) => {
     for (const p of phases) {
@@ -203,34 +526,55 @@ function Onboarding() {
     return false;
   };
 
-  const currentId = rawHires.find(h => h.id === selectedHire)?.id ?? rawHires[0]?.id ?? '';
+  const currentId = rawHires.find((h) => h.id === selectedHire)?.id ?? rawHires[0]?.id ?? "";
   const savedChecklist = checklists[currentId];
-  const hires = rawHires.map(h => {
-    const c = checklistStats(checklists[h.id]?.phases ?? checklistFor(h.joined.split('/').reverse().join('-')));
-    return { ...h, progress: c.progress, stepsDone: c.done, stepsTotal: c.total, nextAction: c.next?.title ?? 'Checklist completado', owner: c.next?.owner ?? h.owner };
+  const hires = rawHires.map((h) => {
+    const c = checklistStats(
+      checklists[h.id]?.phases ?? checklistFor(h.joined.split("/").reverse().join("-")),
+    );
+    return {
+      ...h,
+      progress: c.progress,
+      stepsDone: c.done,
+      stepsTotal: c.total,
+      nextAction: c.next?.title ?? "Checklist completado",
+      owner: c.next?.owner ?? h.owner,
+    };
   });
   type SavedChecklist = { phases: OnbPhase[]; tasks: number[]; hiddenPhases: string[] };
   const persistChecklist = (hireId: string, checklist: SavedChecklist) =>
-    setChecklists(all => {
+    setChecklists((all) => {
       const next = { ...all, [hireId]: checklist };
-      try { localStorage.setItem('huma-onboarding-checklists', JSON.stringify(next)); } catch { /* almacenamiento no disponible: se mantiene en memoria */ }
+      try {
+        localStorage.setItem("huma-onboarding-checklists", JSON.stringify(next));
+      } catch {
+        /* almacenamiento no disponible: se mantiene en memoria */
+      }
       return next;
     });
   const phasesFor = (hireId: string, joined: string) =>
-    hireId === currentId ? phases : checklists[hireId]?.phases ?? checklistFor(joined.split('/').reverse().join('-'));
+    hireId === currentId
+      ? phases
+      : (checklists[hireId]?.phases ?? checklistFor(joined.split("/").reverse().join("-")));
 
   // Pendientes de todos los colaboradores en onboarding, no solo del seleccionado.
-  const pendingRows = pendingAcross(rawHires.map(h => ({ id: h.id, name: h.name, phases: phasesFor(h.id, h.joined) })), new Date().toLocaleDateString('sv-SE'));
-  const pendingTasks = pendingRows.map(r => r.task);
-  const pendingDoneIds = pendingRows.filter(r => r.done).map(r => r.task.id);
+  const pendingRows = pendingAcross(
+    rawHires.map((h) => ({ id: h.id, name: h.name, phases: phasesFor(h.id, h.joined) })),
+    new Date().toLocaleDateString("sv-SE"),
+  );
+  const pendingTasks = pendingRows.map((r) => r.task);
+  const pendingDoneIds = pendingRows.filter((r) => r.done).map((r) => r.task.id);
   const completeTask = (taskId: number) => {
-    const row = pendingRows.find(r => r.task.id === taskId);
+    const row = pendingRows.find((r) => r.task.id === taskId);
     if (!row) return;
-    if (row.personId === currentId) { setStepDone(row.stepId, true); return; }
-    const hire = rawHires.find(h => h.id === row.personId);
+    if (row.personId === currentId) {
+      setStepDone(row.stepId, true);
+      return;
+    }
+    const hire = rawHires.find((h) => h.id === row.personId);
     const saved = checklists[row.personId];
     persistChecklist(row.personId, {
-      phases: markStepDone(phasesFor(row.personId, hire?.joined ?? ''), row.stepId),
+      phases: markStepDone(phasesFor(row.personId, hire?.joined ?? ""), row.stepId),
       tasks: saved?.tasks ?? [],
       hiddenPhases: saved?.hiddenPhases ?? [],
     });
@@ -246,7 +590,10 @@ function Onboarding() {
 
   const selectAndScroll = (id: string) => {
     setSelectedHire(id);
-    setTimeout(() => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    setTimeout(
+      () => checklistRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      60,
+    );
   };
   const { person: targetPerson } = Route.useSearch();
   useEffect(() => {
@@ -255,33 +602,96 @@ function Onboarding() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetPerson, rawHires.length]);
 
-  const stats = useMemo(() => ([
-    {
-      label: "Candidatos en proceso",
-      value: String(hires.length),
-      Icon: UserSearch,
-      tone: "violet" as const,
-      help: "Personas que actualmente están dentro del proceso de onboarding. Coincide exactamente con el listado “Colaboradores en proceso de onboarding”.",
-    },
-    { label: "Ingresos próximos 7 días", value: String(model.upcoming.filter(p => p.joined <= new Date(Date.now() + 7 * 86400000).toLocaleDateString("sv-SE")).length), Icon: CalIcon, tone: "turq" as const },
-    { label: "Tasa de finalización", value: `${hires.length ? Math.round(hires.reduce((sum, h) => sum + h.progress, 0) / hires.length) : 0}%`, Icon: CheckCircle2, tone: "yellow" as const },
-  ]), [hires, model.upcoming]);
+  const stats = useMemo(
+    () => [
+      {
+        label: "Candidatos en proceso",
+        value: String(hires.length),
+        Icon: UserSearch,
+        tone: "violet" as const,
+        help: "Personas que actualmente están dentro del proceso de onboarding. Coincide exactamente con el listado “Colaboradores en proceso de onboarding”.",
+      },
+      {
+        label: "Ingresos próximos 7 días",
+        value: String(
+          model.upcoming.filter(
+            (p) => p.joined <= new Date(Date.now() + 7 * 86400000).toLocaleDateString("sv-SE"),
+          ).length,
+        ),
+        Icon: CalIcon,
+        tone: "turq" as const,
+      },
+      {
+        label: "Tasa de finalización",
+        value: `${hires.length ? Math.round(hires.reduce((sum, h) => sum + h.progress, 0) / hires.length) : 0}%`,
+        Icon: CheckCircle2,
+        tone: "yellow" as const,
+      },
+    ],
+    [hires, model.upcoming],
+  );
 
-
-  const currentHire = hires.find(h => h.id === selectedHire) ?? hires[0];
-  const areas = Array.from(new Set(model.all.map(p => p.dept))).sort();
-  const openTask = (phase: string, step?: OnbStep) => { setTaskModal({ phase, step }); setTaskForm({ title: step?.title ?? '', area: step?.area ?? step?.owner ?? '', person: step?.person ?? '', due: step?.due && /^\d{4}-/.test(step.due) ? step.due : new Date().toLocaleDateString('sv-SE') }); };
-  const saveTask = () => { if (!taskModal) return; if (!validTask(taskForm)) { toast.error('Completá nombre, área y una fecha válida.'); return; } const step: OnbStep = { ...taskModal.step, id: taskModal.step?.id ?? Date.now(), title: taskForm.title.trim(), owner: taskForm.person.trim() ? `${taskForm.area} · ${taskForm.person}` : taskForm.area, area: taskForm.area, person: taskForm.person, due: taskForm.due, done: taskModal.step?.done ?? false }; setPhases(ps => ps.map(p => p.id === taskModal.phase ? { ...p, steps: taskModal.step ? p.steps.map(s => s.id === step.id ? step : s) : [...p.steps, step] } : p)); setTaskModal(null); toast.success(taskModal.step ? 'Tarea actualizada' : 'Tarea creada'); };
+  const currentHire = hires.find((h) => h.id === selectedHire) ?? hires[0];
+  const areas = Array.from(new Set(model.all.map((p) => p.dept))).sort();
+  const openTask = (phase: string, step?: OnbStep) => {
+    setTaskModal({ phase, step });
+    setTaskForm({
+      title: step?.title ?? "",
+      area: step?.area ?? step?.owner ?? "",
+      person: step?.person ?? "",
+      due:
+        step?.due && /^\d{4}-/.test(step.due) ? step.due : new Date().toLocaleDateString("sv-SE"),
+    });
+  };
+  const saveTask = () => {
+    if (!taskModal) return;
+    if (!validTask(taskForm)) {
+      toast.error("Completá nombre, área y una fecha válida.");
+      return;
+    }
+    const step: OnbStep = {
+      ...taskModal.step,
+      id: taskModal.step?.id ?? Date.now(),
+      title: taskForm.title.trim(),
+      owner: taskForm.person.trim() ? `${taskForm.area} · ${taskForm.person}` : taskForm.area,
+      area: taskForm.area,
+      person: taskForm.person,
+      due: taskForm.due,
+      done: taskModal.step?.done ?? false,
+    };
+    setPhases((ps) =>
+      ps.map((p) =>
+        p.id === taskModal.phase
+          ? {
+              ...p,
+              steps: taskModal.step
+                ? p.steps.map((s) => (s.id === step.id ? step : s))
+                : [...p.steps, step],
+            }
+          : p,
+      ),
+    );
+    setTaskModal(null);
+    toast.success(taskModal.step ? "Tarea actualizada" : "Tarea creada");
+  };
   useEffect(() => {
-    try { const raw = localStorage.getItem('huma-onboarding-checklists'); if (raw) setChecklists(JSON.parse(raw)); } catch {}
+    try {
+      const raw = localStorage.getItem("huma-onboarding-checklists");
+      if (raw) setChecklists(JSON.parse(raw));
+    } catch {}
     setChecklistsReady(true);
   }, []);
   useEffect(() => {
-    const hire = rawHires.find(h => h.id === currentId);
-    setPhases(savedChecklist?.phases ?? checklistFor(hire?.joined.split('/').reverse().join('-') ?? new Date().toLocaleDateString('sv-SE')));
+    const hire = rawHires.find((h) => h.id === currentId);
+    setPhases(
+      savedChecklist?.phases ??
+        checklistFor(
+          hire?.joined.split("/").reverse().join("-") ?? new Date().toLocaleDateString("sv-SE"),
+        ),
+    );
     setHiddenIds(new Set(savedChecklist?.tasks ?? []));
     setHiddenPhases(new Set(savedChecklist?.hiddenPhases ?? []));
-    setLoadedId(checklistsReady ? currentId : '');
+    setLoadedId(checklistsReady ? currentId : "");
   }, [currentId, checklistsReady]);
   useEffect(() => {
     // Solo guardar cuando las fases en pantalla ya son las del colaborador actual;
@@ -289,7 +699,6 @@ function Onboarding() {
     if (!checklistsReady || !currentId || loadedId !== currentId) return;
     persistChecklist(currentId, { phases, tasks: [...hiddenIds], hiddenPhases: [...hiddenPhases] });
   }, [phases, hiddenIds, hiddenPhases, loadedId]);
-
 
   return (
     <TooltipProvider delayDuration={100}>
@@ -301,27 +710,38 @@ function Onboarding() {
           {stats.map((k) => {
             const tones = {
               violet: { bg: "#A9C9EE", color: VIOLET },
-              turq:   { bg: "#A9C9EE", color: TURQ },
+              turq: { bg: "#A9C9EE", color: TURQ },
               yellow: { bg: "#E8FD65", color: "#3A1747" },
             };
             const t = tones[k.tone];
             return (
               <Card key={k.label} className="p-5">
                 <div className="flex items-center gap-3">
-                  <div className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: t.bg, color: t.color }}>
+                  <div
+                    className="grid h-11 w-11 place-items-center rounded-xl"
+                    style={{ background: t.bg, color: t.color }}
+                  >
                     <k.Icon className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <p className="text-xs uppercase tracking-wider text-muted-foreground">{k.label}</p>
+                      <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                        {k.label}
+                      </p>
                       {k.help && (
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <button type="button" aria-label="Más información" className="text-muted-foreground hover:text-foreground">
+                            <button
+                              type="button"
+                              aria-label="Más información"
+                              className="text-muted-foreground hover:text-foreground"
+                            >
                               <HelpCircle className="h-3.5 w-3.5" />
                             </button>
                           </TooltipTrigger>
-                          <TooltipContent side="top" className="max-w-xs">{k.help}</TooltipContent>
+                          <TooltipContent side="top" className="max-w-xs">
+                            {k.help}
+                          </TooltipContent>
                         </Tooltip>
                       )}
                     </div>
@@ -333,49 +753,229 @@ function Onboarding() {
           })}
         </div>
 
-        <CollaboratorsInProgress hires={hires} selected={currentHire?.id ?? ""} onSelect={selectAndScroll} />
+        <CollaboratorsInProgress
+          hires={hires}
+          selected={currentHire?.id ?? ""}
+          onSelect={selectAndScroll}
+        />
 
         {/* Checklist */}
         <div ref={checklistRef} className="space-y-4 scroll-mt-24">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold tracking-tight">Checklist de incorporación</h2>
-              <p className="text-xs text-muted-foreground">Personalizá el flujo por fases y tareas según tu empresa.</p>
+              <p className="text-xs text-muted-foreground">
+                Personalizá el flujo por fases y tareas según tu empresa.
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Select value={currentId} onValueChange={setSelectedHire}>
-                <SelectTrigger className="w-full sm:w-[260px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-full sm:w-[260px]">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   {hires.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name} · {p.role}</SelectItem>
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name} · {p.role}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Button variant="outline" disabled={!currentHire} onClick={generatePreboardingLink}><Link2 />Link de pre-boarding</Button>
+              <Button variant="outline" disabled={!currentHire} onClick={generatePreboardingLink}>
+                <Link2 />
+                Link de pre-boarding
+              </Button>
               <Button variant="outline" className="gap-1.5" onClick={() => setNewPhase(true)}>
                 <Layers className="h-4 w-4" /> Nueva fase
               </Button>
-              {hiddenPhases.size > 0 && <Button variant="outline" onClick={() => setHiddenPhases(new Set())}><Eye />Desocultar fases ({hiddenPhases.size})</Button>}
+              {hiddenPhases.size > 0 && (
+                <Button variant="outline" onClick={() => setHiddenPhases(new Set())}>
+                  <Eye />
+                  Desocultar fases ({hiddenPhases.size})
+                </Button>
+              )}
             </div>
           </div>
 
           <Card className="p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-semibold">{currentHire?.name ?? "Sin colaborador seleccionado"}</p>
-                <p className="text-xs text-muted-foreground">{currentHire?.role} · Ingreso {currentHire?.joined}</p>
+                <p className="font-semibold">
+                  {currentHire?.name ?? "Sin colaborador seleccionado"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {currentHire?.role} · Ingreso {currentHire?.joined}
+                </p>
               </div>
-              <Badge variant="secondary">Mostrando el proceso de {currentHire?.name.split(" ")[0]}</Badge>
+              <Badge variant="secondary">
+                Mostrando el proceso de {currentHire?.name.split(" ")[0]}
+              </Badge>
             </div>
           </Card>
 
-          {phases.filter(p => !hiddenPhases.has(p.id)).map(p => <PhaseCard key={p.id} phase={p} hiddenIds={hiddenIds} onToggle={toggle} onHideStep={hideStep} onUnhideStep={unhideStep} onHidePhase={() => setHiddenPhases(ids => new Set([...ids, p.id]))} onNew={() => openTask(p.id)} onEdit={step => openTask(p.id, step)} onDelete={step => setDeleteTask({ phase: p.id, step })} onReorder={(source, target) => setPhases(ps => ps.map(x => x.id === p.id ? { ...x, steps: reorderTask(x.steps, source, target) } : x))} onDeletePhase={() => setPhases(ps => ps.filter(x => x.id !== p.id))} />)}
-
+          {phases
+            .filter((p) => !hiddenPhases.has(p.id))
+            .map((p) => (
+              <PhaseCard
+                key={p.id}
+                phase={p}
+                hiddenIds={hiddenIds}
+                onToggle={toggle}
+                onHideStep={hideStep}
+                onUnhideStep={unhideStep}
+                onHidePhase={() => setHiddenPhases((ids) => new Set([...ids, p.id]))}
+                onNew={() => openTask(p.id)}
+                onEdit={(step) => openTask(p.id, step)}
+                onDelete={(step) => setDeleteTask({ phase: p.id, step })}
+                onReorder={(source, target) =>
+                  setPhases((ps) =>
+                    ps.map((x) =>
+                      x.id === p.id ? { ...x, steps: reorderTask(x.steps, source, target) } : x,
+                    ),
+                  )
+                }
+                onDeletePhase={() => setPhases((ps) => ps.filter((x) => x.id !== p.id))}
+              />
+            ))}
         </div>
 
-        <Dialog open={!!taskModal} onOpenChange={v => !v && setTaskModal(null)}><DialogContent><DialogHeader><DialogTitle>{taskModal?.step ? 'Editar tarea' : 'Nueva tarea'}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={e => { e.preventDefault(); saveTask(); }}><div><Label htmlFor="task-name">Nombre de la tarea</Label><Input id="task-name" required value={taskForm.title} onChange={e => setTaskForm({ ...taskForm, title: e.target.value })} /></div><div><Label htmlFor="task-area">Área responsable</Label><Input id="task-area" required list="task-areas" value={taskForm.area} onChange={e => setTaskForm({ ...taskForm, area: e.target.value, person: '' })} /><datalist id="task-areas">{areas.map(a => <option key={a} value={a} />)}</datalist></div><div><Label htmlFor="task-person">Persona responsable (opcional)</Label><Input id="task-person" list="task-people" value={taskForm.person} onChange={e => setTaskForm({ ...taskForm, person: e.target.value })} /><datalist id="task-people">{model.all.filter(p => taskForm.area.split(/[,;/]/).map(v => v.trim().toLowerCase()).includes(p.dept.toLowerCase())).map(p => <option key={p.id} value={p.name} />)}</datalist></div><div><Label htmlFor="task-deadline">Fecha límite</Label><Input id="task-deadline" required type="date" value={taskForm.due} onChange={e => setTaskForm({ ...taskForm, due: e.target.value })} /></div><DialogFooter><Button type="button" variant="outline" onClick={() => setTaskModal(null)}>Cancelar</Button><Button type="submit">{taskModal?.step ? 'Guardar cambios' : 'Crear'}</Button></DialogFooter></form></DialogContent></Dialog>
-        <Dialog open={!!deleteTask} onOpenChange={v => !v && setDeleteTask(null)}><DialogContent><DialogHeader><DialogTitle>¿Desea eliminar esta tarea?</DialogTitle></DialogHeader><p>{deleteTask?.step.title}</p><DialogFooter><Button variant="outline" onClick={() => setDeleteTask(null)}>No, cancelar</Button><Button variant="destructive" onClick={() => { if (!deleteTask) return; setPhases(ps => ps.map(p => p.id === deleteTask.phase ? { ...p, steps: p.steps.filter(s => s.id !== deleteTask.step.id) } : p)); setDeleteTask(null); toast.success('Tarea eliminada'); }}>Sí, eliminar</Button></DialogFooter></DialogContent></Dialog>
-        <Dialog open={newPhase} onOpenChange={setNewPhase}><DialogContent><DialogHeader><DialogTitle>Nueva fase</DialogTitle></DialogHeader><Label htmlFor="phase-name">Nombre de la fase</Label><Input id="phase-name" value={phaseName} onChange={e => setPhaseName(e.target.value)} /><DialogFooter><Button variant="outline" onClick={() => setNewPhase(false)}>Cancelar</Button><Button disabled={!phaseName.trim()} onClick={() => { setPhases(ps => [...ps, { id: `phase-${Date.now()}`, title: phaseName.trim(), subtitle: '', steps: [] }]); setPhaseName(''); setNewPhase(false); }}>Crear</Button></DialogFooter></DialogContent></Dialog>
+        <Dialog open={!!taskModal} onOpenChange={(v) => !v && setTaskModal(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{taskModal?.step ? "Editar tarea" : "Nueva tarea"}</DialogTitle>
+            </DialogHeader>
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveTask();
+              }}
+            >
+              <div>
+                <Label htmlFor="task-name">Nombre de la tarea</Label>
+                <Input
+                  id="task-name"
+                  required
+                  value={taskForm.title}
+                  onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="task-area">Área responsable</Label>
+                <Input
+                  id="task-area"
+                  required
+                  list="task-areas"
+                  value={taskForm.area}
+                  onChange={(e) => setTaskForm({ ...taskForm, area: e.target.value, person: "" })}
+                />
+                <datalist id="task-areas">
+                  {areas.map((a) => (
+                    <option key={a} value={a} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <Label htmlFor="task-person">Persona responsable (opcional)</Label>
+                <Input
+                  id="task-person"
+                  list="task-people"
+                  value={taskForm.person}
+                  onChange={(e) => setTaskForm({ ...taskForm, person: e.target.value })}
+                />
+                <datalist id="task-people">
+                  {model.all
+                    .filter((p) =>
+                      taskForm.area
+                        .split(/[,;/]/)
+                        .map((v) => v.trim().toLowerCase())
+                        .includes(p.dept.toLowerCase()),
+                    )
+                    .map((p) => (
+                      <option key={p.id} value={p.name} />
+                    ))}
+                </datalist>
+              </div>
+              <div>
+                <Label htmlFor="task-deadline">Fecha límite</Label>
+                <Input
+                  id="task-deadline"
+                  required
+                  type="date"
+                  value={taskForm.due}
+                  onChange={(e) => setTaskForm({ ...taskForm, due: e.target.value })}
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setTaskModal(null)}>
+                  Cancelar
+                </Button>
+                <Button type="submit">{taskModal?.step ? "Guardar cambios" : "Crear"}</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={!!deleteTask} onOpenChange={(v) => !v && setDeleteTask(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>¿Desea eliminar esta tarea?</DialogTitle>
+            </DialogHeader>
+            <p>{deleteTask?.step.title}</p>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteTask(null)}>
+                No, cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  if (!deleteTask) return;
+                  setPhases((ps) =>
+                    ps.map((p) =>
+                      p.id === deleteTask.phase
+                        ? { ...p, steps: p.steps.filter((s) => s.id !== deleteTask.step.id) }
+                        : p,
+                    ),
+                  );
+                  setDeleteTask(null);
+                  toast.success("Tarea eliminada");
+                }}
+              >
+                Sí, eliminar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={newPhase} onOpenChange={setNewPhase}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Nueva fase</DialogTitle>
+            </DialogHeader>
+            <Label htmlFor="phase-name">Nombre de la fase</Label>
+            <Input
+              id="phase-name"
+              value={phaseName}
+              onChange={(e) => setPhaseName(e.target.value)}
+            />
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setNewPhase(false)}>
+                Cancelar
+              </Button>
+              <Button
+                disabled={!phaseName.trim()}
+                onClick={() => {
+                  setPhases((ps) => [
+                    ...ps,
+                    { id: `phase-${Date.now()}`, title: phaseName.trim(), subtitle: "", steps: [] },
+                  ]);
+                  setPhaseName("");
+                  setNewPhase(false);
+                }}
+              >
+                Crear
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
         {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
         <PendingTasks
           title="Pendientes de Onboarding"
@@ -383,7 +983,6 @@ function Onboarding() {
           doneIds={pendingDoneIds}
           onComplete={completeTask}
         />
-
       </div>
     </TooltipProvider>
   );

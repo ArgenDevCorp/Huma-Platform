@@ -1,7 +1,19 @@
 import { useState } from "react";
 import { CARD } from "@/components/landing/section-header";
 import { cn } from "@/lib/utils";
-import { BarChart3, CalendarDays, ChevronDown, ClipboardCheck, FileSignature, FolderOpen, LogOut, Mail, MessageSquareText, Users, type LucideIcon } from "lucide-react";
+import {
+  BarChart3,
+  CalendarDays,
+  ChevronDown,
+  ClipboardCheck,
+  FileSignature,
+  FolderOpen,
+  LogOut,
+  Mail,
+  MessageSquareText,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 export type ModuleItem = {
   icon: LucideIcon;
@@ -103,14 +115,23 @@ export const MODULES: ModuleItem[] = [
 export function ModuleCard({ m }: { m: ModuleItem }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={cn("group relative flex flex-col overflow-hidden p-5 transition-colors hover:border-ciruela/40", CARD)}>
+    <div
+      className={cn(
+        "group relative flex flex-col overflow-hidden p-5 transition-colors hover:border-ciruela/40",
+        CARD,
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="grid h-10 w-10 place-items-center bg-rosa text-ciruela">
             <m.icon className="h-5 w-5" />
           </span>
           <h3 className="mt-3 text-xl text-foreground">{m.name}</h3>
-          {m.subtitle && <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ciruela/70">{m.subtitle}</p>}
+          {m.subtitle && (
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ciruela/70">
+              {m.subtitle}
+            </p>
+          )}
           <p className="mt-1 text-sm leading-snug text-muted-foreground">{m.question}</p>
         </div>
         <button

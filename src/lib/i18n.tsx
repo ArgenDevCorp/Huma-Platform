@@ -26,88 +26,89 @@ const LANG_KEY = "huma-lang";
 
 const dictionary: Record<string, string> = {
   // Sidebar / nav
-  "Resumen": "Overview",
-  "Inicio": "Home",
-  "Onboarding": "Onboarding",
-  "Nómina": "Payroll",
-  "Legajos": "Records",
-  "Documentos": "Documents",
-  "Offboarding": "Offboarding",
-  "Calendarios": "Calendars",
-  "Analytics": "Analytics",
-  "Encuestas": "Surveys",
-  "Plantillas": "Templates",
-  "Administración": "Administration",
-  "Ajustes": "Settings",
-  "Salir": "Log out",
+  Resumen: "Overview",
+  Inicio: "Home",
+  Onboarding: "Onboarding",
+  Nómina: "Payroll",
+  Legajos: "Records",
+  Documentos: "Documents",
+  Offboarding: "Offboarding",
+  Calendarios: "Calendars",
+  Analytics: "Analytics",
+  Encuestas: "Surveys",
+  Plantillas: "Templates",
+  Administración: "Administration",
+  Ajustes: "Settings",
+  Salir: "Log out",
   "Admin de RRHH": "HR Admin",
 
   // Common UI words
-  "Buscar": "Search",
-  "Guardar": "Save",
-  "Cancelar": "Cancel",
-  "Eliminar": "Delete",
-  "Editar": "Edit",
-  "Ver": "View",
-  "Descargar": "Download",
-  "Nuevo": "New",
-  "Filtros": "Filters",
-  "Área": "Area",
-  "País": "Country",
-  "Puesto": "Position",
-  "Estado": "Status",
-  "Acciones": "Actions",
-  "Fecha": "Date",
-  "Nombre": "Name",
-  "Correo": "Email",
-  "Hoy": "Today",
-  "Mañana": "Tomorrow",
+  Buscar: "Search",
+  Guardar: "Save",
+  Cancelar: "Cancel",
+  Eliminar: "Delete",
+  Editar: "Edit",
+  Ver: "View",
+  Descargar: "Download",
+  Nuevo: "New",
+  Filtros: "Filters",
+  Área: "Area",
+  País: "Country",
+  Puesto: "Position",
+  Estado: "Status",
+  Acciones: "Actions",
+  Fecha: "Date",
+  Nombre: "Name",
+  Correo: "Email",
+  Hoy: "Today",
+  Mañana: "Tomorrow",
   "Próximos 7 días": "Next 7 days",
-  "Pendiente": "Pending",
-  "Completado": "Completed",
+  Pendiente: "Pending",
+  Completado: "Completed",
 
   // Page titles
-  "RESUMEN": "OVERVIEW",
-  "ONBOARDING": "ONBOARDING",
-  "NÓMINA": "PAYROLL",
-  "LEGAJOS": "RECORDS",
-  "DOCUMENTOS": "DOCUMENTS",
-  "OFFBOARDING": "OFFBOARDING",
-  "CALENDARIO": "CALENDAR",
-  "ANALYTICS": "ANALYTICS",
-  "ENCUESTAS": "SURVEYS",
-  "PLANTILLAS": "TEMPLATES",
-  "ADMINISTRACIÓN": "ADMINISTRATION",
+  RESUMEN: "OVERVIEW",
+  ONBOARDING: "ONBOARDING",
+  NÓMINA: "PAYROLL",
+  LEGAJOS: "RECORDS",
+  DOCUMENTOS: "DOCUMENTS",
+  OFFBOARDING: "OFFBOARDING",
+  CALENDARIO: "CALENDAR",
+  ANALYTICS: "ANALYTICS",
+  ENCUESTAS: "SURVEYS",
+  PLANTILLAS: "TEMPLATES",
+  ADMINISTRACIÓN: "ADMINISTRATION",
 
   // Settings screen
-  "AJUSTES": "SETTINGS",
-  "Apariencia": "Appearance",
+  AJUSTES: "SETTINGS",
+  Apariencia: "Appearance",
   "Modo claro": "Light mode",
   "Modo oscuro": "Dark mode",
   "Violetas oscuros y grises cálidos.": "Deep violets and warm grays.",
   "Fondos claros y colores HUMA.": "Light backgrounds and HUMA colors.",
-  "Idioma": "Language",
-  "Español": "Spanish",
-  "English": "English",
+  Idioma: "Language",
+  Español: "Spanish",
+  English: "English",
   "Personalizar menú": "Customize menu",
   "Arrastrá los ítems para reordenar el menú lateral y usá el interruptor para mostrar u ocultar cada sección.":
     "Drag items to reorder the sidebar and use the switch to show or hide each section.",
   "Restaurar orden": "Restore default",
   "Nombre de la empresa": "Company name",
-  "Se usa como iniciales si no cargás un logo del workspace.": "Used as initials when no workspace logo is uploaded.",
-  "Logos": "Logos",
+  "Se usa como iniciales si no cargás un logo del workspace.":
+    "Used as initials when no workspace logo is uploaded.",
+  Logos: "Logos",
   "Logo del espacio de trabajo": "Workspace logo",
   "Logo institucional de la empresa": "Institutional logo",
 
   // KPI / section titles used across the dashboard
   "Empleados activos": "Active employees",
   "Nuevos ingresos": "New hires",
-  "Bajas": "Departures",
-  "Ausentismo": "Absenteeism",
-  "Cumpleaños": "Birthdays",
-  "Vencimientos": "Expirations",
+  Bajas: "Departures",
+  Ausentismo: "Absenteeism",
+  Cumpleaños: "Birthdays",
+  Vencimientos: "Expirations",
   "Tareas pendientes": "Pending tasks",
-  "Notificaciones": "Notifications",
+  Notificaciones: "Notifications",
   "Actividad reciente": "Recent activity",
   "Próximos eventos": "Upcoming events",
 };
@@ -141,7 +142,9 @@ function setLanguage(next: Lang) {
   } catch {}
   if (typeof document !== "undefined") document.documentElement.lang = next;
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("huma:settings", { detail: { key: LANG_KEY, value: next } }));
+    window.dispatchEvent(
+      new CustomEvent("huma:settings", { detail: { key: LANG_KEY, value: next } }),
+    );
   }
   emit();
 }
@@ -151,7 +154,11 @@ function subscribe(listener: () => void) {
   if (typeof window !== "undefined") {
     const onEvt = (e: Event) => {
       const detail = (e as CustomEvent).detail;
-      if (detail?.key === LANG_KEY && (detail.value === "en" || detail.value === "es") && detail.value !== currentLang) {
+      if (
+        detail?.key === LANG_KEY &&
+        (detail.value === "en" || detail.value === "es") &&
+        detail.value !== currentLang
+      ) {
         currentLang = detail.value;
         listener();
       }
@@ -189,7 +196,11 @@ function getServerSnapshot(): Lang {
   return "es";
 }
 
-export function useT(): { lang: Lang; setLanguage: (lang: Lang) => void; t: (key: string, fallback?: string) => string } {
+export function useT(): {
+  lang: Lang;
+  setLanguage: (lang: Lang) => void;
+  t: (key: string, fallback?: string) => string;
+} {
   const lang = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {

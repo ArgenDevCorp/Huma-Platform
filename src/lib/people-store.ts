@@ -2,7 +2,12 @@
 // Un único origen de verdad para Nómina → Onboarding → Offboarding → Documentos.
 import { useSyncExternalStore } from "react";
 
-export type LifecycleStage = "proximo_ingreso" | "en_onboarding" | "activo" | "en_offboarding" | "baja";
+export type LifecycleStage =
+  | "proximo_ingreso"
+  | "en_onboarding"
+  | "activo"
+  | "en_offboarding"
+  | "baja";
 
 export type Notification = {
   id: string;
@@ -50,7 +55,13 @@ export type AddedPerson = {
   draftDocs?: { name: string; category: string }[];
 };
 
-export type ExitDetails = { exitDate: string; type: "Renuncia" | "Desvinculación"; reason: string; personalEmail: string; rehireable: boolean };
+export type ExitDetails = {
+  exitDate: string;
+  type: "Renuncia" | "Desvinculación";
+  reason: string;
+  personalEmail: string;
+  rehireable: boolean;
+};
 export type State = {
   /** id de persona -> etapa forzada por acciones del usuario */
   overrides: Record<string, LifecycleStage>;
@@ -83,8 +94,24 @@ const initial: State = {
   cancelledExits: [],
   reactivated: [],
   notifications: [
-    { id: 'demo-survey', kind: 'info', title: 'Encuesta pendiente', body: 'Hay una encuesta pendiente para responder.', time: 'Demostración', read: false, to: '/dashboard/surveys' },
-    { id: 'demo-checklist', kind: 'onboarding', title: 'Checklist de incorporación', body: 'Revisá las tareas de los próximos ingresos.', time: 'Demostración', read: false, to: '/dashboard/onboarding' },
+    {
+      id: "demo-survey",
+      kind: "info",
+      title: "Encuesta pendiente",
+      body: "Hay una encuesta pendiente para responder.",
+      time: "Demostración",
+      read: false,
+      to: "/dashboard/surveys",
+    },
+    {
+      id: "demo-checklist",
+      kind: "onboarding",
+      title: "Checklist de incorporación",
+      body: "Revisá las tareas de los próximos ingresos.",
+      time: "Demostración",
+      read: false,
+      to: "/dashboard/onboarding",
+    },
   ],
   preboardingLinks: {},
 };
@@ -94,7 +121,9 @@ let hydrated = false;
 const listeners = new Set<() => void>();
 
 function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {}
 }
 
 function emit() {
@@ -119,7 +148,9 @@ function setState(fn: (s: State) => State) {
 function subscribe(l: () => void) {
   hydrate();
   listeners.add(l);
-  return () => { listeners.delete(l); };
+  return () => {
+    listeners.delete(l);
+  };
 }
 
 function nowLabel() {
@@ -130,7 +161,12 @@ function pushNotification(n: Omit<Notification, "id" | "time" | "read">) {
   setState((s) => ({
     ...s,
     notifications: [
-      { ...n, id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, time: `Hoy, ${nowLabel()}`, read: false },
+      {
+        ...n,
+        id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        time: `Hoy, ${nowLabel()}`,
+        read: false,
+      },
       ...s.notifications,
     ],
   }));
@@ -144,9 +180,13 @@ export const peopleStore = {
     setState((s) => ({
       ...s,
       overrides: { ...s.overrides, [person.id]: "en_onboarding", [person.name]: "en_onboarding" },
-      exitDates: Object.fromEntries(Object.entries(s.exitDates).filter(([name]) => name !== person.name)),
-      exitDetails: Object.fromEntries(Object.entries(s.exitDetails).filter(([name]) => name !== person.name)),
-      startedOffboarding: s.startedOffboarding.filter(n => n !== person.name),
+      exitDates: Object.fromEntries(
+        Object.entries(s.exitDates).filter(([name]) => name !== person.name),
+      ),
+      exitDetails: Object.fromEntries(
+        Object.entries(s.exitDetails).filter(([name]) => name !== person.name),
+      ),
+      startedOffboarding: s.startedOffboarding.filter((n) => n !== person.name),
       startedOnboarding: s.startedOnboarding.includes(person.name)
         ? s.startedOnboarding
         : [...s.startedOnboarding, person.name],
@@ -162,10 +202,13 @@ export const peopleStore = {
     setState((s) => ({
       ...s,
       overrides: { ...s.overrides, [person.id]: "en_offboarding", [person.name]: "en_offboarding" },
-      reactivated: s.reactivated.filter(n => n !== person.name),
-      startedOnboarding: s.startedOnboarding.filter(n => n !== person.name),
+      reactivated: s.reactivated.filter((n) => n !== person.name),
+      startedOnboarding: s.startedOnboarding.filter((n) => n !== person.name),
       cancelledExits: s.cancelledExits.filter((n) => n !== person.name),
-      exitDates: { ...s.exitDates, [person.name]: exitDate ?? details?.exitDate ?? new Date().toLocaleDateString('sv-SE') },
+      exitDates: {
+        ...s.exitDates,
+        [person.name]: exitDate ?? details?.exitDate ?? new Date().toLocaleDateString("sv-SE"),
+      },
       exitDetails: details ? { ...s.exitDetails, [person.name]: details } : s.exitDetails,
       startedOffboarding: s.startedOffboarding.includes(person.name)
         ? s.startedOffboarding
@@ -188,7 +231,9 @@ export const peopleStore = {
         ...s,
         overrides: { ...s.overrides, [person.id]: "activo", [person.name]: "activo" },
         exitDates: restDates,
-        exitDetails: Object.fromEntries(Object.entries(s.exitDetails).filter(([name]) => name !== person.name)),
+        exitDetails: Object.fromEntries(
+          Object.entries(s.exitDetails).filter(([name]) => name !== person.name),
+        ),
         startedOffboarding: s.startedOffboarding.filter((n) => n !== person.name),
         cancelledExits: s.cancelledExits.includes(person.name)
           ? s.cancelledExits
@@ -207,11 +252,17 @@ export const peopleStore = {
     setState((s) => ({
       ...s,
       overrides: { ...s.overrides, [person.id]: "activo", [person.name]: "activo" },
-      exitDates: Object.fromEntries(Object.entries(s.exitDates).filter(([name]) => name !== person.name)),
-      exitDetails: Object.fromEntries(Object.entries(s.exitDetails).filter(([name]) => name !== person.name)),
-      startedOnboarding: s.startedOnboarding.filter(n => n !== person.name),
+      exitDates: Object.fromEntries(
+        Object.entries(s.exitDates).filter(([name]) => name !== person.name),
+      ),
+      exitDetails: Object.fromEntries(
+        Object.entries(s.exitDetails).filter(([name]) => name !== person.name),
+      ),
+      startedOnboarding: s.startedOnboarding.filter((n) => n !== person.name),
       startedOffboarding: s.startedOffboarding.filter((n) => n !== person.name),
-      reactivated: s.reactivated.includes(person.name) ? s.reactivated : [...s.reactivated, person.name],
+      reactivated: s.reactivated.includes(person.name)
+        ? s.reactivated
+        : [...s.reactivated, person.name],
     }));
     pushNotification({
       kind: "info",
@@ -219,7 +270,6 @@ export const peopleStore = {
       body: `${person.name} volvió a Colaboradores actuales sin proceso de onboarding.`,
     });
   },
-
 
   /** Siguiente n° de legajo correlativo (LG-00XX). */
   nextLegajo(): string {
@@ -234,7 +284,11 @@ export const peopleStore = {
   addPerson(p: AddedPerson) {
     setState((s) => {
       const without = s.addedPeople.filter((x) => x.id !== p.id);
-      const stage: LifecycleStage = p.draft ? "proximo_ingreso" : p.joined > new Date().toISOString().slice(0, 10) ? "proximo_ingreso" : "activo";
+      const stage: LifecycleStage = p.draft
+        ? "proximo_ingreso"
+        : p.joined > new Date().toISOString().slice(0, 10)
+          ? "proximo_ingreso"
+          : "activo";
       return {
         ...s,
         addedPeople: [...without, p],
@@ -251,13 +305,24 @@ export const peopleStore = {
   },
 
   removeDraft(id: string) {
-    setState((s) => ({ ...s, addedPeople: s.addedPeople.filter((x) => !(x.id === id && x.draft)) }));
+    setState((s) => ({
+      ...s,
+      addedPeople: s.addedPeople.filter((x) => !(x.id === id && x.draft)),
+    }));
   },
 
   preboardingLink(person: { id: string; name: string; preboardingToken?: string }) {
-    const existing = Object.entries(state.preboardingLinks).find(([, p]) => p.personId === person.id)?.[0];
+    const existing = Object.entries(state.preboardingLinks).find(
+      ([, p]) => p.personId === person.id,
+    )?.[0];
     const token = existing ?? person.preboardingToken ?? `pb-${crypto.randomUUID()}`;
-    setState(s => ({ ...s, preboardingLinks: { ...s.preboardingLinks, [token]: { personId: person.id, personName: person.name } } }));
+    setState((s) => ({
+      ...s,
+      preboardingLinks: {
+        ...s.preboardingLinks,
+        [token]: { personId: person.id, personName: person.name },
+      },
+    }));
     return token;
   },
 
@@ -273,7 +338,10 @@ export const peopleStore = {
     setState((s) => ({ ...s, notifications: s.notifications.map((n) => ({ ...n, read: true })) }));
   },
   markRead(id: string) {
-    setState((s) => ({ ...s, notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) }));
+    setState((s) => ({
+      ...s,
+      notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)),
+    }));
   },
   clearNotifications() {
     setState((s) => ({ ...s, notifications: [] }));
@@ -281,5 +349,9 @@ export const peopleStore = {
 };
 
 export function usePeopleStore(): State {
-  return useSyncExternalStore(subscribe, () => state, () => initial);
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => initial,
+  );
 }

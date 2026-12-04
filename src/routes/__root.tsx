@@ -22,7 +22,10 @@ function NotFoundComponent() {
         <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist.
         </p>
-        <Link to="/" className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+        <Link
+          to="/"
+          className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+        >
           Go home
         </Link>
       </div>
@@ -40,10 +43,15 @@ function ErrorComponent({ error, reset }: import("@tanstack/react-router").Error
         <p className="mt-2 text-sm text-muted-foreground">
           Probá de nuevo. Si vuelve a pasar, sacale una captura a este mensaje así lo revisamos:
         </p>
-        <p className="mt-3 break-words rounded-md bg-muted px-3 py-2 font-mono text-xs">{(error as Error)?.message || String(error)}</p>
+        <p className="mt-3 break-words rounded-md bg-muted px-3 py-2 font-mono text-xs">
+          {(error as Error)?.message || String(error)}
+        </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => { router.invalidate(); reset(); }}
+            onClick={() => {
+              router.invalidate();
+              reset();
+            }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
             Probar de nuevo
@@ -66,9 +74,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "HUMA — Entendé cómo se siente tu empresa por dentro" },
-      { name: "description", content: "Plataforma de RRHH para onboarding, clima laboral y analítica de personas." },
+      {
+        name: "description",
+        content: "Plataforma de RRHH para onboarding, clima laboral y analítica de personas.",
+      },
       { property: "og:title", content: "HUMA — Plataforma de RRHH" },
-      { property: "og:description", content: "Onboarding, clima laboral y analítica de personas en un solo lugar." },
+      {
+        property: "og:description",
+        content: "Onboarding, clima laboral y analítica de personas en un solo lugar.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -95,8 +109,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <head><HeadContent /></head>
-      <body>{children}<Scripts /></body>
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
     </html>
   );
 }
@@ -124,8 +143,14 @@ function RootComponent() {
       window.location.reload();
     };
     window.addEventListener("vite:preloadError", onPreloadError);
-    const clear = window.setTimeout(() => sessionStorage.removeItem("huma-reloaded-for-update"), 10_000);
-    return () => { window.removeEventListener("vite:preloadError", onPreloadError); window.clearTimeout(clear); };
+    const clear = window.setTimeout(
+      () => sessionStorage.removeItem("huma-reloaded-for-update"),
+      10_000,
+    );
+    return () => {
+      window.removeEventListener("vite:preloadError", onPreloadError);
+      window.clearTimeout(clear);
+    };
   }, []);
   return (
     <QueryClientProvider client={queryClient}>

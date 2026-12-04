@@ -49,32 +49,48 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --font-sans: "Area Normal", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque", "Area Normal", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    "Bricolage Grotesque", "Area Normal", "Inter", ui-sans-serif, system-ui, sans-serif;
 
   /* Paleta del manual de marca (nov 2026, pág. 19-20).
      Primarios: ciruela y lima. Secundarios: celeste, blanco y rosa.
      No combinar celeste sobre lima ni celeste sobre blanco. */
-  --color-lima: #E8FD65;     /* Primario: fondos, ícono, destacados */
-  --color-ciruela: #3A1747;  /* Primario oscuro: texto, logo, fondos oscuros */
-  --color-rosa: #FF9EC7;     /* Secundario: onda del isotipo, trazos finos, punto del logo */
-  --color-celeste: #A9C9EE;  /* Secundario: bloques de datos y etiquetas */
-  --color-crema: #FFFBF5;    /* Fondo cálido de las piezas del manual */
+  --color-lima: #e8fd65; /* Primario: fondos, ícono, destacados */
+  --color-ciruela: #3a1747; /* Primario oscuro: texto, logo, fondos oscuros */
+  --color-rosa: #ff9ec7; /* Secundario: onda del isotipo, trazos finos, punto del logo */
+  --color-celeste: #a9c9ee; /* Secundario: bloques de datos y etiquetas */
+  --color-crema: #fffbf5; /* Fondo cálido de las piezas del manual */
 }
 
 /* Tipografía del manual: Bricolage Grotesque (regular/medium) en títulos y frases destacadas,
    Area Normal en textos. El peso ExtraBold queda solo para el logo y números grandes. */
-html, body { font-family: var(--font-sans); }
+html,
+body {
+  font-family: var(--font-sans);
+}
 /* Fondo crema y texto ciruela en toda la app (antes quedaban sin color base).
    Va en la capa base para que las utilidades de Tailwind (border-ciruela, etc.) sigan ganando. */
 @layer base {
-  html { background-color: var(--background); }
-  body { background-color: var(--background); color: var(--foreground); }
-  *, ::before, ::after { border-color: var(--border); }
+  html {
+    background-color: var(--background);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
 }
 /* En la capa base: así font-extrabold, tracking-* o leading-* puestos a mano siguen ganando
    (logo, números grandes). */
 @layer base {
-  h1, h2, h3, .font-display {
+  h1,
+  h2,
+  h3,
+  .font-display {
     font-family: var(--font-display);
     font-weight: 500;
     letter-spacing: -0.02em;
@@ -85,118 +101,205 @@ html, body { font-family: var(--font-sans); }
 /* Texto ciruela sobre fondos claros; blanco, lima o rosa sobre ciruela. */
 :root {
   --radius: 4px;
-  --background: #FFFBF5;                         /* crema del manual */
-  --foreground: #3A1747;                         /* ciruela */
-  --card: #FFFFFF;
-  --card-foreground: #3A1747;
-  --popover: #FFFFFF;
-  --popover-foreground: #3A1747;
-  --primary: #3A1747;                            /* botones e íconos en ciruela */
-  --primary-foreground: #F7F5EE;
-  --secondary: #FFE3EF;                          /* rosa suave (antes celeste: ahora se reparte la paleta) */
-  --secondary-foreground: #3A1747;
-  --muted: #EFEDE4;
-  --muted-foreground: #6E5A78;                   /* ciruela atenuado, AA sobre crema */
-  --accent: #F6FEC7;                             /* lima suave para hover */
-  --accent-foreground: #3A1747;
-  --destructive: #C2264B;
-  --destructive-foreground: #FFFFFF;
-  --success: #E8FD65;                            /* lima */
-  --success-foreground: #3A1747;
-  --warning: #FF9EC7;                            /* rosa */
-  --warning-foreground: #3A1747;
-  --border: #E6E1D6;
-  --input: #E1DBCE;
-  --ring: #3A1747;
-  --chart-1: #3A1747;                            /* ciruela */
-  --chart-2: #E8FD65;                            /* lima */
-  --chart-3: #FF9EC7;                            /* rosa */
-  --chart-4: #A9C9EE;                            /* celeste */
-  --chart-5: #9C8BA3;                            /* ciruela apagado */
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #3A1747;
-  --sidebar-primary: #3A1747;
-  --sidebar-primary-foreground: #F7F5EE;
-  --sidebar-accent: #E8FD65;
-  --sidebar-accent-foreground: #3A1747;
-  --sidebar-border: #E6E1D6;
-  --sidebar-ring: #3A1747;
+  --background: #fffbf5; /* crema del manual */
+  --foreground: #3a1747; /* ciruela */
+  --card: #ffffff;
+  --card-foreground: #3a1747;
+  --popover: #ffffff;
+  --popover-foreground: #3a1747;
+  --primary: #3a1747; /* botones e íconos en ciruela */
+  --primary-foreground: #f7f5ee;
+  --secondary: #ffe3ef; /* rosa suave (antes celeste: ahora se reparte la paleta) */
+  --secondary-foreground: #3a1747;
+  --muted: #efede4;
+  --muted-foreground: #6e5a78; /* ciruela atenuado, AA sobre crema */
+  --accent: #f6fec7; /* lima suave para hover */
+  --accent-foreground: #3a1747;
+  --destructive: #c2264b;
+  --destructive-foreground: #ffffff;
+  --success: #e8fd65; /* lima */
+  --success-foreground: #3a1747;
+  --warning: #ff9ec7; /* rosa */
+  --warning-foreground: #3a1747;
+  --border: #e6e1d6;
+  --input: #e1dbce;
+  --ring: #3a1747;
+  --chart-1: #3a1747; /* ciruela */
+  --chart-2: #e8fd65; /* lima */
+  --chart-3: #ff9ec7; /* rosa */
+  --chart-4: #a9c9ee; /* celeste */
+  --chart-5: #9c8ba3; /* ciruela apagado */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #3a1747;
+  --sidebar-primary: #3a1747;
+  --sidebar-primary-foreground: #f7f5ee;
+  --sidebar-accent: #e8fd65;
+  --sidebar-accent-foreground: #3a1747;
+  --sidebar-border: #e6e1d6;
+  --sidebar-ring: #3a1747;
 }
 
 /* Modo oscuro: fondos ciruela, textos crema y lima como acento (variante "negativo" del brief). */
 .dark {
-  --background: #24102D;                         /* ciruela profundo */
-  --foreground: #F7F5EE;                         /* crema */
-  --card: #3A1747;                               /* ciruela */
-  --card-foreground: #F7F5EE;
-  --popover: #3A1747;
-  --popover-foreground: #F7F5EE;
-  --primary: #E8FD65;                            /* lima */
-  --primary-foreground: #3A1747;
-  --secondary: #4A2559;
-  --secondary-foreground: #F7F5EE;
-  --muted: #45224F;
-  --muted-foreground: #D9CFE0;
-  --accent: #4E2A5E;
-  --accent-foreground: #F7F5EE;
-  --destructive: #FF7A9C;
-  --destructive-foreground: #24102D;
-  --success: #E8FD65;
-  --success-foreground: #3A1747;
-  --warning: #FF9EC7;
-  --warning-foreground: #3A1747;
+  --background: #24102d; /* ciruela profundo */
+  --foreground: #f7f5ee; /* crema */
+  --card: #3a1747; /* ciruela */
+  --card-foreground: #f7f5ee;
+  --popover: #3a1747;
+  --popover-foreground: #f7f5ee;
+  --primary: #e8fd65; /* lima */
+  --primary-foreground: #3a1747;
+  --secondary: #4a2559;
+  --secondary-foreground: #f7f5ee;
+  --muted: #45224f;
+  --muted-foreground: #d9cfe0;
+  --accent: #4e2a5e;
+  --accent-foreground: #f7f5ee;
+  --destructive: #ff7a9c;
+  --destructive-foreground: #24102d;
+  --success: #e8fd65;
+  --success-foreground: #3a1747;
+  --warning: #ff9ec7;
+  --warning-foreground: #3a1747;
   --border: rgb(247 245 238 / 14%);
   --input: rgb(247 245 238 / 20%);
-  --ring: #E8FD65;
-  --chart-1: #E8FD65;
-  --chart-2: #FF9EC7;
-  --chart-3: #A9C9EE;
-  --chart-4: #A9C9EE;
-  --chart-5: #F7F5EE;
-  --sidebar: #2D1338;
-  --sidebar-foreground: #F7F5EE;
-  --sidebar-primary: #E8FD65;
-  --sidebar-primary-foreground: #3A1747;
-  --sidebar-accent: #E8FD65;
-  --sidebar-accent-foreground: #3A1747;
+  --ring: #e8fd65;
+  --chart-1: #e8fd65;
+  --chart-2: #ff9ec7;
+  --chart-3: #a9c9ee;
+  --chart-4: #a9c9ee;
+  --chart-5: #f7f5ee;
+  --sidebar: #2d1338;
+  --sidebar-foreground: #f7f5ee;
+  --sidebar-primary: #e8fd65;
+  --sidebar-primary-foreground: #3a1747;
+  --sidebar-accent: #e8fd65;
+  --sidebar-accent-foreground: #3a1747;
   --sidebar-border: rgb(247 245 238 / 12%);
-  --sidebar-ring: #E8FD65;
+  --sidebar-ring: #e8fd65;
   color-scheme: dark;
 }
 
 /* Superficies y sombras del dashboard en oscuro */
-.dark body { background: var(--background); }
-.dark .shadow-sm, .dark .shadow, .dark .shadow-md { box-shadow: 0 8px 24px -12px rgba(0,0,0,0.65); }
+.dark body {
+  background: var(--background);
+}
+.dark .shadow-sm,
+.dark .shadow,
+.dark .shadow-md {
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+}
 
 /* Pastel chips/badges: se invierten a versiones luminosas sobre fondo oscuro.
    Evita textos violetas/oscuros ilegibles en tablas, calendario y encuestas. */
-.dark .bg-emerald-50, .dark .bg-emerald-100 { background-color: oklch(0.83 0.14 158 / 16%) !important; }
-.dark .text-emerald-700, .dark .text-emerald-800, .dark .text-emerald-900 { color: oklch(0.88 0.13 158) !important; }
-.dark .border-emerald-200 { border-color: oklch(0.83 0.14 158 / 30%) !important; }
-.dark .bg-rose-50, .dark .bg-rose-100 { background-color: oklch(0.74 0.17 22 / 18%) !important; }
-.dark .text-rose-700, .dark .text-rose-800, .dark .text-rose-900 { color: oklch(0.85 0.12 22) !important; }
-.dark .border-rose-200 { border-color: oklch(0.74 0.17 22 / 32%) !important; }
-.dark .bg-amber-50, .dark .bg-amber-100, .dark .bg-yellow-50, .dark .bg-yellow-100 { background-color: oklch(0.88 0.13 92 / 16%) !important; }
-.dark .text-amber-700, .dark .text-amber-800, .dark .text-yellow-700, .dark .text-yellow-800 { color: oklch(0.9 0.12 92) !important; }
-.dark .bg-violet-50, .dark .bg-violet-100, .dark .bg-purple-50, .dark .bg-purple-100 { background-color: oklch(0.84 0.14 296 / 16%) !important; }
-.dark .text-violet-700, .dark .text-violet-800, .dark .text-purple-700, .dark .text-purple-800 { color: oklch(0.88 0.11 296) !important; }
-.dark .bg-sky-50, .dark .bg-sky-100, .dark .bg-cyan-50, .dark .bg-cyan-100, .dark .bg-teal-50, .dark .bg-teal-100 { background-color: oklch(0.85 0.13 195 / 16%) !important; }
-.dark .text-sky-700, .dark .text-sky-800, .dark .text-cyan-700, .dark .text-teal-700, .dark .text-teal-800 { color: oklch(0.88 0.11 195) !important; }
-.dark .bg-slate-50, .dark .bg-slate-100, .dark .bg-gray-50, .dark .bg-gray-100 { background-color: oklch(0.295 0.028 292) !important; }
-.dark .text-slate-700, .dark .text-slate-800, .dark .text-gray-700, .dark .text-gray-800, .dark .text-gray-900 { color: oklch(0.95 0.01 285) !important; }
-.dark .bg-white { background-color: var(--card) !important; }
+.dark .bg-emerald-50,
+.dark .bg-emerald-100 {
+  background-color: oklch(0.83 0.14 158 / 16%) !important;
+}
+.dark .text-emerald-700,
+.dark .text-emerald-800,
+.dark .text-emerald-900 {
+  color: oklch(0.88 0.13 158) !important;
+}
+.dark .border-emerald-200 {
+  border-color: oklch(0.83 0.14 158 / 30%) !important;
+}
+.dark .bg-rose-50,
+.dark .bg-rose-100 {
+  background-color: oklch(0.74 0.17 22 / 18%) !important;
+}
+.dark .text-rose-700,
+.dark .text-rose-800,
+.dark .text-rose-900 {
+  color: oklch(0.85 0.12 22) !important;
+}
+.dark .border-rose-200 {
+  border-color: oklch(0.74 0.17 22 / 32%) !important;
+}
+.dark .bg-amber-50,
+.dark .bg-amber-100,
+.dark .bg-yellow-50,
+.dark .bg-yellow-100 {
+  background-color: oklch(0.88 0.13 92 / 16%) !important;
+}
+.dark .text-amber-700,
+.dark .text-amber-800,
+.dark .text-yellow-700,
+.dark .text-yellow-800 {
+  color: oklch(0.9 0.12 92) !important;
+}
+.dark .bg-violet-50,
+.dark .bg-violet-100,
+.dark .bg-purple-50,
+.dark .bg-purple-100 {
+  background-color: oklch(0.84 0.14 296 / 16%) !important;
+}
+.dark .text-violet-700,
+.dark .text-violet-800,
+.dark .text-purple-700,
+.dark .text-purple-800 {
+  color: oklch(0.88 0.11 296) !important;
+}
+.dark .bg-sky-50,
+.dark .bg-sky-100,
+.dark .bg-cyan-50,
+.dark .bg-cyan-100,
+.dark .bg-teal-50,
+.dark .bg-teal-100 {
+  background-color: oklch(0.85 0.13 195 / 16%) !important;
+}
+.dark .text-sky-700,
+.dark .text-sky-800,
+.dark .text-cyan-700,
+.dark .text-teal-700,
+.dark .text-teal-800 {
+  color: oklch(0.88 0.11 195) !important;
+}
+.dark .bg-slate-50,
+.dark .bg-slate-100,
+.dark .bg-gray-50,
+.dark .bg-gray-100 {
+  background-color: oklch(0.295 0.028 292) !important;
+}
+.dark .text-slate-700,
+.dark .text-slate-800,
+.dark .text-gray-700,
+.dark .text-gray-800,
+.dark .text-gray-900 {
+  color: oklch(0.95 0.01 285) !important;
+}
+.dark .bg-white {
+  background-color: var(--card) !important;
+}
 
 /* Inputs, tablas y modales con bordes visibles */
-.dark input, .dark textarea, .dark select { background-color: oklch(0.255 0.026 292); color: var(--foreground); }
-.dark input::placeholder, .dark textarea::placeholder { color: oklch(0.72 0.02 288); }
-.dark table thead { background-color: oklch(0.245 0.028 292); }
-.dark .recharts-cartesian-grid line { stroke: oklch(0.85 0.06 296 / 14%); }
-.dark .recharts-text { fill: oklch(0.86 0.015 288); }
-
+.dark input,
+.dark textarea,
+.dark select {
+  background-color: oklch(0.255 0.026 292);
+  color: var(--foreground);
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: oklch(0.72 0.02 288);
+}
+.dark table thead {
+  background-color: oklch(0.245 0.028 292);
+}
+.dark .recharts-cartesian-grid line {
+  stroke: oklch(0.85 0.06 296 / 14%);
+}
+.dark .recharts-text {
+  fill: oklch(0.86 0.015 288);
+}
 
 @keyframes marquee-x {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
 }
 .animate-marquee {
   animation: marquee-x 50s linear infinite;
@@ -207,37 +310,79 @@ html, body { font-family: var(--font-sans); }
 }
 
 /* Secciones de marca: crema y blanco en claro, ciruela en oscuro. */
-.huma-section-a { background: #F7F5EE; }
-.huma-section-b { background: #FFFFFF; }
-.dark .huma-section-a { background: #24102D; }
-.dark .huma-section-b { background: #2D1338; }
+.huma-section-a {
+  background: #f7f5ee;
+}
+.huma-section-b {
+  background: #ffffff;
+}
+.dark .huma-section-a {
+  background: #24102d;
+}
+.dark .huma-section-b {
+  background: #2d1338;
+}
 
 /* Superficies de tarjetas y vistas previas */
-.huma-glass { background: #FFFFFF; border: 1px solid #E6E1D6; }
-.dark .huma-glass { background: #3A1747; border: 1px solid rgb(247 245 238 / 14%); }
-.huma-glass-violet { background: #A9C9EE; border: 1px solid #A9C9EE; }
-.dark .huma-glass-violet { background: #4A2559; border: 1px solid rgb(247 245 238 / 14%); }
-.huma-card { background: #FFFFFF; border: 1px solid #E6E1D6; color: #3A1747; }
-.dark .huma-card { background: #3A1747; border: 1px solid rgb(247 245 238 / 14%); color: #F7F5EE; }
-.huma-ink { color: #3A1747; }
-.dark .huma-ink { color: #F7F5EE; }
-.huma-ink-soft { color: rgb(58 23 71 / 72%); }
-.dark .huma-ink-soft { color: rgb(247 245 238 / 72%); }
+.huma-glass {
+  background: #ffffff;
+  border: 1px solid #e6e1d6;
+}
+.dark .huma-glass {
+  background: #3a1747;
+  border: 1px solid rgb(247 245 238 / 14%);
+}
+.huma-glass-violet {
+  background: #a9c9ee;
+  border: 1px solid #a9c9ee;
+}
+.dark .huma-glass-violet {
+  background: #4a2559;
+  border: 1px solid rgb(247 245 238 / 14%);
+}
+.huma-card {
+  background: #ffffff;
+  border: 1px solid #e6e1d6;
+  color: #3a1747;
+}
+.dark .huma-card {
+  background: #3a1747;
+  border: 1px solid rgb(247 245 238 / 14%);
+  color: #f7f5ee;
+}
+.huma-ink {
+  color: #3a1747;
+}
+.dark .huma-ink {
+  color: #f7f5ee;
+}
+.huma-ink-soft {
+  color: rgb(58 23 71 / 72%);
+}
+.dark .huma-ink-soft {
+  color: rgb(247 245 238 / 72%);
+}
 
 /* Degradés del manual (pág. 28 y 34): blanco que se funde en rosa y termina en ciruela. */
-.huma-photo-gradient { background: linear-gradient(135deg, #3A1747 0%, #7A3A78 55%, #FF9EC7 100%); }
+.huma-photo-gradient {
+  background: linear-gradient(135deg, #3a1747 0%, #7a3a78 55%, #ff9ec7 100%);
+}
 .huma-hero-gradient {
   background:
-    radial-gradient(ellipse 60% 70% at 100% 100%, #3A1747 0%, rgb(58 23 71 / 0.75) 30%, transparent 62%),
-    radial-gradient(ellipse 70% 60% at 0% 100%, #FF9EC7 0%, transparent 60%),
-    radial-gradient(ellipse 55% 55% at 100% 20%, #FF9EC7 0%, transparent 65%),
-    #FFFFFF;
+    radial-gradient(
+      ellipse 60% 70% at 100% 100%,
+      #3a1747 0%,
+      rgb(58 23 71 / 0.75) 30%,
+      transparent 62%
+    ),
+    radial-gradient(ellipse 70% 60% at 0% 100%, #ff9ec7 0%, transparent 60%),
+    radial-gradient(ellipse 55% 55% at 100% 20%, #ff9ec7 0%, transparent 65%), #ffffff;
 }
 .dark .huma-hero-gradient {
   background:
-    radial-gradient(ellipse 60% 70% at 100% 100%, #FF9EC7 0%, transparent 60%),
+    radial-gradient(ellipse 60% 70% at 100% 100%, #ff9ec7 0%, transparent 60%),
     radial-gradient(ellipse 70% 60% at 0% 100%, rgb(255 158 199 / 0.45) 0%, transparent 60%),
-    #24102D;
+    #24102d;
 }
 
 /* Secciones del medio de la landing: blanco con manchas muy esfumadas de la paleta, que
@@ -245,47 +390,64 @@ html, body { font-family: var(--font-sans); }
 .huma-soft-bg {
   background:
     radial-gradient(ellipse 45% 40% at 0% 0%, rgb(255 158 199 / 0.28) 0%, transparent 70%),
-    radial-gradient(ellipse 40% 45% at 100% 100%, rgb(232 253 101 / 0.30) 0%, transparent 70%),
-    #FFFFFF;
+    radial-gradient(ellipse 40% 45% at 100% 100%, rgb(232 253 101 / 0.3) 0%, transparent 70%),
+    #ffffff;
 }
 .huma-soft-bg.huma-soft-alt {
   background:
     radial-gradient(ellipse 45% 35% at 100% 0%, rgb(255 158 199 / 0.26) 0%, transparent 70%),
     radial-gradient(ellipse 40% 40% at 0% 60%, rgb(169 201 238 / 0.22) 0%, transparent 70%),
     radial-gradient(ellipse 45% 35% at 90% 100%, rgb(232 253 101 / 0.26) 0%, transparent 70%),
-    #FFFFFF;
+    #ffffff;
 }
 .dark .huma-soft-bg {
   background:
     radial-gradient(ellipse 45% 40% at 0% 0%, rgb(255 158 199 / 0.14) 0%, transparent 70%),
     radial-gradient(ellipse 40% 45% at 100% 100%, rgb(232 253 101 / 0.08) 0%, transparent 70%),
-    #2D1338;
+    #2d1338;
 }
 
 /* Chat de Humi: degradé muy esfumado de rosa, lima y celeste sobre crema. */
 .huma-humi-bg {
   background:
-    radial-gradient(ellipse 80% 45% at 100% 0%, rgb(255 158 199 / 0.30) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 45% at 100% 0%, rgb(255 158 199 / 0.3) 0%, transparent 70%),
     radial-gradient(ellipse 70% 40% at 0% 55%, rgb(169 201 238 / 0.22) 0%, transparent 70%),
     radial-gradient(ellipse 80% 40% at 60% 100%, rgb(232 253 101 / 0.28) 0%, transparent 70%),
-    #FFFBF5;
+    #fffbf5;
 }
 .dark .huma-humi-bg {
   background:
     radial-gradient(ellipse 80% 45% at 100% 0%, rgb(255 158 199 / 0.16) 0%, transparent 70%),
     radial-gradient(ellipse 80% 40% at 60% 100%, rgb(232 253 101 / 0.08) 0%, transparent 70%),
-    #2D1338;
+    #2d1338;
 }
 
 /* Trazo a mano que se dibuja al pasar el mouse (ej. el círculo de "Soy Humate"). */
-.huma-draw path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.45s ease-out; }
-.group:hover .huma-draw path, .group:focus-visible .huma-draw path { stroke-dashoffset: 0; }
+.huma-draw path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.45s ease-out;
+}
+.group:hover .huma-draw path,
+.group:focus-visible .huma-draw path {
+  stroke-dashoffset: 0;
+}
 
 /* Impresión de un solo bloque (ej. "Descargar PDF" del análisis de encuestas). */
 @media print {
-  body[data-printing] * { visibility: hidden; }
-  body[data-printing] .print-area, body[data-printing] .print-area * { visibility: visible; }
-  body[data-printing] .print-area { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; }
+  body[data-printing] * {
+    visibility: hidden;
+  }
+  body[data-printing] .print-area,
+  body[data-printing] .print-area * {
+    visibility: visible;
+  }
+  body[data-printing] .print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    border: 0;
+  }
 }
 
 /* Patrón de marca con el isotipo (brief pág. 6) */
@@ -294,16 +456,72 @@ html, body { font-family: var(--font-sans); }
   background-size: 64px 64px;
 }
 
-
 /* Humi: flota suave, saluda y abre su chat con un pop */
-@keyframes humi-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes humi-wave { 0%, 60%, 100% { transform: rotate(0deg); } 70% { transform: rotate(-22deg); } 80% { transform: rotate(8deg); } 90% { transform: rotate(-16deg); } }
-@keyframes humi-pop { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: none; } }
-@keyframes humi-dot { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-.humi-float { animation: humi-float 3.2s ease-in-out infinite; }
-.humi-wave { animation: humi-wave 4s ease-in-out infinite; }
-.humi-pop { animation: humi-pop 0.22s ease-out; transform-origin: bottom right; }
-.humi-dot { animation: humi-dot 1s ease-in-out infinite; }
+@keyframes humi-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes humi-wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  70% {
+    transform: rotate(-22deg);
+  }
+  80% {
+    transform: rotate(8deg);
+  }
+  90% {
+    transform: rotate(-16deg);
+  }
+}
+@keyframes humi-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes humi-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+.humi-float {
+  animation: humi-float 3.2s ease-in-out infinite;
+}
+.humi-wave {
+  animation: humi-wave 4s ease-in-out infinite;
+}
+.humi-pop {
+  animation: humi-pop 0.22s ease-out;
+  transform-origin: bottom right;
+}
+.humi-dot {
+  animation: humi-dot 1s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-  .humi-float, .humi-wave, .humi-pop, .humi-dot { animation: none; }
+  .humi-float,
+  .humi-wave,
+  .humi-pop,
+  .humi-dot {
+    animation: none;
+  }
 }

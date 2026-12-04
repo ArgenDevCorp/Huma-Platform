@@ -14,7 +14,14 @@ function LinkedinGlyph() {
 
 function InstagramGlyph() {
   return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8">
+    <svg
+      viewBox="0 0 24 24"
+      className="h-6 w-6"
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+    >
       <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
       <circle cx="12" cy="12" r="4" />
       <circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none" />
@@ -23,8 +30,20 @@ function InstagramGlyph() {
 }
 
 const NETWORKS = [
-  { key: "linkedin" as const, label: "LinkedIn", Icon: LinkedinGlyph, tilt: "-rotate-[4deg]", bg: "bg-rosa" },
-  { key: "instagram" as const, label: "Instagram", Icon: InstagramGlyph, tilt: "rotate-[4deg]", bg: "bg-lima" },
+  {
+    key: "linkedin" as const,
+    label: "LinkedIn",
+    Icon: LinkedinGlyph,
+    tilt: "-rotate-[4deg]",
+    bg: "bg-rosa",
+  },
+  {
+    key: "instagram" as const,
+    label: "Instagram",
+    Icon: InstagramGlyph,
+    tilt: "rotate-[4deg]",
+    bg: "bg-lima",
+  },
 ];
 
 /** "Conocé nuestras redes": dos stickers con los logos de LinkedIn e Instagram. */
@@ -37,13 +56,29 @@ export function SocialStickers({ className }: { className?: string }) {
           const href = SOCIAL[key];
           const cls = cn(
             "grid h-12 w-12 place-items-center text-ciruela transition-transform duration-200 hover:rotate-0 hover:-translate-y-0.5",
-            tilt, bg,
+            tilt,
+            bg,
           );
           return href ? (
-            <a key={key} href={href} target="_blank" rel="noreferrer" aria-label={`HUMA en ${label}`} className={cls}><Icon /></a>
+            <a
+              key={key}
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`HUMA en ${label}`}
+              className={cls}
+            >
+              <Icon />
+            </a>
           ) : (
-            <button key={key} type="button" aria-label={`HUMA en ${label} (muy pronto)`} title="Muy pronto" className={cls}
-              onClick={() => toast(`Muy pronto vas a poder seguirnos en ${label}.`)}>
+            <button
+              key={key}
+              type="button"
+              aria-label={`HUMA en ${label} (muy pronto)`}
+              title="Muy pronto"
+              className={cls}
+              onClick={() => toast(`Muy pronto vas a poder seguirnos en ${label}.`)}
+            >
               <Icon />
             </button>
           );

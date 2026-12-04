@@ -2,14 +2,17 @@ import { useRef, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { Download } from "lucide-react";
 
 type Props = {
   title: string;
   subtitle?: string;
-  data?: Array<Record<string, any>>;
+  data?: Array<Record<string, unknown>>;
   filename?: string;
   className?: string;
   headerExtra?: ReactNode;
@@ -27,19 +30,33 @@ function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function toCSV(rows: Array<Record<string, any>>): string {
+function toCSV(rows: Array<Record<string, unknown>>): string {
   if (!rows.length) return "";
   const cols = Object.keys(rows[0]);
   const head = cols.join(",");
-  const body = rows.map(r => cols.map(c => {
-    const v = r[c];
-    const s = v == null ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  }).join(",")).join("\n");
+  const body = rows
+    .map((r) =>
+      cols
+        .map((c) => {
+          const v = r[c];
+          const s = v == null ? "" : String(v);
+          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        })
+        .join(","),
+    )
+    .join("\n");
   return head + "\n" + body;
 }
 
-export function ChartCard({ title, subtitle, data, filename = "chart", className, headerExtra, children }: Props) {
+export function ChartCard({
+  title,
+  subtitle,
+  data,
+  filename = "chart",
+  className,
+  headerExtra,
+  children,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   const getSvg = () => ref.current?.querySelector("svg") as SVGSVGElement | null;
@@ -92,7 +109,12 @@ export function ChartCard({ title, subtitle, data, filename = "chart", className
           {headerExtra}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Descargar gráfico">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label="Descargar gráfico"
+              >
                 <Download className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -104,7 +126,9 @@ export function ChartCard({ title, subtitle, data, filename = "chart", className
           </DropdownMenu>
         </div>
       </div>
-      <div ref={ref} className="mt-4">{children}</div>
+      <div ref={ref} className="mt-4">
+        {children}
+      </div>
     </Card>
   );
 }

@@ -36,7 +36,23 @@ function readRaw(key: string): LegajoDoc[] {
   }
 }
 
-function normalizePreboarding(entries: any[]): LegajoDoc[] {
+type RawPreboardingEntry = Partial<
+  Record<
+    | "id"
+    | "personId"
+    | "employeeId"
+    | "personName"
+    | "employeeName"
+    | "name"
+    | "fileName"
+    | "category"
+    | "uploadedAt"
+    | "date",
+    string
+  >
+>;
+
+function normalizePreboarding(entries: RawPreboardingEntry[]): LegajoDoc[] {
   return entries.map((e, idx) => ({
     id: e.id ?? `preboarding-${idx}-${e.name ?? ""}`,
     personId: e.personId ?? e.employeeId ?? "sin-id",
@@ -81,7 +97,9 @@ export function getServerSnapshot(): LegajoDoc[] {
   return serverDocs;
 }
 
-export function addLegajoDoc(doc: Omit<LegajoDoc, "id" | "uploadedAt" | "source"> & { source?: string }) {
+export function addLegajoDoc(
+  doc: Omit<LegajoDoc, "id" | "uploadedAt" | "source"> & { source?: string },
+) {
   const current = readRaw(STORAGE_KEY);
   const newDoc: LegajoDoc = {
     ...doc,
@@ -98,15 +116,28 @@ export function addLegajoDoc(doc: Omit<LegajoDoc, "id" | "uploadedAt" | "source"
 }
 
 /** Guarda lo que sube la persona desde su link de pre-boarding y avisa a las vistas abiertas. */
-export function addPreboardingUploads(records: { token: string; personId: string; personName: string; name: string; category: string; size: number; file?: File }[]) {
+export function addPreboardingUploads(
+  records: {
+    token: string;
+    personId: string;
+    personName: string;
+    name: string;
+    category: string;
+    size: number;
+    file?: File;
+  }[],
+) {
   const uploadedAt = new Date().toISOString();
   const current = readRaw(PREBOARDING_KEY);
   const stamp = Date.now();
-  const next = [...current, ...records.map(({ file, ...r }, i) => {
-    const id = `preboarding-${stamp}-${i}`;
-    if (file) void saveFile(id, file);
-    return { ...r, id, uploadedAt, fileName: file?.name };
-  })];
+  const next = [
+    ...current,
+    ...records.map(({ file, ...r }, i) => {
+      const id = `preboarding-${stamp}-${i}`;
+      if (file) void saveFile(id, file);
+      return { ...r, id, uploadedAt, fileName: file?.name };
+    }),
+  ];
   window.localStorage.setItem(PREBOARDING_KEY, JSON.stringify(next));
   emitChange();
 }

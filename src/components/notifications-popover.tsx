@@ -21,7 +21,8 @@ function routeFor(kind: string | undefined, title: string): string {
   if (t.includes("cumplea") || t.includes("aniversario")) return "/dashboard/calendar";
   if (t.includes("firma") || kind === "sign") return "/dashboard/documents";
   if (t.includes("ingreso") || t.includes("onboarding")) return "/dashboard/onboarding";
-  if (t.includes("baja") || kind === "offboarding" || t.includes("offboarding")) return "/dashboard/offboarding";
+  if (t.includes("baja") || kind === "offboarding" || t.includes("offboarding"))
+    return "/dashboard/offboarding";
   if (t.includes("encuesta")) return "/dashboard/surveys";
   return "/dashboard/onboarding";
 }
@@ -58,7 +59,8 @@ export function NotificationsPopover() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost"
+        <Button
+          variant="ghost"
           aria-label="Notificaciones"
           className="relative grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
@@ -79,10 +81,22 @@ export function NotificationsPopover() {
             </p>
           </div>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={markAll} disabled={unread === 0}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={markAll}
+              disabled={unread === 0}
+            >
               Marcar todas
             </Button>
-            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={clearAll} aria-label="Limpiar">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 p-0"
+              onClick={clearAll}
+              aria-label="Limpiar"
+            >
               <X className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -96,7 +110,8 @@ export function NotificationsPopover() {
             all.map((n) => {
               const Icon = n.icon;
               return (
-                <Button variant="ghost"
+                <Button
+                  variant="ghost"
                   key={n.id}
                   type="button"
                   onClick={() => handleClick(n)}
@@ -129,7 +144,16 @@ export function NotificationsPopover() {
           )}
         </div>
         <div className="border-t border-border px-4 py-2.5 text-center">
-          <Button variant="ghost" type="button" onClick={() => document.querySelector("[data-notification-list]")?.scrollTo({ top: 0, behavior: "smooth" })} className="cursor-pointer text-xs font-medium text-primary hover:underline">
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={() =>
+              document
+                .querySelector("[data-notification-list]")
+                ?.scrollTo({ top: 0, behavior: "smooth" })
+            }
+            className="cursor-pointer text-xs font-medium text-primary hover:underline"
+          >
             Ver todas las notificaciones
           </Button>
         </div>
