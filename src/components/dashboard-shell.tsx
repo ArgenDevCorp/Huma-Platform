@@ -33,64 +33,99 @@ import { NotificationsPopover } from "@/components/notifications-popover";
 import { useT } from "@/lib/i18n";
 import { fullName, initialsOf, readCurrentUser, type CurrentUser } from "@/lib/current-user";
 
-// En el servidor no hay localStorage: se arranca con la persona de la demo y se actualiza al montar.
+// There is no localStorage on the server: start with the demo person and update on mount.
 const readCurrentUserSafe = (): CurrentUser => ({
   firstName: "Sofía",
   lastName: "Almeida",
   role: "HR Partner",
 });
-import { AutoTranslate } from "@/components/auto-translate";
 
-type NavItem = { id: string; to: string; label: string; icon: LucideIcon; exact: boolean };
+type NavItem = { id: string; to: string; labelKey: string; icon: LucideIcon; exact: boolean };
 const NAV_DEFAULT: NavItem[] = [
-  { id: "overview", to: "/dashboard", label: "Inicio", icon: LayoutDashboard, exact: true },
+  {
+    id: "overview",
+    to: "/dashboard",
+    labelKey: "shell.nav.overview",
+    icon: LayoutDashboard,
+    exact: true,
+  },
   {
     id: "onboarding",
     to: "/dashboard/onboarding",
-    label: "Onboarding",
+    labelKey: "shell.nav.onboarding",
     icon: ClipboardList,
     exact: false,
   },
-  { id: "payroll", to: "/dashboard/payroll", label: "Nómina", icon: Users, exact: false },
-  { id: "records", to: "/dashboard/records", label: "Legajos", icon: FolderOpen, exact: false },
+  {
+    id: "payroll",
+    to: "/dashboard/payroll",
+    labelKey: "shell.nav.payroll",
+    icon: Users,
+    exact: false,
+  },
+  {
+    id: "records",
+    to: "/dashboard/records",
+    labelKey: "shell.nav.records",
+    icon: FolderOpen,
+    exact: false,
+  },
   {
     id: "documents",
     to: "/dashboard/documents",
-    label: "Documentos",
+    labelKey: "shell.nav.documents",
     icon: FileSignature,
     exact: false,
   },
   {
     id: "offboarding",
     to: "/dashboard/offboarding",
-    label: "Offboarding",
+    labelKey: "shell.nav.offboarding",
     icon: UserMinus,
     exact: false,
   },
   {
     id: "calendar",
     to: "/dashboard/calendar",
-    label: "Calendarios",
+    labelKey: "shell.nav.calendar",
     icon: CalendarIcon,
     exact: false,
   },
   {
     id: "analytics",
     to: "/dashboard/analytics",
-    label: "Analytics",
+    labelKey: "shell.nav.analytics",
     icon: BarChart3,
     exact: false,
   },
-  { id: "surveys", to: "/dashboard/surveys", label: "Encuestas", icon: HeartPulse, exact: false },
+  {
+    id: "surveys",
+    to: "/dashboard/surveys",
+    labelKey: "shell.nav.surveys",
+    icon: HeartPulse,
+    exact: false,
+  },
   {
     id: "templates",
     to: "/dashboard/templates",
-    label: "Plantillas",
+    labelKey: "shell.nav.templates",
     icon: FileText,
     exact: false,
   },
-  { id: "admin", to: "/dashboard/admin", label: "Administración", icon: Settings, exact: false },
-  { id: "settings", to: "/dashboard/settings", label: "Ajustes", icon: Sliders, exact: false },
+  {
+    id: "admin",
+    to: "/dashboard/admin",
+    labelKey: "shell.nav.admin",
+    icon: Settings,
+    exact: false,
+  },
+  {
+    id: "settings",
+    to: "/dashboard/settings",
+    labelKey: "shell.nav.settings",
+    icon: Sliders,
+    exact: false,
+  },
 ];
 
 const ORDER_KEY = "huma-menu-order";
@@ -156,7 +191,7 @@ export function DashboardShell() {
     .join("")
     .toUpperCase();
 
-  // El mismo menú se usa en la barra lateral (escritorio) y en el panel del celular.
+  // The same menu is used in the sidebar (desktop) and in the mobile panel.
   const [mobileOpen, setMobileOpen] = useState(false);
   const navLinks = (onNavigate?: () => void) =>
     nav.map((n) => {
@@ -183,7 +218,7 @@ export function DashboardShell() {
             <n.icon className="h-4 w-4 shrink-0" />
           )}
           <span className="relative">
-            {t(n.label)}
+            {t(n.labelKey)}
             {active && (
               <HandUnderline
                 className="absolute -bottom-1.5 -left-1 h-2 w-[calc(100%+0.5rem)] text-rosa"
@@ -197,7 +232,6 @@ export function DashboardShell() {
 
   return (
     <div className="flex min-h-screen bg-background">
-      <AutoTranslate />
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar lg:flex">
         <div className="relative z-10 flex flex-col gap-2 border-b border-sidebar-border px-5 py-4">
           <Link to="/" className="flex items-center">
@@ -226,7 +260,7 @@ export function DashboardShell() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{fullName(user)}</p>
-              <p className="truncate text-xs text-muted-foreground">{t(user.role)}</p>
+              <p className="truncate text-xs text-muted-foreground">{user.role}</p>
             </div>
           </div>
         </div>
@@ -238,7 +272,7 @@ export function DashboardShell() {
               <SheetTrigger asChild>
                 <button
                   type="button"
-                  aria-label={t("Abrir menú")}
+                  aria-label={t("shell.openMenu")}
                   className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-muted"
                 >
                   <Menu className="h-5 w-5" />
@@ -270,7 +304,7 @@ export function DashboardShell() {
               className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <LogOut className="h-4 w-4" />
-              {t("Salir")}
+              {t("shell.logOut")}
             </Link>
           </div>
         </header>

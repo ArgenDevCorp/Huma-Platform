@@ -63,17 +63,14 @@ import { NewHireWizard, PendingDrafts } from "@/components/new-hire-wizard";
 import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
 import { usePeopleStore } from "@/lib/people-store";
 import { cn } from "@/lib/utils";
-import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER } from "@/lib/doc-categories";
-import { addLegajoDoc, useLegajoDocs, type LegajoDoc } from "@/lib/legajo-store";
+import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER, docCategoryLabel } from "@/lib/doc-categories";
+import { translate, useT } from "@/lib/i18n";
+import { addRecordDoc, useRecordDocs, type RecordDoc } from "@/lib/record-store";
 import { downloadBlob, downloadFile, saveFile, viewFile } from "@/lib/file-store";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/records")({
-  head: () =>
-    humaHead(
-      "Legajos",
-      "Legajos digitales con datos personales, estado y documentación de cada colaborador.",
-    ),
+  head: () => humaHead(translate("records.meta.title"), translate("records.meta.description")),
   component: RecordsPage,
   validateSearch: (search: Record<string, unknown>) => ({
     person: typeof search.person === "string" ? search.person : undefined,
@@ -134,9 +131,9 @@ function SortHeader({
   );
 }
 
-// Mock demográfico para el detalle del legajo
+// Demographic mock for the record detail
 type RecordDetail = {
-  dni: string;
+  idNumber: string;
   nationality: string;
   gender: string;
   hasChildren: boolean;
@@ -163,7 +160,7 @@ function detailFor(r: EnrichedRecord): RecordDetail {
     "Ninguna de las dos me representa",
   ];
   return {
-    dni: `${30_000_000 + seed * 12345}`,
+    idNumber: `${30_000_000 + seed * 12345}`,
     nationality: r.country === "Argentina" ? "Argentina" : r.country,
     gender: genders[seed % 3],
     hasChildren: seed % 2 === 0,
@@ -183,6 +180,13 @@ function detailFor(r: EnrichedRecord): RecordDetail {
   };
 }
 
+const LIFECYCLE_KEY: Record<PayrollPerson["lifecycle"], string> = {
+  Activo: "records.lifecycle.active",
+  "En proceso de baja": "records.lifecycle.offboarding",
+  Baja: "records.lifecycle.terminated",
+  "Próximo ingreso": "records.lifecycle.upcoming",
+};
+
 function DetailField({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="space-y-0.5">
@@ -196,9 +200,11 @@ function DetailField({ label, value }: { label: string; value: React.ReactNode }
 
 type DocFolder = {
   id: string;
+  /** i18n key for default folders; custom folders use `name` as typed. */
+  nameKey?: string;
   name: string;
-  tooltip: string;
-  /** docId: documento cargado (su archivo vive en file-store). Sin docId es un documento de ejemplo. */
+  tooltipKey: string;
+  /** docId: uploaded document (its file lives in file-store). Without docId it is a sample document. */
   files: {
     name: string;
     size: string;
@@ -210,7 +216,7 @@ type DocFolder = {
   custom?: boolean;
 };
 
-// Carpetas creadas a mano, por legajo.
+// Folders created by hand, per record.
 const FOLDERS_KEY = "huma-legajo-folders";
 function readCustomFolders(personId: string): { id: string; name: string }[] {
   try {
@@ -224,42 +230,45 @@ function writeCustomFolders(personId: string, folders: { id: string; name: strin
     const all = JSON.parse(localStorage.getItem(FOLDERS_KEY) || "{}");
     localStorage.setItem(FOLDERS_KEY, JSON.stringify({ ...all, [personId]: folders }));
   } catch {
-    /* almacenamiento no disponible: la carpeta dura hasta recargar */
+    /* storage unavailable: the folder lasts until reload */
   }
 }
 
-/** Ficha descargable del legajo (HTML imprimible) con datos y lista de documentos. */
-function downloadLegajoSheet(r: EnrichedRecord, docs: LegajoDoc[]) {
+/** Downloadable record sheet (printable HTML) with data and document list. */
+function downloadRecordSheet(r: EnrichedRecord, docs: RecordDoc[]) {
+  const t = (key: string, vars?: Record<string, string | number>) => translate(key, vars);
+  const locale = t("records.sheet.lang") === "en" ? "en-US" : "es-AR";
   const esc = (s: string) =>
     s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const rows = [
-    ["N° de legajo", r.fileNumber],
-    ["Nombre", r.name],
-    ["Área", r.area],
-    ["Puesto", r.role],
-    ["País", r.country],
-    ["Ingreso", (r.joinedIso || "").split("-").reverse().join("/")],
-    ["Estado", r.lifecycle ?? "—"],
+    [t("records.sheet.fileNumber"), r.fileNumber],
+    [t("records.sheet.name"), r.name],
+    [t("records.sheet.area"), r.area],
+    [t("records.sheet.role"), r.role],
+    [t("records.sheet.country"), r.country],
+    [t("records.sheet.joined"), (r.joinedIso || "").split("-").reverse().join("/")],
+    [t("records.sheet.status"), r.lifecycle ? t(LIFECYCLE_KEY[r.lifecycle]) : "—"],
   ];
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Legajo ${esc(r.fileNumber)} · ${esc(r.name)}</title>
+  const html = `<!doctype html><html lang="${t("records.sheet.lang")}"><head><meta charset="utf-8"><title>${esc(t("records.sheet.docTitle", { fileNumber: r.fileNumber, name: r.name }))}</title>
 <style>body{font-family:Inter,system-ui,sans-serif;color:#3A1747;margin:40px;max-width:720px}h1{font-size:28px;margin:0 0 4px}p.sub{color:#6E5A78;margin:0 0 24px}
 table{border-collapse:collapse;width:100%;margin-bottom:24px}td{border-bottom:1px solid #E6E1D6;padding:8px 4px;font-size:14px}td:first-child{color:#6E5A78;width:40%}
 h2{font-size:16px;margin:24px 0 8px}footer{margin-top:32px;font-size:12px;color:#6E5A78}</style></head><body>
-<h1>Legajo de ${esc(r.name)}</h1><p class="sub">HUMA · Ficha generada el ${new Date().toLocaleDateString("es-AR")}</p>
+<h1>${esc(t("records.sheet.heading", { name: r.name }))}</h1><p class="sub">${esc(t("records.sheet.generatedOn", { date: new Date().toLocaleDateString(locale) }))}</p>
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v || "—")}</td></tr>`).join("")}</table>
-<h2>Documentos cargados (${docs.length})</h2><table>${docs.length ? docs.map((d) => `<tr><td>${esc(d.category)}</td><td>${esc(d.name)}</td></tr>`).join("") : "<tr><td colspan=2>Sin documentos cargados.</td></tr>"}</table>
-<footer>Para guardarla como PDF, abrila y usá Imprimir → Guardar como PDF.</footer></body></html>`;
+<h2>${esc(t("records.sheet.uploadedDocs", { count: docs.length }))}</h2><table>${docs.length ? docs.map((d) => `<tr><td>${esc(docCategoryLabel(d.category, t))}</td><td>${esc(d.name)}</td></tr>`).join("") : `<tr><td colspan=2>${esc(t("records.sheet.noDocs"))}</td></tr>`}</table>
+<footer>${esc(t("records.sheet.printHint"))}</footer></body></html>`;
   downloadBlob(
     new Blob([html], { type: "text/html;charset=utf-8" }),
-    `legajo-${r.fileNumber}.html`,
+    t("records.sheet.fileName", { fileNumber: r.fileNumber }),
   );
 }
 
 const DEFAULT_FOLDERS: DocFolder[] = [
   {
     id: "personal",
+    nameKey: "records.folders.personal.name",
     name: "Documentación Personal",
-    tooltip: "Documentos personales necesarios para identificar al colaborador.",
+    tooltipKey: "records.folders.personal.tooltip",
     files: [
       { name: "DNI.pdf", size: "1.2 MB" },
       { name: "CUIL.pdf", size: "220 KB" },
@@ -267,9 +276,10 @@ const DEFAULT_FOLDERS: DocFolder[] = [
     ],
   },
   {
-    id: "laboral",
+    id: "employment",
+    nameKey: "records.folders.employment.name",
     name: "Documentación Laboral",
-    tooltip: "Documentación relacionada con la contratación.",
+    tooltipKey: "records.folders.employment.tooltip",
     files: [
       { name: "Contrato.pdf", size: "480 KB" },
       { name: "Alta AFIP.pdf", size: "310 KB" },
@@ -278,63 +288,70 @@ const DEFAULT_FOLDERS: DocFolder[] = [
     ],
   },
   {
-    id: "compensaciones",
+    id: "compensation",
+    nameKey: "records.folders.compensation.name",
     name: "Compensaciones",
-    tooltip: "Historial salarial y promociones.",
+    tooltipKey: "records.folders.compensation.tooltip",
     files: [
       { name: "Cambio salarial 2025.pdf", size: "140 KB" },
       { name: "Promoción a Sr.pdf", size: "160 KB" },
     ],
   },
   {
-    id: "recibos",
+    id: "payslips",
+    nameKey: "records.folders.payslips.name",
     name: "Recibos de sueldo",
-    tooltip: "Recibos mensuales, aguinaldos y liquidación final.",
+    tooltipKey: "records.folders.payslips.tooltip",
     files: [
       { name: "Recibo Junio 2026.pdf", size: "210 KB" },
       { name: "Recibo Mayo 2026.pdf", size: "205 KB" },
     ],
   },
   {
-    id: "licencias",
+    id: "leave",
+    nameKey: "records.folders.leave.name",
     name: "Licencias y ausencias",
-    tooltip: "Certificados médicos, licencias, accidentes y justificativos.",
+    tooltipKey: "records.folders.leave.tooltip",
     files: [{ name: "Certificado médico Marzo.pdf", size: "180 KB" }],
   },
   {
-    id: "formacion",
+    id: "training",
+    nameKey: "records.folders.training.name",
     name: "Formación y desarrollo",
-    tooltip: "Cursos, capacitaciones, certificados y evaluaciones de formación.",
+    tooltipKey: "records.folders.training.tooltip",
     files: [{ name: "Certificado Curso UX.pdf", size: "320 KB" }],
   },
   {
     id: "desempeno",
+    nameKey: "records.folders.performance.name",
     name: "Evaluaciones de desempeño",
-    tooltip: "Evaluaciones, feedback 360°, objetivos (OKRs) y planes de mejora.",
+    tooltipKey: "records.folders.performance.tooltip",
     files: [{ name: "Evaluación Q2 2026.pdf", size: "290 KB" }],
   },
   {
-    id: "beneficios",
+    id: "benefits",
+    nameKey: "records.folders.benefits.name",
     name: "Beneficios",
-    tooltip: "Prepaga, seguros, beneficios corporativos y reembolsos.",
+    tooltipKey: "records.folders.benefits.tooltip",
     files: [{ name: "Prepaga OSDE 210.pdf", size: "140 KB" }],
   },
   {
     id: "offboarding",
+    nameKey: "records.folders.offboarding.name",
     name: "Offboarding",
-    tooltip:
-      "Carta de renuncia, telegrama, baja AFIP, liquidación, entrevista de salida y devolución de equipos.",
+    tooltipKey: "records.folders.offboarding.tooltip",
     files: [],
   },
   {
-    id: "otros",
+    id: "other",
+    nameKey: "records.folders.other.name",
     name: "Otros",
-    tooltip: "Cualquier documento que no corresponda a otra categoría.",
+    tooltipKey: "records.folders.other.tooltip",
     files: [],
   },
 ];
 
-/** Wizard de 3 pasos: seleccionar archivo → editar nombre → elegir carpeta. */
+/** 3-step wizard: select file → edit name → choose folder. */
 function UploadWizard({
   open,
   onOpenChange,
@@ -348,9 +365,10 @@ function UploadWizard({
   personId: string;
   personName: string;
   defaultCategory?: string;
-  /** Carpetas creadas a mano en este legajo. */
+  /** Folders created by hand in this record. */
   extraFolders?: string[];
 }) {
+  const { t } = useT();
   const [step, setStep] = useState(1);
   const [file, setFile] = useState<File | null>(null);
   const fileName = file?.name ?? "";
@@ -370,7 +388,7 @@ function UploadWizard({
   };
 
   const confirm = async () => {
-    const doc = addLegajoDoc({
+    const doc = addRecordDoc({
       personId,
       personName,
       name: docName || fileName,
@@ -378,7 +396,9 @@ function UploadWizard({
       fileName,
     });
     if (file) await saveFile(doc.id, file);
-    toast.success(`Documento cargado en ${category} · ${personName}`);
+    toast.success(
+      t("records.upload.success", { category: docCategoryLabel(category, t), name: personName }),
+    );
     close(false);
   };
 
@@ -386,9 +406,11 @@ function UploadWizard({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="uppercase tracking-tight">Cargar archivo</DialogTitle>
+          <DialogTitle className="uppercase tracking-tight">
+            {t("records.upload.title")}
+          </DialogTitle>
           <DialogDescription>
-            Paso {step} de 3 · Legajo de {personName}
+            {t("records.upload.stepOf", { step, name: personName })}
           </DialogDescription>
         </DialogHeader>
 
@@ -396,8 +418,8 @@ function UploadWizard({
           <div className="space-y-3">
             <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-8 text-center hover:bg-muted/40">
               <UploadCloud className="h-6 w-6 text-primary" />
-              <span className="text-sm font-medium">Seleccionar archivo</span>
-              <span className="text-xs text-muted-foreground">PDF, imagen o documento</span>
+              <span className="text-sm font-medium">{t("records.upload.selectFile")}</span>
+              <span className="text-xs text-muted-foreground">{t("records.upload.fileTypes")}</span>
               <input
                 type="file"
                 className="hidden"
@@ -415,15 +437,17 @@ function UploadWizard({
 
         {step === 2 && (
           <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">Archivo: {fileName}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("records.upload.fileLabel", { fileName })}
+            </p>
             <div className="space-y-1.5">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Nombre del documento
+                {t("records.upload.docName")}
               </span>
               <Input
                 value={docName}
                 onChange={(e) => setDocName(e.target.value)}
-                placeholder="Ej. Contrato firmado"
+                placeholder={t("records.upload.docNamePlaceholder")}
               />
             </div>
           </div>
@@ -432,16 +456,16 @@ function UploadWizard({
         {step === 3 && (
           <div className="space-y-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Carpeta del legajo
+              {t("records.upload.folder")}
             </span>
             <UiSelect value={category} onValueChange={setCategory}>
               <UiSelectTrigger>
-                <UiSelectValue placeholder="Elegí una carpeta" />
+                <UiSelectValue placeholder={t("records.upload.folderPlaceholder")} />
               </UiSelectTrigger>
               <UiSelectContent>
                 {[...DOC_CATEGORIES, ...extraFolders].map((c) => (
                   <UiSelectItem key={c} value={c}>
-                    {c}
+                    {docCategoryLabel(c, t)}
                   </UiSelectItem>
                 ))}
               </UiSelectContent>
@@ -451,14 +475,14 @@ function UploadWizard({
 
         <DialogFooter className="gap-2 sm:justify-between">
           <Button variant="ghost" onClick={() => (step === 1 ? close(false) : setStep(step - 1))}>
-            {step === 1 ? "Cancelar" : "Atrás"}
+            {step === 1 ? t("records.upload.cancel") : t("records.upload.back")}
           </Button>
           {step === 2 && (
             <Button disabled={!docName.trim()} onClick={() => setStep(3)}>
-              Continuar
+              {t("records.upload.continue")}
             </Button>
           )}
-          {step === 3 && <Button onClick={confirm}>Cargar en el legajo</Button>}
+          {step === 3 && <Button onClick={confirm}>{t("records.upload.confirm")}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -466,6 +490,8 @@ function UploadWizard({
 }
 
 function FolderAccordion({ f }: { f: DocFolder }) {
+  const { t, lang } = useT();
+  const folderName = f.nameKey ? t(f.nameKey) : f.name;
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<DocFolder["files"][number] | null>(null);
   return (
@@ -476,7 +502,7 @@ function FolderAccordion({ f }: { f: DocFolder }) {
         className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/40"
       >
         <Folder className="h-4 w-4 text-primary" />
-        <span className="text-sm font-semibold flex-1">{f.name}</span>
+        <span className="text-sm font-semibold flex-1">{folderName}</span>
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -484,7 +510,7 @@ function FolderAccordion({ f }: { f: DocFolder }) {
                 <HelpCircle className="h-3.5 w-3.5 text-muted-foreground" />
               </span>
             </TooltipTrigger>
-            <TooltipContent className="max-w-xs text-xs">{f.tooltip}</TooltipContent>
+            <TooltipContent className="max-w-xs text-xs">{t(f.tooltipKey)}</TooltipContent>
           </Tooltip>
         </TooltipProvider>
         <Badge variant="secondary" className="text-[10px]">
@@ -495,7 +521,7 @@ function FolderAccordion({ f }: { f: DocFolder }) {
       {open && (
         <ul className="space-y-1.5 border-t border-border p-3">
           {f.files.length === 0 && (
-            <li className="text-xs text-muted-foreground px-2 py-1">Sin documentos cargados.</li>
+            <li className="text-xs text-muted-foreground px-2 py-1">{t("records.folder.empty")}</li>
           )}
           {f.files.map((doc) => (
             <li
@@ -512,29 +538,26 @@ function FolderAccordion({ f }: { f: DocFolder }) {
                 size="sm"
                 className="gap-1.5"
                 onClick={async () => {
-                  // Con archivo guardado se abre el original; si no, se muestra la ficha del documento.
+                  // With a stored file the original opens; otherwise the document sheet is shown.
                   if (doc.docId && (await viewFile(doc.docId))) return;
                   setPreview(doc);
                 }}
               >
-                <Eye className="h-3.5 w-3.5" /> Ver
+                <Eye className="h-3.5 w-3.5" /> {t("records.folder.view")}
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
                 className="gap-1.5"
                 disabled={!doc.docId}
-                title={
-                  doc.docId ? undefined : "Documento de ejemplo: no tiene archivo para descargar"
-                }
+                title={doc.docId ? undefined : t("records.folder.sampleNoDownload")}
                 onClick={async () => {
                   if (!doc.docId) return;
                   const ok = await downloadFile(doc.docId, doc.fileName ?? doc.name);
-                  if (!ok)
-                    toast.error("Este documento no tiene un archivo guardado en este navegador.");
+                  if (!ok) toast.error(t("records.folder.noStoredFile"));
                 }}
               >
-                <Download className="h-3.5 w-3.5" /> Descargar
+                <Download className="h-3.5 w-3.5" /> {t("records.folder.download")}
               </Button>
             </li>
           ))}
@@ -546,39 +569,43 @@ function FolderAccordion({ f }: { f: DocFolder }) {
             <DialogTitle>{preview?.name}</DialogTitle>
             <DialogDescription>
               {preview?.docId
-                ? "El archivo original no está guardado en este navegador."
-                : "Documento de ejemplo: no tiene un archivo real asociado."}
+                ? t("records.folder.originalNotStored")
+                : t("records.folder.sampleNoFile")}
             </DialogDescription>
           </DialogHeader>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Carpeta</dt>
-            <dd>{f.name}</dd>
-            <dt className="text-muted-foreground">Archivo</dt>
+            <dt className="text-muted-foreground">{t("records.folder.folder")}</dt>
+            <dd>{folderName}</dd>
+            <dt className="text-muted-foreground">{t("records.folder.file")}</dt>
             <dd>{preview?.fileName ?? preview?.name}</dd>
-            <dt className="text-muted-foreground">Tamaño</dt>
+            <dt className="text-muted-foreground">{t("records.folder.size")}</dt>
             <dd>{preview?.size}</dd>
             {preview?.uploadedAt && (
               <>
-                <dt className="text-muted-foreground">Cargado</dt>
-                <dd>{new Date(preview.uploadedAt).toLocaleDateString("es-AR")}</dd>
+                <dt className="text-muted-foreground">{t("records.folder.uploadedAt")}</dt>
+                <dd>
+                  {new Date(preview.uploadedAt).toLocaleDateString(
+                    lang === "en" ? "en-US" : "es-AR",
+                  )}
+                </dd>
               </>
             )}
             {preview?.source && (
               <>
-                <dt className="text-muted-foreground">Origen</dt>
+                <dt className="text-muted-foreground">{t("records.folder.source")}</dt>
                 <dd>
                   {preview.source === "preboarding"
-                    ? "Pre-boarding"
-                    : preview.source === "firma"
-                      ? "Documento firmado"
-                      : "Carga manual"}
+                    ? t("records.folder.sourcePreboarding")
+                    : preview.source === "signature"
+                      ? t("records.folder.sourceSignature")
+                      : t("records.folder.sourceManual")}
                 </dd>
               </>
             )}
           </dl>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPreview(null)}>
-              Cerrar
+              {t("records.folder.close")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -588,11 +615,12 @@ function FolderAccordion({ f }: { f: DocFolder }) {
 }
 
 function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
+  const { t } = useT();
   const people = usePeopleStore();
   const person = people.addedPeople.find((p) => p.id === r.fileNumber);
   const d: RecordDetail = person
     ? {
-        dni: person.docNumber,
+        idNumber: person.docNumber,
         nationality: person.nationality,
         gender: person.gender,
         hasChildren: person.hasChildren,
@@ -616,7 +644,7 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
   useEffect(() => setCustomFolders(readCustomFolders(r.fileNumber)), [r.fileNumber]);
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const storeDocs = useLegajoDocs();
+  const storeDocs = useRecordDocs();
   const merged = useMemo(() => {
     const mine = storeDocs.filter(
       (doc) => doc.personId === r.fileNumber || doc.personName === r.name,
@@ -626,7 +654,7 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
       ...customFolders.map((c) => ({
         id: c.id,
         name: c.name,
-        tooltip: "Carpeta creada para este legajo.",
+        tooltipKey: "records.folders.customTooltip",
         files: [],
         custom: true,
       })),
@@ -638,7 +666,9 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
         )
         .map((doc) => ({
           name: doc.name,
-          size: doc.fileName ? `Cargado · ${doc.fileName}` : "Cargado",
+          size: doc.fileName
+            ? t("records.folders.uploadedWithFile", { fileName: doc.fileName })
+            : t("records.folders.uploaded"),
           docId: doc.fileId ?? doc.id,
           fileName: doc.fileName,
           uploadedAt: doc.uploadedAt,
@@ -646,65 +676,76 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
         }));
       return extra.length ? { ...f, files: [...extra, ...f.files] } : f;
     });
-  }, [customFolders, storeDocs, r.fileNumber, r.name]);
+  }, [customFolders, storeDocs, r.fileNumber, r.name, t]);
   const createFolder = () => {
     const name = newFolder?.trim();
     if (!name) return;
     if (merged.some((f) => f.name.toLowerCase() === name.toLowerCase())) {
-      toast.error("Ya existe una carpeta con ese nombre.");
+      toast.error(t("records.newFolder.duplicate"));
       return;
     }
     const next = [...customFolders, { id: `f-${Date.now()}`, name }];
     setCustomFolders(next);
     writeCustomFolders(r.fileNumber, next);
     setNewFolder(null);
-    toast.success(`Carpeta "${name}" creada`);
+    toast.success(t("records.newFolder.created", { name }));
   };
   return (
     <div className="space-y-6 p-6">
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Legajo
+          {t("records.detail.eyebrow")}
         </p>
         <h3 className="mt-1 text-xl font-bold">{r.name}</h3>
         <p className="text-sm text-muted-foreground">
-          {r.role} · {r.area} · N° {r.fileNumber}
+          {r.role} · {r.area} · {t("records.detail.fileNumberShort", { fileNumber: r.fileNumber })}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <DetailField label="Nombre y apellido" value={r.name} />
-        <DetailField label="DNI / Documento" value={d.dni} />
-        <DetailField label="Nacionalidad" value={d.nationality} />
-        <DetailField label="Género" value={d.gender} />
+        <DetailField label={t("records.detail.fullName")} value={r.name} />
+        <DetailField label={t("records.detail.idNumber")} value={d.idNumber} />
+        <DetailField label={t("records.detail.nationality")} value={d.nationality} />
+        <DetailField label={t("records.detail.gender")} value={d.gender} />
         <DetailField
-          label="¿Tiene hijos?"
-          value={d.hasChildren ? `Sí (${d.childrenCount})` : "No"}
+          label={t("records.detail.hasChildren")}
+          value={
+            d.hasChildren
+              ? t("records.detail.yesCount", { count: String(d.childrenCount) })
+              : t("records.detail.no")
+          }
         />
-        <DetailField label="País de residencia" value={d.residenceCountry} />
-        <DetailField label="Fecha de ingreso" value={d.joinedDate} />
-        <DetailField label="Fecha de nacimiento" value={d.birthDate} />
-        <DetailField label="Teléfono" value={d.phone} />
+        <DetailField label={t("records.detail.residenceCountry")} value={d.residenceCountry} />
+        <DetailField label={t("records.detail.joinedDate")} value={d.joinedDate} />
+        <DetailField label={t("records.detail.birthDate")} value={d.birthDate} />
+        <DetailField label={t("records.detail.phone")} value={d.phone} />
         <DetailField
-          label="Mail personal"
+          label={t("records.detail.personalEmail")}
           value={<span className="text-primary">{d.personalEmail}</span>}
         />
-        <DetailField label="Idioma nativo" value={d.nativeLanguage} />
-        <DetailField label="Idiomas secundarios" value={d.secondaryLanguages.join(", ")} />
+        <DetailField label={t("records.detail.nativeLanguage")} value={d.nativeLanguage} />
         <DetailField
-          label="Estudios universitarios"
-          value={d.hasUniversity ? `Sí · ${d.career}` : "No"}
+          label={t("records.detail.secondaryLanguages")}
+          value={d.secondaryLanguages.join(", ")}
+        />
+        <DetailField
+          label={t("records.detail.university")}
+          value={
+            d.hasUniversity
+              ? t("records.detail.yesCareer", { career: d.career ?? "" })
+              : t("records.detail.no")
+          }
         />
       </div>
 
       <div className="rounded-xl border border-border bg-muted/30 p-4">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Contacto de emergencia
+          {t("records.detail.emergencyContact")}
         </p>
         <div className="mt-2 grid gap-3 sm:grid-cols-3">
-          <DetailField label="Nombre" value={d.emergencyName} />
-          <DetailField label="Parentesco" value={d.emergencyRelation} />
-          <DetailField label="Teléfono" value={d.emergencyPhone} />
+          <DetailField label={t("records.detail.emergencyName")} value={d.emergencyName} />
+          <DetailField label={t("records.detail.emergencyRelation")} value={d.emergencyRelation} />
+          <DetailField label={t("records.detail.emergencyPhone")} value={d.emergencyPhone} />
         </div>
       </div>
 
@@ -717,7 +758,9 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
             onClick={() => setDocsOpen((v) => !v)}
             className="flex items-center gap-2 text-left"
           >
-            <span className="text-sm font-bold uppercase tracking-wider">Gestor documental</span>
+            <span className="text-sm font-bold uppercase tracking-wider">
+              {t("records.detail.documentManager")}
+            </span>
             {docsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
           <div className="flex gap-2">
@@ -727,10 +770,10 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
               className="gap-1.5"
               onClick={() => setNewFolder("")}
             >
-              <FolderPlus className="h-3.5 w-3.5" /> Crear carpeta
+              <FolderPlus className="h-3.5 w-3.5" /> {t("records.detail.createFolder")}
             </Button>
             <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
-              <Upload className="h-3.5 w-3.5" /> Cargar archivo
+              <Upload className="h-3.5 w-3.5" /> {t("records.detail.uploadFile")}
             </Button>
           </div>
         </div>
@@ -753,8 +796,10 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
       <Dialog open={newFolder !== null} onOpenChange={(v) => !v && setNewFolder(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Crear carpeta</DialogTitle>
-            <DialogDescription>Nueva carpeta en el legajo de {r.name}.</DialogDescription>
+            <DialogTitle>{t("records.newFolder.title")}</DialogTitle>
+            <DialogDescription>
+              {t("records.newFolder.description", { name: r.name })}
+            </DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -767,15 +812,15 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
               autoFocus
               value={newFolder ?? ""}
               onChange={(e) => setNewFolder(e.target.value)}
-              placeholder="Ej. Certificaciones"
-              aria-label="Nombre de la carpeta"
+              placeholder={t("records.newFolder.placeholder")}
+              aria-label={t("records.newFolder.ariaLabel")}
             />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setNewFolder(null)}>
-                Cancelar
+                {t("records.newFolder.cancel")}
               </Button>
               <Button type="submit" disabled={!newFolder?.trim()}>
-                Crear carpeta
+                {t("records.newFolder.submit")}
               </Button>
             </DialogFooter>
           </form>
@@ -785,11 +830,12 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
   );
 }
 
-/** Legajos por página: con cientos de personas, mostrar todo junto hacía la página muy pesada. */
+/** Records per page: with hundreds of people, showing everything at once made the page very heavy. */
 const PAGE_SIZE = 25;
 
 function RecordsPage() {
-  const legajoDocs = useLegajoDocs();
+  const { t } = useT();
+  const recordDocs = useRecordDocs();
   const [page, setPage] = useState(0);
   const [q, setQ] = useState("");
   const [area, setArea] = useState("all");
@@ -807,7 +853,7 @@ function RecordsPage() {
         const seed = ENRICHED_BY_NAME.get(p.name);
         return {
           fileNumber: seed?.fileNumber ?? p.id,
-          name: p.name ?? "Sin nombre",
+          name: p.name ?? t("records.table.unnamed"),
           area: p.dept ?? "—",
           country: p.country ?? "—",
           role: p.role ?? "—",
@@ -817,7 +863,7 @@ function RecordsPage() {
           lifecycle: p.lifecycle,
         };
       }),
-    [store],
+    [store, t],
   );
   const { person: targetPerson } = Route.useSearch();
   useEffect(() => {
@@ -869,7 +915,7 @@ function RecordsPage() {
     return sorted;
   }, [q, area, country, year, sortKey, sortDir, allRecords]);
 
-  // Al cambiar la búsqueda, los filtros o el orden, se vuelve a la primera página.
+  // When the search, filters or sort change, go back to the first page.
   useEffect(() => {
     setPage(0);
   }, [q, area, country, year, sortKey, sortDir]);
@@ -886,7 +932,14 @@ function RecordsPage() {
   };
 
   const exportCsv = () => {
-    const header = ["N° legajo", "Nombre", "Área", "País", "Puesto", "Año de ingreso"];
+    const header = [
+      t("records.csv.fileNumber"),
+      t("records.csv.name"),
+      t("records.csv.area"),
+      t("records.csv.country"),
+      t("records.csv.role"),
+      t("records.csv.joinedYear"),
+    ];
     const body = rows.map((r) => [
       r.fileNumber,
       r.name,
@@ -901,7 +954,7 @@ function RecordsPage() {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "legajos.csv";
+    a.download = t("records.csv.fileName");
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -911,17 +964,16 @@ function RecordsPage() {
       <NewHireWizard open={wizardOpen} onOpenChange={setWizardOpen} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <PageTitle>LEGAJOS</PageTitle>
-          <p className="text-sm text-muted-foreground">
-            Documentación personal de cada colaborador.
-          </p>
+          <PageTitle>{t("records.page.title")}</PageTitle>
+          <p className="text-sm text-muted-foreground">{t("records.page.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary" className="rounded-full gap-1.5">
-            <FolderOpen className="h-3 w-3" /> {allRecords.length} legajos
+            <FolderOpen className="h-3 w-3" />{" "}
+            {t("records.page.count", { count: allRecords.length })}
           </Badge>
           <Button className="gap-1.5 uppercase font-semibold" onClick={() => setWizardOpen(true)}>
-            <Plus className="h-4 w-4" /> Crear nuevo legajo
+            <Plus className="h-4 w-4" /> {t("records.page.createRecord")}
           </Button>
         </div>
       </div>
@@ -934,16 +986,16 @@ function RecordsPage() {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar por nombre, legajo, área…"
+            placeholder={t("records.filters.searchPlaceholder")}
             className="pl-9"
           />
         </div>
         <Select value={area} onValueChange={setArea}>
           <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Área" />
+            <SelectValue placeholder={t("records.filters.area")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Todas las áreas</SelectItem>
+            <SelectItem value="all">{t("records.filters.allAreas")}</SelectItem>
             {areas.map((a) => (
               <SelectItem key={a} value={a}>
                 {a}
@@ -953,10 +1005,10 @@ function RecordsPage() {
         </Select>
         <Select value={year} onValueChange={setYear}>
           <SelectTrigger className="w-[170px]">
-            <SelectValue placeholder="Año de ingreso" />
+            <SelectValue placeholder={t("records.filters.joinedYear")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Todos los años</SelectItem>
+            <SelectItem value="all">{t("records.filters.allYears")}</SelectItem>
             {years.map((y) => (
               <SelectItem key={y} value={String(y)}>
                 {y}
@@ -966,10 +1018,10 @@ function RecordsPage() {
         </Select>
         <Select value={country} onValueChange={setCountry}>
           <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="País" />
+            <SelectValue placeholder={t("records.filters.country")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Todos los países</SelectItem>
+            <SelectItem value="all">{t("records.filters.allCountries")}</SelectItem>
             {countries.map((c) => (
               <SelectItem key={c} value={c}>
                 {c}
@@ -978,7 +1030,7 @@ function RecordsPage() {
           </SelectContent>
         </Select>
         <Button variant="outline" onClick={exportCsv} className="gap-1.5">
-          <Download className="h-4 w-4" /> Descargar CSV
+          <Download className="h-4 w-4" /> {t("records.filters.downloadCsv")}
         </Button>
       </Card>
 
@@ -989,7 +1041,7 @@ function RecordsPage() {
               <TableHead className="w-10"></TableHead>
               <TableHead>
                 <SortHeader
-                  label="N° legajo"
+                  label={t("records.table.fileNumber")}
                   active={sortKey === "fileNumber"}
                   dir={sortDir}
                   onClick={() => toggleSort("fileNumber")}
@@ -997,7 +1049,7 @@ function RecordsPage() {
               </TableHead>
               <TableHead>
                 <SortHeader
-                  label="Nombre"
+                  label={t("records.table.name")}
                   active={sortKey === "name"}
                   dir={sortDir}
                   onClick={() => toggleSort("name")}
@@ -1005,7 +1057,7 @@ function RecordsPage() {
               </TableHead>
               <TableHead>
                 <SortHeader
-                  label="Área"
+                  label={t("records.table.area")}
                   active={sortKey === "area"}
                   dir={sortDir}
                   onClick={() => toggleSort("area")}
@@ -1013,7 +1065,7 @@ function RecordsPage() {
               </TableHead>
               <TableHead>
                 <SortHeader
-                  label="País"
+                  label={t("records.table.country")}
                   active={sortKey === "country"}
                   dir={sortDir}
                   onClick={() => toggleSort("country")}
@@ -1021,14 +1073,14 @@ function RecordsPage() {
               </TableHead>
               <TableHead>
                 <SortHeader
-                  label="Puesto"
+                  label={t("records.table.role")}
                   active={sortKey === "role"}
                   dir={sortDir}
                   onClick={() => toggleSort("role")}
                 />
               </TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
+              <TableHead>{t("records.table.status")}</TableHead>
+              <TableHead className="text-right">{t("records.table.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -1043,7 +1095,9 @@ function RecordsPage() {
                         size="icon"
                         className="h-7 w-7"
                         onClick={() => setExpanded(isOpen ? null : r.fileNumber)}
-                        aria-label={isOpen ? "Contraer legajo" : "Expandir legajo"}
+                        aria-label={
+                          isOpen ? t("records.table.collapse") : t("records.table.expand")
+                        }
                       >
                         {isOpen ? (
                           <ChevronUp className="h-4 w-4" />
@@ -1068,7 +1122,7 @@ function RecordsPage() {
                             r.lifecycle === "Baja" && "text-muted-foreground",
                           )}
                         >
-                          {r.lifecycle}
+                          {t(LIFECYCLE_KEY[r.lifecycle])}
                         </Badge>
                       )}
                     </TableCell>
@@ -1080,7 +1134,7 @@ function RecordsPage() {
                           className="gap-1.5"
                           onClick={() => setUploadFor(r)}
                         >
-                          <UploadCloud className="h-3.5 w-3.5" /> Cargar archivo
+                          <UploadCloud className="h-3.5 w-3.5" /> {t("records.table.uploadFile")}
                         </Button>
                         <Button
                           variant={isOpen ? "default" : "outline"}
@@ -1088,23 +1142,24 @@ function RecordsPage() {
                           className="gap-1.5"
                           onClick={() => setExpanded(isOpen ? null : r.fileNumber)}
                         >
-                          <Eye className="h-3.5 w-3.5" /> {isOpen ? "Cerrar" : "Ver"}
+                          <Eye className="h-3.5 w-3.5" />{" "}
+                          {isOpen ? t("records.table.close") : t("records.table.view")}
                         </Button>
                         <Button
                           variant="outline"
                           size="sm"
                           className="gap-1.5"
-                          title="Descargar la ficha del legajo con sus datos y documentos"
+                          title={t("records.table.downloadSheetTitle")}
                           onClick={() =>
-                            downloadLegajoSheet(
+                            downloadRecordSheet(
                               r,
-                              legajoDocs.filter(
+                              recordDocs.filter(
                                 (d) => d.personId === r.fileNumber || d.personName === r.name,
                               ),
                             )
                           }
                         >
-                          <Download className="h-3.5 w-3.5" /> Descargar
+                          <Download className="h-3.5 w-3.5" /> {t("records.table.download")}
                         </Button>
                       </div>
                     </TableCell>
@@ -1122,7 +1177,7 @@ function RecordsPage() {
             {rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
-                  Sin resultados
+                  {t("records.table.noResults")}
                 </TableCell>
               </TableRow>
             )}
@@ -1131,8 +1186,11 @@ function RecordsPage() {
         {rows.length > PAGE_SIZE && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm">
             <span className="text-muted-foreground">
-              {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, rows.length)} de{" "}
-              {rows.length} legajos
+              {t("records.table.rangeOf", {
+                from: safePage * PAGE_SIZE + 1,
+                to: Math.min((safePage + 1) * PAGE_SIZE, rows.length),
+                total: rows.length,
+              })}
             </span>
             <div className="flex items-center gap-1.5">
               <Button
@@ -1142,10 +1200,10 @@ function RecordsPage() {
                 disabled={safePage === 0}
                 onClick={() => setPage(safePage - 1)}
               >
-                <ChevronLeft className="h-4 w-4" /> Anterior
+                <ChevronLeft className="h-4 w-4" /> {t("records.table.previous")}
               </Button>
               <span className="px-2 tabular-nums">
-                Página {safePage + 1} de {pageCount}
+                {t("records.table.pageOf", { page: safePage + 1, pages: pageCount })}
               </span>
               <Button
                 variant="outline"
@@ -1154,7 +1212,7 @@ function RecordsPage() {
                 disabled={safePage >= pageCount - 1}
                 onClick={() => setPage(safePage + 1)}
               >
-                Siguiente <ChevronRight className="h-4 w-4" />
+                {t("records.table.next")} <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
           </div>

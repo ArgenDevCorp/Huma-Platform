@@ -5,8 +5,8 @@ const plan = (id: string) => PRICING_PLANS.find((p) => p.id === id)!;
 
 describe("pricing", () => {
   it("charges per collaborator with a monthly minimum", () => {
-    expect(monthlyTotal(plan("esencial"), 10)).toBe(150); // 10 × 3,50 = 35 → mínimo 150
-    expect(monthlyTotal(plan("pro"), 50)).toBe(275); // 50 × 5,50
+    expect(monthlyTotal(plan("essential"), 10)).toBe(150); // 10 × 3.50 = 35 → minimum 150
+    expect(monthlyTotal(plan("pro"), 50)).toBe(275); // 50 × 5.50
     expect(monthlyTotal(plan("humaplus"), 200)).toBe(1600); // 200 × 8
   });
   it("annual is ten months", () => {

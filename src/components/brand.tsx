@@ -2,9 +2,9 @@ import { cn } from "@/lib/utils";
 import { HumaIsotype } from "@/components/huma-logo";
 
 /**
- * Recursos gráficos del manual de marca (pág. 26-27): trazos finos a mano alzada para
- * resaltar palabras clave (subrayados y óvalos) y el patrón con la H.
- * Los trazos mantienen su grosor fino aunque se estiren (non-scaling-stroke).
+ * Graphic resources from the brand manual (p. 26-27): thin hand-drawn strokes to
+ * highlight key words (underlines and ovals) and the H pattern.
+ * Strokes keep their thin width even when stretched (non-scaling-stroke).
  */
 const THIN = {
   pathLength: 1,
@@ -15,7 +15,7 @@ const THIN = {
   vectorEffect: "non-scaling-stroke",
 } as const;
 
-/** Subrayado a mano: va absoluto debajo de la palabra que acompaña. Trazo fino, con un leve doble final. */
+/** Hand-drawn underline: positioned absolutely below the word it goes with. Thin stroke, with a slight double ending. */
 export function HandUnderline({ className, width = 2.5 }: { className?: string; width?: number }) {
   return (
     <svg
@@ -29,7 +29,7 @@ export function HandUnderline({ className, width = 2.5 }: { className?: string; 
   );
 }
 
-/** Óvalo a mano que rodea una palabra o frase, abierto y cruzado al final como en el manual. */
+/** Hand-drawn oval around a word or phrase, open and crossed at the end like in the manual. */
 export function HandCircle({ className, width = 2.5 }: { className?: string; width?: number }) {
   return (
     <svg
@@ -49,8 +49,8 @@ export function HandCircle({ className, width = 2.5 }: { className?: string; wid
 
 /** Signo "+" a mano: trazos apenas torcidos, como marcador. */
 /**
- * Tilde a mano (manual, pág. 36): un trazo rosa que entra en el casillero y se escapa por arriba.
- * Va absoluto sobre un cuadrado; `className` define tamaño y color.
+ * Hand-drawn check mark (manual, p. 36): a pink stroke that enters the box and escapes over the top.
+ * Positioned absolutely over a square; `className` sets size and color.
  */
 export function HandTick({ className, width = 2.2 }: { className?: string; width?: number }) {
   return (
@@ -73,7 +73,7 @@ export function HandPlus({ className }: { className?: string }) {
   );
 }
 
-/** Flecha a mano, de trazo fino. */
+/** Hand-drawn arrow, thin stroke. */
 export function HandArrow({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 100 50" aria-hidden className={cn("pointer-events-none", className)}>
@@ -83,7 +83,7 @@ export function HandArrow({ className }: { className?: string }) {
   );
 }
 
-/** Puntero lima con borde ciruela (el cursor que acompaña los títulos en el manual, pág. 34). */
+/** Lime pointer with plum border (the cursor that accompanies titles in the manual, p. 34). */
 export function BrandPointer({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 40 40" aria-hidden className={cn("pointer-events-none", className)}>
@@ -98,7 +98,7 @@ export function BrandPointer({ className }: { className?: string }) {
   );
 }
 
-/** Chispa: estrella de cuatro puntas, lima con contorno ciruela. */
+/** Sparkle: four-pointed star, lime with plum outline. */
 export function Sparkle({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" aria-hidden className={cn("pointer-events-none", className)}>
@@ -113,12 +113,12 @@ export function Sparkle({ className }: { className?: string }) {
   );
 }
 
-/** Tira del patrón de marca: la H repetida, alternando onda rosa y lima. */
+/** Brand pattern strip: the H repeated, alternating pink and lime wave. */
 export function BrandPatternRow({ count = 10, className }: { count?: number; className?: string }) {
   return (
     <div aria-hidden className={cn("flex flex-wrap items-center gap-2", className)}>
       {Array.from({ length: count }, (_, i) => (
-        <HumaIsotype key={i} variant={i % 2 ? "rosa" : "patron"} className="h-9 w-9" />
+        <HumaIsotype key={i} variant={i % 2 ? "rosa" : "pattern"} className="h-9 w-9" />
       ))}
     </div>
   );

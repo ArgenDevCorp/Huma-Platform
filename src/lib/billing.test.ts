@@ -8,7 +8,7 @@ import {
   type Billing,
 } from "@/lib/billing";
 
-const esencial = planById("esencial"),
+const essential = planById("essential"),
   pro = planById("pro"),
   humaplus = planById("humaplus");
 const visa = { brand: "Visa", last4: "4242", countryCode: "AR" };
@@ -39,15 +39,15 @@ describe("billingCycle", () => {
 
 describe("planChangeQuote", () => {
   it("charges today the prorated difference for the current number of collaborators", () => {
-    // 50 colaboradores: Esencial USD 175 → Pro USD 275
-    const q = planChangeQuote(esencial, pro, "2026-03-15", "2026-10-30", 50);
+    // 50 employees: Esencial USD 175 → Pro USD 275
+    const q = planChangeQuote(essential, pro, "2026-03-15", "2026-10-30", 50);
     expect(q.kind).toBe("upgrade");
     expect([q.fromPrice, q.nextAmount]).toEqual([175, 275]);
     expect(q.amount).toBe(Math.round((((275 - 175) * 16) / 31) * 100) / 100);
   });
   it("applies each plan's minimum", () => {
-    // 10 colaboradores: mínimos de USD 150 y USD 250
-    const q = planChangeQuote(esencial, pro, "2026-03-15", "2026-10-30", 10);
+    // 10 employees: minimums of USD 150 and USD 250
+    const q = planChangeQuote(essential, pro, "2026-03-15", "2026-10-30", 10);
     expect([q.fromPrice, q.nextAmount]).toEqual([150, 250]);
   });
   it("schedules a downgrade for the next charge, with nothing charged today", () => {
@@ -83,7 +83,7 @@ describe("settleBilling", () => {
       scheduled: { planId: "start" as never, on: "2026-11-15" },
     };
     const s = settleBilling(b, "humaplus", "2026-11-16", 30);
-    expect(s.planId).toBe("esencial");
+    expect(s.planId).toBe("essential");
     expect(s.applied?.name).toBe("Esencial");
     expect(s.billing.scheduled).toBeUndefined();
     expect(s.billing.history.at(-1)).toMatchObject({ date: "2026-11-15", usd: 150 });

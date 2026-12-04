@@ -1,11 +1,11 @@
-// Usuario que está usando la plataforma. Hasta que haya cuentas reales es la persona de la
-// demo; cuando se creen usuarios se les va a pedir el apodo y se guarda en `nickname`.
+// User currently using the platform. Until there are real accounts it is the demo
+// person; when users are created they will be asked for a nickname, stored in `nickname`.
 export type CurrentUser = { firstName: string; lastName: string; nickname?: string; role: string };
 
 const KEY = "huma-current-user";
 const DEMO_USER: CurrentUser = { firstName: "Sofía", lastName: "Almeida", role: "HR Partner" };
 
-// Apodos habituales en Argentina para sugerir uno cuando la persona no cargó el suyo.
+// Common Argentine nicknames, to suggest one when the person has not entered their own.
 const NICKNAMES: Record<string, string> = {
   sofia: "Sofi",
   valentina: "Vale",
@@ -58,7 +58,7 @@ const NICKNAMES: Record<string, string> = {
 };
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Apodo sugerido a partir del nombre (sin apellido). */
+/** Nickname suggested from the first name (without last name). */
 export const suggestNickname = (firstName: string) =>
   NICKNAMES[plain(firstName.split(" ")[0])] ?? firstName.split(" ")[0];
 
@@ -67,7 +67,7 @@ export function readCurrentUser(): CurrentUser {
     const raw = localStorage.getItem(KEY);
     if (raw) return { ...DEMO_USER, ...(JSON.parse(raw) as Partial<CurrentUser>) };
   } catch {
-    /* sin almacenamiento */
+    /* no storage */
   }
   return DEMO_USER;
 }
@@ -75,11 +75,11 @@ export function writeCurrentUser(u: CurrentUser) {
   try {
     localStorage.setItem(KEY, JSON.stringify(u));
   } catch {
-    /* sin almacenamiento */
+    /* no storage */
   }
 }
 
-/** Cómo saludar: el apodo que eligió la persona o, si no hay, uno sugerido. */
+/** How to greet: the nickname the person chose or, if none, a suggested one. */
 export const greetingName = (u: CurrentUser) => u.nickname?.trim() || suggestNickname(u.firstName);
 export const fullName = (u: CurrentUser) => `${u.firstName} ${u.lastName}`.trim();
 export const initialsOf = (u: CurrentUser) =>

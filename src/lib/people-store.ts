@@ -1,13 +1,9 @@
-// Estado compartido del ciclo de vida de las personas + notificaciones.
-// Un único origen de verdad para Nómina → Onboarding → Offboarding → Documentos.
+// Shared state for people's lifecycle + notifications.
+// A single source of truth for Payroll → Onboarding → Offboarding → Documents.
 import { useSyncExternalStore } from "react";
+import { translate } from "@/lib/i18n";
 
-export type LifecycleStage =
-  | "proximo_ingreso"
-  | "en_onboarding"
-  | "activo"
-  | "en_offboarding"
-  | "baja";
+export type LifecycleStage = "upcoming_hire" | "onboarding" | "active" | "offboarding" | "exited";
 
 export type Notification = {
   id: string;
@@ -19,18 +15,18 @@ export type Notification = {
   to?: string;
 };
 
-/** Persona dada de alta desde el formulario Nómina/Legajos. */
+/** Person added from the Payroll/Records form. */
 export type AddedPerson = {
-  id: string; // n° de legajo, ej. LG-0011
+  id: string; // employee file number, e.g. LG-0011
   name: string;
   role: string;
   dept: string;
   lead: string;
   modality: "Presencial" | "Híbrido" | "Remoto";
-  joined: string; // fecha de ingreso ISO
+  joined: string; // ISO hire date
   contractType: string;
-  jornada: string;
-  email: string; // corporativo
+  workSchedule: string;
+  email: string; // corporate
   firstName: string;
   lastName: string;
   docType: string;
@@ -38,7 +34,7 @@ export type AddedPerson = {
   cuil: string;
   birthday: string;
   nationality: string;
-  country: string; // residencia
+  country: string; // residence
   gender: string;
   phone: string;
   personalEmail: string;
@@ -63,20 +59,20 @@ export type ExitDetails = {
   rehireable: boolean;
 };
 export type State = {
-  /** id de persona -> etapa forzada por acciones del usuario */
+  /** person id -> stage forced by user actions */
   overrides: Record<string, LifecycleStage>;
-  /** personas dadas de alta desde el formulario compartido */
+  /** people added from the shared form */
   addedPeople: AddedPerson[];
-  /** nombres que iniciaron onboarding en esta sesión */
+  /** names that started onboarding in this session */
   startedOnboarding: string[];
-  /** nombres enviados a offboarding en esta sesión */
+  /** names sent to offboarding in this session */
   startedOffboarding: string[];
-  /** nombre -> fecha de egreso (ISO) elegida al dar de baja */
+  /** name -> exit date (ISO) chosen when processing the exit */
   exitDates: Record<string, string>;
   exitDetails: Record<string, ExitDetails>;
-  /** bajas canceladas en esta sesión */
+  /** exits cancelled in this session */
   cancelledExits: string[];
-  /** personas históricas reactivadas y enviadas directo a nómina */
+  /** historical people reactivated and sent straight to payroll */
   reactivated: string[];
   notifications: Notification[];
   preboardingLinks: Record<string, { personId: string; personName: string }>;
@@ -97,18 +93,18 @@ const initial: State = {
     {
       id: "demo-survey",
       kind: "info",
-      title: "Encuesta pendiente",
-      body: "Hay una encuesta pendiente para responder.",
-      time: "Demostración",
+      title: translate("payroll.notifications.demoSurveyTitle"),
+      body: translate("payroll.notifications.demoSurveyBody"),
+      time: translate("payroll.notifications.demoTime"),
       read: false,
       to: "/dashboard/surveys",
     },
     {
       id: "demo-checklist",
       kind: "onboarding",
-      title: "Checklist de incorporación",
-      body: "Revisá las tareas de los próximos ingresos.",
-      time: "Demostración",
+      title: translate("payroll.notifications.demoChecklistTitle"),
+      body: translate("payroll.notifications.demoChecklistBody"),
+      time: translate("payroll.notifications.demoTime"),
       read: false,
       to: "/dashboard/onboarding",
     },
@@ -130,12 +126,34 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+/** Lifecycle stages used to be stored with Spanish ids. */
+const LEGACY_STAGES: Record<string, LifecycleStage> = {
+  proximo_ingreso: "upcoming_hire",
+  en_onboarding: "onboarding",
+  activo: "active",
+  en_offboarding: "offboarding",
+  baja: "exited",
+};
+
+/** Read-time migration for data saved before the code was moved to English names. */
+function migrate(s: State): State {
+  const overrides: Record<string, LifecycleStage> = {};
+  for (const [k, v] of Object.entries(s.overrides ?? {})) overrides[k] = LEGACY_STAGES[v] ?? v;
+  const addedPeople = (s.addedPeople ?? []).map((p) => {
+    const legacy = p as AddedPerson & { jornada?: string };
+    if (legacy.workSchedule !== undefined || legacy.jornada === undefined) return p;
+    const { jornada, ...rest } = legacy;
+    return { ...rest, workSchedule: jornada };
+  });
+  return { ...s, overrides, addedPeople };
+}
+
 function hydrate() {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) state = { ...initial, ...(JSON.parse(raw) as State) };
+    if (raw) state = migrate({ ...initial, ...(JSON.parse(raw) as State) });
   } catch {}
 }
 
@@ -154,7 +172,10 @@ function subscribe(l: () => void) {
 }
 
 function nowLabel() {
-  return new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+  return new Date().toLocaleTimeString(translate("payroll.locale"), {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function pushNotification(n: Omit<Notification, "id" | "time" | "read">) {
@@ -164,7 +185,7 @@ function pushNotification(n: Omit<Notification, "id" | "time" | "read">) {
       {
         ...n,
         id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        time: `Hoy, ${nowLabel()}`,
+        time: translate("payroll.notifications.todayAt", { time: nowLabel() }),
         read: false,
       },
       ...s.notifications,
@@ -179,7 +200,7 @@ export const peopleStore = {
   startOnboarding(person: { id: string; name: string }) {
     setState((s) => ({
       ...s,
-      overrides: { ...s.overrides, [person.id]: "en_onboarding", [person.name]: "en_onboarding" },
+      overrides: { ...s.overrides, [person.id]: "onboarding", [person.name]: "onboarding" },
       exitDates: Object.fromEntries(
         Object.entries(s.exitDates).filter(([name]) => name !== person.name),
       ),
@@ -193,15 +214,15 @@ export const peopleStore = {
     }));
     pushNotification({
       kind: "onboarding",
-      title: "Onboarding iniciado",
-      body: `${person.name} pasó a “Colaboradores en proceso de onboarding”.`,
+      title: translate("payroll.notifications.onboardingStartedTitle"),
+      body: translate("payroll.notifications.onboardingStartedBody", { name: person.name }),
     });
   },
 
   startOffboarding(person: { id: string; name: string }, exitDate?: string, details?: ExitDetails) {
     setState((s) => ({
       ...s,
-      overrides: { ...s.overrides, [person.id]: "en_offboarding", [person.name]: "en_offboarding" },
+      overrides: { ...s.overrides, [person.id]: "offboarding", [person.name]: "offboarding" },
       reactivated: s.reactivated.filter((n) => n !== person.name),
       startedOnboarding: s.startedOnboarding.filter((n) => n !== person.name),
       cancelledExits: s.cancelledExits.filter((n) => n !== person.name),
@@ -216,20 +237,23 @@ export const peopleStore = {
     }));
     pushNotification({
       kind: "offboarding",
-      title: "Baja iniciada",
+      title: translate("payroll.notifications.exitStartedTitle"),
       body: exitDate
-        ? `${person.name} fue enviado al flujo de Offboarding. Fecha de egreso: ${exitDate}.`
-        : `${person.name} fue enviado al flujo de Offboarding.`,
+        ? translate("payroll.notifications.exitStartedBodyWithDate", {
+            name: person.name,
+            date: exitDate,
+          })
+        : translate("payroll.notifications.exitStartedBody", { name: person.name }),
     });
   },
 
-  /** Cancela una baja: la persona vuelve a estar disponible. */
+  /** Cancels an exit: the person becomes available again. */
   cancelExit(person: { id: string; name: string }) {
     setState((s) => {
       const { [person.name]: _drop, ...restDates } = s.exitDates;
       return {
         ...s,
-        overrides: { ...s.overrides, [person.id]: "activo", [person.name]: "activo" },
+        overrides: { ...s.overrides, [person.id]: "active", [person.name]: "active" },
         exitDates: restDates,
         exitDetails: Object.fromEntries(
           Object.entries(s.exitDetails).filter(([name]) => name !== person.name),
@@ -242,16 +266,16 @@ export const peopleStore = {
     });
     pushNotification({
       kind: "info",
-      title: "Baja cancelada",
-      body: `Se canceló la baja de ${person.name}.`,
+      title: translate("payroll.notifications.exitCancelledTitle"),
+      body: translate("payroll.notifications.exitCancelledBody", { name: person.name }),
     });
   },
 
-  /** Reactiva una persona histórica llevándola directo a Nómina actual. */
+  /** Reactivates a historical person, taking them straight to current Payroll. */
   reactivateToPayroll(person: { id: string; name: string }) {
     setState((s) => ({
       ...s,
-      overrides: { ...s.overrides, [person.id]: "activo", [person.name]: "activo" },
+      overrides: { ...s.overrides, [person.id]: "active", [person.name]: "active" },
       exitDates: Object.fromEntries(
         Object.entries(s.exitDates).filter(([name]) => name !== person.name),
       ),
@@ -266,13 +290,13 @@ export const peopleStore = {
     }));
     pushNotification({
       kind: "info",
-      title: "Colaborador reactivado",
-      body: `${person.name} volvió a Colaboradores actuales sin proceso de onboarding.`,
+      title: translate("payroll.notifications.reactivatedTitle"),
+      body: translate("payroll.notifications.reactivatedBody", { name: person.name }),
     });
   },
 
-  /** Siguiente n° de legajo correlativo (LG-00XX). */
-  nextLegajo(): string {
+  /** Next sequential employee file number (LG-00XX). */
+  nextFileNumber(): string {
     const nums = state.addedPeople
       .map((p) => Number(p.id.replace(/\D/g, "")))
       .filter((n) => !Number.isNaN(n));
@@ -280,15 +304,15 @@ export const peopleStore = {
     return `LG-${String(next).padStart(4, "0")}`;
   },
 
-  /** Alta nueva (o borrador) desde el formulario compartido Nómina/Legajos. */
+  /** New hire (or draft) from the shared Payroll/Records form. */
   addPerson(p: AddedPerson) {
     setState((s) => {
       const without = s.addedPeople.filter((x) => x.id !== p.id);
       const stage: LifecycleStage = p.draft
-        ? "proximo_ingreso"
+        ? "upcoming_hire"
         : p.joined > new Date().toISOString().slice(0, 10)
-          ? "proximo_ingreso"
-          : "activo";
+          ? "upcoming_hire"
+          : "active";
       return {
         ...s,
         addedPeople: [...without, p],
@@ -298,8 +322,8 @@ export const peopleStore = {
     if (!p.draft) {
       pushNotification({
         kind: "onboarding",
-        title: "Nuevo colaborador",
-        body: `${p.name} fue dado de alta · Legajo ${p.id}.`,
+        title: translate("payroll.notifications.newHireTitle"),
+        body: translate("payroll.notifications.newHireBody", { name: p.name, id: p.id }),
       });
     }
   },
@@ -329,8 +353,8 @@ export const peopleStore = {
   notifySigned(recipient: string, docName: string) {
     pushNotification({
       kind: "sign",
-      title: `${recipient} firmó el documento`,
-      body: `📄 ${recipient} firmó “${docName}”. El documento se guardó automáticamente en su Legajo.`,
+      title: translate("payroll.notifications.signedTitle", { recipient }),
+      body: translate("payroll.notifications.signedBody", { recipient, doc: docName }),
     });
   },
 

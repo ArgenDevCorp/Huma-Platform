@@ -7,25 +7,36 @@ import { Label } from "@/components/ui/label";
 import { useEffect, useState, type FormEvent } from "react";
 import { Sun, Moon } from "lucide-react";
 import { toast } from "sonner";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/login")({
-  head: () => humaHead("Ingresar", "Ingresá a tu espacio de trabajo de HUMA."),
+  head: () => humaHead(translate("auth.login.metaTitle"), translate("auth.login.metaDescription")),
   component: Login,
 });
 
 const EMAIL_KEY = "huma-saved-email";
 
+const GREETING_KEYS = {
+  morning: "auth.login.greetingMorning",
+  afternoon: "auth.login.greetingAfternoon",
+  evening: "auth.login.greetingEvening",
+} as const;
+
 function Login() {
+  const { t } = useT();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [greeting, setGreeting] = useState<{ text: string; icon: "sun" | "moon" } | null>(null);
+  const [greeting, setGreeting] = useState<{
+    textKey: keyof typeof GREETING_KEYS;
+    icon: "sun" | "moon";
+  } | null>(null);
 
   useEffect(() => {
     const hour = new Date().getHours();
-    if (hour >= 5 && hour < 12) setGreeting({ text: "BUEN DÍA, HUMATE", icon: "sun" });
-    else if (hour >= 12 && hour < 20) setGreeting({ text: "BUENAS TARDES, HUMATE", icon: "sun" });
-    else setGreeting({ text: "BUENAS NOCHES, HUMATE", icon: "moon" });
+    if (hour >= 5 && hour < 12) setGreeting({ textKey: "morning", icon: "sun" });
+    else if (hour >= 12 && hour < 20) setGreeting({ textKey: "afternoon", icon: "sun" });
+    else setGreeting({ textKey: "evening", icon: "moon" });
     try {
       const saved = localStorage.getItem(EMAIL_KEY);
       if (saved) setEmail(saved);
@@ -37,7 +48,7 @@ function Login() {
     const key = email.trim().toLowerCase();
     if (!key || !password) return;
     if (password.length < 6) {
-      toast.error("La contraseña debe tener al menos 6 caracteres.");
+      toast.error(t("auth.login.passwordTooShort"));
       return;
     }
     try {
@@ -49,24 +60,24 @@ function Login() {
 
   return (
     <AuthLayout
-      title="Bienvenido"
-      subtitle="Ingresá con tu email corporativo y tu contraseña."
+      title={t("auth.login.title")}
+      subtitle={t("auth.login.subtitle")}
       greeting={
         greeting ? (
           <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             {greeting.icon === "sun" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            {greeting.text}
+            {t(GREETING_KEYS[greeting.textKey])}
           </p>
         ) : null
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="email">Email corporativo</Label>
+          <Label htmlFor="email">{t("auth.fields.corporateEmail")}</Label>
           <Input
             id="email"
             type="email"
-            placeholder="vos@empresa.com"
+            placeholder={t("auth.login.emailPlaceholder")}
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -74,12 +85,12 @@ function Login() {
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password">Contraseña</Label>
+            <Label htmlFor="password">{t("auth.fields.password")}</Label>
             <Link
               to="/forgot-password"
               className="text-xs text-muted-foreground hover:text-foreground"
             >
-              ¿Olvidaste tu contraseña?
+              {t("auth.login.forgotPassword")}
             </Link>
           </div>
           <Input
@@ -92,7 +103,7 @@ function Login() {
           />
         </div>
         <Button type="submit" className="w-full">
-          Iniciar sesión
+          {t("auth.login.submit")}
         </Button>
       </form>
     </AuthLayout>

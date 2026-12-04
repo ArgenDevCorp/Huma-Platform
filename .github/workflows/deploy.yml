@@ -50,7 +50,7 @@ jobs:
             echo "::warning::Sin SUPABASE_DB_URL en este entorno: se omiten las migraciones"
             exit 0
           fi
-          bunx supabase db push --db-url "$SUPABASE_DB_URL" --include-all
+          bunx supabase db push --db-url "$SUPABASE_DB_URL" --include-all --yes
 
       - name: Deploy
         env:

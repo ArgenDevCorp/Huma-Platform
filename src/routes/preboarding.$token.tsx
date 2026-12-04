@@ -14,18 +14,18 @@ import { CheckCircle2, FileText, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { HumaLogo } from "@/components/huma-logo";
 import { DOC_CATEGORIES } from "@/lib/doc-categories";
-import { addPreboardingUploads } from "@/lib/legajo-store";
+import { addPreboardingUploads } from "@/lib/record-store";
 import { usePeopleStore } from "@/lib/people-store";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/preboarding/$token")({
   component: PreboardingUpload,
   head: () => ({
     meta: [
-      { title: "Pre-boarding · Subí tu documentación — HUMA" },
+      { title: translate("preboarding.meta.title") },
       {
         name: "description",
-        content:
-          "Subí tu documentación de ingreso de forma simple y segura antes de tu primer día.",
+        content: translate("preboarding.meta.description"),
       },
     ],
   }),
@@ -40,12 +40,13 @@ type PendingFile = {
 
 function PreboardingUpload() {
   const { token } = Route.useParams();
-  // El token se resuelve contra los links generados en Onboarding o en el alta,
-  // así los documentos quedan vinculados al legajo de la persona correcta.
+  const { t } = useT();
+  // The token is resolved against the links generated in Onboarding or at hire time,
+  // so documents stay linked to the right person's record.
   const store = usePeopleStore();
   const linked = store.preboardingLinks[token];
   const added = store.addedPeople.find((p) => p.preboardingToken === token);
-  // Los links viven en el navegador: hasta montar en el cliente no se puede saber si el token es válido.
+  // Links live in the browser: until mounted on the client we cannot know if the token is valid.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const person = linked
@@ -64,7 +65,7 @@ function PreboardingUpload() {
       (f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"),
     );
     if (pdfs.length === 0) {
-      toast.error("Solo se admiten archivos PDF");
+      toast.error(t("preboarding.toast.onlyPdf"));
       return;
     }
     setFiles((prev) => [
@@ -91,12 +92,12 @@ function PreboardingUpload() {
 
   const handleSubmit = () => {
     if (files.length === 0) {
-      toast.error("Agregá al menos un documento antes de enviar");
+      toast.error(t("preboarding.toast.addAtLeastOne"));
       return;
     }
     if (!person) return;
     if (files.some((f) => !f.name.trim())) {
-      toast.error("Cada documento necesita un nombre");
+      toast.error(t("preboarding.toast.nameRequired"));
       return;
     }
     try {
@@ -112,9 +113,9 @@ function PreboardingUpload() {
         })),
       );
       setSubmitted(true);
-      toast.success("Documentación enviada correctamente");
+      toast.success(t("preboarding.toast.submitted"));
     } catch {
-      toast.error("No pudimos guardar tus documentos. Intentá nuevamente.");
+      toast.error(t("preboarding.toast.saveError"));
     }
   };
 
@@ -127,10 +128,9 @@ function PreboardingUpload() {
 
         {!mounted ? null : !person ? (
           <Card className="p-10 text-center">
-            <h1 className="text-2xl font-black tracking-tight">Link no válido</h1>
+            <h1 className="text-2xl font-black tracking-tight">{t("preboarding.invalid.title")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Este link de pre-boarding no existe o ya no está activo. Pedile a RRHH que te envíe
-              uno nuevo.
+              {t("preboarding.invalid.description")}
             </p>
           </Card>
         ) : submitted ? (
@@ -138,21 +138,19 @@ function PreboardingUpload() {
             <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-300">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <h1 className="mt-4 text-2xl font-black tracking-tight">¡Documentación enviada!</h1>
+            <h1 className="mt-4 text-2xl font-black tracking-tight">
+              {t("preboarding.success.title")}
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Gracias por completar tu pre-boarding. El equipo de RRHH revisará tus documentos a la
-              brevedad.
+              {t("preboarding.success.description")}
             </p>
           </Card>
         ) : (
           <Card className="p-8">
             <h1 className="text-2xl font-black tracking-tight">
-              ¡Bienvenido/a a HUMA, {person.name.split(" ")[0]}!
+              {t("preboarding.form.welcome", { name: person.name.split(" ")[0] })}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Antes de tu primer día necesitamos que nos envíes tu documentación de ingreso. Subí
-              tus archivos en formato PDF, indicá un nombre y la categoría correspondiente.
-            </p>
+            <p className="mt-2 text-sm text-muted-foreground">{t("preboarding.form.intro")}</p>
 
             <div
               onDragOver={(e) => {
@@ -166,10 +164,8 @@ function PreboardingUpload() {
               }`}
             >
               <Upload className="h-8 w-8 text-muted-foreground" />
-              <p className="text-sm font-medium">Arrastrá tus archivos PDF aquí</p>
-              <p className="text-xs text-muted-foreground">
-                o hacé clic para seleccionarlos desde tu equipo
-              </p>
+              <p className="text-sm font-medium">{t("preboarding.form.dropTitle")}</p>
+              <p className="text-xs text-muted-foreground">{t("preboarding.form.dropHint")}</p>
               <label>
                 <input
                   type="file"
@@ -182,7 +178,7 @@ function PreboardingUpload() {
                   }}
                 />
                 <span className="mt-2 inline-flex cursor-pointer items-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent">
-                  Elegir archivos
+                  {t("preboarding.form.chooseFiles")}
                 </span>
               </label>
             </div>
@@ -201,7 +197,7 @@ function PreboardingUpload() {
                       <Input
                         value={f.name}
                         onChange={(e) => updateFile(f.id, { name: e.target.value })}
-                        placeholder="Nombre del documento"
+                        placeholder={t("preboarding.form.docNamePlaceholder")}
                       />
                       <Select
                         value={f.category}
@@ -224,7 +220,7 @@ function PreboardingUpload() {
                       size="icon"
                       className="h-8 w-8 shrink-0"
                       onClick={() => removeFile(f.id)}
-                      aria-label="Quitar archivo"
+                      aria-label={t("preboarding.form.removeFile")}
                     >
                       <X className="h-4 w-4" />
                     </Button>
@@ -234,7 +230,7 @@ function PreboardingUpload() {
             )}
 
             <Button className="mt-6 w-full" size="lg" onClick={handleSubmit}>
-              Enviar
+              {t("preboarding.form.submit")}
             </Button>
           </Card>
         )}

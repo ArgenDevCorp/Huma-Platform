@@ -5,17 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FormEvent } from "react";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/register")({
   head: () =>
-    humaHead(
-      "Crear cuenta",
-      "Creá tu cuenta de HUMA y empezá a gestionar el onboarding de tu equipo.",
-    ),
+    humaHead(translate("auth.register.metaTitle"), translate("auth.register.metaDescription")),
   component: Register,
 });
 
 function Register() {
+  const { t } = useT();
   const navigate = useNavigate();
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -23,13 +22,13 @@ function Register() {
   };
   return (
     <AuthLayout
-      title="Creá tu workspace"
-      subtitle="Empezá tu prueba gratis de 14 días. Sin tarjeta de crédito."
+      title={t("auth.register.title")}
+      subtitle={t("auth.register.subtitle")}
       footer={
         <>
-          ¿Ya tenés cuenta?{" "}
+          {t("auth.register.haveAccount")}{" "}
           <Link to="/login" className="font-medium text-primary hover:underline">
-            Iniciá sesión
+            {t("auth.register.signIn")}
           </Link>
         </>
       }
@@ -37,28 +36,28 @@ function Register() {
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label htmlFor="first">Nombre</Label>
+            <Label htmlFor="first">{t("auth.fields.firstName")}</Label>
             <Input id="first" required />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="last">Apellido</Label>
+            <Label htmlFor="last">{t("auth.fields.lastName")}</Label>
             <Input id="last" required />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="company">Empresa</Label>
+          <Label htmlFor="company">{t("auth.fields.company")}</Label>
           <Input id="company" required />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="email">Email corporativo</Label>
+          <Label htmlFor="email">{t("auth.fields.corporateEmail")}</Label>
           <Input id="email" type="email" required />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">Contraseña</Label>
+          <Label htmlFor="password">{t("auth.fields.password")}</Label>
           <Input id="password" type="password" required />
         </div>
         <Button type="submit" className="w-full">
-          Crear cuenta
+          {t("auth.register.submit")}
         </Button>
       </form>
     </AuthLayout>

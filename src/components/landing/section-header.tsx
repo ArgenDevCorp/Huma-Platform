@@ -3,9 +3,9 @@ import { HandUnderline } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
 /**
- * Encabezado común de las secciones del medio de la landing (Producto, Precios, Quiénes somos):
- * etiqueta lima, título en Bricolage con un único subrayado fino y bajada. Así todas se leen
- * como parte de la misma página.
+ * Shared header for the middle sections of the landing (Product, Pricing, About us):
+ * lime label, Bricolage title with a single thin underline, and a subtitle. That way they all read
+ * as part of the same page.
  */
 export function SectionHeader({
   tag,
@@ -17,7 +17,7 @@ export function SectionHeader({
 }: {
   tag: string;
   before?: ReactNode;
-  /** La palabra o frase que lleva el subrayado rosa (uno solo por sección). */
+  /** The word or phrase that gets the pink underline (only one per section). */
   highlight: string;
   after?: ReactNode;
   children?: ReactNode;
@@ -46,8 +46,8 @@ export function SectionHeader({
 }
 
 /**
- * Botón "sticker" como en las aplicaciones del manual: levemente torcido, en mayúsculas y con
- * la flechita. Al pasar se endereza y se despega del fondo.
+ * "Sticker" button like in the manual's applications: slightly tilted, uppercase and with
+ * the little arrow. On hover it straightens and lifts off the background.
  */
 export function StickerButton({
   children,
@@ -82,10 +82,10 @@ export function StickerButton({
   );
 }
 
-/** Tarjeta común: blanca, esquinas rectas y borde fino ciruela. */
+/** Shared card: white, square corners and thin plum border. */
 export const CARD = "border border-ciruela/15 bg-white dark:bg-card";
 /**
- * Fondo común de las secciones del medio: crema con un degradé muy esfumado de la paleta
- * (rosa, lima y celeste), para que se sienta la misma landing que el inicio.
+ * Shared background for the middle sections: cream with a very soft gradient from the palette
+ * (pink, lime and light blue), so it feels like the same landing as the hero.
  */
 export const MIDDLE_SECTION = "huma-soft-bg relative py-20 text-ciruela dark:text-crema";

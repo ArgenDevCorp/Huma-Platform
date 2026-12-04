@@ -1,16 +1,18 @@
-// Facturación del workspace: cobro mensual el mismo día del alta de la empresa. El precio
-// de cada plan depende de los colaboradores activos (con un mínimo mensual por plan).
-// Subir de plan: cambio inmediato y se debita hoy la diferencia proporcional a los días que
-// quedan del ciclo. Bajar de plan: se programa para el próximo débito (ya está pago el mes).
+// Workspace billing: monthly charge on the same day the company signed up. The price
+// of each plan depends on active employees (with a monthly minimum per plan).
+// Upgrading: immediate change, and the difference prorated to the days left in the cycle
+// is charged today. Downgrading: scheduled for the next charge (the month is already paid).
+import { translate } from "@/lib/i18n";
 import { PLANS, priceFor, type Plan } from "@/lib/plans";
+import { numberLocale } from "@/lib/pricing";
 
 export type PaymentMethod = { brand: string; last4: string; countryCode: string };
 export type Charge = { date: string; concept: string; usd: number };
 export type Billing = {
-  /** Fecha de alta de la empresa: define el día de cada débito. */
+  /** Company sign-up date: sets the day of each charge. */
   since: string;
   method: PaymentMethod;
-  /** Baja de plan programada para el próximo débito. */
+  /** Plan downgrade scheduled for the next charge. */
   scheduled?: { planId: Plan["id"]; on: string };
   history: Charge[];
 };
@@ -20,21 +22,40 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
 const round2 = (n: number) => Math.round(n * 100) / 100;
-// Ids anteriores (Start, Growth, Scale) que pueden estar guardados en una baja programada.
-const LEGACY: Record<string, Plan["id"]> = { start: "esencial", growth: "pro", scale: "humaplus" };
+// Former ids (Start, Growth, Scale) that may be stored in a scheduled downgrade.
+const LEGACY: Record<string, Plan["id"]> = {
+  start: "essential",
+  esencial: "essential",
+  growth: "pro",
+  scale: "humaplus",
+};
 export const planById = (id: string) => PLANS.find((p) => p.id === (LEGACY[id] ?? id)) ?? PLANS[1];
+// The concept is stored in Spanish because it doubles as an identifier (isMonthly, history in
+// localStorage). Render it with chargeConceptLabel().
 const monthlyConcept = (plan: Plan, seats: number) =>
   `Plan ${plan.name} · mensual (${seats} colaboradores)`;
 const isMonthly = (c: Charge) => /· mensual/.test(c.concept);
+const MONTHLY_CONCEPT = /^Plan (.+) · mensual \((\d+) colaboradores\)$/;
 
-/** Fecha de débito del mes (año, mes 0-11) según el día de alta; si el mes es más corto, el último día. */
+/** Charge concept in the active language (monthly charges are stored in Spanish). */
+export function chargeConceptLabel(c: Charge): string {
+  const m = MONTHLY_CONCEPT.exec(c.concept);
+  if (!m) return c.concept;
+  const plan = PLANS.find((p) => p.name === m[1]);
+  return translate("pricing.billing.monthlyConcept", {
+    plan: plan ? plan.label : m[1],
+    seats: Number(m[2]),
+  });
+}
+
+/** Charge date for the month (year, month 0-11) based on the sign-up day; if the month is shorter, the last day. */
 function chargeDay(since: string, y: number, m: number) {
   const day = Number(since.slice(8, 10));
   const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   return iso(new Date(Date.UTC(y, m, Math.min(day, last), 12)));
 }
 
-/** Ciclo en curso: desde el último débito (inclusive) hasta el próximo. */
+/** Current cycle: from the last charge (inclusive) to the next one. */
 export function billingCycle(since: string, today: string) {
   const y = Number(today.slice(0, 4)),
     m = Number(today.slice(5, 7)) - 1;
@@ -47,7 +68,7 @@ export function billingCycle(since: string, today: string) {
   return { start, next, totalDays: daysBetween(start, next), daysLeft: daysBetween(today, next) };
 }
 
-/** Qué pasa si se cambia de `from` a `to` hoy, con la cantidad actual de colaboradores. */
+/** What happens when switching from `from` to `to` today, with the current number of employees. */
 export function planChangeQuote(from: Plan, to: Plan, since: string, today: string, seats: number) {
   const cycle = billingCycle(since, today);
   const fromPrice = priceFor(from, seats),
@@ -73,7 +94,7 @@ export function planChangeQuote(from: Plan, to: Plan, since: string, today: stri
   };
 }
 
-/** Débitos mensuales desde el alta hasta hoy, con el plan dado (para el historial inicial). */
+/** Monthly charges from sign-up until today, with the given plan (for the initial history). */
 export function monthlyCharges(since: string, today: string, plan: Plan, seats: number): Charge[] {
   const out: Charge[] = [];
   let y = Number(since.slice(0, 4)),
@@ -91,8 +112,8 @@ export function monthlyCharges(since: string, today: string, plan: Plan, seats: 
 }
 
 /**
- * Pone al día la facturación: agrega los débitos mensuales vencidos y aplica la baja
- * programada si ya llegó su fecha. Devuelve el plan vigente.
+ * Brings billing up to date: adds the monthly charges that are due and applies the scheduled
+ * downgrade if its date has arrived. Returns the current plan.
  */
 export function settleBilling(
   b: Billing,
@@ -143,9 +164,15 @@ export function defaultBilling(planId: Plan["id"], today: string, seats: number)
 export function readBilling(planId: Plan["id"], today: string, seats: number): Billing {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as Billing;
+    if (raw) {
+      const b = JSON.parse(raw) as Billing;
+      // Migration: a scheduled plan change may still use a legacy plan id ("esencial").
+      return b.scheduled
+        ? { ...b, scheduled: { ...b.scheduled, planId: planById(b.scheduled.planId).id } }
+        : b;
+    }
   } catch {
-    /* sin almacenamiento */
+    /* no storage */
   }
   return defaultBilling(planId, today, seats);
 }
@@ -153,10 +180,10 @@ export function writeBilling(b: Billing) {
   try {
     localStorage.setItem(KEY, JSON.stringify(b));
   } catch {
-    /* sin almacenamiento */
+    /* no storage */
   }
 }
 
 export const fmtUsd = (n: number) =>
-  `USD ${n.toLocaleString("es-AR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+  `USD ${n.toLocaleString(numberLocale(), { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 export const fmtDate = (d: string) => d.split("-").reverse().join("/");

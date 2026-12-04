@@ -43,9 +43,10 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/templates")({
-  head: () => humaHead("Plantillas", "Plantillas de mails y documentos reutilizables para RRHH."),
+  head: () => humaHead(translate("templates.head.title"), translate("templates.head.description")),
   component: Templates,
 });
 
@@ -245,16 +246,17 @@ function renderPreview(text: string) {
 type NewTemplateStep = "menu" | "from-existing" | "from-huma";
 
 function Templates() {
+  const { t: tr } = useT();
   const [items, setItems] = useState<Template[]>(DEFAULT_TEMPLATES);
   const [using, setUsing] = useState<Template | null>(null);
-  // Las plantillas (editadas, copiadas o nuevas) se guardan localmente.
+  // Templates (edited, copied or new) are stored locally.
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(TEMPLATES_KEY);
       if (raw) setItems(JSON.parse(raw) as Template[]);
     } catch {
-      /* datos ilegibles: se usan las de ejemplo */
+      /* unreadable data: the sample ones are used */
     }
     setLoaded(true);
   }, []);
@@ -263,7 +265,7 @@ function Templates() {
     try {
       localStorage.setItem(TEMPLATES_KEY, JSON.stringify(items));
     } catch {
-      /* almacenamiento no disponible */
+      /* storage unavailable */
     }
   }, [items, loaded]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -290,7 +292,7 @@ function Templates() {
   const saveDraft = () => {
     if (!draft) return;
     setItems((prev) => prev.map((t) => (t.id === draft.id ? draft : t)));
-    toast.success("Plantilla guardada.");
+    toast.success(tr("templates.toast.saved"));
     closeModal();
   };
   const duplicateDraft = () => {
@@ -298,11 +300,11 @@ function Templates() {
     const copy: Template = {
       ...draft,
       id: `${draft.id}-copy-${Date.now()}`,
-      name: `Copia de ${draft.name}`,
+      name: tr("templates.copyOf", { name: draft.name }),
       kind: "copy",
     };
     setItems((prev) => [copy, ...prev]);
-    toast.success("Copia generada.");
+    toast.success(tr("templates.toast.copied"));
     closeModal();
   };
 
@@ -318,10 +320,10 @@ function Templates() {
   const createFromScratch = () => {
     const t: Template = {
       id: `nueva-${Date.now()}`,
-      name: "Nueva plantilla",
-      desc: "Plantilla personalizada",
-      subject: "Asunto de tu plantilla",
-      body: "Hola {{nombre}},\n\nEscribí tu mensaje acá.\n\n{{firma_rrhh}}",
+      name: tr("templates.newDefaults.name"),
+      desc: tr("templates.newDefaults.desc"),
+      subject: tr("templates.newDefaults.subject"),
+      body: tr("templates.newDefaults.body"),
       kind: "original",
     };
     setItems((prev) => [t, ...prev]);
@@ -337,7 +339,7 @@ function Templates() {
     const copy: Template = {
       ...source,
       id: `${source.id}-copy-${Date.now()}`,
-      name: `Copia de ${source.name}`,
+      name: tr("templates.copyOf", { name: source.name }),
       kind: "copy",
     };
     setItems((prev) => [copy, ...prev]);
@@ -345,7 +347,7 @@ function Templates() {
     setDraft(copy);
     setOpenId(copy.id);
     setMode("edit");
-    toast.success("Plantilla duplicada. Ya podés editarla.");
+    toast.success(tr("templates.toast.duplicated"));
   };
 
   const createFromHuma = (id: string) => {
@@ -354,7 +356,7 @@ function Templates() {
     const copy: Template = {
       ...source,
       id: `${source.id}-use-${Date.now()}`,
-      name: `Copia de ${source.name}`,
+      name: tr("templates.copyOf", { name: source.name }),
       kind: "copy",
     };
     setItems((prev) => [copy, ...prev]);
@@ -362,13 +364,13 @@ function Templates() {
     setDraft(copy);
     setOpenId(copy.id);
     setMode("edit");
-    toast.success("Modelo de HUMA agregado. Ya podés editarlo.");
+    toast.success(tr("templates.toast.humaAdded"));
   };
 
   const confirmDelete = () => {
     if (!deleteId) return;
     setItems((prev) => prev.filter((t) => t.id !== deleteId));
-    toast.success("Plantilla eliminada.");
+    toast.success(tr("templates.toast.deleted"));
     setDeleteId(null);
   };
 
@@ -378,13 +380,11 @@ function Templates() {
   return (
     <div className="space-y-6">
       <div>
-        <PageTitle>PLANTILLAS</PageTitle>
-        <p className="text-sm text-muted-foreground">
-          Correos y comunicaciones listos para usar, con variables dinámicas.
-        </p>
+        <PageTitle>{tr("templates.title")}</PageTitle>
+        <p className="text-sm text-muted-foreground">{tr("templates.subtitle")}</p>
       </div>
 
-      {/* Acción principal primero */}
+      {/* Main action first */}
       <button
         type="button"
         onClick={openNewMenu}
@@ -395,17 +395,17 @@ function Templates() {
         </span>
         <span>
           <span className="block text-base font-bold uppercase tracking-tight">
-            + Nueva plantilla
+            {tr("templates.newTemplateCta")}
           </span>
           <span className="block text-xs text-muted-foreground">
-            Creá una comunicación desde cero con variables dinámicas.
+            {tr("templates.newTemplateCtaHint")}
           </span>
         </span>
       </button>
 
       <Card className="p-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Variables disponibles
+          {tr("templates.availableVariables")}
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {VARIABLES.map((v) => (
@@ -417,7 +417,7 @@ function Templates() {
         </div>
       </Card>
 
-      {/* Listado horizontal (filas) */}
+      {/* Horizontal list (rows) */}
       <div className="space-y-2">
         {items.map((t) => (
           <Card
@@ -435,11 +435,11 @@ function Templates() {
                 <p className="text-base font-semibold">{t.name}</p>
                 {t.kind === "copy" ? (
                   <Badge variant="secondary" className="text-[10px]">
-                    Copia
+                    {tr("templates.badgeCopy")}
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-[10px] border-primary/40 text-primary">
-                    Principal
+                    {tr("templates.badgeMain")}
                   </Badge>
                 )}
               </div>
@@ -452,7 +452,7 @@ function Templates() {
                 className="gap-1.5"
                 onClick={() => openTemplate(t.id, "view")}
               >
-                <Eye className="h-3.5 w-3.5" /> Ver
+                <Eye className="h-3.5 w-3.5" /> {tr("templates.actions.view")}
               </Button>
               <Button
                 size="sm"
@@ -460,10 +460,10 @@ function Templates() {
                 className="gap-1.5"
                 onClick={() => openTemplate(t.id, "edit")}
               >
-                <Pencil className="h-3.5 w-3.5" /> Editar
+                <Pencil className="h-3.5 w-3.5" /> {tr("templates.actions.edit")}
               </Button>
               <Button size="sm" className="gap-1.5" onClick={() => setUsing(t)}>
-                <Rocket className="h-3.5 w-3.5" /> Utilizar
+                <Rocket className="h-3.5 w-3.5" /> {tr("templates.actions.use")}
               </Button>
               <Button
                 size="sm"
@@ -471,20 +471,22 @@ function Templates() {
                 className="gap-1.5 text-destructive hover:text-destructive"
                 onClick={() => setDeleteId(t.id)}
               >
-                <Trash2 className="h-3.5 w-3.5" /> Eliminar
+                <Trash2 className="h-3.5 w-3.5" /> {tr("templates.actions.delete")}
               </Button>
             </div>
           </Card>
         ))}
       </div>
 
-      {/* Modal: Ver/Editar plantilla */}
+      {/* Modal: view/edit template */}
       <Dialog open={openId !== null} onOpenChange={(v) => !v && closeModal()}>
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="uppercase tracking-tight flex items-center gap-2">
               <FileText className="h-5 w-5" />{" "}
-              {mode === "edit" ? "Editar plantilla" : "Ver plantilla"}
+              {mode === "edit"
+                ? tr("templates.editor.editTitle")
+                : tr("templates.editor.viewTitle")}
             </DialogTitle>
           </DialogHeader>
           {draft && (
@@ -492,7 +494,7 @@ function Templates() {
               <div className="space-y-3">
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Nombre
+                    {tr("templates.editor.name")}
                   </label>
                   <Input
                     value={draft.name}
@@ -502,7 +504,7 @@ function Templates() {
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Asunto
+                    {tr("templates.editor.subject")}
                   </label>
                   <Input
                     value={draft.subject}
@@ -512,7 +514,7 @@ function Templates() {
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Cuerpo
+                    {tr("templates.editor.body")}
                   </label>
                   <Textarea
                     rows={12}
@@ -522,16 +524,16 @@ function Templates() {
                   />
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Insertá variables entre llaves dobles, ej. <code>{"{{nombre}}"}</code>.
+                  {tr("templates.editor.variablesHint")} <code>{"{{nombre}}"}</code>.
                 </p>
               </div>
 
               <div className="rounded-xl border border-border bg-muted/20 p-4">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Vista previa (con datos de ejemplo)
+                  {tr("templates.editor.preview")}
                 </p>
                 <div className="mt-3 rounded-lg border border-border bg-background p-4 shadow-sm">
-                  <p className="text-xs text-muted-foreground">Asunto</p>
+                  <p className="text-xs text-muted-foreground">{tr("templates.editor.subject")}</p>
                   <p className="font-semibold">{previewSubject}</p>
                   <div className="my-3 h-px bg-border" />
                   <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
@@ -543,26 +545,28 @@ function Templates() {
           )}
           <DialogFooter className="flex-wrap gap-2">
             <Button variant="ghost" onClick={closeModal} className="gap-1.5">
-              <X className="h-4 w-4" /> Cancelar
+              <X className="h-4 w-4" /> {tr("templates.actions.cancel")}
             </Button>
             <Button variant="outline" onClick={duplicateDraft} className="gap-1.5">
-              <Copy className="h-4 w-4" /> Generar copia
+              <Copy className="h-4 w-4" /> {tr("templates.actions.duplicate")}
             </Button>
             {mode === "edit" && (
               <Button onClick={saveDraft} className="gap-1.5">
-                <Save className="h-4 w-4" /> Guardar cambios
+                <Save className="h-4 w-4" /> {tr("templates.actions.saveChanges")}
               </Button>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Modal: Nueva plantilla (3 opciones) */}
+      {/* Modal: new template (3 options) */}
       <Dialog open={newOpen} onOpenChange={(v) => !v && closeNewMenu()}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle className="uppercase tracking-tight">Nueva plantilla</DialogTitle>
-            <DialogDescription>Elegí cómo querés crear tu nueva comunicación.</DialogDescription>
+            <DialogTitle className="uppercase tracking-tight">
+              {tr("templates.newMenu.title")}
+            </DialogTitle>
+            <DialogDescription>{tr("templates.newMenu.description")}</DialogDescription>
           </DialogHeader>
 
           {newStep === "menu" && (
@@ -576,8 +580,12 @@ function Templates() {
                   <Sparkles className="h-4.5 w-4.5" />
                 </span>
                 <span className="flex-1">
-                  <span className="block text-sm font-semibold">Crear nueva plantilla</span>
-                  <span className="block text-xs text-muted-foreground">Empezá desde cero.</span>
+                  <span className="block text-sm font-semibold">
+                    {tr("templates.newMenu.scratchTitle")}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {tr("templates.newMenu.scratchHint")}
+                  </span>
                 </span>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </button>
@@ -591,9 +599,11 @@ function Templates() {
                   <History className="h-4.5 w-4.5" />
                 </span>
                 <span className="flex-1">
-                  <span className="block text-sm font-semibold">Usar una plantilla anterior</span>
+                  <span className="block text-sm font-semibold">
+                    {tr("templates.newMenu.existingTitle")}
+                  </span>
                   <span className="block text-xs text-muted-foreground">
-                    Ahorrá tiempo reutilizando una plantilla existente.
+                    {tr("templates.newMenu.existingHint")}
                   </span>
                 </span>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -608,9 +618,11 @@ function Templates() {
                   <LayoutTemplate className="h-4.5 w-4.5" />
                 </span>
                 <span className="flex-1">
-                  <span className="block text-sm font-semibold">Utilizar modelo de HUMA</span>
+                  <span className="block text-sm font-semibold">
+                    {tr("templates.newMenu.humaTitle")}
+                  </span>
                   <span className="block text-xs text-muted-foreground">
-                    Elegí entre las plantillas predeterminadas de HUMA.
+                    {tr("templates.newMenu.humaHint")}
                   </span>
                 </span>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -637,7 +649,7 @@ function Templates() {
                 ))}
               </div>
               <Button variant="ghost" size="sm" onClick={() => setNewStep("menu")}>
-                Volver
+                {tr("templates.actions.back")}
               </Button>
             </div>
           )}
@@ -661,31 +673,31 @@ function Templates() {
                 ))}
               </div>
               <Button variant="ghost" size="sm" onClick={() => setNewStep("menu")}>
-                Volver
+                {tr("templates.actions.back")}
               </Button>
             </div>
           )}
         </DialogContent>
       </Dialog>
 
-      {/* Confirmación de eliminación */}
+      {/* Delete confirmation */}
       <UseTemplateDialog template={using} onClose={() => setUsing(null)} />
 
       <AlertDialog open={deleteId !== null} onOpenChange={(v) => !v && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              ¿Estás seguro de que querés eliminar esta plantilla?
-            </AlertDialogTitle>
-            <AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription>
+            <AlertDialogTitle>{tr("templates.deleteDialog.title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("templates.deleteDialog.description")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel>{tr("templates.actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Sí, eliminar
+              {tr("templates.deleteDialog.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

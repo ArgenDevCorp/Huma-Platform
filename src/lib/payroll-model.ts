@@ -22,7 +22,7 @@ export function isoDate(value: string) {
   return value;
 }
 
-// Personas con nombre de sample-data + plantel de demostración (demo-roster).
+// Named people from sample-data + demo roster (demo-roster).
 const ALL_EXITS = [...exits, ...demoExits];
 const EXIT_EXTRAS: Record<
   string,
@@ -31,7 +31,7 @@ const EXIT_EXTRAS: Record<
   >
 > = { ...exitExtras, ...demoExitExtras };
 
-/** ¿Estaba en la nómina en esa fecha? (ya había ingresado y todavía no se había ido) */
+/** Were they on the payroll on that date? (already joined and not yet gone) */
 export const activeOn = (p: PayrollPerson, date: string) =>
   p.lifecycle !== "Próximo ingreso" && p.joined <= date && (!p.exitDate || p.exitDate > date);
 
@@ -74,10 +74,10 @@ export function payrollModel(state: State, today: string) {
           ? { ...leavingSeed, name: p.name, dept: p.dept, joined: p.joined, tenure: "" }
           : undefined);
       const restored =
-        stage !== "en_offboarding" &&
-        stage !== "baja" &&
-        (stage === "activo" ||
-          stage === "en_onboarding" ||
+        stage !== "offboarding" &&
+        stage !== "exited" &&
+        (stage === "active" ||
+          stage === "onboarding" ||
           state.reactivated.includes(p.name) ||
           state.cancelledExits.includes(p.name));
       const exitDate = restored
@@ -86,16 +86,16 @@ export function payrollModel(state: State, today: string) {
             details?.exitDate ??
               state.exitDates[p.name] ??
               seedExit?.exitDate ??
-              (stage === "en_offboarding" || stage === "baja" ? today : ""),
+              (stage === "offboarding" || stage === "exited" ? today : ""),
           );
       const lifecycle = exitDate
         ? exitDate > today
           ? "En proceso de baja"
           : "Baja"
-        : p.joined > today && stage !== "activo" && !state.reactivated.includes(p.name)
+        : p.joined > today && stage !== "active" && !state.reactivated.includes(p.name)
           ? "Próximo ingreso"
           : "Activo";
-      // Tipo de baja: el cargado, el del plantel demo o, si falta, deducido del motivo.
+      // Exit type: the one entered, the demo roster's or, if missing, inferred from the reason.
       const seedType =
         seedExit && !restored
           ? (EXIT_EXTRAS[p.id]?.type ??
@@ -126,11 +126,11 @@ export function payrollModel(state: State, today: string) {
   const upcoming = all.filter(
     (p) =>
       p.lifecycle === "Próximo ingreso" &&
-      (state.overrides[p.id] ?? state.overrides[p.name]) !== "en_onboarding",
+      (state.overrides[p.id] ?? state.overrides[p.name]) !== "onboarding",
   );
   const leaving = all.filter((p) => p.exitDate);
   const historical = all.filter((p) => p.lifecycle !== "Próximo ingreso");
-  // Variación de nómina contra el mismo día del mes anterior, con las personas reales.
+  // Headcount change versus the same day of the previous month, with the real people.
   const monthAgo = new Date(`${today}T12:00:00Z`);
   monthAgo.setUTCMonth(monthAgo.getUTCMonth() - 1);
   const activeMonthAgo = all.filter((p) => activeOn(p, monthAgo.toISOString().slice(0, 10))).length;

@@ -36,7 +36,7 @@ describe("survey templates", () => {
     for (const c of DEFAULT_CATEGORIES)
       for (const t of c.templates) {
         expect(t.questions.length).toBeGreaterThanOrEqual(4);
-        // Toda pregunta cerrada tiene un tema para poder analizarla.
+        // Every closed question has a topic so it can be analyzed.
         for (const q of t.questions.filter((x) => x.type !== "texto"))
           expect(q.dimension).toBeTruthy();
       }

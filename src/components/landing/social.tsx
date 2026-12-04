@@ -1,7 +1,8 @@
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n";
 
-/** Redes de HUMA. Cuando tengan link, los íconos pasan a abrirlas; mientras tanto avisan "muy pronto". */
+/** HUMA's social networks. Once they have a link, the icons open them; meanwhile they say "coming soon". */
 export const SOCIAL = { linkedin: "", instagram: "" };
 
 function LinkedinGlyph() {
@@ -46,11 +47,12 @@ const NETWORKS = [
   },
 ];
 
-/** "Conocé nuestras redes": dos stickers con los logos de LinkedIn e Instagram. */
+/** "Follow us": two stickers with the LinkedIn and Instagram logos. */
 export function SocialStickers({ className }: { className?: string }) {
+  const { t } = useT();
   return (
     <div className={cn("flex flex-wrap items-center justify-center gap-4", className)}>
-      <p className="font-display text-xl">Conocé nuestras redes</p>
+      <p className="font-display text-xl">{t("landing.social.title")}</p>
       <div className="flex items-center gap-3">
         {NETWORKS.map(({ key, label, Icon, tilt, bg }) => {
           const href = SOCIAL[key];
@@ -65,7 +67,7 @@ export function SocialStickers({ className }: { className?: string }) {
               href={href}
               target="_blank"
               rel="noreferrer"
-              aria-label={`HUMA en ${label}`}
+              aria-label={t("landing.social.networkAria", { network: label })}
               className={cls}
             >
               <Icon />
@@ -74,10 +76,10 @@ export function SocialStickers({ className }: { className?: string }) {
             <button
               key={key}
               type="button"
-              aria-label={`HUMA en ${label} (muy pronto)`}
-              title="Muy pronto"
+              aria-label={t("landing.social.networkSoonAria", { network: label })}
+              title={t("landing.social.soon")}
               className={cls}
-              onClick={() => toast(`Muy pronto vas a poder seguirnos en ${label}.`)}
+              onClick={() => toast(t("landing.social.soonToast", { network: label }))}
             >
               <Icon />
             </button>

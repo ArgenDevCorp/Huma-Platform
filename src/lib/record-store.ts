@@ -1,30 +1,30 @@
 import { saveFile } from "@/lib/file-store";
 
-// Store compartido de documentos de legajo (useSyncExternalStore + localStorage)
+// Shared store for employee record documents (useSyncExternalStore + localStorage)
 const STORAGE_KEY = "huma-legajo-docs";
 const PREBOARDING_KEY = "huma-preboarding-uploads";
 
-export type LegajoDoc = {
+export type RecordDoc = {
   id: string;
   personId: string;
   personName: string;
   name: string;
   category: string;
   uploadedAt: string;
-  source: "legajo" | "preboarding" | string;
-  /** Nombre original del archivo, con extensión; el contenido vive en file-store con el mismo id. */
+  source: "record" | "signature" | "preboarding" | string;
+  /** Original file name, with extension; the content lives in file-store under the same id. */
   fileName?: string;
-  /** Si el archivo ya existe en file-store con otro id (ej. un documento firmado), se reutiliza. */
+  /** If the file already exists in file-store under another id (e.g. a signed document), it is reused. */
   fileId?: string;
 };
 
 type Listener = () => void;
 
 let listeners: Listener[] = [];
-let cache: LegajoDoc[] | null = null;
-const serverDocs: LegajoDoc[] = [];
+let cache: RecordDoc[] | null = null;
+const serverDocs: RecordDoc[] = [];
 
-function readRaw(key: string): LegajoDoc[] {
+function readRaw(key: string): RecordDoc[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(key);
@@ -52,10 +52,10 @@ type RawPreboardingEntry = Partial<
   >
 >;
 
-function normalizePreboarding(entries: RawPreboardingEntry[]): LegajoDoc[] {
+function normalizePreboarding(entries: RawPreboardingEntry[]): RecordDoc[] {
   return entries.map((e, idx) => ({
     id: e.id ?? `preboarding-${idx}-${e.name ?? ""}`,
-    personId: e.personId ?? e.employeeId ?? "sin-id",
+    personId: e.personId ?? e.employeeId ?? "unknown-id",
     personName: e.personName ?? e.employeeName ?? "Sin nombre",
     name: e.name ?? e.fileName ?? "Documento",
     category: e.category ?? "Otros",
@@ -65,10 +65,18 @@ function normalizePreboarding(entries: RawPreboardingEntry[]): LegajoDoc[] {
   }));
 }
 
-function computeAll(): LegajoDoc[] {
-  const legajo = readRaw(STORAGE_KEY);
+/** Migration: older saved docs used the Spanish source values "legajo" and "firma". */
+const LEGACY_SOURCES: Record<string, string> = { legajo: "record", firma: "signature" };
+
+function migrateSource(doc: RecordDoc): RecordDoc {
+  const source = LEGACY_SOURCES[doc.source];
+  return source ? { ...doc, source } : doc;
+}
+
+function computeAll(): RecordDoc[] {
+  const records = readRaw(STORAGE_KEY).map(migrateSource);
   const preboarding = normalizePreboarding(readRaw(PREBOARDING_KEY));
-  return [...legajo, ...preboarding];
+  return [...records, ...preboarding];
 }
 
 function emitChange() {
@@ -88,24 +96,24 @@ export function subscribe(listener: Listener): () => void {
   };
 }
 
-export function getSnapshot(): LegajoDoc[] {
+export function getSnapshot(): RecordDoc[] {
   if (!cache) cache = computeAll();
   return cache;
 }
 
-export function getServerSnapshot(): LegajoDoc[] {
+export function getServerSnapshot(): RecordDoc[] {
   return serverDocs;
 }
 
-export function addLegajoDoc(
-  doc: Omit<LegajoDoc, "id" | "uploadedAt" | "source"> & { source?: string },
+export function addRecordDoc(
+  doc: Omit<RecordDoc, "id" | "uploadedAt" | "source"> & { source?: string },
 ) {
   const current = readRaw(STORAGE_KEY);
-  const newDoc: LegajoDoc = {
+  const newDoc: RecordDoc = {
     ...doc,
-    id: `legajo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: `record-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     uploadedAt: new Date().toISOString(),
-    source: doc.source ?? "legajo",
+    source: doc.source ?? "record",
   };
   const next = [...current, newDoc];
   if (typeof window !== "undefined") {
@@ -115,7 +123,7 @@ export function addLegajoDoc(
   return newDoc;
 }
 
-/** Guarda lo que sube la persona desde su link de pre-boarding y avisa a las vistas abiertas. */
+/** Saves what the person uploads from their pre-boarding link and notifies open views. */
 export function addPreboardingUploads(
   records: {
     token: string;
@@ -142,12 +150,12 @@ export function addPreboardingUploads(
   emitChange();
 }
 
-export function docsForPerson(personId: string): LegajoDoc[] {
+export function docsForPerson(personId: string): RecordDoc[] {
   return getSnapshot().filter((d) => d.personId === personId);
 }
 
 import { useSyncExternalStore } from "react";
 
-export function useLegajoDocs(): LegajoDoc[] {
+export function useRecordDocs(): RecordDoc[] {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

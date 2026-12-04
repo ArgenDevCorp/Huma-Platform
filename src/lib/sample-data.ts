@@ -285,8 +285,8 @@ export type OnbCandidate = {
   stage: string;
 };
 
-// Candidatos en proceso = propuesta aceptada + contrato firmado, todavía NO iniciaron
-// su onboarding. Son exactamente las mismas personas que "Próximos ingresos" en Nómina.
+// Candidates in progress = offer accepted + contract signed, have NOT yet started
+// their onboarding. They are exactly the same people as "Próximos ingresos" in Payroll.
 function daysFromToday(n: number) {
   const d = new Date();
   d.setDate(d.getDate() + n);
@@ -328,7 +328,7 @@ export const onboardingCandidates: OnbCandidate[] = [
   },
 ];
 
-/** Próximos ingresos en Nómina — derivado de los candidatos, para no duplicar personas. */
+/** Upcoming hires in Payroll — derived from the candidates, to avoid duplicating people. */
 export type UpcomingHire = {
   id: string;
   name: string;
@@ -995,13 +995,13 @@ export const newHiresInProgress = [
   },
 ];
 
-// Hitos: próximos eventos operativos (ingresos, bajas, aniversarios)
+// Milestones: upcoming operational events (hires, exits, anniversaries)
 export const upcomingMilestones = [
   {
     id: "m1",
     day: 15,
     month: "JUN",
-    type: "ingreso",
+    type: "hire",
     title: "Ingresa Felipe González",
     area: "Marketing",
   },
@@ -1009,7 +1009,7 @@ export const upcomingMilestones = [
     id: "m2",
     day: 22,
     month: "JUN",
-    type: "baja",
+    type: "exit",
     title: "Último día de Gustavo Índigo",
     area: "Comercial",
   },
@@ -1017,7 +1017,7 @@ export const upcomingMilestones = [
     id: "m3",
     day: 28,
     month: "JUN",
-    type: "aniversario",
+    type: "anniversary",
     title: "Aniversario de Camila Torres",
     area: "RRHH",
   },
@@ -1025,7 +1025,7 @@ export const upcomingMilestones = [
     id: "m4",
     day: 1,
     month: "JUL",
-    type: "ingreso",
+    type: "hire",
     title: "Ingresa Martina López",
     area: "Diseño",
   },
@@ -1041,7 +1041,7 @@ export const summaryKpis = {
   historicalPayroll: { value: 324 },
 };
 
-// ---------- Colaboradores en offboarding ----------
+// ---------- Employees in offboarding ----------
 export const offboardingInProgress = [
   {
     id: "X-901",
@@ -1136,7 +1136,7 @@ export const offboardingPhases: OnbPhase[] = [
   },
 ];
 
-// ---------- Tareas pendientes (hoy / mañana / próximos 7 días) ----------
+// ---------- Pending tasks (today / tomorrow / next 7 days) ----------
 export type TaskBucket = "today" | "tomorrow" | "week";
 
 export type Next7Task = {
@@ -1254,7 +1254,7 @@ export const offboardingNext7Days: Next7Task[] = [
   },
 ];
 
-// ---------- Legajos ----------
+// ---------- Records ----------
 export type PersonnelRecord = {
   fileNumber: string;
   name: string;

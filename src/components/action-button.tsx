@@ -4,14 +4,14 @@ import { Button } from "@/components/ui/button";
 
 type Tone = "go" | "stop" | "neutral";
 
-/** color sólo en el círculo del icono; el resto del botón queda neutro */
+/** color only on the icon circle; the rest of the button stays neutral */
 const DOT: Record<Tone, string> = {
   go: "bg-emerald-500",
   stop: "bg-rose-500",
   neutral: "bg-primary",
 };
 
-/** Botón de acción compacto y muy sutil: texto neutro + punto/círculo de color. Sin tooltips ni avisos. */
+/** Compact, very subtle action button: neutral text + colored dot/circle. No tooltips or notices. */
 export function ActionButton({
   icon: Icon,
   label,
@@ -25,9 +25,9 @@ export function ActionButton({
   label: string;
   tone?: Tone;
   onClick?: () => void;
-  /** oculta el texto en pantallas chicas y deja sólo el icono */
+  /** hides the text on small screens and keeps only the icon */
   compact?: boolean;
-  /** mantenido por compatibilidad de API; el estilo ya es sutil por defecto */
+  /** kept for API compatibility; the style is already subtle by default */
   subtle?: boolean;
   className?: string;
 }) {

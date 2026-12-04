@@ -21,17 +21,19 @@ import {
 } from "@/components/ui/select";
 import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
+import { useT } from "@/lib/i18n";
 
 type MailTemplate = { name: string; subject: string; body: string };
 
-// Variables que no salen de los datos del colaborador y hay que completar a mano.
-const MANUAL_VARS: Record<string, string> = {
-  nombre_evento: "Nombre del evento",
-  hora: "Hora",
-  ubicacion: "Ubicación",
-  enlace_encuesta: "Link de la encuesta",
-  enlace_evento: "Link del evento",
-};
+// Variables that do not come from the employee's data and must be filled in by hand.
+const MANUAL_VARS = {
+  nombre_evento: "templates.useDialog.manualVars.eventName",
+  hora: "templates.useDialog.manualVars.time",
+  ubicacion: "templates.useDialog.manualVars.location",
+  enlace_encuesta: "templates.useDialog.manualVars.surveyLink",
+  enlace_evento: "templates.useDialog.manualVars.eventLink",
+} as const satisfies Record<string, string>;
+type ManualVar = keyof typeof MANUAL_VARS;
 
 const companyName = () => {
   try {
@@ -42,7 +44,7 @@ const companyName = () => {
   }
 };
 
-/** "Utilizar" una plantilla: elegir colaborador, completar variables y abrir el mail en Gmail. */
+/** "Use" a template: pick an employee, fill in variables and open the email in Gmail. */
 export function UseTemplateDialog({
   template,
   onClose,
@@ -50,6 +52,7 @@ export function UseTemplateDialog({
   template: MailTemplate | null;
   onClose: () => void;
 }) {
+  const { t, lang } = useT();
   const store = usePeopleStore();
   const people = useMemo(
     () => payrollModel(store, new Date().toLocaleDateString("sv-SE")).active.filter((p) => p.email),
@@ -57,29 +60,29 @@ export function UseTemplateDialog({
   );
   const [personId, setPersonId] = useState("");
   const [manual, setManual] = useState<Record<string, string>>({});
-  const [fecha, setFecha] = useState("");
+  const [date, setDate] = useState("");
 
   useEffect(() => {
     if (!template) return;
     setPersonId(people[0]?.id ?? "");
     setManual({});
-    setFecha(new Date().toLocaleDateString("es-AR"));
+    setDate(new Date().toLocaleDateString(lang === "en" ? "en-US" : "es-AR"));
   }, [template]);
 
   const text = `${template?.subject ?? ""}\n${template?.body ?? ""}`;
   const used = new Set(Array.from(text.matchAll(/\{\{(\w+)\}\}/g), (m) => m[1]));
-  const manualVars = Object.keys(MANUAL_VARS).filter((k) => used.has(k));
+  const manualVars = (Object.keys(MANUAL_VARS) as ManualVar[]).filter((k) => used.has(k));
   const person = people.find((p) => p.id === personId);
-  const empresa = companyName();
+  const company = companyName();
   const values: Record<string, string> = {
     nombre: person?.name.split(" ")[0] ?? "",
     apellido: person?.name.split(" ").slice(1).join(" ") ?? "",
-    empresa,
+    empresa: company,
     puesto: person?.role ?? "",
     area: person?.dept ?? "",
-    fecha,
-    logo_empresa: empresa,
-    firma_rrhh: `Equipo de Personas · ${empresa}`,
+    fecha: date,
+    logo_empresa: company,
+    firma_rrhh: t("templates.useDialog.hrSignature", { company }),
     ...manual,
   };
   const fill = (s: string) => s.replace(/\{\{(\w+)\}\}/g, (all, k) => values[k] || all);
@@ -90,20 +93,26 @@ export function UseTemplateDialog({
   const openGmail = () => {
     if (!person) return;
     if (missing.length) {
-      toast.error(`Completá: ${missing.map((k) => MANUAL_VARS[k]).join(", ")}.`);
+      toast.error(
+        t("templates.useDialog.toast.missing", {
+          fields: missing.map((k) => t(MANUAL_VARS[k])).join(", "),
+        }),
+      );
       return;
     }
     const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(person.email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     window.open(url, "_blank", "noopener");
-    toast.success(`Mail listo para ${person.name} en Gmail`);
+    toast.success(t("templates.useDialog.toast.ready", { name: person.name }));
     onClose();
   };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`Asunto: ${subject}\n\n${body}`);
-      toast.success("Asunto y texto copiados");
+      await navigator.clipboard.writeText(
+        `${t("templates.useDialog.clipboardSubject", { subject })}\n\n${body}`,
+      );
+      toast.success(t("templates.useDialog.toast.copied"));
     } catch {
-      toast.error("No se pudo copiar al portapapeles.");
+      toast.error(t("templates.useDialog.toast.copyFailed"));
     }
   };
 
@@ -111,18 +120,17 @@ export function UseTemplateDialog({
     <Dialog open={!!template} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Utilizar · {template?.name}</DialogTitle>
-          <DialogDescription>
-            Elegí a quién va. Las variables se completan con sus datos y el mail se abre en Gmail
-            listo para enviar.
-          </DialogDescription>
+          <DialogTitle>
+            {t("templates.useDialog.title", { name: template?.name ?? "" })}
+          </DialogTitle>
+          <DialogDescription>{t("templates.useDialog.description")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor="ut-person">Colaborador</Label>
+            <Label htmlFor="ut-person">{t("templates.useDialog.employee")}</Label>
             <Select value={personId} onValueChange={setPersonId}>
               <SelectTrigger id="ut-person" className="mt-1">
-                <SelectValue placeholder="Elegí un colaborador" />
+                <SelectValue placeholder={t("templates.useDialog.employeePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
                 {people.map((p) => (
@@ -136,18 +144,18 @@ export function UseTemplateDialog({
           </div>
           {used.has("fecha") && (
             <div>
-              <Label htmlFor="ut-fecha">Fecha</Label>
+              <Label htmlFor="ut-date">{t("templates.useDialog.date")}</Label>
               <Input
-                id="ut-fecha"
+                id="ut-date"
                 className="mt-1"
-                value={fecha}
-                onChange={(e) => setFecha(e.target.value)}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
               />
             </div>
           )}
           {manualVars.map((k) => (
             <div key={k}>
-              <Label htmlFor={`ut-${k}`}>{MANUAL_VARS[k]}</Label>
+              <Label htmlFor={`ut-${k}`}>{t(MANUAL_VARS[k])}</Label>
               <Input
                 id={`ut-${k}`}
                 className="mt-1"
@@ -159,16 +167,17 @@ export function UseTemplateDialog({
         </div>
         <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-4">
           <p className="text-sm">
-            <span className="text-muted-foreground">Asunto:</span> <strong>{subject}</strong>
+            <span className="text-muted-foreground">{t("templates.useDialog.subjectLabel")}</span>{" "}
+            <strong>{subject}</strong>
           </p>
           <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">{body}</pre>
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" className="gap-1.5" onClick={copy}>
-            <Copy className="h-4 w-4" /> Copiar texto
+            <Copy className="h-4 w-4" /> {t("templates.useDialog.copyText")}
           </Button>
           <Button className="gap-1.5" disabled={!person} onClick={openGmail}>
-            <Mail className="h-4 w-4" /> Abrir en Gmail
+            <Mail className="h-4 w-4" /> {t("templates.useDialog.openGmail")}
           </Button>
         </DialogFooter>
       </DialogContent>

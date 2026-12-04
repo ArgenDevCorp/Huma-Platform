@@ -5,6 +5,7 @@ import {
   type OnbStep,
   type Next7Task,
 } from "@/lib/sample-data";
+import { translate } from "@/lib/i18n";
 
 export function validIsoDate(value: string): boolean {
   return (
@@ -35,12 +36,12 @@ export function checklistFor(joined: string): OnbPhase[] {
     steps: phase.steps.map((step) => {
       const d = new Date(`${joined}T12:00:00Z`);
       d.setUTCDate(d.getUTCDate() + (offsets[step.id] ?? 0));
-      // Cada colaborador arranca su propio checklist sin tareas completadas.
+      // Each employee starts their own checklist with no completed tasks.
       return { ...step, area: step.owner, due: d.toISOString().slice(0, 10), done: false };
     }),
   }));
 }
-/** Checklist de offboarding propio de cada persona, con fechas relativas a su último día. */
+/** Each person's own offboarding checklist, with dates relative to their last day. */
 export function offboardingChecklistFor(exitDate: string): OnbPhase[] {
   const offsets: Record<number, number> = {
     501: -14,
@@ -68,8 +69,8 @@ export function markStepDone(phases: OnbPhase[], stepId: number): OnbPhase[] {
   }));
 }
 /**
- * Pendientes de varias personas a la vez. PendingTasks usa ids numéricos, así que cada
- * fila recibe un id propio y se guarda a qué persona y paso corresponde.
+ * Pending tasks for several people at once. PendingTasks uses numeric ids, so each
+ * row gets its own id and we store which person and step it belongs to.
  */
 export function pendingAcross(
   people: { id: string; name: string; phases: OnbPhase[] }[],
@@ -114,9 +115,13 @@ export function checklistPending(
         owner: s.owner,
         when:
           days <= 0
-            ? `${days < 0 ? s.due.split("-").reverse().join("/") + " · " : ""}Hoy`
+            ? days < 0
+              ? translate("onboarding.when.overdueToday", {
+                  date: s.due.split("-").reverse().join("/"),
+                })
+              : translate("onboarding.when.today")
             : days === 1
-              ? "Mañana"
+              ? translate("onboarding.when.tomorrow")
               : s.due.split("-").reverse().join("/"),
         bucket: (days <= 0 ? "today" : days === 1 ? "tomorrow" : "week") as Next7Task["bucket"],
         status: "Pendiente" as const,

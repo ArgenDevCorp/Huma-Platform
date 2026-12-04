@@ -50,24 +50,22 @@ import {
 import { peopleStore, usePeopleStore, type ExitDetails } from "@/lib/people-store";
 import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
 import { toast } from "sonner";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/payroll")({
   component: Payroll,
   head: () => ({
     meta: [
-      { title: "Nómina | HUMA" },
-      {
-        name: "description",
-        content: "Gestioná ingresos, bajas y el historial de colaboradores en HUMA.",
-      },
-      { property: "og:title", content: "Nómina | HUMA" },
-      { property: "og:description", content: "Ingresos, bajas y legajos conectados." },
+      { title: translate("payroll.meta.title") },
+      { name: "description", content: translate("payroll.meta.description") },
+      { property: "og:title", content: translate("payroll.meta.title") },
+      { property: "og:description", content: translate("payroll.meta.ogDescription") },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
 });
-type Tab = "actuales" | "proximos" | "bajas" | "historial";
+type Tab = "current" | "upcoming" | "exits" | "history";
 type SortKey = keyof PayrollPerson | "tenure";
 type Filter = {
   q: string;
@@ -90,14 +88,22 @@ const EMPTY: Filter = {
   exitType: "all",
 };
 const today = () => new Date().toLocaleDateString("sv-SE");
-const fmt = (s: string) => (s ? s.split("-").reverse().join("/") : "—");
+const fmt = (s: string, locale: string) =>
+  s
+    ? new Intl.DateTimeFormat(locale, {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(`${s}T00:00:00Z`))
+    : "—";
 const tenure = (p: PayrollPerson) =>
   Math.max(0, Math.floor((Date.parse(p.exitDate || today()) - Date.parse(p.joined)) / 86400000));
-const tabs: { id: Tab; label: string }[] = [
-  { id: "actuales", label: "Colaboradores actuales" },
-  { id: "proximos", label: "Próximos ingresos" },
-  { id: "bajas", label: "Bajas" },
-  { id: "historial", label: "Historial de empleados" },
+const tabs: { id: Tab; labelKey: string }[] = [
+  { id: "current", labelKey: "payroll.tabs.current" },
+  { id: "upcoming", labelKey: "payroll.tabs.upcoming" },
+  { id: "exits", labelKey: "payroll.tabs.exits" },
+  { id: "history", labelKey: "payroll.tabs.history" },
 ];
 const reasons = [
   "Mejor oferta externa",
@@ -107,6 +113,42 @@ const reasons = [
   "Reestructuración",
   "Otro",
 ];
+// Stored values (Spanish identifiers) -> catalog key used to display them.
+const valueKeys: Record<string, string> = {
+  Activo: "payroll.lifecycle.active",
+  "En proceso de baja": "payroll.lifecycle.leaving",
+  Baja: "payroll.lifecycle.exited",
+  "Próximo ingreso": "payroll.lifecycle.upcoming",
+  Renuncia: "payroll.exitTypes.resignation",
+  Desvinculación: "payroll.exitTypes.termination",
+  Presencial: "payroll.modality.onsite",
+  Híbrido: "payroll.modality.hybrid",
+  Remoto: "payroll.modality.remote",
+  "Mejor oferta externa": "payroll.reasons.betterOffer",
+  "Motivos personales": "payroll.reasons.personal",
+  "Fin de proyecto": "payroll.reasons.projectEnd",
+  Desempeño: "payroll.reasons.performance",
+  Reestructuración: "payroll.reasons.restructuring",
+  Otro: "payroll.reasons.other",
+};
+const dialogTitleKeys = {
+  off: "payroll.dialog.title.off",
+  cancel: "payroll.dialog.title.cancel",
+  react: "payroll.dialog.title.react",
+  onb: "payroll.dialog.title.onb",
+} as const;
+const dialogQuestionKeys = {
+  off: "payroll.dialog.question.off",
+  cancel: "payroll.dialog.question.cancel",
+  react: "payroll.dialog.question.react",
+  onb: "payroll.dialog.question.onb",
+} as const;
+const toastKeys = {
+  off: "payroll.toast.off",
+  cancel: "payroll.toast.cancel",
+  react: "payroll.toast.react",
+  onb: "payroll.toast.onb",
+} as const;
 function Mail({ value }: { value: string }) {
   return value ? (
     <a className="text-primary hover:underline" href={`mailto:${value}`}>
@@ -117,15 +159,18 @@ function Mail({ value }: { value: string }) {
   );
 }
 function Payroll() {
+  const { t, lang } = useT();
+  const locale = t("payroll.locale");
+  const valueLabel = (v: string) => (valueKeys[v] ? t(valueKeys[v]) : v);
   const store = usePeopleStore();
   const model = useMemo(() => payrollModel(store, today()), [store]);
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("actuales");
+  const [tab, setTab] = useState<Tab>("current");
   const [filters, setFilters] = useState<Record<Tab, Filter>>({
-    actuales: { ...EMPTY },
-    proximos: { ...EMPTY },
-    bajas: { ...EMPTY },
-    historial: { ...EMPTY },
+    current: { ...EMPTY },
+    upcoming: { ...EMPTY },
+    exits: { ...EMPTY },
+    history: { ...EMPTY },
   });
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "name", asc: true });
   const [page, setPage] = useState(1);
@@ -145,26 +190,26 @@ function Payroll() {
   const [other, setOther] = useState("");
   const f = filters[tab];
   const base =
-    tab === "actuales"
+    tab === "current"
       ? model.active
-      : tab === "proximos"
+      : tab === "upcoming"
         ? model.upcoming
-        : tab === "bajas"
+        : tab === "exits"
           ? model.leaving
           : model.historical;
   const fields: { key: keyof Filter; label: string }[] = [
-    { key: "dept", label: "Área" },
-    { key: "role", label: "Puesto" },
-    ...(tab === "actuales" || tab === "proximos"
+    { key: "dept", label: t("payroll.fields.dept") },
+    { key: "role", label: t("payroll.fields.role") },
+    ...(tab === "current" || tab === "upcoming"
       ? [
-          { key: "country" as const, label: "País" },
-          { key: "modality" as const, label: "Modalidad" },
+          { key: "country" as const, label: t("payroll.fields.country") },
+          { key: "modality" as const, label: t("payroll.fields.modality") },
         ]
-      : [{ key: "lifecycle" as const, label: "Estado" }]),
-    ...(tab === "bajas"
+      : [{ key: "lifecycle" as const, label: t("payroll.fields.lifecycle") }]),
+    ...(tab === "exits"
       ? [
-          { key: "exitType" as const, label: "Tipo de baja" },
-          { key: "reason" as const, label: "Motivo" },
+          { key: "exitType" as const, label: t("payroll.fields.exitType") },
+          { key: "reason" as const, label: t("payroll.fields.reason") },
         ]
       : []),
   ];
@@ -185,60 +230,63 @@ function Payroll() {
       return (
         (typeof av === "number" && typeof bv === "number"
           ? av - bv
-          : String(av).localeCompare(String(bv), "es", { numeric: true })) * (sort.asc ? 1 : -1)
+          : String(av).localeCompare(String(bv), lang, { numeric: true })) * (sort.asc ? 1 : -1)
       );
     });
   const pages = Math.max(1, Math.ceil(filtered.length / 10));
   const currentPage = Math.min(page, pages);
   const visible = filtered.slice((currentPage - 1) * 10, currentPage * 10);
   const columns: { key: SortKey; label: string }[] = [
-    { key: "name", label: "Nombre" },
-    { key: "role", label: "Puesto" },
-    { key: "dept", label: "Área" },
-    ...(tab === "actuales" || tab === "proximos"
+    { key: "name", label: t("payroll.fields.name") },
+    { key: "role", label: t("payroll.fields.role") },
+    { key: "dept", label: t("payroll.fields.dept") },
+    ...(tab === "current" || tab === "upcoming"
       ? [
-          { key: "country" as const, label: "País de residencia" },
-          { key: "modality" as const, label: "Modalidad" },
+          { key: "country" as const, label: t("payroll.fields.countryOfResidence") },
+          { key: "modality" as const, label: t("payroll.fields.modality") },
         ]
       : []),
-    { key: "joined", label: "Ingreso" },
-    ...(tab === "actuales" || tab === "proximos"
+    { key: "joined", label: t("payroll.fields.joined") },
+    ...(tab === "current" || tab === "upcoming"
       ? [
-          { key: "birthday" as const, label: "Fecha de nacimiento" },
-          { key: "lead" as const, label: "Líder directo" },
+          { key: "birthday" as const, label: t("payroll.fields.birthday") },
+          { key: "lead" as const, label: t("payroll.fields.lead") },
         ]
       : []),
-    ...(tab === "bajas" || tab === "historial"
+    ...(tab === "exits" || tab === "history"
       ? [
-          { key: "exitDate" as const, label: "Fecha de egreso" },
-          { key: "tenure" as const, label: "Antigüedad" },
+          { key: "exitDate" as const, label: t("payroll.fields.exitDate") },
+          { key: "tenure" as const, label: t("payroll.fields.tenure") },
         ]
       : []),
-    ...(tab !== "bajas" ? [{ key: "email" as const, label: "Mail corporativo" }] : []),
-    ...(tab === "bajas" || tab === "historial"
-      ? [{ key: "personalEmail" as const, label: "Mail personal" }]
+    ...(tab !== "exits" ? [{ key: "email" as const, label: t("payroll.fields.email") }] : []),
+    ...(tab === "exits" || tab === "history"
+      ? [{ key: "personalEmail" as const, label: t("payroll.fields.personalEmail") }]
       : []),
-    ...(tab === "bajas"
+    ...(tab === "exits"
       ? [
-          { key: "exitType" as const, label: "Tipo de baja" },
-          { key: "reason" as const, label: "Motivo" },
-          { key: "rehireable" as const, label: "Recontratable" },
+          { key: "exitType" as const, label: t("payroll.fields.exitType") },
+          { key: "reason" as const, label: t("payroll.fields.reason") },
+          { key: "rehireable" as const, label: t("payroll.fields.rehireable") },
         ]
       : []),
-    { key: "lifecycle", label: "Estado" },
+    { key: "lifecycle", label: t("payroll.fields.lifecycle") },
   ];
   const cellValue = (p: PayrollPerson, key: SortKey): string =>
     key === "tenure"
-      ? `${Math.floor(tenure(p) / 365)} años · ${Math.floor((tenure(p) % 365) / 30)} meses`
+      ? t("payroll.tenureValue", {
+          years: Math.floor(tenure(p) / 365),
+          months: Math.floor((tenure(p) % 365) / 30),
+        })
       : key === "rehireable"
         ? p.rehireable === null
           ? "—"
           : p.rehireable
-            ? "Sí"
-            : "No"
+            ? t("payroll.yes")
+            : t("payroll.no")
         : ["joined", "exitDate", "birthday"].includes(key)
-          ? fmt(String(p[key] ?? ""))
-          : String(p[key] ?? "—");
+          ? fmt(String(p[key] ?? ""), locale)
+          : valueLabel(String(p[key] ?? "—"));
   const exportCsv = () => {
     const text = [
       columns.map((c) => c.label),
@@ -274,7 +322,7 @@ function Payroll() {
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.personalEmail) ||
         (details.reason === "Otro" && !other.trim())
       ) {
-        toast.error("Completá la fecha, el motivo y un mail personal válido.");
+        toast.error(t("payroll.toast.invalidExit"));
         return;
       }
       peopleStore.startOffboarding(person, details.exitDate, {
@@ -285,39 +333,47 @@ function Payroll() {
     else if (kind === "onb" || mode === "onb") peopleStore.startOnboarding(person);
     else peopleStore.reactivateToPayroll(person);
     setConfirm(null);
-    toast.success(
-      kind === "off"
-        ? "Baja registrada"
-        : kind === "cancel"
-          ? "Baja cancelada"
-          : kind === "react"
-            ? "Colaborador reactivado"
-            : "Onboarding iniciado",
-    );
+    toast.success(t(toastKeys[kind]));
     if (kind === "onb" || mode === "onb") navigate({ to: "/dashboard/onboarding" });
   };
   return (
     <div className="space-y-6">
       <NewHireWizard open={wizard} onOpenChange={setWizard} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>NÓMINA</PageTitle>
+        <PageTitle>{t("payroll.pageTitle")}</PageTitle>
         <Button onClick={() => setWizard(true)}>
           <Plus />
-          Agregar nuevo colaborador
+          {t("payroll.addEmployee")}
         </Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: "Nómina actual", value: model.counts.active, icon: Users },
-          { label: "Bajas históricas", value: model.counts.exits, icon: UserMinus },
-          { label: "Empleados históricos", value: model.counts.historical, icon: History },
           {
-            label: "Nómina vs. mes anterior",
+            id: "current",
+            label: t("payroll.kpi.current"),
+            value: model.counts.active,
+            icon: Users,
+          },
+          {
+            id: "exits",
+            label: t("payroll.kpi.exits"),
+            value: model.counts.exits,
+            icon: UserMinus,
+          },
+          {
+            id: "historical",
+            label: t("payroll.kpi.historical"),
+            value: model.counts.historical,
+            icon: History,
+          },
+          {
+            id: "delta",
+            label: t("payroll.kpi.delta"),
             value: `${model.counts.delta >= 0 ? "+" : ""}${model.counts.delta}`,
             icon: TrendingUp,
           },
         ].map((k) => (
-          <Card key={k.label} className="flex items-center gap-3 p-5">
+          <Card key={k.id} className="flex items-center gap-3 p-5">
             <span className="rounded-md bg-primary/10 p-3 text-primary">
               <k.icon />
             </span>
@@ -329,36 +385,36 @@ function Payroll() {
         ))}
       </div>
       <PendingDrafts />
-      <div role="tablist" aria-label="Nómina" className="flex flex-wrap gap-2">
-        {tabs.map((t) => (
+      <div role="tablist" aria-label={t("payroll.tabsLabel")} className="flex flex-wrap gap-2">
+        {tabs.map((tb) => (
           <Button
-            key={t.id}
+            key={tb.id}
             role="tab"
-            aria-selected={tab === t.id}
-            variant={tab === t.id ? "default" : "outline"}
+            aria-selected={tab === tb.id}
+            variant={tab === tb.id ? "default" : "outline"}
             onClick={() => {
-              setTab(t.id);
+              setTab(tb.id);
               setPage(1);
               setSort({ key: "name", asc: true });
             }}
           >
-            {t.label}
-            {Object.entries(filters[t.id]).some(([k, v]) => v !== EMPTY[k as keyof Filter]) && (
-              <Badge variant="secondary">Filtros</Badge>
+            {t(tb.labelKey)}
+            {Object.entries(filters[tb.id]).some(([k, v]) => v !== EMPTY[k as keyof Filter]) && (
+              <Badge variant="secondary">{t("payroll.filtersBadge")}</Badge>
             )}
           </Button>
         ))}
       </div>
       <div className="flex flex-wrap items-end gap-3 border-y border-border py-4">
         <div className="min-w-52 flex-1">
-          <Label htmlFor="payroll-search">Buscar en todos los campos</Label>
+          <Label htmlFor="payroll-search">{t("payroll.searchLabel")}</Label>
           <div className="relative mt-1">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               id="payroll-search"
               className="pl-9"
               value={f.q}
-              placeholder="Buscar colaboradores…"
+              placeholder={t("payroll.searchPlaceholder")}
               onChange={(e) => update({ ...f, q: e.target.value })}
             />
           </div>
@@ -374,13 +430,13 @@ function Payroll() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{`Todos · ${label}`}</SelectItem>
+                <SelectItem value="all">{t("payroll.allOf", { label })}</SelectItem>
                 {Array.from(new Set(base.map((p) => String(p[key as keyof PayrollPerson] ?? ""))))
                   .filter(Boolean)
                   .sort()
                   .map((v) => (
                     <SelectItem value={v} key={v}>
-                      {v}
+                      {valueLabel(v)}
                     </SelectItem>
                   ))}
               </SelectContent>
@@ -390,12 +446,12 @@ function Payroll() {
         {activeFilters > 0 && (
           <Button variant="ghost" onClick={() => update({ ...EMPTY })}>
             <X />
-            Limpiar filtros <Badge variant="secondary">{activeFilters}</Badge>
+            {t("payroll.clearFilters")} <Badge variant="secondary">{activeFilters}</Badge>
           </Button>
         )}
         <Button variant="outline" onClick={exportCsv}>
           <Download />
-          Descargar CSV
+          {t("payroll.downloadCsv")}
         </Button>
       </div>
       <div className="overflow-x-auto border border-border rounded-md">
@@ -419,7 +475,7 @@ function Payroll() {
                   </Button>
                 </TableHead>
               ))}
-              <TableHead>Acciones</TableHead>
+              <TableHead>{t("payroll.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -446,7 +502,7 @@ function Payroll() {
                             : ""
                         }
                       >
-                        {p.lifecycle}
+                        {valueLabel(p.lifecycle)}
                       </Badge>
                     ) : (
                       cellValue(p, c.key)
@@ -455,25 +511,25 @@ function Payroll() {
                 ))}
                 <TableCell>
                   <div className="flex flex-nowrap gap-1">
-                    {tab === "proximos" ? (
+                    {tab === "upcoming" ? (
                       <Button variant="ghost" size="sm" onClick={() => open(p, "onb")}>
                         <Rocket />
-                        Iniciar onboarding
+                        {t("payroll.rowActions.startOnboarding")}
                       </Button>
                     ) : p.lifecycle === "En proceso de baja" ? (
                       <Button variant="ghost" size="sm" onClick={() => open(p, "cancel")}>
                         <Undo2 />
-                        Cancelar baja
+                        {t("payroll.rowActions.cancelExit")}
                       </Button>
                     ) : p.lifecycle === "Baja" ? (
                       <Button variant="ghost" size="sm" onClick={() => open(p, "react")}>
                         <RotateCcw />
-                        Reactivar
+                        {t("payroll.rowActions.reactivate")}
                       </Button>
                     ) : (
                       <Button variant="ghost" size="sm" onClick={() => open(p, "off")}>
                         <UserX />
-                        Dar de baja
+                        {t("payroll.rowActions.offboard")}
                       </Button>
                     )}
                   </div>
@@ -483,7 +539,7 @@ function Payroll() {
             {visible.length === 0 && (
               <TableRow>
                 <TableCell colSpan={columns.length + 1} className="py-8 text-center">
-                  Sin resultados
+                  {t("payroll.noResults")}
                 </TableCell>
               </TableRow>
             )}
@@ -492,19 +548,20 @@ function Payroll() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
         <div>
-          Mostrando {filtered.length ? (currentPage - 1) * 10 + 1 : 0}–
-          {Math.min(currentPage * 10, filtered.length)} de {filtered.length} legajos disponibles
-          {tab === "actuales" && (
-            <p className="text-xs">
-              Nómina de ejemplo: {model.counts.active} personas en el total agregado.
-            </p>
+          {t("payroll.showing", {
+            from: filtered.length ? (currentPage - 1) * 10 + 1 : 0,
+            to: Math.min(currentPage * 10, filtered.length),
+            total: filtered.length,
+          })}
+          {tab === "current" && (
+            <p className="text-xs">{t("payroll.sampleNote", { count: model.counts.active })}</p>
           )}
         </div>
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
             size="icon"
-            aria-label="Página anterior"
+            aria-label={t("payroll.prevPage")}
             disabled={currentPage === 1}
             onClick={() => setPage(currentPage - 1)}
           >
@@ -514,7 +571,7 @@ function Payroll() {
           <Button
             variant="outline"
             size="icon"
-            aria-label="Página siguiente"
+            aria-label={t("payroll.nextPage")}
             disabled={currentPage === pages}
             onClick={() => setPage(currentPage + 1)}
           >
@@ -525,34 +582,14 @@ function Payroll() {
       <Dialog open={!!confirm} onOpenChange={(v) => !v && setConfirm(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              {confirm?.kind === "off"
-                ? "Iniciar proceso de baja"
-                : confirm?.kind === "cancel"
-                  ? "Cancelar baja"
-                  : confirm?.kind === "react"
-                    ? "Reactivar colaborador"
-                    : "Iniciar onboarding"}
-            </DialogTitle>
+            <DialogTitle>{t(dialogTitleKeys[confirm?.kind ?? "onb"])}</DialogTitle>
           </DialogHeader>
           <p className="font-semibold">{confirm?.person.name}</p>
-          {confirm?.step === 1 && (
-            <p>
-              ¿Deseás{" "}
-              {confirm.kind === "off"
-                ? "iniciar la baja"
-                : confirm.kind === "cancel"
-                  ? "cancelar la baja en proceso"
-                  : confirm.kind === "react"
-                    ? "reactivar a este colaborador"
-                    : "iniciar el onboarding"}
-              ?
-            </p>
-          )}
+          {confirm?.step === 1 && <p>{t(dialogQuestionKeys[confirm.kind])}</p>}
           {confirm?.step === 2 && confirm.kind === "off" && (
             <div className="space-y-3">
               <div>
-                <Label htmlFor="exit-date">Fecha de egreso</Label>
+                <Label htmlFor="exit-date">{t("payroll.fields.exitDate")}</Label>
                 <Input
                   id="exit-date"
                   type="date"
@@ -562,36 +599,36 @@ function Payroll() {
                 />
               </div>
               <div>
-                <Label>Tipo de baja</Label>
+                <Label>{t("payroll.fields.exitType")}</Label>
                 <Select
                   value={details.type}
                   onValueChange={(v) => setDetails({ ...details, type: v as ExitDetails["type"] })}
                 >
-                  <SelectTrigger aria-label="Tipo de baja">
+                  <SelectTrigger aria-label={t("payroll.fields.exitType")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {["Renuncia", "Desvinculación"].map((v) => (
                       <SelectItem key={v} value={v}>
-                        {v}
+                        {valueLabel(v)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div>
-                <Label>Motivo</Label>
+                <Label>{t("payroll.fields.reason")}</Label>
                 <Select
                   value={details.reason}
                   onValueChange={(v) => setDetails({ ...details, reason: v })}
                 >
-                  <SelectTrigger aria-label="Motivo">
+                  <SelectTrigger aria-label={t("payroll.fields.reason")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {reasons.map((v) => (
                       <SelectItem key={v} value={v}>
-                        {v}
+                        {valueLabel(v)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -599,7 +636,7 @@ function Payroll() {
               </div>
               {details.reason === "Otro" && (
                 <div>
-                  <Label htmlFor="other-reason">Otro motivo</Label>
+                  <Label htmlFor="other-reason">{t("payroll.dialog.otherReason")}</Label>
                   <Input
                     id="other-reason"
                     value={other}
@@ -608,7 +645,7 @@ function Payroll() {
                 </div>
               )}
               <div>
-                <Label htmlFor="personal-email">Mail personal</Label>
+                <Label htmlFor="personal-email">{t("payroll.fields.personalEmail")}</Label>
                 <Input
                   id="personal-email"
                   type="email"
@@ -621,7 +658,7 @@ function Payroll() {
                   checked={details.rehireable}
                   onCheckedChange={(v) => setDetails({ ...details, rehireable: v === true })}
                 />
-                Recontratable
+                {t("payroll.fields.rehireable")}
               </Label>
             </div>
           )}
@@ -629,17 +666,17 @@ function Payroll() {
             <div className="flex flex-col gap-2">
               <Button onClick={() => finish("onb")}>
                 <Rocket />
-                Iniciar proceso de onboarding
+                {t("payroll.dialog.startOnboardingProcess")}
               </Button>
               <Button variant="outline" onClick={() => finish("direct")}>
                 <RotateCcw />
-                Pasar a colaboradores actuales
+                {t("payroll.dialog.moveToCurrent")}
               </Button>
             </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(null)}>
-              {confirm?.kind === "cancel" ? "Volver" : "Cancelar"}
+              {confirm?.kind === "cancel" ? t("payroll.dialog.back") : t("payroll.dialog.cancel")}
             </Button>
             {confirm && !(confirm.kind === "react" && confirm.step === 2) && (
               <Button
@@ -651,13 +688,13 @@ function Payroll() {
               >
                 {confirm.kind === "off"
                   ? confirm.step === 1
-                    ? "Sí, iniciar baja"
-                    : "Guardar baja"
+                    ? t("payroll.dialog.confirm.offStart")
+                    : t("payroll.dialog.confirm.offSave")
                   : confirm.kind === "cancel"
-                    ? "Sí, cancelar baja"
+                    ? t("payroll.dialog.confirm.cancel")
                     : confirm.kind === "onb"
-                      ? "Sí, iniciar onboarding"
-                      : "Sí, reactivar"}
+                      ? t("payroll.dialog.confirm.onb")
+                      : t("payroll.dialog.confirm.react")}
               </Button>
             )}
           </DialogFooter>

@@ -23,7 +23,8 @@ const GOALS_KEY = "huma-analytics-goals";
 import { downloadBlob } from "@/lib/file-store";
 import { ALL_AREAS, DEMO_RUNS, analyzeRun, type SurveyRun } from "@/lib/survey-results";
 import { format } from "date-fns";
-import { es } from "date-fns/locale";
+import { enUS, es } from "date-fns/locale";
+import { translate, useT } from "@/lib/i18n";
 import {
   CalendarIcon,
   TrendingDown,
@@ -89,21 +90,21 @@ import {
 import { ChartCard } from "@/components/chart-card";
 
 export const Route = createFileRoute("/dashboard/analytics")({
-  head: () => humaHead("Analytics", "Métricas de rotación, clima laboral y satisfacción por área."),
+  head: () => humaHead(translate("analytics.meta.title"), translate("analytics.meta.description")),
   component: Analytics,
 });
 
-// ---------- Paleta del brief: ciruela, lima, rosa, lila y celeste (datos y UI) ----------
-const VIOLET = "#3A1747"; // ciruela
-const VIOLET_SOFT = "#7254C9"; // violeta (lila oscurecido) · 5.5:1
-const VIOLET_GHOST = "#8A7799"; // ciruela apagado, para "año anterior" · 4:1
-const TURQ = "#3E77BD"; // azul (celeste oscurecido) · 4.6:1
-const TURQ_SOFT = "#6E8A0A"; // lima oscurecido · 4:1
+// ---------- Brief palette: plum, lime, pink, lilac and light blue (data and UI) ----------
+const VIOLET = "#3A1747"; // plum
+const VIOLET_SOFT = "#7254C9"; // violet (darkened lilac) · 5.5:1
+const VIOLET_GHOST = "#8A7799"; // muted plum, for "previous year" · 4:1
+const TURQ = "#3E77BD"; // blue (darkened light blue) · 4.6:1
+const TURQ_SOFT = "#6E8A0A"; // darkened lime · 4:1
 const TURQ_GHOST = "#F6FEC7";
-const ROSE = "#D6457F"; // rosa profundo · 4.2:1
+const ROSE = "#D6457F"; // deep pink · 4.2:1
 
-// Los datos de nómina, rotación, ingresos, composición, onboarding e insights se calculan
-// en src/lib/analytics-model.ts con las mismas personas que Nómina.
+// Payroll, turnover, hires, composition, onboarding and insights data are computed
+// in src/lib/analytics-model.ts with the same people as Payroll.
 const KPI_ICONS: Record<KpiKey, typeof Users> = {
   payroll: Users,
   hires: UserPlus,
@@ -114,7 +115,7 @@ const KPI_ICONS: Record<KpiKey, typeof Users> = {
   toExit: Hourglass,
   onb: CheckCircle2,
 };
-// Unidad de la variación: porcentaje, puntos porcentuales o personas.
+// Unit of the change: percentage, percentage points or people.
 const DELTA_UNIT: Record<KpiKey, string> = {
   payroll: "%",
   hires: "%",
@@ -166,6 +167,7 @@ function DateField({
   date?: Date;
   onChange: (d?: Date) => void;
 }) {
+  const { t, lang } = useT();
   return (
     <div className="flex flex-col gap-1">
       <Label className="text-xs text-muted-foreground">{label}</Label>
@@ -179,7 +181,9 @@ function DateField({
             )}
           >
             <CalendarIcon className="mr-2 h-4 w-4" />
-            {date ? format(date, "dd MMM yyyy", { locale: es }) : "Elegir"}
+            {date
+              ? format(date, "dd MMM yyyy", { locale: lang === "en" ? enUS : es })
+              : t("analytics.filters.pick")}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="end">
@@ -204,7 +208,7 @@ function SectionTitle({ children, id }: { children: React.ReactNode; id?: string
   );
 }
 
-/** Misma escala que en Encuestas: lima fortaleza, celeste atención, rosa foco. */
+/** Same scale as in Surveys: lime strength, light blue attention, pink focus. */
 const heatClass = (v: number | null) =>
   v === null
     ? "bg-muted/50 text-muted-foreground"
@@ -216,6 +220,7 @@ const heatClass = (v: number | null) =>
 
 // Onboarding funnel — taller, gradient, with conversion % between steps
 function OnboardingFunnel({ data }: { data: { name: string; value: number }[] }) {
+  const { t } = useT();
   const max = data[0].value;
   return (
     <div className="space-y-2 px-2 py-2">
@@ -223,15 +228,15 @@ function OnboardingFunnel({ data }: { data: { name: string; value: number }[] })
         const widthPct = (step.value / max) * 100;
         const prev = i > 0 ? data[i - 1].value : null;
         const conv = prev ? Math.round((step.value / prev) * 100) : null;
-        const t = i / Math.max(1, data.length - 1);
+        const mix = i / Math.max(1, data.length - 1);
         // Gradient color from violet → turquoise
-        const bg = `linear-gradient(90deg, color-mix(in srgb, ${VIOLET} ${(1 - t) * 100}%, ${TURQ} ${t * 100}%), color-mix(in srgb, ${VIOLET_SOFT} ${(1 - t) * 100}%, ${TURQ_SOFT} ${t * 100}%))`;
+        const bg = `linear-gradient(90deg, color-mix(in srgb, ${VIOLET} ${(1 - mix) * 100}%, ${TURQ} ${mix * 100}%), color-mix(in srgb, ${VIOLET_SOFT} ${(1 - mix) * 100}%, ${TURQ_SOFT} ${mix * 100}%))`;
         return (
           <div key={step.name}>
             {conv != null && (
               <div className="flex items-center justify-center pb-2">
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  ↓ {conv}% avanza
+                  {t("analytics.funnel.advances", { pct: conv })}
                 </span>
               </div>
             )}
@@ -244,7 +249,7 @@ function OnboardingFunnel({ data }: { data: { name: string; value: number }[] })
                   className="flex h-14 items-center justify-end rounded-xl px-4 text-sm font-semibold text-white shadow-sm transition-all"
                   style={{ width: `${Math.max(widthPct, 12)}%`, background: bg }}
                 >
-                  {step.value} personas
+                  {t("analytics.funnel.people", { count: step.value })}
                 </div>
               </div>
             </div>
@@ -256,28 +261,44 @@ function OnboardingFunnel({ data }: { data: { name: string; value: number }[] })
 }
 
 // ---------- Section nav ----------
-// Pestañas: Panorama responde las preguntas clave; el detalle queda en cada pestaña.
+// Tabs: Overview answers the key questions; the detail lives in each tab.
 const SECTIONS = [
-  { id: "panorama", label: "Panorama" },
-  { id: "nomina", label: "Nómina y crecimiento" },
-  { id: "rotacion", label: "Rotación y salidas" },
-  { id: "composition", label: "Composición" },
-  { id: "onboarding", label: "Onboarding" },
-  { id: "climate", label: "Clima" },
-  { id: "all", label: "Ver todo" },
+  { id: "overview", labelKey: "analytics.sections.overview" },
+  { id: "payroll", labelKey: "analytics.sections.payroll" },
+  { id: "turnover", labelKey: "analytics.sections.turnover" },
+  { id: "composition", labelKey: "analytics.sections.composition" },
+  { id: "onboarding", labelKey: "analytics.sections.onboarding" },
+  { id: "climate", labelKey: "analytics.sections.climate" },
+  { id: "all", labelKey: "analytics.sections.all" },
+] as const;
+
+const MONTH_LONG_KEYS = [
+  "analytics.months.long.jan",
+  "analytics.months.long.feb",
+  "analytics.months.long.mar",
+  "analytics.months.long.apr",
+  "analytics.months.long.may",
+  "analytics.months.long.jun",
+  "analytics.months.long.jul",
+  "analytics.months.long.aug",
+  "analytics.months.long.sep",
+  "analytics.months.long.oct",
+  "analytics.months.long.nov",
+  "analytics.months.long.dec",
 ] as const;
 
 // ---------- Page ----------
 function Analytics() {
+  const { t, lang } = useT();
   const [from, setFrom] = useState<Date | undefined>(new Date(new Date().getFullYear(), 0, 1));
   const [to, setTo] = useState<Date | undefined>(new Date());
   const [month, setMonth] = useState<string>("all");
   const [year, setYear] = useState<string>(String(new Date().getFullYear()));
   const [area, setArea] = useState<string>("all");
-  const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("panorama");
+  const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("overview");
   const [downloadOpen, setDownloadOpen] = useState(false);
 
-  // Mes y año fijan el período; "Desde" y "Hasta" permiten ajustarlo a mano.
+  // Month and year set the period; "Desde" and "Hasta" allow adjusting it by hand.
   const isoOf = (d: Date) => d.toLocaleDateString("sv-SE");
   const today = isoOf(new Date());
   const applyPeriod = (y: string, m: string) => {
@@ -297,7 +318,9 @@ function Analytics() {
         area,
         today,
       }),
-    [people, from, to, area, today, year],
+    // lang: the model's labels are translated when it is computed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [people, from, to, area, today, year, lang],
   );
   const {
     kpis,
@@ -326,13 +349,13 @@ function Analytics() {
     smartInsights,
   } = a;
 
-  // Clima y encuestas: la última encuesta de clima finalizada y la evolución de clima y pulsos.
-  const clima = useMemo(() => {
+  // Climate and surveys: the latest finished climate survey and the evolution of climate and pulses.
+  const climateReport = useMemo(() => {
     let finished: SurveyRun[] = [];
     try {
       finished = JSON.parse(localStorage.getItem("huma-surveys-finished") ?? "[]") as SurveyRun[];
     } catch {
-      /* sin almacenamiento */
+      /* no storage */
     }
     const runs = [...finished, ...DEMO_RUNS]
       .filter((r) => r.area === ALL_AREAS)
@@ -352,18 +375,18 @@ function Analytics() {
       });
     return { rep, evolution };
   }, [people, today]);
-  // Meses futuros: sin datos (null) en lugar de 0, para que la línea no caiga.
+  // Future months: no data (null) instead of 0, so the line does not drop.
   const monthlyChart = monthly.map((m) =>
     m.payroll ? m : { ...m, hires: null, exits: null, payroll: null },
   );
-  const favByArea = (clima?.rep.areas ?? [])
+  const favByArea = (climateReport?.rep.areas ?? [])
     .filter((x) => x.fav !== null)
     .map((x) => ({ area: x.name, value: x.fav as number }))
     .sort((x, y) => y.value - x.value);
-  const favEvolution = clima?.evolution ?? [];
-  const dimensions = (clima?.rep.dims ?? []).map((d) => ({ dim: d.name, value: d.fav }));
+  const favEvolution = climateReport?.evolution ?? [];
+  const dimensions = (climateReport?.rep.dims ?? []).map((d) => ({ dim: d.name, value: d.fav }));
   const heatmapDims = dimensions.map((d) => d.dim);
-  const heatmap = (clima?.rep.areas ?? [])
+  const heatmap = (climateReport?.rep.areas ?? [])
     .filter((x) => x.fav !== null)
     .map((x) => ({ area: x.name, scores: heatmapDims.map((d) => x.dims[d] ?? null) }));
   const yearOptions = Array.from(
@@ -381,16 +404,16 @@ function Analytics() {
     [],
   );
 
-  // Cada bloque pertenece a una pestaña.
+  // Each block belongs to a tab.
   const TAB_OF: Record<string, string> = {
-    panorama: "panorama",
-    summary: "nomina",
-    payroll: "nomina",
-    hires: "nomina",
-    cohorts: "nomina",
-    cost: "rotacion",
-    turnover: "rotacion",
-    exits: "rotacion",
+    overview: "overview",
+    summary: "payroll",
+    payroll: "payroll",
+    hires: "payroll",
+    cohorts: "payroll",
+    cost: "turnover",
+    turnover: "turnover",
+    exits: "turnover",
     composition: "composition",
     onboarding: "onboarding",
     climate: "climate",
@@ -398,7 +421,7 @@ function Analytics() {
   };
   const show = (id: string) => section === "all" || TAB_OF[id] === section;
 
-  // ---------- Metas, alertas y costo ----------
+  // ---------- Goals, alerts and cost ----------
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [goalsOpen, setGoalsOpen] = useState(false);
   useEffect(() => {
@@ -406,7 +429,7 @@ function Analytics() {
       const raw = localStorage.getItem(GOALS_KEY);
       if (raw) setGoals({ ...DEFAULT_GOALS, ...(JSON.parse(raw) as Partial<Goals>) });
     } catch {
-      /* sin almacenamiento */
+      /* no storage */
     }
   }, []);
   const saveGoals = (g: Goals) => {
@@ -414,17 +437,17 @@ function Analytics() {
     try {
       localStorage.setItem(GOALS_KEY, JSON.stringify(g));
     } catch {
-      /* sin almacenamiento */
+      /* no storage */
     }
     setGoalsOpen(false);
-    toast.success("Metas actualizadas");
+    toast.success(t("analytics.goals.updated"));
   };
-  const climateSummary: ClimateSummary = clima
+  const climateSummary: ClimateSummary = climateReport
     ? {
-        name: clima.rep.run.name,
-        fav: clima.rep.overall.fav,
-        enps: clima.rep.nps[0]?.score ?? null,
-        areas: clima.rep.areas.map((x) => ({ name: x.name, fav: x.fav })),
+        name: climateReport.rep.run.name,
+        fav: climateReport.rep.overall.fav,
+        enps: climateReport.rep.nps[0]?.score ?? null,
+        areas: climateReport.rep.areas.map((x) => ({ name: x.name, fav: x.fav })),
       }
     : null;
   const goalRows = goalStatus(a, climateSummary, goals);
@@ -432,11 +455,13 @@ function Analytics() {
   const cost = turnoverCost(a, goals);
   const cvt = climateVsTurnover(a, climateSummary);
   const sm = a.summary;
-  const usd = (n: number) => `USD ${n.toLocaleString("es-AR")}`;
+  const usd = (n: number) => `USD ${n.toLocaleString(lang === "en" ? "en-US" : "es-AR")}`;
   const growthPct = sm.headcountYearAgo
     ? Math.round(((sm.headcount - sm.headcountYearAgo) / sm.headcountYearAgo) * 100)
     : 0;
   const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+  const fmtCorrelation = (r: number) =>
+    r.toLocaleString(lang === "en" ? "en-US" : "es-AR", { maximumFractionDigits: 2 });
   const questions: {
     q: string;
     value: string;
@@ -446,53 +471,73 @@ function Analytics() {
     tab: (typeof SECTIONS)[number]["id"];
   }[] = [
     {
-      q: "¿Estamos creciendo?",
+      q: t("analytics.questions.growing"),
       value: signed(sm.net),
-      answer: `${sm.hires} ingresos y ${sm.exits} bajas en el período. Nómina actual: ${sm.headcount} personas (${signed(growthPct)}% en un año).`,
-      tab: "nomina",
+      answer: t("analytics.questions.growingAnswer", {
+        hires: sm.hires,
+        exits: sm.exits,
+        headcount: sm.headcount,
+        growth: signed(growthPct),
+      }),
+      tab: "payroll",
     },
     {
-      q: "¿Se va la gente?",
+      q: t("analytics.questions.leaving"),
       value: `${sm.turnover}%`,
-      answer: `Rotación anualizada del período. ${sm.earlyShare}% de las bajas fue antes de los 6 meses.`,
+      answer: t("analytics.questions.leavingAnswer", { early: sm.earlyShare }),
       status: {
         ok: sm.turnover <= goals.turnover,
         label:
           sm.turnover <= goals.turnover
-            ? `Dentro de la meta (≤ ${goals.turnover}%)`
-            : `Sobre la meta (≤ ${goals.turnover}%)`,
+            ? t("analytics.questions.withinGoalMax", { goal: goals.turnover })
+            : t("analytics.questions.aboveGoal", { goal: goals.turnover }),
       },
-      tab: "rotacion",
+      tab: "turnover",
     },
     {
-      q: "¿Por qué se van?",
+      q: t("analytics.questions.why"),
       value: sm.topReason?.name ?? "—",
       small: true,
       answer: sm.exits
-        ? `Es el motivo más frecuente (${sm.topReason?.value} de ${sm.exits} bajas). ${sm.voluntaryShare}% fueron renuncias.`
-        : "No hubo bajas en el período.",
-      tab: "rotacion",
+        ? t("analytics.questions.whyAnswer", {
+            count: sm.topReason?.value ?? 0,
+            exits: sm.exits,
+            voluntary: sm.voluntaryShare,
+          })
+        : t("analytics.questions.noExits"),
+      tab: "turnover",
     },
     {
-      q: "¿Cuánto nos cuesta?",
+      q: t("analytics.questions.cost"),
       value: usd(cost.total),
       small: true,
-      answer: `Costo estimado de reemplazar ${sm.exits} personas (${usd(goals.costPerExit)} c/u). ${usd(cost.early)} son de bajas tempranas.`,
-      tab: "rotacion",
+      answer: t("analytics.questions.costAnswer", {
+        exits: sm.exits,
+        perExit: usd(goals.costPerExit),
+        early: usd(cost.early),
+      }),
+      tab: "turnover",
     },
     {
-      q: "¿Cómo está el clima?",
-      value: clima ? `${clima.rep.overall.fav}%` : "—",
-      answer: clima
-        ? `Favorabilidad en ${clima.rep.run.name}${clima.rep.nps[0] ? ` · eNPS ${signed(clima.rep.nps[0].score)}` : ""}.`
-        : "Todavía no hay encuestas de clima finalizadas.",
-      status: clima
+      q: t("analytics.questions.climate"),
+      value: climateReport ? `${climateReport.rep.overall.fav}%` : "—",
+      answer: climateReport
+        ? t("analytics.questions.climateAnswer", {
+            survey: climateReport.rep.run.name,
+            enps: climateReport.rep.nps[0]
+              ? t("analytics.questions.climateEnps", {
+                  value: signed(climateReport.rep.nps[0].score),
+                })
+              : "",
+          })
+        : t("analytics.questions.noClimate"),
+      status: climateReport
         ? {
-            ok: clima.rep.overall.fav >= goals.fav,
+            ok: climateReport.rep.overall.fav >= goals.fav,
             label:
-              clima.rep.overall.fav >= goals.fav
-                ? `Dentro de la meta (≥ ${goals.fav}%)`
-                : `Bajo la meta (≥ ${goals.fav}%)`,
+              climateReport.rep.overall.fav >= goals.fav
+                ? t("analytics.questions.withinGoalMin", { goal: goals.fav })
+                : t("analytics.questions.belowGoal", { goal: goals.fav }),
           }
         : undefined,
       tab: "climate",
@@ -503,12 +548,12 @@ function Analytics() {
     <div className="space-y-10">
       {/* Title + period */}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageTitle>ANALYTICS</PageTitle>
+        <PageTitle>{t("analytics.pageTitle")}</PageTitle>
         <div className="flex flex-wrap items-end gap-3">
-          <DateField label="Desde" date={from} onChange={setFrom} />
-          <DateField label="Hasta" date={to} onChange={setTo} />
+          <DateField label={t("analytics.filters.from")} date={from} onChange={setFrom} />
+          <DateField label={t("analytics.filters.to")} date={to} onChange={setTo} />
           <Button onClick={() => setDownloadOpen(true)} variant="outline" className="gap-2">
-            <Download className="h-4 w-4" /> Descargar resumen
+            <Download className="h-4 w-4" /> {t("analytics.filters.downloadSummary")}
           </Button>
         </div>
       </div>
@@ -516,7 +561,7 @@ function Analytics() {
       {/* Generic filters */}
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
-          <Label className="text-xs text-muted-foreground">Mes</Label>
+          <Label className="text-xs text-muted-foreground">{t("analytics.filters.month")}</Label>
           <Select
             value={month}
             onValueChange={(v) => {
@@ -525,33 +570,20 @@ function Analytics() {
             }}
           >
             <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Todos" />
+              <SelectValue placeholder={t("analytics.filters.all")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              {[
-                "Enero",
-                "Febrero",
-                "Marzo",
-                "Abril",
-                "Mayo",
-                "Junio",
-                "Julio",
-                "Agosto",
-                "Septiembre",
-                "Octubre",
-                "Noviembre",
-                "Diciembre",
-              ].map((m, i) => (
+              <SelectItem value="all">{t("analytics.filters.all")}</SelectItem>
+              {MONTH_LONG_KEYS.map((m, i) => (
                 <SelectItem key={m} value={String(i + 1)}>
-                  {m}
+                  {t(m)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <div className="flex flex-col gap-1">
-          <Label className="text-xs text-muted-foreground">Año</Label>
+          <Label className="text-xs text-muted-foreground">{t("analytics.filters.year")}</Label>
           <Select
             value={year}
             onValueChange={(v) => {
@@ -572,13 +604,13 @@ function Analytics() {
           </Select>
         </div>
         <div className="flex flex-col gap-1">
-          <Label className="text-xs text-muted-foreground">Área</Label>
+          <Label className="text-xs text-muted-foreground">{t("analytics.filters.area")}</Label>
           <Select value={area} onValueChange={setArea}>
             <SelectTrigger className="w-[180px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todas las áreas</SelectItem>
+              <SelectItem value="all">{t("analytics.filters.allAreas")}</SelectItem>
               {a.areas.map((name) => (
                 <SelectItem key={name} value={name}>
                   {name}
@@ -605,16 +637,16 @@ function Analytics() {
               )}
               style={active ? { background: VIOLET } : undefined}
             >
-              {s.label}
+              {t(s.labelKey)}
             </button>
           );
         })}
       </div>
 
-      {/* Panorama: las preguntas clave, alertas y metas */}
-      {show("panorama") && (
+      {/* Overview: key questions, alerts and goals */}
+      {show("overview") && (
         <section className="space-y-4">
-          <SectionTitle id="panorama">Panorama</SectionTitle>
+          <SectionTitle id="overview">{t("analytics.sections.overview")}</SectionTitle>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             {questions.map((q) => (
               <Card key={q.q} className="flex flex-col p-5">
@@ -643,7 +675,7 @@ function Analytics() {
                   onClick={() => setSection(q.tab)}
                   className="mt-auto self-start pt-3 text-xs font-semibold text-primary hover:underline"
                 >
-                  Ver detalle →
+                  {t("analytics.questions.seeDetail")}
                 </button>
               </Card>
             ))}
@@ -653,9 +685,9 @@ function Analytics() {
             <Card className="p-5">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-destructive" />
-                <h3 className="font-semibold">Alertas</h3>
+                <h3 className="font-semibold">{t("analytics.alerts.title")}</h3>
                 <span className="text-xs text-muted-foreground">
-                  · lo que se sale de lo esperado
+                  {t("analytics.alerts.subtitle")}
                 </span>
               </div>
               {alerts.length ? (
@@ -665,12 +697,14 @@ function Analytics() {
                       <span
                         className={cn(
                           "h-fit shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase",
-                          al.level === "alta"
+                          al.level === "high"
                             ? "bg-rosa text-ciruela"
                             : "bg-celeste/70 text-ciruela",
                         )}
                       >
-                        {al.level}
+                        {al.level === "high"
+                          ? t("analytics.alerts.high")
+                          : t("analytics.alerts.medium")}
                       </span>
                       <span className="leading-snug">{al.text}</span>
                     </li>
@@ -678,7 +712,7 @@ function Analytics() {
                 </ul>
               ) : (
                 <p className="mt-4 rounded-xl bg-lima/30 p-3 text-sm">
-                  Sin alertas: todos los indicadores están dentro de las metas.
+                  {t("analytics.alerts.none")}
                 </p>
               )}
             </Card>
@@ -687,7 +721,7 @@ function Analytics() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Target className="h-4 w-4 text-primary" />
-                  <h3 className="font-semibold">Metas</h3>
+                  <h3 className="font-semibold">{t("analytics.goals.title")}</h3>
                 </div>
                 <Button
                   size="sm"
@@ -695,7 +729,7 @@ function Analytics() {
                   className="gap-1.5"
                   onClick={() => setGoalsOpen(true)}
                 >
-                  <Pencil className="h-3.5 w-3.5" /> Editar metas
+                  <Pencil className="h-3.5 w-3.5" /> {t("analytics.goals.edit")}
                 </Button>
               </div>
               <ul className="mt-4 space-y-2">
@@ -706,7 +740,9 @@ function Analytics() {
                   >
                     <div className="min-w-0">
                       <p className="font-medium">{g.label}</p>
-                      <p className="text-xs text-muted-foreground">Meta {g.rule}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t("analytics.goals.target", { rule: g.rule })}
+                      </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className="font-display text-lg font-extrabold">
@@ -718,7 +754,7 @@ function Analytics() {
                           "grid h-6 w-6 place-items-center rounded-full",
                           g.ok ? "bg-lima text-ciruela" : "bg-rosa text-ciruela",
                         )}
-                        aria-label={g.ok ? "Cumple" : "No cumple"}
+                        aria-label={g.ok ? t("analytics.goals.met") : t("analytics.goals.notMet")}
                       >
                         {g.ok ? (
                           <CheckCircle2 className="h-3.5 w-3.5" />
@@ -736,15 +772,15 @@ function Analytics() {
           <Card className="p-5">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold">Lo que dicen los datos</h3>
+              <h3 className="font-semibold">{t("analytics.dataInsightsTitle")}</h3>
             </div>
             <ol className="mt-4 grid gap-3 md:grid-cols-2">
-              {smartInsights.map((t, i) => (
+              {smartInsights.map((insight, i) => (
                 <li key={i} className="flex gap-3 text-sm leading-relaxed">
                   <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-lima text-[11px] font-bold text-ciruela">
                     {i + 1}
                   </span>
-                  <span>{t}</span>
+                  <span>{insight}</span>
                 </li>
               ))}
             </ol>
@@ -752,10 +788,10 @@ function Analytics() {
         </section>
       )}
 
-      {/* 1. Indicadores del período */}
+      {/* 1. Period indicators */}
       {show("summary") && (
         <section className="space-y-3">
-          <SectionTitle id="summary">Indicadores del período</SectionTitle>
+          <SectionTitle id="summary">{t("analytics.summaryTitle")}</SectionTitle>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {kpis.map((k) => {
               const Icon = KPI_ICONS[k.key];
@@ -776,15 +812,15 @@ function Analytics() {
                       value={k.monthly}
                       suffix={
                         k.key === "payroll" || k.key === "tenure"
-                          ? "vs mes ant."
-                          : "vs período ant."
+                          ? t("analytics.kpis.vsPrevMonth")
+                          : t("analytics.kpis.vsPrevPeriod")
                       }
                       dir={k.dir}
                       unit={DELTA_UNIT[k.key]}
                     />
                     <DeltaPill
                       value={k.yearly}
-                      suffix="vs año ant."
+                      suffix={t("analytics.kpis.vsPrevYear")}
                       dir={k.dir}
                       unit={DELTA_UNIT[k.key]}
                     />
@@ -796,19 +832,19 @@ function Analytics() {
         </section>
       )}
 
-      {/* 2. Evolución de nómina */}
+      {/* 2. Payroll evolution */}
       {show("payroll") && (
         <section className="space-y-3">
-          <SectionTitle id="payroll">Evolución de nómina</SectionTitle>
+          <SectionTitle id="payroll">{t("analytics.payrollSection.title")}</SectionTitle>
           <ChartCard
-            title="Ingresos, bajas y nómina total"
-            subtitle="Ingresos y bajas del mes (eje izquierdo) · nómina a fin de mes (eje derecho)"
+            title={t("analytics.payrollSection.chartTitle")}
+            subtitle={t("analytics.payrollSection.chartSubtitle")}
             data={monthly}
             filename="evolucion-nomina"
           >
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
-                {/* Cada magnitud con su eje, y los meses que todavía no pasaron quedan vacíos. */}
+                {/* Each measure with its own axis, and months that have not passed yet stay empty. */}
                 <ComposedChart data={monthlyChart}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
@@ -831,23 +867,29 @@ function Analytics() {
                   <Bar
                     yAxisId="l"
                     dataKey="hiresPrev"
-                    name="Ingresos año ant."
+                    name={t("analytics.payrollSection.hiresPrevYear")}
                     fill={VIOLET_GHOST}
                     radius={[6, 6, 0, 0]}
                   />
                   <Bar
                     yAxisId="l"
                     dataKey="hires"
-                    name="Ingresos"
+                    name={t("analytics.payrollSection.hires")}
                     fill={VIOLET}
                     radius={[6, 6, 0, 0]}
                   />
-                  <Bar yAxisId="l" dataKey="exits" name="Bajas" fill={ROSE} radius={[6, 6, 0, 0]} />
+                  <Bar
+                    yAxisId="l"
+                    dataKey="exits"
+                    name={t("analytics.payrollSection.exits")}
+                    fill={ROSE}
+                    radius={[6, 6, 0, 0]}
+                  />
                   <Line
                     yAxisId="r"
                     type="linear"
                     dataKey="payroll"
-                    name="Nómina a fin de mes"
+                    name={t("analytics.payrollSection.endOfMonth")}
                     stroke={TURQ}
                     strokeWidth={2.5}
                     dot={{ r: 3 }}
@@ -860,39 +902,37 @@ function Analytics() {
         </section>
       )}
 
-      {/* Costo de la rotación */}
+      {/* Turnover cost */}
       {show("cost") && (
         <section className="space-y-3">
-          <SectionTitle id="cost">Costo de la rotación</SectionTitle>
+          <SectionTitle id="cost">{t("analytics.cost.title")}</SectionTitle>
           <Card className="grid gap-4 p-5 md:grid-cols-[1.2fr_1fr_1fr_1fr] md:items-center">
             <div>
-              <p className="text-xs text-muted-foreground">
-                Costo estimado de las bajas del período
-              </p>
+              <p className="text-xs text-muted-foreground">{t("analytics.cost.total")}</p>
               <p className="mt-1 font-display text-4xl font-extrabold">{usd(cost.total)}</p>
               <button
                 type="button"
                 onClick={() => setGoalsOpen(true)}
                 className="mt-1 text-xs font-medium text-primary hover:underline"
               >
-                Supuesto: {usd(goals.costPerExit)} por reemplazo · editar
+                {t("analytics.cost.assumption", { cost: usd(goals.costPerExit) })}
               </button>
             </div>
             {[
               {
-                label: "Renuncias",
+                label: t("analytics.cost.resignations"),
                 value: cost.voluntary,
-                hint: `${sm.voluntaryExits} bajas voluntarias`,
+                hint: t("analytics.cost.resignationsHint", { count: sm.voluntaryExits }),
               },
               {
-                label: "Bajas tempranas (< 6 meses)",
+                label: t("analytics.cost.early"),
                 value: cost.early,
-                hint: `${sm.earlyExits} bajas · inversión que no llegó a rendir`,
+                hint: t("analytics.cost.earlyHint", { count: sm.earlyExits }),
               },
               {
-                label: "Por persona en nómina",
+                label: t("analytics.cost.perPerson"),
                 value: sm.headcount ? Math.round(cost.total / sm.headcount) : 0,
-                hint: "Costo de rotación por colaborador",
+                hint: t("analytics.cost.perPersonHint"),
               },
             ].map((k) => (
               <div key={k.label} className="rounded-xl border border-border p-4">
@@ -905,14 +945,14 @@ function Analytics() {
         </section>
       )}
 
-      {/* 3. Rotación y permanencia */}
+      {/* 3. Turnover and tenure */}
       {show("turnover") && (
         <section className="space-y-3">
-          <SectionTitle id="turnover">Rotación y permanencia</SectionTitle>
+          <SectionTitle id="turnover">{t("analytics.turnover.title")}</SectionTitle>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <ChartCard
-              title="Bajas por área"
-              subtitle="Cantidad y tasa de rotación (%)"
+              title={t("analytics.turnover.byArea")}
+              subtitle={t("analytics.turnover.byAreaSubtitle")}
               data={exitsByAreaDetail}
               filename="bajas-por-area"
             >
@@ -930,16 +970,26 @@ function Analytics() {
                     />
                     <Tooltip contentStyle={tooltipStyle} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="exits" name="Bajas" fill={VIOLET} radius={[0, 6, 6, 0]} />
-                    <Bar dataKey="rate" name="Rotación %" fill={TURQ} radius={[0, 6, 6, 0]} />
+                    <Bar
+                      dataKey="exits"
+                      name={t("analytics.turnover.exits")}
+                      fill={VIOLET}
+                      radius={[0, 6, 6, 0]}
+                    />
+                    <Bar
+                      dataKey="rate"
+                      name={t("analytics.turnover.ratePct")}
+                      fill={TURQ}
+                      radius={[0, 6, 6, 0]}
+                    />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
             </ChartCard>
 
             <ChartCard
-              title="Bajas por antigüedad"
-              subtitle="Detectar bajas tempranas"
+              title={t("analytics.turnover.byTenure")}
+              subtitle={t("analytics.turnover.byTenureSubtitle")}
               data={exitsByTenure}
               filename="bajas-por-antiguedad"
             >
@@ -950,15 +1000,20 @@ function Analytics() {
                     <XAxis dataKey="range" stroke="var(--muted-foreground)" fontSize={12} />
                     <YAxis stroke="var(--muted-foreground)" fontSize={12} />
                     <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="value" name="Bajas" fill={VIOLET} radius={[6, 6, 0, 0]} />
+                    <Bar
+                      dataKey="value"
+                      name={t("analytics.turnover.exits")}
+                      fill={VIOLET}
+                      radius={[6, 6, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </ChartCard>
 
             <ChartCard
-              title="Promedio de permanencia por área"
-              subtitle="En años"
+              title={t("analytics.turnover.tenureByArea")}
+              subtitle={t("analytics.turnover.inYears")}
               data={tenureByArea}
               filename="permanencia-area"
             >
@@ -982,8 +1037,8 @@ function Analytics() {
             </ChartCard>
 
             <ChartCard
-              title="Rotación acumulada anual"
-              subtitle="% acumulado mes a mes vs. año anterior"
+              title={t("analytics.turnover.cumulative")}
+              subtitle={t("analytics.turnover.cumulativeSubtitle")}
               data={cumulativeTurnover}
               filename="rotacion-acumulada"
             >
@@ -998,7 +1053,7 @@ function Analytics() {
                     <Area
                       type="monotone"
                       dataKey="prev"
-                      name="Año anterior"
+                      name={t("analytics.turnover.prevYear")}
                       stroke={VIOLET_GHOST}
                       strokeDasharray="5 4"
                       strokeWidth={2}
@@ -1007,7 +1062,7 @@ function Analytics() {
                     <Area
                       type="monotone"
                       dataKey="current"
-                      name="Año actual"
+                      name={t("analytics.turnover.currentYear")}
                       stroke={VIOLET}
                       fill={VIOLET}
                       fillOpacity={0.25}
@@ -1018,8 +1073,8 @@ function Analytics() {
             </ChartCard>
 
             <ChartCard
-              title="Rotación temprana"
-              subtitle="Bajas antes de los 6 meses de antigüedad (%)"
+              title={t("analytics.turnover.early")}
+              subtitle={t("analytics.turnover.earlySubtitle")}
               data={earlyTurnover}
               filename="rotacion-temprana"
             >
@@ -1041,7 +1096,7 @@ function Analytics() {
                     <Bar
                       yAxisId="l"
                       dataKey="exits"
-                      name="Bajas < 6 meses"
+                      name={t("analytics.turnover.earlyExits")}
                       fill={TURQ}
                       radius={[6, 6, 0, 0]}
                     />
@@ -1049,7 +1104,7 @@ function Analytics() {
                       yAxisId="r"
                       type="monotone"
                       dataKey="rate"
-                      name="Rotación temprana %"
+                      name={t("analytics.turnover.earlyRate")}
                       stroke={VIOLET}
                       strokeWidth={2}
                     />
@@ -1059,8 +1114,8 @@ function Analytics() {
             </ChartCard>
 
             <ChartCard
-              title="Rotación por país"
-              subtitle="Tasa anual (%)"
+              title={t("analytics.turnover.byCountry")}
+              subtitle={t("analytics.turnover.byCountrySubtitle")}
               data={turnoverByCountry}
               filename="rotacion-pais"
             >
@@ -1071,7 +1126,12 @@ function Analytics() {
                     <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
                     <YAxis stroke="var(--muted-foreground)" fontSize={12} unit="%" />
                     <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="value" name="Rotación %" fill={TURQ} radius={[6, 6, 0, 0]} />
+                    <Bar
+                      dataKey="value"
+                      name={t("analytics.turnover.ratePct")}
+                      fill={TURQ}
+                      radius={[6, 6, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -1080,14 +1140,14 @@ function Analytics() {
         </section>
       )}
 
-      {/* Salidas */}
+      {/* Exits */}
       {show("exits") && (
         <section className="space-y-3">
-          <SectionTitle id="exits">Salidas</SectionTitle>
+          <SectionTitle id="exits">{t("analytics.exits.title")}</SectionTitle>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <ChartCard
-              title="Tipo de salida"
-              subtitle="Voluntarias vs. involuntarias"
+              title={t("analytics.exits.type")}
+              subtitle={t("analytics.exits.typeSubtitle")}
               data={exitTypes}
               filename="tipo-salida"
             >
@@ -1112,7 +1172,11 @@ function Analytics() {
                 </ResponsiveContainer>
               </div>
             </ChartCard>
-            <ChartCard title="Motivos de salida" data={exitReasons} filename="motivos-salida">
+            <ChartCard
+              title={t("analytics.exits.reasons")}
+              data={exitReasons}
+              filename="motivos-salida"
+            >
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={exitReasons} layout="vertical">
@@ -1126,7 +1190,12 @@ function Analytics() {
                       width={130}
                     />
                     <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="value" name="Bajas" fill={VIOLET} radius={[0, 6, 6, 0]} />
+                    <Bar
+                      dataKey="value"
+                      name={t("analytics.turnover.exits")}
+                      fill={VIOLET}
+                      radius={[0, 6, 6, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -1135,14 +1204,14 @@ function Analytics() {
         </section>
       )}
 
-      {/* Ingresos */}
+      {/* Hires */}
       {show("hires") && (
         <section className="space-y-3">
-          <SectionTitle id="hires">Ingresos y crecimiento</SectionTitle>
+          <SectionTitle id="hires">{t("analytics.hires.title")}</SectionTitle>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <ChartCard
-              title="Ingresos por año"
-              subtitle="Últimos 5 años"
+              title={t("analytics.hires.byYear")}
+              subtitle={t("analytics.hires.byYearSubtitle")}
               data={hiresByYear}
               filename="ingresos-anio"
               className="lg:col-span-2"
@@ -1154,14 +1223,19 @@ function Analytics() {
                     <XAxis dataKey="year" stroke="var(--muted-foreground)" fontSize={12} />
                     <YAxis stroke="var(--muted-foreground)" fontSize={12} />
                     <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="value" name="Ingresos" fill={TURQ} radius={[6, 6, 0, 0]} />
+                    <Bar
+                      dataKey="value"
+                      name={t("analytics.payrollSection.hires")}
+                      fill={TURQ}
+                      radius={[6, 6, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </ChartCard>
             <ChartCard
-              title="Crecimiento de nómina por área"
-              subtitle="Año actual vs. año anterior"
+              title={t("analytics.hires.growthByArea")}
+              subtitle={t("analytics.hires.growthSubtitle")}
               data={growthByArea}
               filename="crecimiento-area"
               className="lg:col-span-2"
@@ -1176,11 +1250,16 @@ function Analytics() {
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                     <Bar
                       dataKey="prev"
-                      name="Año anterior"
+                      name={t("analytics.turnover.prevYear")}
                       fill={TURQ_SOFT}
                       radius={[6, 6, 0, 0]}
                     />
-                    <Bar dataKey="curr" name="Actual" fill={VIOLET} radius={[6, 6, 0, 0]} />
+                    <Bar
+                      dataKey="curr"
+                      name={t("analytics.hires.current")}
+                      fill={VIOLET}
+                      radius={[6, 6, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -1189,24 +1268,21 @@ function Analytics() {
         </section>
       )}
 
-      {/* Retención por cohorte */}
+      {/* Cohort retention */}
       {show("cohorts") && (
         <section className="space-y-3">
-          <SectionTitle id="cohorts">Retención por cohorte de ingreso</SectionTitle>
+          <SectionTitle id="cohorts">{t("analytics.cohorts.title")}</SectionTitle>
           <Card className="p-5">
-            <p className="text-xs text-muted-foreground">
-              De las personas que ingresaron cada trimestre, qué porcentaje sigue en la empresa a
-              los 3, 6 y 12 meses. Lima: 90% o más · celeste: 75–89% · rosa: menos de 75%.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("analytics.cohorts.description")}</p>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[480px] border-separate border-spacing-1 text-sm">
                 <thead>
                   <tr className="text-xs text-muted-foreground">
-                    <th className="text-left font-semibold">Cohorte</th>
-                    <th className="font-semibold">Ingresos</th>
-                    <th className="font-semibold">3 meses</th>
-                    <th className="font-semibold">6 meses</th>
-                    <th className="font-semibold">12 meses</th>
+                    <th className="text-left font-semibold">{t("analytics.cohorts.cohort")}</th>
+                    <th className="font-semibold">{t("analytics.cohorts.hires")}</th>
+                    <th className="font-semibold">{t("analytics.cohorts.m3")}</th>
+                    <th className="font-semibold">{t("analytics.cohorts.m6")}</th>
+                    <th className="font-semibold">{t("analytics.cohorts.m12")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1240,44 +1316,44 @@ function Analytics() {
         </section>
       )}
 
-      {/* 4. Composición actual */}
+      {/* 4. Current composition */}
       {show("composition") && (
         <section className="space-y-3">
-          <SectionTitle id="composition">Composición actual de la nómina</SectionTitle>
+          <SectionTitle id="composition">{t("analytics.composition.title")}</SectionTitle>
           <div className="grid gap-4 lg:grid-cols-3">
             {[
               {
-                title: "Distribución por área",
+                title: t("analytics.composition.byArea"),
                 data: byArea,
                 type: "hbar" as const,
                 file: "comp-area",
               },
               {
-                title: "Distribución por país",
+                title: t("analytics.composition.byCountry"),
                 data: byCountry,
                 type: "hbar" as const,
                 file: "comp-pais",
               },
               {
-                title: "Distribución por rango etario",
+                title: t("analytics.composition.byAge"),
                 data: byAge,
                 type: "bar" as const,
                 file: "comp-edad",
               },
               {
-                title: "Nómina por género",
+                title: t("analytics.composition.byGender"),
                 data: byGender,
                 type: "hbar" as const,
                 file: "comp-genero",
               },
               {
-                title: "Nómina por modalidad",
+                title: t("analytics.composition.byModality"),
                 data: byModality,
                 type: "hbar" as const,
                 file: "comp-modalidad",
               },
             ].map((c) => (
-              <ChartCard key={c.title} title={c.title} data={c.data} filename={c.file}>
+              <ChartCard key={c.file} title={c.title} data={c.data} filename={c.file}>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     {c.type === "hbar" ? (
@@ -1297,7 +1373,12 @@ function Analytics() {
                           width={110}
                         />
                         <Tooltip contentStyle={tooltipStyle} />
-                        <Bar dataKey="value" name="Personas" fill={VIOLET} radius={[0, 6, 6, 0]}>
+                        <Bar
+                          dataKey="value"
+                          name={t("analytics.composition.people")}
+                          fill={VIOLET}
+                          radius={[0, 6, 6, 0]}
+                        >
                           <LabelList
                             dataKey="value"
                             position="right"
@@ -1321,7 +1402,7 @@ function Analytics() {
             ))}
 
             <ChartCard
-              title="Distribución por antigüedad"
+              title={t("analytics.composition.byTenure")}
               data={byTenureBuckets}
               filename="comp-antiguedad"
             >
@@ -1341,7 +1422,7 @@ function Analytics() {
             <Card className="p-5 lg:col-span-3">
               <div className="flex items-center gap-2">
                 <Award className="h-4 w-4 text-primary" />
-                <h3 className="font-semibold">Próximos aniversarios laborales</h3>
+                <h3 className="font-semibold">{t("analytics.composition.anniversaries")}</h3>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {upcomingAnniversaries.map((p) => (
@@ -1351,7 +1432,7 @@ function Analytics() {
                     <div className="mt-2 flex items-center justify-between">
                       <span className="text-xs text-muted-foreground">{p.date}</span>
                       <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                        {p.years} años
+                        {t("analytics.composition.years", { count: p.years })}
                       </span>
                     </div>
                   </div>
@@ -1365,7 +1446,7 @@ function Analytics() {
       {/* 5. Onboarding */}
       {show("onboarding") && (
         <section className="space-y-3">
-          <SectionTitle id="onboarding">Onboarding</SectionTitle>
+          <SectionTitle id="onboarding">{t("analytics.onboarding.title")}</SectionTitle>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {onbKpis.map((k) => (
               <Card key={k.label} className="p-4">
@@ -1375,8 +1456,8 @@ function Analytics() {
             ))}
           </div>
           <ChartCard
-            title="Embudo de onboarding"
-            subtitle="Ingresos del período · etapas estimadas según los días desde el ingreso"
+            title={t("analytics.onboarding.funnel")}
+            subtitle={t("analytics.onboarding.funnelSubtitle")}
             data={onbFunnel}
             filename="embudo-onboarding"
           >
@@ -1385,13 +1466,15 @@ function Analytics() {
         </section>
       )}
 
-      {/* Clima vs. rotación */}
+      {/* Climate vs. turnover */}
       {show("climateTurnover") && cvt.points.length > 2 && (
         <section className="space-y-3">
-          <SectionTitle id="climateTurnover">Clima vs. rotación por área</SectionTitle>
+          <SectionTitle id="climateTurnover">{t("analytics.climateTurnover.title")}</SectionTitle>
           <ChartCard
-            title="¿Las áreas con peor clima rotan más?"
-            subtitle={`Favorabilidad (${climateSummary?.name}) vs. rotación de los últimos 12 meses`}
+            title={t("analytics.climateTurnover.question")}
+            subtitle={t("analytics.climateTurnover.subtitle", {
+              survey: climateSummary?.name ?? "",
+            })}
             data={cvt.points}
             filename="clima-vs-rotacion"
           >
@@ -1402,7 +1485,7 @@ function Analytics() {
                   <XAxis
                     type="number"
                     dataKey="fav"
-                    name="Favorabilidad"
+                    name={t("analytics.climateTurnover.fav")}
                     unit="%"
                     domain={["dataMin - 5", "dataMax + 5"]}
                     stroke="var(--muted-foreground)"
@@ -1411,7 +1494,7 @@ function Analytics() {
                   <YAxis
                     type="number"
                     dataKey="turnover"
-                    name="Rotación 12 meses"
+                    name={t("analytics.climateTurnover.turnover12")}
                     unit="%"
                     stroke="var(--muted-foreground)"
                     fontSize={12}
@@ -1430,59 +1513,72 @@ function Analytics() {
             </div>
             <p className="mt-3 text-sm">
               {cvt.r === null
-                ? "No hay suficientes áreas para comparar."
+                ? t("analytics.climateTurnover.notEnough")
                 : cvt.r <= -0.3
-                  ? `Sí: las áreas con menor favorabilidad tienden a rotar más (correlación ${cvt.r.toString().replace(".", ",")}). Priorizá las de arriba a la izquierda: peor clima y más rotación.`
+                  ? t("analytics.climateTurnover.negative", { r: fmtCorrelation(cvt.r) })
                   : cvt.r >= 0.3
-                    ? `No en este caso: la rotación no baja con mejor clima (correlación ${cvt.r.toString().replace(".", ",")}). Revisá otros motivos de salida.`
-                    : `La relación es débil (correlación ${cvt.r.toString().replace(".", ",")}): el clima no explica por sí solo la rotación de cada área.`}
+                    ? t("analytics.climateTurnover.positive", { r: fmtCorrelation(cvt.r) })
+                    : t("analytics.climateTurnover.weak", { r: fmtCorrelation(cvt.r) })}
             </p>
           </ChartCard>
         </section>
       )}
 
-      {/* 6. Clima y experiencia */}
+      {/* 6. Climate and experience */}
       {show("climate") && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <SectionTitle id="climate">Clima y encuestas</SectionTitle>
-            {clima && (
+            <SectionTitle id="climate">{t("analytics.climate.title")}</SectionTitle>
+            {climateReport && (
               <Link
                 to="/dashboard/surveys"
                 className="rounded-full border border-ciruela/30 px-2.5 py-0.5 text-xs font-medium hover:bg-celeste/30"
               >
-                Fuente: {clima.rep.run.name} · {clima.rep.responses} respuestas
+                {t("analytics.climate.source", {
+                  survey: climateReport.rep.run.name,
+                  responses: climateReport.rep.responses,
+                })}
               </Link>
             )}
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {clima &&
+            {climateReport &&
               [
                 {
-                  label: "Participación",
-                  value: `${clima.rep.participation}%`,
-                  hint: `${clima.rep.responses} de ${clima.rep.invited} personas`,
+                  label: t("analytics.climate.participation"),
+                  value: `${climateReport.rep.participation}%`,
+                  hint: t("analytics.climate.participationHint", {
+                    responses: climateReport.rep.responses,
+                    invited: climateReport.rep.invited,
+                  }),
                 },
                 {
-                  label: "Favorabilidad general",
-                  value: `${clima.rep.overall.fav}%`,
-                  hint: `${clima.rep.overall.unf}% desfavorable`,
+                  label: t("analytics.climate.overallFav"),
+                  value: `${climateReport.rep.overall.fav}%`,
+                  hint: t("analytics.climate.unfavorableHint", {
+                    pct: climateReport.rep.overall.unf,
+                  }),
                 },
                 {
-                  label: "eNPS",
-                  value: clima.rep.nps[0]
-                    ? `${clima.rep.nps[0].score > 0 ? "+" : ""}${clima.rep.nps[0].score}`
+                  label: t("analytics.climate.enps"),
+                  value: climateReport.rep.nps[0]
+                    ? `${climateReport.rep.nps[0].score > 0 ? "+" : ""}${climateReport.rep.nps[0].score}`
                     : "—",
-                  hint: clima.rep.nps[0]
-                    ? `${clima.rep.nps[0].promoters}% promotores · ${clima.rep.nps[0].detractors}% detractores`
+                  hint: climateReport.rep.nps[0]
+                    ? t("analytics.climate.enpsHint", {
+                        promoters: climateReport.rep.nps[0].promoters,
+                        detractors: climateReport.rep.nps[0].detractors,
+                      })
                     : "",
                 },
                 {
-                  label: "Vs. edición anterior",
-                  value: clima.rep.comparison
-                    ? `${clima.rep.comparison.delta > 0 ? "+" : ""}${clima.rep.comparison.delta} pp`
+                  label: t("analytics.climate.vsPrevious"),
+                  value: climateReport.rep.comparison
+                    ? `${climateReport.rep.comparison.delta > 0 ? "+" : ""}${climateReport.rep.comparison.delta} pp`
                     : "—",
-                  hint: clima.rep.comparison ? clima.rep.comparison.name : "Sin edición anterior",
+                  hint: climateReport.rep.comparison
+                    ? climateReport.rep.comparison.name
+                    : t("analytics.climate.noPrevious"),
                 },
               ].map((k) => (
                 <Card key={k.label} className="p-5">
@@ -1495,8 +1591,8 @@ function Analytics() {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <ChartCard
-              title="Favorabilidad por área"
-              subtitle="% de respuestas 4 o 5 · áreas con 5 respuestas o más"
+              title={t("analytics.climate.favByArea")}
+              subtitle={t("analytics.climate.favByAreaSubtitle")}
               data={favByArea}
               filename="favorabilidad-area"
             >
@@ -1526,8 +1622,8 @@ function Analytics() {
             </ChartCard>
 
             <ChartCard
-              title="Evolución de favorabilidad"
-              subtitle="Encuestas de clima y pulsos de toda la empresa"
+              title={t("analytics.climate.favEvolution")}
+              subtitle={t("analytics.climate.favEvolutionSubtitle")}
               data={favEvolution}
               filename="favorabilidad-evolucion"
             >
@@ -1552,7 +1648,7 @@ function Analytics() {
                     <Area
                       type="linear"
                       dataKey="value"
-                      name="Favorabilidad"
+                      name={t("analytics.climate.fav")}
                       stroke={TURQ}
                       fill="url(#fav)"
                       strokeWidth={2.5}
@@ -1564,8 +1660,8 @@ function Analytics() {
             </ChartCard>
 
             <ChartCard
-              title="Favorabilidad por dimensión"
-              subtitle={clima?.rep.run.name}
+              title={t("analytics.climate.favByDimension")}
+              subtitle={climateReport?.rep.run.name}
               data={dimensions}
               filename="dimensiones"
               className="lg:col-span-2"
@@ -1590,7 +1686,11 @@ function Analytics() {
                       unit="%"
                     />
                     <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="value" name="Favorable" radius={[6, 6, 0, 0]}>
+                    <Bar
+                      dataKey="value"
+                      name={t("analytics.climate.favorable")}
+                      radius={[6, 6, 0, 0]}
+                    >
                       {dimensions.map((d) => (
                         <Cell
                           key={d.dim}
@@ -1604,16 +1704,15 @@ function Analytics() {
             </ChartCard>
 
             <Card className="p-5 lg:col-span-2">
-              <h3 className="font-semibold">Heatmap · áreas vs. dimensiones</h3>
+              <h3 className="font-semibold">{t("analytics.climate.heatmapTitle")}</h3>
               <p className="text-xs text-muted-foreground">
-                Favorabilidad por área y dimensión. Lima: fortaleza (75%+) · celeste: atención
-                (60–74%) · rosa: foco (&lt;60%).
+                {t("analytics.climate.heatmapLegend")}
               </p>
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-left text-muted-foreground">
-                      <th className="py-2 pr-3 font-medium">Área</th>
+                      <th className="py-2 pr-3 font-medium">{t("analytics.climate.area")}</th>
                       {heatmapDims.map((d) => (
                         <th key={d} className="py-2 px-2 font-medium">
                           {d}
@@ -1670,17 +1769,26 @@ function DownloadDialog({
   data: ReturnType<typeof analyticsModel>;
   period: { from: string; to: string; area: string };
 }) {
+  const { t } = useT();
   const [fmtType, setFmtType] = useState<"pdf" | "csv">("pdf");
   const fmt = (d: string) => d.split("-").reverse().join("/");
 
   const downloadCsv = () => {
     const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const rows: (string | number)[][] = [
-      ["Resumen de Analytics · HUMA"],
-      ["Período", `${fmt(period.from)} – ${fmt(period.to)}`],
-      ["Área", period.area === "all" ? "Todas" : period.area],
+      [t("analytics.download.csv.heading")],
+      [t("analytics.download.csv.period"), `${fmt(period.from)} – ${fmt(period.to)}`],
+      [
+        t("analytics.download.csv.area"),
+        period.area === "all" ? t("analytics.download.csv.all") : period.area,
+      ],
       [],
-      ["Indicador", "Valor", "Variación vs período/mes anterior", "Variación vs año anterior"],
+      [
+        t("analytics.download.csv.indicator"),
+        t("analytics.download.csv.value"),
+        t("analytics.download.csv.deltaPrev"),
+        t("analytics.download.csv.deltaYear"),
+      ],
       ...data.kpis.map((k) => [
         k.label,
         k.value,
@@ -1689,39 +1797,43 @@ function DownloadDialog({
       ]),
       [],
       [
-        `Evolución mensual ${data.year}`,
-        "Ingresos",
-        "Bajas",
-        "Nómina a fin de mes",
-        "Ingresos año anterior",
-        "Bajas año anterior",
+        t("analytics.download.csv.monthly", { year: data.year }),
+        t("analytics.download.csv.hires"),
+        t("analytics.download.csv.exits"),
+        t("analytics.download.csv.endOfMonth"),
+        t("analytics.download.csv.hiresPrev"),
+        t("analytics.download.csv.exitsPrev"),
       ],
       ...data.monthly.map((m) => [m.month, m.hires, m.exits, m.payroll, m.hiresPrev, m.exitsPrev]),
       [],
-      ["Bajas por área", "Bajas", "Rotación anualizada %"],
+      [
+        t("analytics.download.csv.exitsByArea"),
+        t("analytics.download.csv.exits"),
+        t("analytics.download.csv.annualizedPct"),
+      ],
       ...data.exitsByAreaDetail.map((x) => [x.area, x.exits, x.rate]),
       [],
-      ["Motivos de salida", "Cantidad"],
+      [t("analytics.download.csv.reasons"), t("analytics.download.csv.count")],
       ...data.exitReasons.map((x) => [x.name, x.value]),
       [],
-      ["Nómina por área", "Personas"],
+      [t("analytics.download.csv.byArea"), t("analytics.download.csv.people")],
       ...data.byArea.map((x) => [x.name, x.value]),
       [],
-      ["Insights"],
-      ...data.smartInsights.map((t) => [t]),
+      [t("analytics.download.csv.insights")],
+      ...data.smartInsights.map((insight) => [insight]),
     ];
     const csv = rows.map((r) => r.map(q).join(",")).join("\r\n");
     downloadBlob(
       new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
       `huma-analytics-${period.from}-a-${period.to}.csv`,
     );
-    toast.success("Resumen descargado en CSV");
+    toast.success(t("analytics.download.csvDone"));
   };
   const printPdf = () => {
     onOpenChange(false);
-    // Se imprime la página de Analytics completa; el navegador permite guardarla como PDF.
+    // Prints the full Analytics page; the browser lets you save it as PDF.
     setTimeout(() => {
-      toast.info('Elegí "Guardar como PDF" en la ventana de impresión.');
+      toast.info(t("analytics.download.printHint"));
       window.print();
     }, 300);
   };
@@ -1730,23 +1842,25 @@ function DownloadDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Descargar resumen completo</DialogTitle>
+          <DialogTitle>{t("analytics.download.title")}</DialogTitle>
           <DialogDescription>
-            Período {fmt(period.from)} – {fmt(period.to)} ·{" "}
-            {period.area === "all" ? "todas las áreas" : period.area}. Para cambiarlo, usá los
-            filtros de arriba.
+            {t("analytics.download.description", {
+              from: fmt(period.from),
+              to: fmt(period.to),
+              area: period.area === "all" ? t("analytics.download.allAreas") : period.area,
+            })}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <Label className="text-xs">Formato de descarga</Label>
+          <Label className="text-xs">{t("analytics.download.format")}</Label>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
-                { id: "pdf", label: "PDF", hint: "La página con todos los gráficos" },
+                { id: "pdf", label: "PDF", hint: t("analytics.download.pdfHint") },
                 {
                   id: "csv",
-                  label: "CSV / Excel",
-                  hint: "Indicadores, evolución mensual y tablas",
+                  label: t("analytics.download.csvLabel"),
+                  hint: t("analytics.download.csvHint"),
                 },
               ] as const
             ).map((o) => {
@@ -1779,13 +1893,13 @@ function DownloadDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button
             onClick={() => (fmtType === "csv" ? downloadCsv() : printPdf())}
             className="gap-2"
           >
-            <Download className="h-4 w-4" /> Descargar
+            <Download className="h-4 w-4" /> {t("analytics.download.download")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1793,7 +1907,7 @@ function DownloadDialog({
   );
 }
 
-// ---------- Metas ----------
+// ---------- Goals ----------
 function GoalsDialog({
   open,
   onOpenChange,
@@ -1805,6 +1919,7 @@ function GoalsDialog({
   goals: Goals;
   onSave: (g: Goals) => void;
 }) {
+  const { t } = useT();
   const [draft, setDraft] = useState<Goals>(goals);
   useEffect(() => {
     if (open) setDraft(goals);
@@ -1812,39 +1927,41 @@ function GoalsDialog({
   const fields: { key: keyof Goals; label: string; hint: string }[] = [
     {
       key: "turnover",
-      label: "Rotación anualizada máxima (%)",
-      hint: "Bajas / nómina promedio, llevada a 12 meses.",
+      label: t("analytics.goalsDialog.turnover"),
+      hint: t("analytics.goalsDialog.turnoverHint"),
     },
     {
       key: "early",
-      label: "Bajas antes de 6 meses, máximo (% de las bajas)",
-      hint: "Señal de problemas de selección u onboarding.",
+      label: t("analytics.goalsDialog.early"),
+      hint: t("analytics.goalsDialog.earlyHint"),
     },
     {
       key: "onb",
-      label: "Onboarding completado, mínimo (%)",
-      hint: "Ingresos del período que terminaron su onboarding.",
+      label: t("analytics.goalsDialog.onb"),
+      hint: t("analytics.goalsDialog.onbHint"),
     },
     {
       key: "fav",
-      label: "Favorabilidad de clima, mínima (%)",
-      hint: "Respuestas 4 o 5 en la última encuesta de clima.",
+      label: t("analytics.goalsDialog.fav"),
+      hint: t("analytics.goalsDialog.favHint"),
     },
-    { key: "enps", label: "eNPS mínimo", hint: "De −100 a +100." },
+    {
+      key: "enps",
+      label: t("analytics.goalsDialog.enps"),
+      hint: t("analytics.goalsDialog.enpsHint"),
+    },
     {
       key: "costPerExit",
-      label: "Costo de reemplazar a una persona (USD)",
-      hint: "Búsqueda, selección, onboarding y tiempo hasta ser productiva.",
+      label: t("analytics.goalsDialog.cost"),
+      hint: t("analytics.goalsDialog.costHint"),
     },
   ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Metas y supuestos</DialogTitle>
-          <DialogDescription>
-            Se usan para las alertas, el estado de cada indicador y el costo de la rotación.
-          </DialogDescription>
+          <DialogTitle>{t("analytics.goalsDialog.title")}</DialogTitle>
+          <DialogDescription>{t("analytics.goalsDialog.description")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           {fields.map((fl) => (
@@ -1866,13 +1983,13 @@ function GoalsDialog({
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           <Button variant="ghost" onClick={() => setDraft(DEFAULT_GOALS)}>
-            Restaurar valores sugeridos
+            {t("analytics.goalsDialog.reset")}
           </Button>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+              {t("common.cancel")}
             </Button>
-            <Button onClick={() => onSave(draft)}>Guardar</Button>
+            <Button onClick={() => onSave(draft)}>{t("common.save")}</Button>
           </div>
         </DialogFooter>
       </DialogContent>

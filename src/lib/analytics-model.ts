@@ -1,6 +1,7 @@
-// Métricas de Analytics calculadas sobre la misma nómina que usan Nómina y Resumen.
-// Todo depende del período (desde/hasta) y del área elegidos en los filtros.
+// Analytics metrics computed over the same payroll used by Payroll and Home.
+// Everything depends on the period (from/to) and the area chosen in the filters.
 import { activeOn, type PayrollPerson } from "@/lib/payroll-model";
+import { translate } from "@/lib/i18n";
 
 export type Direction = "higherGood" | "lowerGood" | "neutral";
 export type KpiKey =
@@ -24,7 +25,21 @@ export type Kpi = {
 export type AnalyticsFilters = { from: string; to: string; area: string; today: string };
 
 const DAY = 86400000;
-const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+// Short month labels, translated each time the model is computed.
+const MONTH_KEYS = [
+  "analytics.months.short.jan",
+  "analytics.months.short.feb",
+  "analytics.months.short.mar",
+  "analytics.months.short.apr",
+  "analytics.months.short.may",
+  "analytics.months.short.jun",
+  "analytics.months.short.jul",
+  "analytics.months.short.aug",
+  "analytics.months.short.sep",
+  "analytics.months.short.oct",
+  "analytics.months.short.nov",
+  "analytics.months.short.dec",
+] as const;
 const days = (a: string, b: string) =>
   Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / DAY));
 const shift = (date: string, { y = 0, m = 0, d = 0 }) => {
@@ -43,15 +58,33 @@ const countBy = <T>(xs: T[], key: (x: T) => string) => {
 const sortedEntries = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]);
 const tenureYears = (p: PayrollPerson, at: string) =>
   days(p.joined, p.exitDate && p.exitDate < at ? p.exitDate : at) / 365.25;
-const tenureBucket = (d: number) =>
-  d < 91 ? "0-3 m" : d < 182 ? "3-6 m" : d < 365 ? "6-12 m" : d < 730 ? "1-2 años" : "2+ años";
-const TENURE_BUCKETS = ["0-3 m", "3-6 m", "6-12 m", "1-2 años", "2+ años"];
+type TenureBucket = "m0to3" | "m3to6" | "m6to12" | "y1to2" | "y2plus";
+const tenureBucket = (d: number): TenureBucket =>
+  d < 91 ? "m0to3" : d < 182 ? "m3to6" : d < 365 ? "m6to12" : d < 730 ? "y1to2" : "y2plus";
+const TENURE_BUCKETS: TenureBucket[] = ["m0to3", "m3to6", "m6to12", "y1to2", "y2plus"];
+const TENURE_LABEL_KEYS: Record<TenureBucket, string> = {
+  m0to3: "analytics.tenureBuckets.m0to3",
+  m3to6: "analytics.tenureBuckets.m3to6",
+  m6to12: "analytics.tenureBuckets.m6to12",
+  y1to2: "analytics.tenureBuckets.y1to2",
+  y2plus: "analytics.tenureBuckets.y2plus",
+};
+const tenureLabel = (b: TenureBucket) => translate(TENURE_LABEL_KEYS[b]);
+type GenderGroup = "women" | "men" | "nonBinary" | "notReported";
+const GENDER_LABEL_KEYS: Record<GenderGroup, string> = {
+  women: "analytics.gender.women",
+  men: "analytics.gender.men",
+  nonBinary: "analytics.gender.nonBinary",
+  notReported: "analytics.gender.notReported",
+};
+const NO_COUNTRY = "__noCountry__";
 const ageOf = (birthday: string, at: string) =>
   birthday ? Math.floor(days(birthday, at) / 365.25) : NaN;
-const fmtDay = (iso: string) =>
-  `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1].toLowerCase()}`;
 
 export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) {
+  const MONTHS = MONTH_KEYS.map((k) => translate(k));
+  const fmtDay = (iso: string) =>
+    `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1].toLowerCase()}`;
   const people = allPeople.filter(
     (p) => p.lifecycle !== "Próximo ingreso" && (f.area === "all" || p.dept === f.area),
   );
@@ -65,11 +98,11 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     xs.filter((p) => p.exitDate && p.exitDate >= a && p.exitDate <= b && p.exitDate <= f.today);
   const avgHeadcount = (a: string, b: string, xs = people) =>
     (headcount(a, xs) + headcount(b, xs)) / 2 || 1;
-  // Rotación anualizada del período: bajas / nómina promedio, llevada a 12 meses.
+  // Annualized turnover for the period: exits / average headcount, scaled to 12 months.
   const turnover = (a: string, b: string, xs = people) =>
     (exitsIn(a, b, xs).length / avgHeadcount(a, b, xs)) * (365 / Math.max(1, days(a, b) + 1)) * 100;
 
-  // Períodos de comparación: el anterior de igual duración y el mismo del año pasado.
+  // Comparison periods: the previous one of equal length and the same one last year.
   const prevTo = shift(f.from, { d: -1 });
   const prevFrom = shift(prevTo, { d: -(span - 1) });
   const lyFrom = shift(f.from, { y: -1 });
@@ -86,7 +119,7 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     xs.length ? xs.reduce((s, p) => s + days(p.joined, p.exitDate) / 365.25, 0) / xs.length : 0;
   const allExits = people.filter((p) => p.exitDate && p.exitDate <= f.today);
 
-  // Onboarding estimado por fechas: un ingreso completa su onboarding a los 30 días.
+  // Onboarding estimated by dates: a hire completes onboarding after 30 days.
   const onbDone = (xs: PayrollPerson[]) => xs.filter((p) => days(p.joined, f.today) >= 30).length;
   const onbRate = (xs: PayrollPerson[]) => (xs.length ? (onbDone(xs) / xs.length) * 100 : 0);
   const prevHires = hiresIn(prevFrom, prevTo);
@@ -97,68 +130,70 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
   const kpis: Kpi[] = [
     {
       key: "payroll",
-      label: "Nómina actual",
+      label: translate("analytics.kpis.payroll"),
       value: String(activeNow.length),
-      unit: "personas",
+      unit: translate("analytics.kpis.unitPeople"),
       monthly: pctChange(activeNow.length, headcount(shift(to, { m: -1 }))),
       yearly: pctChange(activeNow.length, headcount(shift(to, { y: -1 }))),
       dir: "higherGood",
     },
     {
       key: "hires",
-      label: "Ingresos",
+      label: translate("analytics.kpis.hires"),
       value: String(hires.length),
-      unit: "del período",
+      unit: translate("analytics.kpis.unitPeriod"),
       monthly: pctChange(hires.length, prevHires.length),
       yearly: pctChange(hires.length, lyHires.length),
       dir: "higherGood",
     },
     {
       key: "exits",
-      label: "Bajas",
+      label: translate("analytics.kpis.exits"),
       value: String(exits.length),
-      unit: "del período",
+      unit: translate("analytics.kpis.unitPeriod"),
       monthly: pctChange(exits.length, prevExits.length),
       yearly: pctChange(exits.length, lyExits.length),
       dir: "lowerGood",
     },
     {
       key: "turnover",
-      label: "Rotación",
+      label: translate("analytics.kpis.turnover"),
       value: `${r1(turnover(f.from, to))}%`,
-      unit: "anualizada",
+      unit: translate("analytics.kpis.unitAnnualized"),
       monthly: r1(turnover(f.from, to) - turnover(prevFrom, prevTo)),
       yearly: r1(turnover(f.from, to) - turnover(lyFrom, lyTo)),
       dir: "lowerGood",
     },
     {
       key: "net",
-      label: "Variación neta de nómina",
+      label: translate("analytics.kpis.net"),
       value: `${hires.length - exits.length >= 0 ? "+" : ""}${hires.length - exits.length}`,
-      unit: "personas",
+      unit: translate("analytics.kpis.unitPeople"),
       monthly: hires.length - exits.length - (prevHires.length - prevExits.length),
       yearly: hires.length - exits.length - (lyHires.length - lyExits.length),
       dir: "higherGood",
     },
     {
       key: "tenure",
-      label: "Antigüedad promedio",
-      value: `${r1(avgTenure(to))} años`,
+      label: translate("analytics.kpis.tenure"),
+      value: translate("analytics.kpis.years", { value: r1(avgTenure(to)) }),
       monthly: pctChange(avgTenure(to), avgTenure(shift(to, { m: -1 }))),
       yearly: pctChange(avgTenure(to), avgTenure(shift(to, { y: -1 }))),
       dir: "higherGood",
     },
     {
       key: "toExit",
-      label: "Promedio hasta la baja",
-      value: `${r1(avgToExit(exits.length ? exits : allExits))} años`,
+      label: translate("analytics.kpis.toExit"),
+      value: translate("analytics.kpis.years", {
+        value: r1(avgToExit(exits.length ? exits : allExits)),
+      }),
       monthly: pctChange(avgToExit(exits), avgToExit(prevExits)),
       yearly: pctChange(avgToExit(exits), avgToExit(lyExits)),
       dir: "higherGood",
     },
     {
       key: "onb",
-      label: "Finalización de onboarding",
+      label: translate("analytics.kpis.onb"),
       value: `${Math.round(onbRate(hires))}%`,
       monthly: r1(onbRate(hires) - onbRate(prevHires)),
       yearly: r1(onbRate(hires) - onbRate(lyHires)),
@@ -166,7 +201,7 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     },
   ];
 
-  // Evolución mensual del año del "hasta", con el año anterior para comparar.
+  // Monthly evolution for the year of "to", with the previous year for comparison.
   const year = Number(to.slice(0, 4));
   const monthRange = (y: number, m: number) =>
     [
@@ -206,7 +241,7 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     .sort((a, b) => b.exits - a.exits);
   const exitsTenure = countBy(exits, (p) => tenureBucket(days(p.joined, p.exitDate)));
   const exitsByTenure = TENURE_BUCKETS.map((range) => ({
-    range,
+    range: tenureLabel(range),
     value: exitsTenure.get(range) ?? 0,
   }));
   const tenureByArea = areas
@@ -243,8 +278,14 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     .map((name) => ({ name, value: rateFor(people.filter((p) => p.country === name)) }))
     .sort((a, b) => b.value - a.value);
   const exitTypes = [
-    { name: "Voluntarias", value: exits.filter((p) => p.exitType === "Renuncia").length },
-    { name: "Involuntarias", value: exits.filter((p) => p.exitType === "Desvinculación").length },
+    {
+      name: translate("analytics.exitTypes.voluntary"),
+      value: exits.filter((p) => p.exitType === "Renuncia").length,
+    },
+    {
+      name: translate("analytics.exitTypes.involuntary"),
+      value: exits.filter((p) => p.exitType === "Desvinculación").length,
+    },
   ];
   const exitReasons = sortedEntries(
     countBy(
@@ -260,16 +301,18 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
   });
 
   const byGender = sortedEntries(
-    countBy(activeNow, (p) =>
-      p.gender === "Mujer"
-        ? "Mujeres"
-        : p.gender === "Hombre"
-          ? "Hombres"
-          : p.gender
-            ? "No binario / otro"
-            : "No informado",
+    countBy(
+      activeNow,
+      (p): GenderGroup =>
+        p.gender === "Mujer"
+          ? "women"
+          : p.gender === "Hombre"
+            ? "men"
+            : p.gender
+              ? "nonBinary"
+              : "notReported",
     ),
-  ).map(([name, value]) => ({ name, value }));
+  ).map(([group, value]) => ({ name: translate(GENDER_LABEL_KEYS[group as GenderGroup]), value }));
   const byModality = sortedEntries(countBy(activeNow, (p) => p.modality)).map(([name, value]) => ({
     name,
     value,
@@ -279,12 +322,20 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     value,
   }));
   const countryEntries = sortedEntries(
-    countBy(activeNow, (p) => (p.country && p.country !== "—" ? p.country : "Sin dato")),
+    countBy(activeNow, (p) => (p.country && p.country !== "—" ? p.country : NO_COUNTRY)),
   );
   const byCountry = [
-    ...countryEntries.slice(0, 5).map(([name, value]) => ({ name, value })),
+    ...countryEntries.slice(0, 5).map(([name, value]) => ({
+      name: name === NO_COUNTRY ? translate("analytics.country.noData") : name,
+      value,
+    })),
     ...(countryEntries.length > 5
-      ? [{ name: "Otros", value: countryEntries.slice(5).reduce((s, [, v]) => s + v, 0) }]
+      ? [
+          {
+            name: translate("analytics.country.others"),
+            value: countryEntries.slice(5).reduce((s, [, v]) => s + v, 0),
+          },
+        ]
       : []),
   ];
   const ageBuckets = countBy(
@@ -299,7 +350,10 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     value: ageBuckets.get(name) ?? 0,
   }));
   const tenureNow = countBy(activeNow, (p) => tenureBucket(days(p.joined, to)));
-  const byTenureBuckets = TENURE_BUCKETS.map((name) => ({ name, value: tenureNow.get(name) ?? 0 }));
+  const byTenureBuckets = TENURE_BUCKETS.map((b) => ({
+    name: tenureLabel(b),
+    value: tenureNow.get(b) ?? 0,
+  }));
   const bdays = countBy(
     activeNow.filter((p) => p.birthday),
     (p) => MONTHS[Number(p.birthday.slice(5, 7)) - 1],
@@ -321,7 +375,7 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     .filter((a) => a.curr || a.prev)
     .sort((a, b) => b.curr - a.curr);
 
-  // Próximos aniversarios (desde hoy, 60 días)
+  // Upcoming anniversaries (from today, 60 days)
   const upcomingAnniversaries = people
     .filter((p) => activeOn(p, f.today))
     .map((p) => {
@@ -340,61 +394,77 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     .sort((a, b) => a.when.localeCompare(b.when))
     .slice(0, 4);
 
-  // Onboarding del período: etapas estimadas según los días desde el ingreso.
+  // Onboarding for the period: stages estimated from the days since joining.
   const sinceJoin = (p: PayrollPerson) => days(p.joined, f.today);
   const stage = (min: number) => hires.filter((p) => sinceJoin(p) >= min).length;
   const onbFunnel = [
-    { name: "Ingreso registrado", value: hires.length },
-    { name: "Bienvenida enviada", value: stage(0) },
-    { name: "Documentación completa", value: stage(3) },
-    { name: "Kit enviado", value: stage(5) },
-    { name: "Contrato firmado", value: stage(7) },
-    { name: "Onboarding completado", value: stage(30) },
-    { name: "Encuesta de primer mes respondida", value: Math.round(stage(35) * 0.85) },
+    { name: translate("analytics.funnel.registered"), value: hires.length },
+    { name: translate("analytics.funnel.welcomeSent"), value: stage(0) },
+    { name: translate("analytics.funnel.docsComplete"), value: stage(3) },
+    { name: translate("analytics.funnel.kitSent"), value: stage(5) },
+    { name: translate("analytics.funnel.contractSigned"), value: stage(7) },
+    { name: translate("analytics.funnel.onboardingDone"), value: stage(30) },
+    { name: translate("analytics.funnel.firstMonthSurvey"), value: Math.round(stage(35) * 0.85) },
   ];
   const inOnb = hires.filter((p) => sinceJoin(p) < 30).length;
   const onbKpis = [
-    { label: "En onboarding", value: String(inOnb) },
-    { label: "Iniciados", value: String(hires.length) },
-    { label: "Completados", value: String(onbDone(hires)) },
-    { label: "Tasa de finalización", value: `${Math.round(onbRate(hires))}%` },
+    { label: translate("analytics.onbKpis.inOnboarding"), value: String(inOnb) },
+    { label: translate("analytics.onbKpis.started"), value: String(hires.length) },
+    { label: translate("analytics.onbKpis.completed"), value: String(onbDone(hires)) },
+    {
+      label: translate("analytics.onbKpis.completionRate"),
+      value: `${Math.round(onbRate(hires))}%`,
+    },
   ];
 
-  // Insights a partir de los datos del período
+  // Insights from the period's data
   const insights: string[] = [];
   const topExitArea = exitsByAreaDetail[0];
   if (topExitArea && exits.length)
     insights.push(
-      `${topExitArea.area} concentra el ${Math.round((topExitArea.exits / exits.length) * 100)}% de las bajas del período (${topExitArea.exits} de ${exits.length}).`,
+      translate("analytics.insights.topExitArea", {
+        area: topExitArea.area,
+        pct: Math.round((topExitArea.exits / exits.length) * 100),
+        exits: topExitArea.exits,
+        total: exits.length,
+      }),
     );
   const earlyCount = exits.filter((p) => days(p.joined, p.exitDate) < 90).length;
   if (earlyCount)
     insights.push(
-      `El ${Math.round((earlyCount / exits.length) * 100)}% de las bajas ocurrió durante los primeros 90 días.`,
+      translate("analytics.insights.earlyExits", {
+        pct: Math.round((earlyCount / exits.length) * 100),
+      }),
     );
   const topTurnover = turnoverByArea.find((a) => a.value > 0);
   if (topTurnover)
     insights.push(
-      `${topTurnover.name} tiene la rotación anualizada más alta: ${topTurnover.value}%.`,
+      translate("analytics.insights.topTurnover", {
+        area: topTurnover.name,
+        value: topTurnover.value,
+      }),
     );
   const topGrowth = [...growthByArea].sort((a, b) => b.curr - b.prev - (a.curr - a.prev))[0];
   if (topGrowth && topGrowth.curr > topGrowth.prev)
     insights.push(
-      `${topGrowth.area} es el área que más creció en el último año (+${topGrowth.curr - topGrowth.prev} personas).`,
+      translate("analytics.insights.topGrowth", {
+        area: topGrowth.area,
+        count: topGrowth.curr - topGrowth.prev,
+      }),
     );
   if (hires.length)
-    insights.push(
-      `La tasa de finalización de onboarding del período es del ${Math.round(onbRate(hires))}%.`,
-    );
+    insights.push(translate("analytics.insights.onbRate", { pct: Math.round(onbRate(hires)) }));
   const voluntary = exitTypes[0].value;
   if (exits.length)
     insights.push(
-      `${Math.round((voluntary / exits.length) * 100)}% de las bajas del período fueron voluntarias.`,
+      translate("analytics.insights.voluntary", {
+        pct: Math.round((voluntary / exits.length) * 100),
+      }),
     );
-  if (!insights.length) insights.push("No hay ingresos ni bajas en el período elegido.");
+  if (!insights.length) insights.push(translate("analytics.insights.empty"));
 
-  // Retención por cohorte: de quienes ingresaron cada trimestre, qué % sigue a los 3, 6 y 12 meses.
-  // Una celda queda vacía (null) si todavía no pasó ese tiempo para toda la cohorte.
+  // Cohort retention: of those who joined each quarter, what % remains at 3, 6 and 12 months.
+  // A cell stays empty (null) if that time has not yet passed for the whole cohort.
   const quarterStart = (iso: string) =>
     `${iso.slice(0, 4)}-${String(Math.floor((Number(iso.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
   const lastQ = quarterStart(to);
@@ -412,7 +482,7 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
       };
       const q = Math.floor((Number(start.slice(5, 7)) - 1) / 3) + 1;
       return {
-        cohort: `T${q} ${start.slice(2, 4)}`,
+        cohort: translate("analytics.cohortLabel", { quarter: q, year: start.slice(2, 4) }),
         hires: cohort.length,
         m3: at(3),
         m6: at(6),
@@ -421,7 +491,7 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     })
     .filter((c) => c.hires > 0);
 
-  // Rotación de los últimos 12 meses por área (más estable que la del período para comparar áreas).
+  // Last-12-months turnover by area (more stable than the period's for comparing areas).
   const yearBack = shift(to, { y: -1 });
   const turnover12 = r1(turnover(yearBack, to));
   const turnover12ByArea = areas
@@ -486,14 +556,14 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
   };
 }
 
-// ---------- Metas, costo y alertas ----------
+// ---------- Goals, cost and alerts ----------
 export type Goals = {
-  /** Rotación anualizada máxima (%). */ turnover: number;
-  /** Máximo de bajas antes de los 6 meses, como % de las bajas. */ early: number;
-  /** Favorabilidad mínima de clima (%). */ fav: number;
-  /** eNPS mínimo. */ enps: number;
-  /** Finalización de onboarding mínima (%). */ onb: number;
-  /** Costo estimado de reemplazar a una persona (USD). */ costPerExit: number;
+  /** Maximum annualized turnover (%). */ turnover: number;
+  /** Maximum exits before 6 months, as % of exits. */ early: number;
+  /** Minimum climate favorability (%). */ fav: number;
+  /** Minimum eNPS. */ enps: number;
+  /** Minimum onboarding completion (%). */ onb: number;
+  /** Estimated cost of replacing a person (USD). */ costPerExit: number;
 };
 export const DEFAULT_GOALS: Goals = {
   turnover: 12,
@@ -512,13 +582,13 @@ export type ClimateSummary = {
 } | null;
 type Model = ReturnType<typeof analyticsModel>;
 
-/** Estado de cada meta con el valor actual. */
+/** Status of each goal with the current value. */
 export function goalStatus(m: Model, climate: ClimateSummary, g: Goals) {
   const s = m.summary;
   const rows = [
     {
       key: "turnover",
-      label: "Rotación anualizada",
+      label: translate("analytics.goals.turnover"),
       value: s.turnover,
       target: g.turnover,
       unit: "%",
@@ -527,16 +597,16 @@ export function goalStatus(m: Model, climate: ClimateSummary, g: Goals) {
     },
     {
       key: "early",
-      label: "Bajas antes de 6 meses",
+      label: translate("analytics.goals.early"),
       value: s.earlyShare,
       target: g.early,
       unit: "%",
       ok: s.earlyShare <= g.early,
-      rule: `≤ ${g.early}% de las bajas`,
+      rule: translate("analytics.goals.earlyRule", { value: g.early }),
     },
     {
       key: "onb",
-      label: "Onboarding completado",
+      label: translate("analytics.goals.onb"),
       value: s.onbRate,
       target: g.onb,
       unit: "%",
@@ -547,7 +617,7 @@ export function goalStatus(m: Model, climate: ClimateSummary, g: Goals) {
   if (climate) {
     rows.push({
       key: "fav",
-      label: "Favorabilidad de clima",
+      label: translate("analytics.goals.fav"),
       value: climate.fav,
       target: g.fav,
       unit: "%",
@@ -557,7 +627,7 @@ export function goalStatus(m: Model, climate: ClimateSummary, g: Goals) {
     if (climate.enps !== null)
       rows.push({
         key: "enps",
-        label: "eNPS",
+        label: translate("analytics.goals.enps"),
         value: climate.enps,
         target: g.enps,
         unit: "",
@@ -568,7 +638,7 @@ export function goalStatus(m: Model, climate: ClimateSummary, g: Goals) {
   return rows;
 }
 
-/** Costo estimado de las bajas del período (bajas × costo de reemplazo). */
+/** Estimated cost of the period's exits (exits × replacement cost). */
 export function turnoverCost(m: Model, g: Goals) {
   return {
     total: m.summary.exits * g.costPerExit,
@@ -577,7 +647,7 @@ export function turnoverCost(m: Model, g: Goals) {
   };
 }
 
-/** Correlación de Pearson entre dos series (null si no alcanza para calcularla). */
+/** Pearson correlation between two series (null if there is not enough data to compute it). */
 export function correlation(xs: number[], ys: number[]) {
   const n = xs.length;
   if (n < 4) return null;
@@ -589,7 +659,7 @@ export function correlation(xs: number[], ys: number[]) {
   return sx && sy ? Math.round((cov / (sx * sy)) * 100) / 100 : null;
 }
 
-/** Clima vs. rotación por área: favorabilidad de la última encuesta y rotación de los últimos 12 meses. */
+/** Climate vs. turnover by area: favorability from the latest survey and turnover over the last 12 months. */
 export function climateVsTurnover(m: Model, climate: ClimateSummary) {
   if (!climate) return { points: [], r: null };
   const points = climate.areas
@@ -608,46 +678,62 @@ export function climateVsTurnover(m: Model, climate: ClimateSummary) {
   };
 }
 
-export type Alert = { level: "alta" | "media"; text: string };
-/** Alertas: lo que se sale de lo esperado y merece atención. */
+export type Alert = { level: "high" | "medium"; text: string };
+/** Alerts: what falls outside expectations and deserves attention. */
 export function buildAlerts(m: Model, climate: ClimateSummary, g: Goals): Alert[] {
   const alerts: Alert[] = [];
   const s = m.summary;
   if (s.turnover > g.turnover)
     alerts.push({
-      level: s.turnover > g.turnover * 1.5 ? "alta" : "media",
-      text: `La rotación anualizada es ${s.turnover}%, por encima de la meta de ${g.turnover}%.`,
+      level: s.turnover > g.turnover * 1.5 ? "high" : "medium",
+      text: translate("analytics.alerts.turnover", { value: s.turnover, goal: g.turnover }),
     });
   for (const a of m.turnover12ByArea) {
     if (m.turnover12 > 0 && a.exits >= 3 && a.value >= m.turnover12 * 2) {
       alerts.push({
-        level: "alta",
-        text: `${a.name} rota ${(a.value / m.turnover12).toFixed(1).replace(".", ",")} veces más que el promedio en los últimos 12 meses (${a.value}% vs. ${m.turnover12}%).`,
+        level: "high",
+        text: translate("analytics.alerts.areaTurnover", {
+          area: a.name,
+          ratio: new Intl.NumberFormat(translate("analytics.locale"), {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+            useGrouping: false,
+          }).format(a.value / m.turnover12),
+          value: a.value,
+          avg: m.turnover12,
+        }),
       });
     }
   }
   if (s.exits >= 3 && s.earlyShare > g.early)
     alerts.push({
-      level: "media",
-      text: `El ${s.earlyShare}% de las bajas del período fue antes de los 6 meses (meta: ${g.early}% o menos). Revisá selección y onboarding.`,
+      level: "medium",
+      text: translate("analytics.alerts.early", { pct: s.earlyShare, goal: g.early }),
     });
   if (climate) {
     for (const a of climate.areas)
       if (a.fav !== null && a.fav < 60)
         alerts.push({
-          level: a.fav < 50 ? "alta" : "media",
-          text: `En ${a.name} la favorabilidad de clima es ${a.fav}% (${climate.name}).`,
+          level: a.fav < 50 ? "high" : "medium",
+          text: translate("analytics.alerts.areaClimate", {
+            area: a.name,
+            fav: a.fav,
+            survey: climate.name,
+          }),
         });
     if (climate.enps !== null && climate.enps < g.enps)
       alerts.push({
-        level: climate.enps < 0 ? "alta" : "media",
-        text: `El eNPS es ${climate.enps > 0 ? "+" : ""}${climate.enps}, por debajo de la meta de ${g.enps > 0 ? "+" : ""}${g.enps}.`,
+        level: climate.enps < 0 ? "high" : "medium",
+        text: translate("analytics.alerts.enps", {
+          value: `${climate.enps > 0 ? "+" : ""}${climate.enps}`,
+          goal: `${g.enps > 0 ? "+" : ""}${g.enps}`,
+        }),
       });
   }
   if (s.hires >= 3 && s.onbRate < g.onb)
     alerts.push({
-      level: "media",
-      text: `Solo el ${s.onbRate}% de los ingresos del período completó el onboarding (meta: ${g.onb}%).`,
+      level: "medium",
+      text: translate("analytics.alerts.onb", { pct: s.onbRate, goal: g.onb }),
     });
-  return alerts.sort((a, b) => (a.level === b.level ? 0 : a.level === "alta" ? -1 : 1));
+  return alerts.sort((a, b) => (a.level === b.level ? 0 : a.level === "high" ? -1 : 1));
 }

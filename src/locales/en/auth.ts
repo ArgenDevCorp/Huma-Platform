@@ -1,0 +1,53 @@
+export default {
+  layout: {
+    homeAriaLabel: "huma, home",
+    demoModeLabel: "Demo mode:",
+    demoModeText:
+      "you can sign in with any email and a password of 6 or more characters. Accounts, sign-up and recovery emails are not connected yet.",
+    copyright: "© 2026 HUMA Labs",
+    eyebrow: "HR Platform",
+    taglineBefore: "Simpler, smarter and more",
+    taglineHighlight: "human",
+    taglineAfter: " resources.",
+  },
+  fields: {
+    corporateEmail: "Work email",
+    password: "Password",
+    firstName: "First name",
+    lastName: "Last name",
+    company: "Company",
+  },
+  login: {
+    metaTitle: "Sign in",
+    metaDescription: "Sign in to your HUMA workspace.",
+    title: "Welcome",
+    subtitle: "Sign in with your work email and password.",
+    greetingMorning: "GOOD MORNING, HUMATE",
+    greetingAfternoon: "GOOD AFTERNOON, HUMATE",
+    greetingEvening: "GOOD EVENING, HUMATE",
+    emailPlaceholder: "you@company.com",
+    forgotPassword: "Forgot your password?",
+    submit: "Sign in",
+    passwordTooShort: "Password must be at least 6 characters.",
+  },
+  register: {
+    metaTitle: "Create account",
+    metaDescription: "Create your HUMA account and start managing your team's onboarding.",
+    title: "Create your workspace",
+    subtitle: "Start your 14-day free trial. No credit card required.",
+    haveAccount: "Already have an account?",
+    signIn: "Sign in",
+    submit: "Create account",
+  },
+  forgotPassword: {
+    metaTitle: "Reset password",
+    metaDescription: "Get a link to reset your HUMA password.",
+    title: "Reset your password",
+    subtitle: "We will send you a secure link by email.",
+    remembered: "Remembered it?",
+    backToLogin: "Back to sign in",
+    sentMessage:
+      "If an account exists for that email, you will receive a link to reset your password.",
+    submit: "Send link",
+  },
+};

@@ -1,0 +1,53 @@
+export default {
+  layout: {
+    homeAriaLabel: "huma, inicio",
+    demoModeLabel: "Modo demo:",
+    demoModeText:
+      "podés entrar con cualquier mail y una contraseña de 6 caracteres o más. Las cuentas, el registro y los mails de recuperación todavía no están conectados.",
+    copyright: "© 2026 HUMA Labs",
+    eyebrow: "Plataforma de RR.HH.",
+    taglineBefore: "Recursos más simples, inteligentes y",
+    taglineHighlight: "humanos",
+    taglineAfter: ".",
+  },
+  fields: {
+    corporateEmail: "Email corporativo",
+    password: "Contraseña",
+    firstName: "Nombre",
+    lastName: "Apellido",
+    company: "Empresa",
+  },
+  login: {
+    metaTitle: "Ingresar",
+    metaDescription: "Ingresá a tu espacio de trabajo de HUMA.",
+    title: "Bienvenido",
+    subtitle: "Ingresá con tu email corporativo y tu contraseña.",
+    greetingMorning: "BUEN DÍA, HUMATE",
+    greetingAfternoon: "BUENAS TARDES, HUMATE",
+    greetingEvening: "BUENAS NOCHES, HUMATE",
+    emailPlaceholder: "vos@empresa.com",
+    forgotPassword: "¿Olvidaste tu contraseña?",
+    submit: "Iniciar sesión",
+    passwordTooShort: "La contraseña debe tener al menos 6 caracteres.",
+  },
+  register: {
+    metaTitle: "Crear cuenta",
+    metaDescription: "Creá tu cuenta de HUMA y empezá a gestionar el onboarding de tu equipo.",
+    title: "Creá tu workspace",
+    subtitle: "Empezá tu prueba gratis de 14 días. Sin tarjeta de crédito.",
+    haveAccount: "¿Ya tenés cuenta?",
+    signIn: "Iniciá sesión",
+    submit: "Crear cuenta",
+  },
+  forgotPassword: {
+    metaTitle: "Recuperar contraseña",
+    metaDescription: "Recibí un link para restablecer tu contraseña de HUMA.",
+    title: "Recuperá tu contraseña",
+    subtitle: "Te enviamos un enlace seguro por email.",
+    remembered: "¿La recordaste?",
+    backToLogin: "Volver al inicio de sesión",
+    sentMessage:
+      "Si existe una cuenta con ese email, recibirás un enlace para restablecer la contraseña.",
+    submit: "Enviar enlace",
+  },
+};

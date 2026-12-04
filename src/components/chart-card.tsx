@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { Download } from "lucide-react";
+import { useT } from "@/lib/i18n";
 
 type Props = {
   title: string;
@@ -57,6 +58,7 @@ export function ChartCard({
   headerExtra,
   children,
 }: Props) {
+  const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
 
   const getSvg = () => ref.current?.querySelector("svg") as SVGSVGElement | null;
@@ -113,15 +115,23 @@ export function ChartCard({
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
-                aria-label="Descargar gráfico"
+                aria-label={t("analytics.chartCard.download")}
               >
                 <Download className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={downloadPNG}>Descargar PNG</DropdownMenuItem>
-              <DropdownMenuItem onClick={downloadSVG}>Descargar SVG</DropdownMenuItem>
-              {data && <DropdownMenuItem onClick={downloadCSV}>Descargar CSV</DropdownMenuItem>}
+              <DropdownMenuItem onClick={downloadPNG}>
+                {t("analytics.chartCard.png")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={downloadSVG}>
+                {t("analytics.chartCard.svg")}
+              </DropdownMenuItem>
+              {data && (
+                <DropdownMenuItem onClick={downloadCSV}>
+                  {t("analytics.chartCard.csv")}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

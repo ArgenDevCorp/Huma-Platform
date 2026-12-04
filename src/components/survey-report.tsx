@@ -22,18 +22,19 @@ import { Button } from "@/components/ui/button";
 import { HumaIsotype } from "@/components/huma-logo";
 import { downloadBlob } from "@/lib/file-store";
 import { MIN_GROUP, responsesCsv, type analyzeRun } from "@/lib/survey-results";
+import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type Report = ReturnType<typeof analyzeRun>;
 
-// Colores de lectura: tonos de la paleta HUMA con contraste suficiente sobre blanco.
+// Reading colors: HUMA palette tones with enough contrast on white.
 export const SURVEY_COLORS = { fav: "#3A1747", neu: "#C9BFD3", unf: "#D6457F", line2: "#7254C9" };
 const STATUS_STYLE = {
   good: "bg-lima text-ciruela",
   watch: "bg-celeste text-ciruela",
   risk: "bg-rosa text-ciruela",
 } as const;
-/** Celda del mapa de calor: lima si es fortaleza, celeste si está en zona media, rosa si es foco. */
+/** Heatmap cell: lime if it is a strength, light blue if mid-range, pink if it is a focus area. */
 const heat = (v: number | null) =>
   v === null
     ? "bg-muted/50 text-muted-foreground"
@@ -42,7 +43,12 @@ const heat = (v: number | null) =>
       : v >= 60
         ? "bg-celeste/60 text-ciruela"
         : "bg-rosa text-ciruela";
-const fmtDate = (d: string) => d.split("-").reverse().join("/");
+const fmtDate = (d: string, lang: string) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString(lang === "en" ? "en-US" : "es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 
 function Section({
   title,
@@ -66,12 +72,13 @@ function Section({
   );
 }
 
-/** Barra apilada desfavorable / neutral / favorable (de izquierda a derecha). */
+/** Stacked bar unfavorable / neutral / favorable (left to right). */
 function StackedBar({ fav, neu, unf }: { fav: number; neu: number; unf: number }) {
+  const { t } = useT();
   const parts = [
-    { v: unf, c: SURVEY_COLORS.unf, t: "text-white", l: "Desfavorable" },
-    { v: neu, c: SURVEY_COLORS.neu, t: "text-ciruela", l: "Neutral" },
-    { v: fav, c: SURVEY_COLORS.fav, t: "text-crema", l: "Favorable" },
+    { v: unf, c: SURVEY_COLORS.unf, t: "text-white", l: t("surveyReport.answers.unfavorable") },
+    { v: neu, c: SURVEY_COLORS.neu, t: "text-ciruela", l: t("surveyReport.answers.neutral") },
+    { v: fav, c: SURVEY_COLORS.fav, t: "text-crema", l: t("surveyReport.answers.favorable") },
   ];
   return (
     <div className="flex h-6 w-full overflow-hidden rounded-md text-[11px] font-semibold">
@@ -93,12 +100,13 @@ function StackedBar({ fav, neu, unf }: { fav: number; neu: number; unf: number }
 }
 
 function LegendRow() {
+  const { t } = useT();
   return (
     <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
       {[
-        ["Desfavorable (1–2)", SURVEY_COLORS.unf],
-        ["Neutral (3)", SURVEY_COLORS.neu],
-        ["Favorable (4–5)", SURVEY_COLORS.fav],
+        [t("surveyReport.answers.unfavorableRange"), SURVEY_COLORS.unf],
+        [t("surveyReport.answers.neutralRange"), SURVEY_COLORS.neu],
+        [t("surveyReport.answers.favorableRange"), SURVEY_COLORS.fav],
       ].map(([l, c]) => (
         <span key={l} className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: c }} />
@@ -110,6 +118,7 @@ function LegendRow() {
 }
 
 export function SurveyReport({ report }: { report: Report }) {
+  const { t, lang } = useT();
   const ref = useRef<HTMLDivElement | null>(null);
   const r = report;
   const dimDelta = (name: string) => r.comparison?.dims.find((d) => d.name === name)?.delta;
@@ -127,18 +136,18 @@ export function SurveyReport({ report }: { report: Report }) {
       window.removeEventListener("afterprint", done);
     };
     window.addEventListener("afterprint", done);
-    toast.info('Elegí "Guardar como PDF" en la ventana de impresión.');
+    toast.info(t("surveyReport.printHint"));
     window.print();
   };
   const downloadResponses = () => {
     downloadBlob(
       new Blob(["﻿", responsesCsv(r.run, r.rawResponses)], { type: "text/csv;charset=utf-8" }),
-      `${r.run.name.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, "-")}-respuestas.csv`,
+      `${r.run.name.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, "-")}-${t("surveyReport.csvFileSuffix")}.csv`,
     );
-    toast.success("Respuestas descargadas en CSV");
+    toast.success(t("surveyReport.csvDownloaded"));
   };
 
-  // Preguntas agrupadas por dimensión, en el orden de la encuesta.
+  // Questions grouped by dimension, in survey order.
   const byDim = r.questions.reduce<Record<string, typeof r.questions>>(
     (acc, q) => ((acc[q.dimension] ??= []).push(q), acc),
     {},
@@ -146,40 +155,44 @@ export function SurveyReport({ report }: { report: Report }) {
 
   return (
     <div ref={ref} className="space-y-4">
-      {/* Encabezado */}
+      {/* Header */}
       <div className="relative overflow-hidden rounded-2xl bg-ciruela p-6 text-crema">
         <HumaIsotype
-          variant="negativo"
+          variant="negative"
           className="pointer-events-none absolute right-6 top-6 hidden h-12 w-[4.5rem] sm:block"
         />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lima">
-              Resumen inteligente
+              {t("surveyReport.header.eyebrow")}
             </p>
             <h2 className="mt-1 font-display text-2xl font-extrabold leading-tight text-crema">
               {r.run.name}
             </h2>
             <p className="mt-1 text-sm text-crema/75">
-              {r.run.area} · cerró el {fmtDate(r.run.date)} · {r.run.questions.length} preguntas
+              {t("surveyReport.header.subtitle", {
+                area: r.run.area,
+                date: fmtDate(r.run.date, lang),
+                count: r.run.questions.length,
+              })}
             </p>
           </div>
           <div className="flex gap-2 print:hidden">
             <Button size="sm" variant="secondary" className="gap-1.5" onClick={downloadResponses}>
-              <FileSpreadsheet className="h-3.5 w-3.5" /> Respuestas CSV
+              <FileSpreadsheet className="h-3.5 w-3.5" /> {t("surveyReport.header.downloadCsv")}
             </Button>
             <Button
               size="sm"
               className="gap-1.5 bg-lima text-ciruela hover:bg-lima/90"
               onClick={printReport}
             >
-              <Download className="h-3.5 w-3.5" /> Descargar PDF
+              <Download className="h-3.5 w-3.5" /> {t("surveyReport.header.downloadPdf")}
             </Button>
           </div>
         </div>
         <div className="relative mt-6 flex flex-wrap items-end gap-x-8 gap-y-4">
           <div>
-            <p className="text-xs text-crema/75">Favorabilidad general</p>
+            <p className="text-xs text-crema/75">{t("surveyReport.header.overallFavorability")}</p>
             <p className="font-display text-6xl font-extrabold leading-none text-crema">
               {r.score}
               <span className="text-2xl text-crema/70">%</span>
@@ -201,14 +214,15 @@ export function SurveyReport({ report }: { report: Report }) {
                 ) : (
                   <TrendingDown className="h-3.5 w-3.5 text-rosa" />
                 )}
-                {r.comparison.delta > 0 ? "+" : ""}
-                {r.comparison.delta} pp vs. {r.comparison.name}
+                {t("surveyReport.header.vsPrevious", {
+                  delta: `${r.comparison.delta > 0 ? "+" : ""}${r.comparison.delta}`,
+                  name: r.comparison.name,
+                })}
               </p>
             )}
           </div>
           <p className="max-w-xs pb-1 text-xs text-crema/70">
-            Porcentaje de respuestas 4 o 5 en las preguntas de escala. 75% o más es sólido; menos de
-            60%, prioritario.
+            {t("surveyReport.header.scoreExplanation")}
           </p>
         </div>
       </div>
@@ -228,26 +242,26 @@ export function SurveyReport({ report }: { report: Report }) {
 
       {/* Insights */}
       <Section
-        title="Lo que dicen los datos"
-        hint={`Calculado a partir de ${r.responses} respuestas.`}
+        title={t("surveyReport.insightsSection.title")}
+        hint={t("surveyReport.insightsSection.hint", { count: r.responses })}
       >
         <ol className="space-y-2.5">
-          {r.insights.map((t, i) => (
+          {r.insights.map((insight, i) => (
             <li key={i} className="flex gap-3 text-sm leading-relaxed">
               <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-lima text-[11px] font-bold text-ciruela">
                 {i + 1}
               </span>
-              <span>{t}</span>
+              <span>{insight}</span>
             </li>
           ))}
         </ol>
       </Section>
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        {/* Por dimensión */}
+        {/* By dimension */}
         <Section
-          title="Resultado por dimensión"
-          hint="Favorabilidad de cada tema, de mayor a menor."
+          title={t("surveyReport.byDimension.title")}
+          hint={t("surveyReport.byDimension.hint")}
         >
           <ul className="space-y-3">
             {r.dims.map((d) => {
@@ -291,17 +305,17 @@ export function SurveyReport({ report }: { report: Report }) {
           </ul>
         </Section>
 
-        {/* NPS / Sí-No / antigüedad */}
+        {/* NPS / Yes-No / tenure */}
         <div className="space-y-4">
           {r.nps.map((n) => (
             <Section
               key={n.id}
               title={
                 n.label === "eNPS"
-                  ? "eNPS · recomendación como empleador"
-                  : "NPS · recomendación del curso"
+                  ? t("surveyReport.npsSection.enpsTitle")
+                  : t("surveyReport.npsSection.npsTitle")
               }
-              hint="Promotores (9–10) menos detractores (0–6)."
+              hint={t("surveyReport.npsSection.hint")}
             >
               <p className="font-display text-4xl font-extrabold">
                 {n.score > 0 ? "+" : ""}
@@ -309,9 +323,24 @@ export function SurveyReport({ report }: { report: Report }) {
               </p>
               <div className="mt-3 flex h-6 overflow-hidden rounded-md text-[11px] font-semibold">
                 {[
-                  { v: n.detractors, c: SURVEY_COLORS.unf, t: "text-white", l: "Detractores" },
-                  { v: n.passives, c: SURVEY_COLORS.neu, t: "text-ciruela", l: "Pasivos" },
-                  { v: n.promoters, c: SURVEY_COLORS.fav, t: "text-crema", l: "Promotores" },
+                  {
+                    v: n.detractors,
+                    c: SURVEY_COLORS.unf,
+                    t: "text-white",
+                    l: t("surveyReport.npsSection.detractors"),
+                  },
+                  {
+                    v: n.passives,
+                    c: SURVEY_COLORS.neu,
+                    t: "text-ciruela",
+                    l: t("surveyReport.npsSection.passives"),
+                  },
+                  {
+                    v: n.promoters,
+                    c: SURVEY_COLORS.fav,
+                    t: "text-crema",
+                    l: t("surveyReport.npsSection.promoters"),
+                  },
                 ].map(
                   (p) =>
                     p.v > 0 && (
@@ -327,7 +356,11 @@ export function SurveyReport({ report }: { report: Report }) {
                 )}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {n.detractors}% detractores · {n.passives}% pasivos · {n.promoters}% promotores
+                {t("surveyReport.npsSection.breakdown", {
+                  detractors: n.detractors,
+                  passives: n.passives,
+                  promoters: n.promoters,
+                })}
               </p>
             </Section>
           ))}
@@ -336,15 +369,15 @@ export function SurveyReport({ report }: { report: Report }) {
               <p className="font-display text-4xl font-extrabold">
                 {y.yes}%
                 <span className="ml-2 text-sm font-normal text-muted-foreground">
-                  respondió que sí
+                  {t("surveyReport.yesNo.answeredYes")}
                 </span>
               </p>
             </Section>
           ))}
           {r.tenureGroups.some((g) => g.fav !== null) && (
             <Section
-              title="Según antigüedad"
-              hint={`Grupos con menos de ${MIN_GROUP} respuestas no se muestran.`}
+              title={t("surveyReport.tenureSection.title")}
+              hint={t("surveyReport.tenureSection.hint", { min: MIN_GROUP })}
             >
               <ul className="space-y-2 text-sm">
                 {r.tenureGroups.map((g) => (
@@ -369,8 +402,8 @@ export function SurveyReport({ report }: { report: Report }) {
         </div>
       </div>
 
-      {/* Por pregunta */}
-      <Section title="Resultado por pregunta" hint="Distribución de respuestas en cada afirmación.">
+      {/* By question */}
+      <Section title={t("surveyReport.byQuestion.title")} hint={t("surveyReport.byQuestion.hint")}>
         <LegendRow />
         <div className="mt-4 space-y-5">
           {Object.entries(byDim).map(([dim, qs]) => (
@@ -386,7 +419,9 @@ export function SurveyReport({ report }: { report: Report }) {
                   >
                     <p className="text-sm">
                       {q.text}{" "}
-                      <span className="text-xs text-muted-foreground">· prom. {q.mean}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("surveyReport.byQuestion.mean", { mean: q.mean })}
+                      </span>
                     </p>
                     <StackedBar fav={q.fav} neu={q.neu} unf={q.unf} />
                   </li>
@@ -397,19 +432,25 @@ export function SurveyReport({ report }: { report: Report }) {
         </div>
       </Section>
 
-      {/* Mapa de calor por área */}
+      {/* Heatmap by area */}
       {shownAreas.length > 1 && (
         <Section
-          title="Mapa por área"
-          hint={`Favorabilidad por área y dimensión. Lima: fortaleza (75%+) · celeste: atención (60–74%) · rosa: foco (<60%). Áreas con menos de ${MIN_GROUP} respuestas no se muestran para cuidar el anonimato.`}
+          title={t("surveyReport.heatmap.title")}
+          hint={t("surveyReport.heatmap.hint", { min: MIN_GROUP })}
         >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] border-separate border-spacing-1 text-xs">
               <thead>
                 <tr>
-                  <th className="text-left font-semibold text-muted-foreground">Área</th>
-                  <th className="font-semibold text-muted-foreground">Particip.</th>
-                  <th className="font-semibold text-muted-foreground">General</th>
+                  <th className="text-left font-semibold text-muted-foreground">
+                    {t("surveyReport.heatmap.area")}
+                  </th>
+                  <th className="font-semibold text-muted-foreground">
+                    {t("surveyReport.heatmap.participation")}
+                  </th>
+                  <th className="font-semibold text-muted-foreground">
+                    {t("surveyReport.heatmap.overall")}
+                  </th>
                   {dimNames.length > 1 &&
                     dimNames.map((d) => (
                       <th key={d} className="font-semibold text-muted-foreground">
@@ -446,9 +487,9 @@ export function SurveyReport({ report }: { report: Report }) {
         </Section>
       )}
 
-      {/* Evolución */}
+      {/* Evolution */}
       {r.trend.length > 1 && (
-        <Section title="Evolución" hint="Ediciones anteriores de la misma encuesta.">
+        <Section title={t("surveyReport.trend.title")} hint={t("surveyReport.trend.hint")}>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={r.trend} margin={{ left: -10, right: 10 }}>
@@ -465,7 +506,7 @@ export function SurveyReport({ report }: { report: Report }) {
                 <Line
                   type="monotone"
                   dataKey="fav"
-                  name="Favorabilidad"
+                  name={t("surveyReport.trend.favorability")}
                   stroke={SURVEY_COLORS.fav}
                   strokeWidth={3}
                   dot={{ r: 4 }}
@@ -473,7 +514,7 @@ export function SurveyReport({ report }: { report: Report }) {
                 <Line
                   type="monotone"
                   dataKey="participation"
-                  name="Participación"
+                  name={t("surveyReport.trend.participation")}
                   stroke={SURVEY_COLORS.line2}
                   strokeWidth={2}
                   strokeDasharray="5 4"
@@ -485,30 +526,35 @@ export function SurveyReport({ report }: { report: Report }) {
         </Section>
       )}
 
-      {/* Comentarios */}
+      {/* Comments */}
       {r.comments.some((c) => c.total > 0) && (
-        <Section title="Qué dijeron" hint="Los temas más repetidos en las respuestas abiertas.">
+        <Section
+          title={t("surveyReport.commentsSection.title")}
+          hint={t("surveyReport.commentsSection.hint")}
+        >
           <div className="grid gap-4 md:grid-cols-2">
             {r.comments
               .filter((c) => c.total > 0)
               .map((c) => (
                 <div key={c.id}>
                   <p className="text-sm font-semibold">{c.question}</p>
-                  <p className="text-xs text-muted-foreground">{c.total} comentarios</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("surveyReport.commentsSection.count", { count: c.total })}
+                  </p>
                   <ul className="mt-2 space-y-2">
-                    {c.top.map((t) => (
+                    {c.top.map((item) => (
                       <li
-                        key={t.text}
+                        key={item.text}
                         className={cn(
                           "flex gap-2 rounded-xl p-3 text-sm",
                           c.tone === "valora" ? "bg-lima/25" : "bg-rosa/20",
                         )}
                       >
                         <MessageSquareQuote className="mt-0.5 h-4 w-4 shrink-0 text-ciruela/70" />
-                        <span className="flex-1">“{t.text}”</span>
-                        {t.count > 1 && (
+                        <span className="flex-1">“{item.text}”</span>
+                        {item.count > 1 && (
                           <span className="shrink-0 text-xs font-semibold text-muted-foreground">
-                            ×{t.count}
+                            ×{item.count}
                           </span>
                         )}
                       </li>
@@ -520,24 +566,24 @@ export function SurveyReport({ report }: { report: Report }) {
         </Section>
       )}
 
-      {/* Plan de acción */}
+      {/* Action plan */}
       <section className="rounded-2xl border-2 border-ciruela bg-card p-5 break-inside-avoid">
         <div className="flex items-center gap-2">
           <span className="grid h-8 w-8 place-items-center rounded-full bg-ciruela text-lima">
             <Target className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="font-display text-base font-extrabold">Plan de acción sugerido</h3>
-            <p className="text-xs text-muted-foreground">
-              Basado en las dimensiones y áreas con menor favorabilidad.
-            </p>
+            <h3 className="font-display text-base font-extrabold">
+              {t("surveyReport.planSection.title")}
+            </h3>
+            <p className="text-xs text-muted-foreground">{t("surveyReport.planSection.hint")}</p>
           </div>
         </div>
         <ol className="mt-4 space-y-3">
           {[
             ...r.plan.general.map((p) => ({ tag: p.focus, text: p.action })),
             ...r.plan.areas.map((p) => ({ tag: `${p.area} · ${p.focus}`, text: p.action })),
-            { tag: "Cierre del ciclo", text: r.plan.closing },
+            { tag: t("surveyReport.planSection.closingTag"), text: r.plan.closing },
           ].map((p, i) => (
             <li key={i} className="flex gap-3">
               <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-lima text-xs font-bold text-ciruela">
@@ -555,8 +601,7 @@ export function SurveyReport({ report }: { report: Report }) {
       </section>
 
       <p className="text-center text-[11px] text-muted-foreground">
-        Respuestas de demostración generadas a partir de la nómina · los resultados se calculan con
-        esas respuestas.
+        {t("surveyReport.demoFootnote")}
       </p>
     </div>
   );

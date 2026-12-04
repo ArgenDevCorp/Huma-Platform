@@ -10,23 +10,23 @@ import {
 import { useEffect } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { translate, useT } from "@/lib/i18n";
 
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
+  const { t } = useT();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist.
-        </p>
+        <h2 className="mt-4 text-xl font-semibold">{t("shell.notFound.title")}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">{t("shell.notFound.body")}</p>
         <Link
           to="/"
           className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
-          Go home
+          {t("shell.notFound.goHome")}
         </Link>
       </div>
     </div>
@@ -36,13 +36,12 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: import("@tanstack/react-router").ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const { t } = useT();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold">Esta pantalla no se pudo abrir</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Probá de nuevo. Si vuelve a pasar, sacale una captura a este mensaje así lo revisamos:
-        </p>
+        <h1 className="text-xl font-semibold">{t("shell.error.title")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t("shell.error.body")}</p>
         <p className="mt-3 break-words rounded-md bg-muted px-3 py-2 font-mono text-xs">
           {(error as Error)?.message || String(error)}
         </p>
@@ -54,13 +53,13 @@ function ErrorComponent({ error, reset }: import("@tanstack/react-router").Error
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
-            Probar de nuevo
+            {t("shell.error.retry")}
           </button>
           <button
             onClick={() => window.location.reload()}
             className="inline-flex items-center justify-center rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
           >
-            Recargar la página
+            {t("shell.error.reload")}
           </button>
         </div>
       </div>
@@ -73,15 +72,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "HUMA — Entendé cómo se siente tu empresa por dentro" },
+      { title: translate("shell.meta.title") },
       {
         name: "description",
-        content: "Plataforma de RRHH para onboarding, clima laboral y analítica de personas.",
+        content: translate("shell.meta.description"),
       },
-      { property: "og:title", content: "HUMA — Plataforma de RRHH" },
+      { property: "og:title", content: translate("shell.meta.ogTitle") },
       {
         property: "og:description",
-        content: "Onboarding, clima laboral y analítica de personas en un solo lugar.",
+        content: translate("shell.meta.ogDescription"),
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -91,8 +90,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        // Brief de marca: Bricolage Grotesque (títulos) y Area Normal (textos).
-        // Area Normal es una fuente comercial: si no está instalada se usa Inter.
+        // Brand brief: Bricolage Grotesque (titles) and Area Normal (body text).
+        // Area Normal is a commercial font: if it is not installed, Inter is used.
         href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Inter:wght@400;500;600;700&display=swap",
       },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
@@ -123,7 +122,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => {
-    // Aplica el tema guardado en Ajustes (claro / oscuro).
+    // Applies the theme saved in Settings (light / dark).
     try {
       const raw = localStorage.getItem("huma-theme");
       const theme = raw ? (JSON.parse(raw) as string) : "light";
@@ -133,9 +132,9 @@ function RootComponent() {
     }
   }, []);
   useEffect(() => {
-    // Si se publicó una versión nueva mientras la pestaña estaba abierta, las pantallas que
-    // todavía no se cargaron apuntan a archivos viejos y no abren: se recarga una vez para traer
-    // la versión actual.
+    // If a new version was published while the tab was open, screens that
+    // have not loaded yet point to old files and do not open: reload once to fetch
+    // the current version.
     const onPreloadError = (e: Event) => {
       e.preventDefault();
       if (sessionStorage.getItem("huma-reloaded-for-update")) return;
