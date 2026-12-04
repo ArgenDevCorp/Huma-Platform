@@ -6,10 +6,18 @@
   "compatibility_date": "2025-09-24",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Solo dominios propios: *.workers.dev quedaría fuera de Cloudflare Access.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "huma.sekai.com.ar", "custom_domain": true }],
   "env": {
     "staging": {
       "name": "huma-web-staging",
       "observability": { "enabled": true },
+      "workers_dev": false,
+      "preview_urls": false,
+      // Un solo nivel bajo sekai.com.ar: lo cubre el certificado universal (*.sekai.com.ar).
+      "routes": [{ "pattern": "huma-staging.sekai.com.ar", "custom_domain": true }],
     },
   },
 }
