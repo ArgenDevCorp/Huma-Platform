@@ -7,3 +7,8 @@
 LOVABLE_API_KEY=
 GOOGLE_MAIL_API_KEY=
 GOOGLE_SHEETS_API_KEY=
+
+# Supabase (proyecto huma-staging para desarrollo local).
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
