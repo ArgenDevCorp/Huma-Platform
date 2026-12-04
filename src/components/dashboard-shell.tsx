@@ -1,11 +1,30 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  BarChart3, LayoutDashboard, ClipboardList,
-  HeartPulse, Settings, LogOut, Calendar as CalendarIcon,
-  Users, UserMinus, FolderOpen, Sliders, FileText, FileSignature, Menu,
+  BarChart3,
+  LayoutDashboard,
+  ClipboardList,
+  HeartPulse,
+  Settings,
+  LogOut,
+  Calendar as CalendarIcon,
+  Users,
+  UserMinus,
+  FolderOpen,
+  Sliders,
+  FileText,
+  FileSignature,
+  Menu,
+  type LucideIcon,
 } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 
 import { HandTick, HandUnderline } from "@/components/brand";
 import { HumaLogo } from "@/components/huma-logo";
@@ -15,23 +34,63 @@ import { useT } from "@/lib/i18n";
 import { fullName, initialsOf, readCurrentUser, type CurrentUser } from "@/lib/current-user";
 
 // En el servidor no hay localStorage: se arranca con la persona de la demo y se actualiza al montar.
-const readCurrentUserSafe = (): CurrentUser => ({ firstName: "Sofía", lastName: "Almeida", role: "HR Partner" });
+const readCurrentUserSafe = (): CurrentUser => ({
+  firstName: "Sofía",
+  lastName: "Almeida",
+  role: "HR Partner",
+});
 import { AutoTranslate } from "@/components/auto-translate";
 
-type NavItem = { id: string; to: string; label: string; icon: any; exact: boolean };
+type NavItem = { id: string; to: string; label: string; icon: LucideIcon; exact: boolean };
 const NAV_DEFAULT: NavItem[] = [
-  { id: "overview",    to: "/dashboard",              label: "Inicio",         icon: LayoutDashboard, exact: true },
-  { id: "onboarding",  to: "/dashboard/onboarding",   label: "Onboarding",     icon: ClipboardList,   exact: false },
-  { id: "payroll",     to: "/dashboard/payroll",      label: "Nómina",         icon: Users,           exact: false },
-  { id: "records",     to: "/dashboard/records",      label: "Legajos",        icon: FolderOpen,      exact: false },
-  { id: "documents",   to: "/dashboard/documents",    label: "Documentos",     icon: FileSignature,   exact: false },
-  { id: "offboarding", to: "/dashboard/offboarding",  label: "Offboarding",    icon: UserMinus,       exact: false },
-  { id: "calendar",    to: "/dashboard/calendar",     label: "Calendarios",    icon: CalendarIcon,    exact: false },
-  { id: "analytics",   to: "/dashboard/analytics",    label: "Analytics",      icon: BarChart3,       exact: false },
-  { id: "surveys",     to: "/dashboard/surveys",      label: "Encuestas",      icon: HeartPulse,      exact: false },
-  { id: "templates",   to: "/dashboard/templates",    label: "Plantillas",     icon: FileText,        exact: false },
-  { id: "admin",       to: "/dashboard/admin",        label: "Administración", icon: Settings,        exact: false },
-  { id: "settings",    to: "/dashboard/settings",     label: "Ajustes",        icon: Sliders,         exact: false },
+  { id: "overview", to: "/dashboard", label: "Inicio", icon: LayoutDashboard, exact: true },
+  {
+    id: "onboarding",
+    to: "/dashboard/onboarding",
+    label: "Onboarding",
+    icon: ClipboardList,
+    exact: false,
+  },
+  { id: "payroll", to: "/dashboard/payroll", label: "Nómina", icon: Users, exact: false },
+  { id: "records", to: "/dashboard/records", label: "Legajos", icon: FolderOpen, exact: false },
+  {
+    id: "documents",
+    to: "/dashboard/documents",
+    label: "Documentos",
+    icon: FileSignature,
+    exact: false,
+  },
+  {
+    id: "offboarding",
+    to: "/dashboard/offboarding",
+    label: "Offboarding",
+    icon: UserMinus,
+    exact: false,
+  },
+  {
+    id: "calendar",
+    to: "/dashboard/calendar",
+    label: "Calendarios",
+    icon: CalendarIcon,
+    exact: false,
+  },
+  {
+    id: "analytics",
+    to: "/dashboard/analytics",
+    label: "Analytics",
+    icon: BarChart3,
+    exact: false,
+  },
+  { id: "surveys", to: "/dashboard/surveys", label: "Encuestas", icon: HeartPulse, exact: false },
+  {
+    id: "templates",
+    to: "/dashboard/templates",
+    label: "Plantillas",
+    icon: FileText,
+    exact: false,
+  },
+  { id: "admin", to: "/dashboard/admin", label: "Administración", icon: Settings, exact: false },
+  { id: "settings", to: "/dashboard/settings", label: "Ajustes", icon: Sliders, exact: false },
 ];
 
 const ORDER_KEY = "huma-menu-order";
@@ -57,9 +116,15 @@ export function DashboardShell() {
 
   useEffect(() => {
     const applyAll = () => {
-      const order = readLocal<{ id: string; label: string; enabled?: boolean }[] | null>(ORDER_KEY, null);
+      const order = readLocal<{ id: string; label: string; enabled?: boolean }[] | null>(
+        ORDER_KEY,
+        null,
+      );
       if (order && order.length) {
-        const byId = Object.fromEntries(NAV_DEFAULT.map((n) => [n.id, n])) as Record<string, NavItem>;
+        const byId = Object.fromEntries(NAV_DEFAULT.map((n) => [n.id, n])) as Record<
+          string,
+          NavItem
+        >;
         const next: NavItem[] = order
           .filter((o) => o.enabled !== false)
           .map((o) => byId[o.id])
@@ -84,7 +149,12 @@ export function DashboardShell() {
     };
   }, []);
 
-  const initials = (companyName || "HUMA").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const initials = (companyName || "HUMA")
+    .split(" ")
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 
   // El mismo menú se usa en la barra lateral (escritorio) y en el panel del celular.
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -104,14 +174,22 @@ export function DashboardShell() {
         >
           {active ? (
             <span className="relative h-4 w-4 shrink-0 rounded-[2px] border-[1.5px] border-ciruela dark:border-crema">
-              <HandTick className="absolute -left-[1px] -top-[6px] h-[22px] w-[22px] text-rosa" width={2.4} />
+              <HandTick
+                className="absolute -left-[1px] -top-[6px] h-[22px] w-[22px] text-rosa"
+                width={2.4}
+              />
             </span>
           ) : (
             <n.icon className="h-4 w-4 shrink-0" />
           )}
           <span className="relative">
             {t(n.label)}
-            {active && <HandUnderline className="absolute -bottom-1.5 -left-1 h-2 w-[calc(100%+0.5rem)] text-rosa" width={2} />}
+            {active && (
+              <HandUnderline
+                className="absolute -bottom-1.5 -left-1 h-2 w-[calc(100%+0.5rem)] text-rosa"
+                width={2}
+              />
+            )}
           </span>
         </Link>
       );
@@ -127,7 +205,11 @@ export function DashboardShell() {
           </Link>
           <div className="flex items-center gap-2">
             {logo ? (
-              <img src={logo} alt={companyName} className="h-8 w-8 rounded-md object-contain bg-background/60 p-1" />
+              <img
+                src={logo}
+                alt={companyName}
+                className="h-8 w-8 rounded-md object-contain bg-background/60 p-1"
+              />
             ) : (
               <div className="grid h-8 w-8 place-items-center rounded-md bg-primary/15 text-[11px] font-bold text-primary">
                 {initials}
@@ -136,12 +218,12 @@ export function DashboardShell() {
             <span className="truncate text-sm font-semibold">{companyName}</span>
           </div>
         </div>
-        <nav className="relative z-10 flex-1 space-y-1 overflow-y-auto p-3">
-          {navLinks()}
-        </nav>
+        <nav className="relative z-10 flex-1 space-y-1 overflow-y-auto p-3">{navLinks()}</nav>
         <div className="relative z-10 border-t border-sidebar-border p-4">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-rosa text-ciruela text-sm font-semibold">{initialsOf(user)}</div>
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-rosa text-ciruela text-sm font-semibold">
+              {initialsOf(user)}
+            </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{fullName(user)}</p>
               <p className="truncate text-xs text-muted-foreground">{t(user.role)}</p>
@@ -154,21 +236,31 @@ export function DashboardShell() {
           <div className="flex items-center gap-2 lg:hidden">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <button type="button" aria-label={t("Abrir menú")} className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-muted">
+                <button
+                  type="button"
+                  aria-label={t("Abrir menú")}
+                  className="grid h-10 w-10 place-items-center rounded-full transition-colors hover:bg-muted"
+                >
                   <Menu className="h-5 w-5" />
                 </button>
               </SheetTrigger>
               <SheetContent side="left" className="flex w-72 flex-col gap-0 bg-sidebar p-0">
                 <SheetHeader className="border-b border-sidebar-border px-5 py-4 text-left">
-                  <SheetTitle><HumaLogo size="sm" /></SheetTitle>
-                  <SheetDescription className="truncate text-sm font-semibold text-foreground">{companyName}</SheetDescription>
+                  <SheetTitle>
+                    <HumaLogo size="sm" />
+                  </SheetTitle>
+                  <SheetDescription className="truncate text-sm font-semibold text-foreground">
+                    {companyName}
+                  </SheetDescription>
                 </SheetHeader>
                 <nav className="flex-1 space-y-1 overflow-y-auto p-3">
                   {navLinks(() => setMobileOpen(false))}
                 </nav>
               </SheetContent>
             </Sheet>
-            <Link to="/"><HumaLogo size="sm" /></Link>
+            <Link to="/">
+              <HumaLogo size="sm" />
+            </Link>
           </div>
           <div className="hidden lg:block" />
           <div className="flex items-center gap-2">
