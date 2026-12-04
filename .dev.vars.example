@@ -1,0 +1,9 @@
+# Copiar a .dev.vars (ignorado por git) para desarrollo local.
+# En Cloudflare se cargan con: bunx wrangler secret put <NOMBRE> [--env staging]
+# Nunca usar prefijo VITE_ para secretos: se inyectarían en el bundle del cliente.
+
+# Formulario de contacto (src/lib/contact.functions.ts) — hoy vía connector gateway de Lovable.
+# Se reemplazan cuando el formulario pase a DB propia + proveedor de mail (plan B4).
+LOVABLE_API_KEY=
+GOOGLE_MAIL_API_KEY=
+GOOGLE_SHEETS_API_KEY=
