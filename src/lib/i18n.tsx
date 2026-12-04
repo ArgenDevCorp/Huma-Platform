@@ -1,117 +1,50 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { catalogs, type Lang } from "@/locales";
 
 /**
- * Lightweight global i18n foundation.
+ * Global i18n.
  *
- * HOW OTHER SCREENS OPT IN (incremental migration):
- *   import { useT } from "@/lib/i18n";
- *   function MyScreen() {
- *     const { t } = useT();
- *     return <h1>{t("Resumen")}</h1>; // shows "Resumen" in es, "Overview" in en
- *   }
+ *   const { t } = useT();
+ *   t("records.title")                 // looks up src/locales/<lang>/records.ts
+ *   t("records.count", { count: 3 })   // uses records.count_one / records.count_other
+ *   t("common.hello", { name: "Ana" }) // "Hola {name}" -> "Hola Ana"
  *
- * Untranslated strings are safe: when lang === "es", t(key) returns the key
- * unchanged (Spanish is the source language), and when lang === "en" but the
- * key has no dictionary entry, t() falls back to the key (or the optional
- * `fallback` argument) so nothing ever breaks.
+ * Spanish is the source language. A key missing in English falls back to
+ * Spanish, and a key missing everywhere returns the key itself, so a gap is
+ * visible but never breaks rendering. Outside React use translate().
  *
- * This module is a plain module-level store (via useSyncExternalStore), so
- * no <Provider> wrapping is required anywhere — any component can just call
- * useT() and stay in sync with every other consumer.
+ * The language lives in a module-level store (useSyncExternalStore), so no
+ * provider is needed.
  */
 
-export type Lang = "es" | "en";
+export type { Lang };
+export type TranslateVars = Record<string, string | number>;
 
 const LANG_KEY = "huma-lang";
-
-const dictionary: Record<string, string> = {
-  // Sidebar / nav
-  Resumen: "Overview",
-  Inicio: "Home",
-  Onboarding: "Onboarding",
-  Nómina: "Payroll",
-  Legajos: "Records",
-  Documentos: "Documents",
-  Offboarding: "Offboarding",
-  Calendarios: "Calendars",
-  Analytics: "Analytics",
-  Encuestas: "Surveys",
-  Plantillas: "Templates",
-  Administración: "Administration",
-  Ajustes: "Settings",
-  Salir: "Log out",
-  "Admin de RRHH": "HR Admin",
-
-  // Common UI words
-  Buscar: "Search",
-  Guardar: "Save",
-  Cancelar: "Cancel",
-  Eliminar: "Delete",
-  Editar: "Edit",
-  Ver: "View",
-  Descargar: "Download",
-  Nuevo: "New",
-  Filtros: "Filters",
-  Área: "Area",
-  País: "Country",
-  Puesto: "Position",
-  Estado: "Status",
-  Acciones: "Actions",
-  Fecha: "Date",
-  Nombre: "Name",
-  Correo: "Email",
-  Hoy: "Today",
-  Mañana: "Tomorrow",
-  "Próximos 7 días": "Next 7 days",
-  Pendiente: "Pending",
-  Completado: "Completed",
-
-  // Page titles
-  RESUMEN: "OVERVIEW",
-  ONBOARDING: "ONBOARDING",
-  NÓMINA: "PAYROLL",
-  LEGAJOS: "RECORDS",
-  DOCUMENTOS: "DOCUMENTS",
-  OFFBOARDING: "OFFBOARDING",
-  CALENDARIO: "CALENDAR",
-  ANALYTICS: "ANALYTICS",
-  ENCUESTAS: "SURVEYS",
-  PLANTILLAS: "TEMPLATES",
-  ADMINISTRACIÓN: "ADMINISTRATION",
-
-  // Settings screen
-  AJUSTES: "SETTINGS",
-  Apariencia: "Appearance",
-  "Modo claro": "Light mode",
-  "Modo oscuro": "Dark mode",
-  "Violetas oscuros y grises cálidos.": "Deep violets and warm grays.",
-  "Fondos claros y colores HUMA.": "Light backgrounds and HUMA colors.",
-  Idioma: "Language",
-  Español: "Spanish",
-  English: "English",
-  "Personalizar menú": "Customize menu",
-  "Arrastrá los ítems para reordenar el menú lateral y usá el interruptor para mostrar u ocultar cada sección.":
-    "Drag items to reorder the sidebar and use the switch to show or hide each section.",
-  "Restaurar orden": "Restore default",
-  "Nombre de la empresa": "Company name",
-  "Se usa como iniciales si no cargás un logo del workspace.":
-    "Used as initials when no workspace logo is uploaded.",
-  Logos: "Logos",
-  "Logo del espacio de trabajo": "Workspace logo",
-  "Logo institucional de la empresa": "Institutional logo",
-
-  // KPI / section titles used across the dashboard
-  "Empleados activos": "Active employees",
-  "Nuevos ingresos": "New hires",
-  Bajas: "Departures",
-  Ausentismo: "Absenteeism",
-  Cumpleaños: "Birthdays",
-  Vencimientos: "Expirations",
-  "Tareas pendientes": "Pending tasks",
-  Notificaciones: "Notifications",
-  "Actividad reciente": "Recent activity",
-  "Próximos eventos": "Upcoming events",
+const pluralRules: Record<Lang, Intl.PluralRules> = {
+  es: new Intl.PluralRules("es"),
+  en: new Intl.PluralRules("en"),
 };
+
+function lookup(lang: Lang, key: string): string | undefined {
+  return catalogs[lang][key] ?? catalogs.es[key];
+}
+
+export function translate(key: string, vars?: TranslateVars, lang: Lang = currentLang): string {
+  let msg: string | undefined;
+  if (vars && typeof vars.count === "number") {
+    msg =
+      lookup(lang, `${key}_${pluralRules[lang].select(vars.count)}`) ??
+      lookup(lang, `${key}_other`);
+  }
+  msg ??= lookup(lang, key);
+  if (msg === undefined) {
+    if (import.meta.env.DEV) console.warn(`[i18n] missing key: ${key}`);
+    return key;
+  }
+  if (!vars) return msg;
+  return msg.replace(/{(w+)}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
+}
 
 // ---- module-level store -----------------------------------------------
 
@@ -199,7 +132,7 @@ function getServerSnapshot(): Lang {
 export function useT(): {
   lang: Lang;
   setLanguage: (lang: Lang) => void;
-  t: (key: string, fallback?: string) => string;
+  t: (key: string, vars?: TranslateVars) => string;
 } {
   const lang = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
@@ -207,13 +140,7 @@ export function useT(): {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const t = useCallback(
-    (key: string, fallback?: string) => {
-      if (lang === "es") return key;
-      return dictionary[key] ?? fallback ?? key;
-    },
-    [lang],
-  );
+  const t = useCallback((key: string, vars?: TranslateVars) => translate(key, vars, lang), [lang]);
 
   return { lang, setLanguage, t };
 }
