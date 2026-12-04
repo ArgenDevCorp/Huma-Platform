@@ -1,6 +1,6 @@
-// Plantel de demostración: ~276 colaboradores activos y ~34 bajas desde 2024, generados
-// con una semilla fija (siempre son los mismos). Junto con las personas con nombre de
-// sample-data forman la nómina que usan Nómina, Legajos, Resumen y Analytics.
+// Demo roster: ~276 active employees and ~34 exits since 2024, generated
+// with a fixed seed (always the same ones). Together with the named people in
+// sample-data they form the payroll used by Payroll, Records, Home and Analytics.
 import type { Employee, Exit } from "@/lib/sample-data";
 
 export type Gender = "Mujer" | "Hombre" | "No binario";
@@ -16,7 +16,7 @@ export type DemoExtras = {
   type: "Renuncia" | "Desvinculación";
 };
 
-// Generador pseudoaleatorio determinístico (mulberry32).
+// Deterministic pseudo-random generator (mulberry32).
 function rng(seed: number) {
   return () => {
     seed |= 0;
@@ -242,7 +242,7 @@ function person(ref: string) {
     const c = weighted(COUNTRIES.map(([c, o, w]) => [[c, o] as const, w] as const));
     return c;
   })();
-  const age = 22 + Math.floor(Math.pow(rand(), 1.6) * 36); // más gente joven que mayor
+  const age = 22 + Math.floor(Math.pow(rand(), 1.6) * 36); // more young people than older
   const birthday = iso(2026 - age, 1 + Math.floor(rand() * 12), 1 + Math.floor(rand() * 28));
   const email = `${slug(name)}@huma.com`;
   return {
@@ -259,7 +259,7 @@ function person(ref: string) {
   };
 }
 
-// Ingresos con crecimiento: más contrataciones en los últimos años.
+// Hires with growth: more hiring in recent years.
 const HIRE_YEARS = [
   [2019, 5],
   [2020, 6],
@@ -306,8 +306,8 @@ export const demoEmployees: (Employee & { gender: Gender })[] = Array.from(
 
 export const demoExitExtras: Record<string, DemoExtras> = {};
 
-// Bajas en curso: su último día cae en las próximas semanas (relativo a hoy), así
-// Offboarding siempre tiene procesos para seguir en la demo.
+// Exits in progress: their last day falls in the coming weeks (relative to today), so
+// Offboarding always has processes to follow in the demo.
 const inDays = (n: number) => {
   const d = new Date();
   d.setDate(d.getDate() + n);
@@ -327,7 +327,7 @@ export const demoLeaving: {
 export const demoExits: Exit[] = Array.from({ length: 34 }, (_, i) => {
   const p = person(`X-${930 + i}`);
   const exitDate = randomDate(2024, LAST_DATE);
-  // ~40% de las bajas ocurren en el primer año (rotación temprana).
+  // ~40% of exits happen in the first year (early turnover).
   const early = rand() < 0.4;
   const daysBefore = early ? 20 + Math.floor(rand() * 330) : 365 + Math.floor(rand() * 365 * 5);
   const joined = new Date(Date.parse(exitDate) - daysBefore * 86400000).toISOString().slice(0, 10);

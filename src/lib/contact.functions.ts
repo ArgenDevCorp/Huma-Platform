@@ -6,20 +6,20 @@ const INBOX = "opsbyhuma@gmail.com";
 
 const schema = z.object({
   form: z.enum(["Contratar HUMA", "Convertirte en Partner"]),
-  nombre: z.string().trim().min(1).max(100),
-  apellido: z.string().trim().min(1).max(100),
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
   email: z.string().trim().email().max(255),
-  empresa: z.string().trim().max(200).default(""),
-  pais: z.string().trim().max(100).default(""),
-  telefono: z.string().trim().max(50).default(""),
+  company: z.string().trim().max(200).default(""),
+  country: z.string().trim().max(100).default(""),
+  phone: z.string().trim().max(50).default(""),
   plan: z.string().trim().max(100).default(""),
-  empleados: z.string().trim().max(50).default(""),
+  employees: z.string().trim().max(50).default(""),
   extra: z.record(z.string(), z.string().max(2000)).default({}),
 });
 
 const b64 = (s: string) =>
   btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(""));
-// Solo ASCII imprimible va sin codificar; cualquier otro (incluidos \r\n) se codifica en RFC 2047.
+// Only printable ASCII goes unencoded; anything else (including \r\n) is RFC 2047-encoded.
 const header = (v: string) => (/^[\x20-\x7E]*$/.test(v) ? v : `=?UTF-8?B?${b64(v)}?=`);
 
 async function gw(url: string, key: string, body: unknown) {
@@ -50,42 +50,42 @@ export const submitContactForm = createServerFn({ method: "POST" })
     const extraText = Object.entries(data.extra)
       .map(([k, v]) => `${k}: ${v}`)
       .join(" | ");
-    const fecha = new Date().toLocaleString("es-AR", {
+    const receivedAt = new Date().toLocaleString("es-AR", {
       timeZone: "America/Argentina/Buenos_Aires",
     });
     const row = [
-      fecha,
-      data.nombre,
-      data.apellido,
+      receivedAt,
+      data.firstName,
+      data.lastName,
       data.email,
-      data.empresa,
-      data.pais,
-      data.telefono,
+      data.company,
+      data.country,
+      data.phone,
       data.plan,
-      data.empleados,
+      data.employees,
       extraText,
     ];
     const sheet = data.form === "Contratar HUMA" ? "Contratar HUMA" : "Partners";
 
     const lines = [
       `Formulario: ${data.form}`,
-      `Nombre: ${data.nombre}`,
-      `Apellido: ${data.apellido}`,
+      `Nombre: ${data.firstName}`,
+      `Apellido: ${data.lastName}`,
       `Email empresarial: ${data.email}`,
-      `Empresa: ${data.empresa || "-"}`,
-      `País: ${data.pais || "-"}`,
-      `Teléfono: ${data.telefono || "-"}`,
+      `Empresa: ${data.company || "-"}`,
+      `País: ${data.country || "-"}`,
+      `Teléfono: ${data.phone || "-"}`,
       `Plan seleccionado: ${data.plan || "-"}`,
-      `Cantidad de colaboradores: ${data.empleados || "-"}`,
+      `Cantidad de colaboradores: ${data.employees || "-"}`,
       ...Object.entries(data.extra).map(([k, v]) => `${k}: ${v || "-"}`),
       "",
-      `Recibido: ${fecha}`,
+      `Recibido: ${receivedAt}`,
     ];
     const raw = b64(
       [
         `To: ${INBOX}`,
         `Reply-To: ${data.email}`,
-        `Subject: ${header(`Nuevo formulario: ${data.form} — ${data.nombre} ${data.apellido}`)}`,
+        `Subject: ${header(`Nuevo formulario: ${data.form} — ${data.firstName} ${data.lastName}`)}`,
         "MIME-Version: 1.0",
         'Content-Type: text/plain; charset="UTF-8"',
         "",

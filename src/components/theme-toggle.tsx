@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import { useT } from "@/lib/i18n";
 
 function getInitial(): "light" | "dark" {
   if (typeof window === "undefined") return "light";
@@ -9,12 +10,13 @@ function getInitial(): "light" | "dark" {
 }
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
+  const { t } = useT();
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    const t = getInitial();
-    setTheme(t);
-    document.documentElement.classList.toggle("dark", t === "dark");
+    const initial = getInitial();
+    setTheme(initial);
+    document.documentElement.classList.toggle("dark", initial === "dark");
   }, []);
 
   const toggle = () => {
@@ -27,7 +29,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   return (
     <button
       onClick={toggle}
-      aria-label="Cambiar tema"
+      aria-label={t("shell.toggleTheme")}
       className={`grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors ${className}`}
     >
       {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

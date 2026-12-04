@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
+import { translate, useT } from "@/lib/i18n";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState } from "react";
 import { readCustomEvents, writeCustomEvents } from "@/lib/calendar-store";
@@ -46,11 +47,7 @@ import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
 import { peopleEvents } from "@/lib/people-events";
 
 export const Route = createFileRoute("/dashboard/calendar")({
-  head: () =>
-    humaHead(
-      "Calendario",
-      "Ingresos, últimos días, cumpleaños y aniversarios del equipo en un solo calendario.",
-    ),
+  head: () => humaHead(translate("calendar.meta.title"), translate("calendar.meta.description")),
   component: CalendarPage,
   validateSearch: (search: Record<string, unknown>): { date?: string } => ({
     date:
@@ -60,7 +57,7 @@ export const Route = createFileRoute("/dashboard/calendar")({
   }),
 });
 
-type EventType = "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit" | "company";
+type EventType = "birthday" | "anniversary" | "firstMonth" | "hire" | "exit" | "company";
 
 type CalEvent = {
   id: string;
@@ -75,33 +72,45 @@ type CalEvent = {
 
 const TYPE_META: Record<
   EventType,
-  { label: string; emoji: string; color: string; bg: string; icon: LucideIcon }
+  { labelKey: string; emoji: string; color: string; bg: string; icon: LucideIcon }
 > = {
-  birthday: { label: "Cumpleaños", emoji: "🎂", color: "#3A1747", bg: "#FF9EC7", icon: Cake },
+  birthday: {
+    labelKey: "calendar.types.birthday",
+    emoji: "🎂",
+    color: "#3A1747",
+    bg: "#FF9EC7",
+    icon: Cake,
+  },
   anniversary: {
-    label: "Aniversario",
+    labelKey: "calendar.types.anniversary",
     emoji: "🎉",
     color: "#3A1747",
     bg: "#E8FD65",
     icon: Sparkles,
   },
   firstMonth: {
-    label: "Primer mes en la empresa",
+    labelKey: "calendar.types.firstMonth",
     emoji: "🌱",
     color: "#3A1747",
     bg: "#A9C9EE",
     icon: Sprout,
   },
-  ingreso: { label: "Ingresos", emoji: "👋", color: "#E8FD65", bg: "#3A1747", icon: UserPlus },
+  hire: {
+    labelKey: "calendar.types.hire",
+    emoji: "👋",
+    color: "#E8FD65",
+    bg: "#3A1747",
+    icon: UserPlus,
+  },
   exit: {
-    label: "Egreso (Último día)",
+    labelKey: "calendar.types.exit",
     emoji: "🚪",
     color: "#3A1747",
     bg: "#EFEDE4",
     icon: UserMinus,
   },
   company: {
-    label: "Evento de la empresa",
+    labelKey: "calendar.types.company",
     emoji: "🏢",
     color: "#FFFBF5",
     bg: "#6E5A78",
@@ -109,20 +118,30 @@ const TYPE_META: Record<
   },
 };
 
-const MONTHS = [
-  "Enero",
-  "Febrero",
-  "Marzo",
-  "Abril",
-  "Mayo",
-  "Junio",
-  "Julio",
-  "Agosto",
-  "Septiembre",
-  "Octubre",
-  "Noviembre",
-  "Diciembre",
-];
+const MONTH_KEYS = [
+  "calendar.months.jan",
+  "calendar.months.feb",
+  "calendar.months.mar",
+  "calendar.months.apr",
+  "calendar.months.may",
+  "calendar.months.jun",
+  "calendar.months.jul",
+  "calendar.months.aug",
+  "calendar.months.sep",
+  "calendar.months.oct",
+  "calendar.months.nov",
+  "calendar.months.dec",
+] as const;
+
+const WEEKDAY_KEYS = [
+  "calendar.weekdays.mon",
+  "calendar.weekdays.tue",
+  "calendar.weekdays.wed",
+  "calendar.weekdays.thu",
+  "calendar.weekdays.fri",
+  "calendar.weekdays.sat",
+  "calendar.weekdays.sun",
+] as const;
 
 function pad(n: number) {
   return n.toString().padStart(2, "0");
@@ -135,12 +154,12 @@ function todayParts() {
   return { y: t.getFullYear(), m: t.getMonth(), d: t.getDate() };
 }
 
-// Los eventos automáticos salen del modelo compartido de personas: así las bajas,
-// cancelaciones y reactivaciones de Nómina se reflejan también en el calendario.
+// Automatic events come from the shared people model: that way exits,
+// cancellations and reactivations in Payroll also show up in the calendar.
 function autoEventsFor(people: PayrollPerson[], year: number, month: number): CalEvent[] {
   const prefix = `${year}-${pad(month + 1)}`;
   const out: CalEvent[] = peopleEvents(people, year).filter((e) => e.date.startsWith(prefix));
-  // Evento de empresa de ejemplo
+  // Sample company event
   if (month === 5 && year === 2025) {
     out.push({
       id: "co-1",
@@ -155,15 +174,16 @@ function autoEventsFor(people: PayrollPerson[], year: number, month: number): Ca
 }
 
 function CalendarPage() {
-  const t = todayParts();
-  // Desde Inicio se puede abrir el calendario en una fecha (?date=).
+  const { t } = useT();
+  const today = todayParts();
+  // From Home the calendar can be opened on a date (?date=).
   const { date: targetDate } = Route.useSearch();
-  const [year, setYear] = useState(targetDate ? Number(targetDate.slice(0, 4)) : t.y);
-  const [month, setMonth] = useState(targetDate ? Number(targetDate.slice(5, 7)) - 1 : t.m);
+  const [year, setYear] = useState(targetDate ? Number(targetDate.slice(0, 4)) : today.y);
+  const [month, setMonth] = useState(targetDate ? Number(targetDate.slice(5, 7)) - 1 : today.m);
   const [view, setView] = useState<"month" | "week">("month");
   const [weekAnchor, setWeekAnchor] = useState<Date>(new Date());
   const [custom, setCustom] = useState<CalEvent[]>([]);
-  // Los eventos propios se guardan localmente (antes se perdían al recargar).
+  // Custom events are stored locally (they used to be lost on reload).
   const [customLoaded, setCustomLoaded] = useState(false);
   useEffect(() => {
     setCustom(readCustomEvents<CalEvent>());
@@ -175,7 +195,7 @@ function CalendarPage() {
   const [editing, setEditing] = useState<CalEvent | null>(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [activeTypes, setActiveTypes] = useState<Set<EventType>>(
-    new Set<EventType>(["birthday", "anniversary", "firstMonth", "ingreso", "exit", "company"]),
+    new Set<EventType>(["birthday", "anniversary", "firstMonth", "hire", "exit", "company"]),
   );
 
   const store = usePeopleStore();
@@ -226,7 +246,7 @@ function CalendarPage() {
   for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, date: fmt(year, month, d) });
   while (cells.length % 7 !== 0) cells.push({ day: null });
 
-  const yearOptions = Array.from({ length: 7 }, (_, i) => t.y - 2 + i);
+  const yearOptions = Array.from({ length: 7 }, (_, i) => today.y - 2 + i);
 
   const openNewAt = (date: string, type: EventType = "company") => {
     setEditing({ id: "", date, type, title: "" });
@@ -294,7 +314,7 @@ function CalendarPage() {
       return next;
     });
 
-  const todayStr = fmt(t.y, t.m, t.d);
+  const todayStr = fmt(today.y, today.m, today.d);
 
   // Week-view cells (Mon-Sun anchored on weekAnchor)
   const weekStart = useMemo(() => {
@@ -327,10 +347,10 @@ function CalendarPage() {
       return [
         {
           icon: Cake,
-          label: "🎂 Enviar saludo",
+          label: `🎂 ${t("calendar.actions.sendGreeting")}`,
           href: gmail(
-            `¡Feliz cumpleaños, ${who}!`,
-            `Hola ${who},\n\nTodo el equipo de HUMA te desea un muy feliz cumpleaños. 🎂\n\n¡Que tengas un día genial!`,
+            t("calendar.emails.birthdaySubject", { name: who }),
+            t("calendar.emails.birthdayBody", { name: who }),
           ),
         },
       ];
@@ -338,21 +358,21 @@ function CalendarPage() {
       return [
         {
           icon: PartyPopper,
-          label: "🎉 Enviar saludo",
+          label: `🎉 ${t("calendar.actions.sendGreeting")}`,
           href: gmail(
-            `¡Feliz aniversario, ${who}!`,
-            `Hola ${who},\n\n¡Gracias por un año más siendo parte de HUMA! 🎉`,
+            t("calendar.emails.anniversarySubject", { name: who }),
+            t("calendar.emails.anniversaryBody", { name: who }),
           ),
         },
       ];
-    if (ev.type === "ingreso")
+    if (ev.type === "hire")
       return [
         {
           icon: Mail,
-          label: "👋 Enviar bienvenida",
+          label: `👋 ${t("calendar.actions.sendWelcome")}`,
           href: gmail(
-            `¡Bienvenido/a a HUMA, ${who}!`,
-            `Hola ${who},\n\n¡Bienvenido/a al equipo! Estamos muy contentos de tenerte con nosotros.`,
+            t("calendar.emails.welcomeSubject", { name: who }),
+            t("calendar.emails.welcomeBody", { name: who }),
           ),
         },
       ];
@@ -360,10 +380,10 @@ function CalendarPage() {
       return [
         {
           icon: Mail,
-          label: "🚪 Enviar despedida",
+          label: `🚪 ${t("calendar.actions.sendFarewell")}`,
           href: gmail(
-            `Gracias por tu paso por HUMA, ${who}`,
-            `Hola ${who},\n\nGracias por todo lo compartido. Te deseamos lo mejor en esta nueva etapa.`,
+            t("calendar.emails.farewellSubject", { name: who }),
+            t("calendar.emails.farewellBody", { name: who }),
           ),
         },
       ];
@@ -371,24 +391,28 @@ function CalendarPage() {
       return [
         {
           icon: Mail,
-          label: "📧 Comunicar evento",
+          label: `📧 ${t("calendar.actions.announceEvent")}`,
           href: gmail(
-            `Evento HUMA · ${ev.title}`,
-            `Hola equipo,\n\nLes compartimos los detalles del próximo evento: ${ev.title}.`,
+            t("calendar.emails.companySubject", { title: ev.title }),
+            t("calendar.emails.companyBody", { title: ev.title }),
           ),
         },
-        { icon: Clock, label: "📅 Calendarizar", href: gcal(ev.title, ev.date, ev.endDate) },
+        {
+          icon: Clock,
+          label: `📅 ${t("calendar.actions.schedule")}`,
+          href: gcal(ev.title, ev.date, ev.endDate),
+        },
       ];
-    return [{ icon: Mail, label: "Enviar mail", href: gmail(ev.title, "") }];
+    return [{ icon: Mail, label: t("calendar.actions.sendEmail"), href: gmail(ev.title, "") }];
   };
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageTitle>CALENDARIO</PageTitle>
+        <PageTitle>{t("calendar.pageTitle")}</PageTitle>
         <Button onClick={() => openNewAt(todayStr)} className="gap-2">
-          <Plus className="h-4 w-4" /> Agregar evento
+          <Plus className="h-4 w-4" /> {t("calendar.addEvent")}
         </Button>
       </div>
 
@@ -403,9 +427,9 @@ function CalendarPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {MONTHS.map((m, i) => (
+              {MONTH_KEYS.map((m, i) => (
                 <SelectItem key={m} value={String(i)}>
-                  {m}
+                  {t(m)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -431,7 +455,7 @@ function CalendarPage() {
             onClick={goToday}
             className="ml-1 h-9 rounded-full px-4 font-medium"
           >
-            Hoy
+            {t("common.today")}
           </Button>
         </div>
         <div className="flex rounded-full bg-muted/60 p-1">
@@ -444,7 +468,7 @@ function CalendarPage() {
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Vista Mes
+            {t("calendar.monthView")}
           </button>
           <button
             onClick={() => setView("week")}
@@ -455,7 +479,7 @@ function CalendarPage() {
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Vista Semana
+            {t("calendar.weekView")}
           </button>
         </div>
       </Card>
@@ -463,7 +487,7 @@ function CalendarPage() {
       {/* Category chips */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Categorías:
+          {t("calendar.categories")}
         </span>
         {(Object.keys(TYPE_META) as EventType[]).map((k) => {
           const m = TYPE_META[k];
@@ -479,7 +503,7 @@ function CalendarPage() {
               style={{ background: m.bg, color: m.color }}
             >
               <span className="text-sm leading-none">{m.emoji}</span>
-              {m.label}
+              {t(m.labelKey)}
             </button>
           );
         })}
@@ -489,9 +513,9 @@ function CalendarPage() {
       {view === "month" ? (
         <Card className="overflow-hidden p-0">
           <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
+            {WEEKDAY_KEYS.map((d) => (
               <div key={d} className="px-3 py-2 text-center">
-                {d}
+                {t(d)}
               </div>
             ))}
           </div>
@@ -529,11 +553,11 @@ function CalendarPage() {
                           <div className="flex gap-0.5">
                             {Array.from(new Set(evs.map((e) => e.type)))
                               .slice(0, 4)
-                              .map((t) => (
+                              .map((type) => (
                                 <span
-                                  key={t}
+                                  key={type}
                                   className="h-2 w-2 rounded-full ring-1 ring-ciruela/20"
-                                  style={{ background: TYPE_META[t].bg }}
+                                  style={{ background: TYPE_META[type].bg }}
                                 />
                               ))}
                           </div>
@@ -561,7 +585,7 @@ function CalendarPage() {
                         })}
                         {evs.length > 3 && (
                           <p className="px-1 text-[10px] text-muted-foreground">
-                            +{evs.length - 3} más
+                            {t("calendar.moreCount", { count: evs.length - 3 })}
                           </p>
                         )}
                       </div>
@@ -580,7 +604,7 @@ function CalendarPage() {
               return (
                 <div key={d.toISOString()} className="px-3 py-2 text-center">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"][weekDays.indexOf(d)]}
+                    {t(WEEKDAY_KEYS[weekDays.indexOf(d)])}
                   </p>
                   <p
                     className={cn(
@@ -631,7 +655,7 @@ function CalendarPage() {
 
       {/* Summary lists */}
       {(() => {
-        const todayD = new Date(t.y, t.m, t.d);
+        const todayD = new Date(today.y, today.m, today.d);
         todayD.setHours(0, 0, 0, 0);
         const in7 = new Date(todayD);
         in7.setDate(in7.getDate() + 7);
@@ -644,7 +668,7 @@ function CalendarPage() {
           const d = parse(e.date);
           return d >= todayD && d <= in7;
         });
-        // Todos los eventos del mes (incluye pasados)
+        // All events of the month (including past ones)
         const monthAll = sorted;
 
         const renderCard = (e: CalEvent) => {
@@ -661,21 +685,23 @@ function CalendarPage() {
                 >
                   <span className="text-base font-black leading-none">{pad(day)}</span>
                   <span className="mt-0.5 text-[9px] uppercase tracking-wider">
-                    {MONTHS[month].slice(0, 3)}
+                    {t(MONTH_KEYS[month]).slice(0, 3)}
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <Icon className="h-3 w-3 text-muted-foreground" />
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      {m.label}
+                      {t(m.labelKey)}
                     </span>
                   </div>
                   <p className="mt-0.5 truncate text-sm font-semibold">
                     {e.person ?? e.title.replace(/^.*· /, "")}
                   </p>
                   {e.team && (
-                    <p className="truncate text-[11px] text-muted-foreground">Team {e.team}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {t("calendar.team", { team: e.team })}
+                    </p>
                   )}
                 </div>
                 <div className="flex shrink-0 flex-col gap-1">
@@ -701,12 +727,16 @@ function CalendarPage() {
         return (
           <div className="space-y-8">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight">Próximos eventos</h2>
-              <p className="mb-3 text-xs text-muted-foreground">Próximos 7 días</p>
+              <h2 className="text-lg font-semibold tracking-tight">
+                {t("calendar.upcoming.title")}
+              </h2>
+              <p className="mb-3 text-xs text-muted-foreground">
+                {t("calendar.upcoming.subtitle")}
+              </p>
               <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
                 {next7.length === 0 ? (
                   <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
-                    No hay eventos en los próximos 7 días.
+                    {t("calendar.upcoming.empty")}
                   </Card>
                 ) : (
                   next7.map(renderCard)
@@ -714,11 +744,13 @@ function CalendarPage() {
               </div>
             </div>
             <div>
-              <h2 className="mb-3 text-lg font-semibold tracking-tight">Eventos del mes</h2>
+              <h2 className="mb-3 text-lg font-semibold tracking-tight">
+                {t("calendar.monthEvents.title")}
+              </h2>
               <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
                 {monthAll.length === 0 ? (
                   <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
-                    No hay eventos este mes.
+                    {t("calendar.monthEvents.empty")}
                   </Card>
                 ) : (
                   monthAll.map(renderCard)
@@ -733,20 +765,22 @@ function CalendarPage() {
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing?.id ? "Editar evento" : "Nuevo evento"}</DialogTitle>
+            <DialogTitle>
+              {editing?.id ? t("calendar.dialog.editTitle") : t("calendar.dialog.newTitle")}
+            </DialogTitle>
           </DialogHeader>
           {editing && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label>Título</Label>
+                <Label>{t("calendar.dialog.titleLabel")}</Label>
                 <Input
                   value={editing.title}
                   onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                  placeholder="Ej: Reunión all-hands"
+                  placeholder={t("calendar.dialog.titlePlaceholder")}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Duración</Label>
+                <Label>{t("calendar.dialog.duration")}</Label>
                 <div className="flex gap-4 text-sm">
                   <label className="inline-flex items-center gap-2">
                     <input
@@ -754,7 +788,7 @@ function CalendarPage() {
                       checked={!editing.endDate}
                       onChange={() => setEditing({ ...editing, endDate: undefined })}
                     />
-                    Evento de un día
+                    {t("calendar.dialog.singleDay")}
                   </label>
                   <label className="inline-flex items-center gap-2">
                     <input
@@ -762,13 +796,15 @@ function CalendarPage() {
                       checked={!!editing.endDate}
                       onChange={() => setEditing({ ...editing, endDate: editing.date })}
                     />
-                    Fecha inicio y fin
+                    {t("calendar.dialog.dateRange")}
                   </label>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label>{editing.endDate ? "Fecha inicio" : "Fecha"}</Label>
+                  <Label>
+                    {editing.endDate ? t("calendar.dialog.startDate") : t("common.date")}
+                  </Label>
                   <Input
                     type="date"
                     value={editing.date}
@@ -777,7 +813,7 @@ function CalendarPage() {
                 </div>
                 {editing.endDate ? (
                   <div className="space-y-2">
-                    <Label>Fecha fin</Label>
+                    <Label>{t("calendar.dialog.endDate")}</Label>
                     <Input
                       type="date"
                       value={editing.endDate}
@@ -786,7 +822,7 @@ function CalendarPage() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <Label>Tipo</Label>
+                    <Label>{t("calendar.dialog.type")}</Label>
                     <Select
                       value={editing.type}
                       onValueChange={(v) => setEditing({ ...editing, type: v as EventType })}
@@ -797,7 +833,7 @@ function CalendarPage() {
                       <SelectContent>
                         {(Object.keys(TYPE_META) as EventType[]).map((k) => (
                           <SelectItem key={k} value={k}>
-                            {TYPE_META[k].label}
+                            {t(TYPE_META[k].labelKey)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -807,7 +843,7 @@ function CalendarPage() {
               </div>
               {editing.endDate && (
                 <div className="space-y-2">
-                  <Label>Tipo</Label>
+                  <Label>{t("calendar.dialog.type")}</Label>
                   <Select
                     value={editing.type}
                     onValueChange={(v) => setEditing({ ...editing, type: v as EventType })}
@@ -818,7 +854,7 @@ function CalendarPage() {
                     <SelectContent>
                       {(Object.keys(TYPE_META) as EventType[]).map((k) => (
                         <SelectItem key={k} value={k}>
-                          {TYPE_META[k].label}
+                          {t(TYPE_META[k].labelKey)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -826,11 +862,11 @@ function CalendarPage() {
                 </div>
               )}
               <div className="space-y-2">
-                <Label>Equipo (opcional)</Label>
+                <Label>{t("calendar.dialog.teamLabel")}</Label>
                 <Input
                   value={editing.team || ""}
                   onChange={(e) => setEditing({ ...editing, team: e.target.value })}
-                  placeholder="Ej: Comercial"
+                  placeholder={t("calendar.dialog.teamPlaceholder")}
                 />
               </div>
             </div>
@@ -838,16 +874,16 @@ function CalendarPage() {
           <DialogFooter className="gap-2 sm:justify-between">
             {editing?.id ? (
               <Button variant="ghost" className="text-destructive" onClick={remove}>
-                <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                <Trash2 className="mr-2 h-4 w-4" /> {t("common.delete")}
               </Button>
             ) : (
               <span />
             )}
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setOpenDialog(false)}>
-                Cancelar
+                {t("common.cancel")}
               </Button>
-              <Button onClick={save}>Guardar</Button>
+              <Button onClick={save}>{t("common.save")}</Button>
             </div>
           </DialogFooter>
         </DialogContent>

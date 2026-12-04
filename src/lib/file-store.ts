@@ -1,6 +1,6 @@
-// Archivos reales subidos a legajos, documentos y pre-boarding.
-// Se guardan en IndexedDB (localStorage no admite archivos ni tamaños grandes),
-// así "Ver" y "Descargar" abren exactamente lo que se subió. Siguen siendo locales a este navegador.
+// Real files uploaded to records, documents and pre-boarding.
+// Stored in IndexedDB (localStorage does not support files or large sizes),
+// so "Ver" and "Descargar" open exactly what was uploaded. They are still local to this browser.
 const DB = "huma-files";
 const STORE = "files";
 
@@ -29,7 +29,7 @@ export async function saveFile(id: string, file: Blob): Promise<void> {
   try {
     await tx("readwrite", (s) => s.put(file, id));
   } catch {
-    /* sin IndexedDB: el documento queda sin archivo */
+    /* no IndexedDB: the document stays without a file */
   }
 }
 
@@ -45,7 +45,7 @@ export async function hasFile(id: string): Promise<boolean> {
   return !!(await getFile(id));
 }
 
-/** Abre el archivo en una pestaña nueva. Devuelve false si no hay archivo guardado. */
+/** Opens the file in a new tab. Returns false if there is no stored file. */
 export async function viewFile(id: string): Promise<boolean> {
   const blob = await getFile(id);
   if (!blob) return false;
@@ -55,7 +55,7 @@ export async function viewFile(id: string): Promise<boolean> {
   return true;
 }
 
-/** Descarga el archivo con su nombre. Devuelve false si no hay archivo guardado. */
+/** Downloads the file with its name. Returns false if there is no stored file. */
 export async function downloadFile(id: string, name: string): Promise<boolean> {
   const blob = await getFile(id);
   if (!blob) return false;

@@ -38,12 +38,13 @@ import { employees } from "@/lib/sample-data";
 import { DOC_CATEGORIES } from "@/lib/doc-categories";
 import { peopleStore, usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
-import { addLegajoDoc } from "@/lib/legajo-store";
+import { addRecordDoc } from "@/lib/record-store";
 import { downloadFile, saveFile, viewFile } from "@/lib/file-store";
 import { toast } from "sonner";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/documents")({
-  head: () => humaHead("Documentos", "Envío de documentos para firma y seguimiento de su estado."),
+  head: () => humaHead(translate("documents.meta.title"), translate("documents.meta.description")),
   component: DocumentsPage,
 });
 
@@ -58,9 +59,9 @@ type SignDoc = {
   signedAt?: string;
   status: DocStatus;
   message?: string;
-  /** Archivo PDF real (file-store); lo comparten todos los destinatarios del mismo envío. */
+  /** Actual PDF file (file-store); shared by all recipients of the same send. */
   fileId?: string;
-  /** Último recordatorio de firma enviado (ISO). */
+  /** Last signature reminder sent (ISO). */
   remindedAt?: string;
 };
 
@@ -126,52 +127,53 @@ function writeDocs(list: SignDoc[]) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
   } catch {}
 }
-/** Archiva el documento firmado en el legajo del destinatario (con su archivo, si lo hay). */
+/** Files the signed document in the recipient's record (with its file, if any). */
 function pushSignedToRecords(d: SignDoc) {
   const person = employees.find((e) => e.name === d.recipient);
-  addLegajoDoc({
+  addRecordDoc({
     personId: person?.id ?? d.recipient,
     personName: d.recipient,
     name: d.name.replace(/.pdf$/i, ""),
     category: d.type,
-    source: "firma",
+    source: "signature",
     fileName: d.name,
     fileId: d.fileId,
   });
 }
 
-const STATUS_LABEL: Record<DocStatus, string> = {
-  pending: "Pendiente de firma",
-  signed: "Firmado",
-  expired: "Vencido",
-  cancelled: "Cancelado",
-};
+const STATUS_LABEL_KEY = {
+  pending: "documents.status.pendingLong",
+  signed: "documents.status.signed",
+  expired: "documents.status.expired",
+  cancelled: "documents.status.cancelled",
+} as const satisfies Record<DocStatus, string>;
 
 function StatusBadge({ s }: { s: DocStatus }) {
+  const { t } = useT();
   const map: Record<DocStatus, { bg: string; fg: string; icon: React.ReactNode; label: string }> = {
     pending: {
       bg: "#E8FD65",
       fg: "#3A1747",
       icon: <Clock className="h-3 w-3" />,
-      label: "Pendiente",
+      label: t("documents.status.pending"),
     },
     signed: {
       bg: "#A9C9EE",
       fg: "#3A1747",
       icon: <CheckCircle2 className="h-3 w-3" />,
-      label: "Firmado",
+      label: t("documents.status.signed"),
     },
     expired: {
       bg: "#FF9EC7",
       fg: "#3A1747",
       icon: <AlertTriangle className="h-3 w-3" />,
-      label: "Vencido",
+      label: t("documents.status.expired"),
     },
     cancelled: {
       bg: "#EFEDE4",
       fg: "#6E5A78",
       icon: <X className="h-3 w-3" />,
-      label: "Cancelado",
+      label: t("documents.status.cancelled"),
     },
   };
   const c = map[s];
@@ -186,6 +188,7 @@ function StatusBadge({ s }: { s: DocStatus }) {
 }
 
 function DocumentsPage() {
+  const { t, lang } = useT();
   const [docs, setDocs] = useState<SignDoc[]>([]);
   const [tab, setTab] = useState<"pending" | "signed">("pending");
   const [openNew, setOpenNew] = useState(false);
@@ -217,7 +220,7 @@ function DocumentsPage() {
   const signedList = docs.filter((d) => d.status === "signed").filter(matches);
 
   const [preview, setPreview] = useState<SignDoc | null>(null);
-  // El recordatorio se abre en Gmail listo para enviar, como en Plantillas.
+  // The reminder opens in Gmail ready to send, like in Templates.
   const store = usePeopleStore();
   const emailOf = useMemo(() => {
     const all = payrollModel(store, new Date().toLocaleDateString("sv-SE")).all;
@@ -226,9 +229,11 @@ function DocumentsPage() {
   const resend = (d: SignDoc) => {
     const to = emailOf(d.recipient);
     const first = d.recipient.split(" ")[0];
-    const due = d.dueDate ? ` antes del ${d.dueDate.split("-").reverse().join("/")}` : "";
-    const subject = `Recordatorio: firma pendiente de ${d.name.replace(/\.pdf$/i, "")}`;
-    const body = `Hola ${first},\n\nTe recordamos que tenés pendiente la firma de "${d.name}"${due}.\nSi tenés alguna duda, respondé este mail.\n\n¡Gracias!`;
+    const due = d.dueDate
+      ? t("documents.reminder.dueSuffix", { date: d.dueDate.split("-").reverse().join("/") })
+      : "";
+    const subject = t("documents.reminder.subject", { name: d.name.replace(/\.pdf$/i, "") });
+    const body = t("documents.reminder.body", { first, name: d.name, due });
     window.open(
       `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
       "_blank",
@@ -237,18 +242,20 @@ function DocumentsPage() {
     setDocs((prev) =>
       prev.map((x) => (x.id === d.id ? { ...x, remindedAt: new Date().toISOString() } : x)),
     );
-    toast.success(`Recordatorio listo en Gmail para ${d.recipient}`, {
-      description: to ? `Para: ${to}` : "No encontramos su mail: completalo en Gmail.",
+    toast.success(t("documents.reminder.toastTitle", { name: d.recipient }), {
+      description: to
+        ? t("documents.reminder.toastTo", { email: to })
+        : t("documents.reminder.toastNoEmail"),
     });
   };
-  // Con archivo guardado se abre el PDF original; si no, se muestra la ficha del documento.
+  // With a stored file the original PDF opens; otherwise the document sheet is shown.
   const view = async (d: SignDoc) => {
     if (d.fileId && (await viewFile(d.fileId))) return;
     setPreview(d);
   };
   const download = async (d: SignDoc) => {
     if (!d.fileId || !(await downloadFile(d.fileId, d.name)))
-      toast.error("Este documento no tiene un archivo guardado en este navegador.");
+      toast.error(t("documents.toast.noStoredFile"));
   };
   const cancel = (id: string) =>
     setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, status: "cancelled" } : d)));
@@ -260,7 +267,7 @@ function DocumentsPage() {
       status: "signed",
       signedAt: new Date().toISOString().slice(0, 10),
     };
-    // Los efectos van fuera del updater: React puede ejecutarlo dos veces y duplicaría legajo y aviso.
+    // Side effects go outside the updater: React may run it twice and it would duplicate the record entry and notice.
     setDocs((prev) => prev.map((x) => (x.id === id ? signed : x)));
     pushSignedToRecords(signed);
     peopleStore.notifySigned(signed.recipient, signed.name);
@@ -288,8 +295,8 @@ function DocumentsPage() {
     setDocs((prev) => [...created, ...prev]);
     toast.success(
       created.length === 1
-        ? `Documento enviado a ${created[0].recipient}`
-        : `Documento enviado a ${created.length} personas`,
+        ? t("documents.toast.sentOne", { name: created[0].recipient })
+        : t("documents.toast.sentMany", { count: created.length }),
     );
   };
 
@@ -297,42 +304,39 @@ function DocumentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <PageTitle>DOCUMENTOS</PageTitle>
-          <p className="text-sm text-muted-foreground">
-            Gestioná, enviá y realizá el seguimiento de los documentos que necesitan firma dentro de
-            tu empresa.
-          </p>
+          <PageTitle>{t("documents.title")}</PageTitle>
+          <p className="text-sm text-muted-foreground">{t("documents.subtitle")}</p>
         </div>
         <Button className="gap-1.5 uppercase font-semibold" onClick={() => setOpenNew(true)}>
-          <Plus className="h-4 w-4" /> Nuevo documento
+          <Plus className="h-4 w-4" /> {t("documents.newDocument")}
         </Button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           icon={<FileText className="h-4 w-4" />}
-          label="Total de documentos"
+          label={t("documents.kpi.total")}
           value={kpis.total}
           tint="#3A1747"
           fg="#E8FD65"
         />
         <KpiCard
           icon={<Clock className="h-4 w-4" />}
-          label="Pendientes de firma"
+          label={t("documents.kpi.pending")}
           value={kpis.pending}
           tint="#E8FD65"
           fg="#3A1747"
         />
         <KpiCard
           icon={<CheckCircle2 className="h-4 w-4" />}
-          label="Firmados"
+          label={t("documents.kpi.signed")}
           value={kpis.signed}
           tint="#A9C9EE"
           fg="#3A1747"
         />
         <KpiCard
           icon={<AlertTriangle className="h-4 w-4" />}
-          label="Vencidos"
+          label={t("documents.kpi.expired")}
           value={kpis.expired}
           tint="#FF9EC7"
           fg="#3A1747"
@@ -345,17 +349,17 @@ function DocumentsPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nombre de documento o colaborador…"
+            placeholder={t("documents.searchPlaceholder")}
             className="pl-9"
           />
         </div>
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          aria-label="Filtrar por tipo de documento"
+          aria-label={t("documents.filterByType")}
           className="rounded-md border border-border bg-background px-3 py-2 text-sm"
         >
-          <option value="all">Todos los tipos</option>
+          <option value="all">{t("documents.allTypes")}</option>
           {DOC_CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -366,10 +370,10 @@ function DocumentsPage() {
 
       <div className="flex flex-wrap gap-2">
         <TabPill active={tab === "pending"} onClick={() => setTab("pending")}>
-          Pendientes ({pendingList.length})
+          {t("documents.tabs.pending", { count: pendingList.length })}
         </TabPill>
         <TabPill active={tab === "signed"} onClick={() => setTab("signed")}>
-          Completados ({signedList.length})
+          {t("documents.tabs.signed", { count: signedList.length })}
         </TabPill>
       </div>
 
@@ -377,7 +381,7 @@ function DocumentsPage() {
         <div className="space-y-3">
           {pendingList.length === 0 && (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              No hay documentos pendientes. Enviá uno nuevo con el botón de arriba.
+              {t("documents.empty.pending")}
             </Card>
           )}
           {pendingList.map((d) => (
@@ -394,12 +398,17 @@ function DocumentsPage() {
                   <StatusBadge s={d.status} />
                 </div>
                 <p className="mt-0.5 text-sm text-muted-foreground">
-                  {d.recipient} · {d.type} · Enviado {d.sentAt}
-                  {d.dueDate && <> · Vence {d.dueDate}</>}
+                  {d.recipient} · {d.type} · {t("documents.row.sent", { date: d.sentAt })}
+                  {d.dueDate && <> · {t("documents.row.due", { date: d.dueDate })}</>}
                   {d.remindedAt && (
                     <>
                       {" "}
-                      · Recordatorio enviado el {new Date(d.remindedAt).toLocaleDateString("es-AR")}
+                      ·{" "}
+                      {t("documents.row.reminded", {
+                        date: new Date(d.remindedAt).toLocaleDateString(
+                          lang === "en" ? "en-US" : "es-AR",
+                        ),
+                      })}
                     </>
                   )}
                 </p>
@@ -407,11 +416,11 @@ function DocumentsPage() {
               <div className="flex flex-wrap gap-1.5">
                 {d.status === "pending" && (
                   <Button size="sm" variant="outline" className="gap-1.5" onClick={() => resend(d)}>
-                    <Bell className="h-3.5 w-3.5" /> Reenviar aviso
+                    <Bell className="h-3.5 w-3.5" /> {t("documents.actions.resend")}
                   </Button>
                 )}
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => view(d)}>
-                  <Eye className="h-3.5 w-3.5" /> Ver documento
+                  <Eye className="h-3.5 w-3.5" /> {t("documents.actions.viewDocument")}
                 </Button>
                 {d.status !== "cancelled" && (
                   <Button
@@ -420,12 +429,12 @@ function DocumentsPage() {
                     className="gap-1.5 text-destructive"
                     onClick={() => cancel(d.id)}
                   >
-                    <X className="h-3.5 w-3.5" /> Cancelar
+                    <X className="h-3.5 w-3.5" /> {t("documents.actions.cancel")}
                   </Button>
                 )}
                 {d.status === "pending" && (
                   <Button size="sm" className="gap-1.5" onClick={() => markSigned(d.id)}>
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Marcar firmado
+                    <CheckCircle2 className="h-3.5 w-3.5" /> {t("documents.actions.markSigned")}
                   </Button>
                 )}
               </div>
@@ -436,7 +445,7 @@ function DocumentsPage() {
         <div className="space-y-3">
           {signedList.length === 0 && (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              Todavía no hay documentos firmados.
+              {t("documents.empty.signed")}
             </Card>
           )}
           {signedList.map((d) => (
@@ -453,24 +462,23 @@ function DocumentsPage() {
                   <StatusBadge s={d.status} />
                 </div>
                 <p className="mt-0.5 text-sm text-muted-foreground">
-                  {d.recipient} · Firmado {d.signedAt} · Archivado en Legajo → {d.type}
+                  {d.recipient} · {t("documents.row.signed", { date: d.signedAt ?? "" })} ·{" "}
+                  {t("documents.row.filedIn", { category: d.type })}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => view(d)}>
-                  <Eye className="h-3.5 w-3.5" /> Ver
+                  <Eye className="h-3.5 w-3.5" /> {t("documents.actions.view")}
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
                   className="gap-1.5"
                   disabled={!d.fileId}
-                  title={
-                    d.fileId ? undefined : "Documento de ejemplo: no tiene archivo para descargar"
-                  }
+                  title={d.fileId ? undefined : t("documents.noFileToDownload")}
                   onClick={() => download(d)}
                 >
-                  <Download className="h-3.5 w-3.5" /> Descargar
+                  <Download className="h-3.5 w-3.5" /> {t("documents.actions.download")}
                 </Button>
               </div>
             </Card>
@@ -484,36 +492,34 @@ function DocumentsPage() {
           <DialogHeader>
             <DialogTitle>{preview?.name}</DialogTitle>
             <DialogDescription>
-              {preview?.fileId
-                ? "El PDF original no está guardado en este navegador."
-                : "Documento de ejemplo: no tiene un PDF real asociado."}
+              {preview?.fileId ? t("documents.preview.notStored") : t("documents.preview.sample")}
             </DialogDescription>
           </DialogHeader>
           {preview && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">Destinatario</dt>
+              <dt className="text-muted-foreground">{t("documents.preview.recipient")}</dt>
               <dd>{preview.recipient}</dd>
-              <dt className="text-muted-foreground">Tipo</dt>
+              <dt className="text-muted-foreground">{t("documents.preview.type")}</dt>
               <dd>{preview.type}</dd>
-              <dt className="text-muted-foreground">Estado</dt>
-              <dd>{STATUS_LABEL[preview.status]}</dd>
-              <dt className="text-muted-foreground">Enviado</dt>
+              <dt className="text-muted-foreground">{t("documents.preview.status")}</dt>
+              <dd>{t(STATUS_LABEL_KEY[preview.status])}</dd>
+              <dt className="text-muted-foreground">{t("documents.preview.sent")}</dt>
               <dd>{preview.sentAt}</dd>
               {preview.dueDate && (
                 <>
-                  <dt className="text-muted-foreground">Vence</dt>
+                  <dt className="text-muted-foreground">{t("documents.preview.due")}</dt>
                   <dd>{preview.dueDate}</dd>
                 </>
               )}
               {preview.signedAt && (
                 <>
-                  <dt className="text-muted-foreground">Firmado</dt>
+                  <dt className="text-muted-foreground">{t("documents.preview.signed")}</dt>
                   <dd>{preview.signedAt}</dd>
                 </>
               )}
               {preview.message && (
                 <>
-                  <dt className="text-muted-foreground">Mensaje</dt>
+                  <dt className="text-muted-foreground">{t("documents.preview.message")}</dt>
                   <dd>{preview.message}</dd>
                 </>
               )}
@@ -521,7 +527,7 @@ function DocumentsPage() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPreview(null)}>
-              Cerrar
+              {t("documents.actions.close")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -594,6 +600,7 @@ function NewDocumentDialog({
   onOpenChange: (v: boolean) => void;
   onCreate: (d: Omit<SignDoc, "id" | "sentAt" | "status" | "fileId">, file?: File) => void;
 }) {
+  const { t } = useT();
   const [step, setStep] = useState(1);
   const [fileName, setFileName] = useState("");
   const [file, setFile] = useState<File | undefined>();
@@ -648,12 +655,12 @@ function NewDocumentDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="uppercase tracking-tight flex items-center gap-2">
-            <FileSignature className="h-5 w-5" /> Nuevo documento — Paso {step} de 3
+            <FileSignature className="h-5 w-5" /> {t("documents.wizard.title", { step })}
           </DialogTitle>
           <DialogDescription>
-            {step === 1 && "Subí un PDF y elegí la categoría del Legajo."}
-            {step === 2 && "Seleccioná uno o varios colaboradores."}
-            {step === 3 && "Revisá y enviá la solicitud."}
+            {step === 1 && t("documents.wizard.step1")}
+            {step === 2 && t("documents.wizard.step2")}
+            {step === 3 && t("documents.wizard.step3")}
           </DialogDescription>
         </DialogHeader>
 
@@ -661,7 +668,7 @@ function NewDocumentDialog({
           <div className="space-y-4">
             <div className="space-y-2">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                📤 Subir PDF
+                {t("documents.wizard.uploadPdf")}
               </label>
               <Input
                 type="file"
@@ -673,23 +680,25 @@ function NewDocumentDialog({
                 }}
               />
               {fileName && (
-                <p className="text-xs text-muted-foreground">Seleccionado: {fileName}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("documents.wizard.selected", { name: fileName })}
+                </p>
               )}
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Nombre del documento
+                  {t("documents.wizard.documentName")}
                 </label>
                 <Input
                   value={fileName}
                   onChange={(e) => setFileName(e.target.value)}
-                  placeholder="Contrato de trabajo.pdf"
+                  placeholder={t("documents.wizard.documentNamePlaceholder")}
                 />
               </div>
               <div className="space-y-1.5">
                 <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Categoría del Legajo
+                  {t("documents.wizard.category")}
                 </label>
                 <select
                   value={docType}
@@ -703,7 +712,7 @@ function NewDocumentDialog({
                   ))}
                 </select>
                 <p className="text-[11px] text-muted-foreground">
-                  Al firmarse, el documento se archiva en esta carpeta del Legajo.
+                  {t("documents.wizard.categoryHint")}
                 </p>
               </div>
             </div>
@@ -717,12 +726,14 @@ function NewDocumentDialog({
               <Input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Buscar por nombre, área o puesto…"
+                placeholder={t("documents.wizard.searchPlaceholder")}
                 className="pl-9"
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">{recipients.length} seleccionados</p>
+              <p className="text-xs text-muted-foreground">
+                {t("documents.wizard.selectedCount", { count: recipients.length })}
+              </p>
               <div className="flex gap-1.5">
                 <Button
                   size="sm"
@@ -733,10 +744,10 @@ function NewDocumentDialog({
                     )
                   }
                 >
-                  Seleccionar todos
+                  {t("documents.wizard.selectAll")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setRecipients([])}>
-                  Limpiar
+                  {t("documents.wizard.clear")}
                 </Button>
               </div>
             </div>
@@ -759,7 +770,9 @@ function NewDocumentDialog({
                 );
               })}
               {filtered.length === 0 && (
-                <p className="p-4 text-center text-xs text-muted-foreground">Sin resultados.</p>
+                <p className="p-4 text-center text-xs text-muted-foreground">
+                  {t("documents.wizard.noResults")}
+                </p>
               )}
             </div>
             {recipients.length > 0 && (
@@ -781,29 +794,33 @@ function NewDocumentDialog({
           <div className="space-y-3">
             <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
               <p>
-                <span className="text-muted-foreground">Documento:</span>{" "}
+                <span className="text-muted-foreground">
+                  {t("documents.wizard.summaryDocument")}
+                </span>{" "}
                 <strong>{fileName}</strong> ({docType})
               </p>
               <p className="mt-1">
-                <span className="text-muted-foreground">Destinatarios:</span>{" "}
+                <span className="text-muted-foreground">
+                  {t("documents.wizard.summaryRecipients")}
+                </span>{" "}
                 {recipients.join(", ")}
               </p>
             </div>
             <div className="space-y-1.5">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Fecha de vencimiento (opcional)
+                {t("documents.wizard.dueDate")}
               </label>
               <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Mensaje personalizado (opcional)
+                {t("documents.wizard.message")}
               </label>
               <Textarea
                 rows={4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Hola, adjunto el documento para tu firma. Cualquier duda, avisame."
+                placeholder={t("documents.wizard.messagePlaceholder")}
               />
             </div>
           </div>
@@ -812,19 +829,19 @@ function NewDocumentDialog({
         <DialogFooter className="flex-wrap gap-2">
           {step > 1 && (
             <Button variant="ghost" className="gap-1.5" onClick={() => setStep((s) => s - 1)}>
-              <ArrowLeft className="h-4 w-4" /> Atrás
+              <ArrowLeft className="h-4 w-4" /> {t("documents.actions.back")}
             </Button>
           )}
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancelar
+            {t("documents.actions.cancel")}
           </Button>
           {step < 3 ? (
             <Button className="gap-1.5" disabled={!canNext} onClick={() => setStep((s) => s + 1)}>
-              Siguiente <ArrowRight className="h-4 w-4" />
+              {t("documents.actions.next")} <ArrowRight className="h-4 w-4" />
             </Button>
           ) : (
             <Button className="gap-1.5 uppercase font-semibold" onClick={submit}>
-              <Send className="h-4 w-4" /> Enviar a firmar
+              <Send className="h-4 w-4" /> {t("documents.actions.sendForSignature")}
             </Button>
           )}
         </DialogFooter>

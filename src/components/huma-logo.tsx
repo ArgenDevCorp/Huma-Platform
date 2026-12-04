@@ -1,9 +1,9 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Identidad HUMA según el manual de marca final (noviembre 2026, pág. 13-14).
- * La H: dos trazos verticales apenas entallados y una onda hecha a mano que pasa por
- * delante del primer trazo y por detrás del segundo. Coordenadas tomadas del manual.
+ * HUMA identity according to the final brand manual (November 2026, p. 13-14).
+ * The H: two slightly tapered vertical strokes and a hand-drawn wave that passes in
+ * front of the first stroke and behind the second. Coordinates taken from the manual.
  */
 const BAR_LEFT = "M228 102H363Q356 300 363 498H228Q235 300 228 102Z";
 const BAR_RIGHT = "M478 102H612Q604 300 612 498H478Q486 300 478 102Z";
@@ -13,19 +13,19 @@ const VIEWBOX = "115 102 590 396";
 
 type IsoVariant =
   | "auto"
-  | "principal"
-  | "negativo"
+  | "primary"
+  | "negative"
   | "rosa"
-  | "patron"
+  | "pattern"
   | "mono-ciruela"
   | "mono-crema";
 
-// Combinaciones del manual (pág. 35): trazos / onda.
+// Combinations from the manual (p. 35): strokes / wave.
 const VARIANTS: Record<Exclude<IsoVariant, "auto">, { bars: string; wave: string }> = {
-  principal: { bars: "fill-ciruela", wave: "stroke-rosa" }, // sobre lima, crema o blanco
-  negativo: { bars: "fill-lima", wave: "stroke-rosa" }, // sobre ciruela
-  rosa: { bars: "fill-ciruela", wave: "stroke-lima" }, // sobre rosa
-  patron: { bars: "fill-ciruela", wave: "stroke-rosa" },
+  primary: { bars: "fill-ciruela", wave: "stroke-rosa" }, // on lime, cream or white
+  negative: { bars: "fill-lima", wave: "stroke-rosa" }, // on plum
+  rosa: { bars: "fill-ciruela", wave: "stroke-lima" }, // on pink
+  pattern: { bars: "fill-ciruela", wave: "stroke-rosa" },
   "mono-ciruela": { bars: "fill-ciruela", wave: "stroke-ciruela" },
   "mono-crema": { bars: "fill-crema", wave: "stroke-crema" },
 };
@@ -47,7 +47,7 @@ function HShape({ bars, wave }: { bars: string; wave: string }) {
   );
 }
 
-/** La H sola (variable 01 del manual): ícono, favicon, patrón y avatar de la app. */
+/** The H alone (variant 01 of the manual): icon, favicon, pattern and app avatar. */
 export function HumaIsotype({
   variant = "auto",
   className,
@@ -83,8 +83,8 @@ const sizes: Record<Size, string> = {
 };
 
 /**
- * Logo principal «Huma.»: la H del isotipo + «uma» en Bricolage Grotesque ExtraBold y el
- * punto final en rosa (o lima sobre rosa). Todo escala con el tamaño de letra.
+ * Main «Huma.» logo: the isotype H + «uma» in Bricolage Grotesque ExtraBold and the
+ * final dot in pink (or lime on pink). Everything scales with the font size.
  */
 export function HumaLogo({
   size = "lg",
@@ -118,7 +118,7 @@ export function HumaLogo({
       aria-label="Huma"
       role="img"
     >
-      {/* La H mide lo mismo que la altura de las mayúsculas; la onda sobresale a los lados. */}
+      {/* The H is as tall as the cap height; the wave sticks out on the sides. */}
       <svg
         viewBox={VIEWBOX}
         aria-hidden

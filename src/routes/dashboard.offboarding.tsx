@@ -64,13 +64,11 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { PendingTasks } from "@/components/pending-tasks";
+import { translate, useT, type Lang } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/offboarding")({
   head: () =>
-    humaHead(
-      "Offboarding",
-      "Bajas en curso con su checklist de salida y tareas pendientes por persona.",
-    ),
+    humaHead(translate("offboarding.meta.title"), translate("offboarding.meta.description")),
   component: Offboarding,
   validateSearch: (search: Record<string, unknown>): { person?: string } => ({
     person: typeof search.person === "string" ? search.person : undefined,
@@ -82,6 +80,18 @@ const VIOLET = "#3A1747";
 const TURQ = "#3A1747";
 const STORAGE_KEY = "huma-offboarding-checklists";
 type SavedChecklist = { phases: OnbPhase[]; tasks: number[] };
+
+// Formats an ISO date (YYYY-MM-DD) as a numeric date in the active language.
+function formatIsoDate(iso: string, lang: Lang): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
 
 type StepActions = {
   onAssign: (step: OnbStep) => void;
@@ -111,6 +121,7 @@ function StepRow({
   onDown: () => void;
   onHide: () => void;
 } & StepActions) {
+  const { t, lang } = useT();
   return (
     <li
       className={cn(
@@ -122,7 +133,7 @@ function StepRow({
         checked={step.done}
         onCheckedChange={() => onToggle(step.id)}
         className="shrink-0"
-        aria-label={`Completar ${step.title}`}
+        aria-label={t("offboarding.step.completeAria", { title: step.title })}
       />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-medium", step.done && "text-muted-foreground line-through")}>
@@ -134,7 +145,7 @@ function StepRow({
           </span>
           <span className="inline-flex items-center gap-1">
             <Clock className="h-3 w-3" />{" "}
-            {/^\d{4}-/.test(step.due) ? step.due.split("-").reverse().join("/") : step.due}
+            {/^\d{4}-/.test(step.due) ? formatIsoDate(step.due, lang) : step.due}
           </span>
           {step.automation && (
             <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-primary">
@@ -151,28 +162,28 @@ function StepRow({
           onClick={() => onAssign(step)}
         >
           <User className="h-3.5 w-3.5" />
-          Asignar
+          {t("offboarding.step.assign")}
         </Button>
         <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => onEdit(step)}>
           <Pencil className="h-3.5 w-3.5" />
-          Editar
+          {t("offboarding.step.edit")}
         </Button>
         <Button
           variant="ghost"
           size="sm"
           className="gap-1.5 text-xs"
           onClick={onHide}
-          title={hidden ? "Volver a mostrar" : "Ocultar tarea"}
+          title={hidden ? t("offboarding.step.showAgainTitle") : t("offboarding.step.hideTitle")}
         >
           {hidden ? (
             <>
               <Eye className="h-3.5 w-3.5" />
-              Mostrar
+              {t("offboarding.step.show")}
             </>
           ) : (
             <>
               <EyeOff className="h-3.5 w-3.5" />
-              Ocultar
+              {t("offboarding.step.hide")}
             </>
           )}
         </Button>
@@ -182,7 +193,7 @@ function StepRow({
           className="h-7 w-7"
           disabled={!canUp}
           onClick={onUp}
-          aria-label="Subir tarea"
+          aria-label={t("offboarding.step.moveUpAria")}
         >
           <ArrowUp className="h-4 w-4" />
         </Button>
@@ -192,7 +203,7 @@ function StepRow({
           className="h-7 w-7"
           disabled={!canDown}
           onClick={onDown}
-          aria-label="Bajar tarea"
+          aria-label={t("offboarding.step.moveDownAria")}
         >
           <ArrowDown className="h-4 w-4" />
         </Button>
@@ -202,7 +213,7 @@ function StepRow({
               variant="ghost"
               size="icon"
               className="h-7 w-7"
-              aria-label={`Más acciones para ${step.title}`}
+              aria-label={t("offboarding.step.moreActionsAria", { title: step.title })}
             >
               <MoreHorizontal className="h-4 w-4" />
             </Button>
@@ -210,13 +221,13 @@ function StepRow({
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => onToggle(step.id)}>
               <CheckCircle2 className="h-4 w-4" />{" "}
-              {step.done ? "Marcar como pendiente" : "Marcar como completada"}
+              {step.done ? t("offboarding.step.markPending") : t("offboarding.step.markDone")}
             </DropdownMenuItem>
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
               onSelect={() => onDelete(step)}
             >
-              <Trash2 className="h-4 w-4" /> Eliminar tarea
+              <Trash2 className="h-4 w-4" /> {t("offboarding.step.delete")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -251,7 +262,8 @@ function PhaseCard({
   onHideStep: (id: number) => void;
   onUnhideStep: (id: number) => void;
 }) {
-  // Las tareas ocultas se ven y se recuperan dentro de su propia fase.
+  const { t } = useT();
+  // Hidden tasks are shown and restored inside their own phase.
   const [showHidden, setShowHidden] = useState(false);
   const hiddenHere = phase.steps.filter((s) => hiddenIds.has(s.id)).length;
   const visibleSteps = showHidden ? phase.steps : phase.steps.filter((s) => !hiddenIds.has(s.id));
@@ -269,7 +281,7 @@ function PhaseCard({
             className="rounded-full px-3 py-1 text-xs font-semibold text-white"
             style={{ background: CORAL }}
           >
-            {done}/{phase.steps.length} completados
+            {t("offboarding.phase.completed", { done, total: phase.steps.length })}
           </div>
           <Button
             variant="ghost"
@@ -277,7 +289,7 @@ function PhaseCard({
             className="h-8 w-8"
             disabled={index === 0}
             onClick={onMovePhaseUp}
-            aria-label="Subir fase"
+            aria-label={t("offboarding.phase.moveUpAria")}
           >
             <ArrowUp className="h-4 w-4" />
           </Button>
@@ -287,7 +299,7 @@ function PhaseCard({
             className="h-8 w-8"
             disabled={index === total - 1}
             onClick={onMovePhaseDown}
-            aria-label="Bajar fase"
+            aria-label={t("offboarding.phase.moveDownAria")}
           >
             <ArrowDown className="h-4 w-4" />
           </Button>
@@ -299,7 +311,7 @@ function PhaseCard({
       <ul className="mt-4 space-y-2">
         {visibleSteps.length === 0 && (
           <li className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-            Sin tareas en esta fase. Usá "Nueva tarea" para agregar una.
+            {t("offboarding.phase.empty")}
           </li>
         )}
         {visibleSteps.map((s, i) => (
@@ -328,8 +340,8 @@ function PhaseCard({
         >
           {showHidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           {showHidden
-            ? "Esconder tareas ocultas"
-            : `Ver ${hiddenHere} ${hiddenHere === 1 ? "tarea oculta" : "tareas ocultas"} de esta fase`}
+            ? t("offboarding.phase.collapseHidden")
+            : t("offboarding.phase.showHidden", { count: hiddenHere })}
         </Button>
       )}
     </Card>
@@ -349,14 +361,15 @@ function PeopleInProgress({
   cancelled: string[];
   people: typeof offboardingInProgress;
 }) {
+  const { t } = useT();
   return (
     <Card className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <UserMinus className="h-4 w-4" style={{ color: CORAL }} />
-          <h3 className="text-lg font-semibold">Colaboradores en proceso de offboarding</h3>
+          <h3 className="text-lg font-semibold">{t("offboarding.people.title")}</h3>
         </div>
-        <Badge variant="secondary">{people.length} en offboarding</Badge>
+        <Badge variant="secondary">{t("offboarding.people.count", { count: people.length })}</Badge>
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {people.map((p) => {
@@ -385,19 +398,21 @@ function PeopleInProgress({
                 </div>
               </div>
               <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                <span>Último día: {p.lastDay}</span>
+                <span>{t("offboarding.people.lastDay", { date: p.lastDay })}</span>
                 <span className="font-semibold text-foreground">{p.progress}%</span>
               </div>
               <Progress value={p.progress} className="mt-1.5" />
               <p className="mt-2 text-xs text-muted-foreground">
-                {p.stepsDone} de {p.stepsTotal} pasos completados
+                {t("offboarding.people.stepsDone", { done: p.stepsDone, total: p.stepsTotal })}
               </p>
               <div className="mt-3 rounded-lg bg-muted/50 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Próxima acción
+                  {t("offboarding.people.nextAction")}
                 </p>
                 <p className="mt-0.5 text-sm font-medium">{p.nextAction}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">Responsable: {p.owner}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {t("offboarding.people.owner", { owner: p.owner })}
+                </p>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
@@ -408,11 +423,11 @@ function PeopleInProgress({
                     onSelect(p.id);
                   }}
                 >
-                  Ver offboarding
+                  {t("offboarding.people.view")}
                 </Button>
                 {cancelled.includes(p.name) ? (
                   <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    Baja cancelada
+                    {t("offboarding.people.cancelled")}
                   </span>
                 ) : (
                   <Button
@@ -423,7 +438,7 @@ function PeopleInProgress({
                       onCancelExit({ id: p.id, name: p.name });
                     }}
                   >
-                    <RotateCcw className="h-3.5 w-3.5" /> Cancelar baja
+                    <RotateCcw className="h-3.5 w-3.5" /> {t("offboarding.people.cancelExit")}
                   </Button>
                 )}
               </div>
@@ -436,6 +451,7 @@ function PeopleInProgress({
 }
 
 function Offboarding() {
+  const { t, lang } = useT();
   const store = usePeopleStore();
   const model = useMemo(() => payrollModel(store, new Date().toLocaleDateString("sv-SE")), [store]);
   const leaving = model.leaving.filter(
@@ -443,7 +459,7 @@ function Offboarding() {
   );
   const [cancelPerson, setCancelPerson] = useState<{ id: string; name: string } | null>(null);
 
-  // Cada persona en offboarding tiene su propio checklist, guardado localmente.
+  // Each person in offboarding has their own checklist, stored locally.
   const [checklists, setChecklists] = useState<Record<string, SavedChecklist>>({});
   const [checklistsReady, setChecklistsReady] = useState(false);
   const [loadedId, setLoadedId] = useState("");
@@ -462,11 +478,11 @@ function Offboarding() {
       name: p.name,
       role: p.role,
       area: p.dept,
-      lastDay: p.exitDate.split("-").reverse().join("/"),
+      lastDay: formatIsoDate(p.exitDate, lang),
       progress: c.progress,
       stepsDone: c.done,
       stepsTotal: c.total,
-      nextAction: c.next?.title ?? "Checklist completado",
+      nextAction: c.next?.title ?? t("offboarding.people.checklistComplete"),
       owner: c.next?.owner ?? p.lead,
       initials: p.name
         .split(" ")
@@ -481,7 +497,7 @@ function Offboarding() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {
-        /* almacenamiento no disponible: se mantiene en memoria */
+        /* storage unavailable: kept in memory */
       }
       return next;
     });
@@ -490,7 +506,7 @@ function Offboarding() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) setChecklists(JSON.parse(raw));
     } catch {
-      /* datos guardados ilegibles: se usa el checklist por defecto */
+      /* unreadable saved data: the default checklist is used */
     }
     setChecklistsReady(true);
   }, []);
@@ -505,7 +521,7 @@ function Offboarding() {
     setLoadedId(checklistsReady ? currentId : "");
   }, [currentId, checklistsReady]);
   useEffect(() => {
-    // Solo guardar cuando las fases en pantalla ya son las de la persona actual.
+    // Only save when the phases on screen already belong to the current person.
     if (!checklistsReady || !currentId || loadedId !== currentId) return;
     persistChecklist(currentId, { phases, tasks: [...hiddenIds] });
   }, [phases, hiddenIds, loadedId]);
@@ -573,7 +589,7 @@ function Offboarding() {
       return n;
     });
 
-  // ---- Crear / editar / asignar / eliminar tareas y fases ----
+  // ---- Create / edit / assign / delete tasks and phases ----
   const today = new Date().toLocaleDateString("sv-SE");
   const areas = Array.from(new Set(model.all.map((p) => p.dept))).sort();
   const [taskDialog, setTaskDialog] = useState<{
@@ -605,11 +621,11 @@ function Offboarding() {
   const saveTask = () => {
     if (!taskDialog) return;
     if (!taskForm.phaseId) {
-      toast.error("Primero creá una fase.");
+      toast.error(t("offboarding.toast.needPhase"));
       return;
     }
     if (!validTask(taskForm)) {
-      toast.error("Completá nombre, área y una fecha válida.");
+      toast.error(t("offboarding.toast.invalidTask"));
       return;
     }
     const person = taskForm.person.trim();
@@ -624,7 +640,7 @@ function Offboarding() {
       const id = taskDialog.step.id;
       const updated = { ...taskDialog.step, ...fields };
       const from = phaseOf(id);
-      // Misma fase: se reemplaza en su lugar. Otra fase: se mueve al final de la nueva.
+      // Same phase: replaced in place. Another phase: moved to the end of the new one.
       setPhases((ps) =>
         from === taskForm.phaseId
           ? ps.map((p) => ({ ...p, steps: p.steps.map((s) => (s.id === id ? updated : s)) }))
@@ -637,14 +653,16 @@ function Offboarding() {
             ),
       );
       toast.success(
-        taskDialog.mode === "assign" ? `Tarea asignada a ${fields.owner}` : "Tarea actualizada",
+        taskDialog.mode === "assign"
+          ? t("offboarding.toast.assigned", { owner: fields.owner })
+          : t("offboarding.toast.updated"),
       );
     } else {
       const step: OnbStep = { id: Date.now(), done: false, ...fields };
       setPhases((ps) =>
         ps.map((p) => (p.id === taskForm.phaseId ? { ...p, steps: [...p.steps, step] } : p)),
       );
-      toast.success("Tarea creada");
+      toast.success(t("offboarding.toast.created"));
     }
     setTaskDialog(null);
   };
@@ -654,7 +672,7 @@ function Offboarding() {
       ps.map((p) => ({ ...p, steps: p.steps.filter((s) => s.id !== deleteStep.id) })),
     );
     setDeleteStep(null);
-    toast.success("Tarea eliminada");
+    toast.success(t("offboarding.toast.deleted"));
   };
   const savePhase = () => {
     if (!phaseForm.title.trim()) return;
@@ -669,7 +687,7 @@ function Offboarding() {
     ]);
     setPhaseForm({ title: "", subtitle: "" });
     setPhaseDialog(false);
-    toast.success("Fase creada");
+    toast.success(t("offboarding.toast.phaseCreated"));
   };
   const stepActions: StepActions = {
     onAssign: (s) => openTask("assign", s),
@@ -694,7 +712,7 @@ function Offboarding() {
   const stats = useMemo(
     () => [
       {
-        label: "Bajas en curso",
+        labelKey: "offboarding.stats.inProgress" as const,
         value: String(people.length),
         Icon: UserMinus,
         tone: "coral" as const,
@@ -707,7 +725,7 @@ function Offboarding() {
 
   return (
     <div className="space-y-8">
-      <PageTitle>OFFBOARDING</PageTitle>
+      <PageTitle>{t("offboarding.pageTitle")}</PageTitle>
 
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -717,19 +735,19 @@ function Offboarding() {
             violet: { bg: "#A9C9EE", color: VIOLET },
             turq: { bg: "#A9C9EE", color: TURQ },
           };
-          const t = tones[k.tone];
+          const tone = tones[k.tone];
           return (
-            <Card key={k.label} className="p-5">
+            <Card key={k.labelKey} className="p-5">
               <div className="flex items-center gap-3">
                 <div
                   className="grid h-11 w-11 place-items-center rounded-xl"
-                  style={{ background: t.bg, color: t.color }}
+                  style={{ background: tone.bg, color: tone.color }}
                 >
                   <k.Icon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                    {k.label}
+                    {t(k.labelKey)}
                   </p>
                   <p className="mt-1 text-3xl font-black tracking-tight">{k.value}</p>
                 </div>
@@ -747,42 +765,42 @@ function Offboarding() {
         onCancelExit={(p) => {
           const person = model.all.find((x) => x.id === p.id);
           if (person?.lifecycle === "En proceso de baja") setCancelPerson(p);
-          else toast.info("La baja ya se concretó. Reactivá al colaborador desde Nómina.");
+          else toast.info(t("offboarding.toast.exitAlreadyDone"));
         }}
       />
 
       <Dialog open={!!cancelPerson} onOpenChange={(v) => !v && setCancelPerson(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Cancelar baja</DialogTitle>
+            <DialogTitle>{t("offboarding.cancelDialog.title")}</DialogTitle>
           </DialogHeader>
-          <p>¿Deseás cancelar la baja de {cancelPerson?.name}?</p>
+          <p>{t("offboarding.cancelDialog.body", { name: cancelPerson?.name ?? "" })}</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCancelPerson(null)}>
-              Volver
+              {t("offboarding.cancelDialog.back")}
             </Button>
             <Button
               onClick={() => {
                 if (!cancelPerson) return;
                 peopleStore.cancelExit(cancelPerson);
                 setCancelPerson(null);
-                toast.success("Baja cancelada");
+                toast.success(t("offboarding.toast.exitCancelled"));
               }}
             >
-              Sí, cancelar baja
+              {t("offboarding.cancelDialog.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {people.length === 0 && <p className="text-muted-foreground">No hay bajas en curso.</p>}
+      {people.length === 0 && <p className="text-muted-foreground">{t("offboarding.empty")}</p>}
       {/* Checklist */}
       <div ref={checklistRef} className={cn("space-y-4 scroll-mt-24", !current && "hidden")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight">Checklist de offboarding</h2>
-            <p className="text-xs text-muted-foreground">
-              Personalizá el flujo por fases y tareas según tu empresa.
-            </p>
+            <h2 className="text-lg font-semibold tracking-tight">
+              {t("offboarding.checklist.title")}
+            </h2>
+            <p className="text-xs text-muted-foreground">{t("offboarding.checklist.subtitle")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={current?.id ?? ""} onValueChange={setSelectedPerson}>
@@ -798,10 +816,10 @@ function Offboarding() {
               </SelectContent>
             </Select>
             <Button variant="outline" className="gap-1.5" onClick={() => setPhaseDialog(true)}>
-              <Layers className="h-4 w-4" /> Nueva fase
+              <Layers className="h-4 w-4" /> {t("offboarding.checklist.newPhase")}
             </Button>
             <Button variant="outline" className="gap-1.5" onClick={() => openTask("new")}>
-              <Plus className="h-4 w-4" /> Nueva tarea
+              <Plus className="h-4 w-4" /> {t("offboarding.checklist.newTask")}
             </Button>
           </div>
         </div>
@@ -811,10 +829,17 @@ function Offboarding() {
             <div>
               <p className="font-semibold">{current?.name}</p>
               <p className="text-xs text-muted-foreground">
-                {current?.role} · Último día: {current?.lastDay}
+                {t("offboarding.checklist.personLastDay", {
+                  role: current?.role ?? "",
+                  date: current?.lastDay ?? "",
+                })}
               </p>
             </div>
-            <Badge variant="secondary">Mostrando el proceso de {current?.name.split(" ")[0]}</Badge>
+            <Badge variant="secondary">
+              {t("offboarding.checklist.showingProcess", {
+                name: current?.name.split(" ")[0] ?? "",
+              })}
+            </Badge>
           </div>
         </Card>
 
@@ -841,10 +866,10 @@ function Offboarding() {
           <DialogHeader>
             <DialogTitle>
               {taskDialog?.mode === "new"
-                ? "Nueva tarea"
+                ? t("offboarding.taskDialog.newTitle")
                 : taskDialog?.mode === "assign"
-                  ? "Asignar tarea"
-                  : "Editar tarea"}
+                  ? t("offboarding.taskDialog.assignTitle")
+                  : t("offboarding.taskDialog.editTitle")}
             </DialogTitle>
           </DialogHeader>
           <form
@@ -859,13 +884,13 @@ function Offboarding() {
             ) : (
               <>
                 <div>
-                  <Label htmlFor="off-task-phase">Fase</Label>
+                  <Label htmlFor="off-task-phase">{t("offboarding.taskDialog.phase")}</Label>
                   <Select
                     value={taskForm.phaseId}
                     onValueChange={(v) => setTaskForm({ ...taskForm, phaseId: v })}
                   >
                     <SelectTrigger id="off-task-phase" className="mt-1">
-                      <SelectValue placeholder="Elegí una fase" />
+                      <SelectValue placeholder={t("offboarding.taskDialog.phasePlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
                       {phases.map((p) => (
@@ -877,7 +902,7 @@ function Offboarding() {
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="off-task-name">Nombre de la tarea</Label>
+                  <Label htmlFor="off-task-name">{t("offboarding.taskDialog.name")}</Label>
                   <Input
                     id="off-task-name"
                     className="mt-1"
@@ -889,7 +914,7 @@ function Offboarding() {
               </>
             )}
             <div>
-              <Label htmlFor="off-task-area">Área responsable</Label>
+              <Label htmlFor="off-task-area">{t("offboarding.taskDialog.area")}</Label>
               <Input
                 id="off-task-area"
                 className="mt-1"
@@ -906,7 +931,9 @@ function Offboarding() {
             </div>
             <div>
               <Label htmlFor="off-task-person">
-                Persona responsable{taskDialog?.mode === "assign" ? "" : " (opcional)"}
+                {taskDialog?.mode === "assign"
+                  ? t("offboarding.taskDialog.person")
+                  : t("offboarding.taskDialog.personOptional")}
               </Label>
               <Input
                 id="off-task-person"
@@ -929,7 +956,7 @@ function Offboarding() {
             </div>
             {taskDialog?.mode !== "assign" && (
               <div>
-                <Label htmlFor="off-task-due">Fecha límite</Label>
+                <Label htmlFor="off-task-due">{t("offboarding.taskDialog.due")}</Label>
                 <Input
                   id="off-task-due"
                   className="mt-1"
@@ -942,14 +969,14 @@ function Offboarding() {
             )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setTaskDialog(null)}>
-                Cancelar
+                {t("offboarding.taskDialog.cancel")}
               </Button>
               <Button type="submit">
                 {taskDialog?.mode === "new"
-                  ? "Crear tarea"
+                  ? t("offboarding.taskDialog.create")
                   : taskDialog?.mode === "assign"
-                    ? "Asignar"
-                    : "Guardar cambios"}
+                    ? t("offboarding.taskDialog.assign")
+                    : t("offboarding.taskDialog.save")}
               </Button>
             </DialogFooter>
           </form>
@@ -959,7 +986,7 @@ function Offboarding() {
       <Dialog open={phaseDialog} onOpenChange={setPhaseDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Nueva fase</DialogTitle>
+            <DialogTitle>{t("offboarding.phaseDialog.title")}</DialogTitle>
           </DialogHeader>
           <form
             className="space-y-4"
@@ -969,18 +996,18 @@ function Offboarding() {
             }}
           >
             <div>
-              <Label htmlFor="off-phase-name">Nombre de la fase</Label>
+              <Label htmlFor="off-phase-name">{t("offboarding.phaseDialog.name")}</Label>
               <Input
                 id="off-phase-name"
                 className="mt-1"
                 required
-                placeholder="Ej. Fase 4 · Seguimiento"
+                placeholder={t("offboarding.phaseDialog.namePlaceholder")}
                 value={phaseForm.title}
                 onChange={(e) => setPhaseForm({ ...phaseForm, title: e.target.value })}
               />
             </div>
             <div>
-              <Label htmlFor="off-phase-sub">Descripción (opcional)</Label>
+              <Label htmlFor="off-phase-sub">{t("offboarding.phaseDialog.description")}</Label>
               <Input
                 id="off-phase-sub"
                 className="mt-1"
@@ -990,10 +1017,10 @@ function Offboarding() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setPhaseDialog(false)}>
-                Cancelar
+                {t("offboarding.phaseDialog.cancel")}
               </Button>
               <Button type="submit" disabled={!phaseForm.title.trim()}>
-                Crear fase
+                {t("offboarding.phaseDialog.create")}
               </Button>
             </DialogFooter>
           </form>
@@ -1003,23 +1030,23 @@ function Offboarding() {
       <Dialog open={!!deleteStep} onOpenChange={(v) => !v && setDeleteStep(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>¿Eliminar esta tarea?</DialogTitle>
+            <DialogTitle>{t("offboarding.deleteDialog.title")}</DialogTitle>
           </DialogHeader>
           <p className="text-sm">{deleteStep?.title}</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteStep(null)}>
-              No, cancelar
+              {t("offboarding.deleteDialog.cancel")}
             </Button>
             <Button variant="destructive" onClick={confirmDeleteStep}>
-              Sí, eliminar
+              {t("offboarding.deleteDialog.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Pendientes: Hoy / Mañana / Próximos 7 días */}
+      {/* Pending: Today / Tomorrow / Next 7 days */}
       <PendingTasks
-        title="Pendientes de Offboarding"
+        title={t("offboarding.pendingTitle")}
         tasks={pendingRows.map((r) => r.task)}
         doneIds={pendingRows.filter((r) => r.done).map((r) => r.task.id)}
         onComplete={completeTask}

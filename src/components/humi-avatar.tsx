@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Humi: personaje de HUMA. Un cuerpito redondo y blando, con un brote lima en la cabeza
- * (crecimiento) y cachetes rosa. Saluda con el brazo derecho (clase .humi-wave).
+ * Humi: HUMA's character. A small round, soft body with a lime sprout on its head
+ * (growth) and pink cheeks. Waves with its right arm (.humi-wave class).
  */
 export function HumiAvatar({
   className,
@@ -13,7 +13,7 @@ export function HumiAvatar({
 }) {
   return (
     <svg viewBox="0 0 100 100" aria-hidden className={cn("overflow-visible", className)}>
-      {/* brazos (detrás del cuerpo) */}
+      {/* arms (behind the body) */}
       <ellipse
         cx="17"
         cy="62"
@@ -36,7 +36,7 @@ export function HumiAvatar({
           strokeWidth="3"
         />
       </g>
-      {/* brote */}
+      {/* sprout */}
       <path
         d="M50 18C50 13 50 10 51 6"
         fill="none"
@@ -58,7 +58,7 @@ export function HumiAvatar({
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
-      {/* cuerpo */}
+      {/* body */}
       <path
         d="M50 17C73 17 85 35 85 57C85 79 70 92 50 92C30 92 15 79 15 57C15 35 27 17 50 17Z"
         fill="#FFFDF8"
@@ -66,7 +66,7 @@ export function HumiAvatar({
         strokeWidth="3"
       />
       <ellipse cx="50" cy="77" rx="23" ry="11" fill="#A9C9EE" opacity="0.4" />
-      {/* cara */}
+      {/* face */}
       <ellipse cx="39" cy="51" rx="3.8" ry="4.8" fill="#3A1747" />
       <ellipse cx="61" cy="51" rx="3.8" ry="4.8" fill="#3A1747" />
       <circle cx="40.3" cy="49.2" r="1.3" fill="#FFFDF8" />

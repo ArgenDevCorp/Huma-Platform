@@ -25,91 +25,88 @@ import {
 } from "@/lib/weekly-news";
 import { HandCircle, HandUnderline } from "@/components/brand";
 import { cn } from "@/lib/utils";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/")({
-  head: () =>
-    humaHead(
-      "Inicio",
-      "Las novedades de la semana de tu equipo: próximos ingresos, bajas, cumpleaños, aniversarios y eventos.",
-    ),
+  head: () => humaHead(translate("home.meta.title"), translate("home.meta.description")),
   component: Home,
 });
 
-// Izquierda: lo que hay que gestionar (ingresos y bajas). Derecha: celebraciones y eventos.
+// Left: what needs handling (hires and exits). Right: celebrations and events.
 const CATEGORIES: {
   id: NewsCategory;
-  title: string;
-  hint: string;
-  empty: string;
+  titleKey: string;
+  hintKey: string;
+  emptyKey: string;
   icon: LucideIcon;
   tint: string;
   tile: string;
   mark: "circle" | "underline";
   column: 0 | 1;
-  all: { label: string; to: string };
+  all: { labelKey: string; to: string };
 }[] = [
   {
-    id: "ingresos",
-    title: "Próximos ingresos",
-    hint: `por arrancar su onboarding · próximas ${UPCOMING_WEEKS + 1} semanas`,
-    empty: "No hay ingresos en camino.",
+    id: "hires",
+    titleKey: "home.categories.hires.title",
+    hintKey: "home.categories.hires.hint",
+    emptyKey: "home.categories.hires.empty",
     icon: UserPlus,
     tint: "bg-lima text-ciruela",
     tile: "bg-lima text-ciruela",
     mark: "circle",
     column: 0,
-    all: { label: "Ver onboarding", to: "/dashboard/onboarding" },
+    all: { labelKey: "home.categories.hires.all", to: "/dashboard/onboarding" },
   },
   {
-    id: "bajas",
-    title: "Bajas",
-    hint: "planificadas para esta semana",
-    empty: "No hay bajas planificadas esta semana.",
+    id: "exits",
+    titleKey: "home.categories.exits.title",
+    hintKey: "home.categories.exits.hint",
+    emptyKey: "home.categories.exits.empty",
     icon: LogOut,
     tint: "bg-rosa text-ciruela",
     tile: "bg-rosa text-ciruela",
     mark: "circle",
     column: 0,
-    all: { label: "Ver offboarding", to: "/dashboard/offboarding" },
+    all: { labelKey: "home.categories.exits.all", to: "/dashboard/offboarding" },
   },
   {
-    id: "cumpleanos",
-    title: "Cumpleaños",
-    hint: "esta semana",
-    empty: "Nadie cumple años esta semana.",
+    id: "birthdays",
+    titleKey: "home.categories.birthdays.title",
+    hintKey: "home.categories.birthdays.hint",
+    emptyKey: "home.categories.birthdays.empty",
     icon: Cake,
     tint: "bg-celeste text-ciruela",
     tile: "bg-celeste text-ciruela",
     mark: "underline",
     column: 1,
-    all: { label: "Ver calendario", to: "/dashboard/calendar" },
+    all: { labelKey: "home.categories.birthdays.all", to: "/dashboard/calendar" },
   },
   {
-    id: "aniversarios",
-    title: "Aniversarios",
-    hint: "esta semana",
-    empty: "No hay aniversarios esta semana.",
+    id: "anniversaries",
+    titleKey: "home.categories.anniversaries.title",
+    hintKey: "home.categories.anniversaries.hint",
+    emptyKey: "home.categories.anniversaries.empty",
     icon: PartyPopper,
     tint: "bg-rosa text-ciruela",
     tile: "border border-border bg-card text-ciruela dark:text-crema",
     mark: "underline",
     column: 1,
-    all: { label: "Ver calendario", to: "/dashboard/calendar" },
+    all: { labelKey: "home.categories.anniversaries.all", to: "/dashboard/calendar" },
   },
   {
-    id: "eventos",
-    title: "Eventos",
-    hint: "esta semana",
-    empty: "No hay eventos de la empresa esta semana.",
+    id: "events",
+    titleKey: "home.categories.events.title",
+    hintKey: "home.categories.events.hint",
+    emptyKey: "home.categories.events.empty",
     icon: Building2,
     tint: "bg-ciruela text-lima",
     tile: "bg-ciruela text-lima",
     mark: "circle",
     column: 1,
-    all: { label: "Ver calendario", to: "/dashboard/calendar" },
+    all: { labelKey: "home.categories.events.all", to: "/dashboard/calendar" },
   },
 ];
-/** Filas visibles por bloque antes de "Ver más". */
+/** Visible rows per block before "Ver más". */
 const MAX_ROWS = 8;
 const KIND_ICON: Record<string, LucideIcon> = { birthday: Cake, anniversary: PartyPopper };
 
@@ -117,7 +114,8 @@ function NewsRow({ item, today }: { item: NewsItem; today: string }) {
   const cat = CATEGORIES.find((c) => c.id === item.category)!;
   const Icon = KIND_ICON[item.kind] ?? cat.icon;
   const past = item.date < today;
-  const when = dayLabel(item.date, today);
+  const { lang } = useT();
+  const when = dayLabel(item.date, today, lang);
   return (
     <li>
       <Link
@@ -138,7 +136,7 @@ function NewsRow({ item, today }: { item: NewsItem; today: string }) {
         <span
           className={cn(
             "shrink-0 rounded-sm px-2.5 py-0.5 text-[11px] font-semibold",
-            when === "Hoy" ? "bg-lima text-ciruela" : "bg-muted text-muted-foreground",
+            item.date === today ? "bg-lima text-ciruela" : "bg-muted text-muted-foreground",
           )}
         >
           {when}
@@ -150,7 +148,8 @@ function NewsRow({ item, today }: { item: NewsItem; today: string }) {
 }
 
 function Home() {
-  // Mismos datos que Nómina, Onboarding y Calendarios.
+  // Same data as Payroll, Onboarding and Calendar.
+  const { t, lang } = useT();
   const store = usePeopleStore();
   const today = new Date().toLocaleDateString("sv-SE");
   const model = useMemo(() => payrollModel(store, today), [store, today]);
@@ -160,22 +159,22 @@ function Home() {
         model.all
           .filter(
             (p) =>
-              (store.overrides[p.id] ?? store.overrides[p.name]) === "en_onboarding" ||
+              (store.overrides[p.id] ?? store.overrides[p.name]) === "onboarding" ||
               p.lifecycle === "Próximo ingreso",
           )
           .map((p) => p.id),
       ),
     [model, store.overrides],
   );
-  // Nombre y eventos propios viven en el navegador: se leen al montar.
+  // Name and custom events live in the browser: they are read on mount.
   const [name, setName] = useState("");
   const [news, setNews] = useState<NewsItem[] | null>(null);
   useEffect(() => {
     setName(greetingName(readCurrentUser()));
   }, []);
   useEffect(() => {
-    setNews(weeklyNews(model.all, readCustomEvents(), onboardingIds, today));
-  }, [model, onboardingIds, today]);
+    setNews(weeklyNews(model.all, readCustomEvents(), onboardingIds, today, lang));
+  }, [model, onboardingIds, today, lang]);
 
   const [expanded, setExpanded] = useState<Set<NewsCategory>>(new Set());
   const byCat = (id: NewsCategory) => (news ?? []).filter((n) => n.category === id);
@@ -186,21 +185,21 @@ function Home() {
     <div className="space-y-8">
       <div>
         <h1 className="text-5xl sm:text-6xl">
-          Hola,{" "}
+          {t("home.greeting")}{" "}
           <span className="relative inline-block">
             {name || " "}
             <HandUnderline className="absolute -bottom-3 left-0 h-4 w-full text-rosa" />
           </span>
         </h1>
-        <p className="mt-6 text-lg">Te contamos las novedades de la semana.</p>
+        <p className="mt-6 text-lg">{t("home.intro")}</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {weekLabel(today)}
+          {weekLabel(today, lang)}
           {news &&
-            ` · ${total} ${total === 1 ? "novedad" : "novedades"}${todayCount ? ` · ${todayCount} para hoy` : ""}`}
+            ` · ${t("home.newsCount", { count: total })}${todayCount ? ` · ${t("home.todayCount", { count: todayCount })}` : ""}`}
         </p>
       </div>
 
-      {/* Resumen en números, en bloques de color con el número marcado a mano (manual, pág. 36). */}
+      {/* Summary in numbers, in colored blocks with the number marked by hand (manual, p. 36). */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {CATEGORIES.map((c) => {
           const n = byCat(c.id).length;
@@ -219,7 +218,7 @@ function Home() {
                 c.tile,
               )}
             >
-              <span className="text-sm font-medium">{c.title}</span>
+              <span className="text-sm font-medium">{t(c.titleKey)}</span>
               <span className="relative ml-2 inline-block self-start px-1.5">
                 <b className="font-display text-4xl font-extrabold tabular-nums">
                   {news ? n : "–"}
@@ -228,7 +227,7 @@ function Home() {
                   <HandCircle
                     className={cn(
                       "absolute -inset-x-3 -inset-y-1 h-[calc(100%+0.5rem)] w-[calc(100%+1.5rem)]",
-                      c.id === "ingresos" || c.id === "eventos" ? "text-rosa" : "text-celeste",
+                      c.id === "hires" || c.id === "events" ? "text-rosa" : "text-celeste",
                     )}
                     width={2}
                   />
@@ -236,7 +235,7 @@ function Home() {
                   <HandUnderline
                     className={cn(
                       "absolute -bottom-1 left-0 h-2.5 w-[140%]",
-                      c.id === "cumpleanos" ? "text-white" : "text-rosa",
+                      c.id === "birthdays" ? "text-white" : "text-rosa",
                     )}
                     width={2}
                   />
@@ -263,9 +262,9 @@ function Home() {
                           <c.icon className="h-5 w-5" />
                         </span>
                         <div>
-                          <h2 className="text-lg">{c.title}</h2>
+                          <h2 className="text-lg">{t(c.titleKey)}</h2>
                           <p className="text-xs text-muted-foreground">
-                            {items.length} {c.hint}
+                            {items.length} {t(c.hintKey, { weeks: UPCOMING_WEEKS + 1 })}
                           </p>
                         </div>
                       </div>
@@ -273,7 +272,7 @@ function Home() {
                         to={c.all.to as never}
                         className="text-xs font-semibold text-primary hover:underline"
                       >
-                        {c.all.label} →
+                        {t(c.all.labelKey)} →
                       </Link>
                     </div>
                     {news === null ? (
@@ -298,13 +297,15 @@ function Home() {
                             }
                             className="mt-3 w-full rounded-md border border-border py-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-ciruela/40 hover:text-foreground"
                           >
-                            {open ? "Ver menos" : `Ver ${items.length - MAX_ROWS} más`}
+                            {open
+                              ? t("home.showLess")
+                              : t("home.showMore", { count: items.length - MAX_ROWS })}
                           </button>
                         )}
                       </>
                     ) : (
                       <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                        {c.empty}
+                        {t(c.emptyKey)}
                       </p>
                     )}
                   </Card>

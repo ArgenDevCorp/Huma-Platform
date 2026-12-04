@@ -1,8 +1,10 @@
-// Humi: asistente de respuestas automáticas dentro de HUMA. Primero ofrece las secciones,
-// después las tareas de cada una con su paso a paso; con "Otro" interpreta la pregunta por
-// palabras clave (todo en el navegador) y, si no entiende, deriva a soporte.
+// Humi: automatic-answer assistant inside HUMA. First it offers the sections,
+// then each section's tasks with their step by step; with "Otro" it interprets the question by
+// keywords (all in the browser) and, if it does not understand, hands off to support.
 
-// Es el mismo contacto que muestra Administración ("¿Tenés alguna duda?").
+import { translate } from "@/lib/i18n";
+
+// It is the same contact shown in Administration ("¿Tenés alguna duda?").
 export const SUPPORT_EMAIL = "opsbyhuma@gmail.com";
 
 export type HumiLink = { label: string; to: string };
@@ -18,34 +20,40 @@ export type HumiReply = {
   choices?: HumiChoice[];
   support?: boolean;
 };
-/** Datos en vivo para responder preguntas como "¿cuántas personas hay?". */
+/** Live data to answer questions like "¿cuántas personas hay?". */
 export type HumiContext = { active: number; upcoming: number; leaving: number; exits: number };
 
-type GuideTask = { id: string; title: string; keys: string[]; steps: string[]; tip?: string };
+type GuideTask = {
+  id: string;
+  titleKey: string;
+  keys: string[];
+  stepKeys: string[];
+  tipKey?: string;
+};
 type GuideSection = {
   id: string;
-  label: string;
+  labelKey: string;
   to: string;
-  intro: string;
+  introKey: string;
   keys: string[];
   tasks: GuideTask[];
 };
 
-/** Altas: el mismo asistente se abre desde Nómina y desde Legajos. */
+/** New hires: the same wizard opens from Payroll and from Records. */
 const HIRE_STEPS = [
-  'Entrá a Nómina y tocá "Agregar nuevo colaborador" (o, en Legajos, "Crear nuevo legajo").',
-  'Completá los 5 pasos: Datos laborales, Datos personales, Contacto de emergencia, Documentación y Revisión. Avanzás con "Siguiente".',
-  'Si querés que la persona cargue sus propios datos, marcá "Que el colaborador complete sus datos personales" y le mandás el link de pre-boarding.',
-  'En Revisión dejá tildado "Iniciar onboarding al guardar" si ya querés arrancar su checklist.',
-  'Tocá "Dar de alta colaborador". Si te falta información, usá "Guardar borrador": queda en "Altas en borrador" en Nómina y Legajos para retomarla.',
+  "humi.hireSteps.s1",
+  "humi.hireSteps.s2",
+  "humi.hireSteps.s3",
+  "humi.hireSteps.s4",
+  "humi.hireSteps.s5",
 ];
 
 export const GUIDE: GuideSection[] = [
   {
     id: "start",
-    label: "Primeros pasos",
+    labelKey: "humi.guide.start.label",
     to: "/dashboard",
-    intro: "Te cuento cómo moverte por HUMA.",
+    introKey: "humi.guide.start.intro",
     keys: [
       "moverme",
       "navegar",
@@ -61,7 +69,7 @@ export const GUIDE: GuideSection[] = [
     tasks: [
       {
         id: "navigate",
-        title: "Moverme por HUMA",
+        titleKey: "humi.guide.start.tasks.navigate.title",
         keys: [
           "moverme",
           "navegar",
@@ -72,42 +80,42 @@ export const GUIDE: GuideSection[] = [
           "donde esta",
           "ir a",
         ],
-        steps: [
-          "Usá el menú de la izquierda: cada ítem es una sección (Resumen, Onboarding, Nómina, Legajos, etc.). La que estás viendo queda resaltada en lima.",
-          "Resumen es tu página de inicio: ahí ves los números clave y accesos rápidos a todos los módulos.",
-          "Desde casi cualquier tabla podés tocar el nombre de una persona para ir directo a su legajo.",
-          "Y si no sabés dónde está algo, preguntame: te llevo con un botón. 😉",
+        stepKeys: [
+          "humi.guide.start.tasks.navigate.steps.s1",
+          "humi.guide.start.tasks.navigate.steps.s2",
+          "humi.guide.start.tasks.navigate.steps.s3",
+          "humi.guide.start.tasks.navigate.steps.s4",
         ],
-        tip: "Podés reordenar u ocultar secciones del menú desde Ajustes → Personalizar menú.",
+        tipKey: "humi.guide.start.tasks.navigate.tip",
       },
       {
         id: "notifications",
-        title: "Ver mis avisos",
+        titleKey: "humi.guide.start.tasks.notifications.title",
         keys: ["notificacion", "notificaciones", "campana", "avisos", "alertas"],
-        steps: [
-          "Tocá la campana arriba a la derecha.",
-          "Ahí aparecen tareas de onboarding pendientes, documentos firmados, ingresos y bajas.",
-          "Tocá un aviso para ir directo a donde tenés que actuar.",
+        stepKeys: [
+          "humi.guide.start.tasks.notifications.steps.s1",
+          "humi.guide.start.tasks.notifications.steps.s2",
+          "humi.guide.start.tasks.notifications.steps.s3",
         ],
       },
       {
         id: "logout",
-        title: "Cerrar sesión",
+        titleKey: "humi.guide.start.tasks.logout.title",
         keys: ["cerrar sesion", "salir", "logout", "desloguear"],
-        steps: ['Tocá "Salir" arriba a la derecha, al lado de la campana.'],
+        stepKeys: ["humi.guide.start.tasks.logout.steps.s1"],
       },
     ],
   },
   {
     id: "overview",
-    label: "Inicio",
+    labelKey: "humi.guide.overview.label",
     to: "/dashboard",
-    intro: "Inicio te cuenta las novedades de la semana de tu equipo.",
+    introKey: "humi.guide.overview.intro",
     keys: ["resumen", "inicio", "home", "dashboard", "panel principal", "novedades", "semana"],
     tasks: [
       {
         id: "read",
-        title: "Entender el Inicio",
+        titleKey: "humi.guide.overview.tasks.read.title",
         keys: [
           "resumen",
           "inicio",
@@ -115,25 +123,25 @@ export const GUIDE: GuideSection[] = [
           "novedades de la semana",
           "que muestra el inicio",
         ],
-        steps: [
-          "Arriba te saluda por tu nombre y te cuenta cuántas novedades hay esta semana.",
-          "A la izquierda, lo que hay que gestionar: próximos ingresos (quienes están por arrancar su onboarding) y las bajas planificadas para la semana.",
-          "A la derecha, los cumpleaños, los aniversarios en la empresa y los eventos de la semana.",
-          "Tocá cualquier novedad para ir directo: al calendario, al legajo de la persona, a su onboarding o a su baja.",
+        stepKeys: [
+          "humi.guide.overview.tasks.read.steps.s1",
+          "humi.guide.overview.tasks.read.steps.s2",
+          "humi.guide.overview.tasks.read.steps.s3",
+          "humi.guide.overview.tasks.read.steps.s4",
         ],
       },
     ],
   },
   {
     id: "onboarding",
-    label: "Onboarding",
+    labelKey: "humi.guide.onboarding.label",
     to: "/dashboard/onboarding",
-    intro: "En Onboarding acompañás cada incorporación con un checklist por fases.",
+    introKey: "humi.guide.onboarding.intro",
     keys: ["onboarding", "incorporacion", "ingreso", "ingresante", "bienvenida"],
     tasks: [
       {
         id: "hire",
-        title: "Dar de alta a una persona",
+        titleKey: "humi.guide.onboarding.tasks.hire.title",
         keys: [
           "alta",
           "dar de alta",
@@ -146,11 +154,11 @@ export const GUIDE: GuideSection[] = [
           "cargar empleado",
           "sumar a alguien",
         ],
-        steps: HIRE_STEPS,
+        stepKeys: HIRE_STEPS,
       },
       {
         id: "follow",
-        title: "Seguir el onboarding de alguien",
+        titleKey: "humi.guide.onboarding.tasks.follow.title",
         keys: [
           "seguir onboarding",
           "avance",
@@ -160,16 +168,16 @@ export const GUIDE: GuideSection[] = [
           "completar tarea",
           "progreso",
         ],
-        steps: [
-          "Entrá a Onboarding.",
-          'En "Colaboradores en proceso de onboarding" elegí a la persona: ves su "Próxima acción".',
-          'Abajo está su "Checklist de incorporación" por fases. Tildá cada tarea cuando esté hecha.',
-          "Las tareas que quedan pendientes también te aparecen en la campana de avisos.",
+        stepKeys: [
+          "humi.guide.onboarding.tasks.follow.steps.s1",
+          "humi.guide.onboarding.tasks.follow.steps.s2",
+          "humi.guide.onboarding.tasks.follow.steps.s3",
+          "humi.guide.onboarding.tasks.follow.steps.s4",
         ],
       },
       {
         id: "edit-checklist",
-        title: "Agregar o editar tareas y fases",
+        titleKey: "humi.guide.onboarding.tasks.editChecklist.title",
         keys: [
           "nueva tarea",
           "nueva fase",
@@ -179,16 +187,16 @@ export const GUIDE: GuideSection[] = [
           "eliminar tarea",
           "fase",
         ],
-        steps: [
-          'En Onboarding, bajá hasta "Checklist de incorporación".',
-          'Tocá "Nueva tarea" y completá nombre, área responsable, persona responsable (opcional) y fecha límite.',
-          'Con "Nueva fase" creás una etapa nueva; ponele nombre y tocá "Crear".',
-          'En cada tarea o fase tenés "Editar", las flechas para subirla o bajarla, "Ocultar" y el tacho para eliminarla.',
+        stepKeys: [
+          "humi.guide.onboarding.tasks.editChecklist.steps.s1",
+          "humi.guide.onboarding.tasks.editChecklist.steps.s2",
+          "humi.guide.onboarding.tasks.editChecklist.steps.s3",
+          "humi.guide.onboarding.tasks.editChecklist.steps.s4",
         ],
       },
       {
         id: "preboarding",
-        title: "Mandar el link de pre-boarding",
+        titleKey: "humi.guide.onboarding.tasks.preboarding.title",
         keys: [
           "preboarding",
           "pre boarding",
@@ -198,36 +206,35 @@ export const GUIDE: GuideSection[] = [
           "que cargue sus datos",
           "documentacion del ingresante",
         ],
-        steps: [
-          'Entrá a Onboarding y elegí a la persona en "Colaboradores en proceso de onboarding".',
-          'Tocá "Link de pre-boarding": el link se genera y se copia solo.',
-          "Pegáselo por mail o WhatsApp.",
-          "La persona completa sus datos y sube su documentación antes del primer día; todo queda guardado en su legajo.",
+        stepKeys: [
+          "humi.guide.onboarding.tasks.preboarding.steps.s1",
+          "humi.guide.onboarding.tasks.preboarding.steps.s2",
+          "humi.guide.onboarding.tasks.preboarding.steps.s3",
+          "humi.guide.onboarding.tasks.preboarding.steps.s4",
         ],
       },
       {
         id: "start-upcoming",
-        title: "Iniciar el onboarding de un próximo ingreso",
+        titleKey: "humi.guide.onboarding.tasks.startUpcoming.title",
         keys: ["iniciar onboarding", "proximo ingreso", "proximos ingresos", "arrancar onboarding"],
-        steps: [
-          'Entrá a Nómina y abrí la pestaña "Próximos ingresos".',
-          'En la fila de la persona tocá "Iniciar onboarding" y confirmá.',
-          "Desde ese momento aparece en Onboarding con su checklist.",
+        stepKeys: [
+          "humi.guide.onboarding.tasks.startUpcoming.steps.s1",
+          "humi.guide.onboarding.tasks.startUpcoming.steps.s2",
+          "humi.guide.onboarding.tasks.startUpcoming.steps.s3",
         ],
       },
     ],
   },
   {
     id: "payroll",
-    label: "Nómina",
+    labelKey: "humi.guide.payroll.label",
     to: "/dashboard/payroll",
-    intro:
-      "En Nómina está la lista de todas las personas: actuales, próximos ingresos, bajas e historial.",
+    introKey: "humi.guide.payroll.intro",
     keys: ["nomina", "colaboradores", "empleados", "lista", "personal", "equipo"],
     tasks: [
       {
         id: "search",
-        title: "Buscar y filtrar colaboradores",
+        titleKey: "humi.guide.payroll.tasks.search.title",
         keys: [
           "buscar",
           "filtrar",
@@ -236,22 +243,22 @@ export const GUIDE: GuideSection[] = [
           "lista de empleados",
           "ver colaboradores",
         ],
-        steps: [
-          'Entrá a Nómina y elegí la pestaña: "Colaboradores actuales", "Próximos ingresos", "Bajas" o "Historial de empleados".',
-          'Escribí en "Buscar colaboradores…" (busca en todos los campos).',
-          'Usá los filtros de Área, Puesto, País y Modalidad. "Limpiar filtros" los borra.',
-          "Tocá el título de una columna para ordenar, y el nombre de una persona para abrir su legajo.",
+        stepKeys: [
+          "humi.guide.payroll.tasks.search.steps.s1",
+          "humi.guide.payroll.tasks.search.steps.s2",
+          "humi.guide.payroll.tasks.search.steps.s3",
+          "humi.guide.payroll.tasks.search.steps.s4",
         ],
       },
       {
         id: "hire",
-        title: "Agregar un colaborador",
+        titleKey: "humi.guide.payroll.tasks.hire.title",
         keys: ["agregar", "alta", "nuevo colaborador"],
-        steps: HIRE_STEPS,
+        stepKeys: HIRE_STEPS,
       },
       {
         id: "offboard",
-        title: "Dar de baja a alguien",
+        titleKey: "humi.guide.payroll.tasks.offboard.title",
         keys: [
           "baja",
           "dar de baja",
@@ -262,64 +269,64 @@ export const GUIDE: GuideSection[] = [
           "se va",
           "desvinculacion",
         ],
-        steps: [
-          'Entrá a Nómina, pestaña "Colaboradores actuales", y buscá a la persona.',
-          'En su fila tocá "Dar de baja".',
-          "Completá fecha de egreso, tipo de baja, motivo, mail personal y si es recontratable.",
-          'Confirmá: queda "En proceso de baja" y su checklist de salida aparece en Offboarding.',
+        stepKeys: [
+          "humi.guide.payroll.tasks.offboard.steps.s1",
+          "humi.guide.payroll.tasks.offboard.steps.s2",
+          "humi.guide.payroll.tasks.offboard.steps.s3",
+          "humi.guide.payroll.tasks.offboard.steps.s4",
         ],
       },
       {
         id: "cancel-exit",
-        title: "Cancelar una baja",
+        titleKey: "humi.guide.payroll.tasks.cancelExit.title",
         keys: ["cancelar baja", "anular baja", "deshacer baja", "frenar baja"],
-        steps: [
-          'Entrá a Nómina y buscá a la persona (figura "En proceso de baja").',
-          'Tocá "Cancelar baja" y confirmá.',
-          "Vuelve a estar activa. También podés hacerlo desde Offboarding.",
+        stepKeys: [
+          "humi.guide.payroll.tasks.cancelExit.steps.s1",
+          "humi.guide.payroll.tasks.cancelExit.steps.s2",
+          "humi.guide.payroll.tasks.cancelExit.steps.s3",
         ],
       },
       {
         id: "reactivate",
-        title: "Reactivar a alguien que se fue",
+        titleKey: "humi.guide.payroll.tasks.reactivate.title",
         keys: ["reactivar", "volver a contratar", "recontratar", "reincorporar", "vuelve"],
-        steps: [
-          'Entrá a Nómina y abrí la pestaña "Bajas".',
-          'En la fila de la persona tocá "Reactivar" y confirmá.',
-          'Vuelve a "Colaboradores actuales".',
+        stepKeys: [
+          "humi.guide.payroll.tasks.reactivate.steps.s1",
+          "humi.guide.payroll.tasks.reactivate.steps.s2",
+          "humi.guide.payroll.tasks.reactivate.steps.s3",
         ],
       },
       {
         id: "csv",
-        title: "Descargar la nómina en CSV",
+        titleKey: "humi.guide.payroll.tasks.csv.title",
         keys: ["csv", "exportar", "excel", "descargar nomina", "descargar lista", "planilla"],
-        steps: [
-          "Entrá a Nómina y aplicá los filtros que quieras (la descarga los respeta).",
-          'Tocá "Descargar CSV". Se abre bien en Excel o Google Sheets.',
+        stepKeys: [
+          "humi.guide.payroll.tasks.csv.steps.s1",
+          "humi.guide.payroll.tasks.csv.steps.s2",
         ],
       },
     ],
   },
   {
     id: "records",
-    label: "Legajos",
+    labelKey: "humi.guide.records.label",
     to: "/dashboard/records",
-    intro: "En Legajos está la ficha y la documentación de cada persona.",
+    introKey: "humi.guide.records.intro",
     keys: ["legajo", "legajos", "ficha", "carpeta", "archivo", "documentacion personal"],
     tasks: [
       {
         id: "view",
-        title: "Ver el legajo de una persona",
+        titleKey: "humi.guide.records.tasks.view.title",
         keys: ["ver legajo", "ficha", "datos personales", "contacto de emergencia", "abrir legajo"],
-        steps: [
-          "Entrá a Legajos y buscá por nombre, número de legajo o área (o filtrá por Área, Año de ingreso y País).",
-          'En la fila tocá "Ver".',
-          'Se despliegan sus datos personales, el contacto de emergencia y el "Gestor documental" con sus carpetas.',
+        stepKeys: [
+          "humi.guide.records.tasks.view.steps.s1",
+          "humi.guide.records.tasks.view.steps.s2",
+          "humi.guide.records.tasks.view.steps.s3",
         ],
       },
       {
         id: "upload",
-        title: "Cargar un documento",
+        titleKey: "humi.guide.records.tasks.upload.title",
         keys: [
           "cargar",
           "subir",
@@ -331,53 +338,53 @@ export const GUIDE: GuideSection[] = [
           "recibo",
           "certificado",
         ],
-        steps: [
-          'Entrá a Legajos y, en la fila de la persona, tocá "Cargar archivo".',
-          "Elegí el archivo (PDF, imagen o documento) y ponele un nombre.",
-          'Elegí la carpeta del legajo y tocá "Continuar" / "Cargar en el legajo".',
+        stepKeys: [
+          "humi.guide.records.tasks.upload.steps.s1",
+          "humi.guide.records.tasks.upload.steps.s2",
+          "humi.guide.records.tasks.upload.steps.s3",
         ],
-        tip: "Los archivos quedan guardados en este navegador.",
+        tipKey: "humi.guide.records.tasks.upload.tip",
       },
       {
         id: "folder",
-        title: "Crear una carpeta",
+        titleKey: "humi.guide.records.tasks.folder.title",
         keys: ["carpeta", "crear carpeta", "nueva carpeta", "ordenar documentos"],
-        steps: [
-          'En Legajos tocá "Ver" en la persona.',
-          'En "Gestor documental" tocá "Crear carpeta".',
-          'Escribí el nombre (por ejemplo "Certificaciones") y confirmá.',
+        stepKeys: [
+          "humi.guide.records.tasks.folder.steps.s1",
+          "humi.guide.records.tasks.folder.steps.s2",
+          "humi.guide.records.tasks.folder.steps.s3",
         ],
       },
       {
         id: "files",
-        title: "Ver o descargar documentos",
+        titleKey: "humi.guide.records.tasks.files.title",
         keys: ["ver documento", "descargar documento", "abrir archivo", "bajar archivo"],
-        steps: [
-          'En Legajos tocá "Ver" en la persona y abrí el "Gestor documental".',
-          'En cada documento usá "Ver" para abrirlo o "Descargar" para bajarlo.',
+        stepKeys: [
+          "humi.guide.records.tasks.files.steps.s1",
+          "humi.guide.records.tasks.files.steps.s2",
         ],
       },
       {
         id: "sheet",
-        title: "Descargar la ficha completa",
+        titleKey: "humi.guide.records.tasks.sheet.title",
         keys: ["descargar ficha", "descargar legajo", "imprimir legajo", "pdf del legajo"],
-        steps: [
-          'En Legajos, en la fila de la persona, tocá "Descargar".',
-          "Se baja una ficha con sus datos y la lista de documentos. Para pasarla a PDF, abrila y usá Imprimir → Guardar como PDF.",
+        stepKeys: [
+          "humi.guide.records.tasks.sheet.steps.s1",
+          "humi.guide.records.tasks.sheet.steps.s2",
         ],
       },
     ],
   },
   {
     id: "documents",
-    label: "Documentos",
+    labelKey: "humi.guide.documents.label",
     to: "/dashboard/documents",
-    intro: "En Documentos mandás documentos a firmar y seguís su estado.",
+    introKey: "humi.guide.documents.intro",
     keys: ["documento", "documentos", "firma", "firmar", "firmas"],
     tasks: [
       {
         id: "send",
-        title: "Enviar un documento a firmar",
+        titleKey: "humi.guide.documents.tasks.send.title",
         keys: [
           "enviar a firmar",
           "firma",
@@ -386,64 +393,64 @@ export const GUIDE: GuideSection[] = [
           "mandar documento",
           "subir pdf",
         ],
-        steps: [
-          'Entrá a Documentos y tocá "Nuevo documento".',
-          'Tocá "Subir PDF" y revisá el nombre del documento.',
-          'Elegí la "Categoría del Legajo": cuando se firme se archiva en esa carpeta.',
-          "Buscá y elegí los destinatarios (pueden ser varios).",
-          'Si querés, poné fecha de vencimiento y un mensaje, y tocá "Enviar a firmar".',
+        stepKeys: [
+          "humi.guide.documents.tasks.send.steps.s1",
+          "humi.guide.documents.tasks.send.steps.s2",
+          "humi.guide.documents.tasks.send.steps.s3",
+          "humi.guide.documents.tasks.send.steps.s4",
+          "humi.guide.documents.tasks.send.steps.s5",
         ],
       },
       {
         id: "track",
-        title: "Seguir las firmas pendientes",
+        titleKey: "humi.guide.documents.tasks.track.title",
         keys: ["pendientes", "estado", "seguimiento", "firmados", "vencido", "quien firmo"],
-        steps: [
-          "Entrá a Documentos: arriba ves el total, pendientes, firmados y vencidos.",
-          'Usá las pestañas "Pendientes" y "Firmados", el buscador y el filtro por tipo.',
+        stepKeys: [
+          "humi.guide.documents.tasks.track.steps.s1",
+          "humi.guide.documents.tasks.track.steps.s2",
         ],
       },
       {
         id: "remind",
-        title: "Mandar un recordatorio",
+        titleKey: "humi.guide.documents.tasks.remind.title",
         keys: ["recordatorio", "reenviar", "recordar", "insistir"],
-        steps: [
-          'En Documentos, pestaña "Pendientes", buscá el documento.',
-          'Tocá "Reenviar": queda registrado el día del recordatorio.',
+        stepKeys: [
+          "humi.guide.documents.tasks.remind.steps.s1",
+          "humi.guide.documents.tasks.remind.steps.s2",
         ],
       },
       {
         id: "signed",
-        title: "Marcar como firmado o cancelar",
+        titleKey: "humi.guide.documents.tasks.signed.title",
         keys: ["marcar firmado", "ya firmo", "cancelar documento", "anular envio"],
-        steps: [
-          "En Documentos, buscá el documento pendiente.",
-          '"Marcar firmado" lo pasa a Firmados y lo archiva solo en el legajo de la persona.',
-          '"Cancelar" anula el envío.',
+        stepKeys: [
+          "humi.guide.documents.tasks.signed.steps.s1",
+          "humi.guide.documents.tasks.signed.steps.s2",
+          "humi.guide.documents.tasks.signed.steps.s3",
         ],
       },
     ],
   },
   {
     id: "offboarding",
-    label: "Offboarding",
+    labelKey: "humi.guide.offboarding.label",
     to: "/dashboard/offboarding",
-    intro: "En Offboarding acompañás las salidas con un checklist por fases.",
+    introKey: "humi.guide.offboarding.intro",
     keys: ["offboarding", "salida", "salidas", "egreso", "bajas en curso"],
     tasks: [
       {
         id: "start",
-        title: "Iniciar una baja",
+        titleKey: "humi.guide.offboarding.tasks.start.title",
         keys: ["iniciar baja", "dar de baja", "desvincular", "renuncia"],
-        steps: [
-          'Las bajas se inician desde Nómina: en la fila de la persona tocá "Dar de baja".',
-          "Completá fecha, tipo, motivo y si es recontratable, y confirmá.",
-          "La persona aparece en Offboarding con su checklist de salida.",
+        stepKeys: [
+          "humi.guide.offboarding.tasks.start.steps.s1",
+          "humi.guide.offboarding.tasks.start.steps.s2",
+          "humi.guide.offboarding.tasks.start.steps.s3",
         ],
       },
       {
         id: "follow",
-        title: "Seguir una baja",
+        titleKey: "humi.guide.offboarding.tasks.follow.title",
         keys: [
           "seguir baja",
           "checklist de salida",
@@ -451,15 +458,15 @@ export const GUIDE: GuideSection[] = [
           "marcar tarea",
           "bajas en curso",
         ],
-        steps: [
-          "Entrá a Offboarding.",
-          'En "Colaboradores en proceso de offboarding" elegí a la persona y mirá su "Próxima acción".',
-          'En el "Checklist de offboarding" tildá cada tarea cuando esté hecha.',
+        stepKeys: [
+          "humi.guide.offboarding.tasks.follow.steps.s1",
+          "humi.guide.offboarding.tasks.follow.steps.s2",
+          "humi.guide.offboarding.tasks.follow.steps.s3",
         ],
       },
       {
         id: "edit-checklist",
-        title: "Editar tareas y fases",
+        titleKey: "humi.guide.offboarding.tasks.editChecklist.title",
         keys: [
           "nueva tarea",
           "nueva fase",
@@ -468,35 +475,34 @@ export const GUIDE: GuideSection[] = [
           "editar fase",
           "eliminar tarea",
         ],
-        steps: [
-          'En Offboarding, bajá hasta "Checklist de offboarding".',
-          '"Nueva tarea": elegí la fase, nombre, área responsable y fecha límite.',
-          '"Nueva fase": nombre y descripción opcional, y "Crear fase".',
-          'En cada tarea tenés "Asignar", "Editar", ocultar, flechas para reordenar y eliminar.',
+        stepKeys: [
+          "humi.guide.offboarding.tasks.editChecklist.steps.s1",
+          "humi.guide.offboarding.tasks.editChecklist.steps.s2",
+          "humi.guide.offboarding.tasks.editChecklist.steps.s3",
+          "humi.guide.offboarding.tasks.editChecklist.steps.s4",
         ],
       },
       {
         id: "cancel",
-        title: "Cancelar una baja",
+        titleKey: "humi.guide.offboarding.tasks.cancel.title",
         keys: ["cancelar baja", "anular baja", "se queda"],
-        steps: [
-          "En Offboarding elegí a la persona.",
-          'Tocá "Cancelar baja" y confirmá con "Sí, cancelar baja". Vuelve a estar activa.',
+        stepKeys: [
+          "humi.guide.offboarding.tasks.cancel.steps.s1",
+          "humi.guide.offboarding.tasks.cancel.steps.s2",
         ],
       },
     ],
   },
   {
     id: "calendar",
-    label: "Calendarios",
+    labelKey: "humi.guide.calendar.label",
     to: "/dashboard/calendar",
-    intro:
-      "En Calendarios ves cumpleaños, aniversarios, ingresos, egresos y eventos de la empresa.",
+    introKey: "humi.guide.calendar.intro",
     keys: ["calendario", "calendarios", "evento", "eventos", "agenda", "fecha"],
     tasks: [
       {
         id: "browse",
-        title: "Ver los eventos del mes",
+        titleKey: "humi.guide.calendar.tasks.browse.title",
         keys: [
           "ver calendario",
           "cumpleanos",
@@ -505,52 +511,52 @@ export const GUIDE: GuideSection[] = [
           "este mes",
           "feriado",
         ],
-        steps: [
-          'Entrá a Calendarios. Cambiá de mes con las flechas o el selector; "Hoy" te vuelve al día actual.',
-          "Usá las categorías (Cumpleaños, Aniversario, Ingresos, Egreso, Evento de la empresa…) para mostrar u ocultar tipos de evento.",
-          'A la derecha tenés "Próximos eventos" y "Eventos del mes".',
+        stepKeys: [
+          "humi.guide.calendar.tasks.browse.steps.s1",
+          "humi.guide.calendar.tasks.browse.steps.s2",
+          "humi.guide.calendar.tasks.browse.steps.s3",
         ],
       },
       {
         id: "add",
-        title: "Agregar un evento",
+        titleKey: "humi.guide.calendar.tasks.add.title",
         keys: ["agregar evento", "nuevo evento", "crear evento", "reunion", "agendar"],
-        steps: [
-          'Tocá "Agregar evento" (o directamente un día del calendario).',
-          "Completá título, duración, tipo y, si querés, el equipo.",
-          'Tocá "Guardar".',
+        stepKeys: [
+          "humi.guide.calendar.tasks.add.steps.s1",
+          "humi.guide.calendar.tasks.add.steps.s2",
+          "humi.guide.calendar.tasks.add.steps.s3",
         ],
       },
       {
         id: "edit",
-        title: "Editar o borrar un evento",
+        titleKey: "humi.guide.calendar.tasks.edit.title",
         keys: ["editar evento", "borrar evento", "eliminar evento", "mover evento"],
-        steps: [
-          "Tocá el evento en el calendario.",
-          'Cambiá lo que necesites y tocá "Guardar", o "Eliminar" para borrarlo.',
+        stepKeys: [
+          "humi.guide.calendar.tasks.edit.steps.s1",
+          "humi.guide.calendar.tasks.edit.steps.s2",
         ],
       },
       {
         id: "greet",
-        title: "Mandar un saludo",
+        titleKey: "humi.guide.calendar.tasks.greet.title",
         keys: ["saludo", "felicitar", "saludar", "bienvenida", "despedida"],
-        steps: [
-          "Tocá un cumpleaños, aniversario, ingreso o egreso en el calendario.",
-          'Usá "Enviar saludo", "Enviar bienvenida" o "Enviar despedida": se abre Gmail con el mail escrito.',
+        stepKeys: [
+          "humi.guide.calendar.tasks.greet.steps.s1",
+          "humi.guide.calendar.tasks.greet.steps.s2",
         ],
       },
     ],
   },
   {
     id: "analytics",
-    label: "Analytics",
+    labelKey: "humi.guide.analytics.label",
     to: "/dashboard/analytics",
-    intro: "En Analytics tenés los indicadores de tu equipo, calculados con los datos de Nómina.",
+    introKey: "humi.guide.analytics.intro",
     keys: ["analytics", "metricas", "indicadores", "kpi", "reporte", "estadisticas", "graficos"],
     tasks: [
       {
         id: "read",
-        title: "Leer los indicadores",
+        titleKey: "humi.guide.analytics.tasks.read.title",
         keys: [
           "indicadores",
           "rotacion",
@@ -560,44 +566,44 @@ export const GUIDE: GuideSection[] = [
           "metricas",
           "que significa",
         ],
-        steps: [
-          "Arriba hay 8 indicadores: nómina, ingresos, bajas, rotación, variación neta, antigüedad, tiempo hasta la baja y finalización de onboarding.",
-          "Cada uno muestra la variación contra el período o mes anterior y contra el año anterior.",
-          "Más abajo, gráficos de rotación, salidas, ingresos y composición del equipo (área, país, edad, género, modalidad).",
+        stepKeys: [
+          "humi.guide.analytics.tasks.read.steps.s1",
+          "humi.guide.analytics.tasks.read.steps.s2",
+          "humi.guide.analytics.tasks.read.steps.s3",
         ],
       },
       {
         id: "filter",
-        title: "Filtrar por período o área",
+        titleKey: "humi.guide.analytics.tasks.filter.title",
         keys: ["filtrar", "periodo", "mes", "ano", "area", "desde", "hasta"],
-        steps: [
-          "Elegí Mes y Año arriba para fijar el período.",
-          'Si querés afinarlo, usá "Desde" y "Hasta".',
-          "Con Área ves todo solo para ese equipo.",
+        stepKeys: [
+          "humi.guide.analytics.tasks.filter.steps.s1",
+          "humi.guide.analytics.tasks.filter.steps.s2",
+          "humi.guide.analytics.tasks.filter.steps.s3",
         ],
       },
       {
         id: "download",
-        title: "Descargar el resumen",
+        titleKey: "humi.guide.analytics.tasks.download.title",
         keys: ["descargar", "exportar", "pdf", "csv", "reporte", "resumen completo"],
-        steps: [
-          "Aplicá los filtros que quieras.",
-          'Tocá "Descargar resumen completo".',
-          'Elegí PDF (la página con todos los gráficos) o CSV (indicadores y tablas) y tocá "Descargar".',
+        stepKeys: [
+          "humi.guide.analytics.tasks.download.steps.s1",
+          "humi.guide.analytics.tasks.download.steps.s2",
+          "humi.guide.analytics.tasks.download.steps.s3",
         ],
       },
     ],
   },
   {
     id: "surveys",
-    label: "Encuestas",
+    labelKey: "humi.guide.surveys.label",
     to: "/dashboard/surveys",
-    intro: "En Encuestas lanzás encuestas a tu equipo y seguís sus resultados.",
+    introKey: "humi.guide.surveys.intro",
     keys: ["encuesta", "encuestas", "clima", "enps", "pulso", "feedback"],
     tasks: [
       {
         id: "launch",
-        title: "Lanzar una encuesta",
+        titleKey: "humi.guide.surveys.tasks.launch.title",
         keys: [
           "lanzar",
           "lanzo",
@@ -608,16 +614,16 @@ export const GUIDE: GuideSection[] = [
           "clima",
           "pulso",
         ],
-        steps: [
-          "Entrá a Encuestas y buscá la plantilla que quieras usar.",
-          'Tocá "Utilizar".',
-          "Poné el nombre de esta edición, elegí destinatarios (toda la empresa o un área) y la fecha de cierre.",
-          'Tocá "Lanzar encuesta". Queda en "En curso".',
+        stepKeys: [
+          "humi.guide.surveys.tasks.launch.steps.s1",
+          "humi.guide.surveys.tasks.launch.steps.s2",
+          "humi.guide.surveys.tasks.launch.steps.s3",
+          "humi.guide.surveys.tasks.launch.steps.s4",
         ],
       },
       {
         id: "create",
-        title: "Crear una encuesta propia",
+        titleKey: "humi.guide.surveys.tasks.create.title",
         keys: [
           "crear encuesta",
           "nueva encuesta",
@@ -625,109 +631,109 @@ export const GUIDE: GuideSection[] = [
           "armar encuesta",
           "editar encuesta",
         ],
-        steps: [
-          'En Encuestas tocá "Crear nueva encuesta" (o "Editar" en una existente).',
-          "Completá nombre, categoría y descripción.",
-          'Agregá las preguntas y tocá "Guardar cambios".',
+        stepKeys: [
+          "humi.guide.surveys.tasks.create.steps.s1",
+          "humi.guide.surveys.tasks.create.steps.s2",
+          "humi.guide.surveys.tasks.create.steps.s3",
         ],
       },
       {
         id: "close",
-        title: "Seguir o cerrar una encuesta",
+        titleKey: "humi.guide.surveys.tasks.close.title",
         keys: ["cerrar encuesta", "en curso", "finalizadas", "terminar encuesta"],
-        steps: [
-          'En Encuestas mirá la lista "En curso".',
-          'Tocá "Cerrar encuesta" para terminarla antes de la fecha. Pasa a "Finalizadas".',
+        stepKeys: [
+          "humi.guide.surveys.tasks.close.steps.s1",
+          "humi.guide.surveys.tasks.close.steps.s2",
         ],
       },
       {
         id: "results",
-        title: "Ver resultados",
+        titleKey: "humi.guide.surveys.tasks.results.title",
         keys: ["resultados", "respuestas", "insights", "participacion"],
-        steps: [
-          'En Encuestas tocá "Ver" en una encuesta, o mirá la sección de resultados.',
-          "Ves participación por área, indicadores, evolución y un plan de acción sugerido.",
+        stepKeys: [
+          "humi.guide.surveys.tasks.results.steps.s1",
+          "humi.guide.surveys.tasks.results.steps.s2",
         ],
-        tip: "Por ahora los resultados de clima son datos de ejemplo.",
+        tipKey: "humi.guide.surveys.tasks.results.tip",
       },
     ],
   },
   {
     id: "templates",
-    label: "Plantillas",
+    labelKey: "humi.guide.templates.label",
     to: "/dashboard/templates",
-    intro: "En Plantillas tenés mails listos para usar con datos que se completan solos.",
+    introKey: "humi.guide.templates.intro",
     keys: ["plantilla", "plantillas", "mail", "mails", "correo", "email", "comunicado"],
     tasks: [
       {
         id: "use",
-        title: "Mandar un mail con una plantilla",
+        titleKey: "humi.guide.templates.tasks.use.title",
         keys: ["usar plantilla", "utilizar", "mandar mail", "enviar mail", "gmail", "comunicado"],
-        steps: [
-          'Entrá a Plantillas y tocá "Utilizar" en la que quieras.',
-          "Elegí el colaborador (y la fecha, si la plantilla la pide). Las variables se completan con sus datos.",
-          'Tocá "Abrir en Gmail" para mandarlo, o "Copiar texto" para pegarlo donde quieras.',
+        stepKeys: [
+          "humi.guide.templates.tasks.use.steps.s1",
+          "humi.guide.templates.tasks.use.steps.s2",
+          "humi.guide.templates.tasks.use.steps.s3",
         ],
       },
       {
         id: "create",
-        title: "Crear una plantilla",
+        titleKey: "humi.guide.templates.tasks.create.title",
         keys: ["crear plantilla", "nueva plantilla", "variables", "modelo"],
-        steps: [
-          'En Plantillas tocá "+ Nueva plantilla".',
-          'Elegí: "Crear nueva plantilla", "Usar una plantilla anterior" o "Utilizar modelo de HUMA".',
-          "Completá nombre, asunto y cuerpo. Sumá variables (como el nombre) y mirá la vista previa.",
-          'Tocá "Guardar cambios".',
+        stepKeys: [
+          "humi.guide.templates.tasks.create.steps.s1",
+          "humi.guide.templates.tasks.create.steps.s2",
+          "humi.guide.templates.tasks.create.steps.s3",
+          "humi.guide.templates.tasks.create.steps.s4",
         ],
       },
       {
         id: "edit",
-        title: "Editar o eliminar una plantilla",
+        titleKey: "humi.guide.templates.tasks.edit.title",
         keys: ["editar plantilla", "eliminar plantilla", "borrar plantilla", "duplicar"],
-        steps: [
-          "En Plantillas buscá la plantilla.",
-          '"Editar" para cambiarla y "Guardar cambios"; "Eliminar" para borrarla (pide confirmación).',
+        stepKeys: [
+          "humi.guide.templates.tasks.edit.steps.s1",
+          "humi.guide.templates.tasks.edit.steps.s2",
         ],
       },
     ],
   },
   {
     id: "admin",
-    label: "Administración",
+    labelKey: "humi.guide.admin.label",
     to: "/dashboard/admin",
-    intro: "En Administración manejás quién accede a HUMA, sus permisos y tu plan.",
+    introKey: "humi.guide.admin.intro",
     keys: ["administracion", "admin", "usuarios", "permisos", "accesos", "plan"],
     tasks: [
       {
         id: "invite",
-        title: "Invitar a alguien",
+        titleKey: "humi.guide.admin.tasks.invite.title",
         keys: ["invitar", "agregar administrador", "nuevo usuario", "dar acceso", "sumar usuario"],
-        steps: [
-          "Entrá a Administración.",
-          'Tocá "Agregar administrador" (acceso completo) o "Agregar colaborador con permisos" (acceso a algunos módulos).',
-          'Completá nombre y apellido, correo corporativo y puesto, y tocá "Enviar invitación".',
+        stepKeys: [
+          "humi.guide.admin.tasks.invite.steps.s1",
+          "humi.guide.admin.tasks.invite.steps.s2",
+          "humi.guide.admin.tasks.invite.steps.s3",
         ],
-        tip: "La cantidad de administradores depende de tu plan; los líderes con permisos son ilimitados.",
+        tipKey: "humi.guide.admin.tasks.invite.tip",
       },
       {
         id: "permissions",
-        title: "Cambiar permisos",
+        titleKey: "humi.guide.admin.tasks.permissions.title",
         keys: ["permisos", "editar permisos", "rol", "que puede ver", "modulos"],
-        steps: [
-          "En Administración, tocá el lápiz en la persona.",
-          'En "Permisos por módulo" elegí qué puede ver o editar.',
-          'Tocá "Guardar permisos".',
+        stepKeys: [
+          "humi.guide.admin.tasks.permissions.steps.s1",
+          "humi.guide.admin.tasks.permissions.steps.s2",
+          "humi.guide.admin.tasks.permissions.steps.s3",
         ],
       },
       {
         id: "remove",
-        title: "Quitar un acceso",
+        titleKey: "humi.guide.admin.tasks.remove.title",
         keys: ["quitar acceso", "eliminar usuario", "sacar acceso", "borrar usuario"],
-        steps: ["En Administración, tocá el tacho en la persona y confirmá."],
+        stepKeys: ["humi.guide.admin.tasks.remove.steps.s1"],
       },
       {
         id: "plan",
-        title: "Cambiar de plan",
+        titleKey: "humi.guide.admin.tasks.plan.title",
         keys: [
           "plan",
           "cambiar plan",
@@ -740,70 +746,73 @@ export const GUIDE: GuideSection[] = [
           "huma+",
           "empresas",
         ],
-        steps: [
-          'En Administración bajá a "Planes disponibles" (o tocá "Cambiar plan").',
-          "Hay tres: Esencial, Pro y HUMA+. Se paga por colaborador activo, con un mínimo por plan, y cambian las funciones y la cantidad de administradores.",
-          'Tocá "Elegir plan" en el que quieras: el cambio es inmediato.',
+        stepKeys: [
+          "humi.guide.admin.tasks.plan.steps.s1",
+          "humi.guide.admin.tasks.plan.steps.s2",
+          "humi.guide.admin.tasks.plan.steps.s3",
         ],
       },
     ],
   },
   {
     id: "settings",
-    label: "Ajustes",
+    labelKey: "humi.guide.settings.label",
     to: "/dashboard/settings",
-    intro: "En Ajustes personalizás HUMA para tu empresa.",
+    introKey: "humi.guide.settings.intro",
     keys: ["ajustes", "configuracion", "preferencias", "personalizar"],
     tasks: [
       {
         id: "theme",
-        title: "Modo claro u oscuro",
+        titleKey: "humi.guide.settings.tasks.theme.title",
         keys: ["modo oscuro", "modo claro", "tema", "dark", "oscuro"],
-        steps: [
-          "Entrá a Ajustes → Apariencia.",
-          'Elegí "Modo claro" o "Modo oscuro". Se aplica al instante.',
+        stepKeys: [
+          "humi.guide.settings.tasks.theme.steps.s1",
+          "humi.guide.settings.tasks.theme.steps.s2",
         ],
       },
       {
         id: "language",
-        title: "Cambiar el idioma",
+        titleKey: "humi.guide.settings.tasks.language.title",
         keys: ["idioma", "ingles", "english", "espanol", "lenguaje"],
-        steps: ["Entrá a Ajustes → Idioma.", "Elegí Español o English."],
+        stepKeys: [
+          "humi.guide.settings.tasks.language.steps.s1",
+          "humi.guide.settings.tasks.language.steps.s2",
+        ],
       },
       {
         id: "menu",
-        title: "Personalizar el menú",
+        titleKey: "humi.guide.settings.tasks.menu.title",
         keys: ["personalizar menu", "ordenar menu", "ocultar seccion", "reordenar", "menu lateral"],
-        steps: [
-          "Entrá a Ajustes → Personalizar menú.",
-          "Arrastrá los ítems para cambiar el orden y usá el interruptor para mostrar u ocultar cada sección.",
-          '"Restaurar orden" vuelve todo como estaba.',
+        stepKeys: [
+          "humi.guide.settings.tasks.menu.steps.s1",
+          "humi.guide.settings.tasks.menu.steps.s2",
+          "humi.guide.settings.tasks.menu.steps.s3",
         ],
       },
       {
         id: "brand",
-        title: "Nombre y logo de la empresa",
+        titleKey: "humi.guide.settings.tasks.brand.title",
         keys: ["logo", "nombre de la empresa", "marca", "subir logo", "empresa"],
-        steps: [
-          "Entrá a Ajustes.",
-          'En "Nombre de la empresa" escribí el nombre (si no hay logo, se usan sus iniciales).',
-          'En "Logos" tocá "Subir logo" (hasta 1 MB).',
+        stepKeys: [
+          "humi.guide.settings.tasks.brand.steps.s1",
+          "humi.guide.settings.tasks.brand.steps.s2",
+          "humi.guide.settings.tasks.brand.steps.s3",
         ],
       },
     ],
   },
 ];
 
-const MENU_CHOICES: HumiChoice[] = [
-  ...GUIDE.map((s): HumiChoice => ({ kind: "section", id: s.id, label: s.label })),
-  { kind: "other", label: "Otro" },
+const menuChoices = (): HumiChoice[] => [
+  ...GUIDE.map((s): HumiChoice => ({ kind: "section", id: s.id, label: translate(s.labelKey) })),
+  { kind: "other", label: translate("humi.menu.other") },
 ];
-const BACK: HumiChoice = { kind: "menu", label: "Ver secciones" };
+const back = (): HumiChoice => ({ kind: "menu", label: translate("humi.menu.back") });
 
-export const HUMI_GREETING: HumiReply = {
-  text: "¡Hola, soy Humi! Espero que estés teniendo un gran día. ¿En qué puedo ayudarte? Elegí la sección sobre la que querés que te ayude:",
-  choices: MENU_CHOICES,
-};
+/** First message of the chat, in the active language. */
+export function humiGreeting(): HumiReply {
+  return { text: translate("humi.greeting"), choices: menuChoices() };
+}
 
 export const normalize = (s: string) =>
   s
@@ -815,26 +824,34 @@ export const normalize = (s: string) =>
     .trim();
 
 const sectionById = (id: string) => GUIDE.find((s) => s.id === id);
-const goTo = (s: GuideSection): HumiLink => ({ label: `Ir a ${s.label}`, to: s.to });
+const goTo = (s: GuideSection): HumiLink => ({
+  label: translate("humi.goTo", { section: translate(s.labelKey) }),
+  to: s.to,
+});
 
 export function menuReply(): HumiReply {
-  return { text: "¿Sobre qué sección querés que te ayude?", choices: MENU_CHOICES };
+  return { text: translate("humi.menu.prompt"), choices: menuChoices() };
 }
 
 export function otherReply(): HumiReply {
-  return { text: "¡Ok! Contame con qué puedo ayudarte. Escribilo con tus palabras." };
+  return { text: translate("humi.otherPrompt") };
 }
 
 export function sectionReply(id: string): HumiReply {
   const s = sectionById(id);
   if (!s) return menuReply();
   return {
-    text: `${s.intro} ¿Con qué te ayudo?`,
+    text: translate("humi.sectionPrompt", { intro: translate(s.introKey) }),
     choices: [
       ...s.tasks.map(
-        (t): HumiChoice => ({ kind: "task", section: s.id, id: t.id, label: t.title }),
+        (t): HumiChoice => ({
+          kind: "task",
+          section: s.id,
+          id: t.id,
+          label: translate(t.titleKey),
+        }),
       ),
-      BACK,
+      back(),
     ],
     links: [goTo(s)],
   };
@@ -847,30 +864,31 @@ export function taskReply(sectionId: string, taskId: string): HumiReply {
   const others = s.tasks
     .filter((x) => x.id !== t.id)
     .slice(0, 3)
-    .map((x): HumiChoice => ({ kind: "task", section: s.id, id: x.id, label: x.title }));
+    .map(
+      (x): HumiChoice => ({ kind: "task", section: s.id, id: x.id, label: translate(x.titleKey) }),
+    );
+  const steps = t.stepKeys.map((k) => translate(k));
   return {
-    text: `${t.title}, paso a paso:`,
-    steps: t.tip ? [...t.steps, `💡 ${t.tip}`] : t.steps,
+    text: translate("humi.taskHeading", { title: translate(t.titleKey) }),
+    steps: t.tipKey ? [...steps, `💡 ${translate(t.tipKey)}`] : steps,
     links: [goTo(s)],
-    choices: [...others, BACK],
+    choices: [...others, back()],
   };
 }
 
-// Charla general (saludos, datos en vivo, soporte) que no es un paso a paso de una sección.
+// General chat (greetings, live data, support) that is not a section's step by step.
+// Keywords stay in Spanish: they match what people type, they are not UI text.
 type SmallTalk = { id: string; keys: string[]; reply: (ctx?: HumiContext) => HumiReply };
 const SMALL_TALK: SmallTalk[] = [
   {
     id: "greeting",
     keys: ["hola", "buen dia", "buenas", "buenas tardes", "buenas noches", "hey", "que tal"],
-    reply: () => ({
-      text: "¡Hola! 😊 Contame qué necesitás o elegí una sección.",
-      choices: [BACK],
-    }),
+    reply: () => ({ text: translate("humi.smallTalk.greeting"), choices: [back()] }),
   },
   {
     id: "thanks",
     keys: ["gracias", "genial", "perfecto", "buenisimo", "joya", "excelente", "listo"],
-    reply: () => ({ text: "¡De nada! Si necesitás algo más, acá estoy. 💜", choices: [BACK] }),
+    reply: () => ({ text: translate("humi.smallTalk.thanks"), choices: [back()] }),
   },
   {
     id: "about",
@@ -884,10 +902,7 @@ const SMALL_TALK: SmallTalk[] = [
       "que es huma",
       "que hace huma",
     ],
-    reply: () => ({
-      text: "Soy Humi, el asistente de HUMA. Te explico paso a paso cómo hacer cualquier cosa en la plataforma y te llevo a la sección indicada.",
-      choices: MENU_CHOICES,
-    }),
+    reply: () => ({ text: translate("humi.smallTalk.about"), choices: menuChoices() }),
   },
   {
     id: "headcount",
@@ -902,11 +917,17 @@ const SMALL_TALK: SmallTalk[] = [
     ],
     reply: (c) => ({
       text: c
-        ? `Hoy hay ${c.active} personas en nómina${c.leaving ? ` (${c.leaving} en proceso de baja)` : ""} y ${c.upcoming} próximos ingresos.`
-        : "Podés ver el total de personas en Nómina.",
+        ? translate("humi.smallTalk.headcount", {
+            active: c.active,
+            upcoming: c.upcoming,
+            leavingNote: c.leaving
+              ? translate("humi.smallTalk.headcountLeaving", { leaving: c.leaving })
+              : "",
+          })
+        : translate("humi.smallTalk.headcountNoData"),
       links: [
-        { label: "Ir a Nómina", to: "/dashboard/payroll" },
-        { label: "Ir a Analytics", to: "/dashboard/analytics" },
+        { label: translate("humi.smallTalk.goToPayroll"), to: "/dashboard/payroll" },
+        { label: translate("humi.smallTalk.goToAnalytics"), to: "/dashboard/analytics" },
       ],
     }),
   },
@@ -925,19 +946,19 @@ const SMALL_TALK: SmallTalk[] = [
       "falla",
     ],
     reply: () => ({
-      text: `Te paso con el equipo de HUMA: escribinos a ${SUPPORT_EMAIL} contando qué pasó y te respondemos a la brevedad.`,
+      text: translate("humi.smallTalk.support", { email: SUPPORT_EMAIL }),
       support: true,
     }),
   },
 ];
 
-const FALLBACK: HumiReply = {
-  text: `Mmm, esa no la sé todavía 🙈. Escribile al equipo de HUMA a ${SUPPORT_EMAIL} y te ayudan con eso.`,
+const fallback = (): HumiReply => ({
+  text: translate("humi.fallback", { email: SUPPORT_EMAIL }),
   support: true,
-  choices: [BACK],
-};
+  choices: [back()],
+});
 
-/** Suma puntos por cada palabra clave presente; las frases largas pesan más. */
+/** Adds points for each keyword present; longer phrases weigh more. */
 function score(q: string, keys: string[]) {
   return keys.reduce(
     (s, k) =>
@@ -946,26 +967,36 @@ function score(q: string, keys: string[]) {
   );
 }
 
-/** Interpreta una pregunta libre: busca el paso a paso que mejor coincide, o charla general. */
+/** The task title also counts as a keyword, in Spanish and in the active language. */
+function titleKeywords(t: GuideTask) {
+  return [
+    ...new Set([
+      normalize(translate(t.titleKey, undefined, "es")),
+      normalize(translate(t.titleKey)),
+    ]),
+  ];
+}
+
+/** Interprets a free-form question: finds the best matching step by step, or general chat. */
 export function humiReply(question: string, ctx?: HumiContext): HumiReply & { intent: string } {
   const q = ` ${normalize(question)} `;
   let best: { intent: string; points: number; reply: () => HumiReply } = {
     intent: "fallback",
     points: 0,
-    reply: () => FALLBACK,
+    reply: fallback,
   };
   const consider = (intent: string, points: number, reply: () => HumiReply) => {
     if (points > best.points) best = { intent, points, reply };
   };
   for (const t of SMALL_TALK) consider(t.id, score(q, t.keys), () => t.reply(ctx));
   for (const s of GUIDE) {
-    // El nombre de la sección suma un poco a sus tareas, así "cancelar baja en offboarding" va a Offboarding.
+    // The section name adds a bit to its tasks, so "cancelar baja en offboarding" goes to Offboarding.
     const sectionPoints = score(q, s.keys) * 0.5;
     for (const t of s.tasks) {
-      const own = score(q, [...t.keys, normalize(t.title)]);
+      const own = score(q, [...t.keys, ...titleKeywords(t)]);
       if (own) consider(`${s.id}/${t.id}`, own + sectionPoints, () => taskReply(s.id, t.id));
     }
-    // Si solo nombra la sección ("encuestas"), muestra sus opciones.
+    // If it only names the section ("encuestas"), show its options.
     consider(`section:${s.id}`, sectionPoints * 2 - 0.25, () => sectionReply(s.id));
   }
   return { ...best.reply(), intent: best.intent };

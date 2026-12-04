@@ -1,5 +1,5 @@
-// Formulario de alta compartido: Nómina ("Agregar nuevo colaborador") y
-// Legajos ("Crear nuevo legajo") abren exactamente este wizard.
+// Shared new-hire form: Payroll ("Agregar nuevo colaborador") and
+// Records ("Crear nuevo legajo") open exactly this wizard.
 import { useMemo, useState } from "react";
 import {
   Dialog,
@@ -24,32 +24,39 @@ import { UploadCloud, X, Plus, Pencil } from "lucide-react";
 import { employees, upcomingHires } from "@/lib/sample-data";
 import { payrollModel } from "@/lib/payroll-model";
 import { DOC_CATEGORIES } from "@/lib/doc-categories";
-import { addLegajoDoc } from "@/lib/legajo-store";
+import { addRecordDoc } from "@/lib/record-store";
 import { saveFile } from "@/lib/file-store";
 import { peopleStore, usePeopleStore, type AddedPerson } from "@/lib/people-store";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n";
 
 const STEPS = [
-  "Datos laborales",
-  "Datos personales",
-  "Contacto de emergencia",
-  "Documentación",
-  "Revisión",
+  "newHire.steps.jobInfo",
+  "newHire.steps.personalInfo",
+  "newHire.steps.emergencyContact",
+  "newHire.steps.documents",
+  "newHire.steps.review",
 ] as const;
 
-const MODALIDADES = ["Presencial", "Híbrido", "Remoto"];
-const CONTRATOS = [
+const MODALITIES = ["Presencial", "Híbrido", "Remoto"];
+const CONTRACT_TYPES = [
   "Relación de dependencia",
   "Monotributo – Contractor",
   "Plazo fijo",
   "Pasantía",
   "Otro",
 ];
-const JORNADAS = ["Full time", "Part time"];
+const WORK_SCHEDULES = ["Full time", "Part time"];
+// Stored values stay in Spanish; only the displayed label is translated.
 const DOC_TYPES = ["DNI", "Pasaporte", "Otro"];
-const PAISES = [
+const DOC_TYPE_LABELS: Record<string, string> = {
+  DNI: "newHire.docTypes.dni",
+  Pasaporte: "newHire.docTypes.passport",
+  Otro: "newHire.docTypes.other",
+};
+const COUNTRIES = [
   "Argentina",
   "Chile",
   "México",
@@ -62,15 +69,22 @@ const PAISES = [
   "Brasil",
   "Otro",
 ];
-const GENEROS = ["Femenino", "Masculino", "No binario", "Prefiero no decirlo", "Otro"];
-const PARENTESCOS = ["Madre", "Padre", "Pareja", "Hermano/a", "Hijo/a", "Amigo/a", "Otro"];
-const IDIOMAS = ["Español", "Inglés", "Portugués", "Francés", "Alemán", "Italiano"];
+const GENDERS = ["Femenino", "Masculino", "No binario", "Prefiero no decirlo", "Otro"];
+const GENDER_LABELS: Record<string, string> = {
+  Femenino: "newHire.genders.female",
+  Masculino: "newHire.genders.male",
+  "No binario": "newHire.genders.nonBinary",
+  "Prefiero no decirlo": "newHire.genders.preferNotToSay",
+  Otro: "newHire.genders.other",
+};
+const RELATIONSHIPS = ["Madre", "Padre", "Pareja", "Hermano/a", "Hijo/a", "Amigo/a", "Otro"];
+const LANGUAGES = ["Español", "Inglés", "Portugués", "Francés", "Alemán", "Italiano"];
 const PHONE_CODES = ["+54", "+56", "+52", "+57", "+51", "+593", "+598", "+34", "+351", "+55"];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Emergency = { name: string; relation: string; phone: string };
-// file: el archivo real; no se guarda en el borrador (solo nombre y carpeta).
+// file: the actual file; it is not stored in the draft (only name and folder).
 type DocFile = { name: string; category: string; file?: File };
 
 export type Draft = AddedPerson;
@@ -82,7 +96,7 @@ type Form = {
   modality: string;
   joined: string;
   contractType: string;
-  jornada: string;
+  workSchedule: string;
   email: string;
   firstName: string;
   lastName: string;
@@ -116,7 +130,7 @@ const emptyForm = (today: string): Form => ({
   modality: "",
   joined: today,
   contractType: "",
-  jornada: "Full time",
+  workSchedule: "Full time",
   email: "",
   firstName: "",
   lastName: "",
@@ -143,7 +157,7 @@ const emptyForm = (today: string): Form => ({
   startOnboarding: false,
 });
 
-/** Lista de opciones que siempre permite escribir una nueva si no está la que buscás. */
+/** Options list that always allows typing a new one if the one you want is not there. */
 function Combo({
   id,
   value,
@@ -210,6 +224,7 @@ export function NewHireWizard({
   onOpenChange: (v: boolean) => void;
   draft?: AddedPerson | null;
 }) {
+  const { t } = useT();
   const today = new Date().toISOString().slice(0, 10);
   const store = usePeopleStore();
   const navigate = useNavigate();
@@ -218,7 +233,7 @@ export function NewHireWizard({
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [discardOpen, setDiscardOpen] = useState(false);
 
-  const legajo = draft?.id ?? peopleStore.nextLegajo();
+  const fileNumber = draft?.id ?? peopleStore.nextFileNumber();
 
   const active = useMemo(() => payrollModel(store, today).active, [store, today]);
   const roles = useMemo(
@@ -243,10 +258,10 @@ export function NewHireWizard({
       ? `${form.firstName}.${form.lastName}@huma.app`.toLowerCase().replace(/\s+/g, "")
       : "";
 
-  // Al retomar un borrador, sus propios datos no cuentan como duplicados.
+  // When resuming a draft, its own data does not count as duplicates.
   const others = useMemo(
-    () => store.addedPeople.filter((p) => p.id !== legajo && !p.draft),
-    [store.addedPeople, legajo],
+    () => store.addedPeople.filter((p) => p.id !== fileNumber && !p.draft),
+    [store.addedPeople, fileNumber],
   );
   const existingDocs = useMemo(
     () =>
@@ -262,37 +277,37 @@ export function NewHireWizard({
     [others],
   );
 
-  // ---- validaciones por campo ----
+  // ---- per-field validations ----
   const errors: Record<string, string> = {};
   const corpEmail = form.email || suggestedEmail;
-  if (form.email && !EMAIL_RE.test(form.email)) errors.email = "Formato de mail inválido";
+  if (form.email && !EMAIL_RE.test(form.email)) errors.email = t("newHire.errors.invalidEmail");
   else if (corpEmail && existingDocs.has(corpEmail.toLowerCase()))
-    errors.email = "Ya existe un colaborador con este mail corporativo";
+    errors.email = t("newHire.errors.duplicateEmail");
   if (form.docNumber && existingDocNumbers.has(form.docNumber))
-    errors.docNumber = "Ya existe un colaborador con este documento";
+    errors.docNumber = t("newHire.errors.duplicateDoc");
   if (form.personalEmail && !EMAIL_RE.test(form.personalEmail))
-    errors.personalEmail = "Formato de mail inválido";
+    errors.personalEmail = t("newHire.errors.invalidEmail");
   if (form.birthday && form.joined) {
     const age =
       (new Date(form.joined).getTime() - new Date(form.birthday).getTime()) /
       (365.25 * 24 * 3600 * 1000);
-    if (age < 16) errors.birthday = "Debe tener 16 años o más a la fecha de ingreso";
+    if (age < 16) errors.birthday = t("newHire.errors.tooYoung");
   }
-  if (form.birthday && form.birthday > today)
-    errors.birthday = "La fecha de nacimiento no puede ser futura";
+  if (form.birthday && form.birthday > today) errors.birthday = t("newHire.errors.futureBirthday");
   if (form.docNumber && !/^[A-Za-z0-9.-]{5,15}$/.test(form.docNumber))
-    errors.docNumber = "Número de documento inválido";
+    errors.docNumber = t("newHire.errors.invalidDocNumber");
   if (form.cuil && !/^\d{2}-?\d{7,8}-?\d$/.test(form.cuil))
-    errors.cuil = "Formato de CUIL inválido (ej. 20-12345678-9)";
-  if (form.phone && !/^[\d\s-]{6,15}$/.test(form.phone)) errors.phone = "Teléfono inválido";
+    errors.cuil = t("newHire.errors.invalidCuil");
+  if (form.phone && !/^[\d\s-]{6,15}$/.test(form.phone))
+    errors.phone = t("newHire.errors.invalidPhone");
   if (form.hasChildren && form.childrenCount && !(Number(form.childrenCount) >= 1))
-    errors.childrenCount = "Indicá un número válido";
+    errors.childrenCount = t("newHire.errors.invalidChildrenCount");
   if (form.emergency.some((e) => (e.name || e.phone) && !(e.name.trim() && e.phone.trim())))
-    errors.emergency = "Cada contacto necesita nombre y teléfono";
+    errors.emergency = t("newHire.errors.emergencyIncomplete");
 
   const err = (k: string) => (touched[k] || form[k as keyof Form] ? errors[k] : undefined);
 
-  // ---- obligatorios por paso ----
+  // ---- required fields per step ----
   const step1Ok =
     !!(form.role && form.dept && form.lead && form.modality && form.joined && form.contractType) &&
     !errors.email;
@@ -319,12 +334,12 @@ export function NewHireWizard({
     step === 1
       ? (
           [
-            ["Puesto", form.role],
-            ["Área", form.dept],
-            ["Líder directo", form.lead],
-            ["Modalidad", form.modality],
-            ["Fecha de ingreso", form.joined],
-            ["Tipo de contratación", form.contractType],
+            [t("newHire.fields.role"), form.role],
+            [t("newHire.fields.dept"), form.dept],
+            [t("newHire.fields.lead"), form.lead],
+            [t("newHire.fields.modality"), form.modality],
+            [t("newHire.fields.joined"), form.joined],
+            [t("newHire.fields.contractType"), form.contractType],
           ] as const
         )
           .filter(([, v]) => !v)
@@ -332,16 +347,16 @@ export function NewHireWizard({
       : step === 2
         ? (
             [
-              ["Nombre", form.firstName],
-              ["Apellido", form.lastName],
-              ["Mail personal", form.personalEmail],
+              [t("newHire.fields.firstName"), form.firstName],
+              [t("newHire.fields.lastName"), form.lastName],
+              [t("newHire.fields.personalEmail"), form.personalEmail],
               ...(form.selfComplete
                 ? []
                 : ([
-                    ["N° de documento", form.docNumber],
-                    ["Fecha de nacimiento", form.birthday],
-                    ["Nacionalidad", form.nationality],
-                    ["País de residencia", form.country],
+                    [t("newHire.fields.docNumber"), form.docNumber],
+                    [t("newHire.fields.birthday"), form.birthday],
+                    [t("newHire.fields.nationality"), form.nationality],
+                    [t("newHire.fields.country"), form.country],
                   ] as const)),
             ] as const
           )
@@ -376,7 +391,7 @@ export function NewHireWizard({
   };
 
   const toPerson = (isDraft: boolean): AddedPerson => ({
-    id: legajo,
+    id: fileNumber,
     name: `${form.firstName} ${form.lastName}`.trim() || "Sin nombre",
     firstName: form.firstName,
     lastName: form.lastName,
@@ -386,7 +401,7 @@ export function NewHireWizard({
     modality: (form.modality || "Remoto") as AddedPerson["modality"],
     joined: form.joined || today,
     contractType: form.contractType,
-    jornada: form.jornada,
+    workSchedule: form.workSchedule,
     email: corpEmail,
     docType: form.docType,
     docNumber: form.docNumber,
@@ -405,7 +420,7 @@ export function NewHireWizard({
     career: form.hasUniversity ? form.career : undefined,
     emergency: form.emergency.filter((e) => e.name),
     selfComplete: form.selfComplete,
-    // El token se conserva entre guardados del borrador para no romper un link ya enviado.
+    // The token is kept across draft saves so an already-sent link does not break.
     preboardingToken: form.selfComplete
       ? (draft?.preboardingToken ?? `pb-${crypto.randomUUID()}`)
       : undefined,
@@ -415,8 +430,8 @@ export function NewHireWizard({
 
   const saveDraft = () => {
     peopleStore.addPerson(toPerson(true));
-    toast.info(`Borrador guardado · ${legajo}`, {
-      description: "Podés retomarlo desde Nómina o Legajos.",
+    toast.info(t("newHire.toasts.draftSaved", { fileNumber }), {
+      description: t("newHire.toasts.draftSavedDesc"),
     });
     reset();
     onOpenChange(false);
@@ -435,7 +450,7 @@ export function NewHireWizard({
         childrenCount: true,
       }));
       setStep(!step1Ok ? 1 : !step2Ok ? 2 : 3);
-      toast.error("Revisá los datos obligatorios antes de dar de alta.");
+      toast.error(t("newHire.toasts.reviewRequired"));
       return;
     }
     const person = toPerson(false);
@@ -444,10 +459,10 @@ export function NewHireWizard({
       const token = peopleStore.preboardingLink(person);
       const url = `${window.location.origin}/preboarding/${token}`;
       navigator.clipboard?.writeText(url).catch(() => {});
-      toast.info("Link de pre-boarding copiado", { description: url });
+      toast.info(t("newHire.toasts.preboardingCopied"), { description: url });
     }
     for (const d of form.docs) {
-      const doc = addLegajoDoc({
+      const doc = addRecordDoc({
         personId: person.id,
         personName: person.name,
         name: d.name,
@@ -457,9 +472,9 @@ export function NewHireWizard({
       if (d.file) void saveFile(doc.id, d.file);
     }
     if (form.startOnboarding) peopleStore.startOnboarding({ id: person.id, name: person.name });
-    toast.success(`Alta de ${person.name} creada · Legajo ${person.id}`, {
+    toast.success(t("newHire.toasts.hireCreated", { name: person.name, fileNumber: person.id }), {
       action: {
-        label: "Ver legajo",
+        label: t("newHire.toasts.viewRecord"),
         onClick: () => navigate({ to: "/dashboard/records", search: { person: person.name } }),
       },
     });
@@ -469,57 +484,88 @@ export function NewHireWizard({
 
   const reviewBlocks: { title: string; step: number; rows: [string, string][] }[] = [
     {
-      title: "Datos laborales",
+      title: t("newHire.steps.jobInfo"),
       step: 1,
       rows: [
-        ["N° de legajo", legajo],
-        ["Puesto", form.role],
-        ["Área", form.dept],
-        ["Líder directo", form.lead],
-        ["Modalidad", form.modality],
-        ["Fecha de ingreso", form.joined],
-        ["Tipo de contratación", form.contractType],
-        ["Jornada", form.jornada],
-        ["Mail corporativo", corpEmail],
+        [t("newHire.fields.fileNumber"), fileNumber],
+        [t("newHire.fields.role"), form.role],
+        [t("newHire.fields.dept"), form.dept],
+        [t("newHire.fields.lead"), form.lead],
+        [t("newHire.fields.modality"), form.modality],
+        [t("newHire.fields.joined"), form.joined],
+        [t("newHire.fields.contractType"), form.contractType],
+        [t("newHire.fields.workSchedule"), form.workSchedule],
+        [t("newHire.fields.corpEmail"), corpEmail],
       ],
     },
     {
-      title: "Datos personales",
+      title: t("newHire.steps.personalInfo"),
       step: 2,
       rows: [
-        ["Nombre", form.firstName],
-        ["Apellido", form.lastName],
-        ["Documento", `${form.docType} ${form.docNumber}`],
-        ["CUIL", form.cuil],
-        ["Fecha de nacimiento", form.birthday],
-        ["Nacionalidad", form.nationality],
-        ["País de residencia", form.country],
-        ["Género", form.gender === "Otro" ? form.genderOther : form.gender],
-        ["Teléfono", form.phone ? `${form.phoneCode} ${form.phone}` : ""],
-        ["Mail personal", form.personalEmail],
-        ["Hijos", form.hasChildren ? `Sí (${form.childrenCount || "—"})` : "No"],
-        ["Idiomas", [form.nativeLanguage, ...form.secondaryLanguages].filter(Boolean).join(", ")],
-        ["Estudios universitarios", form.hasUniversity ? `Sí · ${form.career}` : "No"],
+        [t("newHire.fields.firstName"), form.firstName],
+        [t("newHire.fields.lastName"), form.lastName],
+        [
+          t("newHire.fields.document"),
+          `${DOC_TYPE_LABELS[form.docType] ? t(DOC_TYPE_LABELS[form.docType]) : form.docType} ${form.docNumber}`,
+        ],
+        [t("newHire.fields.cuil"), form.cuil],
+        [t("newHire.fields.birthday"), form.birthday],
+        [t("newHire.fields.nationality"), form.nationality],
+        [t("newHire.fields.country"), form.country],
+        [
+          t("newHire.fields.gender"),
+          form.gender === "Otro"
+            ? form.genderOther
+            : GENDER_LABELS[form.gender]
+              ? t(GENDER_LABELS[form.gender])
+              : form.gender,
+        ],
+        [t("newHire.fields.phone"), form.phone ? `${form.phoneCode} ${form.phone}` : ""],
+        [t("newHire.fields.personalEmail"), form.personalEmail],
+        [
+          t("newHire.fields.children"),
+          form.hasChildren
+            ? t("newHire.review.childrenYes", { count: form.childrenCount || "—" })
+            : t("newHire.review.no"),
+        ],
+        [
+          t("newHire.fields.languages"),
+          [form.nativeLanguage, ...form.secondaryLanguages].filter(Boolean).join(", "),
+        ],
+        [
+          t("newHire.fields.university"),
+          form.hasUniversity
+            ? t("newHire.review.universityYes", { career: form.career })
+            : t("newHire.review.no"),
+        ],
         ...(form.selfComplete
-          ? [["Completa el colaborador", "Sí · se envía link de preboarding"] as [string, string]]
+          ? [
+              [t("newHire.fields.selfComplete"), t("newHire.review.selfCompleteYes")] as [
+                string,
+                string,
+              ],
+            ]
           : []),
       ],
     },
     {
-      title: "Contacto de emergencia",
+      title: t("newHire.steps.emergencyContact"),
       step: 3,
       rows: form.emergency.length
         ? form.emergency.flatMap((e, i) => [
-            [`Contacto ${i + 1}`, `${e.name} · ${e.relation} · ${e.phone}`] as [string, string],
+            [
+              t("newHire.review.contactN", { n: i + 1 }),
+              `${e.name} · ${e.relation} · ${e.phone}`,
+            ] as [string, string],
           ])
-        : [["Sin contactos", "—"]],
+        : [[t("newHire.review.noContacts"), "—"]],
     },
     {
-      title: "Documentación",
+      title: t("newHire.steps.documents"),
       step: 4,
       rows: form.docs.length
         ? form.docs.map((d) => [d.name, d.category] as [string, string])
-        : [["Sin archivos", "—"]],
+        : [[t("newHire.review.noFiles"), "—"]],
     },
   ];
 
@@ -528,13 +574,19 @@ export function NewHireWizard({
       <Dialog open={open} onOpenChange={requestClose}>
         <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="uppercase tracking-tight">Alta de colaborador</DialogTitle>
+            <DialogTitle className="uppercase tracking-tight">
+              {t("newHire.wizard.title")}
+            </DialogTitle>
             <DialogDescription>
-              Paso {step} de 5 · {STEPS[step - 1]} · Legajo {legajo}
+              {t("newHire.wizard.description", {
+                step,
+                stepName: t(STEPS[step - 1]),
+                fileNumber,
+              })}
             </DialogDescription>
           </DialogHeader>
 
-          {/* barra de progreso */}
+          {/* progress bar */}
           <div className="flex gap-1.5">
             {STEPS.map((s, i) => (
               <div key={s} className="flex-1">
@@ -545,7 +597,7 @@ export function NewHireWizard({
                     i + 1 === step ? "font-semibold text-foreground" : "text-muted-foreground",
                   )}
                 >
-                  {s}
+                  {t(s)}
                 </p>
               </div>
             ))}
@@ -553,28 +605,28 @@ export function NewHireWizard({
 
           {step === 1 && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="N° de legajo">
-                <Input value={legajo} disabled className="bg-muted/50" />
+              <Field label={t("newHire.fields.fileNumber")}>
+                <Input value={fileNumber} disabled className="bg-muted/50" />
               </Field>
-              <Field label="Puesto" required>
+              <Field label={t("newHire.fields.role")} required>
                 <Combo
                   id="nh-role"
                   value={form.role}
                   onChange={(v) => set("role", v)}
                   options={roles}
-                  placeholder="Elegí o escribí un puesto"
+                  placeholder={t("newHire.placeholders.role")}
                 />
               </Field>
-              <Field label="Área" required>
+              <Field label={t("newHire.fields.dept")} required>
                 <Combo
                   id="nh-dept"
                   value={form.dept}
                   onChange={(v) => set("dept", v)}
                   options={areas}
-                  placeholder="Elegí o escribí un área"
+                  placeholder={t("newHire.placeholders.dept")}
                 />
               </Field>
-              <Field label="Líder directo" required>
+              <Field label={t("newHire.fields.lead")} required>
                 <Combo
                   id="nh-lead"
                   value={form.lead}
@@ -591,52 +643,54 @@ export function NewHireWizard({
                         ]
                       : leads
                   }
-                  placeholder="Buscá o escribí un nombre"
+                  placeholder={t("newHire.placeholders.lead")}
                 />
               </Field>
-              <Field label="Modalidad" required>
+              <Field label={t("newHire.fields.modality")} required>
                 <Combo
                   id="nh-modality"
                   value={form.modality}
                   onChange={(v) => set("modality", v)}
-                  options={MODALIDADES}
-                  placeholder="Elegí o escribí una modalidad"
+                  options={MODALITIES}
+                  placeholder={t("newHire.placeholders.modality")}
                 />
               </Field>
-              <Field label="Fecha de ingreso" required>
+              <Field label={t("newHire.fields.joined")} required>
                 <Input
                   type="date"
                   value={form.joined}
                   onChange={(e) => set("joined", e.target.value)}
                 />
               </Field>
-              <Field label="Tipo de contratación" required>
+              <Field label={t("newHire.fields.contractType")} required>
                 <Combo
                   id="nh-contract"
                   value={form.contractType}
                   onChange={(v) => set("contractType", v)}
-                  options={CONTRATOS}
-                  placeholder="Elegí o escribí un tipo"
+                  options={CONTRACT_TYPES}
+                  placeholder={t("newHire.placeholders.contractType")}
                 />
               </Field>
-              <Field label="Jornada">
+              <Field label={t("newHire.fields.workSchedule")}>
                 <Combo
-                  id="nh-jornada"
-                  value={form.jornada}
-                  onChange={(v) => set("jornada", v)}
-                  options={JORNADAS}
-                  placeholder="Ej. Full time"
+                  id="nh-work-schedule"
+                  value={form.workSchedule}
+                  onChange={(v) => set("workSchedule", v)}
+                  options={WORK_SCHEDULES}
+                  placeholder={t("newHire.placeholders.workSchedule")}
                 />
               </Field>
-              <Field label="Mail corporativo" error={err("email")}>
+              <Field label={t("newHire.fields.corpEmail")} error={err("email")}>
                 <Input
                   value={form.email}
                   onChange={(e) => set("email", e.target.value)}
                   onBlur={() => touch("email")}
-                  placeholder={suggestedEmail || "nombre.apellido@huma.app"}
+                  placeholder={suggestedEmail || t("newHire.placeholders.corpEmail")}
                 />
                 {!form.email && suggestedEmail && (
-                  <p className="text-[11px] text-muted-foreground">Sugerido: {suggestedEmail}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {t("newHire.wizard.suggested", { email: suggestedEmail })}
+                  </p>
                 )}
               </Field>
             </div>
@@ -646,7 +700,7 @@ export function NewHireWizard({
             <div className="space-y-4">
               <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
                 <span className="text-sm font-medium">
-                  Que el colaborador complete sus datos personales
+                  {t("newHire.wizard.selfCompleteToggle")}
                 </span>
                 <Switch
                   checked={form.selfComplete}
@@ -655,31 +709,34 @@ export function NewHireWizard({
               </label>
               {form.selfComplete && (
                 <p className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
-                  Al confirmar se envía el link de preboarding para que complete el resto de los
-                  datos.
+                  {t("newHire.wizard.selfCompleteHint")}
                 </p>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Nombre" required>
+                <Field label={t("newHire.fields.firstName")} required>
                   <Input
                     value={form.firstName}
                     onChange={(e) => set("firstName", e.target.value)}
                   />
                 </Field>
-                <Field label="Apellido" required>
+                <Field label={t("newHire.fields.lastName")} required>
                   <Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />
                 </Field>
-                <Field label="Mail personal" required error={err("personalEmail")}>
+                <Field
+                  label={t("newHire.fields.personalEmail")}
+                  required
+                  error={err("personalEmail")}
+                >
                   <Input
                     value={form.personalEmail}
                     onChange={(e) => set("personalEmail", e.target.value)}
                     onBlur={() => touch("personalEmail")}
-                    placeholder="nombre@gmail.com"
+                    placeholder={t("newHire.placeholders.personalEmail")}
                   />
                 </Field>
                 {!form.selfComplete && (
                   <>
-                    <Field label="Tipo de documento" required>
+                    <Field label={t("newHire.fields.docType")} required>
                       <Select value={form.docType} onValueChange={(v) => set("docType", v)}>
                         <SelectTrigger>
                           <SelectValue />
@@ -687,27 +744,27 @@ export function NewHireWizard({
                         <SelectContent>
                           {DOC_TYPES.map((d) => (
                             <SelectItem key={d} value={d}>
-                              {d}
+                              {t(DOC_TYPE_LABELS[d])}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </Field>
-                    <Field label="N° de documento" required error={err("docNumber")}>
+                    <Field label={t("newHire.fields.docNumber")} required error={err("docNumber")}>
                       <Input
                         value={form.docNumber}
                         onChange={(e) => set("docNumber", e.target.value)}
                         onBlur={() => touch("docNumber")}
                       />
                     </Field>
-                    <Field label="CUIL / identificación fiscal" error={err("cuil")}>
+                    <Field label={t("newHire.fields.cuilTaxId")} error={err("cuil")}>
                       <Input
                         value={form.cuil}
                         onChange={(e) => set("cuil", e.target.value)}
                         onBlur={() => touch("cuil")}
                       />
                     </Field>
-                    <Field label="Fecha de nacimiento" required error={err("birthday")}>
+                    <Field label={t("newHire.fields.birthday")} required error={err("birthday")}>
                       <Input
                         type="date"
                         value={form.birthday}
@@ -715,47 +772,47 @@ export function NewHireWizard({
                         onBlur={() => touch("birthday")}
                       />
                     </Field>
-                    <Field label="Nacionalidad" required>
+                    <Field label={t("newHire.fields.nationality")} required>
                       <Combo
                         id="nh-nationality"
                         value={form.nationality}
                         onChange={(v) => set("nationality", v)}
-                        options={PAISES}
-                        placeholder="Elegí o escribí un país"
+                        options={COUNTRIES}
+                        placeholder={t("newHire.placeholders.country")}
                       />
                     </Field>
-                    <Field label="País de residencia" required>
+                    <Field label={t("newHire.fields.country")} required>
                       <Combo
                         id="nh-country"
                         value={form.country}
                         onChange={(v) => set("country", v)}
-                        options={PAISES}
-                        placeholder="Elegí o escribí un país"
+                        options={COUNTRIES}
+                        placeholder={t("newHire.placeholders.country")}
                       />
                     </Field>
-                    <Field label="Género">
+                    <Field label={t("newHire.fields.gender")}>
                       <Select value={form.gender} onValueChange={(v) => set("gender", v)}>
                         <SelectTrigger>
-                          <SelectValue placeholder="Opcional" />
+                          <SelectValue placeholder={t("newHire.placeholders.optional")} />
                         </SelectTrigger>
                         <SelectContent>
-                          {GENEROS.map((g) => (
+                          {GENDERS.map((g) => (
                             <SelectItem key={g} value={g}>
-                              {g}
+                              {t(GENDER_LABELS[g])}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </Field>
                     {form.gender === "Otro" && (
-                      <Field label="¿Cuál?">
+                      <Field label={t("newHire.fields.genderOther")}>
                         <Input
                           value={form.genderOther}
                           onChange={(e) => set("genderOther", e.target.value)}
                         />
                       </Field>
                     )}
-                    <Field label="Teléfono" error={err("phone")}>
+                    <Field label={t("newHire.fields.phone")} error={err("phone")}>
                       <div className="flex gap-2">
                         <div className="w-[96px] shrink-0">
                           <Combo
@@ -774,13 +831,15 @@ export function NewHireWizard({
                         />
                       </div>
                     </Field>
-                    <Field label="¿Tiene hijos?" error={err("childrenCount")}>
+                    <Field label={t("newHire.fields.hasChildren")} error={err("childrenCount")}>
                       <div className="flex items-center gap-3 pt-2">
                         <Switch
                           checked={form.hasChildren}
                           onCheckedChange={(v) => set("hasChildren", v)}
                         />
-                        <span className="text-sm">{form.hasChildren ? "Sí" : "No"}</span>
+                        <span className="text-sm">
+                          {form.hasChildren ? t("newHire.review.yes") : t("newHire.review.no")}
+                        </span>
                         {form.hasChildren && (
                           <Input
                             className="w-24"
@@ -789,23 +848,23 @@ export function NewHireWizard({
                             value={form.childrenCount}
                             onChange={(e) => set("childrenCount", e.target.value)}
                             onBlur={() => touch("childrenCount")}
-                            placeholder="Cant."
+                            placeholder={t("newHire.placeholders.childrenCount")}
                           />
                         )}
                       </div>
                     </Field>
-                    <Field label="Idioma nativo">
+                    <Field label={t("newHire.fields.nativeLanguage")}>
                       <Combo
                         id="nh-language"
                         value={form.nativeLanguage}
                         onChange={(v) => set("nativeLanguage", v)}
-                        options={IDIOMAS}
-                        placeholder="Elegí o escribí un idioma"
+                        options={LANGUAGES}
+                        placeholder={t("newHire.placeholders.language")}
                       />
                     </Field>
-                    <Field label="Idiomas secundarios">
+                    <Field label={t("newHire.fields.secondaryLanguages")}>
                       <div className="flex flex-wrap gap-1.5 rounded-md border border-border p-2">
-                        {Array.from(new Set([...IDIOMAS, ...form.secondaryLanguages]))
+                        {Array.from(new Set([...LANGUAGES, ...form.secondaryLanguages]))
                           .filter((i) => i !== form.nativeLanguage)
                           .map((i) => {
                             const on = form.secondaryLanguages.includes(i);
@@ -833,8 +892,8 @@ export function NewHireWizard({
                             );
                           })}
                         <input
-                          aria-label="Agregar otro idioma"
-                          placeholder="+ Otro idioma"
+                          aria-label={t("newHire.wizard.addLanguage")}
+                          placeholder={t("newHire.placeholders.otherLanguage")}
                           className="w-28 rounded-full border border-dashed border-border bg-transparent px-2.5 py-1 text-xs outline-none focus:border-primary"
                           onKeyDown={(e) => {
                             const v = e.currentTarget.value.trim();
@@ -848,21 +907,23 @@ export function NewHireWizard({
                         />
                       </div>
                     </Field>
-                    <Field label="Estudios universitarios">
+                    <Field label={t("newHire.fields.university")}>
                       <div className="flex items-center gap-3 pt-2">
                         <Switch
                           checked={form.hasUniversity}
                           onCheckedChange={(v) => set("hasUniversity", v)}
                         />
-                        <span className="text-sm">{form.hasUniversity ? "Sí" : "No"}</span>
+                        <span className="text-sm">
+                          {form.hasUniversity ? t("newHire.review.yes") : t("newHire.review.no")}
+                        </span>
                       </div>
                     </Field>
                     {form.hasUniversity && (
-                      <Field label="Título">
+                      <Field label={t("newHire.fields.degree")}>
                         <Input
                           value={form.career}
                           onChange={(e) => set("career", e.target.value)}
-                          placeholder="Ej. Lic. en Administración"
+                          placeholder={t("newHire.placeholders.degree")}
                         />
                       </Field>
                     )}
@@ -874,15 +935,13 @@ export function NewHireWizard({
 
           {step === 3 && (
             <div className="space-y-4">
-              <p className="text-xs text-muted-foreground">
-                Opcional. Podés cargar uno o más contactos.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("newHire.wizard.emergencyHint")}</p>
               {form.emergency.map((c, i) => (
                 <div
                   key={i}
                   className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-3"
                 >
-                  <Field label="Nombre">
+                  <Field label={t("newHire.fields.firstName")}>
                     <Input
                       value={c.name}
                       onChange={(e) =>
@@ -895,7 +954,7 @@ export function NewHireWizard({
                       }
                     />
                   </Field>
-                  <Field label="Parentesco">
+                  <Field label={t("newHire.fields.relation")}>
                     <Combo
                       id={`nh-relation-${i}`}
                       value={c.relation}
@@ -905,12 +964,12 @@ export function NewHireWizard({
                           form.emergency.map((x, j) => (j === i ? { ...x, relation: v } : x)),
                         )
                       }
-                      options={PARENTESCOS}
-                      placeholder="Elegí o escribí"
+                      options={RELATIONSHIPS}
+                      placeholder={t("newHire.placeholders.relation")}
                     />
                   </Field>
                   <div className="flex items-end gap-2">
-                    <Field label="Teléfono">
+                    <Field label={t("newHire.fields.phone")}>
                       <Input
                         value={c.phone}
                         onChange={(e) =>
@@ -933,7 +992,7 @@ export function NewHireWizard({
                           form.emergency.filter((_, j) => j !== i),
                         )
                       }
-                      aria-label="Quitar contacto"
+                      aria-label={t("newHire.wizard.removeContact")}
                     >
                       <X className="h-4 w-4" />
                     </Button>
@@ -948,7 +1007,7 @@ export function NewHireWizard({
                   set("emergency", [...form.emergency, { name: "", relation: "", phone: "" }])
                 }
               >
-                <Plus className="h-3.5 w-3.5" /> Agregar otro contacto
+                <Plus className="h-3.5 w-3.5" /> {t("newHire.wizard.addContact")}
               </Button>
               {errors.emergency && <p className="text-xs text-rose-600">{errors.emergency}</p>}
             </div>
@@ -958,9 +1017,9 @@ export function NewHireWizard({
             <div className="space-y-4">
               <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-8 text-center hover:bg-muted/40">
                 <UploadCloud className="h-6 w-6 text-primary" />
-                <span className="text-sm font-medium">Arrastrá archivos o hacé clic</span>
+                <span className="text-sm font-medium">{t("newHire.wizard.dropFiles")}</span>
                 <span className="text-xs text-muted-foreground">
-                  Opcional · se guardan en el legajo
+                  {t("newHire.wizard.dropFilesHint")}
                 </span>
                 <input
                   type="file"
@@ -1016,7 +1075,7 @@ export function NewHireWizard({
                         form.docs.filter((_, j) => j !== i),
                       )
                     }
-                    aria-label="Quitar archivo"
+                    aria-label={t("newHire.wizard.removeFile")}
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -1037,7 +1096,7 @@ export function NewHireWizard({
                       className="gap-1.5"
                       onClick={() => setStep(b.step)}
                     >
-                      <Pencil className="h-3.5 w-3.5" /> Editar
+                      <Pencil className="h-3.5 w-3.5" /> {t("newHire.review.edit")}
                     </Button>
                   </div>
                   <dl className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
@@ -1053,7 +1112,7 @@ export function NewHireWizard({
                 </div>
               ))}
               <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
-                <span className="text-sm font-medium">Iniciar onboarding al guardar</span>
+                <span className="text-sm font-medium">{t("newHire.review.startOnboarding")}</span>
                 <Switch
                   checked={form.startOnboarding}
                   onCheckedChange={(v) => set("startOnboarding", v)}
@@ -1068,23 +1127,23 @@ export function NewHireWizard({
                 variant="ghost"
                 onClick={() => (step === 1 ? requestClose(false) : setStep(step - 1))}
               >
-                {step === 1 ? "Cancelar" : "Atrás"}
+                {step === 1 ? t("newHire.wizard.cancel") : t("newHire.wizard.back")}
               </Button>
               <Button variant="outline" onClick={saveDraft}>
-                Guardar borrador
+                {t("newHire.wizard.saveDraft")}
               </Button>
             </div>
             {step < 5 ? (
               <div className="flex flex-col items-end gap-1">
                 <Button disabled={!canNext} onClick={() => setStep(step + 1)}>
-                  Siguiente
+                  {t("newHire.wizard.next")}
                 </Button>
                 {!canNext && (
                   <p className="max-w-xs text-right text-[11px] text-muted-foreground">
                     {missing.length
-                      ? `Falta completar: ${missing.join(", ")}.`
+                      ? t("newHire.wizard.missing", { fields: missing.join(", ") })
                       : invalid.length
-                        ? "Revisá los campos marcados en rojo."
+                        ? t("newHire.wizard.checkRed")
                         : ""}
                   </p>
                 )}
@@ -1099,14 +1158,14 @@ export function NewHireWizard({
                       navigate({ to: "/dashboard/onboarding" });
                     }}
                   >
-                    Ir a Onboarding
+                    {t("newHire.wizard.goToOnboarding")}
                   </Button>
                 )}
                 <Button
                   className="bg-emerald-600 text-white hover:bg-emerald-700"
                   onClick={confirm}
                 >
-                  Dar de alta colaborador
+                  {t("newHire.wizard.confirm")}
                 </Button>
               </div>
             )}
@@ -1114,18 +1173,18 @@ export function NewHireWizard({
         </DialogContent>
       </Dialog>
 
-      {/* Confirmación propia al cerrar con datos cargados */}
+      {/* Custom confirmation when closing with data entered */}
       <Dialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="uppercase tracking-tight">¿Descartar los cambios?</DialogTitle>
-            <DialogDescription>
-              Se perderán los datos cargados del alta. Podés guardar un borrador en su lugar.
-            </DialogDescription>
+            <DialogTitle className="uppercase tracking-tight">
+              {t("newHire.discard.title")}
+            </DialogTitle>
+            <DialogDescription>{t("newHire.discard.description")}</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setDiscardOpen(false)}>
-              Volver
+              {t("newHire.discard.back")}
             </Button>
             <Button
               variant="outline"
@@ -1134,7 +1193,7 @@ export function NewHireWizard({
                 saveDraft();
               }}
             >
-              Guardar borrador
+              {t("newHire.wizard.saveDraft")}
             </Button>
             <Button
               className="bg-rose-600 text-white hover:bg-rose-700"
@@ -1144,7 +1203,7 @@ export function NewHireWizard({
                 onOpenChange(false);
               }}
             >
-              Sí, descartar
+              {t("newHire.discard.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1162,7 +1221,7 @@ function formFromDraft(d: AddedPerson): Form {
     modality: d.modality,
     joined: d.joined,
     contractType: d.contractType,
-    jornada: d.jornada,
+    workSchedule: d.workSchedule,
     email: d.email,
     firstName: d.firstName,
     lastName: d.lastName,
@@ -1187,7 +1246,7 @@ function formFromDraft(d: AddedPerson): Form {
   };
 }
 function restoredGender(g: string) {
-  return !g || GENEROS.includes(g)
+  return !g || GENDERS.includes(g)
     ? { gender: g, genderOther: "" }
     : { gender: "Otro", genderOther: g };
 }
@@ -1197,11 +1256,15 @@ function restoredPhone(p: string) {
 }
 
 export function DraftBadge() {
-  return <Badge className="bg-amber-100 text-amber-800 text-[10px]">Borrador</Badge>;
+  const { t } = useT();
+  return (
+    <Badge className="bg-amber-100 text-amber-800 text-[10px]">{t("newHire.drafts.badge")}</Badge>
+  );
 }
 
-/** Altas guardadas como borrador, para retomarlas o descartarlas (Nómina y Legajos). */
+/** New hires saved as drafts, to resume or discard them (Payroll and Records). */
 export function PendingDrafts() {
+  const { t } = useT();
   const store = usePeopleStore();
   const drafts = store.addedPeople.filter((p) => p.draft);
   const [editing, setEditing] = useState<AddedPerson | null>(null);
@@ -1211,7 +1274,9 @@ export function PendingDrafts() {
     <>
       {drafts.length > 0 && (
         <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 p-4 dark:border-amber-500/30 dark:bg-amber-500/5">
-          <p className="text-sm font-semibold">Altas en borrador ({drafts.length})</p>
+          <p className="text-sm font-semibold">
+            {t("newHire.drafts.title", { count: drafts.length })}
+          </p>
           <ul className="mt-2 space-y-2">
             {drafts.map((d) => (
               <li
@@ -1222,7 +1287,8 @@ export function PendingDrafts() {
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {d.name}{" "}
                   <span className="font-normal text-muted-foreground">
-                    · {d.role || "Sin puesto"} · Legajo {d.id}
+                    · {d.role || t("newHire.drafts.noRole")} ·{" "}
+                    {t("newHire.drafts.fileNumber", { fileNumber: d.id })}
                   </span>
                 </span>
                 <Button
@@ -1232,12 +1298,12 @@ export function PendingDrafts() {
                   onClick={() => setEditing(d)}
                 >
                   <Pencil className="h-3.5 w-3.5" />
-                  Continuar
+                  {t("newHire.drafts.continue")}
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Eliminar borrador de ${d.name}`}
+                  aria-label={t("newHire.drafts.deleteAria", { name: d.name })}
                   onClick={() => setRemoving(d)}
                 >
                   <X className="h-4 w-4" />
@@ -1260,24 +1326,27 @@ export function PendingDrafts() {
       <Dialog open={!!removing} onOpenChange={(v) => !v && setRemoving(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>¿Eliminar este borrador?</DialogTitle>
+            <DialogTitle>{t("newHire.drafts.deleteTitle")}</DialogTitle>
             <DialogDescription>
-              {removing?.name} · Legajo {removing?.id}. Esta acción no se puede deshacer.
+              {t("newHire.drafts.deleteDescription", {
+                name: removing?.name ?? "",
+                fileNumber: removing?.id ?? "",
+              })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setRemoving(null)}>
-              Volver
+              {t("newHire.drafts.back")}
             </Button>
             <Button
               className="bg-rose-600 text-white hover:bg-rose-700"
               onClick={() => {
                 if (removing) peopleStore.removeDraft(removing.id);
                 setRemoving(null);
-                toast.success("Borrador eliminado");
+                toast.success(t("newHire.toasts.draftDeleted"));
               }}
             >
-              Sí, eliminar
+              {t("newHire.drafts.confirmDelete")}
             </Button>
           </DialogFooter>
         </DialogContent>

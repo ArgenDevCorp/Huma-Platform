@@ -1,7 +1,8 @@
-// Resultados de encuestas: respuestas por persona (de demostración, generadas con semilla fija
-// a partir de la nómina real) y el análisis que se calcula SOLO a partir de esas respuestas.
-// Así cada gráfico, insight y comentario corresponde a las preguntas de esa encuesta.
+// Survey results: per-person answers (demo data, generated with a fixed seed
+// from the real payroll) and the analysis computed ONLY from those answers.
+// That way every chart, insight and comment matches that survey's questions.
 import { activeOn, type PayrollPerson } from "@/lib/payroll-model";
+import { translate } from "@/lib/i18n";
 import {
   DEFAULT_CATEGORIES,
   findTemplate,
@@ -10,10 +11,10 @@ import {
 } from "@/lib/survey-model";
 
 export const ALL_AREAS = "Toda la empresa";
-/** Mínimo de respuestas para mostrar un grupo (área o antigüedad) y cuidar el anonimato. */
+/** Minimum answers to show a group (area or tenure) and protect anonymity. */
 export const MIN_GROUP = 5;
 
-/** Cómo responde cada encuesta de demostración: corrimientos por dimensión, área más baja, ánimo general. */
+/** How each demo survey responds: shifts per dimension, lowest area, overall mood. */
 export type SurveyProfile = {
   dims?: Record<string, number>;
   weakArea?: string;
@@ -28,7 +29,7 @@ export type SurveyRun = {
   area: string;
   date: string;
   questions: Question[];
-  /** Si se invitó a un grupo y no a toda el área (por ejemplo, quienes hicieron un curso). */
+  /** If a group was invited rather than the whole area (for example, those who took a course). */
   invited?: number;
   audience?: "recent-hires";
   profile?: SurveyProfile;
@@ -41,7 +42,7 @@ export type SurveyResponse = {
   answers: Record<string, Answer>;
 };
 
-// ---------- Azar con semilla ----------
+// ---------- Seeded randomness ----------
 function hash(s: string) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {
@@ -66,9 +67,9 @@ const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 const monthsBetween = (from: string, to: string) =>
   Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / (30.44 * 86400000)));
 
-// ---------- Comentarios ----------
-// Para lo que se valora se usa la dimensión mejor puntuada por esa persona; para lo que se
-// mejoraría, la peor. Así el comentario coincide con sus propias respuestas.
+// ---------- Comments ----------
+// For what is valued, the person's best-scored dimension is used; for what would be
+// improved, the worst. That way the comment matches their own answers.
 const COMMENTS: Record<string, { valora: string[]; mejora: string[] }> = {
   Bienestar: {
     valora: [
@@ -274,7 +275,7 @@ const COMMENTS: Record<string, { valora: string[]; mejora: string[] }> = {
     mejora: ["Más espacios para dar feedback.", "Mejorar la comunicación entre áreas."],
   },
 };
-/** Preguntas abiertas cuyo contenido no depende de una dimensión. */
+/** Open questions whose content does not depend on a dimension. */
 const QUESTION_COMMENTS: Record<string, string[]> = {
   "cap-interna-7": [
     "Voy a preparar los 1:1 con preguntas en vez de solo dar indicaciones.",
@@ -289,7 +290,7 @@ const QUESTION_COMMENTS: Record<string, string[]> = {
   ],
 };
 
-// ---------- Encuestas finalizadas de demostración ----------
+// ---------- Finished demo surveys ----------
 const tpl = (id: string) => findTemplate(id)!;
 const seed = (
   id: string,
@@ -421,8 +422,8 @@ export const DEMO_RUNS: SurveyRun[] = [
   }),
 ];
 
-// ---------- Generación de respuestas ----------
-/** Personas invitadas: activas en la fecha de la encuesta, del área y del público indicado. */
+// ---------- Answer generation ----------
+/** Invited people: active on the survey date, from the area and the given audience. */
 export function invitedFor(run: SurveyRun, people: PayrollPerson[]): PayrollPerson[] {
   let pool = people.filter(
     (p) => activeOn(p, run.date) && (run.area === ALL_AREAS || p.dept === run.area),
@@ -454,7 +455,7 @@ export function generateResponses(
   const responses: SurveyResponse[] = [];
   for (const p of invited) {
     const off = offsetOf(p.dept);
-    // Las áreas más disconformes también participan un poco menos.
+    // The most dissatisfied areas also participate a bit less.
     const participation = clamp((profile.participation ?? 0.8) + off * 0.25, 0.3, 0.98);
     if (rand() > participation) continue;
     const tenureMonths = monthsBetween(p.joined, run.date);
@@ -478,7 +479,7 @@ export function generateResponses(
         answers[q.id] = latent + shift + gauss(rand) * 0.5 > 3.1;
       }
     }
-    // Comentarios abiertos: responde cerca de la mitad, según sus propias respuestas.
+    // Open comments: about half respond, based on their own answers.
     const dims = Object.entries(byDim)
       .map(([d, vs]) => [d, vs.reduce((s, v) => s + v, 0) / vs.length] as const)
       .sort((a, b) => b[1] - a[1]);
@@ -497,7 +498,7 @@ export function generateResponses(
   return { invited, responses };
 }
 
-// ---------- Análisis ----------
+// ---------- Analysis ----------
 export type Favorability = { fav: number; neu: number; unf: number; mean: number; n: number };
 export type QuestionResult = Favorability & {
   id: string;
@@ -538,68 +539,46 @@ function favorability(values: number[]): Favorability {
   };
 }
 
-const ACTIONS: Record<string, string> = {
-  Reconocimiento:
-    "Instalar un ritual de reconocimiento: un espacio quincenal para destacar logros y un canal abierto de agradecimientos entre pares.",
-  Compensación:
-    "Revisar la competitividad salarial con datos de mercado y comunicar con claridad cómo se definen los ajustes.",
-  Comunicación:
-    "Publicar un resumen mensual de novedades y sumar un encuentro abierto con la dirección cada trimestre.",
-  Liderazgo:
-    "Asegurar 1:1 quincenales entre líderes y equipos, y ofrecer a los líderes una capacitación en feedback.",
-  Desarrollo:
-    "Definir planes de desarrollo individuales y hacer visibles los caminos de carrera de cada área.",
-  Equilibrio:
-    "Acordar reglas de desconexión (sin mensajes fuera de horario) y revisar picos de trabajo en los cierres.",
-  Bienestar:
-    "Relevar las fuentes de estrés con los líderes y sumar acciones concretas de bienestar.",
-  "Carga de trabajo":
-    "Revisar prioridades y capacidad con cada líder para equilibrar la carga del equipo.",
-  Recursos:
-    "Hacer un relevamiento de herramientas y accesos pendientes y resolverlos con fecha comprometida.",
-  "Condiciones de trabajo":
-    "Relevar las necesidades de equipamiento y espacio, y armar un plan de renovación.",
-  Colaboración: "Generar instancias de trabajo entre áreas con objetivos compartidos.",
-  Compromiso:
-    "Conectar el trabajo de cada equipo con el propósito y los objetivos de la empresa en cada reunión general.",
-  "Claridad de rol":
-    "Revisar con cada persona las prioridades y expectativas de su rol, por escrito.",
-  "Seguridad psicológica":
-    "Formar a los líderes para generar espacios donde se puedan plantear problemas sin temor.",
-  Flexibilidad:
-    "Revisar la política de flexibilidad horaria y de trabajo remoto según las necesidades de cada área.",
-  Cultura:
-    "Bajar los valores a comportamientos concretos y reconocer cuando se ven en el día a día.",
-  Pertenencia: "Reforzar los rituales de equipo y la integración de quienes trabajan remoto.",
-  Inclusión: "Armar un plan de diversidad con metas claras y formación en sesgos inconscientes.",
-  Equidad: "Hacer transparentes los criterios de promoción y de asignación de oportunidades.",
-  Satisfacción:
-    "Profundizar en entrevistas qué tareas generan menos satisfacción y cómo rediseñarlas.",
-  Relevancia: "Ajustar el contenido a casos reales de cada área antes de la próxima edición.",
-  Facilitador: "Dar a quienes capacitan una guía de facilitación y feedback de esta edición.",
-  Ritmo: "Dividir el curso en encuentros más cortos y sumar tiempo de práctica.",
-  Materiales: "Compartir el material y ejercicios para consultar después del curso.",
-  Aplicación:
-    "Acordar con cada líder una tarea concreta para aplicar lo aprendido en los 30 días siguientes.",
-  Impacto: "Medir con los líderes el cambio en indicadores concretos a los 90 días.",
-  Preboarding:
-    "Enviar el link de pre-boarding con la agenda de la primera semana antes del ingreso.",
-  "Experiencia general":
-    "Mantener el formato y revisar los puntos con menor puntaje para la próxima edición.",
-  Organización:
-    "Elegir un lugar con mejor capacidad y accesibilidad, y comunicar la logística con anticipación.",
-  Catering:
-    "Pedir preferencias alimentarias en la inscripción y asegurar opciones vegetarianas y sin TACC.",
-  "Fecha y horario":
-    "Consultar la fecha con anticipación y considerar hacerlo dentro del horario laboral.",
-  Integración: "Sumar dinámicas para que personas de distintas áreas se mezclen.",
-  Objetivos: "Comunicar los objetivos de la jornada antes del encuentro.",
-  Contenido: "Diseñar actividades conectadas con los desafíos reales del equipo.",
-  Resultados:
-    "Cerrar cada jornada con acuerdos, responsables y fechas, y revisarlos a los 30 días.",
+/** Suggested action per dimension (dimension names are template identifiers). */
+const ACTION_KEYS: Record<string, string> = {
+  Reconocimiento: "surveyReport.actions.recognition",
+  Compensación: "surveyReport.actions.compensation",
+  Comunicación: "surveyReport.actions.communication",
+  Liderazgo: "surveyReport.actions.leadership",
+  Desarrollo: "surveyReport.actions.development",
+  Equilibrio: "surveyReport.actions.balance",
+  Bienestar: "surveyReport.actions.wellbeing",
+  "Carga de trabajo": "surveyReport.actions.workload",
+  Recursos: "surveyReport.actions.resources",
+  "Condiciones de trabajo": "surveyReport.actions.workingConditions",
+  Colaboración: "surveyReport.actions.collaboration",
+  Compromiso: "surveyReport.actions.engagement",
+  "Claridad de rol": "surveyReport.actions.roleClarity",
+  "Seguridad psicológica": "surveyReport.actions.psychologicalSafety",
+  Flexibilidad: "surveyReport.actions.flexibility",
+  Cultura: "surveyReport.actions.culture",
+  Pertenencia: "surveyReport.actions.belonging",
+  Inclusión: "surveyReport.actions.inclusion",
+  Equidad: "surveyReport.actions.equity",
+  Satisfacción: "surveyReport.actions.satisfaction",
+  Relevancia: "surveyReport.actions.relevance",
+  Facilitador: "surveyReport.actions.facilitator",
+  Ritmo: "surveyReport.actions.pace",
+  Materiales: "surveyReport.actions.materials",
+  Aplicación: "surveyReport.actions.application",
+  Impacto: "surveyReport.actions.impact",
+  Preboarding: "surveyReport.actions.preboarding",
+  "Experiencia general": "surveyReport.actions.overallExperience",
+  Organización: "surveyReport.actions.organization",
+  Catering: "surveyReport.actions.catering",
+  "Fecha y horario": "surveyReport.actions.dateAndTime",
+  Integración: "surveyReport.actions.integration",
+  Objetivos: "surveyReport.actions.goals",
+  Contenido: "surveyReport.actions.content",
+  Resultados: "surveyReport.actions.results",
 };
 
-/** Calcula todo el análisis a partir de las respuestas. `previous` es la edición anterior (si hay). */
+/** Computes the whole analysis from the answers. `previous` is the previous edition (if any). */
 export function analyzeSurvey(
   run: SurveyRun,
   invited: PayrollPerson[],
@@ -665,7 +644,7 @@ export function analyzeSurvey(
       };
     });
 
-  // Áreas (solo con 5 o más respuestas, para cuidar el anonimato).
+  // Areas (only with 5 or more answers, to protect anonymity).
   const areaNames = Array.from(new Set(invited.map((p) => p.dept))).sort();
   const areas: GroupResult[] = areaNames.map((name) => {
     const rs = responses.filter((r) => r.area === name);
@@ -683,9 +662,12 @@ export function analyzeSurvey(
     };
   });
   const tenureGroups = [
-    { name: "Menos de 1 año", test: (m: number) => m < 12 },
-    { name: "1 a 3 años", test: (m: number) => m >= 12 && m < 36 },
-    { name: "Más de 3 años", test: (m: number) => m >= 36 },
+    { name: translate("surveyReport.tenure.underOneYear"), test: (m: number) => m < 12 },
+    {
+      name: translate("surveyReport.tenure.oneToThreeYears"),
+      test: (m: number) => m >= 12 && m < 36,
+    },
+    { name: translate("surveyReport.tenure.overThreeYears"), test: (m: number) => m >= 36 },
   ].map((g) => {
     const rs = responses.filter((r) => g.test(r.tenureMonths));
     return {
@@ -701,7 +683,7 @@ export function analyzeSurvey(
       const list = responses
         .filter((r) => typeof r.answers[q.id] === "string")
         .map((r) => ({ text: r.answers[q.id] as string, area: r.area }));
-      // Agrupa comentarios iguales para mostrar los temas más repetidos primero.
+      // Groups identical comments to show the most repeated topics first.
       const counts = new Map<string, number>();
       list.forEach((c) => counts.set(c.text, (counts.get(c.text) ?? 0) + 1));
       const top = [...counts.entries()]
@@ -715,65 +697,88 @@ export function analyzeSurvey(
   const score = overall.fav;
   const status =
     score >= 75
-      ? { label: "Sólido", tone: "good" as const }
+      ? { label: translate("surveyReport.status.solid"), tone: "good" as const }
       : score >= 60
-        ? { label: "A atender", tone: "watch" as const }
-        : { label: "Prioritario", tone: "risk" as const };
+        ? { label: translate("surveyReport.status.watch"), tone: "watch" as const }
+        : { label: translate("surveyReport.status.priority"), tone: "risk" as const };
 
-  // KPIs según el tipo de encuesta.
+  // KPIs by survey type.
   const dimFav = (name: string) => dims.find((d) => d.name === name)?.fav;
   const kpis: Kpi[] = [
     {
-      label: "Participación",
+      label: translate("surveyReport.kpis.participation"),
       value: `${participation}%`,
-      hint: `${responses.length} de ${invited.length} personas`,
+      hint: translate("surveyReport.kpis.participationHint", {
+        responses: responses.length,
+        invited: invited.length,
+      }),
     },
   ];
   kpis.push({
-    label: "Favorabilidad",
+    label: translate("surveyReport.kpis.favorability"),
     value: `${overall.fav}%`,
-    hint: `${overall.neu}% neutral · ${overall.unf}% desfavorable`,
+    hint: translate("surveyReport.kpis.favorabilityHint", {
+      neutral: overall.neu,
+      unfavorable: overall.unf,
+    }),
   });
   for (const n of nps)
     kpis.push({
-      label: n.label === "eNPS" ? "eNPS" : "NPS del curso",
+      label:
+        n.label === "eNPS"
+          ? translate("surveyReport.kpis.enps")
+          : translate("surveyReport.kpis.courseNps"),
       value: `${n.score > 0 ? "+" : ""}${n.score}`,
-      hint: `${n.promoters}% promotores · ${n.detractors}% detractores`,
+      hint: translate("surveyReport.kpis.npsHint", {
+        promoters: n.promoters,
+        detractors: n.detractors,
+      }),
     });
   if (run.categoryId === "capacitacion" && dimFav("Aplicación") !== undefined)
     kpis.push({
-      label: "Intención de aplicar",
+      label: translate("surveyReport.kpis.intentToApply"),
       value: `${dimFav("Aplicación")}%`,
-      hint: "Se sienten capaces de aplicarlo",
+      hint: translate("surveyReport.kpis.intentToApplyHint"),
     });
   for (const y of yesNo)
     kpis.push({
       label:
         y.dimension === "Volvería"
-          ? "Volverían a participar"
+          ? translate("surveyReport.kpis.wouldJoinAgain")
           : y.dimension === "Recompra"
-            ? "Volverían a tomarlo"
+            ? translate("surveyReport.kpis.wouldTakeAgain")
             : y.text,
       value: `${y.yes}%`,
-      hint: `${y.n} respuestas`,
+      hint: translate("surveyReport.kpis.responsesHint", { count: y.n }),
     });
   if (kpis.length < 4)
-    kpis.push({ label: "Promedio", value: `${overall.mean}`, hint: "sobre 5 puntos" });
+    kpis.push({
+      label: translate("surveyReport.kpis.average"),
+      value: `${overall.mean}`,
+      hint: translate("surveyReport.kpis.averageHint"),
+    });
 
-  // ---------- Insights (todos calculados) ----------
+  // ---------- Insights (all computed) ----------
   const insights: string[] = [];
   const best = dims[0],
     worst = dims[dims.length - 1];
   if (best && worst && best.name !== worst.name) {
-    insights.push(`La fortaleza es ${best.name}: ${best.fav}% de respuestas favorables.`);
+    insights.push(translate("surveyReport.insights.strength", { name: best.name, fav: best.fav }));
     insights.push(
-      `Lo que más preocupa es ${worst.name}: ${worst.fav}% favorable y ${worst.unf}% desfavorable.`,
+      translate("surveyReport.insights.concern", {
+        name: worst.name,
+        fav: worst.fav,
+        unf: worst.unf,
+      }),
     );
   }
   const lowestQ = [...questions].sort((a, b) => a.fav - b.fav)[0];
   if (lowestQ && questions.length > 2)
     insights.push(
-      `La afirmación con menor acuerdo es «${lowestQ.text.replace(/\.$/, "")}» (${lowestQ.fav}% favorable).`,
+      translate("surveyReport.insights.lowestStatement", {
+        text: lowestQ.text.replace(/\.$/, ""),
+        fav: lowestQ.fav,
+      }),
     );
   const shownAreas = areas.filter((a) => a.fav !== null);
   if (shownAreas.length > 1) {
@@ -784,21 +789,43 @@ export function analyzeSurvey(
         .filter(([, v]) => v !== null)
         .sort((a, b) => (a[1] ?? 0) - (b[1] ?? 0))[0];
       insights.push(
-        `${low.name} (${low.responses} respuestas) está ${gap} pp por debajo del promedio (${low.fav}% vs. ${overall.fav}%)${lowDim && dims.length > 1 ? `, sobre todo en ${lowDim[0]} (${lowDim[1]}%)` : ""}.`,
+        translate("surveyReport.insights.lowArea", {
+          name: low.name,
+          responses: low.responses,
+          gap,
+          fav: String(low.fav),
+          overall: overall.fav,
+          detail:
+            lowDim && dims.length > 1
+              ? translate("surveyReport.insights.lowAreaDetail", {
+                  dim: lowDim[0],
+                  value: String(lowDim[1]),
+                })
+              : "",
+        }),
       );
     }
   }
   for (const n of nps) {
     const read =
       n.score >= 30
-        ? "muy bueno"
+        ? translate("surveyReport.insights.npsRead.veryGood")
         : n.score >= 10
-          ? "positivo"
+          ? translate("surveyReport.insights.npsRead.positive")
           : n.score >= 0
-            ? "neutro"
-            : "negativo";
+            ? translate("surveyReport.insights.npsRead.neutral")
+            : translate("surveyReport.insights.npsRead.negative");
     insights.push(
-      `${n.label === "eNPS" ? "El eNPS" : "El NPS del curso"} es ${n.score > 0 ? "+" : ""}${n.score} (${read}): ${n.promoters}% promotores y ${n.detractors}% detractores.`,
+      translate("surveyReport.insights.nps", {
+        subject:
+          n.label === "eNPS"
+            ? translate("surveyReport.insights.enpsSubject")
+            : translate("surveyReport.insights.npsSubject"),
+        score: `${n.score > 0 ? "+" : ""}${n.score}`,
+        read,
+        promoters: n.promoters,
+        detractors: n.detractors,
+      }),
     );
   }
   const t = tenureGroups.filter((g) => g.fav !== null);
@@ -807,7 +834,11 @@ export function analyzeSurvey(
       lo = [...t].sort((a, b) => (a.fav ?? 0) - (b.fav ?? 0))[0];
     if ((hi.fav ?? 0) - (lo.fav ?? 0) >= 6)
       insights.push(
-        `Quienes tienen ${hi.name.toLowerCase()} responden ${(hi.fav ?? 0) - (lo.fav ?? 0)} pp más favorable que quienes tienen ${lo.name.toLowerCase()}.`,
+        translate("surveyReport.insights.tenureGap", {
+          high: hi.name.toLowerCase(),
+          gap: (hi.fav ?? 0) - (lo.fav ?? 0),
+          low: lo.name.toLowerCase(),
+        }),
       );
   }
   const lowPart = areas
@@ -815,7 +846,11 @@ export function analyzeSurvey(
     .sort((a, b) => a.participation - b.participation)[0];
   if (lowPart && participation - lowPart.participation >= 12)
     insights.push(
-      `La participación fue ${participation}%, pero en ${lowPart.name} quedó en ${lowPart.participation}%: conviene reforzar la difusión ahí.`,
+      translate("surveyReport.insights.lowParticipation", {
+        participation,
+        area: lowPart.name,
+        areaParticipation: lowPart.participation,
+      }),
     );
   let comparison: { name: string; delta: number; dims: { name: string; delta: number }[] } | null =
     null;
@@ -832,20 +867,38 @@ export function analyzeSurvey(
     const up = dimDeltas[dimDeltas.length - 1],
       down = dimDeltas[0];
     insights.push(
-      `Frente a «${previous.run.name}», la favorabilidad ${delta > 0 ? `subió ${delta} pp` : delta < 0 ? `bajó ${-delta} pp` : "se mantuvo"}${up && up.delta > 0 ? `; ${up.name} mejoró ${up.delta} pp` : ""}${down && down.delta < 0 ? ` y ${down.name} cayó ${-down.delta} pp` : ""}.`,
+      translate("surveyReport.insights.comparison", {
+        name: previous.run.name,
+        change:
+          delta > 0
+            ? translate("surveyReport.insights.rose", { delta })
+            : delta < 0
+              ? translate("surveyReport.insights.fell", { delta: -delta })
+              : translate("surveyReport.insights.unchanged"),
+        up:
+          up && up.delta > 0
+            ? translate("surveyReport.insights.dimImproved", { name: up.name, delta: up.delta })
+            : "",
+        down:
+          down && down.delta < 0
+            ? translate("surveyReport.insights.dimDropped", { name: down.name, delta: -down.delta })
+            : "",
+      }),
     );
   }
 
-  // ---------- Plan de acción ----------
+  // ---------- Action plan ----------
   const weakDims = dims
     .filter((d) => d.fav < 75)
     .slice(-2)
     .reverse();
   const plan = {
     general: weakDims.map((d) => ({
-      focus: `${d.name} · ${d.fav}% favorable`,
+      focus: translate("surveyReport.plan.focus", { name: d.name, fav: d.fav }),
       action:
-        ACTIONS[d.name] ?? `Profundizar en entrevistas qué está detrás del resultado en ${d.name}.`,
+        d.name in ACTION_KEYS
+          ? translate(ACTION_KEYS[d.name])
+          : translate("surveyReport.plan.fallbackAction", { name: d.name }),
     })),
     areas: shownAreas
       .filter((a) => (a.fav ?? 100) < overall.fav - 4)
@@ -857,12 +910,14 @@ export function analyzeSurvey(
           .sort((x, y) => (x[1] ?? 0) - (y[1] ?? 0))[0] ?? ["General", a.fav];
         return {
           area: a.name,
-          focus: `${dim} · ${val}% favorable`,
-          action: `Revisar los resultados con el líder de ${a.name} y acordar 1 o 2 acciones sobre ${dim.toLowerCase()} con seguimiento en 60 días.`,
+          focus: translate("surveyReport.plan.focus", { name: dim, fav: String(val) }),
+          action: translate("surveyReport.plan.areaAction", {
+            area: a.name,
+            dim: dim.toLowerCase(),
+          }),
         };
       }),
-    closing:
-      "Compartir estos resultados con todas las personas que respondieron dentro de las próximas 2 semanas, junto con los compromisos asumidos.",
+    closing: translate("surveyReport.plan.closing"),
   };
 
   return {
@@ -887,14 +942,14 @@ export function analyzeSurvey(
   };
 }
 
-/** Todas las corridas de una plantilla, ordenadas por fecha (para ver la evolución). */
+/** All runs of a template, ordered by date (to see the evolution). */
 export function seriesOf(run: SurveyRun, runs: SurveyRun[]) {
   return runs
     .filter((r) => r.templateId === run.templateId && r.area === run.area)
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Analiza una corrida comparándola con la edición anterior de la misma plantilla y área. */
+/** Analyzes a run, comparing it with the previous edition of the same template and area. */
 export function analyzeRun(run: SurveyRun, runs: SurveyRun[], people: PayrollPerson[]) {
   const series = seriesOf(run, runs);
   const idx = series.findIndex((r) => r.id === run.id);
@@ -926,23 +981,32 @@ export function analyzeRun(run: SurveyRun, runs: SurveyRun[], people: PayrollPer
   return { ...analysis, trend, rawResponses: g.responses };
 }
 
-/** CSV con todas las respuestas (anónimas): una fila por persona, una columna por pregunta. */
+/** CSV with all answers (anonymous): one row per person, one column per question. */
 export function responsesCsv(run: SurveyRun, responses: SurveyResponse[]) {
   const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const header = ["Respuesta", "Área", "Antigüedad (meses)", ...run.questions.map((x) => x.text)];
+  const header = [
+    translate("surveyReport.csv.response"),
+    translate("surveyReport.csv.area"),
+    translate("surveyReport.csv.tenureMonths"),
+    ...run.questions.map((x) => x.text),
+  ];
   const rows = responses.map((r) => [
     r.id,
     r.area,
     r.tenureMonths,
     ...run.questions.map((x) => {
       const v = r.answers[x.id];
-      return typeof v === "boolean" ? (v ? "Sí" : "No") : (v ?? "");
+      return typeof v === "boolean"
+        ? v
+          ? translate("surveyReport.csv.yes")
+          : translate("surveyReport.csv.no")
+        : (v ?? "");
     }),
   ]);
   return [header, ...rows].map((row) => row.map(q).join(",")).join("\r\n");
 }
 
-/** Convierte una encuesta lanzada en una corrida finalizada, con las preguntas que se enviaron. */
+/** Turns a launched survey into a finished run, with the questions that were sent. */
 export function runFromLaunched(
   l: {
     id: string;

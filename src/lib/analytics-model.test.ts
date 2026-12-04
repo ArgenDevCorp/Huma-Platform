@@ -64,15 +64,15 @@ describe("analyticsModel", () => {
   });
 
   it("filters every metric by area", () => {
-    const ventas = analyticsModel(model.all, {
+    const sales = analyticsModel(model.all, {
       from: "2026-01-01",
       to: TODAY,
       area: "Ventas",
       today: TODAY,
     });
     const expected = model.all.filter((p) => p.dept === "Ventas" && activeOn(p, TODAY)).length;
-    expect(kpi("payroll", ventas).value).toBe(String(expected));
-    expect(ventas.byArea.map((a) => a.name)).toEqual(["Ventas"]);
+    expect(kpi("payroll", sales).value).toBe(String(expected));
+    expect(sales.byArea.map((a) => a.name)).toEqual(["Ventas"]);
   });
 
   it("reports month-end headcount and no data for future months", () => {

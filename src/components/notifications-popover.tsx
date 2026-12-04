@@ -5,6 +5,7 @@ import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
+import { useT } from "@/lib/i18n";
 
 type Notif = {
   id: string;
@@ -28,6 +29,7 @@ function routeFor(kind: string | undefined, title: string): string {
 }
 
 export function NotificationsPopover() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const store = usePeopleStore();
   const navigate = useNavigate();
@@ -42,8 +44,8 @@ export function NotificationsPopover() {
     to: n.to ?? routeFor(n.kind, n.title),
   }));
   const all = live;
-  // El estado de leído vive en el navegador: hasta montar en el cliente el servidor
-  // solo conoce las notificaciones iniciales y el contador mostraría un valor viejo.
+  // Read state lives in the browser: until mounted on the client, the server
+  // only knows the initial notifications and the counter would show a stale value.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const unread = mounted ? all.filter((i) => !i.read).length : 0;
@@ -61,7 +63,7 @@ export function NotificationsPopover() {
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          aria-label="Notificaciones"
+          aria-label={t("shell.notifications.title")}
           className="relative grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Bell className="h-4 w-4" />
@@ -75,9 +77,11 @@ export function NotificationsPopover() {
       <PopoverContent align="end" className="flex w-[min(380px,calc(100vw-24px))] flex-col p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div>
-            <p className="text-sm font-semibold">Notificaciones</p>
+            <p className="text-sm font-semibold">{t("shell.notifications.title")}</p>
             <p className="text-xs text-muted-foreground">
-              {unread > 0 ? `${unread} sin leer` : "Estás al día"}
+              {unread > 0
+                ? t("shell.notifications.unread", { count: unread })
+                : t("shell.notifications.upToDate")}
             </p>
           </div>
           <div className="flex items-center gap-1">
@@ -88,14 +92,14 @@ export function NotificationsPopover() {
               onClick={markAll}
               disabled={unread === 0}
             >
-              Marcar todas
+              {t("shell.notifications.markAll")}
             </Button>
             <Button
               variant="ghost"
               size="sm"
               className="h-8 w-8 p-0"
               onClick={clearAll}
-              aria-label="Limpiar"
+              aria-label={t("shell.notifications.clear")}
             >
               <X className="h-3.5 w-3.5" />
             </Button>
@@ -104,7 +108,7 @@ export function NotificationsPopover() {
         <div data-notification-list className="max-h-[420px] overflow-y-auto overscroll-contain">
           {all.length === 0 ? (
             <div className="px-4 py-10 text-center text-sm text-muted-foreground">
-              No hay notificaciones.
+              {t("shell.notifications.empty")}
             </div>
           ) : (
             all.map((n) => {
@@ -154,7 +158,7 @@ export function NotificationsPopover() {
             }
             className="cursor-pointer text-xs font-medium text-primary hover:underline"
           >
-            Ver todas las notificaciones
+            {t("shell.notifications.viewAll")}
           </Button>
         </div>
       </PopoverContent>

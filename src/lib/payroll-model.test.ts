@@ -35,7 +35,7 @@ describe("payrollModel lifecycle", () => {
   it("keeps a future exit active but listed as leaving", () => {
     const s: State = {
       ...base,
-      overrides: { "E-1043": "en_offboarding" },
+      overrides: { "E-1043": "offboarding" },
       exitDates: { "Lucas Pereira": "2026-11-10" },
       exitDetails: { "Lucas Pereira": details("2026-11-10") },
     };
@@ -46,7 +46,7 @@ describe("payrollModel lifecycle", () => {
   it("moves a past exit out of the active payroll", () => {
     const s: State = {
       ...base,
-      overrides: { "E-1045": "en_offboarding" },
+      overrides: { "E-1045": "offboarding" },
       exitDates: { "Liam Carter": "2026-10-20" },
     };
     expect(find(s, "Liam Carter").lifecycle).toBe("Baja");
@@ -56,7 +56,7 @@ describe("payrollModel lifecycle", () => {
   it("restores a cancelled exit to active with no exit date", () => {
     const s: State = {
       ...base,
-      overrides: { "E-1042": "activo" },
+      overrides: { "E-1042": "active" },
       cancelledExits: ["Ana Martínez"],
     };
     const ana = find(s, "Ana Martínez");
@@ -66,7 +66,7 @@ describe("payrollModel lifecycle", () => {
 
   it("reactivates a historical exit straight into payroll", () => {
     expect(find(base, "Marina Silva").lifecycle).toBe("Baja");
-    const s: State = { ...base, overrides: { "X-902": "activo" }, reactivated: ["Marina Silva"] };
+    const s: State = { ...base, overrides: { "X-902": "active" }, reactivated: ["Marina Silva"] };
     expect(find(s, "Marina Silva").lifecycle).toBe("Activo");
     expect(tabsOf(s, "Marina Silva")).toContain("active");
   });
@@ -87,7 +87,7 @@ describe("peopleEvents", () => {
   it("adds the last day for exits and drops it once the exit is cancelled", () => {
     const leaving: State = {
       ...base,
-      overrides: { "E-1043": "en_offboarding" },
+      overrides: { "E-1043": "offboarding" },
       exitDates: { "Lucas Pereira": "2026-11-10" },
     };
     const lastDay = (s: State) =>
@@ -96,14 +96,14 @@ describe("peopleEvents", () => {
       );
     expect(lastDay(leaving)).toBe(true);
     expect(
-      lastDay({ ...base, overrides: { "E-1043": "activo" }, cancelledExits: ["Lucas Pereira"] }),
+      lastDay({ ...base, overrides: { "E-1043": "active" }, cancelledExits: ["Lucas Pereira"] }),
     ).toBe(false);
   });
 
   it("skips birthdays and anniversaries for people who already left", () => {
     const s: State = {
       ...base,
-      overrides: { "E-1045": "en_offboarding" },
+      overrides: { "E-1045": "offboarding" },
       exitDates: { "Liam Carter": "2026-10-20" },
     };
     const types = peopleEvents(payrollModel(s, TODAY).all, 2026)

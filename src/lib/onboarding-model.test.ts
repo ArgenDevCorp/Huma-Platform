@@ -20,8 +20,8 @@ describe("checklistFor", () => {
 
   it("dates steps relative to the hire date", () => {
     const steps = checklistFor("2026-11-02").flatMap((p) => p.steps);
-    expect(steps.find((s) => s.id === 101)?.due).toBe("2026-10-30"); // 3 días antes
-    expect(steps.find((s) => s.id === 201)?.due).toBe("2026-11-02"); // día 1
+    expect(steps.find((s) => s.id === 101)?.due).toBe("2026-10-30"); // 3 days before
+    expect(steps.find((s) => s.id === 201)?.due).toBe("2026-11-02"); // day 1
   });
 
   it("returns independent copies for each hire", () => {
@@ -36,7 +36,7 @@ describe("offboardingChecklistFor", () => {
   it("dates steps around the last day and starts undone", () => {
     const steps = offboardingChecklistFor("2026-11-20").flatMap((p) => p.steps);
     expect(steps.every((s) => !s.done)).toBe(true);
-    expect(steps.find((s) => s.id === 512)?.due).toBe("2026-11-20"); // revocar accesos el último día
+    expect(steps.find((s) => s.id === 512)?.due).toBe("2026-11-20"); // revoke access on the last day
     expect(steps.find((s) => s.id === 523)?.due).toBe("2026-11-23");
   });
 });
@@ -55,10 +55,10 @@ describe("checklistPending", () => {
   it("buckets tasks into today, tomorrow and the week, ignoring later ones", () => {
     const tasks = checklistPending(checklistFor("2026-11-02"), "Ana", "2026-10-31");
     const byId = Object.fromEntries(tasks.map((t) => [t.id, t.bucket]));
-    expect(byId[101]).toBe("today"); // vencida (30/10) cuenta como hoy
+    expect(byId[101]).toBe("today"); // overdue (30/10) counts as today
     expect(byId[103]).toBe("tomorrow"); // 01/11
     expect(byId[201]).toBe("week"); // 02/11
-    expect(byId[401]).toBeUndefined(); // a más de 7 días
+    expect(byId[401]).toBeUndefined(); // more than 7 days away
   });
 });
 

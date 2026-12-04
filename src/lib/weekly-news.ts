@@ -1,10 +1,11 @@
-// Novedades de la semana para Inicio: próximos ingresos, bajas planificadas, cumpleaños,
-// aniversarios y eventos de la empresa. Cada novedad lleva a donde se puede actuar.
+// Weekly news for Home: upcoming hires, planned exits, birthdays,
+// anniversaries and company events. Each item links to where it can be acted on.
 import type { PayrollPerson } from "@/lib/payroll-model";
 import { peopleEvents } from "@/lib/people-events";
+import { translate, type Lang } from "@/lib/i18n";
 
-export type NewsCategory = "ingresos" | "bajas" | "cumpleanos" | "aniversarios" | "eventos";
-/** Cuántas semanas hacia adelante se muestran los próximos ingresos. */
+export type NewsCategory = "hires" | "exits" | "birthdays" | "anniversaries" | "events";
+/** How many weeks ahead upcoming hires are shown. */
 export const UPCOMING_WEEKS = 3;
 export type NewsLink =
   | { to: "/dashboard/calendar"; search: { date: string } }
@@ -22,21 +23,6 @@ export type NewsItem = {
 };
 export type CustomEventLite = { date: string; title: string; team?: string };
 
-const DAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-const MONTHS = [
-  "enero",
-  "febrero",
-  "marzo",
-  "abril",
-  "mayo",
-  "junio",
-  "julio",
-  "agosto",
-  "septiembre",
-  "octubre",
-  "noviembre",
-  "diciembre",
-];
 const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (date: string, n: number) => {
@@ -44,34 +30,59 @@ const addDays = (date: string, n: number) => {
   d.setUTCDate(d.getUTCDate() + n);
   return iso(d);
 };
-const fmt = (date: string) => date.split("-").reverse().join("/");
+const intl = (lang: Lang | undefined, opts: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(translate("home.intlLocale", undefined, lang), {
+    ...opts,
+    timeZone: "UTC",
+  });
+const fmt = (date: string, lang?: Lang) =>
+  intl(lang, { day: "2-digit", month: "2-digit", year: "numeric" }).format(at(date));
+const monthName = (d: Date, lang?: Lang) => intl(lang, { month: "long" }).format(d);
+const weekdayName = (d: Date, lang?: Lang) => intl(lang, { weekday: "long" }).format(d);
 
-/** Semana de lunes a domingo que contiene `today`. */
+/** Monday-to-Sunday week that contains `today`. */
 export function weekOf(today: string) {
   const dow = at(today).getUTCDay();
   const start = addDays(today, -((dow + 6) % 7));
   return { start, end: addDays(start, 6) };
 }
 
-/** "Semana del 9 al 15 de noviembre" (o entre meses: "del 30 de noviembre al 6 de diciembre"). */
-export function weekLabel(today: string) {
+/** e.g. "Semana del 9 al 15 de noviembre" (or across months: "del 30 de noviembre al 6 de diciembre"). */
+export function weekLabel(today: string, lang?: Lang) {
   const { start, end } = weekOf(today);
   const s = at(start),
     e = at(end);
   return s.getUTCMonth() === e.getUTCMonth()
-    ? `Semana del ${s.getUTCDate()} al ${e.getUTCDate()} de ${MONTHS[e.getUTCMonth()]}`
-    : `Semana del ${s.getUTCDate()} de ${MONTHS[s.getUTCMonth()]} al ${e.getUTCDate()} de ${MONTHS[e.getUTCMonth()]}`;
+    ? translate(
+        "home.week.sameMonth",
+        { start: s.getUTCDate(), end: e.getUTCDate(), month: monthName(e, lang) },
+        lang,
+      )
+    : translate(
+        "home.week.crossMonth",
+        {
+          start: s.getUTCDate(),
+          startMonth: monthName(s, lang),
+          end: e.getUTCDate(),
+          endMonth: monthName(e, lang),
+        },
+        lang,
+      );
 }
 
-/** "Hoy", "Mañana", "Ayer" o el día de la semana con su número ("Jueves 14"). */
-export function dayLabel(date: string, today: string) {
+/** "Hoy", "Mañana", "Ayer" or the weekday with its number ("Jueves 14"). */
+export function dayLabel(date: string, today: string, lang?: Lang) {
   const diff = Math.round((at(date).getTime() - at(today).getTime()) / 86400000);
-  if (diff === 0) return "Hoy";
-  if (diff === 1) return "Mañana";
-  if (diff === -1) return "Ayer";
+  if (diff === 0) return translate("home.day.today", undefined, lang);
+  if (diff === 1) return translate("home.day.tomorrow", undefined, lang);
+  if (diff === -1) return translate("home.day.yesterday", undefined, lang);
   const d = at(date);
-  const name = DAYS[d.getUTCDay()];
-  return `${name[0].toUpperCase()}${name.slice(1)} ${d.getUTCDate()}`;
+  const name = weekdayName(d, lang);
+  return translate(
+    "home.day.weekday",
+    { weekday: `${name[0].toUpperCase()}${name.slice(1)}`, day: d.getUTCDate() },
+    lang,
+  );
 }
 
 export function weeklyNews(
@@ -79,13 +90,14 @@ export function weeklyNews(
   custom: CustomEventLite[],
   onboardingIds: Set<string>,
   today: string,
+  lang?: Lang,
 ): NewsItem[] {
   const { start, end } = weekOf(today);
   const inWeek = (d: string) => !!d && d >= start && d <= end;
   const year = Number(start.slice(0, 4));
   const items: NewsItem[] = [];
 
-  // Cumpleaños y aniversarios (solo el aniversario anual), de quienes siguen en la empresa.
+  // Birthdays and anniversaries (only the yearly anniversary), of people still at the company.
   const auto = [
     ...peopleEvents(people, year),
     ...(end.slice(0, 4) !== start.slice(0, 4) ? peopleEvents(people, year + 1) : []),
@@ -95,10 +107,10 @@ export function weeklyNews(
     if (e.type === "birthday") {
       items.push({
         id: e.id,
-        category: "cumpleanos",
+        category: "birthdays",
         kind: e.type,
         title: e.person,
-        detail: `Cumple años · ${e.team}`,
+        detail: translate("home.news.birthday", { team: e.team }, lang),
         date: e.date,
         link: { to: "/dashboard/calendar", search: { date: e.date } },
       });
@@ -107,32 +119,32 @@ export function weeklyNews(
       const years = p ? Number(e.date.slice(0, 4)) - Number(p.joined.slice(0, 4)) : 0;
       items.push({
         id: e.id,
-        category: "aniversarios",
+        category: "anniversaries",
         kind: e.type,
         title: e.person,
-        detail: `Cumple ${years} ${years === 1 ? "año" : "años"} en la empresa · ${e.team}`,
+        detail: translate("home.news.anniversary", { count: years, team: e.team }, lang),
         date: e.date,
         link: { to: "/dashboard/calendar", search: { date: e.date } },
       });
     }
   }
 
-  // Eventos cargados en Calendarios.
+  // Events added in Calendar.
   custom
     .filter((e) => inWeek(e.date))
     .forEach((e, i) => {
       items.push({
         id: `evento-${i}-${e.date}`,
-        category: "eventos",
+        category: "events",
         kind: "company",
         title: e.title,
-        detail: e.team || "Toda la empresa",
+        detail: e.team || translate("home.news.wholeCompany", undefined, lang),
         date: e.date,
         link: { to: "/dashboard/calendar", search: { date: e.date } },
       });
     });
 
-  // Próximos ingresos: personas que están por arrancar (desde hoy y en las próximas semanas).
+  // Upcoming hires: people about to start (from today and over the coming weeks).
   const until = addDays(end, UPCOMING_WEEKS * 7);
   for (const p of people.filter(
     (x) =>
@@ -143,23 +155,27 @@ export function weeklyNews(
   )) {
     items.push({
       id: `ingreso-${p.id}`,
-      category: "ingresos",
-      kind: "ingreso",
+      category: "hires",
+      kind: "hire",
       title: p.name,
-      detail: `Ingresa el ${fmt(p.joined)} · ${p.role} · ${p.dept}`,
+      detail: translate(
+        "home.news.hire",
+        { date: fmt(p.joined, lang), role: p.role, dept: p.dept },
+        lang,
+      ),
       date: p.joined,
       link: { to: "/dashboard/onboarding", search: { person: p.name } },
     });
   }
 
-  // Bajas planificadas: último día entre hoy y el domingo.
+  // Planned exits: last day between today and Sunday.
   for (const p of people.filter((x) => x.exitDate && x.exitDate >= today && x.exitDate <= end)) {
     items.push({
       id: `baja-${p.id}`,
-      category: "bajas",
+      category: "exits",
       kind: "exit",
       title: p.name,
-      detail: `Último día · ${p.role} · ${p.dept}`,
+      detail: translate("home.news.exit", { role: p.role, dept: p.dept }, lang),
       date: p.exitDate,
       link: { to: "/dashboard/offboarding", search: { person: p.name } },
     });

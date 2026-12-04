@@ -20,15 +20,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useT } from "@/lib/i18n";
+import { ALL_AREAS } from "@/lib/survey-results";
 import {
-  QUESTION_TYPES,
+  QUESTION_TYPE_LABEL_KEYS,
+  categoryLabel,
   type Question,
   type QuestionType,
   type SurveyCategory,
   type SurveyTemplate,
 } from "@/lib/survey-model";
 
-/** Ver (solo lectura), editar o crear una plantilla de encuesta. */
+/** View (read-only), edit or create a survey template. */
 export function SurveyTemplateDialog({
   mode,
   template,
@@ -44,6 +47,7 @@ export function SurveyTemplateDialog({
   onClose: () => void;
   onSave: (categoryId: string, t: SurveyTemplate) => void;
 }) {
+  const { t } = useT();
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
   const [cat, setCat] = useState("");
@@ -70,11 +74,11 @@ export function SurveyTemplateDialog({
       .filter((q) => q.text.trim())
       .map((q) => ({ ...q, text: q.text.trim() }));
     if (!name.trim()) {
-      toast.error("Poné un nombre a la encuesta.");
+      toast.error(t("surveys.errors.nameRequired"));
       return;
     }
     if (!clean.length) {
-      toast.error("Agregá al menos una pregunta.");
+      toast.error(t("surveys.errors.questionRequired"));
       return;
     }
     onSave(cat, {
@@ -92,15 +96,18 @@ export function SurveyTemplateDialog({
         <DialogHeader>
           <DialogTitle>
             {mode === "create"
-              ? "Crear nueva encuesta"
+              ? t("surveys.createSurvey")
               : mode === "edit"
-                ? `Editar · ${template?.name}`
+                ? t("surveys.templateDialog.editTitle", { name: template?.name ?? "" })
                 : template?.name}
           </DialogTitle>
           <DialogDescription>
             {readOnly
-              ? `${template?.desc} · ${template?.questions.length} preguntas`
-              : "Definí el nombre y las preguntas. Se guarda como plantilla para usarla cuando quieras."}
+              ? t("surveys.templateDialog.viewDescription", {
+                  desc: String(template?.desc),
+                  count: String(template?.questions.length),
+                })
+              : t("surveys.templateDialog.editDescription")}
           </DialogDescription>
         </DialogHeader>
 
@@ -117,7 +124,7 @@ export function SurveyTemplateDialog({
                 </span>
                 <span className="flex shrink-0 flex-wrap justify-end gap-1">
                   {q.dimension && <Badge variant="outline">{q.dimension}</Badge>}
-                  <Badge variant="secondary">{QUESTION_TYPES[q.type]}</Badge>
+                  <Badge variant="secondary">{t(QUESTION_TYPE_LABEL_KEYS[q.type])}</Badge>
                 </span>
               </li>
             ))}
@@ -126,17 +133,17 @@ export function SurveyTemplateDialog({
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="sv-name">Nombre</Label>
+                <Label htmlFor="sv-name">{t("surveys.templateDialog.name")}</Label>
                 <Input
                   id="sv-name"
                   className="mt-1"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej. Pulso Q4"
+                  placeholder={t("surveys.templateDialog.namePlaceholder")}
                 />
               </div>
               <div>
-                <Label htmlFor="sv-cat">Categoría</Label>
+                <Label htmlFor="sv-cat">{t("surveys.templateDialog.category")}</Label>
                 <Select value={cat} onValueChange={setCat}>
                   <SelectTrigger id="sv-cat" className="mt-1">
                     <SelectValue />
@@ -144,7 +151,7 @@ export function SurveyTemplateDialog({
                   <SelectContent>
                     {categories.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        {c.label}
+                        {categoryLabel(c, t)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -152,17 +159,17 @@ export function SurveyTemplateDialog({
               </div>
             </div>
             <div>
-              <Label htmlFor="sv-desc">Descripción</Label>
+              <Label htmlFor="sv-desc">{t("surveys.templateDialog.description")}</Label>
               <Input
                 id="sv-desc"
                 className="mt-1"
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
-                placeholder="Ej. Pulso trimestral · Octubre–Diciembre"
+                placeholder={t("surveys.templateDialog.descriptionPlaceholder")}
               />
             </div>
             <div className="space-y-2">
-              <Label>Preguntas</Label>
+              <Label>{t("surveys.templateDialog.questions")}</Label>
               {questions.map((q, i) => (
                 <div key={q.id} className="flex flex-wrap items-center gap-2">
                   <span className="w-5 text-sm font-semibold">{i + 1}.</span>
@@ -170,39 +177,42 @@ export function SurveyTemplateDialog({
                     className="min-w-48 flex-1"
                     value={q.text}
                     onChange={(e) => setQ(i, { text: e.target.value })}
-                    placeholder="Escribí la pregunta"
-                    aria-label={`Pregunta ${i + 1}`}
+                    placeholder={t("surveys.templateDialog.questionPlaceholder")}
+                    aria-label={t("surveys.templateDialog.questionLabel", { n: i + 1 })}
                   />
                   <Select
                     value={q.type}
                     onValueChange={(v) => setQ(i, { type: v as QuestionType })}
                   >
-                    <SelectTrigger className="w-40" aria-label={`Tipo de la pregunta ${i + 1}`}>
+                    <SelectTrigger
+                      className="w-40"
+                      aria-label={t("surveys.templateDialog.questionTypeLabel", { n: i + 1 })}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.entries(QUESTION_TYPES).map(([k, l]) => (
+                      {Object.entries(QUESTION_TYPE_LABEL_KEYS).map(([k, l]) => (
                         <SelectItem key={k} value={k}>
-                          {l}
+                          {t(l)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  {/* El tema agrupa preguntas en los resultados (por ejemplo, Liderazgo). */}
+                  {/* The topic groups questions in the results (for example, Leadership). */}
                   {q.type !== "texto" && (
                     <Input
                       className="w-32"
                       value={q.dimension ?? ""}
                       onChange={(e) => setQ(i, { dimension: e.target.value || undefined })}
-                      placeholder="Tema"
-                      aria-label={`Tema de la pregunta ${i + 1}`}
+                      placeholder={t("surveys.templateDialog.topicPlaceholder")}
+                      aria-label={t("surveys.templateDialog.topicLabel", { n: i + 1 })}
                     />
                   )}
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label={`Quitar pregunta ${i + 1}`}
+                    aria-label={t("surveys.templateDialog.removeQuestion", { n: i + 1 })}
                     disabled={questions.length === 1}
                     onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}
                   >
@@ -219,7 +229,7 @@ export function SurveyTemplateDialog({
                   setQuestions((qs) => [...qs, { id: `q-${Date.now()}`, text: "", type: "escala" }])
                 }
               >
-                <Plus className="h-3.5 w-3.5" /> Agregar pregunta
+                <Plus className="h-3.5 w-3.5" /> {t("surveys.templateDialog.addQuestion")}
               </Button>
             </div>
           </div>
@@ -227,11 +237,13 @@ export function SurveyTemplateDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            {readOnly ? "Cerrar" : "Cancelar"}
+            {readOnly ? t("surveys.templateDialog.close") : t("surveys.templateDialog.cancel")}
           </Button>
           {!readOnly && (
             <Button onClick={save}>
-              {mode === "create" ? "Crear encuesta" : "Guardar cambios"}
+              {mode === "create"
+                ? t("surveys.templateDialog.create")
+                : t("surveys.templateDialog.saveChanges")}
             </Button>
           )}
         </DialogFooter>
@@ -240,7 +252,7 @@ export function SurveyTemplateDialog({
   );
 }
 
-/** Lanzar una plantilla: a quién va y hasta cuándo se puede responder. */
+/** Launch a template: who it goes to and until when it can be answered. */
 export function LaunchSurveyDialog({
   template,
   areas,
@@ -254,13 +266,14 @@ export function LaunchSurveyDialog({
   onClose: () => void;
   onLaunch: (area: string, closesAt: string, name: string) => void;
 }) {
+  const { t } = useT();
   const inTwoWeeks = () => new Date(Date.now() + 14 * 86400000).toLocaleDateString("sv-SE");
-  const [area, setArea] = useState("Toda la empresa");
+  const [area, setArea] = useState(ALL_AREAS);
   const [closesAt, setClosesAt] = useState(inTwoWeeks());
   const [name, setName] = useState("");
   useEffect(() => {
     if (!template) return;
-    setArea("Toda la empresa");
+    setArea(ALL_AREAS);
     setClosesAt(inTwoWeeks());
     setName(`${template.name} ${new Date().getFullYear()}`);
   }, [template]);
@@ -270,9 +283,12 @@ export function LaunchSurveyDialog({
     <Dialog open={!!template} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Lanzar encuesta</DialogTitle>
+          <DialogTitle>{t("surveys.launchDialog.title")}</DialogTitle>
           <DialogDescription>
-            {template?.name} · {template?.questions.length} preguntas
+            {t("surveys.launchDialog.description", {
+              name: String(template?.name),
+              count: String(template?.questions.length),
+            })}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -280,18 +296,18 @@ export function LaunchSurveyDialog({
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim()) {
-              toast.error("Poné un nombre a la encuesta.");
+              toast.error(t("surveys.errors.nameRequired"));
               return;
             }
             if (closesAt <= today) {
-              toast.error("La fecha de cierre tiene que ser posterior a hoy.");
+              toast.error(t("surveys.errors.closeDateAfterToday"));
               return;
             }
             onLaunch(area, closesAt, name.trim());
           }}
         >
           <div>
-            <Label htmlFor="ls-name">Nombre de esta edición</Label>
+            <Label htmlFor="ls-name">{t("surveys.launchDialog.editionName")}</Label>
             <Input
               id="ls-name"
               className="mt-1"
@@ -300,13 +316,13 @@ export function LaunchSurveyDialog({
             />
           </div>
           <div>
-            <Label htmlFor="ls-area">Destinatarios</Label>
+            <Label htmlFor="ls-area">{t("surveys.launchDialog.recipients")}</Label>
             <Select value={area} onValueChange={setArea}>
               <SelectTrigger id="ls-area" className="mt-1">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Toda la empresa">Toda la empresa</SelectItem>
+                <SelectItem value={ALL_AREAS}>{t("surveys.allCompany")}</SelectItem>
                 {areas.map((a) => (
                   <SelectItem key={a} value={a}>
                     {a}
@@ -315,11 +331,11 @@ export function LaunchSurveyDialog({
               </SelectContent>
             </Select>
             <p className="mt-1 text-xs text-muted-foreground">
-              {n} {n === 1 ? "persona la recibirá" : "personas la recibirán"}.
+              {t("surveys.launchDialog.recipientsCount", { count: n })}
             </p>
           </div>
           <div>
-            <Label htmlFor="ls-close">Fecha de cierre</Label>
+            <Label htmlFor="ls-close">{t("surveys.launchDialog.closeDate")}</Label>
             <Input
               id="ls-close"
               className="mt-1"
@@ -331,10 +347,10 @@ export function LaunchSurveyDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancelar
+              {t("surveys.launchDialog.cancel")}
             </Button>
             <Button type="submit" disabled={n === 0}>
-              Lanzar encuesta
+              {t("surveys.launchDialog.submit")}
             </Button>
           </DialogFooter>
         </form>

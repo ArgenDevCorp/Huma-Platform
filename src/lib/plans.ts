@@ -1,5 +1,6 @@
-// Planes del workspace: los mismos de la web pública (src/lib/pricing.ts). Se paga por
-// colaborador activo, con un mínimo mensual por plan.
+// Workspace plans: the same as on the public website (src/lib/pricing.ts). Billed per
+// active employee, with a monthly minimum per plan.
+import { translate } from "@/lib/i18n";
 import {
   MAX_SEATS,
   PRICING_PLANS,
@@ -12,22 +13,23 @@ import {
 export type Plan = PricingPlan;
 export const PLANS: Plan[] = PRICING_PLANS;
 
-/** Precio mensual del plan para la cantidad de colaboradores activos. */
+/** Monthly plan price for the number of active employees. */
 export const priceFor = (p: Plan, seats: number) => monthlyTotal(p, seats);
 
 export const planLimits = (p: Plan) => [
-  `${usd(p.perSeat)} por colaborador · mín. ${usd(p.minimum)}`,
-  `Hasta ${p.admins} administradores`,
-  "Líderes ilimitados",
+  translate("pricing.limits.perSeat", { price: usd(p.perSeat), minimum: usd(p.minimum) }),
+  translate("pricing.limits.admins", { count: p.admins }),
+  translate("pricing.limits.leaders"),
 ];
 
-/** ¿La empresa supera lo que cubren los planes estándar? (más de 200 colaboradores). */
+/** Does the company exceed what the standard plans cover? (more than 200 employees). */
 export const needsEnterprise = (seats: number) => seats > MAX_SEATS;
 
 const PLAN_KEY = "huma-plan";
-// Planes anteriores: Start, Growth y Scale pasan a Esencial, Pro y HUMA+.
+// Former plans: Start, Growth and Scale become Esencial, Pro and HUMA+.
 const LEGACY: Record<string, PricingPlanId> = {
-  start: "esencial",
+  start: "essential",
+  esencial: "essential",
   growth: "pro",
   scale: "humaplus",
 };
@@ -44,6 +46,6 @@ export function writePlanId(id: Plan["id"]) {
   try {
     localStorage.setItem(PLAN_KEY, id);
   } catch {
-    /* almacenamiento no disponible */
+    /* storage unavailable */
   }
 }

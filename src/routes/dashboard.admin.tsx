@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,20 +55,17 @@ import {
 } from "@/lib/plans";
 import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/admin")({
-  head: () =>
-    humaHead(
-      "Administración",
-      "Configuración de secciones, usuarios y permisos del espacio de trabajo.",
-    ),
+  head: () => humaHead(translate("admin.meta.title"), translate("admin.meta.description")),
   component: Admin,
 });
 
 const VIOLET = "#3A1747";
 const TURQ = "#3A1747";
 
-/** Módulos de la plataforma sobre los que se definen permisos. */
+/** Platform modules on which permissions are defined. */
 const MODULES = [
   "Inicio",
   "Onboarding",
@@ -84,7 +81,42 @@ const MODULES = [
   "Ajustes",
 ] as const;
 
+/** Display keys for the module identifiers (the identifiers are stored as permission keys). */
+const MODULE_LABEL_KEYS: Record<(typeof MODULES)[number], string> = {
+  Inicio: "admin.modules.home",
+  Onboarding: "admin.modules.onboarding",
+  Nómina: "admin.modules.payroll",
+  Legajos: "admin.modules.records",
+  Documentos: "admin.modules.documents",
+  Offboarding: "admin.modules.offboarding",
+  Calendarios: "admin.modules.calendars",
+  Analytics: "admin.modules.analytics",
+  Encuestas: "admin.modules.surveys",
+  Plantillas: "admin.modules.templates",
+  Administración: "admin.modules.admin",
+  Ajustes: "admin.modules.settings",
+};
+
 type PermLevel = "Ver" | "Editar" | "Sin acceso";
+/** Display keys for the stored permission levels. */
+const PERM_LEVEL_KEYS: Record<PermLevel, string> = {
+  Ver: "admin.permLevels.view",
+  Editar: "admin.permLevels.edit",
+  "Sin acceso": "admin.permLevels.none",
+};
+
+/** Renders a translated message, turning <b>...</b> segments into bold text. */
+function rich(msg: string): ReactNode {
+  return msg
+    .split(/(<b>.*?<\/b>)/)
+    .map((part, i) =>
+      part.startsWith("<b>") ? (
+        <b key={i}>{part.slice(3, -4)}</b>
+      ) : (
+        <Fragment key={i}>{part}</Fragment>
+      ),
+    );
+}
 const PERM_LEVELS: PermLevel[] = ["Ver", "Editar", "Sin acceso"];
 type PermMap = Record<string, PermLevel>;
 
@@ -171,6 +203,7 @@ function PersonCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useT();
   return (
     <Card className="flex items-center gap-4 p-4">
       <div
@@ -187,22 +220,22 @@ function PersonCard({
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         {p.kind === "admin" ? (
           <Badge className="gap-1 text-[11px]" style={{ background: "#A9C9EE", color: VIOLET }}>
-            <ShieldCheck className="h-3 w-3" /> Acceso completo
+            <ShieldCheck className="h-3 w-3" /> {t("admin.card.fullAccess")}
           </Badge>
         ) : (
           <Badge className="text-[11px]" style={{ background: "#A9C9EE", color: TURQ }}>
-            Permisos personalizados
+            {t("admin.card.customPerms")}
           </Badge>
         )}
         {p.external && (
           <Badge variant="outline" className="text-[10px]">
-            Externo
+            {t("admin.card.external")}
           </Badge>
         )}
         {manageMode && (
           <div className="flex gap-1">
             <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={onEdit}>
-              <Pencil className="h-3 w-3" /> Permisos
+              <Pencil className="h-3 w-3" /> {t("admin.card.perms")}
             </Button>
             <Button
               variant="outline"
@@ -210,7 +243,7 @@ function PersonCard({
               className="h-7 gap-1 text-[11px] text-destructive"
               onClick={onDelete}
             >
-              <Trash2 className="h-3 w-3" /> Eliminar
+              <Trash2 className="h-3 w-3" /> {t("admin.card.remove")}
             </Button>
           </div>
         )}
@@ -220,18 +253,19 @@ function PersonCard({
 }
 
 function Admin() {
+  const { t } = useT();
   const [people, setPeople] = useState<Person[]>(initialPeople);
   const [planId, setPlanId] = useState<Plan["id"]>("pro");
-  // Usuarios, permisos y plan se guardan localmente.
+  // Users, permissions and plan are stored locally.
   const [loaded, setLoaded] = useState(false);
   const today = new Date().toLocaleDateString("sv-SE");
   const [billing, setBilling] = useState<Billing | null>(null);
   const [fx, setFx] = useState<FxRates | null>(null);
-  // El precio depende de los colaboradores activos de la nómina.
+  // The price depends on the payroll's active employees.
   const store = usePeopleStore();
   const seats = useMemo(() => payrollModel(store, today).active.length, [store, today]);
   useEffect(() => {
-    // "Resumen" pasó a llamarse "Inicio": los permisos guardados con el nombre anterior se conservan.
+    // "Resumen" was renamed "Inicio": permissions saved under the old name are kept.
     try {
       const raw = localStorage.getItem(PEOPLE_KEY);
       if (raw)
@@ -243,9 +277,9 @@ function Admin() {
           ),
         );
     } catch {
-      /* datos ilegibles: se usan los de ejemplo */
+      /* unreadable data: the sample ones are used */
     }
-    // Se ponen al día los débitos mensuales y se aplica la baja de plan programada si ya llegó.
+    // Bring monthly charges up to date and apply the scheduled downgrade if it is due.
     const stored = readPlanId();
     const settled = settleBilling(readBilling(stored, today, seats), stored, today, seats);
     setPlanId(settled.planId);
@@ -253,7 +287,7 @@ function Admin() {
     setBilling(settled.billing);
     writeBilling(settled.billing);
     if (settled.applied)
-      toast.info(`Tu plan cambió a ${settled.applied.name}, como estaba programado.`);
+      toast.info(translate("admin.toasts.planApplied", { plan: settled.applied.name }));
     getExchangeRates().then(setFx);
     setLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -263,11 +297,11 @@ function Admin() {
     try {
       localStorage.setItem(PEOPLE_KEY, JSON.stringify(people));
     } catch {
-      /* almacenamiento no disponible */
+      /* storage unavailable */
     }
   }, [people, loaded]);
   const plan = PLANS.find((p) => p.id === planId) ?? PLANS[1];
-  // Elegir un plan abre la confirmación con lo que se va a debitar.
+  // Choosing a plan opens the confirmation with what will be charged.
   const [target, setTarget] = useState<Plan | null>(null);
   const [accepted, setAccepted] = useState(false);
   const choosePlan = (p: Plan) => {
@@ -278,7 +312,9 @@ function Admin() {
   const country = COUNTRIES.find((c) => c.code === billing?.method.countryCode) ?? COUNTRIES[0];
   const local = (usd: number) =>
     fx && country.currency !== "USD" ? ` (≈ ${formatLocal(usd, country, fx)})` : "";
-  const methodLabel = billing ? `${billing.method.brand} terminada en ${billing.method.last4}` : "";
+  const methodLabel = billing
+    ? t("admin.billing.methodLabel", { brand: billing.method.brand, last4: billing.method.last4 })
+    : "";
   const saveBilling = (b: Billing) => {
     setBilling(b);
     writeBilling(b);
@@ -289,7 +325,7 @@ function Admin() {
     if (q.kind === "upgrade") {
       setPlanId(target.id);
       writePlanId(target.id);
-      // Si había una baja programada, queda sin efecto.
+      // If there was a scheduled downgrade, it is cancelled.
       saveBilling({
         ...billing,
         scheduled: undefined,
@@ -297,26 +333,30 @@ function Admin() {
           ...billing.history,
           {
             date: today,
-            concept: `Cambio ${plan.name} → ${target.name} · diferencia proporcional`,
+            concept: t("admin.billing.changeConcept", { from: plan.name, to: target.name }),
             usd: q.amount,
           },
         ],
       });
-      toast.success(`Plan cambiado a ${target.name}`, {
-        description: `Se debitaron ${fmtUsd(q.amount)} de tu ${methodLabel}.`,
+      toast.success(t("admin.toasts.planChanged", { plan: target.name }), {
+        description: t("admin.toasts.planChangedDesc", {
+          amount: fmtUsd(q.amount),
+          method: methodLabel,
+        }),
       });
     } else {
       saveBilling({ ...billing, scheduled: { planId: target.id, on: q.effective } });
-      toast.success(`Cambio a ${target.name} programado para el ${fmtDate(q.effective)}`, {
-        description: `Hasta entonces seguís con ${plan.name}.`,
-      });
+      toast.success(
+        t("admin.toasts.changeScheduled", { plan: target.name, date: fmtDate(q.effective) }),
+        { description: t("admin.toasts.changeScheduledDesc", { plan: plan.name }) },
+      );
     }
     setTarget(null);
   };
   const cancelScheduled = () => {
     if (!billing) return;
     saveBilling({ ...billing, scheduled: undefined });
-    toast.success(`Seguís con el plan ${plan.name}`);
+    toast.success(t("admin.toasts.keepPlan", { plan: plan.name }));
   };
   const [manageMode, setManageMode] = useState(false);
   const [planModalOpen, setPlanModalOpen] = useState(false);
@@ -338,21 +378,19 @@ function Admin() {
   const savePerms = () => {
     if (!editing) return;
     setPeople((prev) => prev.map((p) => (p.id === editing.id ? { ...p, perms: draftPerms } : p)));
-    toast.success(`Permisos actualizados para ${editing.name}`);
+    toast.success(t("admin.toasts.permsUpdated", { name: editing.name }));
     setEditing(null);
   };
 
   const submitInvite = () => {
     if (!inviteKind) return;
     if (inviteKind === "admin" && admins.length >= plan.admins) {
-      toast.error(
-        `Tu plan ${plan.name} permite hasta ${plan.admins} administradores. Cambiá de plan para sumar más.`,
-      );
+      toast.error(t("admin.toasts.adminLimit", { plan: plan.name, max: plan.admins }));
       return;
     }
     const email = inviteEmail.trim().toLowerCase();
     if (!inviteName.trim() || !/^\S+@\S+\.\S+$/.test(email)) {
-      toast.error("Completá nombre y un correo corporativo válido.");
+      toast.error(t("admin.toasts.invalidInvite"));
       return;
     }
     const isExternal = !email.endsWith("@huma.app");
@@ -362,14 +400,18 @@ function Admin() {
         id: `p-${Date.now()}`,
         name: inviteName.trim(),
         email,
-        role: inviteRole.trim() || (inviteKind === "admin" ? "Administrador" : "Colaborador"),
+        role:
+          inviteRole.trim() ||
+          (inviteKind === "admin"
+            ? t("admin.invite.defaultAdminRole")
+            : t("admin.invite.defaultCollabRole")),
         initials: initialsOf(inviteName),
         kind: inviteKind,
         external: inviteKind === "admin" && isExternal,
         perms: inviteKind === "admin" ? allPerms("Editar") : allPerms("Ver"),
       },
     ]);
-    toast.success(`Invitación enviada a ${email}`);
+    toast.success(t("admin.toasts.inviteSent", { email }));
     setInviteKind(null);
     setInviteName("");
     setInviteEmail("");
@@ -378,24 +420,22 @@ function Admin() {
 
   const removePerson = (p: Person) => {
     setPeople((prev) => prev.filter((x) => x.id !== p.id));
-    toast.success(`${p.name} ya no tiene acceso`);
+    toast.success(t("admin.toasts.accessRemoved", { name: p.name }));
   };
 
   return (
     <div className="space-y-8">
       <div>
-        <PageTitle>ADMINISTRACIÓN</PageTitle>
-        <p className="text-sm text-muted-foreground">
-          Accesos, permisos por módulo y plan del workspace.
-        </p>
+        <PageTitle>{t("admin.title")}</PageTitle>
+        <p className="text-sm text-muted-foreground">{t("admin.subtitle")}</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
         <Button className="gap-1.5" onClick={() => setInviteKind("admin")}>
-          <Plus className="h-4 w-4" /> Agregar administrador
+          <Plus className="h-4 w-4" /> {t("admin.actions.addAdmin")}
         </Button>
         <Button className="gap-1.5" variant="secondary" onClick={() => setInviteKind("collab")}>
-          <UserPlus className="h-4 w-4" /> Agregar colaborador con permisos
+          <UserPlus className="h-4 w-4" /> {t("admin.actions.addCollab")}
         </Button>
         <Button
           variant={manageMode ? "default" : "outline"}
@@ -403,14 +443,16 @@ function Admin() {
           onClick={() => setManageMode((v) => !v)}
         >
           <Settings2 className="h-4 w-4" />{" "}
-          {manageMode ? "Terminar de administrar" : "Administrar permisos"}
+          {manageMode ? t("admin.actions.finishManaging") : t("admin.actions.managePerms")}
         </Button>
       </div>
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <div className="h-6 w-1 rounded-full" style={{ background: VIOLET }} />
-          <h2 className="text-lg font-bold uppercase tracking-tight">Administradores actuales</h2>
+          <h2 className="text-lg font-bold uppercase tracking-tight">
+            {t("admin.sections.currentAdmins")}
+          </h2>
         </div>
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {admins.map((p) => (
@@ -427,15 +469,19 @@ function Admin() {
         <Card className="flex flex-wrap items-center justify-between gap-3 border-dashed p-4">
           <div>
             <p className="text-sm">
-              Plan <span className="font-bold">{plan.name}</span>: {admins.length} de {plan.admins}{" "}
-              administradores · {collabs.length} personas con permisos (líderes ilimitados).
+              {rich(
+                t("admin.planSummary", {
+                  plan: plan.name,
+                  admins: admins.length,
+                  max: plan.admins,
+                  collabs: collabs.length,
+                }),
+              )}
             </p>
-            <p className="text-xs text-muted-foreground">
-              Cambiá de plan para sumar más administradores.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("admin.planSummaryHint")}</p>
           </div>
           <Button variant="outline" className="gap-1.5" onClick={() => setPlanModalOpen(true)}>
-            <Sparkles className="h-4 w-4" /> Cambiar plan
+            <Sparkles className="h-4 w-4" /> {t("admin.actions.changePlan")}
           </Button>
         </Card>
       </section>
@@ -443,7 +489,9 @@ function Admin() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <div className="h-6 w-1 rounded-full" style={{ background: TURQ }} />
-          <h2 className="text-lg font-bold uppercase tracking-tight">Personas con permisos</h2>
+          <h2 className="text-lg font-bold uppercase tracking-tight">
+            {t("admin.sections.peopleWithPerms")}
+          </h2>
         </div>
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {collabs.map((p) => (
@@ -469,18 +517,24 @@ function Admin() {
             <section className="space-y-3">
               <div className="flex items-center gap-2">
                 <div className="h-6 w-1 rounded-full" style={{ background: VIOLET }} />
-                <h2 className="text-lg font-bold uppercase tracking-tight">Plan y facturación</h2>
+                <h2 className="text-lg font-bold uppercase tracking-tight">
+                  {t("admin.sections.planBilling")}
+                </h2>
               </div>
               <div className="grid gap-3 md:grid-cols-3">
                 <Card className="p-5">
-                  <p className="text-xs text-muted-foreground">Plan actual</p>
+                  <p className="text-xs text-muted-foreground">{t("admin.billing.currentPlan")}</p>
                   <p className="mt-1 font-display text-2xl font-extrabold">{plan.name}</p>
                   <p className="text-sm">
-                    {fmtUsd(priceFor(plan, seats))} por mes{local(priceFor(plan, seats))}
+                    {t("admin.billing.perMonth", { amount: fmtUsd(priceFor(plan, seats)) })}
+                    {local(priceFor(plan, seats))}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {seats} colaboradores activos × {fmtUsd(plan.perSeat)} · mín.{" "}
-                    {fmtUsd(plan.minimum)}
+                    {t("admin.billing.seatsDetail", {
+                      seats,
+                      perSeat: fmtUsd(plan.perSeat),
+                      minimum: fmtUsd(plan.minimum),
+                    })}
                   </p>
                   <Button
                     size="sm"
@@ -488,26 +542,31 @@ function Admin() {
                     className="mt-3 gap-1.5"
                     onClick={() => setPlanModalOpen(true)}
                   >
-                    <Sparkles className="h-3.5 w-3.5" /> Cambiar plan
+                    <Sparkles className="h-3.5 w-3.5" /> {t("admin.actions.changePlan")}
                   </Button>
                 </Card>
                 <Card className="p-5">
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CalendarClock className="h-3.5 w-3.5" /> Próximo débito
+                    <CalendarClock className="h-3.5 w-3.5" /> {t("admin.billing.nextCharge")}
                   </p>
                   <p className="mt-1 font-display text-2xl font-extrabold">{fmtDate(cycle.next)}</p>
                   <p className="text-sm">
-                    {fmtUsd(priceFor(nextPlan, seats))} · plan {nextPlan.name}
+                    {t("admin.billing.nextChargeDetail", {
+                      amount: fmtUsd(priceFor(nextPlan, seats)),
+                      plan: nextPlan.name,
+                    })}
                     {local(priceFor(nextPlan, seats))}
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Se debita el día {Number(billing.since.slice(8, 10))} de cada mes (alta:{" "}
-                    {fmtDate(billing.since)}).
+                    {t("admin.billing.chargeDay", {
+                      day: Number(billing.since.slice(8, 10)),
+                      since: fmtDate(billing.since),
+                    })}
                   </p>
                 </Card>
                 <Card className="p-5">
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CreditCard className="h-3.5 w-3.5" /> Medio de pago
+                    <CreditCard className="h-3.5 w-3.5" /> {t("admin.billing.paymentMethod")}
                   </p>
                   <p className="mt-1 font-display text-2xl font-extrabold">
                     {billing.method.brand} •••• {billing.method.last4}
@@ -516,23 +575,20 @@ function Admin() {
                     {country.flag} {country.name} · {country.currency}
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Para cambiarlo, escribinos a opsbyhuma@gmail.com.
+                    {t("admin.billing.changeMethod")}
                   </p>
                 </Card>
               </div>
               {needsEnterprise(seats) && (
                 <Card className="flex flex-wrap items-center justify-between gap-3 border-celeste bg-celeste/25 p-4">
-                  <p className="text-sm">
-                    Tienen <b>{seats} colaboradores activos</b>: con más de 200 les conviene el plan{" "}
-                    <b>Empresas</b>, con precio por volumen.
-                  </p>
+                  <p className="text-sm">{rich(t("admin.billing.enterprise", { seats }))}</p>
                   <Button size="sm" variant="outline" asChild>
                     <a
-                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=opsbyhuma@gmail.com&su=${encodeURIComponent("Plan Empresas")}&body=${encodeURIComponent(`Hola, somos ${seats} colaboradores y queremos conocer el plan Empresas.`)}`}
+                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=opsbyhuma@gmail.com&su=${encodeURIComponent(t("admin.billing.enterpriseMailSubject"))}&body=${encodeURIComponent(t("admin.billing.enterpriseMailBody", { seats }))}`}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Hablar con ventas
+                      {t("admin.billing.talkToSales")}
                     </a>
                   </Button>
                 </Card>
@@ -540,17 +596,21 @@ function Admin() {
               {billing.scheduled && (
                 <Card className="flex flex-wrap items-center justify-between gap-3 border-rosa bg-rosa/15 p-4">
                   <p className="text-sm">
-                    El <b>{fmtDate(billing.scheduled.on)}</b> tu plan pasa de <b>{plan.name}</b> a{" "}
-                    <b>{planById(billing.scheduled.planId).name}</b>. Hasta entonces seguís usando{" "}
-                    {plan.name}.
+                    {rich(
+                      t("admin.billing.scheduled", {
+                        date: fmtDate(billing.scheduled.on),
+                        from: plan.name,
+                        to: planById(billing.scheduled.planId).name,
+                      }),
+                    )}
                   </p>
                   <Button size="sm" variant="outline" onClick={cancelScheduled}>
-                    Cancelar el cambio
+                    {t("admin.billing.cancelChange")}
                   </Button>
                 </Card>
               )}
               <Card className="p-5">
-                <p className="mb-3 text-sm font-semibold">Últimos débitos</p>
+                <p className="mb-3 text-sm font-semibold">{t("admin.billing.recentCharges")}</p>
                 <ul className="divide-y divide-border text-sm">
                   {[...billing.history]
                     .sort((x, y) => y.date.localeCompare(x.date))
@@ -574,23 +634,23 @@ function Admin() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <div className="h-6 w-1 rounded-full" style={{ background: "#3A1747" }} />
-          <h2 className="text-lg font-bold uppercase tracking-tight">Administradores externos</h2>
+          <h2 className="text-lg font-bold uppercase tracking-tight">
+            {t("admin.sections.externalAdmins")}
+          </h2>
         </div>
         <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
           <div>
             <p className="font-bold">HUMA</p>
             <p className="text-sm text-muted-foreground">opsbyhuma@gmail.com</p>
             <p className="mt-2 max-w-xl text-xs text-muted-foreground">
-              Este usuario corresponde al equipo de HUMA y tiene permiso para acceder a la
-              plataforma. Los administradores de la empresa no pueden editar ni modificar sus
-              permisos.
+              {t("admin.external.description")}
             </p>
           </div>
           <span
             className="rounded-full px-3 py-1 text-xs font-bold text-white"
             style={{ background: "#3A1747" }}
           >
-            Acceso completo · Protegido
+            {t("admin.external.badge")}
           </span>
         </Card>
       </section>
@@ -599,8 +659,10 @@ function Admin() {
         <Card className="p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h3 className="text-lg font-bold uppercase tracking-tight">¿Tenés alguna duda?</h3>
-              <p className="text-sm text-muted-foreground">Contactate con el equipo de HUMA.</p>
+              <h3 className="text-lg font-bold uppercase tracking-tight">
+                {t("admin.help.title")}
+              </h3>
+              <p className="text-sm text-muted-foreground">{t("admin.help.subtitle")}</p>
             </div>
             <Button asChild variant="outline" className="gap-1.5">
               <a
@@ -608,14 +670,14 @@ function Admin() {
                 target="_blank"
                 rel="noreferrer"
               >
-                <Mail className="h-4 w-4" /> Correo electrónico
+                <Mail className="h-4 w-4" /> {t("admin.help.email")}
               </a>
             </Button>
           </div>
         </Card>
       </section>
 
-      {/* Matriz de permisos por módulo */}
+      {/* Permission matrix by module */}
       <Dialog
         open={!!editing}
         onOpenChange={(v) => {
@@ -624,7 +686,9 @@ function Admin() {
       >
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="uppercase tracking-tight">Permisos por módulo</DialogTitle>
+            <DialogTitle className="uppercase tracking-tight">
+              {t("admin.permsDialog.title")}
+            </DialogTitle>
             <DialogDescription>
               {editing?.name} · {editing?.email}
             </DialogDescription>
@@ -635,7 +699,7 @@ function Admin() {
                 key={m}
                 className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5"
               >
-                <span className="text-sm font-medium">{m}</span>
+                <span className="text-sm font-medium">{t(MODULE_LABEL_KEYS[m])}</span>
                 <div className="flex gap-1">
                   {PERM_LEVELS.map((lvl) => (
                     <button
@@ -649,7 +713,7 @@ function Admin() {
                           : "border-border text-muted-foreground hover:bg-muted",
                       )}
                     >
-                      {lvl}
+                      {t(PERM_LEVEL_KEYS[lvl])}
                     </button>
                   ))}
                 </div>
@@ -660,12 +724,12 @@ function Admin() {
             <Button variant="ghost" onClick={() => setEditing(null)}>
               Cancelar
             </Button>
-            <Button onClick={savePerms}>Guardar permisos</Button>
+            <Button onClick={savePerms}>{t("admin.permsDialog.save")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Alta de administrador / colaborador */}
+      {/* Add admin / employee */}
       <Dialog
         open={!!inviteKind}
         onOpenChange={(v) => {
@@ -675,43 +739,41 @@ function Admin() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="uppercase tracking-tight">
-              {inviteKind === "admin"
-                ? "Agregar administrador"
-                : "Agregar colaborador con permisos"}
+              {inviteKind === "admin" ? t("admin.actions.addAdmin") : t("admin.actions.addCollab")}
             </DialogTitle>
             <DialogDescription>
               {inviteKind === "admin"
-                ? "Podés sumar administradores internos o externos usando su correo corporativo."
-                : "Definí después qué puede ver o editar en cada módulo."}
+                ? t("admin.invite.adminDescription")
+                : t("admin.invite.collabDescription")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="inv-name">Nombre y apellido</Label>
+              <Label htmlFor="inv-name">{t("admin.invite.name")}</Label>
               <Input
                 id="inv-name"
                 value={inviteName}
                 onChange={(e) => setInviteName(e.target.value)}
-                placeholder="Ej. Lucía Fernández"
+                placeholder={t("admin.invite.namePlaceholder")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="inv-email">Correo corporativo</Label>
+              <Label htmlFor="inv-email">{t("admin.invite.email")}</Label>
               <Input
                 id="inv-email"
                 type="email"
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="lucia@empresa.com"
+                placeholder={t("admin.invite.emailPlaceholder")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="inv-role">Puesto</Label>
+              <Label htmlFor="inv-role">{t("admin.invite.role")}</Label>
               <Input
                 id="inv-role"
                 value={inviteRole}
                 onChange={(e) => setInviteRole(e.target.value)}
-                placeholder="Ej. HR Business Partner"
+                placeholder={t("admin.invite.rolePlaceholder")}
               />
             </div>
           </div>
@@ -719,12 +781,12 @@ function Admin() {
             <Button variant="ghost" onClick={() => setInviteKind(null)}>
               Cancelar
             </Button>
-            <Button onClick={submitInvite}>Enviar invitación</Button>
+            <Button onClick={submitInvite}>{t("admin.invite.send")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Confirmación del cambio de plan */}
+      {/* Plan change confirmation */}
       <Dialog
         open={!!target}
         onOpenChange={(v) => {
@@ -748,9 +810,11 @@ function Admin() {
                       ) : (
                         <ArrowDownRight className="h-5 w-5 text-primary" />
                       )}
-                      Vas a cambiar tu plan {plan.name} por el plan {target.name}
+                      {t("admin.confirm.title", { from: plan.name, to: target.name })}
                     </DialogTitle>
-                    <DialogDescription>{target.name} incluye:</DialogDescription>
+                    <DialogDescription>
+                      {t("admin.confirm.includes", { plan: target.name })}
+                    </DialogDescription>
                   </DialogHeader>
                   <ul className="grid gap-1.5 rounded-xl bg-muted/50 p-4 text-sm">
                     {planLimits(target).map((l, i) => {
@@ -760,7 +824,7 @@ function Admin() {
                           <span>{l}</span>
                           {before !== l && (
                             <span className="text-xs text-muted-foreground">
-                              antes: {before.replace(/^Hasta /, "")}
+                              {t("admin.confirm.before", { value: before.replace(/^Hasta /, "") })}
                             </span>
                           )}
                         </li>
@@ -773,54 +837,79 @@ function Admin() {
                     ))}
                   </ul>
                   <p className="text-sm">
-                    Con tus <b>{seats} colaboradores activos</b>: {fmtUsd(q.fromPrice)} por mes en{" "}
-                    {plan.name} → <b>{fmtUsd(q.nextAmount)} por mes</b> en {target.name}.
+                    {rich(
+                      t("admin.confirm.pricing", {
+                        seats,
+                        fromPrice: fmtUsd(q.fromPrice),
+                        from: plan.name,
+                        nextAmount: fmtUsd(q.nextAmount),
+                        to: target.name,
+                      }),
+                    )}
                   </p>
                   {up ? (
                     <div className="space-y-2 text-sm">
                       <p>
-                        Tu mes en curso va del {fmtDate(q.cycle.start)} al {fmtDate(q.cycle.next)} y
-                        quedan{" "}
-                        <b>
-                          {q.cycle.daysLeft} de {q.cycle.totalDays} días
-                        </b>
-                        .
+                        {rich(
+                          t("admin.confirm.upCycle", {
+                            start: fmtDate(q.cycle.start),
+                            next: fmtDate(q.cycle.next),
+                            daysLeft: q.cycle.daysLeft,
+                            totalDays: q.cycle.totalDays,
+                          }),
+                        )}
                       </p>
                       <div className="rounded-xl border-2 border-ciruela p-4">
-                        <p>
-                          Si aceptás, hoy se debitarán de tu <b>{methodLabel}</b>:
-                        </p>
+                        <p>{rich(t("admin.confirm.upCharge", { method: methodLabel }))}</p>
                         <p className="mt-1 font-display text-3xl font-extrabold">
                           {fmtUsd(q.amount)}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          ({fmtUsd(q.nextAmount)} − {fmtUsd(q.fromPrice)}) × {q.cycle.daysLeft}/
-                          {q.cycle.totalDays} días{local(q.amount)}
+                          {t("admin.confirm.upFormula", {
+                            nextAmount: fmtUsd(q.nextAmount),
+                            fromPrice: fmtUsd(q.fromPrice),
+                            daysLeft: q.cycle.daysLeft,
+                            totalDays: q.cycle.totalDays,
+                          })}
+                          {local(q.amount)}
                         </p>
                       </div>
                       <p className="text-muted-foreground">
-                        El cambio es inmediato. Desde el {fmtDate(q.cycle.next)} se debitarán{" "}
-                        {fmtUsd(q.nextAmount)} por mes{local(q.nextAmount)}, según los colaboradores
-                        activos de cada mes.
+                        {t("admin.confirm.upAfter", {
+                          next: fmtDate(q.cycle.next),
+                          nextAmount: fmtUsd(q.nextAmount),
+                          local: local(q.nextAmount),
+                        })}
                       </p>
                     </div>
                   ) : (
                     <div className="space-y-2 text-sm">
                       <p>
-                        Tu mes ya está pago, así que el cambio se aplica el{" "}
-                        <b>{fmtDate(q.effective)}</b>, en tu próximo débito. Hasta entonces seguís
-                        usando {plan.name}.
+                        {rich(
+                          t("admin.confirm.downApply", {
+                            date: fmtDate(q.effective),
+                            plan: plan.name,
+                          }),
+                        )}
                       </p>
                       <p>
-                        Hoy no se debita nada. Desde el {fmtDate(q.effective)} se debitarán{" "}
-                        <b>{fmtUsd(q.nextAmount)} por mes</b> de tu {methodLabel}
-                        {local(q.nextAmount)}.
+                        {rich(
+                          t("admin.confirm.downCharge", {
+                            date: fmtDate(q.effective),
+                            amount: fmtUsd(q.nextAmount),
+                            method: methodLabel,
+                            local: local(q.nextAmount),
+                          }),
+                        )}
                       </p>
                       {overLimit && (
                         <p className="rounded-xl bg-rosa/25 p-3">
-                          Antes del {fmtDate(q.effective)} tenés que quedar dentro de los límites de{" "}
-                          {target.name}: hoy hay {admins} administradores y {target.name} permite
-                          hasta {target.admins}.
+                          {t("admin.confirm.overLimit", {
+                            date: fmtDate(q.effective),
+                            plan: target.name,
+                            admins,
+                            max: target.admins,
+                          })}
                         </p>
                       )}
                     </div>
@@ -833,8 +922,11 @@ function Admin() {
                     />
                     <span>
                       {up
-                        ? `Acepto el débito de ${fmtUsd(q.amount)} y el nuevo valor mensual.`
-                        : `Acepto el cambio a ${target.name} desde el ${fmtDate(q.effective)}.`}
+                        ? t("admin.confirm.acceptUp", { amount: fmtUsd(q.amount) })
+                        : t("admin.confirm.acceptDown", {
+                            plan: target.name,
+                            date: fmtDate(q.effective),
+                          })}
                     </span>
                   </label>
                   <DialogFooter className="gap-2">
@@ -842,7 +934,9 @@ function Admin() {
                       Cancelar
                     </Button>
                     <Button disabled={!accepted} onClick={confirmChange}>
-                      {up ? `Aceptar y pagar ${fmtUsd(q.amount)}` : "Programar cambio"}
+                      {up
+                        ? t("admin.confirm.payButton", { amount: fmtUsd(q.amount) })
+                        : t("admin.confirm.scheduleButton")}
                     </Button>
                   </DialogFooter>
                 </>
@@ -854,12 +948,8 @@ function Admin() {
       <Dialog open={planModalOpen} onOpenChange={setPlanModalOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="uppercase tracking-tight">Planes disponibles</DialogTitle>
-            <DialogDescription>
-              Precio por colaborador activo, con un mínimo por plan; acá ves cuánto pagarían hoy con{" "}
-              {seats} colaboradores. Si subís de plan, hoy se debita la diferencia por los días que
-              quedan del mes; si bajás, el cambio se aplica en el próximo débito.
-            </DialogDescription>
+            <DialogTitle className="uppercase tracking-tight">{t("admin.plans.title")}</DialogTitle>
+            <DialogDescription>{t("admin.plans.description", { seats })}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 md:grid-cols-3">
             {PLANS.map((p) => {
@@ -873,7 +963,9 @@ function Admin() {
                   <p className="text-xs text-muted-foreground">{p.tagline}</p>
                   <div className="mt-3 flex items-baseline gap-2">
                     <span className="text-2xl font-black">{fmtUsd(priceFor(p, seats))}</span>
-                    <span className="text-xs text-muted-foreground">/ mes</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t("admin.plans.perMonth")}
+                    </span>
                   </div>
                   <ul className="mt-3 flex-1 space-y-1 text-xs">
                     {planLimits(p).map((l) => (
@@ -882,7 +974,7 @@ function Admin() {
                   </ul>
                   {billing?.scheduled?.planId === p.id && (
                     <p className="mt-2 text-xs font-semibold text-primary">
-                      Programado desde el {fmtDate(billing.scheduled.on)}
+                      {t("admin.plans.scheduledFrom", { date: fmtDate(billing.scheduled.on) })}
                     </p>
                   )}
                   <Button
@@ -892,10 +984,10 @@ function Admin() {
                     onClick={() => choosePlan(p)}
                   >
                     {current
-                      ? "Plan actual"
+                      ? t("admin.plans.current")
                       : priceFor(p, seats) > priceFor(plan, seats)
-                        ? "Subir a este plan"
-                        : "Bajar a este plan"}
+                        ? t("admin.plans.upgrade")
+                        : t("admin.plans.downgrade")}
                   </Button>
                 </Card>
               );

@@ -1,8 +1,9 @@
 import type { PayrollPerson } from "@/lib/payroll-model";
+import { translate } from "@/lib/i18n";
 export type PeopleEvent = {
   id: string;
   date: string;
-  type: "birthday" | "anniversary" | "firstMonth" | "ingreso" | "exit";
+  type: "birthday" | "anniversary" | "firstMonth" | "hire" | "exit";
   title: string;
   team: string;
   person: string;
@@ -24,15 +25,16 @@ export function peopleEvents(people: PayrollPerson[], year: number): PeopleEvent
             auto: true,
           });
       };
-      add("ingreso", p.joined, "Ingreso");
-      if (p.exitDate) add("exit", p.exitDate, "Último día");
+      add("hire", p.joined, translate("shell.events.hire"));
+      if (p.exitDate) add("exit", p.exitDate, translate("shell.events.exit"));
       if (p.lifecycle !== "Baja") {
-        if (p.birthday) add("birthday", `${year}-${p.birthday.slice(5)}`, "Cumple");
+        if (p.birthday)
+          add("birthday", `${year}-${p.birthday.slice(5)}`, translate("shell.events.birthday"));
         if (Number(p.joined.slice(0, 4)) < year)
-          add("anniversary", `${year}-${p.joined.slice(5)}`, "Aniversario");
+          add("anniversary", `${year}-${p.joined.slice(5)}`, translate("shell.events.anniversary"));
         const month = new Date(`${p.joined}T12:00:00Z`);
         month.setUTCMonth(month.getUTCMonth() + 1);
-        add("firstMonth", month.toISOString().slice(0, 10), "Primer mes");
+        add("firstMonth", month.toISOString().slice(0, 10), translate("shell.events.firstMonth"));
       }
       return events;
     })

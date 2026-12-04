@@ -5,8 +5,8 @@ import { HandTick } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
 /**
- * Casillero de la marca (manual, pág. 36): cuadrado de borde fino ciruela; al marcarlo aparece
- * el tilde rosa a mano, que se sale del cuadro.
+ * Brand checkbox (manual, p. 36): square with a thin plum border; when checked the
+ * hand-drawn pink check mark appears and sticks out of the box.
  */
 const Checkbox = React.forwardRef<
   React.ElementRef<typeof CheckboxPrimitive.Root>,

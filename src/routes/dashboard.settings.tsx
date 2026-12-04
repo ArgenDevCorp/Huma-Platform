@@ -1,16 +1,16 @@
 import { toast } from "sonner";
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sun, Moon, Globe, GripVertical, Upload, Trash2, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useT } from "@/lib/i18n";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/settings")({
-  head: () => humaHead("Ajustes", "Idioma, logos y preferencias de tu espacio de trabajo en HUMA."),
+  head: () => humaHead(translate("settings.meta.title"), translate("settings.meta.description")),
   component: Settings,
 });
 
@@ -30,6 +30,21 @@ const DEFAULT_ORDER: MenuItem[] = [
   { id: "admin", label: "Administración", enabled: true },
   { id: "settings", label: "Ajustes", enabled: true },
 ];
+
+const MENU_LABEL_KEYS = {
+  overview: "settings.menuItems.overview",
+  onboarding: "settings.menuItems.onboarding",
+  payroll: "settings.menuItems.payroll",
+  records: "settings.menuItems.records",
+  documents: "settings.menuItems.documents",
+  offboarding: "settings.menuItems.offboarding",
+  calendar: "settings.menuItems.calendar",
+  analytics: "settings.menuItems.analytics",
+  surveys: "settings.menuItems.surveys",
+  templates: "settings.menuItems.templates",
+  admin: "settings.menuItems.admin",
+  settings: "settings.menuItems.settings",
+} as const;
 
 const THEME_KEY = "huma-theme";
 const ORDER_KEY = "huma-menu-order";
@@ -68,10 +83,11 @@ function LogoUploader({
   storageKey: string;
   aspect?: "square" | "wide";
 }) {
+  const { t } = useT();
   const [dataUrl, setDataUrl] = useLocal<string | null>(storageKey, null);
   const onFile = (f: File) => {
     if (f.size > 1024 * 1024) {
-      toast.error("El logo supera 1 MB. Elegí una imagen más liviana.");
+      toast.error(t("settings.logos.tooLarge"));
       return;
     }
     const reader = new FileReader();
@@ -110,7 +126,7 @@ function LogoUploader({
             />
             <Button asChild variant="outline" className="gap-1.5 cursor-pointer">
               <span>
-                <Upload className="h-4 w-4" /> Subir logo
+                <Upload className="h-4 w-4" /> {t("settings.logos.upload")}
               </span>
             </Button>
           </label>
@@ -120,7 +136,7 @@ function LogoUploader({
               className="gap-1.5 text-destructive"
               onClick={() => setDataUrl(null)}
             >
-              <Trash2 className="h-4 w-4" /> Eliminar logo
+              <Trash2 className="h-4 w-4" /> {t("settings.logos.remove")}
             </Button>
           )}
         </div>
@@ -141,8 +157,6 @@ function Settings() {
     else root.classList.remove("dark");
   }, [theme]);
 
-  const T = useCallback((es: string, en: string) => t(es, en), [t]);
-
   const move = (from: number, to: number) => {
     if (to < 0 || to >= order.length) return;
     const next = [...order];
@@ -159,18 +173,18 @@ function Settings() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-4xl font-black uppercase tracking-tight">{T("AJUSTES", "SETTINGS")}</h1>
+      <h1 className="text-4xl font-black uppercase tracking-tight">{t("settings.title")}</h1>
 
-      {/* Apariencia */}
+      {/* Appearance */}
       <section className="space-y-3">
         <h2 className="text-lg font-bold uppercase tracking-tight">
-          {T("Apariencia", "Appearance")}
+          {t("settings.appearance.title")}
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 max-w-xl">
           {(
             [
-              { key: "light", label: T("Modo claro", "Light mode"), Icon: Sun },
-              { key: "dark", label: T("Modo oscuro", "Dark mode"), Icon: Moon },
+              { key: "light", label: t("settings.appearance.light"), Icon: Sun },
+              { key: "dark", label: t("settings.appearance.dark"), Icon: Moon },
             ] as const
           ).map((o) => {
             const active = theme === o.key;
@@ -193,8 +207,8 @@ function Settings() {
                   <p className="text-sm font-semibold">{o.label}</p>
                   <p className="text-xs text-muted-foreground">
                     {o.key === "dark"
-                      ? T("Violetas oscuros y grises cálidos.", "Deep violets and warm grays.")
-                      : T("Fondos claros y colores HUMA.", "Light backgrounds and HUMA colors.")}
+                      ? t("settings.appearance.darkDescription")
+                      : t("settings.appearance.lightDescription")}
                   </p>
                 </div>
               </button>
@@ -203,17 +217,19 @@ function Settings() {
         </div>
       </section>
 
-      {/* Idioma */}
+      {/* Language */}
       <section className="space-y-3">
-        <h2 className="text-lg font-bold uppercase tracking-tight">{T("Idioma", "Language")}</h2>
+        <h2 className="text-lg font-bold uppercase tracking-tight">
+          {t("settings.language.title")}
+        </h2>
         <Card className="flex items-center gap-3 p-4 max-w-md">
           <div className="grid h-10 w-10 place-items-center rounded-xl bg-muted">
             <Globe className="h-5 w-5" />
           </div>
           <div className="inline-flex rounded-full bg-muted p-1">
             {[
-              { k: "es" as const, label: "Español" },
-              { k: "en" as const, label: "English" },
+              { k: "es" as const, label: t("settings.language.es") },
+              { k: "en" as const, label: t("settings.language.en") },
             ].map((l) => (
               <button
                 key={l.k}
@@ -233,17 +249,10 @@ function Settings() {
         </Card>
       </section>
 
-      {/* Personalizar menú */}
+      {/* Customize menu */}
       <section className="space-y-3">
-        <h2 className="text-lg font-bold uppercase tracking-tight">
-          {T("Personalizar menú", "Customize menu")}
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          {T(
-            "Arrastrá los ítems para reordenar el menú lateral y usá el interruptor para mostrar u ocultar cada sección.",
-            "Drag items to reorder the sidebar and use the switch to show or hide each section.",
-          )}
-        </p>
+        <h2 className="text-lg font-bold uppercase tracking-tight">{t("settings.menu.title")}</h2>
+        <p className="text-xs text-muted-foreground">{t("settings.menu.description")}</p>
         <Card className="p-4 max-w-lg">
           <ul className="space-y-1.5">
             {order.map((it, i) => (
@@ -270,7 +279,9 @@ function Settings() {
                     it.enabled === false && "text-muted-foreground line-through",
                   )}
                 >
-                  {DEFAULT_ORDER.find((d) => d.id === it.id)?.label ?? it.label}
+                  {it.id in MENU_LABEL_KEYS
+                    ? t(MENU_LABEL_KEYS[it.id as keyof typeof MENU_LABEL_KEYS])
+                    : it.label}
                 </span>
                 <Badge variant="secondary" className="text-[10px]">
                   {i + 1}
@@ -278,7 +289,11 @@ function Settings() {
                 <button
                   type="button"
                   onClick={() => toggleItem(it.id)}
-                  aria-label={it.enabled === false ? "Activar sección" : "Desactivar sección"}
+                  aria-label={
+                    it.enabled === false
+                      ? t("settings.menu.enableSection")
+                      : t("settings.menu.disableSection")
+                  }
                   className={cn(
                     "relative h-5 w-9 shrink-0 rounded-full transition-colors",
                     it.enabled === false ? "bg-muted-foreground/30" : "bg-primary",
@@ -296,52 +311,41 @@ function Settings() {
           </ul>
           <div className="mt-3 flex justify-end">
             <Button variant="ghost" size="sm" onClick={() => setOrder(DEFAULT_ORDER)}>
-              {T("Restaurar orden", "Restore default")}
+              {t("settings.menu.restoreOrder")}
             </Button>
           </div>
         </Card>
       </section>
 
-      {/* Nombre de empresa */}
+      {/* Company name */}
       <section className="space-y-3">
         <h2 className="text-lg font-bold uppercase tracking-tight">
-          {T("Nombre de la empresa", "Company name")}
+          {t("settings.company.title")}
         </h2>
         <Card className="p-4 max-w-md">
           <input
             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
-            placeholder="Ej: HUMA"
+            placeholder={t("settings.company.placeholder")}
           />
-          <p className="mt-2 text-xs text-muted-foreground">
-            {T(
-              "Se usa como iniciales si no cargás un logo del workspace.",
-              "Used as initials when no workspace logo is uploaded.",
-            )}
-          </p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("settings.company.hint")}</p>
         </Card>
       </section>
 
       {/* Logos */}
       <section className="space-y-3">
-        <h2 className="text-lg font-bold uppercase tracking-tight">{T("Logos", "Logos")}</h2>
+        <h2 className="text-lg font-bold uppercase tracking-tight">{t("settings.logos.title")}</h2>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <LogoUploader
-            label={T("Logo del espacio de trabajo", "Workspace logo")}
-            description={T(
-              "Este logo se mostrará en la esquina superior izquierda de tu espacio de trabajo en HUMA. Si no agregás uno, mostraremos automáticamente las iniciales de tu empresa. Subí una imagen PNG (preferentemente con fondo transparente), de aproximadamente 80 × 80 px y un tamaño máximo de 1 MB.",
-              "This logo will appear in the top-left corner of your HUMA workspace. If you don't upload one, we'll show your company initials automatically. Upload a PNG (preferably with transparent background), around 80 × 80 px and up to 1 MB.",
-            )}
+            label={t("settings.logos.workspaceLabel")}
+            description={t("settings.logos.workspaceDescription")}
             storageKey={WORKSPACE_LOGO_KEY}
             aspect="square"
           />
           <LogoUploader
-            label={T("Logo institucional de la empresa", "Institutional logo")}
-            description={T(
-              "Este logo será utilizado en documentos oficiales y exportaciones generadas desde HUMA, como reportes, resúmenes inteligentes y archivos PDF. Recomendamos subir una imagen PNG con fondo transparente de aproximadamente 260 × 80 px y un tamaño máximo de 1 MB.",
-              "Used in official documents and exports generated from HUMA (reports, intelligent summaries, PDFs). We recommend a transparent PNG around 260 × 80 px and up to 1 MB.",
-            )}
+            label={t("settings.logos.institutionalLabel")}
+            description={t("settings.logos.institutionalDescription")}
             storageKey={INSTITUTIONAL_LOGO_KEY}
             aspect="wide"
           />

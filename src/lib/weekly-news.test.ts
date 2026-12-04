@@ -3,7 +3,7 @@ import { dayLabel, weekLabel, weekOf, weeklyNews } from "@/lib/weekly-news";
 import { greetingName, suggestNickname } from "@/lib/current-user";
 import type { PayrollPerson } from "@/lib/payroll-model";
 
-const TODAY = "2026-11-12"; // jueves
+const TODAY = "2026-11-12"; // Thursday
 const person = (over: Partial<PayrollPerson>): PayrollPerson => ({
   id: "X",
   name: "Persona",
@@ -62,18 +62,18 @@ describe("weeklyNews", () => {
   const of = (c: string) => news.filter((n) => n.category === c).map((n) => n.title);
 
   it("shows people about to start in the coming weeks", () => {
-    expect(of("ingresos")).toEqual(["Beto Arranca", "Dani Viene"]);
+    expect(of("hires")).toEqual(["Beto Arranca", "Dani Viene"]);
   });
   it("shows only exits planned from today to Sunday", () => {
-    expect(of("bajas")).toEqual(["Caro Sale"]);
+    expect(of("exits")).toEqual(["Caro Sale"]);
   });
   it("splits birthdays and yearly anniversaries (no first month)", () => {
-    expect(of("cumpleanos")).toEqual(["Ana Cumple"]);
-    expect(of("aniversarios")).toEqual(["Eli Aniversario"]);
+    expect(of("birthdays")).toEqual(["Ana Cumple"]);
+    expect(of("anniversaries")).toEqual(["Eli Aniversario"]);
     expect(news.some((n) => n.title === "Hugo Primer Mes")).toBe(false);
   });
   it("lists company events", () => {
-    expect(of("eventos")).toEqual(["After office"]);
+    expect(of("events")).toEqual(["After office"]);
   });
   it("links each item to where you can act", () => {
     const find = (t: string) => news.find((n) => n.title === t)!.link;

@@ -1,13 +1,13 @@
-// Plantillas de encuestas (con preguntas) y encuestas lanzadas. Se guardan localmente.
-// Las preguntas siguen prácticas habituales de RR.HH.: pulsos cortos (5–7 preguntas) con
-// eNPS, clima por dimensiones en escala Likert de 5 puntos, capacitaciones con el nivel 1
-// de Kirkpatrick (reacción y relevancia) más intención de aplicar, y eventos con feedback
-// de organización y participación.
+// Survey templates (with questions) and launched surveys. Stored locally.
+// Questions follow common HR practices: short pulses (5–7 questions) with
+// eNPS, climate by dimension on a 5-point Likert scale, trainings with Kirkpatrick level 1
+// (reaction and relevance) plus intent to apply, and events with feedback
+// on organization and participation.
 
 export type QuestionType = "escala" | "nps" | "texto" | "si-no";
 /**
- * `dimension` agrupa preguntas para el análisis (Liderazgo, Reconocimiento, etc.).
- * En las de texto, `tone` indica qué se pregunta: lo que se valora o lo que se mejoraría.
+ * `dimension` groups questions for analysis (Leadership, Recognition, etc.).
+ * For text questions, `tone` says what is being asked: what is valued or what would be improved.
  */
 export type Question = {
   id: string;
@@ -32,17 +32,52 @@ export type LaunchedSurvey = {
   area: string;
   recipients: number;
   launchedAt: string; // ISO
-  closesAt: string; // ISO (fecha)
-  /** Preguntas tal como se enviaron (si después se edita la plantilla, el resultado no cambia). */
+  closesAt: string; // ISO (date)
+  /** Questions as they were sent (if the template is edited later, the result does not change). */
   questions?: Question[];
 };
 
-export const QUESTION_TYPES: Record<QuestionType, string> = {
-  escala: "Escala 1 a 5",
-  nps: "Escala 0 a 10 (recomendación)",
-  texto: "Respuesta libre",
-  "si-no": "Sí / No",
-};
+/** i18n keys for each question type label (translate at render time). */
+export const QUESTION_TYPE_LABEL_KEYS = {
+  escala: "surveys.questionTypes.scale",
+  nps: "surveys.questionTypes.nps",
+  texto: "surveys.questionTypes.text",
+  "si-no": "surveys.questionTypes.yesNo",
+} as const satisfies Record<QuestionType, string>;
+
+/**
+ * i18n keys for the built-in category labels, by category id. The stored
+ * `label` stays as a fallback for categories without a key.
+ */
+export const CATEGORY_LABEL_KEYS = {
+  pulse: "surveys.categories.pulse",
+  clima: "surveys.categories.climate",
+  capacitacion: "surveys.categories.training",
+  eventos: "surveys.categories.events",
+} as const satisfies Record<string, string>;
+
+/** Short i18n keys for the category type badges/filters, by category id. */
+export const CATEGORY_TYPE_KEYS = {
+  pulse: "surveys.types.pulse",
+  clima: "surveys.types.climate",
+  capacitacion: "surveys.types.training",
+  eventos: "surveys.types.events",
+} as const satisfies Record<string, string>;
+
+const keyFor = <M extends Record<string, string>>(map: M, id: string): M[keyof M] | undefined =>
+  Object.prototype.hasOwnProperty.call(map, id) ? map[id as keyof M] : undefined;
+
+/** Translated label of a category (falls back to its stored label). */
+export function categoryLabel(c: SurveyCategory, t: (key: string) => string): string {
+  const key = keyFor(CATEGORY_LABEL_KEYS, c.id);
+  return key ? t(key) : c.label;
+}
+
+/** Translated short type of a category id (falls back to the id). */
+export function categoryTypeLabel(id: string, t: (key: string) => string): string {
+  const key = keyFor(CATEGORY_TYPE_KEYS, id);
+  return key ? t(key) : id;
+}
 
 type Item = [text: string, type: QuestionType, dimension?: string, tone?: "valora" | "mejora"];
 const q = (prefix: string, items: Item[]): Question[] =>
@@ -337,7 +372,7 @@ export const DEFAULT_CATEGORIES: SurveyCategory[] = [
   },
 ];
 
-// v2: plantillas nuevas con dimensiones; las guardadas con el formato anterior se descartan.
+// v2: new templates with dimensions; ones saved in the previous format are discarded.
 const TEMPLATES_KEY = "huma-survey-templates-v2";
 const LAUNCHED_KEY = "huma-surveys-launched";
 
@@ -353,7 +388,7 @@ function write(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    /* almacenamiento no disponible */
+    /* storage unavailable */
   }
 }
 
@@ -362,7 +397,7 @@ export const writeCategories = (c: SurveyCategory[]) => write(TEMPLATES_KEY, c);
 export const readLaunched = () => read<LaunchedSurvey[]>(LAUNCHED_KEY, []);
 export const writeLaunched = (l: LaunchedSurvey[]) => write(LAUNCHED_KEY, l);
 
-/** Busca una plantilla por id en las categorías dadas (o en las predeterminadas). */
+/** Finds a template by id in the given categories (or in the default ones). */
 export function findTemplate(id: string, cats: SurveyCategory[] = DEFAULT_CATEGORIES) {
   for (const c of cats) {
     const t = c.templates.find((x) => x.id === id);
@@ -371,7 +406,7 @@ export function findTemplate(id: string, cats: SurveyCategory[] = DEFAULT_CATEGO
   return undefined;
 }
 
-/** Reemplaza (o agrega) una plantilla dentro de su categoría. */
+/** Replaces (or adds) a template within its category. */
 export function upsertTemplate(
   cats: SurveyCategory[],
   categoryId: string,

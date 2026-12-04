@@ -5,9 +5,9 @@ import { catalogs, type Lang } from "@/locales";
  * Global i18n.
  *
  *   const { t } = useT();
- *   t("records.title")                 // looks up src/locales/<lang>/records.ts
- *   t("records.count", { count: 3 })   // uses records.count_one / records.count_other
- *   t("common.hello", { name: "Ana" }) // "Hola {name}" -> "Hola Ana"
+ *   t("common.save")                   // looks up src/locales/<lang>/common.ts
+ *   t("home.newsCount", { count: 3 })  // uses home.newsCount_one / home.newsCount_other
+ *   t("records.sheet.heading", { name: "Ana" }) // "Legajo de {name}" -> "Legajo de Ana"
  *
  * Spanish is the source language. A key missing in English falls back to
  * Spanish, and a key missing everywhere returns the key itself, so a gap is
@@ -43,7 +43,7 @@ export function translate(key: string, vars?: TranslateVars, lang: Lang = curren
     return key;
   }
   if (!vars) return msg;
-  return msg.replace(/{(w+)}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
+  return msg.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
 }
 
 // ---- module-level store -----------------------------------------------

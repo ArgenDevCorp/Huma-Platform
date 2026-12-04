@@ -1,75 +1,117 @@
-// Planes de la web pública: precio por colaborador activo con un mínimo mensual por plan.
-// El pago anual equivale a 10 meses (2 meses gratis).
+// Public website plans: price per active employee with a monthly minimum per plan.
+// Annual billing equals 10 months (2 months free).
+import { translate } from "@/lib/i18n";
 
-export type PricingPlanId = "esencial" | "pro" | "humaplus";
+export type PricingPlanId = "essential" | "pro" | "humaplus";
 export type PricingPlan = {
   id: PricingPlanId;
+  /** Stable Spanish plan name, used as an identifier (contact form). Display `label` instead. */
   name: string;
-  tagline: string;
+  /** Translated plan name for display. */
+  readonly label: string;
+  readonly tagline: string;
   perSeat: number;
   minimum: number;
   admins: number;
-  support: string;
-  includes: string[];
-  cta: string;
+  readonly support: string;
+  readonly includes: string[];
+  /** The first `includes` item is "Everything in <previous plan>" (rendered in bold). */
+  includesPrevious?: boolean;
+  readonly cta: string;
   recommended?: boolean;
 };
 
+// Texts are getters so they follow the active language when read.
 export const PRICING_PLANS: PricingPlan[] = [
   {
-    id: "esencial",
+    id: "essential",
     name: "Esencial",
-    tagline: "Ordenar y centralizar",
+    get label() {
+      return translate("pricing.plans.essential.name");
+    },
+    get tagline() {
+      return translate("pricing.plans.essential.tagline");
+    },
     perSeat: 3.5,
     minimum: 150,
     admins: 2,
-    support: "Email",
-    includes: [
-      "Mi equipo: base de colaboradores",
-      "Onboarding y offboarding con checklists",
-      "Legajos y documentos",
-      "Plantillas",
-      "Resumen con indicadores básicos",
-      "Alertas de vencimientos y pendientes",
-      "Soporte por email",
-    ],
-    cta: "Elegir Esencial",
+    get support() {
+      return translate("pricing.plans.essential.support");
+    },
+    get includes() {
+      return [
+        translate("pricing.plans.essential.includes.team"),
+        translate("pricing.plans.essential.includes.onboarding"),
+        translate("pricing.plans.essential.includes.records"),
+        translate("pricing.plans.essential.includes.templates"),
+        translate("pricing.plans.essential.includes.overview"),
+        translate("pricing.plans.essential.includes.alerts"),
+        translate("pricing.plans.essential.includes.support"),
+      ];
+    },
+    get cta() {
+      return translate("pricing.plans.essential.cta");
+    },
   },
   {
     id: "pro",
     name: "Pro",
-    tagline: "Decidir con datos",
+    get label() {
+      return translate("pricing.plans.pro.name");
+    },
+    get tagline() {
+      return translate("pricing.plans.pro.tagline");
+    },
     perSeat: 5.5,
     minimum: 250,
     admins: 5,
-    support: "WhatsApp y email",
+    get support() {
+      return translate("pricing.plans.pro.support");
+    },
     recommended: true,
-    includes: [
-      "Todo lo de Esencial",
-      "Analytics completo",
-      "Encuestas + resúmenes inteligentes",
-      "Onboarding y offboarding automáticos: el checklist se completa solo",
-      "Exportación de reportes",
-      "Soporte por WhatsApp y email",
-    ],
-    cta: "Elegir Pro",
+    includesPrevious: true,
+    get includes() {
+      return [
+        translate("pricing.plans.pro.includes.everythingIn"),
+        translate("pricing.plans.pro.includes.analytics"),
+        translate("pricing.plans.pro.includes.surveys"),
+        translate("pricing.plans.pro.includes.autoOnboarding"),
+        translate("pricing.plans.pro.includes.exports"),
+        translate("pricing.plans.pro.includes.support"),
+      ];
+    },
+    get cta() {
+      return translate("pricing.plans.pro.cta");
+    },
   },
   {
     id: "humaplus",
     name: "HUMA+",
-    tagline: "Atención VIP + especialista en RR.HH.",
+    get label() {
+      return translate("pricing.plans.humaplus.name");
+    },
+    get tagline() {
+      return translate("pricing.plans.humaplus.tagline");
+    },
     perSeat: 8,
     minimum: 400,
     admins: 10,
-    support: "Atención VIP",
-    includes: [
-      "Todo lo de Pro",
-      "Implementación y migración incluidas",
-      "2 h mensuales de consultoría con especialista en RR.HH.",
-      "Reporte trimestral con recomendaciones",
-      "Atención VIP: tus consultas pasan primero",
-    ],
-    cta: "Elegir HUMA+",
+    get support() {
+      return translate("pricing.plans.humaplus.support");
+    },
+    includesPrevious: true,
+    get includes() {
+      return [
+        translate("pricing.plans.humaplus.includes.everythingIn"),
+        translate("pricing.plans.humaplus.includes.implementation"),
+        translate("pricing.plans.humaplus.includes.consulting"),
+        translate("pricing.plans.humaplus.includes.quarterlyReport"),
+        translate("pricing.plans.humaplus.includes.vip"),
+      ];
+    },
+    get cta() {
+      return translate("pricing.plans.humaplus.cta");
+    },
   },
 ];
 
@@ -77,41 +119,65 @@ export const MAX_SEATS = 200;
 export const ANNUAL_MONTHS = 10;
 export const SETUP_FEE = 250;
 
-/** Total mensual: colaboradores × precio por colaborador, nunca menos que el mínimo del plan. */
+/** Monthly total: employees × price per employee, never less than the plan minimum. */
 export const monthlyTotal = (plan: PricingPlan, seats: number) =>
   Math.max(seats * plan.perSeat, plan.minimum);
-/** Total anual: 10 meses (2 meses gratis). */
+/** Annual total: 10 months (2 months free). */
 export const annualTotal = (plan: PricingPlan, seats: number) =>
   monthlyTotal(plan, seats) * ANNUAL_MONTHS;
 
-/** "USD 5,50", "USD 275", "USD 1.600": coma decimal y punto de miles. */
-export const usd = (n: number) =>
-  `USD ${n.toLocaleString("es-AR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+/** Number-format locale of the active language ("es-AR" / "en-US"). */
+export const numberLocale = () => translate("pricing.locale");
 
-// Filas de la tabla comparativa: true (incluido), false (no) o un texto.
+/** "USD 5,50", "USD 275", "USD 1.600" in Spanish ("USD 5.50", "USD 1,600" in English). */
+export const usd = (n: number) =>
+  `USD ${n.toLocaleString(numberLocale(), { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+// Comparison table rows: true (included), false (not), a number, or a text key.
+export type ComparisonTextKey =
+  | "pricing.plans.essential.support"
+  | "pricing.plans.pro.support"
+  | "pricing.plans.humaplus.support"
+  | "pricing.comparison.unlimited";
+export type ComparisonCell = boolean | number | ComparisonTextKey;
+export type ComparisonLabelKey = `pricing.comparison.${string}`;
 export const COMPARISON: {
-  label: string;
-  values: [boolean | string, boolean | string, boolean | string];
+  labelKey: ComparisonLabelKey;
+  values: [ComparisonCell, ComparisonCell, ComparisonCell];
 }[] = [
-  { label: "Mi equipo: base de colaboradores", values: [true, true, true] },
-  { label: "Legajos y documentos", values: [true, true, true] },
-  { label: "Plantillas", values: [true, true, true] },
-  { label: "Resumen con indicadores básicos", values: [true, true, true] },
-  { label: "Alertas de vencimientos y pendientes", values: [true, true, true] },
-  { label: "Onboarding y offboarding con checklists", values: [true, true, true] },
-  { label: "Onboarding y offboarding automáticos", values: [false, true, true] },
-  { label: "Analytics completo", values: [false, true, true] },
-  { label: "Encuestas + resúmenes inteligentes", values: [false, true, true] },
-  { label: "Exportación de reportes", values: [false, true, true] },
-  { label: "Implementación y migración", values: [false, false, true] },
-  { label: "Consultoría con especialista en RR.HH.", values: [false, false, true] },
-  { label: "Reporte trimestral", values: [false, false, true] },
-  { label: "Soporte", values: ["Email", "WhatsApp y email", "Atención VIP"] },
-  { label: "Admins", values: ["2", "5", "10"] },
-  { label: "Líderes", values: ["Ilimitados", "Ilimitados", "Ilimitados"] },
+  { labelKey: "pricing.comparison.team", values: [true, true, true] },
+  { labelKey: "pricing.comparison.records", values: [true, true, true] },
+  { labelKey: "pricing.comparison.templates", values: [true, true, true] },
+  { labelKey: "pricing.comparison.overview", values: [true, true, true] },
+  { labelKey: "pricing.comparison.alerts", values: [true, true, true] },
+  { labelKey: "pricing.comparison.onboarding", values: [true, true, true] },
+  { labelKey: "pricing.comparison.autoOnboarding", values: [false, true, true] },
+  { labelKey: "pricing.comparison.analytics", values: [false, true, true] },
+  { labelKey: "pricing.comparison.surveys", values: [false, true, true] },
+  { labelKey: "pricing.comparison.exports", values: [false, true, true] },
+  { labelKey: "pricing.comparison.implementation", values: [false, false, true] },
+  { labelKey: "pricing.comparison.consulting", values: [false, false, true] },
+  { labelKey: "pricing.comparison.quarterlyReport", values: [false, false, true] },
+  {
+    labelKey: "pricing.comparison.support",
+    values: [
+      "pricing.plans.essential.support",
+      "pricing.plans.pro.support",
+      "pricing.plans.humaplus.support",
+    ],
+  },
+  { labelKey: "pricing.comparison.admins", values: [2, 5, 10] },
+  {
+    labelKey: "pricing.comparison.leaders",
+    values: [
+      "pricing.comparison.unlimited",
+      "pricing.comparison.unlimited",
+      "pricing.comparison.unlimited",
+    ],
+  },
 ];
 
-/** Opciones de "Plan de interés" del formulario de contacto. */
+/** "Plan de interés" options for the contact form: stored values (identifiers), not display text. */
 export const INTEREST_OPTIONS = [
   "Esencial",
   "Pro",

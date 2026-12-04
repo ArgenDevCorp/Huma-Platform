@@ -1,0 +1,145 @@
+export default {
+  meta: {
+    title: "Administration",
+    description: "Configure workspace sections, users and permissions.",
+  },
+  title: "ADMINISTRATION",
+  subtitle: "Access, per-module permissions and workspace plan.",
+  modules: {
+    home: "Home",
+    onboarding: "Onboarding",
+    payroll: "Payroll",
+    records: "Records",
+    documents: "Documents",
+    offboarding: "Offboarding",
+    calendars: "Calendars",
+    analytics: "Analytics",
+    surveys: "Surveys",
+    templates: "Templates",
+    admin: "Administration",
+    settings: "Settings",
+  },
+  permLevels: {
+    view: "View",
+    edit: "Edit",
+    none: "No access",
+  },
+  card: {
+    fullAccess: "Full access",
+    customPerms: "Custom permissions",
+    external: "External",
+    perms: "Permissions",
+    remove: "Remove",
+  },
+  actions: {
+    addAdmin: "Add administrator",
+    addCollab: "Add employee with permissions",
+    finishManaging: "Done managing",
+    managePerms: "Manage permissions",
+    changePlan: "Change plan",
+  },
+  sections: {
+    currentAdmins: "Current administrators",
+    peopleWithPerms: "People with permissions",
+    planBilling: "Plan and billing",
+    externalAdmins: "External administrators",
+  },
+  planSummary:
+    "<b>{plan}</b> plan: {admins} of {max} administrators · {collabs} people with permissions (unlimited leads).",
+  planSummaryHint: "Change your plan to add more administrators.",
+  billing: {
+    currentPlan: "Current plan",
+    perMonth: "{amount} per month",
+    seatsDetail: "{seats} active employees × {perSeat} · min. {minimum}",
+    nextCharge: "Next charge",
+    nextChargeDetail: "{amount} · {plan} plan",
+    chargeDay: "Charged on day {day} of each month (start date: {since}).",
+    paymentMethod: "Payment method",
+    changeMethod: "To change it, email us at opsbyhuma@gmail.com.",
+    methodLabel: "{brand} ending in {last4}",
+    enterprise:
+      "You have <b>{seats} active employees</b>: above 200, the <b>Enterprise</b> plan with volume pricing is a better fit.",
+    enterpriseMailSubject: "Enterprise plan",
+    enterpriseMailBody:
+      "Hi, we have {seats} employees and would like to learn about the Enterprise plan.",
+    talkToSales: "Talk to sales",
+    scheduled:
+      "On <b>{date}</b> your plan changes from <b>{from}</b> to <b>{to}</b>. Until then you keep using {from}.",
+    cancelChange: "Cancel the change",
+    recentCharges: "Recent charges",
+    changeConcept: "Change {from} → {to} · prorated difference",
+  },
+  external: {
+    description:
+      "This user belongs to the HUMA team and is allowed to access the platform. Company administrators cannot edit or change their permissions.",
+    badge: "Full access · Protected",
+  },
+  help: {
+    title: "Have a question?",
+    subtitle: "Get in touch with the HUMA team.",
+    email: "Email",
+  },
+  permsDialog: {
+    title: "Permissions by module",
+    save: "Save permissions",
+  },
+  invite: {
+    adminDescription: "You can add internal or external administrators using their work email.",
+    collabDescription: "Afterwards, define what they can view or edit in each module.",
+    name: "Full name",
+    namePlaceholder: "e.g. Lucía Fernández",
+    email: "Work email",
+    emailPlaceholder: "lucia@company.com",
+    role: "Job title",
+    rolePlaceholder: "e.g. HR Business Partner",
+    send: "Send invitation",
+    defaultAdminRole: "Administrator",
+    defaultCollabRole: "Employee",
+  },
+  confirm: {
+    title: "You are about to switch from the {from} plan to the {to} plan",
+    includes: "{plan} includes:",
+    before: "before: {value}",
+    pricing:
+      "With your <b>{seats} active employees</b>: {fromPrice} per month on {from} → <b>{nextAmount} per month</b> on {to}.",
+    upCycle:
+      "Your current month runs from {start} to {next}, with <b>{daysLeft} of {totalDays} days</b> left.",
+    upCharge: "If you accept, your <b>{method}</b> will be charged today:",
+    upFormula: "({nextAmount} − {fromPrice}) × {daysLeft}/{totalDays} days",
+    upAfter:
+      "The change is immediate. Starting {next}, {nextAmount} per month{local} will be charged, based on the active employees each month.",
+    downApply:
+      "Your month is already paid, so the change takes effect on <b>{date}</b>, at your next charge. Until then you keep using {plan}.",
+    downCharge:
+      "Nothing is charged today. Starting {date}, <b>{amount} per month</b> will be charged to your {method}{local}.",
+    overLimit:
+      "Before {date} you must be within the {plan} limits: there are currently {admins} administrators and {plan} allows up to {max}.",
+    acceptUp: "I accept the {amount} charge and the new monthly price.",
+    acceptDown: "I accept the change to {plan} starting {date}.",
+    payButton: "Accept and pay {amount}",
+    scheduleButton: "Schedule change",
+  },
+  plans: {
+    title: "Available plans",
+    description:
+      "Price per active employee, with a minimum per plan; here you can see what you would pay today with {seats} employees. If you upgrade, the difference for the remaining days of the month is charged today; if you downgrade, the change takes effect at your next charge.",
+    perMonth: "/ month",
+    scheduledFrom: "Scheduled from {date}",
+    current: "Current plan",
+    upgrade: "Upgrade to this plan",
+    downgrade: "Downgrade to this plan",
+  },
+  toasts: {
+    planApplied: "Your plan changed to {plan}, as scheduled.",
+    planChanged: "Plan changed to {plan}",
+    planChangedDesc: "{amount} was charged to your {method}.",
+    changeScheduled: "Change to {plan} scheduled for {date}",
+    changeScheduledDesc: "Until then you stay on {plan}.",
+    keepPlan: "You stay on the {plan} plan",
+    permsUpdated: "Permissions updated for {name}",
+    adminLimit: "Your {plan} plan allows up to {max} administrators. Change your plan to add more.",
+    invalidInvite: "Enter a name and a valid work email.",
+    inviteSent: "Invitation sent to {email}",
+    accessRemoved: "{name} no longer has access",
+  },
+};

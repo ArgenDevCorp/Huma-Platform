@@ -23,30 +23,48 @@ import { HumiAvatar } from "@/components/humi-avatar";
 import { HandArrow, HandUnderline } from "@/components/brand";
 import { submitContactForm } from "@/lib/contact.functions";
 import { INTEREST_OPTIONS } from "@/lib/pricing";
+import { useT } from "@/lib/i18n";
 
 export const HUMA_INBOX = "opsbyhuma@gmail.com";
 
-const PAISES = [
-  "Argentina 🇦🇷",
-  "Chile 🇨🇱",
-  "México 🇲🇽",
-  "Colombia 🇨🇴",
-  "Perú 🇵🇪",
-  "Ecuador 🇪🇨",
-  "Uruguay 🇺🇾",
-  "Otro",
-];
-const ORIGENES = ["RRSS", "LinkedIn", "Recomendación", "Búsqueda en Google", "Evento", "Otro"];
-const MEDIOS = ["Llamada", "Videollamada", "WhatsApp", "Correo electrónico"];
-const HORARIOS = ["Mañana", "Tarde", "Noche"];
-const TAMANIOS = ["1–30", "31–100", "101–200", "+200"];
-// Mismas opciones que los planes de la sección Precios (src/lib/pricing.ts).
-export const PLANES = INTEREST_OPTIONS;
+// Values are sent as-is to the contact inbox/sheet; only the labels are translated.
+const COUNTRIES = [
+  { value: "Argentina 🇦🇷", labelKey: "landing.contact.countries.argentina" },
+  { value: "Chile 🇨🇱", labelKey: "landing.contact.countries.chile" },
+  { value: "México 🇲🇽", labelKey: "landing.contact.countries.mexico" },
+  { value: "Colombia 🇨🇴", labelKey: "landing.contact.countries.colombia" },
+  { value: "Perú 🇵🇪", labelKey: "landing.contact.countries.peru" },
+  { value: "Ecuador 🇪🇨", labelKey: "landing.contact.countries.ecuador" },
+  { value: "Uruguay 🇺🇾", labelKey: "landing.contact.countries.uruguay" },
+  { value: "Otro", labelKey: "landing.contact.countries.other" },
+] as const;
+const SOURCES = [
+  { value: "RRSS", labelKey: "landing.contact.sources.social" },
+  { value: "LinkedIn", labelKey: "landing.contact.sources.linkedin" },
+  { value: "Recomendación", labelKey: "landing.contact.sources.referral" },
+  { value: "Búsqueda en Google", labelKey: "landing.contact.sources.google" },
+  { value: "Evento", labelKey: "landing.contact.sources.event" },
+  { value: "Otro", labelKey: "landing.contact.sources.other" },
+] as const;
+const CONTACT_METHODS = [
+  { value: "Llamada", labelKey: "landing.contact.contactMethods.call" },
+  { value: "Videollamada", labelKey: "landing.contact.contactMethods.videoCall" },
+  { value: "WhatsApp", labelKey: "landing.contact.contactMethods.whatsapp" },
+  { value: "Correo electrónico", labelKey: "landing.contact.contactMethods.email" },
+] as const;
+const TIME_SLOTS = [
+  { value: "Mañana", labelKey: "landing.contact.timeSlots.morning" },
+  { value: "Tarde", labelKey: "landing.contact.timeSlots.afternoon" },
+  { value: "Noche", labelKey: "landing.contact.timeSlots.evening" },
+] as const;
+const COMPANY_SIZES = ["1–30", "31–100", "101–200", "+200"];
+// Same options as the plans in the Pricing section (src/lib/pricing.ts).
+export const PLAN_OPTIONS = INTEREST_OPTIONS;
 
-/** Permite que los botones de precios preseleccionen un plan y hagan scroll. */
+/** Lets the pricing buttons preselect a plan and scroll. */
 export function selectPlanAndScroll(plan: string) {
   window.dispatchEvent(new CustomEvent("huma-select-plan", { detail: plan }));
-  document.getElementById("contacto")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById("contact")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -60,7 +78,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** Modal de agradecimiento tras enviar una solicitud. */
+/** Thank-you modal after sending a request. */
 function ThanksDialog({
   open,
   onOpenChange,
@@ -68,21 +86,23 @@ function ThanksDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
+  const { t } = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="sr-only">Solicitud enviada</DialogTitle>
-          <DialogDescription className="sr-only">Confirmación de envío</DialogDescription>
+          <DialogTitle className="sr-only">{t("landing.contact.thanks.title")}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {t("landing.contact.thanks.description")}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col items-center gap-4 py-6 text-center">
           <CheckCircle2 className="h-12 w-12 text-success" />
           <p className="text-lg font-semibold leading-relaxed text-foreground">
-            ¡Gracias! Tu solicitud está completa. Un representante de HUMA se contactará contigo en
-            las próximas horas.
+            {t("landing.contact.thanks.message")}
           </p>
           <Button className="mt-2" onClick={() => onOpenChange(false)}>
-            Cerrar
+            {t("landing.contact.thanks.close")}
           </Button>
         </div>
       </DialogContent>
@@ -90,7 +110,7 @@ function ThanksDialog({
   );
 }
 
-/* ---------- Modal de agenda de demo ---------- */
+/* ---------- Demo scheduling modal ---------- */
 
 function DemoScheduler({
   open,
@@ -99,6 +119,8 @@ function DemoScheduler({
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
+  const { t, lang } = useT();
+  const locale = lang === "en" ? "en-US" : "es-AR";
   const [day, setDay] = useState<Date | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -132,29 +154,29 @@ function DemoScheduler({
     >
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-2xl tracking-tight">Agendar demo</DialogTitle>
-          <DialogDescription>
-            Elegí un día y un horario disponible. Te enviamos la invitación por mail.
-          </DialogDescription>
+          <DialogTitle className="text-2xl tracking-tight">
+            {t("landing.contact.demo.title")}
+          </DialogTitle>
+          <DialogDescription>{t("landing.contact.demo.description")}</DialogDescription>
         </DialogHeader>
 
         {confirmed ? (
           <div className="flex flex-col items-center gap-3 py-10 text-center">
             <CheckCircle2 className="h-12 w-12 text-success" />
-            <p className="text-lg font-semibold">¡Reunión confirmada!</p>
+            <p className="text-lg font-semibold">{t("landing.contact.demo.confirmed")}</p>
             <p className="text-sm text-muted-foreground">
-              {day?.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}{" "}
-              · {slot} h
+              {day?.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}{" "}
+              · {t("landing.contact.demo.slotTime", { slot: slot ?? "" })}
             </p>
             <Button className="mt-3" onClick={() => onOpenChange(false)}>
-              Listo
+              {t("landing.contact.demo.done")}
             </Button>
           </div>
         ) : (
           <div className="grid gap-6 md:grid-cols-2">
             <div>
               <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Elegí un día
+                {t("landing.contact.demo.pickDay")}
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {days.map((d) => {
@@ -174,11 +196,11 @@ function DemoScheduler({
                       }`}
                     >
                       <span className="block text-[10px] uppercase text-muted-foreground">
-                        {d.toLocaleDateString("es-AR", { weekday: "short" })}
+                        {d.toLocaleDateString(locale, { weekday: "short" })}
                       </span>
                       <span className="block text-lg font-bold">{d.getDate()}</span>
                       <span className="block text-[10px] text-muted-foreground">
-                        {d.toLocaleDateString("es-AR", { month: "short" })}
+                        {d.toLocaleDateString(locale, { month: "short" })}
                       </span>
                     </button>
                   );
@@ -188,7 +210,7 @@ function DemoScheduler({
 
             <div>
               <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Horarios disponibles
+                {t("landing.contact.demo.availableSlots")}
               </p>
               {day ? (
                 <div className="grid grid-cols-2 gap-2">
@@ -209,7 +231,7 @@ function DemoScheduler({
                 </div>
               ) : (
                 <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                  Seleccioná primero un día.
+                  {t("landing.contact.demo.pickDayFirst")}
                 </p>
               )}
 
@@ -218,7 +240,7 @@ function DemoScheduler({
                 disabled={!day || !slot}
                 onClick={() => setConfirmed(true)}
               >
-                Confirmar reunión
+                {t("landing.contact.demo.confirm")}
               </Button>
             </div>
           </div>
@@ -228,38 +250,39 @@ function DemoScheduler({
   );
 }
 
-/* ---------- Formularios ---------- */
+/* ---------- Forms ---------- */
 
 function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => void }) {
-  const [pais, setPais] = useState("");
-  const [otroPais, setOtroPais] = useState("");
-  const [medio, setMedio] = useState("");
-  const [empleados, setEmpleados] = useState("");
-  const [origen, setOrigen] = useState("");
-  const [horario, setHorario] = useState("");
+  const { t } = useT();
+  const [country, setCountry] = useState("");
+  const [otherCountry, setOtherCountry] = useState("");
+  const [contactMethod, setContactMethod] = useState("");
+  const [companySize, setCompanySize] = useState("");
+  const [source, setSource] = useState("");
+  const [timeSlot, setTimeSlot] = useState("");
   const [demoOpen, setDemoOpen] = useState(false);
   const [thanks, setThanks] = useState(false);
   const [error, setError] = useState("");
-  const necesitaDemo = medio === "Llamada" || medio === "Videollamada";
+  const needsDemo = contactMethod === "Llamada" || contactMethod === "Videollamada";
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    // Empresas es para más de 200 colaboradores.
-    if (plan === "Empresas (+200)") setEmpleados("+200");
+    // "Empresas" is for more than 200 employees.
+    if (plan === "Empresas (+200)") setCompanySize("+200");
   }, [plan]);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (
       !plan ||
-      !pais ||
-      !empleados ||
-      !origen ||
-      !medio ||
-      !horario ||
-      (pais === "Otro" && !otroPais.trim())
+      !country ||
+      !companySize ||
+      !source ||
+      !contactMethod ||
+      !timeSlot ||
+      (country === "Otro" && !otherCountry.trim())
     ) {
-      setError("Completá todos los campos obligatorios antes de enviar.");
+      setError(t("landing.contact.errors.required"));
       return;
     }
     setError("");
@@ -270,33 +293,33 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
       await submitContactForm({
         data: {
           form: "Contratar HUMA",
-          nombre: d.nombre,
-          apellido: d.apellido,
+          firstName: d.firstName,
+          lastName: d.lastName,
           email: d.email,
-          empresa: d.empresa ?? "",
-          pais: pais === "Otro" ? `Otro: ${otroPais}` : pais,
-          telefono: `${d.area ?? ""} ${d.telefono ?? ""}`.trim(),
+          company: d.company ?? "",
+          country: country === "Otro" ? `Otro: ${otherCountry}` : country,
+          phone: `${d.phoneCode ?? ""} ${d.phone ?? ""}`.trim(),
           plan,
-          empleados,
+          employees: companySize,
           extra: {
-            "¿Cómo nos conociste?": origen,
-            "¿Cómo preferís que te contactemos?": medio,
-            "¿En qué horario?": horario,
-            Comentario: d.comentario ?? "",
+            "¿Cómo nos conociste?": source,
+            "¿Cómo preferís que te contactemos?": contactMethod,
+            "¿En qué horario?": timeSlot,
+            Comentario: d.comment ?? "",
           },
         },
       });
       setThanks(true);
       form.reset();
-      setPais("");
-      setOtroPais("");
-      setOrigen("");
-      setMedio("");
-      setHorario("");
-      setEmpleados("");
+      setCountry("");
+      setOtherCountry("");
+      setSource("");
+      setContactMethod("");
+      setTimeSlot("");
+      setCompanySize("");
       setPlan("");
     } catch {
-      setError("No pudimos enviar tu solicitud. Probá de nuevo en unos minutos.");
+      setError(t("landing.contact.errors.sendFailed"));
     } finally {
       setSending(false);
     }
@@ -305,25 +328,30 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
   return (
     <form className="space-y-3" onSubmit={submit}>
       <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Nombre">
-          <Input required name="nombre" placeholder="Ailu" />
+        <Field label={t("landing.contact.fields.firstName")}>
+          <Input required name="firstName" placeholder="Ailu" />
         </Field>
-        <Field label="Apellido">
-          <Input required name="apellido" placeholder="Sommer" />
+        <Field label={t("landing.contact.fields.lastName")}>
+          <Input required name="lastName" placeholder="Sommer" />
         </Field>
-        <Field label="Correo empresarial">
-          <Input required name="email" type="email" placeholder="nombre@empresa.com" />
+        <Field label={t("landing.contact.fields.email")}>
+          <Input
+            required
+            name="email"
+            type="email"
+            placeholder={t("landing.contact.placeholders.email")}
+          />
         </Field>
-        <Field label="Nombre de la empresa">
-          <Input required name="empresa" placeholder="Empresa S.A." />
+        <Field label={t("landing.contact.fields.company")}>
+          <Input required name="company" placeholder={t("landing.contact.placeholders.company")} />
         </Field>
-        <Field label="Cantidad de colaboradores">
-          <Select value={empleados} onValueChange={setEmpleados}>
+        <Field label={t("landing.contact.fields.companySize")}>
+          <Select value={companySize} onValueChange={setCompanySize}>
             <SelectTrigger>
-              <SelectValue placeholder="Elegí una opción" />
+              <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
-              {TAMANIOS.map((t) => (
+              {COMPANY_SIZES.map((t) => (
                 <SelectItem key={t} value={t}>
                   {t}
                 </SelectItem>
@@ -331,37 +359,37 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
             </SelectContent>
           </Select>
         </Field>
-        <Field label="País">
-          <Select value={pais} onValueChange={setPais}>
+        <Field label={t("landing.contact.fields.country")}>
+          <Select value={country} onValueChange={setCountry}>
             <SelectTrigger>
-              <SelectValue placeholder="Elegí tu país" />
+              <SelectValue placeholder={t("landing.contact.placeholders.pickCountry")} />
             </SelectTrigger>
             <SelectContent>
-              {PAISES.map((p) => (
-                <SelectItem key={p} value={p}>
-                  {p}
+              {COUNTRIES.map((p) => (
+                <SelectItem key={p.value} value={p.value}>
+                  {t(p.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
-        {pais === "Otro" && (
-          <Field label="¿De qué país sos?">
+        {country === "Otro" && (
+          <Field label={t("landing.contact.fields.otherCountry")}>
             <Input
               required
-              value={otroPais}
-              onChange={(e) => setOtroPais(e.target.value)}
-              placeholder="Escribí tu país"
+              value={otherCountry}
+              onChange={(e) => setOtherCountry(e.target.value)}
+              placeholder={t("landing.contact.placeholders.typeCountry")}
             />
           </Field>
         )}
-        <Field label="Plan de interés">
+        <Field label={t("landing.contact.fields.plan")}>
           <Select value={plan} onValueChange={setPlan}>
             <SelectTrigger>
-              <SelectValue placeholder="Elegí un plan" />
+              <SelectValue placeholder={t("landing.contact.placeholders.pickPlan")} />
             </SelectTrigger>
             <SelectContent>
-              {PLANES.map((p) => (
+              {PLAN_OPTIONS.map((p) => (
                 <SelectItem key={p} value={p}>
                   {p}
                 </SelectItem>
@@ -369,60 +397,60 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Teléfono">
+        <Field label={t("landing.contact.fields.phone")}>
           <div className="flex gap-2">
             <Input
               required
-              name="area"
+              name="phoneCode"
               placeholder="+54 11"
               className="w-24"
-              aria-label="Código de área"
+              aria-label={t("landing.contact.areaCodeAria")}
             />
             <Input
               required
-              name="telefono"
+              name="phone"
               placeholder="5555 5555"
-              aria-label="Número de teléfono"
+              aria-label={t("landing.contact.phoneNumberAria")}
             />
           </div>
         </Field>
-        <Field label="¿Cómo nos conociste?">
-          <Select value={origen} onValueChange={setOrigen}>
+        <Field label={t("landing.contact.fields.source")}>
+          <Select value={source} onValueChange={setSource}>
             <SelectTrigger>
-              <SelectValue placeholder="Elegí una opción" />
+              <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
-              {ORIGENES.map((o) => (
-                <SelectItem key={o} value={o}>
-                  {o}
+              {SOURCES.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {t(o.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
-        <Field label="¿Cómo preferís que te contactemos?">
-          <Select value={medio} onValueChange={setMedio}>
+        <Field label={t("landing.contact.fields.contactMethod")}>
+          <Select value={contactMethod} onValueChange={setContactMethod}>
             <SelectTrigger>
-              <SelectValue placeholder="Elegí una opción" />
+              <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
-              {MEDIOS.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {m}
+              {CONTACT_METHODS.map((m) => (
+                <SelectItem key={m.value} value={m.value}>
+                  {t(m.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
-        <Field label="¿En qué horario?">
-          <Select value={horario} onValueChange={setHorario}>
+        <Field label={t("landing.contact.fields.timeSlot")}>
+          <Select value={timeSlot} onValueChange={setTimeSlot}>
             <SelectTrigger>
-              <SelectValue placeholder="Elegí una opción" />
+              <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
-              {HORARIOS.map((h) => (
-                <SelectItem key={h} value={h}>
-                  {h}
+              {TIME_SLOTS.map((h) => (
+                <SelectItem key={h.value} value={h.value}>
+                  {t(h.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -430,22 +458,26 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
         </Field>
       </div>
 
-      {necesitaDemo && (
+      {needsDemo && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4">
-          <p className="text-sm font-medium">Podés reservar tu demo ahora mismo.</p>
+          <p className="text-sm font-medium">{t("landing.contact.demo.bookNow")}</p>
           <Button
             type="button"
             variant="secondary"
             className="gap-2"
             onClick={() => setDemoOpen(true)}
           >
-            <CalendarDays className="h-4 w-4" /> Agendar demo
+            <CalendarDays className="h-4 w-4" /> {t("landing.contact.demo.title")}
           </Button>
         </div>
       )}
 
-      <Field label="¿Algo más que quieras contarnos? (opcional)">
-        <Textarea name="comentario" rows={2} placeholder="Contanos qué necesitás" />
+      <Field label={t("landing.contact.fields.comment")}>
+        <Textarea
+          name="comment"
+          rows={2}
+          placeholder={t("landing.contact.placeholders.commentHire")}
+        />
       </Field>
 
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
@@ -455,7 +487,7 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
         disabled={sending}
         className="w-full rounded-none py-4 text-sm font-black uppercase tracking-[0.15em]"
       >
-        {sending ? "Enviando..." : "Enviar solicitud"}
+        {sending ? t("landing.contact.sending") : t("landing.contact.submitHire")}
       </Button>
 
       <DemoScheduler open={demoOpen} onOpenChange={setDemoOpen} />
@@ -465,17 +497,18 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
 }
 
 function PartnerForm() {
-  const [pais, setPais] = useState("");
-  const [otroPais, setOtroPais] = useState("");
-  const [origen, setOrigen] = useState("");
+  const { t } = useT();
+  const [country, setCountry] = useState("");
+  const [otherCountry, setOtherCountry] = useState("");
+  const [source, setSource] = useState("");
   const [thanks, setThanks] = useState(false);
   const [error, setError] = useState("");
 
   const [sending, setSending] = useState(false);
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!pais || !origen || (pais === "Otro" && !otroPais.trim())) {
-      setError("Completá todos los campos obligatorios antes de enviar.");
+    if (!country || !source || (country === "Otro" && !otherCountry.trim())) {
+      setError(t("landing.contact.errors.required"));
       return;
     }
     setError("");
@@ -486,26 +519,26 @@ function PartnerForm() {
       await submitContactForm({
         data: {
           form: "Convertirte en Partner",
-          nombre: d.nombre,
-          apellido: d.apellido,
+          firstName: d.firstName,
+          lastName: d.lastName,
           email: d.email,
-          empresa: d.empresa ?? "",
-          pais: pais === "Otro" ? `Otro: ${otroPais}` : pais,
-          telefono: `${d.area ?? ""} ${d.telefono ?? ""}`.trim(),
+          company: d.company ?? "",
+          country: country === "Otro" ? `Otro: ${otherCountry}` : country,
+          phone: `${d.phoneCode ?? ""} ${d.phone ?? ""}`.trim(),
           extra: {
-            "¿Cómo nos conociste?": origen,
-            Aporte: d.aporte ?? "",
-            Comentario: d.comentario ?? "",
+            "¿Cómo nos conociste?": source,
+            Aporte: d.contribution ?? "",
+            Comentario: d.comment ?? "",
           },
         },
       });
       setThanks(true);
       form.reset();
-      setPais("");
-      setOtroPais("");
-      setOrigen("");
+      setCountry("");
+      setOtherCountry("");
+      setSource("");
     } catch {
-      setError("No pudimos enviar tu solicitud. Probá de nuevo en unos minutos.");
+      setError(t("landing.contact.errors.sendFailed"));
     } finally {
       setSending(false);
     }
@@ -514,68 +547,81 @@ function PartnerForm() {
   return (
     <form className="space-y-3" onSubmit={submit}>
       <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Nombre">
-          <Input required name="nombre" placeholder="Nombre" />
+        <Field label={t("landing.contact.fields.firstName")}>
+          <Input
+            required
+            name="firstName"
+            placeholder={t("landing.contact.placeholders.firstName")}
+          />
         </Field>
-        <Field label="Apellido">
-          <Input required name="apellido" placeholder="Apellido" />
+        <Field label={t("landing.contact.fields.lastName")}>
+          <Input
+            required
+            name="lastName"
+            placeholder={t("landing.contact.placeholders.lastName")}
+          />
         </Field>
-        <Field label="Correo empresarial">
-          <Input required name="email" type="email" placeholder="nombre@empresa.com" />
+        <Field label={t("landing.contact.fields.email")}>
+          <Input
+            required
+            name="email"
+            type="email"
+            placeholder={t("landing.contact.placeholders.email")}
+          />
         </Field>
-        <Field label="Nombre de la empresa">
-          <Input required name="empresa" placeholder="Empresa S.A." />
+        <Field label={t("landing.contact.fields.company")}>
+          <Input required name="company" placeholder={t("landing.contact.placeholders.company")} />
         </Field>
-        <Field label="País">
-          <Select value={pais} onValueChange={setPais}>
+        <Field label={t("landing.contact.fields.country")}>
+          <Select value={country} onValueChange={setCountry}>
             <SelectTrigger>
-              <SelectValue placeholder="Elegí tu país" />
+              <SelectValue placeholder={t("landing.contact.placeholders.pickCountry")} />
             </SelectTrigger>
             <SelectContent>
-              {PAISES.map((p) => (
-                <SelectItem key={p} value={p}>
-                  {p}
+              {COUNTRIES.map((p) => (
+                <SelectItem key={p.value} value={p.value}>
+                  {t(p.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
-        {pais === "Otro" && (
-          <Field label="¿De qué país sos?">
+        {country === "Otro" && (
+          <Field label={t("landing.contact.fields.otherCountry")}>
             <Input
               required
-              value={otroPais}
-              onChange={(e) => setOtroPais(e.target.value)}
-              placeholder="Escribí tu país"
+              value={otherCountry}
+              onChange={(e) => setOtherCountry(e.target.value)}
+              placeholder={t("landing.contact.placeholders.typeCountry")}
             />
           </Field>
         )}
-        <Field label="Teléfono">
+        <Field label={t("landing.contact.fields.phone")}>
           <div className="flex gap-2">
             <Input
               required
-              name="area"
+              name="phoneCode"
               placeholder="+54 11"
               className="w-24"
-              aria-label="Código de área"
+              aria-label={t("landing.contact.areaCodeAria")}
             />
             <Input
               required
-              name="telefono"
+              name="phone"
               placeholder="5555 5555"
-              aria-label="Número de teléfono"
+              aria-label={t("landing.contact.phoneNumberAria")}
             />
           </div>
         </Field>
-        <Field label="¿Cómo nos conociste?">
-          <Select value={origen} onValueChange={setOrigen}>
+        <Field label={t("landing.contact.fields.source")}>
+          <Select value={source} onValueChange={setSource}>
             <SelectTrigger>
-              <SelectValue placeholder="Elegí una opción" />
+              <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
-              {ORIGENES.map((o) => (
-                <SelectItem key={o} value={o}>
-                  {o}
+              {SOURCES.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {t(o.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -584,16 +630,20 @@ function PartnerForm() {
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Field label="¿Qué aporte podrías dar a nuestra comunidad?">
+        <Field label={t("landing.contact.fields.contribution")}>
           <Textarea
             required
-            name="aporte"
+            name="contribution"
             rows={3}
-            placeholder="Contanos sobre tu red, tu experiencia o tu propuesta"
+            placeholder={t("landing.contact.placeholders.contribution")}
           />
         </Field>
-        <Field label="¿Algo más que quieras contarnos? (opcional)">
-          <Textarea name="comentario" rows={3} placeholder="Algo más que quieras contarnos" />
+        <Field label={t("landing.contact.fields.comment")}>
+          <Textarea
+            name="comment"
+            rows={3}
+            placeholder={t("landing.contact.placeholders.commentPartner")}
+          />
         </Field>
       </div>
 
@@ -604,7 +654,7 @@ function PartnerForm() {
         disabled={sending}
         className="w-full rounded-none py-4 text-sm font-black uppercase tracking-[0.15em]"
       >
-        {sending ? "Enviando..." : "Quiero ser partner"}
+        {sending ? t("landing.contact.sending") : t("landing.contact.submitPartner")}
       </Button>
 
       <ThanksDialog open={thanks} onOpenChange={setThanks} />
@@ -612,16 +662,17 @@ function PartnerForm() {
   );
 }
 
-/* ---------- Sección ---------- */
+/* ---------- Section ---------- */
 
 export function ContactSection() {
-  const [tab, setTab] = useState<"contratar" | "partner">("contratar");
+  const { t } = useT();
+  const [tab, setTab] = useState<"hire" | "partner">("hire");
   const [plan, setPlan] = useState("");
 
   useEffect(() => {
     const onPlan = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
-      setTab("contratar");
+      setTab("hire");
       setPlan(detail);
     };
     window.addEventListener("huma-select-plan", onPlan);
@@ -630,10 +681,10 @@ export function ContactSection() {
 
   return (
     <section
-      id="contacto"
+      id="contact"
       className="relative scroll-mt-[84px] overflow-hidden bg-rosa py-16 lg:flex lg:min-h-[calc(100svh-84px)] lg:flex-col lg:justify-center lg:py-4"
     >
-      {/* Formas de la paleta alrededor del formulario (decorativas). */}
+      {/* Palette shapes around the form (decorative). */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -left-20 -top-20 h-64 w-64 bg-lima" />
         <div className="absolute -right-12 top-12 h-52 w-52 bg-ciruela" />
@@ -644,10 +695,10 @@ export function ContactSection() {
           className="absolute right-[4%] top-[42%] hidden h-20 w-28 xl:block"
         />
         <span className="absolute left-[3%] top-[44%] hidden -rotate-6 bg-lima px-4 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-ciruela shadow-sm xl:block">
-          Cercanía
+          {t("landing.contact.tagCloseness")}
         </span>
         <span className="absolute left-[5%] top-[60%] hidden rotate-3 bg-ciruela px-4 py-2 text-sm font-semibold uppercase tracking-[0.14em] text-lima shadow-sm xl:block">
-          Orden
+          {t("landing.contact.tagOrder")}
         </span>
         <HandArrow className="absolute left-[9%] top-[30%] hidden h-14 w-24 rotate-12 text-ciruela xl:block" />
       </div>
@@ -655,21 +706,21 @@ export function ContactSection() {
       <div className="relative mx-auto w-full max-w-4xl px-4 sm:px-6">
         <div className="mb-4 text-center text-ciruela">
           <h2 className="text-4xl sm:text-5xl lg:text-4xl">
-            {tab === "contratar" ? (
+            {tab === "hire" ? (
               <>
-                ¿Listo para{" "}
+                {t("landing.contact.hireTitleStart")}{" "}
                 <span className="relative inline-block">
-                  potenciar
+                  {t("landing.contact.hireTitleHighlight")}
                   <HandUnderline
                     className="absolute -bottom-2 left-0 h-3 w-full text-white"
                     width={3}
                   />
                 </span>{" "}
-                a tu empresa?
+                {t("landing.contact.hireTitleEnd")}
               </>
             ) : (
               <>
-                Crecé junto a{" "}
+                {t("landing.contact.partnerTitleStart")}{" "}
                 <span className="relative inline-block">
                   HUMA
                   <HandUnderline
@@ -681,14 +732,14 @@ export function ContactSection() {
             )}
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-ciruela/85 sm:text-base">
-            {tab === "contratar"
-              ? "Contanos de tu equipo y te contactamos en menos de 48 h."
-              : "¿Tenés un producto o servicio para equipos de trabajo? Sumate como partner. Las empresas que usan HUMA acceden a beneficios exclusivos de nuestros partners: catering, viandas, merch de bienvenida, servicio técnico y más. Vos sumás un descuento y llegás a equipos que buscan exactamente lo que ofrecés."}
+            {tab === "hire"
+              ? t("landing.contact.hireSubtitle")
+              : t("landing.contact.partnerSubtitle")}
           </p>
         </div>
 
         <div className="relative rounded-md border-[3px] border-ciruela bg-card p-5 sm:p-6 lg:p-5">
-          {/* Humi saluda desde el borde de la tarjeta */}
+          {/* Humi waves from the edge of the card */}
           <div
             aria-hidden
             className="absolute -right-5 -top-10 hidden h-20 w-20 place-items-center rounded-full border-[3px] border-ciruela bg-lima sm:grid"
@@ -699,8 +750,8 @@ export function ContactSection() {
           <div className="mx-auto mb-4 grid max-w-lg grid-cols-2 gap-2 rounded-none border border-border/60 bg-secondary/60 p-1.5">
             {(
               [
-                ["contratar", "Contratar HUMA"],
-                ["partner", "Convertite en partner"],
+                ["hire", t("landing.contact.tabHire")],
+                ["partner", t("landing.contact.tabPartner")],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -718,7 +769,7 @@ export function ContactSection() {
             ))}
           </div>
 
-          {tab === "contratar" ? <HireForm plan={plan} setPlan={setPlan} /> : <PartnerForm />}
+          {tab === "hire" ? <HireForm plan={plan} setPlan={setPlan} /> : <PartnerForm />}
         </div>
       </div>
     </section>

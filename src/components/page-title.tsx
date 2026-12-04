@@ -1,13 +1,13 @@
 import { HandUnderline } from "@/components/brand";
 import { useT } from "@/lib/i18n";
 
-/** Título de pantalla traducido automáticamente (ES/EN), en Bricolage ExtraBold y tipo oración. */
+/** Screen title (callers pass already-translated text), in Bricolage ExtraBold and sentence case. */
 export function PageTitle({ children }: { children: string }) {
-  const { t } = useT();
-  const text = t(children);
-  // Los títulos llegan en mayúsculas ("NÓMINA"); el brief los usa en tipo oración ("Nómina").
+  const { lang } = useT();
+  const text = children;
+  // Titles arrive in uppercase ("NÓMINA"); the brief uses sentence case ("Nómina").
   const label =
-    text === text.toUpperCase() ? text.charAt(0) + text.slice(1).toLocaleLowerCase("es") : text;
+    text === text.toUpperCase() ? text.charAt(0) + text.slice(1).toLocaleLowerCase(lang) : text;
   return (
     <h1 className="text-4xl tracking-tight sm:text-5xl">
       <span className="relative inline-block">

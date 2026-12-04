@@ -7,6 +7,8 @@ import { SurveyTemplateDialog, LaunchSurveyDialog } from "@/components/survey-di
 import { SurveyReport } from "@/components/survey-report";
 import {
   DEFAULT_CATEGORIES,
+  categoryLabel,
+  categoryTypeLabel,
   findTemplate,
   readCategories,
   readLaunched,
@@ -49,22 +51,13 @@ import {
   Pencil,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/surveys")({
-  head: () =>
-    humaHead(
-      "Encuestas",
-      "Encuestas de pulso, clima, capacitaciones y eventos, con resultados por pregunta, área y dimensión.",
-    ),
+  head: () => humaHead(translate("surveys.meta.title"), translate("surveys.meta.description")),
   component: Surveys,
 });
 
-const TYPE_LABEL: Record<string, string> = {
-  pulse: "Pulso",
-  clima: "Clima",
-  capacitacion: "Capacitación",
-  eventos: "Eventos",
-};
 const FINISHED_KEY = "huma-surveys-finished";
 const readFinished = (): SurveyRun[] => {
   try {
@@ -77,10 +70,16 @@ const writeFinished = (runs: SurveyRun[]) => {
   try {
     localStorage.setItem(FINISHED_KEY, JSON.stringify(runs));
   } catch {
-    /* almacenamiento no disponible */
+    /* storage unavailable */
   }
 };
-const fmtDate = (d: string) => d.split("-").reverse().join("/");
+/** Formats a "YYYY-MM-DD" date as dd/mm/yyyy (es-AR) or mm/dd/yyyy (en-US). */
+const fmtDate = (d: string, locale: string) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 
 function CategoryAccordion({
   cat,
@@ -97,6 +96,7 @@ function CategoryAccordion({
   onEdit: (t: SurveyTemplate) => void;
   onUse: (t: SurveyTemplate) => void;
 }) {
+  const { t: tr } = useT();
   return (
     <Card className="overflow-hidden p-0">
       <button
@@ -109,9 +109,9 @@ function CategoryAccordion({
             <FileText className="h-4 w-4" />
           </div>
           <div>
-            <p className="text-base font-semibold">{cat.label}</p>
+            <p className="text-base font-semibold">{categoryLabel(cat, tr)}</p>
             <p className="text-xs text-muted-foreground">
-              {cat.templates.length} plantillas disponibles
+              {tr("surveys.templatesAvailable", { count: String(cat.templates.length) })}
             </p>
           </div>
         </div>
@@ -130,18 +130,18 @@ function CategoryAccordion({
                 <p className="text-xs text-muted-foreground">
                   {t.desc}
                   {t.desc ? " · " : ""}
-                  {t.questions.length} preguntas
+                  {tr("surveys.questionsCount", { count: String(t.questions.length) })}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onView(t)}>
-                  <Eye className="h-3.5 w-3.5" /> Ver
+                  <Eye className="h-3.5 w-3.5" /> {tr("surveys.actions.view")}
                 </Button>
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onEdit(t)}>
-                  <Pencil className="h-3.5 w-3.5" /> Editar
+                  <Pencil className="h-3.5 w-3.5" /> {tr("surveys.actions.edit")}
                 </Button>
                 <Button size="sm" className="gap-1.5" onClick={() => onUse(t)}>
-                  <Sparkles className="h-3.5 w-3.5" /> Utilizar
+                  <Sparkles className="h-3.5 w-3.5" /> {tr("surveys.actions.use")}
                 </Button>
               </div>
             </li>
@@ -153,7 +153,11 @@ function CategoryAccordion({
 }
 
 function Surveys() {
-  const [tab, setTab] = useState<"plantillas" | "resultados">("plantillas");
+  const { t: tr, lang } = useT();
+  const locale = lang === "en" ? "en-US" : "es-AR";
+  const typeLabel = (id: string) => categoryTypeLabel(id, tr);
+  const areaLabel = (a: string) => (a === ALL_AREAS ? tr("surveys.allCompany") : a);
+  const [tab, setTab] = useState<"templates" | "results">("templates");
   const [cats, setCats] = useState<SurveyCategory[]>(DEFAULT_CATEGORIES);
   const [launched, setLaunched] = useState<LaunchedSurvey[]>([]);
   const [finished, setFinished] = useState<SurveyRun[]>([]);
@@ -189,12 +193,16 @@ function Surveys() {
     setCats(next);
     writeCategories(next);
     setOpenCat(categoryId);
-    toast.success(dialog?.mode === "create" ? `Encuesta "${t.name}" creada` : "Cambios guardados");
+    toast.success(
+      dialog?.mode === "create"
+        ? tr("surveys.toasts.created", { name: t.name })
+        : tr("surveys.toasts.saved"),
+    );
     setDialog(null);
   };
   const launch = (area: string, closesAt: string, name: string) => {
     if (!launching) return;
-    // Se guardan las preguntas tal como se enviaron.
+    // Questions are stored exactly as they were sent.
     const item: LaunchedSurvey = {
       id: `L-${Date.now()}`,
       templateId: launching.id,
@@ -210,12 +218,12 @@ function Surveys() {
     setLaunched(next);
     writeLaunched(next);
     setLaunching(null);
-    setTab("resultados");
-    toast.success(`Encuesta enviada a ${item.recipients} personas`, {
-      description: `Se puede responder hasta el ${fmtDate(closesAt)}.`,
+    setTab("results");
+    toast.success(tr("surveys.toasts.sent", { count: String(item.recipients) }), {
+      description: tr("surveys.toasts.sentDescription", { date: fmtDate(closesAt, locale) }),
     });
   };
-  /** Al cerrarla, pasa a finalizadas con sus respuestas y se abre el análisis. */
+  /** When closed, it moves to finished with its answers and the analysis opens. */
   const closeSurvey = (l: LaunchedSurvey) => {
     const run = runFromLaunched(l, today, cats);
     const nextFinished = [run, ...finished];
@@ -225,16 +233,18 @@ function Surveys() {
     setLaunched(nextLaunched);
     writeLaunched(nextLaunched);
     setAnalyzed(run.id);
-    toast.success("Encuesta cerrada", { description: "Ya podés ver sus resultados." });
+    toast.success(tr("surveys.toasts.closed"), {
+      description: tr("surveys.toasts.closedDescription"),
+    });
   };
-  // Avance estimado de respuestas mientras está abierta (llegan más los primeros días).
+  // Estimated response progress while open (more arrive in the first days).
   const progressOf = (l: LaunchedSurvey) => {
     const total = Math.max(1, Date.parse(l.closesAt) - Date.parse(l.launchedAt));
     const elapsed = Math.min(1, Math.max(0, (Date.now() - Date.parse(l.launchedAt)) / total));
     return Math.round(l.recipients * 0.78 * Math.sqrt(elapsed));
   };
 
-  // Resultados
+  // Results
   const [fYear, setFYear] = useState("all");
   const [fType, setFType] = useState("all");
   const [fArea, setFArea] = useState("all");
@@ -266,23 +276,24 @@ function Surveys() {
           (fType === "all" || r.categoryId === fType) &&
           (fArea === "all" || r.area === fArea) &&
           (!query.trim() ||
-            [r.name, TYPE_LABEL[r.categoryId], r.area]
+            [r.name, typeLabel(r.categoryId), areaLabel(r.area)]
               .join(" ")
               .toLowerCase()
               .includes(query.trim().toLowerCase())),
       ),
-    [runs, fYear, fType, fArea, query],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labels depend only on lang
+    [runs, fYear, fType, fArea, query, lang],
   );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageTitle>ENCUESTAS</PageTitle>
+        <PageTitle>{tr("surveys.pageTitle")}</PageTitle>
         <Button
           className="gap-1.5"
           onClick={() => setDialog({ mode: "create", categoryId: openCat || cats[0]?.id })}
         >
-          <Plus className="h-4 w-4" /> Crear nueva encuesta
+          <Plus className="h-4 w-4" /> {tr("surveys.createSurvey")}
         </Button>
       </div>
 
@@ -290,8 +301,8 @@ function Surveys() {
       <div className="inline-flex rounded-2xl border border-border bg-card p-1.5 shadow-sm">
         {(
           [
-            { key: "plantillas", label: "Plantillas disponibles", Icon: FileText },
-            { key: "resultados", label: "Resultados", Icon: TrendingUp },
+            { key: "templates", labelKey: "surveys.tabs.templates", Icon: FileText },
+            { key: "results", labelKey: "surveys.tabs.results", Icon: TrendingUp },
           ] as const
         ).map((t) => {
           const active = tab === t.key;
@@ -307,13 +318,13 @@ function Surveys() {
               )}
             >
               <t.Icon className="h-4 w-4" />
-              {t.label}
+              {tr(t.labelKey)}
             </button>
           );
         })}
       </div>
 
-      {tab === "plantillas" && (
+      {tab === "templates" && (
         <div className="space-y-3">
           {cats.map((c) => (
             <CategoryAccordion
@@ -329,15 +340,15 @@ function Surveys() {
         </div>
       )}
 
-      {tab === "resultados" && (
+      {tab === "results" && (
         <div className="space-y-4">
           <Card className="flex flex-wrap items-center gap-3 p-4">
             <Select value={fYear} onValueChange={setFYear}>
               <SelectTrigger className="w-[140px]">
-                <SelectValue placeholder="Año" />
+                <SelectValue placeholder={tr("surveys.filters.year")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todos los años</SelectItem>
+                <SelectItem value="all">{tr("surveys.filters.allYears")}</SelectItem>
                 {years.map((y) => (
                   <SelectItem key={y} value={y}>
                     {y}
@@ -347,37 +358,37 @@ function Surveys() {
             </Select>
             <Select value={fType} onValueChange={setFType}>
               <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Tipo" />
+                <SelectValue placeholder={tr("surveys.filters.type")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todos los tipos</SelectItem>
+                <SelectItem value="all">{tr("surveys.filters.allTypes")}</SelectItem>
                 {types.map((t) => (
                   <SelectItem key={t} value={t}>
-                    {TYPE_LABEL[t] ?? t}
+                    {typeLabel(t)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <Select value={fArea} onValueChange={setFArea}>
               <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="Área" />
+                <SelectValue placeholder={tr("surveys.filters.area")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todas las áreas</SelectItem>
+                <SelectItem value="all">{tr("surveys.filters.allAreas")}</SelectItem>
                 {areas.map((a) => (
                   <SelectItem key={a} value={a}>
-                    {a}
+                    {areaLabel(a)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <div className="relative min-w-[200px] flex-1">
               <Input
-                placeholder="Buscar encuesta…"
+                placeholder={tr("surveys.filters.searchPlaceholder")}
                 className="pl-3"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                aria-label="Buscar encuesta"
+                aria-label={tr("surveys.filters.searchLabel")}
               />
             </div>
           </Card>
@@ -385,7 +396,7 @@ function Surveys() {
           {launched.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                En curso
+                {tr("surveys.results.inProgress")}
               </p>
               {launched.map((l) => {
                 const so = progressOf(l);
@@ -397,13 +408,18 @@ function Surveys() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-semibold">{l.name}</p>
-                        <Badge className="bg-lima text-ciruela hover:bg-lima">En curso</Badge>
-                        <Badge variant="outline">{l.area}</Badge>
+                        <Badge className="bg-lima text-ciruela hover:bg-lima">
+                          {tr("surveys.results.inProgress")}
+                        </Badge>
+                        <Badge variant="outline">{areaLabel(l.area)}</Badge>
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {so}/{l.recipients} respuestas · Lanzada el{" "}
-                        {new Date(l.launchedAt).toLocaleDateString("es-AR")} · Cierra el{" "}
-                        {fmtDate(l.closesAt)}
+                        {tr("surveys.results.launchedProgress", {
+                          answered: String(so),
+                          recipients: String(l.recipients),
+                          launched: new Date(l.launchedAt).toLocaleDateString(locale),
+                          closes: fmtDate(l.closesAt, locale),
+                        })}
                       </p>
                       <div className="mt-2 h-1.5 max-w-sm overflow-hidden rounded-full bg-muted">
                         <div
@@ -415,13 +431,13 @@ function Surveys() {
                       </div>
                     </div>
                     <Button size="sm" variant="outline" onClick={() => closeSurvey(l)}>
-                      Cerrar encuesta
+                      {tr("surveys.actions.closeSurvey")}
                     </Button>
                   </Card>
                 );
               })}
               <p className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Finalizadas
+                {tr("surveys.results.finished")}
               </p>
             </div>
           )}
@@ -435,14 +451,16 @@ function Surveys() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-semibold">{r.name}</p>
-                        <Badge variant="secondary">
-                          {TYPE_LABEL[r.categoryId] ?? r.categoryId}
-                        </Badge>
-                        <Badge variant="outline">{r.area}</Badge>
+                        <Badge variant="secondary">{typeLabel(r.categoryId)}</Badge>
+                        <Badge variant="outline">{areaLabel(r.area)}</Badge>
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {rep.responses}/{rep.invited} respuestas ({rep.participation}%) · cerró el{" "}
-                        {fmtDate(r.date)}
+                        {tr("surveys.results.finishedSummary", {
+                          responses: String(rep.responses),
+                          invited: String(rep.invited),
+                          participation: String(rep.participation),
+                          date: fmtDate(r.date, locale),
+                        })}
                       </p>
                     </div>
                     <div className="flex items-center gap-4">
@@ -451,7 +469,7 @@ function Surveys() {
                           {rep.score}%
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          favorable · {rep.status.label}
+                          {tr("surveys.results.favorable", { status: rep.status.label })}
                         </p>
                       </div>
                       <Button
@@ -459,7 +477,8 @@ function Surveys() {
                         className="gap-1.5"
                         onClick={() => setAnalyzed(isOpen ? null : r.id)}
                       >
-                        <BarChart3 className="h-3.5 w-3.5" /> {isOpen ? "Cerrar" : "Ver resultados"}
+                        <BarChart3 className="h-3.5 w-3.5" />{" "}
+                        {isOpen ? tr("surveys.actions.close") : tr("surveys.actions.viewResults")}
                       </Button>
                     </div>
                   </div>
@@ -473,7 +492,7 @@ function Surveys() {
             })}
             {filteredResults.length === 0 && (
               <Card className="p-6 text-center text-sm text-muted-foreground">
-                No hay encuestas con los filtros seleccionados.
+                {tr("surveys.results.empty")}
               </Card>
             )}
           </div>

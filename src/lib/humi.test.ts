@@ -1,21 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
   GUIDE,
-  HUMI_GREETING,
+  humiGreeting,
   SUPPORT_EMAIL,
   humiReply,
   otherReply,
   sectionReply,
   taskReply,
 } from "@/lib/humi";
+import { translate } from "@/lib/i18n";
 
 const ctx = { active: 286, upcoming: 4, leaving: 2, exits: 39 };
 const intent = (q: string) => humiReply(q, ctx).intent;
 
 describe("Humi menu", () => {
   it("starts by offering every section plus Otro", () => {
-    const labels = HUMI_GREETING.choices!.map((c) => c.label);
-    expect(labels).toEqual([...GUIDE.map((s) => s.label), "Otro"]);
+    const labels = humiGreeting().choices!.map((c) => c.label);
+    expect(labels).toEqual([...GUIDE.map((s) => translate(s.labelKey)), "Otro"]);
   });
 
   it("lists a section's tasks with a link to it", () => {
@@ -31,7 +32,7 @@ describe("Humi menu", () => {
   it("every task has steps and a route", () => {
     for (const s of GUIDE) {
       expect(s.to).toMatch(/^\/dashboard/);
-      for (const t of s.tasks) expect(t.steps.length).toBeGreaterThan(0);
+      for (const t of s.tasks) expect(t.stepKeys.length).toBeGreaterThan(0);
     }
   });
 
