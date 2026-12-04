@@ -42,13 +42,39 @@ jobs:
       - name: Build
         run: bun run build
 
+      - name: Migraciones de base de datos
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::warning::Sin SUPABASE_DB_URL en este entorno: se omiten las migraciones"
+            exit 0
+          fi
+          bunx supabase db push --db-url "$SUPABASE_DB_URL" --include-all
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ "${{ github.event.inputs.target }}" = "production" ]; then
-            bunx wrangler deploy --config .output/server/wrangler.json
-          else
-            bunx wrangler deploy --config .output/server/wrangler.json --env staging
+          ENV_FLAG=""
+          if [ "${{ github.event.inputs.target }}" != "production" ]; then ENV_FLAG="--env staging"; fi
+          bunx wrangler deploy --config .output/server/wrangler.json $ENV_FLAG
+
+      - name: Secrets del Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "::warning::Sin secrets de Supabase en este entorno: no se actualizan"
+            exit 0
           fi
+          ENV_FLAG=""
+          if [ "${{ github.event.inputs.target }}" != "production" ]; then ENV_FLAG="--env staging"; fi
+          node -e "const e=process.env;require('fs').writeFileSync('/tmp/secrets.json',JSON.stringify({SUPABASE_URL:e.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:e.SUPABASE_PUBLISHABLE_KEY,SUPABASE_SECRET_KEY:e.SUPABASE_SECRET_KEY}))"
+          bunx wrangler secret bulk /tmp/secrets.json --config .output/server/wrangler.json $ENV_FLAG
+          rm -f /tmp/secrets.json
