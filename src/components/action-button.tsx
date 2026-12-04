@@ -13,7 +13,13 @@ const DOT: Record<Tone, string> = {
 
 /** Botón de acción compacto y muy sutil: texto neutro + punto/círculo de color. Sin tooltips ni avisos. */
 export function ActionButton({
-  icon: Icon, label, tone = "neutral", onClick, compact = false, subtle = false, className,
+  icon: Icon,
+  label,
+  tone = "neutral",
+  onClick,
+  compact = false,
+  subtle = false,
+  className,
 }: {
   icon: LucideIcon;
   label: string;
@@ -26,7 +32,9 @@ export function ActionButton({
   className?: string;
 }) {
   return (
-    <Button variant="ghost" size="sm"
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
       onClick={onClick}
       aria-label={label}

@@ -18,7 +18,14 @@ describe("pricing", () => {
     expect(usd(1600)).toBe("USD 1.600");
   });
   it("offers every plan in the contact form", () => {
-    expect(INTEREST_OPTIONS).toEqual(["Esencial", "Pro", "HUMA+", "Empresas (+200)", "Clientes Fundadores", "Todavía no sé"]);
+    expect(INTEREST_OPTIONS).toEqual([
+      "Esencial",
+      "Pro",
+      "HUMA+",
+      "Empresas (+200)",
+      "Clientes Fundadores",
+      "Todavía no sé",
+    ]);
     for (const p of PRICING_PLANS) expect(INTEREST_OPTIONS).toContain(p.name);
   });
 });

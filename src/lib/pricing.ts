@@ -3,14 +3,27 @@
 
 export type PricingPlanId = "esencial" | "pro" | "humaplus";
 export type PricingPlan = {
-  id: PricingPlanId; name: string; tagline: string;
-  perSeat: number; minimum: number; admins: number;
-  support: string; includes: string[]; cta: string; recommended?: boolean;
+  id: PricingPlanId;
+  name: string;
+  tagline: string;
+  perSeat: number;
+  minimum: number;
+  admins: number;
+  support: string;
+  includes: string[];
+  cta: string;
+  recommended?: boolean;
 };
 
 export const PRICING_PLANS: PricingPlan[] = [
   {
-    id: "esencial", name: "Esencial", tagline: "Ordenar y centralizar", perSeat: 3.5, minimum: 150, admins: 2, support: "Email",
+    id: "esencial",
+    name: "Esencial",
+    tagline: "Ordenar y centralizar",
+    perSeat: 3.5,
+    minimum: 150,
+    admins: 2,
+    support: "Email",
     includes: [
       "Mi equipo: base de colaboradores",
       "Onboarding y offboarding con checklists",
@@ -23,7 +36,14 @@ export const PRICING_PLANS: PricingPlan[] = [
     cta: "Elegir Esencial",
   },
   {
-    id: "pro", name: "Pro", tagline: "Decidir con datos", perSeat: 5.5, minimum: 250, admins: 5, support: "WhatsApp y email", recommended: true,
+    id: "pro",
+    name: "Pro",
+    tagline: "Decidir con datos",
+    perSeat: 5.5,
+    minimum: 250,
+    admins: 5,
+    support: "WhatsApp y email",
+    recommended: true,
     includes: [
       "Todo lo de Esencial",
       "Analytics completo",
@@ -35,7 +55,13 @@ export const PRICING_PLANS: PricingPlan[] = [
     cta: "Elegir Pro",
   },
   {
-    id: "humaplus", name: "HUMA+", tagline: "Atención VIP + especialista en RR.HH.", perSeat: 8, minimum: 400, admins: 10, support: "Atención VIP",
+    id: "humaplus",
+    name: "HUMA+",
+    tagline: "Atención VIP + especialista en RR.HH.",
+    perSeat: 8,
+    minimum: 400,
+    admins: 10,
+    support: "Atención VIP",
     includes: [
       "Todo lo de Pro",
       "Implementación y migración incluidas",
@@ -52,15 +78,21 @@ export const ANNUAL_MONTHS = 10;
 export const SETUP_FEE = 250;
 
 /** Total mensual: colaboradores × precio por colaborador, nunca menos que el mínimo del plan. */
-export const monthlyTotal = (plan: PricingPlan, seats: number) => Math.max(seats * plan.perSeat, plan.minimum);
+export const monthlyTotal = (plan: PricingPlan, seats: number) =>
+  Math.max(seats * plan.perSeat, plan.minimum);
 /** Total anual: 10 meses (2 meses gratis). */
-export const annualTotal = (plan: PricingPlan, seats: number) => monthlyTotal(plan, seats) * ANNUAL_MONTHS;
+export const annualTotal = (plan: PricingPlan, seats: number) =>
+  monthlyTotal(plan, seats) * ANNUAL_MONTHS;
 
 /** "USD 5,50", "USD 275", "USD 1.600": coma decimal y punto de miles. */
-export const usd = (n: number) => `USD ${n.toLocaleString("es-AR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+export const usd = (n: number) =>
+  `USD ${n.toLocaleString("es-AR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 // Filas de la tabla comparativa: true (incluido), false (no) o un texto.
-export const COMPARISON: { label: string; values: [boolean | string, boolean | string, boolean | string] }[] = [
+export const COMPARISON: {
+  label: string;
+  values: [boolean | string, boolean | string, boolean | string];
+}[] = [
   { label: "Mi equipo: base de colaboradores", values: [true, true, true] },
   { label: "Legajos y documentos", values: [true, true, true] },
   { label: "Plantillas", values: [true, true, true] },
@@ -80,4 +112,11 @@ export const COMPARISON: { label: string; values: [boolean | string, boolean | s
 ];
 
 /** Opciones de "Plan de interés" del formulario de contacto. */
-export const INTEREST_OPTIONS = ["Esencial", "Pro", "HUMA+", "Empresas (+200)", "Clientes Fundadores", "Todavía no sé"];
+export const INTEREST_OPTIONS = [
+  "Esencial",
+  "Pro",
+  "HUMA+",
+  "Empresas (+200)",
+  "Clientes Fundadores",
+  "Todavía no sé",
+];

@@ -7,7 +7,14 @@ import { cn } from "@/lib/utils";
  * etiqueta lima, título en Bricolage con un único subrayado fino y bajada. Así todas se leen
  * como parte de la misma página.
  */
-export function SectionHeader({ tag, before, highlight, after, children, className }: {
+export function SectionHeader({
+  tag,
+  before,
+  highlight,
+  after,
+  children,
+  className,
+}: {
   tag: string;
   before?: ReactNode;
   /** La palabra o frase que lleva el subrayado rosa (uno solo por sección). */
@@ -18,7 +25,9 @@ export function SectionHeader({ tag, before, highlight, after, children, classNa
 }) {
   return (
     <div className={cn("mx-auto max-w-3xl text-center", className)}>
-      <span className="inline-block bg-lima px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-ciruela">{tag}</span>
+      <span className="inline-block bg-lima px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-ciruela">
+        {tag}
+      </span>
       <h2 className="mt-5 text-4xl leading-[1.08] sm:text-5xl">
         {before}
         <span className="relative inline-block">
@@ -27,7 +36,11 @@ export function SectionHeader({ tag, before, highlight, after, children, classNa
         </span>
         {after}
       </h2>
-      {children && <div className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">{children}</div>}
+      {children && (
+        <div className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -36,7 +49,15 @@ export function SectionHeader({ tag, before, highlight, after, children, classNa
  * Botón "sticker" como en las aplicaciones del manual: levemente torcido, en mayúsculas y con
  * la flechita. Al pasar se endereza y se despega del fondo.
  */
-export function StickerButton({ children, onClick, className }: { children: ReactNode; onClick?: () => void; className?: string }) {
+export function StickerButton({
+  children,
+  onClick,
+  className,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  className?: string;
+}) {
   return (
     <button
       type="button"
@@ -47,8 +68,15 @@ export function StickerButton({ children, onClick, className }: { children: Reac
       )}
     >
       {children}
-      <svg viewBox="0 0 10 12" aria-hidden className="h-3 w-2.5 transition-transform duration-200 group-hover:translate-x-1">
-        <path d="M1 1.5C1 .7 1.9.2 2.6.7l6 4.5c.6.4.6 1.2 0 1.6l-6 4.5C1.9 11.8 1 11.3 1 10.5z" fill="currentColor" />
+      <svg
+        viewBox="0 0 10 12"
+        aria-hidden
+        className="h-3 w-2.5 transition-transform duration-200 group-hover:translate-x-1"
+      >
+        <path
+          d="M1 1.5C1 .7 1.9.2 2.6.7l6 4.5c.6.4.6 1.2 0 1.6l-6 4.5C1.9 11.8 1 11.3 1 10.5z"
+          fill="currentColor"
+        />
       </svg>
     </button>
   );

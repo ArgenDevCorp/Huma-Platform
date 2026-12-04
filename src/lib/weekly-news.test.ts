@@ -5,9 +5,25 @@ import type { PayrollPerson } from "@/lib/payroll-model";
 
 const TODAY = "2026-11-12"; // jueves
 const person = (over: Partial<PayrollPerson>): PayrollPerson => ({
-  id: "X", name: "Persona", role: "Analista", dept: "Ventas", country: "Argentina", office: "—", status: "Activo",
-  joined: "2024-03-01", birthday: "1990-01-01", modality: "Híbrido", lead: "—", email: "", personalEmail: "",
-  exitDate: "", reason: "", exitType: "—", rehireable: null, lifecycle: "Activo", ...over,
+  id: "X",
+  name: "Persona",
+  role: "Analista",
+  dept: "Ventas",
+  country: "Argentina",
+  office: "—",
+  status: "Activo",
+  joined: "2024-03-01",
+  birthday: "1990-01-01",
+  modality: "Híbrido",
+  lead: "—",
+  email: "",
+  personalEmail: "",
+  exitDate: "",
+  reason: "",
+  exitType: "—",
+  rehireable: null,
+  lifecycle: "Activo",
+  ...over,
 });
 
 describe("week", () => {
@@ -37,7 +53,12 @@ describe("weeklyNews", () => {
     person({ id: "I", name: "Iri Se Fue Ayer", exitDate: "2026-11-11", lifecycle: "Baja" }),
     person({ id: "J", name: "Juan Muy Lejos", joined: "2027-01-20", lifecycle: "Próximo ingreso" }),
   ];
-  const news = weeklyNews(people, [{ date: "2026-11-13", title: "After office", team: "Toda la empresa" }], new Set(["B", "D", "J"]), TODAY);
+  const news = weeklyNews(
+    people,
+    [{ date: "2026-11-13", title: "After office", team: "Toda la empresa" }],
+    new Set(["B", "D", "J"]),
+    TODAY,
+  );
   const of = (c: string) => news.filter((n) => n.category === c).map((n) => n.title);
 
   it("shows people about to start in the coming weeks", () => {
@@ -56,12 +77,23 @@ describe("weeklyNews", () => {
   });
   it("links each item to where you can act", () => {
     const find = (t: string) => news.find((n) => n.title === t)!.link;
-    expect(find("Ana Cumple")).toEqual({ to: "/dashboard/calendar", search: { date: "2026-11-14" } });
-    expect(find("Beto Arranca")).toEqual({ to: "/dashboard/onboarding", search: { person: "Beto Arranca" } });
-    expect(find("Caro Sale")).toEqual({ to: "/dashboard/offboarding", search: { person: "Caro Sale" } });
+    expect(find("Ana Cumple")).toEqual({
+      to: "/dashboard/calendar",
+      search: { date: "2026-11-14" },
+    });
+    expect(find("Beto Arranca")).toEqual({
+      to: "/dashboard/onboarding",
+      search: { person: "Beto Arranca" },
+    });
+    expect(find("Caro Sale")).toEqual({
+      to: "/dashboard/offboarding",
+      search: { person: "Caro Sale" },
+    });
   });
   it("says how many years someone completes", () => {
-    expect(news.find((n) => n.title === "Eli Aniversario")!.detail).toMatch(/Cumple 4 años en la empresa/);
+    expect(news.find((n) => n.title === "Eli Aniversario")!.detail).toMatch(
+      /Cumple 4 años en la empresa/,
+    );
   });
 });
 
@@ -72,6 +104,8 @@ describe("greeting", () => {
     expect(suggestNickname("Ximena")).toBe("Ximena");
   });
   it("prefers the nickname the person chose", () => {
-    expect(greetingName({ firstName: "Sofía", lastName: "Almeida", role: "", nickname: "Sofu" })).toBe("Sofu");
+    expect(
+      greetingName({ firstName: "Sofía", lastName: "Almeida", role: "", nickname: "Sofu" }),
+    ).toBe("Sofu");
   });
 });

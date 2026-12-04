@@ -27,21 +27,39 @@ export function AboutSection({ className }: { className?: string }) {
   return (
     <section id="nosotros" className={cn(MIDDLE_SECTION, className)}>
       <div className="mx-auto w-full max-w-6xl px-6">
-        <SectionHeader tag="Quiénes somos" before="Creamos HUMA porque nos importan " highlight="las personas.">
-          Somos Tati y Ailu. Venimos de mundos distintos, pero siempre miramos lo mismo: a las personas detrás de cada número y de cada proceso.
+        <SectionHeader
+          tag="Quiénes somos"
+          before="Creamos HUMA porque nos importan "
+          highlight="las personas."
+        >
+          Somos Tati y Ailu. Venimos de mundos distintos, pero siempre miramos lo mismo: a las
+          personas detrás de cada número y de cada proceso.
         </SectionHeader>
 
         <div className="relative mx-auto mt-14 grid max-w-4xl gap-10 sm:grid-cols-2 sm:gap-8">
           {FOUNDERS.map((f) => (
-            <article key={f.name} className={cn("relative flex flex-col px-6 pb-6 pt-10 transition-transform duration-300 hover:-translate-y-1", CARD)}>
+            <article
+              key={f.name}
+              className={cn(
+                "relative flex flex-col px-6 pb-6 pt-10 transition-transform duration-300 hover:-translate-y-1",
+                CARD,
+              )}
+            >
               <span className="absolute -top-5 left-5 -rotate-[4deg] bg-rosa px-5 py-1.5 font-display text-2xl font-extrabold text-ciruela shadow-[3px_3px_0_0_#E8FD65]">
                 {f.name}
               </span>
               <p className="text-xs font-bold uppercase tracking-[0.14em]">{f.from}</p>
-              <p className="mt-3 text-sm leading-relaxed text-ciruela/85 dark:text-crema/85">{f.text}</p>
+              <p className="mt-3 text-sm leading-relaxed text-ciruela/85 dark:text-crema/85">
+                {f.text}
+              </p>
               <div className="mt-auto flex flex-wrap gap-2 pt-5">
                 {f.tags.map((t) => (
-                  <span key={t} className="border border-ciruela/20 bg-crema px-2.5 py-1 text-xs font-medium dark:bg-transparent">{t}</span>
+                  <span
+                    key={t}
+                    className="border border-ciruela/20 bg-crema px-2.5 py-1 text-xs font-medium dark:bg-transparent"
+                  >
+                    {t}
+                  </span>
                 ))}
               </div>
             </article>
@@ -57,7 +75,10 @@ export function AboutSection({ className }: { className?: string }) {
             Juntas creamos HUMA: la claridad de los datos y la calidez de RR.HH.,{" "}
             <span className="relative inline-block text-lima">
               en una misma plataforma.
-              <HandUnderline className="absolute -bottom-1.5 left-0 h-2.5 w-full text-rosa" width={2} />
+              <HandUnderline
+                className="absolute -bottom-1.5 left-0 h-2.5 w-full text-rosa"
+                width={2}
+              />
             </span>
           </p>
         </div>

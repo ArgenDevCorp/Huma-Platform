@@ -21,7 +21,10 @@ const Checkbox = React.forwardRef<
     {...props}
   >
     <CheckboxPrimitive.Indicator className="pointer-events-none absolute inset-0">
-      <HandTick className="absolute -left-[1px] -top-[5px] h-[22px] w-[22px] text-rosa" width={2.4} />
+      <HandTick
+        className="absolute -left-[1px] -top-[5px] h-[22px] w-[22px] text-rosa"
+        width={2.4}
+      />
     </CheckboxPrimitive.Indicator>
   </CheckboxPrimitive.Root>
 ));

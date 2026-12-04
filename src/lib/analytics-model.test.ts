@@ -1,14 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GOALS, analyticsModel, buildAlerts, correlation, goalStatus, turnoverCost } from "@/lib/analytics-model";
+import {
+  DEFAULT_GOALS,
+  analyticsModel,
+  buildAlerts,
+  correlation,
+  goalStatus,
+  turnoverCost,
+} from "@/lib/analytics-model";
 import { activeOn, payrollModel } from "@/lib/payroll-model";
 import { demoEmployees, demoExits } from "@/lib/demo-roster";
 import type { State } from "@/lib/people-store";
 
 const TODAY = "2026-10-30";
 const base: State = {
-  overrides: {}, addedPeople: [], startedOnboarding: [], startedOffboarding: [],
-  exitDates: {}, exitDetails: {}, cancelledExits: [], reactivated: [],
-  notifications: [], preboardingLinks: {},
+  overrides: {},
+  addedPeople: [],
+  startedOnboarding: [],
+  startedOffboarding: [],
+  exitDates: {},
+  exitDetails: {},
+  cancelledExits: [],
+  reactivated: [],
+  notifications: [],
+  preboardingLinks: {},
 };
 const model = payrollModel(base, TODAY);
 const ytd = analyticsModel(model.all, { from: "2026-01-01", to: TODAY, area: "all", today: TODAY });
@@ -43,12 +57,19 @@ describe("analyticsModel", () => {
   });
 
   it("counts hires in the period from joining dates", () => {
-    const expected = model.all.filter((p) => p.lifecycle !== "Próximo ingreso" && p.joined >= "2026-01-01" && p.joined <= TODAY).length;
+    const expected = model.all.filter(
+      (p) => p.lifecycle !== "Próximo ingreso" && p.joined >= "2026-01-01" && p.joined <= TODAY,
+    ).length;
     expect(kpi("hires").value).toBe(String(expected));
   });
 
   it("filters every metric by area", () => {
-    const ventas = analyticsModel(model.all, { from: "2026-01-01", to: TODAY, area: "Ventas", today: TODAY });
+    const ventas = analyticsModel(model.all, {
+      from: "2026-01-01",
+      to: TODAY,
+      area: "Ventas",
+      today: TODAY,
+    });
     const expected = model.all.filter((p) => p.dept === "Ventas" && activeOn(p, TODAY)).length;
     expect(kpi("payroll", ventas).value).toBe(String(expected));
     expect(ventas.byArea.map((a) => a.name)).toEqual(["Ventas"]);
@@ -67,10 +88,20 @@ describe("analyticsModel", () => {
 });
 
 describe("goals, cost and alerts", () => {
-  const climate = { name: "Clima 2026", fav: 71, enps: 23, areas: [{ name: "Soporte", fav: 52 }, { name: "Ventas", fav: 80 }] };
+  const climate = {
+    name: "Clima 2026",
+    fav: 71,
+    enps: 23,
+    areas: [
+      { name: "Soporte", fav: 52 },
+      { name: "Ventas", fav: 80 },
+    ],
+  };
 
   it("costs each exit of the period at the replacement cost", () => {
-    expect(turnoverCost(ytd, DEFAULT_GOALS).total).toBe(ytd.summary.exits * DEFAULT_GOALS.costPerExit);
+    expect(turnoverCost(ytd, DEFAULT_GOALS).total).toBe(
+      ytd.summary.exits * DEFAULT_GOALS.costPerExit,
+    );
   });
 
   it("marks each goal as met or not", () => {
@@ -87,7 +118,8 @@ describe("goals, cost and alerts", () => {
   });
 
   it("keeps cohort retention between 0 and 100 and empty when it is too soon", () => {
-    for (const c of ytd.cohortRetention) for (const v of [c.m3, c.m6, c.m12]) if (v !== null) expect(v).toBeGreaterThanOrEqual(0);
+    for (const c of ytd.cohortRetention)
+      for (const v of [c.m3, c.m6, c.m12]) if (v !== null) expect(v).toBeGreaterThanOrEqual(0);
     expect(ytd.cohortRetention[ytd.cohortRetention.length - 1].m12).toBeNull();
   });
 

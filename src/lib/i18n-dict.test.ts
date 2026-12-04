@@ -8,7 +8,8 @@ const translate = (s: string) => {
 
 describe("English dictionary", () => {
   it("covers the lifecycle states shown in Nómina and Legajos", () => {
-    for (const k of ["Activo", "En proceso de baja", "Baja", "Próximo ingreso"]) expect(EN_DICT[k]).toBeTruthy();
+    for (const k of ["Activo", "En proceso de baja", "Baja", "Próximo ingreso"])
+      expect(EN_DICT[k]).toBeTruthy();
   });
 
   it("translates text that includes numbers", () => {

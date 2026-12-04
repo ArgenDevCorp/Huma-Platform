@@ -8,7 +8,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Sun, Moon } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/login")({ head: () => humaHead("Ingresar", "Ingresá a tu espacio de trabajo de HUMA."), component: Login });
+export const Route = createFileRoute("/login")({
+  head: () => humaHead("Ingresar", "Ingresá a tu espacio de trabajo de HUMA."),
+  component: Login,
+});
 
 const EMAIL_KEY = "huma-saved-email";
 
@@ -60,18 +63,37 @@ function Login() {
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="email">Email corporativo</Label>
-          <Input id="email" type="email" placeholder="vos@empresa.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input
+            id="email"
+            type="email"
+            placeholder="vos@empresa.com"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Contraseña</Label>
-            <Link to="/forgot-password" className="text-xs text-muted-foreground hover:text-foreground">
+            <Link
+              to="/forgot-password"
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
               ¿Olvidaste tu contraseña?
             </Link>
           </div>
-          <Input id="password" type="password" placeholder="••••••••" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input
+            id="password"
+            type="password"
+            placeholder="••••••••"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </div>
-        <Button type="submit" className="w-full">Iniciar sesión</Button>
+        <Button type="submit" className="w-full">
+          Iniciar sesión
+        </Button>
       </form>
     </AuthLayout>
   );

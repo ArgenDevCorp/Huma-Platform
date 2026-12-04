@@ -13,7 +13,10 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-async function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function tx<T>(
+  mode: IDBTransactionMode,
+  run: (s: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
   const db = await open();
   return new Promise((resolve, reject) => {
     const req = run(db.transaction(STORE, mode).objectStore(STORE));
@@ -23,11 +26,19 @@ async function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRe
 }
 
 export async function saveFile(id: string, file: Blob): Promise<void> {
-  try { await tx("readwrite", (s) => s.put(file, id)); } catch { /* sin IndexedDB: el documento queda sin archivo */ }
+  try {
+    await tx("readwrite", (s) => s.put(file, id));
+  } catch {
+    /* sin IndexedDB: el documento queda sin archivo */
+  }
 }
 
 export async function getFile(id: string): Promise<Blob | undefined> {
-  try { return await tx("readonly", (s) => s.get(id)); } catch { return undefined; }
+  try {
+    return await tx("readonly", (s) => s.get(id));
+  } catch {
+    return undefined;
+  }
 }
 
 export async function hasFile(id: string): Promise<boolean> {

@@ -11,8 +11,6 @@ import { AboutSection } from "@/components/landing/about-section";
 import { MIDDLE_SECTION, SectionHeader } from "@/components/landing/section-header";
 import { SOCIAL } from "@/components/landing/social";
 
-
-
 export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
@@ -26,8 +24,7 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "HUMA — Recursos Humanos, más simple. Más inteligente." },
       {
         property: "og:description",
-        content:
-          "Gestioná cada etapa de la experiencia de tus colaboradores desde un solo lugar.",
+        content: "Gestioná cada etapa de la experiencia de tus colaboradores desde un solo lugar.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -53,7 +50,8 @@ function useScrollProgress() {
 }
 
 /** Alto visible debajo del menú fijo: cada sección entra en una pantalla en escritorio. */
-export const SCREEN = "scroll-mt-[84px] lg:flex lg:min-h-[calc(100svh-84px)] lg:flex-col lg:justify-center";
+export const SCREEN =
+  "scroll-mt-[84px] lg:flex lg:min-h-[calc(100svh-84px)] lg:flex-col lg:justify-center";
 
 function smoothScrollTo(id: string) {
   const el = document.getElementById(id);
@@ -71,20 +69,54 @@ function Nav() {
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
         <Link to="/" className="flex shrink-0 items-center" aria-label="huma, inicio">
           {/* En celulares el logo grande y los dos botones no entran en una sola fila */}
-          <span className="sm:hidden"><HumaLogo size="sm" /></span>
-          <span className="hidden sm:inline-flex"><HumaLogo size="md" /></span>
+          <span className="sm:hidden">
+            <HumaLogo size="sm" />
+          </span>
+          <span className="hidden sm:inline-flex">
+            <HumaLogo size="md" />
+          </span>
         </Link>
         <nav className="hidden items-center gap-8 text-base font-medium lg:flex">
-          <a href="#modulos" onClick={handle("modulos")} className="font-display transition-opacity hover:opacity-70">Producto</a>
-          <a href="#precios" onClick={handle("precios")} className="font-display transition-opacity hover:opacity-70">Precios</a>
-          <a href="#nosotros" onClick={handle("nosotros")} className="font-display transition-opacity hover:opacity-70">Quiénes somos</a>
-          <a href="#contacto" onClick={handle("contacto")} className="font-display transition-opacity hover:opacity-70">Contacto</a>
+          <a
+            href="#modulos"
+            onClick={handle("modulos")}
+            className="font-display transition-opacity hover:opacity-70"
+          >
+            Producto
+          </a>
+          <a
+            href="#precios"
+            onClick={handle("precios")}
+            className="font-display transition-opacity hover:opacity-70"
+          >
+            Precios
+          </a>
+          <a
+            href="#nosotros"
+            onClick={handle("nosotros")}
+            className="font-display transition-opacity hover:opacity-70"
+          >
+            Quiénes somos
+          </a>
+          <a
+            href="#contacto"
+            onClick={handle("contacto")}
+            className="font-display transition-opacity hover:opacity-70"
+          >
+            Contacto
+          </a>
         </nav>
         <div className="flex items-center gap-1.5 sm:gap-3">
           {/* Al pasar, en vez de un fondo se dibuja el óvalo a mano de la marca. */}
-          <Link to="/login" className="group relative inline-flex h-10 items-center px-2 text-xs font-semibold sm:px-4 sm:text-sm">
+          <Link
+            to="/login"
+            className="group relative inline-flex h-10 items-center px-2 text-xs font-semibold sm:px-4 sm:text-sm"
+          >
             <span className="relative z-10">Soy Humate</span>
-            <HandCircle className="huma-draw absolute inset-x-0 -inset-y-0.5 h-[calc(100%+4px)] w-full text-rosa" width={2} />
+            <HandCircle
+              className="huma-draw absolute inset-x-0 -inset-y-0.5 h-[calc(100%+4px)] w-full text-rosa"
+              width={2}
+            />
           </Link>
           <Button
             onClick={() => smoothScrollTo("contacto")}
@@ -97,7 +129,10 @@ function Nav() {
 
       {/* Avance de lectura: línea rosa recta que crece a medida que se baja. */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px]">
-        <div className="h-full bg-rosa transition-[width] duration-150 ease-out" style={{ width: `${progress * 100}%` }} />
+        <div
+          className="h-full bg-rosa transition-[width] duration-150 ease-out"
+          style={{ width: `${progress * 100}%` }}
+        />
       </div>
     </header>
   );
@@ -114,7 +149,10 @@ function Hero() {
             El{" "}
             <span className="relative inline-block">
               software ideal
-              <HandUnderline className="absolute -bottom-2 left-[2%] h-3 w-[96%] text-rosa sm:-bottom-3 sm:h-4" width={3} />
+              <HandUnderline
+                className="absolute -bottom-2 left-[2%] h-3 w-[96%] text-rosa sm:-bottom-3 sm:h-4"
+                width={3}
+              />
             </span>{" "}
             para gestionar a tus equipos de{" "}
             <span className="relative inline-block">
@@ -123,11 +161,15 @@ function Hero() {
             </span>{" "}
             <span className="relative inline-block whitespace-nowrap">
               simple y humana.
-              <HandCircle className="absolute -inset-x-[6%] -inset-y-[28%] h-[156%] w-[112%] text-rosa" width={3} />
+              <HandCircle
+                className="absolute -inset-x-[6%] -inset-y-[28%] h-[156%] w-[112%] text-rosa"
+                width={3}
+              />
             </span>
           </h1>
           <p className="mt-8 max-w-xl text-lg leading-relaxed text-ciruela/85">
-            Centralizá tus procesos de RR.HH., transformá datos en claridad y liberá tiempo para acompañar a las personas de tu empresa.
+            Centralizá tus procesos de RR.HH., transformá datos en claridad y liberá tiempo para
+            acompañar a las personas de tu empresa.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <button
@@ -165,7 +207,12 @@ function ModulesSection() {
   return (
     <section id="modulos" className={cn(MIDDLE_SECTION, SCREEN, "lg:py-10")}>
       <div className="mx-auto w-full max-w-6xl px-6">
-        <SectionHeader tag="Producto" before="HUMA te acompaña en " highlight="cada etapa." className="mb-8">
+        <SectionHeader
+          tag="Producto"
+          before="HUMA te acompaña en "
+          highlight="cada etapa."
+          className="mb-8"
+        >
           Gestioná cada etapa de la experiencia de tus colaboradores desde un solo lugar.
         </SectionHeader>
 
@@ -194,11 +241,22 @@ const VALUE_TAGS = [
 
 function FinalCTA() {
   return (
-    <section id="contactanos" className={cn("relative overflow-hidden bg-ciruela py-24 sm:py-28", "scroll-mt-[84px]")}>
+    <section
+      id="contactanos"
+      className={cn("relative overflow-hidden bg-ciruela py-24 sm:py-28", "scroll-mt-[84px]")}
+    >
       <div className="relative mx-auto max-w-5xl px-6 text-center text-crema">
         <div aria-hidden className="mx-auto mb-12 flex max-w-xl flex-wrap justify-center gap-2">
           {VALUE_TAGS.map((v) => (
-            <span key={v.label} className={cn("px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] transition-transform duration-300 hover:-translate-y-1 hover:rotate-0", v.cls)}>{v.label}</span>
+            <span
+              key={v.label}
+              className={cn(
+                "px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] transition-transform duration-300 hover:-translate-y-1 hover:rotate-0",
+                v.cls,
+              )}
+            >
+              {v.label}
+            </span>
           ))}
         </div>
         <h2 className="text-4xl leading-tight sm:text-6xl">
@@ -208,15 +266,26 @@ function FinalCTA() {
             sumate vos también a{" "}
             <span className="relative inline-block">
               HUMA.
-              <HandCircle className="absolute -inset-x-[14%] -inset-y-[24%] h-[148%] w-[128%] text-rosa" width={2.5} />
+              <HandCircle
+                className="absolute -inset-x-[14%] -inset-y-[24%] h-[148%] w-[128%] text-rosa"
+                width={2.5}
+              />
             </span>
           </span>
         </h2>
 
         {(SOCIAL.linkedin || SOCIAL.instagram) && (
           <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
-            {SOCIAL.linkedin && <SocialLink href={SOCIAL.linkedin} label="Seguinos en LinkedIn"><LinkedinIcon /></SocialLink>}
-            {SOCIAL.instagram && <SocialLink href={SOCIAL.instagram} label="Seguinos en Instagram"><InstagramIcon /></SocialLink>}
+            {SOCIAL.linkedin && (
+              <SocialLink href={SOCIAL.linkedin} label="Seguinos en LinkedIn">
+                <LinkedinIcon />
+              </SocialLink>
+            )}
+            {SOCIAL.instagram && (
+              <SocialLink href={SOCIAL.instagram} label="Seguinos en Instagram">
+                <InstagramIcon />
+              </SocialLink>
+            )}
           </div>
         )}
       </div>
@@ -224,10 +293,22 @@ function FinalCTA() {
   );
 }
 
-
-function SocialLink({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
+function SocialLink({
+  href,
+  label,
+  children,
+}: {
+  href: string;
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 border border-white/40 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white hover:text-ciruela">
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-2 border border-white/40 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white hover:text-ciruela"
+    >
       {children}
       {label}
     </a>
@@ -249,7 +330,6 @@ function LinkedinIcon() {
 function InstagramIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
-
       <defs>
         <radialGradient id="igGrad" cx="30%" cy="110%" r="120%">
           <stop offset="0%" stopColor="#FED576" />
@@ -274,11 +354,35 @@ function Footer() {
           <p>© 2026 HUMA Labs. Gestión de personas, hecha por personas.</p>
         </div>
         <div className="flex gap-6">
-          {SOCIAL.linkedin && <a href={SOCIAL.linkedin} target="_blank" rel="noreferrer" className="hover:text-foreground">LinkedIn</a>}
-          {SOCIAL.instagram && <a href={SOCIAL.instagram} target="_blank" rel="noreferrer" className="hover:text-foreground">Instagram</a>}
-          <Link to="/privacidad" className="hover:text-foreground">Privacidad</Link>
-          <Link to="/terminos" className="hover:text-foreground">Términos</Link>
-          <Link to="/seguridad" className="hover:text-foreground">Seguridad</Link>
+          {SOCIAL.linkedin && (
+            <a
+              href={SOCIAL.linkedin}
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-foreground"
+            >
+              LinkedIn
+            </a>
+          )}
+          {SOCIAL.instagram && (
+            <a
+              href={SOCIAL.instagram}
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-foreground"
+            >
+              Instagram
+            </a>
+          )}
+          <Link to="/privacidad" className="hover:text-foreground">
+            Privacidad
+          </Link>
+          <Link to="/terminos" className="hover:text-foreground">
+            Términos
+          </Link>
+          <Link to="/seguridad" className="hover:text-foreground">
+            Seguridad
+          </Link>
         </div>
       </div>
     </footer>

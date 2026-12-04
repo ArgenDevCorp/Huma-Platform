@@ -1,4 +1,5 @@
 # HUMA iteration
+
 - [x] Correct onboarding selection, independent checklists, task persistence and drag controls; verify the complete flow.
 - [x] Verify and correct exit, cancellation and reactivation across payroll, records, offboarding and calendar.
 - [x] Complete draft recovery, new-hire validation and linked local preboarding documents.

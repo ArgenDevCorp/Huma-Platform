@@ -3,8 +3,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Mail, Send, X } from "lucide-react";
 import { HumiAvatar } from "@/components/humi-avatar";
 import {
-  HUMI_GREETING, SUPPORT_EMAIL, humiReply, menuReply, otherReply, sectionReply, taskReply,
-  type HumiChoice, type HumiReply,
+  HUMI_GREETING,
+  SUPPORT_EMAIL,
+  humiReply,
+  menuReply,
+  otherReply,
+  sectionReply,
+  taskReply,
+  type HumiChoice,
+  type HumiReply,
 } from "@/lib/humi";
 import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
@@ -24,8 +31,16 @@ export function HumiChat() {
 
   const store = usePeopleStore();
   const ctx = useMemo(() => {
-    const { counts, upcoming, leaving } = payrollModel(store, new Date().toLocaleDateString("sv-SE"));
-    return { active: counts.active, upcoming: upcoming.length, leaving: leaving.filter((p) => p.lifecycle === "En proceso de baja").length, exits: counts.exits };
+    const { counts, upcoming, leaving } = payrollModel(
+      store,
+      new Date().toLocaleDateString("sv-SE"),
+    );
+    return {
+      active: counts.active,
+      upcoming: upcoming.length,
+      leaving: leaving.filter((p) => p.lifecycle === "En proceso de baja").length,
+      exits: counts.exits,
+    };
   }, [store]);
 
   useEffect(() => {
@@ -55,10 +70,16 @@ export function HumiChat() {
 
   const choose = (c: HumiChoice) => {
     const reply =
-      c.kind === "section" ? () => sectionReply(c.id)
-      : c.kind === "task" ? () => taskReply(c.section, c.id)
-      : c.kind === "other" ? () => { window.setTimeout(() => inputRef.current?.focus(), 0); return otherReply(); }
-      : () => menuReply();
+      c.kind === "section"
+        ? () => sectionReply(c.id)
+        : c.kind === "task"
+          ? () => taskReply(c.section, c.id)
+          : c.kind === "other"
+            ? () => {
+                window.setTimeout(() => inputRef.current?.focus(), 0);
+                return otherReply();
+              }
+            : () => menuReply();
     respond(c.label, reply);
   };
 
@@ -81,25 +102,45 @@ export function HumiChat() {
               <p className="font-display text-base font-extrabold leading-tight">Humi</p>
               <p className="text-xs text-crema/75">Asistente de HUMA · responde al instante</p>
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar chat" className="rounded-full p-1.5 transition-colors hover:bg-crema/15">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Cerrar chat"
+              className="rounded-full p-1.5 transition-colors hover:bg-crema/15"
+            >
               <X className="h-4 w-4" />
             </button>
           </header>
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+          <div
+            ref={listRef}
+            className="flex-1 space-y-3 overflow-y-auto px-4 py-4"
+            aria-live="polite"
+          >
             {messages.map((m) => (
               <div key={m.id} className="space-y-2">
                 <div className={cn("flex", m.from === "user" ? "justify-end" : "items-end gap-2")}>
                   {m.from === "humi" && <HumiAvatar className="mb-0.5 h-7 w-7 shrink-0" />}
-                  <div className={cn("max-w-[85%] space-y-2 rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed", m.from === "user" ? "rounded-br-md bg-lima text-ciruela" : "rounded-bl-md bg-white/85 shadow-sm dark:bg-card/85")}>
+                  <div
+                    className={cn(
+                      "max-w-[85%] space-y-2 rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+                      m.from === "user"
+                        ? "rounded-br-md bg-lima text-ciruela"
+                        : "rounded-bl-md bg-white/85 shadow-sm dark:bg-card/85",
+                    )}
+                  >
                     <p>{m.text}</p>
                     {m.steps && (
                       <ol className="space-y-1.5">
                         {m.steps.map((s, i) => (
                           <li key={i} className="flex gap-2">
-                            {s.startsWith("💡") ? <span className="text-muted-foreground">{s}</span> : (
+                            {s.startsWith("💡") ? (
+                              <span className="text-muted-foreground">{s}</span>
+                            ) : (
                               <>
-                                <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ciruela text-[11px] font-bold text-crema">{i + 1}</span>
+                                <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ciruela text-[11px] font-bold text-crema">
+                                  {i + 1}
+                                </span>
                                 <span>{s}</span>
                               </>
                             )}
@@ -110,12 +151,19 @@ export function HumiChat() {
                     {(m.links?.length || m.support) && (
                       <div className="flex flex-wrap gap-1.5 pt-0.5">
                         {m.links?.map((l) => (
-                          <Link key={l.to + l.label} to={l.to} className="inline-flex items-center gap-1 rounded-full border border-ciruela/20 bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-rosa/25">
+                          <Link
+                            key={l.to + l.label}
+                            to={l.to}
+                            className="inline-flex items-center gap-1 rounded-full border border-ciruela/20 bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-rosa/25"
+                          >
                             {l.label} <ArrowRight className="h-3 w-3" />
                           </Link>
                         ))}
                         {m.support && (
-                          <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Consulta desde HUMA")}`} className="inline-flex items-center gap-1 rounded-full bg-ciruela px-2.5 py-1 text-xs font-medium text-crema transition-opacity hover:opacity-90">
+                          <a
+                            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Consulta desde HUMA")}`}
+                            className="inline-flex items-center gap-1 rounded-full bg-ciruela px-2.5 py-1 text-xs font-medium text-crema transition-opacity hover:opacity-90"
+                          >
                             <Mail className="h-3 w-3" /> {SUPPORT_EMAIL}
                           </a>
                         )}
@@ -133,9 +181,11 @@ export function HumiChat() {
                         onClick={() => choose(c)}
                         className={cn(
                           "rounded-full border bg-white/70 px-3 py-1.5 text-left text-xs transition-colors dark:bg-card/70",
-                          c.kind === "menu" ? "border-dashed border-border text-muted-foreground hover:text-foreground"
-                            : c.kind === "other" ? "border-ciruela/30 font-medium hover:bg-rosa/25"
-                            : "border-border hover:border-primary/40 hover:bg-rosa/25",
+                          c.kind === "menu"
+                            ? "border-dashed border-border text-muted-foreground hover:text-foreground"
+                            : c.kind === "other"
+                              ? "border-ciruela/30 font-medium hover:bg-rosa/25"
+                              : "border-border hover:border-primary/40 hover:bg-rosa/25",
                         )}
                       >
                         {c.label}
@@ -148,14 +198,29 @@ export function HumiChat() {
             {typing && (
               <div className="flex items-end gap-2">
                 <HumiAvatar className="mb-0.5 h-7 w-7 shrink-0" />
-                <div className="flex gap-1 rounded-2xl rounded-bl-md bg-white/85 px-3.5 py-3 dark:bg-card/85" aria-label="Humi está escribiendo">
-                  {[0, 1, 2].map((i) => <span key={i} className="humi-dot h-1.5 w-1.5 rounded-full bg-ciruela/60" style={{ animationDelay: `${i * 0.15}s` }} />)}
+                <div
+                  className="flex gap-1 rounded-2xl rounded-bl-md bg-white/85 px-3.5 py-3 dark:bg-card/85"
+                  aria-label="Humi está escribiendo"
+                >
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className="humi-dot h-1.5 w-1.5 rounded-full bg-ciruela/60"
+                      style={{ animationDelay: `${i * 0.15}s` }}
+                    />
+                  ))}
                 </div>
               </div>
             )}
           </div>
 
-          <form onSubmit={(e) => { e.preventDefault(); ask(input); }} className="flex items-center gap-2 border-t border-border/60 bg-white/60 p-3 backdrop-blur-sm dark:bg-card/60">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask(input);
+            }}
+            className="flex items-center gap-2 border-t border-border/60 bg-white/60 p-3 backdrop-blur-sm dark:bg-card/60"
+          >
             <input
               ref={inputRef}
               value={input}
@@ -164,7 +229,12 @@ export function HumiChat() {
               aria-label="Tu pregunta para Humi"
               className="h-10 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-            <button type="submit" disabled={!input.trim() || typing} aria-label="Enviar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ciruela text-crema transition-opacity disabled:opacity-40">
+            <button
+              type="submit"
+              disabled={!input.trim() || typing}
+              aria-label="Enviar"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ciruela text-crema transition-opacity disabled:opacity-40"
+            >
               <Send className="h-4 w-4" />
             </button>
           </form>

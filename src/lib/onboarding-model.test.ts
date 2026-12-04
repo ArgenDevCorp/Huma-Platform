@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  checklistFor, checklistPending, checklistStats, markStepDone,
-  offboardingChecklistFor, pendingAcross, validIsoDate, validTask,
+  checklistFor,
+  checklistPending,
+  checklistStats,
+  markStepDone,
+  offboardingChecklistFor,
+  pendingAcross,
+  validIsoDate,
+  validTask,
 } from "@/lib/onboarding-model";
 import { reorderTask } from "@/lib/task-order";
 
