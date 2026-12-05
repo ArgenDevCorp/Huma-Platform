@@ -39,6 +39,7 @@ export default {
     cancelled: "Exit cancelled",
     cancelExit: "Cancel exit",
     checklistComplete: "Checklist completed",
+    completeExit: "Close exit",
   },
   stats: {
     inProgress: "Exits in progress",
@@ -99,6 +100,7 @@ export default {
     phaseCreated: "Phase created",
     exitAlreadyDone: "The exit has already been finalized. Reactivate the employee from Payroll.",
     exitCancelled: "Exit cancelled",
+    exitCompleted: "Exit closed",
   },
   retry: "Try again",
 };

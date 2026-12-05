@@ -2,8 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { translate, useT } from "@/lib/i18n";
 import { PageTitle } from "@/components/page-title";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { readCustomEvents, writeCustomEvents } from "@/lib/calendar-store";
+import {
+  addDays,
+  coversDay,
+  googleCalendarDates,
+  overlapsRange,
+  yearsInRange,
+} from "@/lib/calendar-range";
 import {
   Cake,
   Sparkles,
@@ -157,11 +164,12 @@ function todayParts(iso: string) {
 
 // Automatic events come from the shared people model: that way exits,
 // cancellations and reactivations in Payroll also show up in the calendar.
-function autoEventsFor(people: PayrollPerson[], year: number, month: number): CalEvent[] {
-  const prefix = `${year}-${pad(month + 1)}`;
-  const out: CalEvent[] = peopleEvents(people, year).filter((e) => e.date.startsWith(prefix));
+function autoEventsFor(people: PayrollPerson[], from: string, to: string): CalEvent[] {
+  const out: CalEvent[] = yearsInRange(from, to)
+    .flatMap((y) => peopleEvents(people, y))
+    .filter((e) => overlapsRange(e, from, to));
   // Sample company event
-  if (month === 5 && year === 2025) {
+  if (overlapsRange({ date: "2025-06-30" }, from, to)) {
     out.push({
       id: "co-1",
       date: "2025-06-30",
@@ -203,13 +211,19 @@ function CalendarPage() {
     new Set<EventType>(["birthday", "anniversary", "firstMonth", "hire", "exit", "company"]),
   );
 
-  const auto = useMemo(() => autoEventsFor(people, year, month), [people, year, month]);
+  // Events of a date range: multi-day events count on every day they cover, so an event that
+  // starts in the previous month (or week) still shows up.
+  const eventsIn = useCallback(
+    (from: string, to: string) =>
+      [
+        ...autoEventsFor(people, from, to),
+        ...custom.filter((c) => overlapsRange(c, from, to)),
+      ].filter((e) => activeTypes.has(e.type)),
+    [people, custom, activeTypes],
+  );
   const all = useMemo(
-    () =>
-      [...auto, ...custom.filter((c) => c.date.startsWith(`${year}-${pad(month + 1)}`))].filter(
-        (e) => activeTypes.has(e.type),
-      ),
-    [auto, custom, year, month, activeTypes],
+    () => eventsIn(fmt(year, month, 1), fmt(year, month, new Date(year, month + 1, 0).getDate())),
+    [eventsIn, year, month],
   );
 
   const byDay = useMemo(() => {
@@ -331,16 +345,16 @@ function CalendarPage() {
     d.setDate(d.getDate() + i);
     return d;
   });
+  const weekFrom = fmt(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
+  const weekTo = addDays(weekFrom, 6);
+  const weekEvents = useMemo(() => eventsIn(weekFrom, weekTo), [eventsIn, weekFrom, weekTo]);
 
   // Gmail compose helper
   const gmail = (subject: string, body: string) =>
     `https://mail.google.com/mail/?view=cm&fs=1&to=&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
-  const gcal = (title: string, startISO: string, endISO?: string) => {
-    const s = startISO.replace(/-/g, "");
-    const e = (endISO ?? startISO).replace(/-/g, "");
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${s}/${e}`;
-  };
+  const gcal = (title: string, startISO: string, endISO?: string) =>
+    `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${googleCalendarDates(startISO, endISO)}`;
 
   const eventActions = (ev: CalEvent): { icon: LucideIcon; label: string; href: string }[] => {
     const who = ev.person ?? ev.title;
@@ -625,7 +639,7 @@ function CalendarPage() {
           <div className="grid grid-cols-7 min-h-[320px]">
             {weekDays.map((d) => {
               const ds = fmt(d.getFullYear(), d.getMonth(), d.getDate());
-              const dayEvs = all.filter((e) => e.date === ds);
+              const dayEvs = weekEvents.filter((e) => coversDay(e, ds));
               return (
                 <div
                   key={ds}
@@ -692,7 +706,7 @@ function CalendarPage() {
                 >
                   <span className="text-base font-black leading-none">{pad(day)}</span>
                   <span className="mt-0.5 text-[9px] uppercase tracking-wider">
-                    {t(MONTH_KEYS[month]).slice(0, 3)}
+                    {t(MONTH_KEYS[Number(e.date.slice(5, 7)) - 1]).slice(0, 3)}
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">

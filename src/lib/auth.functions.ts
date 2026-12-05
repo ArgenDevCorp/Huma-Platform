@@ -48,7 +48,7 @@ const password = z.string().min(8).max(72);
 const name = z.string().trim().min(1).max(100);
 
 export const loginFn = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         email,
@@ -77,7 +77,7 @@ export const getCurrentUserFn = createServerFn({ method: "GET" }).handler(async 
  * caller where to send an anonymous visitor, with a sanitised return path.
  */
 export const requireSessionFn = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => z.object({ path: z.string().max(2048) }).parse(d))
+  .validator((d: unknown) => z.object({ path: z.string().max(2048) }).parse(d))
   .handler(async ({ data }) => {
     const session = await getSession();
     if (session && session.memberships.length > 0) {
@@ -87,7 +87,7 @@ export const requireSessionFn = createServerFn({ method: "GET" })
   });
 
 export const requestPasswordResetFn = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ email }).parse(d))
+  .validator((d: unknown) => z.object({ email }).parse(d))
   .handler(async ({ data }) => {
     try {
       await actions.requestPasswordReset(data.email);
@@ -99,7 +99,7 @@ export const requestPasswordResetFn = createServerFn({ method: "POST" })
   });
 
 export const resetPasswordFn = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z
       .object({
         password,
@@ -112,16 +112,16 @@ export const resetPasswordFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => actions.resetPassword(data));
 
 export const getInvitationFn = createServerFn({ method: "GET" })
-  .inputValidator((d: unknown) => z.object({ token: z.string().max(256) }).parse(d))
+  .validator((d: unknown) => z.object({ token: z.string().max(256) }).parse(d))
   .handler(async ({ data }) => actions.previewInvitation(data.token));
 
 export const acceptInvitationFn = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
+  .validator((d: unknown) =>
     z.object({ token: z.string().max(256), firstName: name, lastName: name, password }).parse(d),
   )
   .handler(async ({ data }) => actions.acceptInvitation(data));
 
 export const switchOrganizationFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator((d: unknown) => z.object({ organizationId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ organizationId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => ({ ok: await actions.switchOrganization(data.organizationId) }));

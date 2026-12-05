@@ -111,6 +111,8 @@ type LeavingCard = {
   nextAction: string;
   owner: string;
   initials: string;
+  /** Exit date reached: the process can be closed (`complete_offboarding`). */
+  due: boolean;
 };
 
 // Formats an ISO date (YYYY-MM-DD) as a numeric date in the active language.
@@ -401,6 +403,9 @@ function PeopleInProgress({
   onSelect,
   onCancelExit,
   canCancel,
+  onComplete,
+  canComplete,
+  completingId,
   people,
 }: {
   selected: string;
@@ -408,6 +413,10 @@ function PeopleInProgress({
   onCancelExit: (p: { id: string; name: string }) => void;
   /** payroll:edit or offboarding:edit (same gate as `cancel_exit`). */
   canCancel: boolean;
+  onComplete: (p: { id: string; name: string }) => void;
+  /** offboarding:edit (same gate as `complete_offboarding`). */
+  canComplete: boolean;
+  completingId: string | null;
   people: LeavingCard[];
 }) {
   const { t } = useT();
@@ -474,17 +483,31 @@ function PeopleInProgress({
                 >
                   {t("offboarding.people.view")}
                 </Button>
-                <Button
-                  variant="outline"
-                  className="gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 dark:text-rose-300"
-                  disabled={!canCancel}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCancelExit({ id: p.id, name: p.name });
-                  }}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> {t("offboarding.people.cancelExit")}
-                </Button>
+                {p.due ? (
+                  <Button
+                    variant="outline"
+                    className="gap-1.5"
+                    disabled={!canComplete || completingId !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onComplete({ id: p.id, name: p.name });
+                    }}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" /> {t("offboarding.people.completeExit")}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    className="gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 dark:text-rose-300"
+                    disabled={!canCancel}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCancelExit({ id: p.id, name: p.name });
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> {t("offboarding.people.cancelExit")}
+                  </Button>
+                )}
               </div>
             </div>
           );
@@ -515,6 +538,7 @@ function OffboardingModule() {
   );
   const [cancelPerson, setCancelPerson] = useState<{ id: string; name: string } | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [completingId, setCompletingId] = useState<string | null>(null);
 
   // ---- Checklists: one per person, stored on the server (kind "offboarding") ----
   const { orgId } = useActiveOrg();
@@ -664,6 +688,7 @@ function OffboardingModule() {
         .map((w) => w[0])
         .slice(0, 2)
         .join(""),
+      due: p.stage === "offboarding" && p.exitDate <= today,
     };
   });
 
@@ -701,6 +726,21 @@ function OffboardingModule() {
       toast.error(t(`people.errors.${code}`));
     } finally {
       setCancelling(false);
+    }
+  };
+
+  // After the exit date the process stays open until someone closes it (stage → exited).
+  const completeExit = async (person: { id: string; name: string }) => {
+    if (completingId) return;
+    setCompletingId(person.id);
+    try {
+      await actions.completeOffboarding(person);
+      toast.success(t("offboarding.toast.exitCompleted"));
+    } catch (error) {
+      const code = error instanceof PeopleActionError ? error.code : peopleErrorCode(error);
+      toast.error(t(`people.errors.${code}`));
+    } finally {
+      setCompletingId(null);
     }
   };
 
@@ -920,6 +960,9 @@ function OffboardingModule() {
         selected={current?.id ?? ""}
         onSelect={selectAndScroll}
         canCancel={canCancel}
+        canComplete={canEditChecklist}
+        completingId={completingId}
+        onComplete={(p) => void completeExit(p)}
         onCancelExit={(p) => {
           const person = model.all.find((x) => x.id === p.id);
           if (person?.lifecycle === "En proceso de baja") setCancelPerson(p);

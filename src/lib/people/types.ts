@@ -202,7 +202,16 @@ export type PayrollSortKey =
   | "hireDate"
   | "exitDate"
   | "tenure"
-  | "fileNumber";
+  | "fileNumber"
+  | "modality"
+  | "birthday"
+  | "lead"
+  | "workEmail"
+  | "personalEmail"
+  | "exitType"
+  | "reason"
+  | "rehireable"
+  | "lifecycle";
 
 // ---------------------------------------------------------------------------
 // Errors

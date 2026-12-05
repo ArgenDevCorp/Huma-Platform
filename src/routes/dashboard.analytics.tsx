@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { toCsv } from "@/lib/csv";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState } from "react";
@@ -1807,7 +1808,6 @@ function DownloadDialog({
   const fmt = (d: string) => d.split("-").reverse().join("/");
 
   const downloadCsv = () => {
-    const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const rows: (string | number)[][] = [
       [t("analytics.download.csv.heading")],
       [t("analytics.download.csv.period"), `${fmt(period.from)} – ${fmt(period.to)}`],
@@ -1855,7 +1855,7 @@ function DownloadDialog({
       [t("analytics.download.csv.insights")],
       ...data.smartInsights.map((insight) => [insight]),
     ];
-    const csv = rows.map((r) => r.map(q).join(",")).join("\r\n");
+    const csv = toCsv(rows);
     downloadBlob(
       new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
       `huma-analytics-${period.from}-a-${period.to}.csv`,

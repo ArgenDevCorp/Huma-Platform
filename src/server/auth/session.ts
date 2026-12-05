@@ -1,5 +1,5 @@
 import type { User } from "@supabase/supabase-js";
-import { setResponseStatus } from "@tanstack/react-start/server";
+import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
 import { DEFAULT_TIMEZONE } from "@/lib/org-today";
 import { createAuthClient, createUserClient } from "./clients";
 import {
@@ -106,9 +106,39 @@ type MembershipRow = {
  * cookies) when there is no valid session. Profile and memberships are read with
  * the user's own token, so RLS decides what is visible.
  */
-export async function getSession(fresh?: CookieTokens): Promise<Session | null> {
+export function getSession(fresh?: CookieTokens): Promise<Session | null> {
   // `fresh` covers the request that just signed in: request cookies are still the old ones.
-  const tokens = fresh ?? readTokens();
+  if (fresh) return loadSession(fresh);
+  const request = currentRequest();
+  if (!request) return loadSession(readTokens());
+  // One read (and at most one refresh) per request: the route guard and the loader's
+  // server functions share it during SSR. Request cookies never change mid-request,
+  // so the memoized result is what every later read would compute anyway; reading
+  // again would only rotate the refresh token again and rewrite the cookies.
+  const cached = sessionByRequest.get(request);
+  if (cached) return cached;
+  const pending = loadSession(readTokens());
+  sessionByRequest.set(request, pending);
+  // A failure (network, Auth down) must not stick for the rest of the request.
+  pending.catch(() => {
+    if (sessionByRequest.get(request) === pending) sessionByRequest.delete(request);
+  });
+  return pending;
+}
+
+/** Per-request memo, keyed by the Request object so it is freed with the request. */
+const sessionByRequest = new WeakMap<Request, Promise<Session | null>>();
+
+function currentRequest(): Request | null {
+  try {
+    return getRequest() ?? null;
+  } catch {
+    // Outside a request context (scripts, tests): no memoization.
+    return null;
+  }
+}
+
+async function loadSession(tokens: CookieTokens): Promise<Session | null> {
   const resolved = await resolveAccessToken(tokens);
   if (!resolved) {
     const { accessToken, refreshToken } = tokens;
