@@ -99,6 +99,9 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "absence_types", scope: "org", orderBy: ["id"] },
   { table: "absences", scope: "org", orderBy: ["id"] },
   { table: "absence_balance_adjustments", scope: "org", orderBy: ["id"] },
+  // B13 part C: leader alert settings and the log of sent alerts.
+  { table: "leader_alert_settings", scope: "org", orderBy: ["milestone"] },
+  { table: "leader_alert_log", scope: "org", orderBy: ["id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 
