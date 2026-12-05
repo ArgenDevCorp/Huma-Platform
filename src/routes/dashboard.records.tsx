@@ -44,6 +44,7 @@ import {
   HelpCircle,
   Folder,
   UploadCloud,
+  Pencil,
 } from "lucide-react";
 import {
   Dialog,
@@ -61,6 +62,7 @@ import {
   SelectValue as UiSelectValue,
 } from "@/components/ui/select";
 import { NewHireWizard, PendingDrafts } from "@/components/new-hire-wizard";
+import { EmployeeEditDialog } from "@/components/employee-edit-dialog";
 import type { PayrollPerson } from "@/lib/people/model";
 import {
   useActiveOrg,
@@ -772,10 +774,12 @@ function RecordDetailPanel({
   r,
   canUpload,
   canCreateFolder,
+  canEdit,
 }: {
   r: EnrichedRecord;
   canUpload: boolean;
   canCreateFolder: boolean;
+  canEdit: boolean;
 }) {
   const { t } = useT();
   const detail = useEmployeeDetail(r.id);
@@ -784,6 +788,7 @@ function RecordDetailPanel({
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const files = useEmployeeFiles(r.id);
   const actions = useFileActions();
   const merged = useMemo<DocFolder[]>(() => {
@@ -833,10 +838,25 @@ function RecordDetailPanel({
         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {t("records.detail.eyebrow")}
         </p>
-        <h3 className="mt-1 text-xl font-bold">{r.name}</h3>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xl font-bold">{r.name}</h3>
+          {canEdit && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setEditOpen(true)}
+            >
+              <Pencil className="h-3.5 w-3.5" /> {t("employeeEdit.action")}
+            </Button>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">
           {r.role} · {r.area} · {t("records.detail.fileNumberShort", { fileNumber: r.fileNumber })}
         </p>
+        {canEdit && (
+          <EmployeeEditDialog employeeId={r.id} open={editOpen} onOpenChange={setEditOpen} />
+        )}
       </div>
 
       {detail.data?.sensitiveUnavailable && (
@@ -1017,6 +1037,7 @@ function RecordsList({
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [uploadFor, setUploadFor] = useState<EnrichedRecord | null>(null);
+  const [editFor, setEditFor] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
   const model = usePayrollModel();
   const allRecords = useMemo<EnrichedRecord[]>(
@@ -1326,6 +1347,16 @@ function RecordsList({
                             variant="outline"
                             size="sm"
                             className="gap-1.5"
+                            onClick={() => setEditFor(r.id)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" /> {t("employeeEdit.action")}
+                          </Button>
+                        )}
+                        {canUpload && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="gap-1.5"
                             onClick={() => setUploadFor(r)}
                           >
                             <UploadCloud className="h-3.5 w-3.5" /> {t("records.table.uploadFile")}
@@ -1361,6 +1392,7 @@ function RecordsList({
                           r={r}
                           canUpload={canUpload}
                           canCreateFolder={canEditRecords}
+                          canEdit={canUpload}
                         />
                       </TableCell>
                     </TableRow>
@@ -1421,6 +1453,15 @@ function RecordsList({
           }}
           personId={uploadFor.id}
           personName={uploadFor.name}
+        />
+      )}
+      {canUpload && editFor && (
+        <EmployeeEditDialog
+          employeeId={editFor}
+          open={!!editFor}
+          onOpenChange={(v) => {
+            if (!v) setEditFor(null);
+          }}
         />
       )}
     </div>
