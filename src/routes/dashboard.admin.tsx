@@ -22,24 +22,11 @@ import {
   Pencil,
   Mail,
   Sparkles,
-  CreditCard,
-  CalendarClock,
+  Info,
   ArrowUpRight,
   ArrowDownRight,
 } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  billingCycle,
-  fmtDate,
-  fmtUsd,
-  planById,
-  planChangeQuote,
-  readBilling,
-  settleBilling,
-  writeBilling,
-  type Billing,
-} from "@/lib/billing";
-import { COUNTRIES, formatLocal, getExchangeRates, type FxRates } from "@/lib/fx";
+import { fmtDate, fmtUsd, planById } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -205,9 +192,6 @@ function PresetSelect({
 function Admin() {
   const { t } = useT();
   const [planId, setPlanId] = useState<Plan["id"]>("pro");
-  const today = new Date().toLocaleDateString("sv-SE");
-  const [billing, setBilling] = useState<Billing | null>(null);
-  const [fx, setFx] = useState<FxRates | null>(null);
   // The price depends on the payroll's active employees (server roster).
   const seats = usePayrollModel().active.length;
   // Admin count for the plan limits (B7 moves the limits to the server).
@@ -216,75 +200,24 @@ function Admin() {
   const adminCount = members.filter((m) => !hasMatrix(m.role)).length;
   const collabCount = members.length - adminCount;
   useEffect(() => {
-    // Bring monthly charges up to date and apply the scheduled downgrade if it is due.
-    const stored = readPlanId();
-    const settled = settleBilling(readBilling(stored, today, seats), stored, today, seats);
-    setPlanId(settled.planId);
-    writePlanId(settled.planId);
-    setBilling(settled.billing);
-    writeBilling(settled.billing);
-    if (settled.applied)
-      toast.info(translate("admin.toasts.planApplied", { plan: settled.applied.name }));
-    getExchangeRates().then(setFx);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [today]);
+    setPlanId(planById(readPlanId()).id);
+  }, []);
   const plan = PLANS.find((p) => p.id === planId) ?? PLANS[1];
-  // Choosing a plan opens the confirmation with what will be charged.
+  // Choosing a plan opens a confirmation with the new limits and list price. There is no
+  // online charge: billing is handled with the HUMA team until B7.
   const [target, setTarget] = useState<Plan | null>(null);
-  const [accepted, setAccepted] = useState(false);
   const choosePlan = (p: Plan) => {
     setTarget(p);
-    setAccepted(false);
     setPlanModalOpen(false);
   };
-  const country = COUNTRIES.find((c) => c.code === billing?.method.countryCode) ?? COUNTRIES[0];
-  const local = (usd: number) =>
-    fx && country.currency !== "USD" ? ` (≈ ${formatLocal(usd, country, fx)})` : "";
-  const methodLabel = billing
-    ? t("admin.billing.methodLabel", { brand: billing.method.brand, last4: billing.method.last4 })
-    : "";
-  const saveBilling = (b: Billing) => {
-    setBilling(b);
-    writeBilling(b);
-  };
   const confirmChange = () => {
-    if (!target || !billing) return;
-    const q = planChangeQuote(plan, target, billing.since, today, seats);
-    if (q.kind === "upgrade") {
-      setPlanId(target.id);
-      writePlanId(target.id);
-      // If there was a scheduled downgrade, it is cancelled.
-      saveBilling({
-        ...billing,
-        scheduled: undefined,
-        history: [
-          ...billing.history,
-          {
-            date: today,
-            concept: t("admin.billing.changeConcept", { from: plan.name, to: target.name }),
-            usd: q.amount,
-          },
-        ],
-      });
-      toast.success(t("admin.toasts.planChanged", { plan: target.name }), {
-        description: t("admin.toasts.planChangedDesc", {
-          amount: fmtUsd(q.amount),
-          method: methodLabel,
-        }),
-      });
-    } else {
-      saveBilling({ ...billing, scheduled: { planId: target.id, on: q.effective } });
-      toast.success(
-        t("admin.toasts.changeScheduled", { plan: target.name, date: fmtDate(q.effective) }),
-        { description: t("admin.toasts.changeScheduledDesc", { plan: plan.name }) },
-      );
-    }
+    if (!target) return;
+    setPlanId(target.id);
+    writePlanId(target.id);
+    toast.success(t("admin.toasts.planChanged", { plan: target.name }), {
+      description: t("admin.toasts.planChangedOffline"),
+    });
     setTarget(null);
-  };
-  const cancelScheduled = () => {
-    if (!billing) return;
-    saveBilling({ ...billing, scheduled: undefined });
-    toast.success(t("admin.toasts.keepPlan", { plan: plan.name }));
   };
   const [planModalOpen, setPlanModalOpen] = useState(false);
 
@@ -332,132 +265,60 @@ function Admin() {
         </Card>
       )}
 
-      {billing &&
-        (() => {
-          const cycle = billingCycle(billing.since, today);
-          const nextPlan =
-            billing.scheduled && billing.scheduled.on <= cycle.next
-              ? planById(billing.scheduled.planId)
-              : plan;
-          return (
-            <section className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="h-6 w-1 rounded-full" style={{ background: VIOLET }} />
-                <h2 className="text-lg font-bold uppercase tracking-tight">
-                  {t("admin.sections.planBilling")}
-                </h2>
-              </div>
-              <div className="grid gap-3 md:grid-cols-3">
-                <Card className="p-5">
-                  <p className="text-xs text-muted-foreground">{t("admin.billing.currentPlan")}</p>
-                  <p className="mt-1 font-display text-2xl font-extrabold">{plan.name}</p>
-                  <p className="text-sm">
-                    {t("admin.billing.perMonth", { amount: fmtUsd(priceFor(plan, seats)) })}
-                    {local(priceFor(plan, seats))}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("admin.billing.seatsDetail", {
-                      seats,
-                      perSeat: fmtUsd(plan.perSeat),
-                      minimum: fmtUsd(plan.minimum),
-                    })}
-                  </p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="mt-3 gap-1.5"
-                    onClick={() => setPlanModalOpen(true)}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" /> {t("admin.actions.changePlan")}
-                  </Button>
-                </Card>
-                <Card className="p-5">
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CalendarClock className="h-3.5 w-3.5" /> {t("admin.billing.nextCharge")}
-                  </p>
-                  <p className="mt-1 font-display text-2xl font-extrabold">{fmtDate(cycle.next)}</p>
-                  <p className="text-sm">
-                    {t("admin.billing.nextChargeDetail", {
-                      amount: fmtUsd(priceFor(nextPlan, seats)),
-                      plan: nextPlan.name,
-                    })}
-                    {local(priceFor(nextPlan, seats))}
-                  </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {t("admin.billing.chargeDay", {
-                      day: Number(billing.since.slice(8, 10)),
-                      since: fmtDate(billing.since),
-                    })}
-                  </p>
-                </Card>
-                <Card className="p-5">
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CreditCard className="h-3.5 w-3.5" /> {t("admin.billing.paymentMethod")}
-                  </p>
-                  <p className="mt-1 font-display text-2xl font-extrabold">
-                    {billing.method.brand} •••• {billing.method.last4}
-                  </p>
-                  <p className="text-sm">
-                    {country.flag} {country.name} · {country.currency}
-                  </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {t("admin.billing.changeMethodTo", { email: SUPPORT_EMAIL })}
-                  </p>
-                </Card>
-              </div>
-              {needsEnterprise(seats) && (
-                <Card className="flex flex-wrap items-center justify-between gap-3 border-celeste bg-celeste/25 p-4">
-                  <p className="text-sm">{rich(t("admin.billing.enterprise", { seats }))}</p>
-                  <Button size="sm" variant="outline" asChild>
-                    <a
-                      href={mailtoHref(
-                        SALES_EMAIL,
-                        t("admin.billing.enterpriseMailSubject"),
-                        t("admin.billing.enterpriseMailBody", { seats }),
-                      )}
-                    >
-                      {t("admin.billing.talkToSales")}
-                    </a>
-                  </Button>
-                </Card>
-              )}
-              {billing.scheduled && (
-                <Card className="flex flex-wrap items-center justify-between gap-3 border-rosa bg-rosa/15 p-4">
-                  <p className="text-sm">
-                    {rich(
-                      t("admin.billing.scheduled", {
-                        date: fmtDate(billing.scheduled.on),
-                        from: plan.name,
-                        to: planById(billing.scheduled.planId).name,
-                      }),
-                    )}
-                  </p>
-                  <Button size="sm" variant="outline" onClick={cancelScheduled}>
-                    {t("admin.billing.cancelChange")}
-                  </Button>
-                </Card>
-              )}
-              <Card className="p-5">
-                <p className="mb-3 text-sm font-semibold">{t("admin.billing.recentCharges")}</p>
-                <ul className="divide-y divide-border text-sm">
-                  {[...billing.history]
-                    .sort((x, y) => y.date.localeCompare(x.date))
-                    .slice(0, 6)
-                    .map((c, i) => (
-                      <li
-                        key={i}
-                        className="flex flex-wrap items-center justify-between gap-2 py-2"
-                      >
-                        <span className="text-muted-foreground">{fmtDate(c.date)}</span>
-                        <span className="flex-1 px-2">{c.concept}</span>
-                        <span className="font-semibold">{fmtUsd(c.usd)}</span>
-                      </li>
-                    ))}
-                </ul>
-              </Card>
-            </section>
-          );
-        })()}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="h-6 w-1 rounded-full" style={{ background: VIOLET }} />
+          <h2 className="text-lg font-bold uppercase tracking-tight">
+            {t("admin.sections.planBilling")}
+          </h2>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Card className="p-5">
+            <p className="text-xs text-muted-foreground">{t("admin.billing.currentPlan")}</p>
+            <p className="mt-1 font-display text-2xl font-extrabold">{plan.name}</p>
+            <p className="text-sm">
+              {t("admin.billing.perMonth", { amount: fmtUsd(priceFor(plan, seats)) })}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("admin.billing.seatsDetail", {
+                seats,
+                perSeat: fmtUsd(plan.perSeat),
+                minimum: fmtUsd(plan.minimum),
+              })}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-3 gap-1.5"
+              onClick={() => setPlanModalOpen(true)}
+            >
+              <Sparkles className="h-3.5 w-3.5" /> {t("admin.actions.changePlan")}
+            </Button>
+          </Card>
+          <Card className="p-5">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Info className="h-3.5 w-3.5" /> {t("admin.billing.onlineTitle")}
+            </p>
+            <p className="mt-2 text-sm">{t("admin.billing.comingSoon")}</p>
+          </Card>
+        </div>
+        {needsEnterprise(seats) && (
+          <Card className="flex flex-wrap items-center justify-between gap-3 border-celeste bg-celeste/25 p-4">
+            <p className="text-sm">{rich(t("admin.billing.enterprise", { seats }))}</p>
+            <Button size="sm" variant="outline" asChild>
+              <a
+                href={mailtoHref(
+                  SALES_EMAIL,
+                  t("admin.billing.enterpriseMailSubject"),
+                  t("admin.billing.enterpriseMailBody", { seats }),
+                )}
+              >
+                {t("admin.billing.talkToSales")}
+              </a>
+            </Button>
+          </Card>
+        )}
+      </section>
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
@@ -510,12 +371,9 @@ function Admin() {
       >
         <DialogContent className="max-w-lg">
           {target &&
-            billing &&
             (() => {
-              const q = planChangeQuote(plan, target, billing.since, today, seats);
-              const up = q.kind === "upgrade";
-              const admins = adminCount;
-              const overLimit = !up && admins > target.admins;
+              const up = priceFor(target, seats) > priceFor(plan, seats);
+              const overLimit = adminCount > target.admins;
               return (
                 <>
                   <DialogHeader>
@@ -555,104 +413,28 @@ function Admin() {
                     {rich(
                       t("admin.confirm.pricing", {
                         seats,
-                        fromPrice: fmtUsd(q.fromPrice),
+                        fromPrice: fmtUsd(priceFor(plan, seats)),
                         from: plan.name,
-                        nextAmount: fmtUsd(q.nextAmount),
+                        nextAmount: fmtUsd(priceFor(target, seats)),
                         to: target.name,
                       }),
                     )}
                   </p>
-                  {up ? (
-                    <div className="space-y-2 text-sm">
-                      <p>
-                        {rich(
-                          t("admin.confirm.upCycle", {
-                            start: fmtDate(q.cycle.start),
-                            next: fmtDate(q.cycle.next),
-                            daysLeft: q.cycle.daysLeft,
-                            totalDays: q.cycle.totalDays,
-                          }),
-                        )}
-                      </p>
-                      <div className="rounded-xl border-2 border-ciruela p-4">
-                        <p>{rich(t("admin.confirm.upCharge", { method: methodLabel }))}</p>
-                        <p className="mt-1 font-display text-3xl font-extrabold">
-                          {fmtUsd(q.amount)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {t("admin.confirm.upFormula", {
-                            nextAmount: fmtUsd(q.nextAmount),
-                            fromPrice: fmtUsd(q.fromPrice),
-                            daysLeft: q.cycle.daysLeft,
-                            totalDays: q.cycle.totalDays,
-                          })}
-                          {local(q.amount)}
-                        </p>
-                      </div>
-                      <p className="text-muted-foreground">
-                        {t("admin.confirm.upAfter", {
-                          next: fmtDate(q.cycle.next),
-                          nextAmount: fmtUsd(q.nextAmount),
-                          local: local(q.nextAmount),
-                        })}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-2 text-sm">
-                      <p>
-                        {rich(
-                          t("admin.confirm.downApply", {
-                            date: fmtDate(q.effective),
-                            plan: plan.name,
-                          }),
-                        )}
-                      </p>
-                      <p>
-                        {rich(
-                          t("admin.confirm.downCharge", {
-                            date: fmtDate(q.effective),
-                            amount: fmtUsd(q.nextAmount),
-                            method: methodLabel,
-                            local: local(q.nextAmount),
-                          }),
-                        )}
-                      </p>
-                      {overLimit && (
-                        <p className="rounded-xl bg-rosa/25 p-3">
-                          {t("admin.confirm.overLimit", {
-                            date: fmtDate(q.effective),
-                            plan: target.name,
-                            admins,
-                            max: target.admins,
-                          })}
-                        </p>
-                      )}
-                    </div>
+                  <p className="text-sm text-muted-foreground">{t("admin.confirm.offline")}</p>
+                  {overLimit && (
+                    <p className="rounded-xl bg-rosa/25 p-3 text-sm">
+                      {t("admin.confirm.overLimitNow", {
+                        plan: target.name,
+                        admins: adminCount,
+                        max: target.admins,
+                      })}
+                    </p>
                   )}
-                  <label className="flex items-start gap-2 text-sm">
-                    <Checkbox
-                      checked={accepted}
-                      onCheckedChange={(v) => setAccepted(v === true)}
-                      className="mt-0.5"
-                    />
-                    <span>
-                      {up
-                        ? t("admin.confirm.acceptUp", { amount: fmtUsd(q.amount) })
-                        : t("admin.confirm.acceptDown", {
-                            plan: target.name,
-                            date: fmtDate(q.effective),
-                          })}
-                    </span>
-                  </label>
                   <DialogFooter className="gap-2">
                     <Button variant="ghost" onClick={() => setTarget(null)}>
-                      Cancelar
+                      {t("admin.confirm.cancel")}
                     </Button>
-                    <Button disabled={!accepted} onClick={confirmChange}>
-                      {up
-                        ? t("admin.confirm.payButton", { amount: fmtUsd(q.amount) })
-                        : t("admin.confirm.scheduleButton")}
-                    </Button>
+                    <Button onClick={confirmChange}>{t("admin.actions.changePlan")}</Button>
                   </DialogFooter>
                 </>
               );
@@ -664,7 +446,7 @@ function Admin() {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="uppercase tracking-tight">{t("admin.plans.title")}</DialogTitle>
-            <DialogDescription>{t("admin.plans.description", { seats })}</DialogDescription>
+            <DialogDescription>{t("admin.plans.descriptionOffline", { seats })}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 md:grid-cols-3">
             {PLANS.map((p) => {
@@ -687,11 +469,6 @@ function Admin() {
                       <li key={l}>· {l}</li>
                     ))}
                   </ul>
-                  {billing?.scheduled?.planId === p.id && (
-                    <p className="mt-2 text-xs font-semibold text-primary">
-                      {t("admin.plans.scheduledFrom", { date: fmtDate(billing.scheduled.on) })}
-                    </p>
-                  )}
                   <Button
                     className="mt-4 w-full"
                     variant={current ? "outline" : "default"}

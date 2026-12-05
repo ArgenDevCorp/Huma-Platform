@@ -68,6 +68,9 @@ export default {
     cancelChange: "Cancelar el cambio",
     recentCharges: "Últimos débitos",
     changeConcept: "Cambio {from} → {to} · diferencia proporcional",
+    onlineTitle: "Facturación en línea",
+    comingSoon:
+      "La facturación en línea llega pronto. Por ahora, la facturación, los medios de pago y los comprobantes se coordinan con el equipo de HUMA.",
   },
   external: {
     description:
@@ -119,6 +122,11 @@ export default {
     acceptDown: "Acepto el cambio a {plan} desde el {date}.",
     payButton: "Aceptar y pagar {amount}",
     scheduleButton: "Programar cambio",
+    offline:
+      "Hoy no se cobra nada desde la plataforma: la facturación del nuevo plan se coordina con el equipo de HUMA.",
+    overLimitNow:
+      "Hoy hay {admins} administradores y {plan} permite hasta {max}: vas a tener que quitar administradores para quedar dentro del límite.",
+    cancel: "Cancelar",
   },
   plans: {
     title: "Planes disponibles",
@@ -129,6 +137,8 @@ export default {
     current: "Plan actual",
     upgrade: "Subir a este plan",
     downgrade: "Bajar a este plan",
+    descriptionOffline:
+      "Precio de lista por colaborador activo, con un mínimo por plan; acá ves cuánto pagarían hoy con {seats} colaboradores. La facturación se coordina con el equipo de HUMA.",
   },
   toasts: {
     planApplied: "Tu plan cambió a {plan}, como estaba programado.",
@@ -143,6 +153,7 @@ export default {
     invalidInvite: "Completá nombre y un correo corporativo válido.",
     inviteSent: "Invitación enviada a {email}",
     accessRemoved: "{name} ya no tiene acceso",
+    planChangedOffline: "La facturación del nuevo plan se coordina con el equipo de HUMA.",
   },
   members: {
     title: "Usuarios e invitaciones",

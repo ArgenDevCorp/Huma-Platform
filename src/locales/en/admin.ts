@@ -69,6 +69,9 @@ export default {
     cancelChange: "Cancel the change",
     recentCharges: "Recent charges",
     changeConcept: "Change {from} → {to} · prorated difference",
+    onlineTitle: "Online billing",
+    comingSoon:
+      "Online billing is coming soon. For now, billing, payment methods and invoices are handled with the HUMA team.",
   },
   external: {
     description:
@@ -119,6 +122,11 @@ export default {
     acceptDown: "I accept the change to {plan} starting {date}.",
     payButton: "Accept and pay {amount}",
     scheduleButton: "Schedule change",
+    offline:
+      "Nothing is charged through the platform today: billing for the new plan is handled with the HUMA team.",
+    overLimitNow:
+      "There are {admins} admins today and {plan} allows up to {max}: you will need to remove admins to stay within the limit.",
+    cancel: "Cancel",
   },
   plans: {
     title: "Available plans",
@@ -129,6 +137,8 @@ export default {
     current: "Current plan",
     upgrade: "Upgrade to this plan",
     downgrade: "Downgrade to this plan",
+    descriptionOffline:
+      "List price per active employee, with a minimum per plan; here is what you would pay today with {seats} employees. Billing is handled with the HUMA team.",
   },
   toasts: {
     planApplied: "Your plan changed to {plan}, as scheduled.",
@@ -142,6 +152,7 @@ export default {
     invalidInvite: "Enter a name and a valid work email.",
     inviteSent: "Invitation sent to {email}",
     accessRemoved: "{name} no longer has access",
+    planChangedOffline: "Billing for the new plan is handled with the HUMA team.",
   },
   members: {
     title: "Users and invitations",
