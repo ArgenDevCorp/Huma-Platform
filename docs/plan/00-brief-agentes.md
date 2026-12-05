@@ -26,8 +26,7 @@ Stripe, Hyperdrive): es histórico. Lo que vale es esto:
 
 Lecturas obligatorias según el área: `docs/AUTH.md` (sesiones, roles, invitaciones),
 `docs/DATA.md` (qué vive en la base), `docs/B2-DESIGN.md` (personas: patrón completo de tablas,
-RPCs y hooks) y `docs/B3-DESIGN.md` (archivos, documentos, preboarding; está en la rama de B3
-hasta que se mergee).
+RPCs y hooks) y `docs/B3-DESIGN.md` (archivos, documentos, preboarding).
 
 ## 2. Reglas de trabajo
 

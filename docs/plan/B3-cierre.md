@@ -1,9 +1,20 @@
 # B3 (cierre): archivos, documentos y preboarding real
 
-Estado relevado el 2026-12-05 sobre la rama `feat/b3-files-preboarding` (base `e360eaa`, B2).
-El workflow que construía B3 se cortó cuando terminó la sesión anterior: el código está en el
-árbol de trabajo **sin commitear**. El contrato completo es `docs/B3-DESIGN.md` (sin commitear,
-en la misma rama).
+> **Estado: hecho.** B3 se mergeó en `main` con el PR #10 el 2026-12-05, y el deploy a
+> staging terminó bien. Según el PR: pgTAP (652), vitest (283), typecheck, lint, formato y build
+> en verde; prueba de punta a punta en local con Storage; dos revisiones de seguridad con
+> correcciones (por ejemplo, se sacaron las policies de `storage.objects` para miembros: solo el
+> servidor toca Storage). El contrato quedó en `docs/B3-DESIGN.md`.
+>
+> **Lo único que sigue vigente de este archivo:**
+>
+> - El smoke test en staging de la T6, pasos 2 y 3: bucket `org-files` privado en Supabase →
+>   Storage; subir y descargar un PDF en un legajo; mandar un documento y marcarlo firmado;
+>   completar un preboarding. El PR no dice que se haya hecho en staging.
+> - La tabla "Pendientes de B3 que pasan a otros bloques", al final.
+>
+> El resto (T0 a T5) queda como registro de cómo se planeó el cierre. El relevamiento de abajo
+> es del 2026-12-05, sobre la rama `feat/b3-files-preboarding` antes del merge.
 
 ## Qué hay hoy
 

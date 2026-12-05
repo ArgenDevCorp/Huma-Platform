@@ -6,7 +6,7 @@ plantillas enviadas desde la app y saludos automáticos. Que cada envío quede r
 reintente si falla y respete rebotes y quejas. Y tener un cron confiable para todo lo
 programado (B5 en adelante lo usa).
 
-**Depende de:** B3 mergeado. B9 recomendado: el nombre visible y el logo de la empresa salen de
+**Depende de:** B3 (hecho, #10). B9 recomendado: el nombre visible y el logo de la empresa salen de
 ahí.
 **Ramas:** una por tarea, cada una con su PR a `main` (ver "Orden y deploy" en Tareas).
 

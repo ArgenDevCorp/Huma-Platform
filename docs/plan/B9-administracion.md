@@ -5,7 +5,7 @@ mano: permisos por módulo de cada miembro, áreas y sedes, datos e imagen de la
 la navegación respete esos permisos. Al terminar, Administración y Ajustes no guardan nada de la
 empresa en el navegador (salvo el plan y la facturación, que son de B7).
 
-**Depende de:** B3 mergeado (usa la capa de archivos y su validador de magic bytes).
+**Depende de:** B3 (hecho, #10; usa la capa de archivos y su validador de magic bytes).
 **Rama:** `feat/b9-admin-settings`.
 
 ## Estado actual (relevado el 2026-12-05 sobre `main`)
@@ -147,8 +147,11 @@ public.set_location_archived(p_org uuid, p_id uuid, p_archived boolean, p_ip ine
 ```
 
 Bucket `org-branding`: `public = true`, `file_size_limit = 524288`,
-`allowed_mime_types = {image/png, image/jpeg, image/webp}`. Políticas de `storage.objects`:
-`insert` y `delete` solo para owner/admin bajo el prefijo de su organización; sin `update`.
+`allowed_mime_types = {image/png, image/jpeg, image/webp}`. **Sin políticas de
+`storage.objects`** para `authenticated` ni `anon`, igual que `org-files` desde B3: si un owner
+pudiera subir directo por la API de Storage, se saltearía la validación (es el agujero que
+encontró la revisión de seguridad de B3). Sube y borra solo el servidor, con la clave secreta,
+después de validar.
 
 Aceptación de invitaciones (`src/server/auth/actions.ts`, `acceptInvitation`): después de crear
 la membresía, insertar las filas de `module_permissions` desde `invitation.module_permissions`
@@ -187,9 +190,9 @@ Implementar el contrato de arriba. Tests mínimos:
   el email.
 - `organizations`: `authenticated` ya no puede hacer `update` directo; la RPC valida claves,
   CUIT, país, zona horaria (el trigger de B2 sigue), idioma; auditoría.
-- `org-branding`: un owner de A no puede subir ni borrar bajo el prefijo de B; un member no
-  puede subir; `set_organization_logo` rechaza objetos inexistentes, de otro prefijo o de otro
-  tipo.
+- `org-branding`: ningún usuario autenticado, ni siquiera un owner, puede subir, actualizar ni
+  borrar directo en `storage.objects` (mismo patrón que `14_storage_policies.test.sql`);
+  `set_organization_logo` rechaza objetos inexistentes, de otro prefijo o de otro tipo.
 - Catálogo: permisos, unicidad sin mayúsculas, archivar/desarchivar, el alta con el nombre de
   un área archivada la reutiliza.
 - Todos los tests anteriores siguen en verde.

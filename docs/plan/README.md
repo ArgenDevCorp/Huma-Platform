@@ -5,13 +5,13 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 
 ## Dónde estamos
 
-| Bloque                              | Estado                                                                                                                                                                                               |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B0. Pipeline propio y CI            | Hecho. GitHub Actions, `main` protegida, staging automático, producción manual.                                                                                                                      |
-| B1. Auth, organizaciones y permisos | Hecho. Falta MFA (pasa a B10) y la pantalla de permisos por módulo (pasa a B9).                                                                                                                      |
-| B2. Personas y ciclo de vida en DB  | Hecho y en staging. Falta el cifrado de datos sensibles (pasa a B10).                                                                                                                                |
-| B3. Archivos y preboarding real     | **En curso.** El código está casi completo en la rama `feat/b3-files-preboarding`, sin commitear. El workflow que lo verificaba se cortó con la sesión anterior y no se relanzó. Ver `B3-cierre.md`. |
-| Extras ya en `main`                 | #8 (tolera `SUPABASE_URL` con `/rest/v1/`) y #9 (selector de empresa).                                                                                                                               |
+| Bloque                              | Estado                                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| B0. Pipeline propio y CI            | Hecho. GitHub Actions, `main` protegida, staging automático, producción manual.             |
+| B1. Auth, organizaciones y permisos | Hecho. Falta MFA (pasa a B10) y la pantalla de permisos por módulo (pasa a B9).             |
+| B2. Personas y ciclo de vida en DB  | Hecho y en staging. Falta el cifrado de datos sensibles (pasa a B10).                       |
+| B3. Archivos y preboarding real     | Hecho y en staging (#10). Falta el smoke test en staging (`B3-cierre.md`, T6, pasos 2 y 3). |
+| Extras ya en `main`                 | #8 (tolera `SUPABASE_URL` con `/rest/v1/`) y #9 (selector de empresa).                      |
 
 ## Cómo usar este plan
 
@@ -27,8 +27,7 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 5. Algunas tareas son de **contrato**: fijan los archivos y nombres exactos antes de
    construir, porque el código va a cambiar antes. Son B4 T0, B10 B1, y la primera tarea de
    B5, B6, B7, B8 (cada parte) y B12.
-   - **Con archivos por tarea:** B3 cierre, B9, B11, B4 (su T0 los confirma) y la parte A de
-     B10.
+   - **Con archivos por tarea:** B9, B11, B4 (su T0 los confirma) y la parte A de B10.
    - **A nivel de decisiones, modelo de datos y tareas:** B5 a B8, B12 y las partes B a D de
      B10. Los archivos exclusivos los escribe su contrato o el coordinador al lanzarlas.
 
@@ -45,7 +44,7 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 
 | Bloque | Archivo                                                              | Qué resuelve                                                                                               | Depende de                   |
 | ------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| B3     | [`B3-cierre.md`](./B3-cierre.md)                                     | Terminar, verificar y mergear archivos, documentos y preboarding.                                          | —                            |
+| B3     | [`B3-cierre.md`](./B3-cierre.md)                                     | Hecho (#10). Queda el smoke test en staging y la lista de pendientes que pasan a otros bloques.            | —                            |
 | B11    | [`B11-calidad.md`](./B11-calidad.md)                                 | Herramientas para agentes, test de seguridad de la base, deuda técnica, prueba de humo en el CI.           | Continuo                     |
 | B9     | [`B9-administracion.md`](./B9-administracion.md)                     | Pantalla real de permisos por módulo, áreas y sedes, datos e imagen de la empresa en la base.              | B3                           |
 | B4     | [`B4-mail.md`](./B4-mail.md)                                         | Mail con dominio propio, cola de envíos, cron, invitaciones y "olvidé mi contraseña" por mail, contacto.   | B3 (B9 recomendado)          |
@@ -58,7 +57,8 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 
 ## Orden recomendado
 
-1. **B3 cierre** (ahora). Ojo con el riesgo del CI que describe su T0, paso 6.
+1. **Smoke test de B3 en staging** (`B3-cierre.md`, T6, pasos 2 y 3): es lo único que queda
+   de B3.
 2. **B11, tareas T1 a T3** (stack privado para agentes, guarda del bootstrap, test de
    seguridad de la base y pgTAP sin base vacía): son chicas y hacen más seguro todo lo que
    sigue.
