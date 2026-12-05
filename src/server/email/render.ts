@@ -1,12 +1,19 @@
 /**
  * Mail rendering (design §8). User content is never HTML: subjects are plain text without
- * CR/LF, bodies are text with line breaks turned into <p>/<br>, every value is HTML-escaped,
+ * CR/LF, bodies are text with line breaks turned into <p>/<br> (or, for rich template bodies,
+ * HTML rebuilt from an allowlist by `sanitizeTemplateHtml`), every value is HTML-escaped,
  * and the only links are the ones the server builds (derived link, APP_URL).
  */
 import enEmail from "@/locales/en/email";
 import esEmail from "@/locales/es/email";
 import type { RenderContext } from "./context";
 import { leaderAlertParts } from "./leader-alert-render";
+import {
+  fillHtmlVariables,
+  htmlToText,
+  isHtmlBody,
+  sanitizeTemplateHtml,
+} from "@/lib/email-templates/rich-text";
 
 export type RenderedEmail = { subject: string; html: string; text: string };
 
@@ -152,6 +159,8 @@ type Parts = {
   subject: string;
   greeting?: boolean;
   paragraphs: string[];
+  /** Rich template body: sanitized mail HTML (paragraphs then hold its plain-text version). */
+  html?: string;
   cta?: { label: string; url: string };
   note?: string;
 };
@@ -442,10 +451,13 @@ function templateParts(
     vars[k] = value;
   }
   vars.empresa = company;
-  return {
-    subject: fillTemplate(template.subject, vars),
-    paragraphs: [fillTemplate(template.body, vars)],
-  };
+  const subject = fillTemplate(template.subject, vars);
+  if (isHtmlBody(template.body)) {
+    // Sanitized again here: the stored HTML may not have gone through the server function.
+    const html = fillHtmlVariables(sanitizeTemplateHtml(template.body, { email: true }), vars);
+    return { subject, paragraphs: [htmlToText(html)], html };
+  }
+  return { subject, paragraphs: [fillTemplate(template.body, vars)] };
 }
 
 type Frame = { c: Catalog; company: string; firstName: string; replyTo: boolean };
@@ -466,7 +478,7 @@ function layoutHtml(parts: Parts, frame: Frame, logoUrl: string | null): string 
   const greeting = parts.greeting
     ? `<p style="margin:0 0 16px">${escapeHtml(greetingLine(frame))}</p>`
     : "";
-  const body = parts.paragraphs.map(textToHtml).join("");
+  const body = parts.html ?? parts.paragraphs.map(textToHtml).join("");
   const cta = parts.cta
     ? `<p style="margin:24px 0"><a href="${escapeHtml(parts.cta.url)}" style="background:#111827;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">${escapeHtml(parts.cta.label)}</a></p>` +
       `<p style="margin:0 0 16px;font-size:12px;color:#6b7280">${escapeHtml(c.layout.linkFallback)}<br><span style="word-break:break-all">${escapeHtml(parts.cta.url)}</span></p>`
