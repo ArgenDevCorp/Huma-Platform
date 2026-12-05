@@ -1,6 +1,7 @@
 /** Shared helpers for admin scripts. Never print secrets. */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { existsSync, readFileSync } from "node:fs";
+import { normalizeSupabaseUrl } from "../src/server/env";
 
 /** Copies `.dev.vars` into process.env (shell values win). */
 export function loadDevVars(): void {
@@ -22,5 +23,7 @@ export function adminClient(): SupabaseClient {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) fail("SUPABASE_URL and SUPABASE_SECRET_KEY are required");
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(normalizeSupabaseUrl(url), key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
