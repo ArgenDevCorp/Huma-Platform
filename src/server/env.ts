@@ -9,9 +9,21 @@ function required(name: string): string {
   return value;
 }
 
+/**
+ * Supabase project base URL. Tolerates values pasted from the dashboard with a
+ * trailing slash or an API path (`/rest/v1/`, `/auth/v1`), which supabase-js
+ * would otherwise duplicate and reject.
+ */
+export function normalizeSupabaseUrl(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/(rest|auth|storage)\/v1$/, "");
+}
+
 export const serverEnv = {
   get supabaseUrl() {
-    return required("SUPABASE_URL");
+    return normalizeSupabaseUrl(required("SUPABASE_URL"));
   },
   get supabasePublishableKey() {
     return required("SUPABASE_PUBLISHABLE_KEY");
