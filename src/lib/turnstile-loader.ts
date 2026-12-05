@@ -46,11 +46,12 @@ export function loadTurnstile(): Promise<TurnstileApi> {
       if (nonce) script.nonce = nonce;
       script.src = TURNSTILE_SCRIPT;
       script.async = true;
-      script.onload = () => (w.turnstile ? resolve(w.turnstile) : reject(new Error("turnstile")));
-      script.onerror = () => {
+      const fail = () => {
         loading = null;
         reject(new Error("turnstile"));
       };
+      script.onload = () => (w.turnstile ? resolve(w.turnstile) : fail());
+      script.onerror = fail;
       document.head.appendChild(script);
     });
   }

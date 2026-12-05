@@ -90,4 +90,12 @@ describe("loadTurnstile", () => {
     void loadTurnstile();
     expect(appended).toHaveLength(2);
   });
+
+  it("allows a retry when the script loads without exposing turnstile", async () => {
+    const p = loadTurnstile();
+    appended[0].onload?.();
+    await expect(p).rejects.toThrow("turnstile");
+    void loadTurnstile();
+    expect(appended).toHaveLength(2);
+  });
 });
