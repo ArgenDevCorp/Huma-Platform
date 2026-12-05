@@ -36,7 +36,14 @@ import { OrganizationSwitcher } from "@/components/organization-switcher";
 import { useT } from "@/lib/i18n";
 import { currentUserFromSession, fullName, initialsOf, setSessionUser } from "@/lib/current-user";
 import { logoutFn } from "@/lib/auth.functions";
-import { clearLegacyFileStorage, clearLegacyPeopleStorage } from "@/lib/legacy-storage";
+import {
+  clearLegacyAdminStorage,
+  clearLegacyFileStorage,
+  clearLegacyPeopleStorage,
+} from "@/lib/legacy-storage";
+import { useOrganizationSettings } from "@/lib/admin/hooks";
+import { useModuleAccess } from "@/lib/people/hooks";
+import type { ModuleAccess } from "@/lib/people/types";
 import { setNotificationScope } from "@/lib/notification-store";
 import { clearPeopleCache, scopePeopleCacheToUser } from "@/lib/people/cache-scope";
 
@@ -129,8 +136,18 @@ const NAV_DEFAULT: NavItem[] = [
 ];
 
 const ORDER_KEY = "huma-menu-order";
-const WORKSPACE_LOGO_KEY = "huma-workspace-logo";
-const COMPANY_NAME_KEY = "huma-company-name";
+
+/**
+ * Menu visibility (B9 T5): Inicio and Ajustes always (Ajustes has "Mi cuenta"; its Empresa
+ * section checks the role itself), Administración only for owner/admin, every other module
+ * unless its access is `none`. Only hides links: the server functions enforce access.
+ */
+function isNavVisible(id: string, access: ModuleAccess, isOrgAdmin: boolean): boolean {
+  if (id === "overview" || id === "settings") return true;
+  if (id === "admin") return isOrgAdmin;
+  const level = access[id as keyof ModuleAccess];
+  return level !== undefined && level !== "none";
+}
 
 function readLocal<T>(key: string, fallback: T): T {
   try {
@@ -144,8 +161,6 @@ export function DashboardShell() {
   const { t } = useT();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [nav, setNav] = useState(NAV_DEFAULT);
-  const [logo, setLogo] = useState<string | null>(null);
-  const [customCompanyName, setCompanyName] = useState<string | null>(null);
   const navigate = useNavigate();
   const { session } = useRouteContext({ from: "/dashboard" });
   const user = currentUserFromSession(session);
@@ -154,6 +169,9 @@ export function DashboardShell() {
   const activeOrg =
     session.memberships.find((m) => m.organizationId === session.activeOrganizationId) ??
     session.memberships[0];
+  const isOrgAdmin = activeOrg?.role === "owner" || activeOrg?.role === "admin";
+  const access = useModuleAccess();
+  const { data: orgSettings } = useOrganizationSettings();
   const [loggingOut, setLoggingOut] = useState(false);
   const activeOrgId = session.activeOrganizationId ?? null;
   // Notifications are stored per organization (design 6.1).
@@ -164,6 +182,7 @@ export function DashboardShell() {
   useEffect(() => {
     clearLegacyPeopleStorage();
     clearLegacyFileStorage();
+    clearLegacyAdminStorage();
   }, []);
   const queryClient = useQueryClient();
   // Records the owner of the hydrated people cache (the loader drops it on a user change).
@@ -201,9 +220,6 @@ export function DashboardShell() {
         });
         setNav(next);
       }
-
-      setLogo(readLocal<string | null>(WORKSPACE_LOGO_KEY, null));
-      setCompanyName(readLocal<string | null>(COMPANY_NAME_KEY, null));
     };
     applyAll();
     const onEvt = () => applyAll();
@@ -215,13 +231,12 @@ export function DashboardShell() {
     };
   }, []);
 
-  // The organization's name comes from the session; a local override from
-  // Settings (still browser-only) takes precedence until settings move server-side.
-  // With several organizations the override is ignored: it is not per organization.
-  const companyName =
-    (session.memberships.length > 1 ? null : customCompanyName) ||
-    activeOrg?.organizationName ||
-    "HUMA";
+  // Display name and logo of the active organization (B9); the session name covers a
+  // failed settings read.
+  const companyName = orgSettings?.displayName || activeOrg?.organizationName || "HUMA";
+  const logo = orgSettings?.logoUrl ?? null;
+  // Administración is role-only: others see "no access" without the page asking for data.
+  const adminBlocked = !isOrgAdmin && pathname.startsWith("/dashboard/admin");
   const initials = (companyName || "HUMA")
     .split(" ")
     .map((w) => w[0])
@@ -232,41 +247,43 @@ export function DashboardShell() {
   // The same menu is used in the sidebar (desktop) and in the mobile panel.
   const [mobileOpen, setMobileOpen] = useState(false);
   const navLinks = (onNavigate?: () => void) =>
-    nav.map((n) => {
-      const active = n.exact ? pathname === n.to : pathname.startsWith(n.to);
-      return (
-        <Link
-          key={n.id}
-          to={n.to}
-          onClick={onNavigate}
-          className={`flex items-center gap-3 rounded-md px-3.5 py-2 text-sm transition-colors ${
-            active
-              ? "font-semibold text-ciruela dark:text-crema"
-              : "text-sidebar-foreground hover:bg-muted"
-          }`}
-        >
-          {active ? (
-            <span className="relative h-4 w-4 shrink-0 rounded-[2px] border-[1.5px] border-ciruela dark:border-crema">
-              <HandTick
-                className="absolute -left-[1px] -top-[6px] h-[22px] w-[22px] text-rosa"
-                width={2.4}
-              />
-            </span>
-          ) : (
-            <n.icon className="h-4 w-4 shrink-0" />
-          )}
-          <span className="relative">
-            {t(n.labelKey)}
-            {active && (
-              <HandUnderline
-                className="absolute -bottom-1.5 -left-1 h-2 w-[calc(100%+0.5rem)] text-rosa"
-                width={2}
-              />
+    nav
+      .filter((n) => isNavVisible(n.id, access, isOrgAdmin))
+      .map((n) => {
+        const active = n.exact ? pathname === n.to : pathname.startsWith(n.to);
+        return (
+          <Link
+            key={n.id}
+            to={n.to}
+            onClick={onNavigate}
+            className={`flex items-center gap-3 rounded-md px-3.5 py-2 text-sm transition-colors ${
+              active
+                ? "font-semibold text-ciruela dark:text-crema"
+                : "text-sidebar-foreground hover:bg-muted"
+            }`}
+          >
+            {active ? (
+              <span className="relative h-4 w-4 shrink-0 rounded-[2px] border-[1.5px] border-ciruela dark:border-crema">
+                <HandTick
+                  className="absolute -left-[1px] -top-[6px] h-[22px] w-[22px] text-rosa"
+                  width={2.4}
+                />
+              </span>
+            ) : (
+              <n.icon className="h-4 w-4 shrink-0" />
             )}
-          </span>
-        </Link>
-      );
-    });
+            <span className="relative">
+              {t(n.labelKey)}
+              {active && (
+                <HandUnderline
+                  className="absolute -bottom-1.5 -left-1 h-2 w-[calc(100%+0.5rem)] text-rosa"
+                  width={2}
+                />
+              )}
+            </span>
+          </Link>
+        );
+      });
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -362,7 +379,20 @@ export function DashboardShell() {
           </div>
         </header>
         <main className="flex-1 p-6 lg:p-8">
-          <Outlet />
+          {adminBlocked ? (
+            <div className="mx-auto max-w-lg rounded-md border border-border bg-card p-8 text-center">
+              <h1 className="text-2xl">{t("shell.noAccess.title")}</h1>
+              <p className="mt-3 text-sm text-muted-foreground">{t("shell.noAccess.admin")}</p>
+              <Link
+                to="/dashboard"
+                className="mt-6 inline-block text-sm font-semibold text-primary hover:underline"
+              >
+                {t("shell.noAccess.goHome")}
+              </Link>
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </main>
         <HumiChat />
       </div>

@@ -119,4 +119,9 @@ export default {
   },
   switchOrganization: "Cambiar de empresa",
   switchOrganizationError: "No se pudo cambiar de empresa. Probá de nuevo.",
+  noAccess: {
+    title: "No tenés acceso",
+    admin: "Administración es solo para owners y admins de la empresa.",
+    goHome: "Ir al inicio",
+  },
 };

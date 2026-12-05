@@ -8,6 +8,7 @@
  * dashboard; that comes in a later phase.
  */
 import { getRequestUrl } from "@tanstack/react-start/server";
+import { permissionRows } from "@/lib/admin/mapping";
 import { createAdminClient } from "../supabase";
 import { writeAudit } from "./audit";
 import { createAuthClient } from "./clients";
@@ -140,6 +141,8 @@ type InvitationRow = {
   expires_at: string;
   accepted_at: string | null;
   revoked_at: string | null;
+  /** Initial matrix chosen when inviting (B9); applied only to leader/member. */
+  module_permissions?: unknown;
   organizations: { name: string } | null;
 };
 
@@ -148,7 +151,7 @@ async function findPendingInvitation(token: string): Promise<InvitationRow | nul
   const { data, error } = await createAdminClient()
     .from("invitations")
     .select(
-      "id, organization_id, email, role, expires_at, accepted_at, revoked_at, organizations(name)",
+      "id, organization_id, email, role, expires_at, accepted_at, revoked_at, module_permissions, organizations(name)",
     )
     .eq("token_hash", await sha256Hex(token))
     .maybeSingle();
@@ -263,13 +266,32 @@ export async function acceptInvitation(input: {
     return { ok: false, error: "failed" };
   }
 
+  // Initial module permissions chosen in the invitation (leader/member only), inside the
+  // same compensation block: if they cannot be written, nothing of the acceptance remains.
+  const rows = permissionRows(membership.data.id, invitation.role, invitation.module_permissions);
+  if (rows.length) {
+    const granted = await admin.from("module_permissions").insert(rows);
+    if (granted.error) {
+      await admin.from("memberships").delete().eq("id", membership.data.id);
+      await unclaim();
+      await rollbackUser();
+      console.error("accept invitation: permissions insert failed", granted.error.code);
+      return { ok: false, error: "failed" };
+    }
+  }
+
   await writeAudit({
     organizationId: invitation.organization_id,
     actorUserId: userId,
     action: "invitation.accepted",
     targetType: "invitation",
     targetId: invitation.id,
-    metadata: { role: invitation.role, membership_id: membership.data.id, new_user: createdUser },
+    metadata: {
+      role: invitation.role,
+      membership_id: membership.data.id,
+      new_user: createdUser,
+      permissions: Object.fromEntries(rows.map((r) => [r.module, r.access])),
+    },
   });
 
   const signIn = await createAuthClient().auth.signInWithPassword({

@@ -120,4 +120,9 @@ export default {
   },
   switchOrganization: "Switch company",
   switchOrganizationError: "Could not switch company. Please try again.",
+  noAccess: {
+    title: "No access",
+    admin: "Administration is only for the company's owners and admins.",
+    goHome: "Go home",
+  },
 };

@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { usePayrollModel } from "@/lib/people/hooks";
+import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
 import { readCustomEvents } from "@/lib/calendar-store";
 import { greetingName, readCurrentUser } from "@/lib/current-user";
 import {
@@ -147,6 +147,29 @@ function NewsRow({ item, today }: { item: NewsItem; today: string }) {
 }
 
 function Home() {
+  // Decision 3 (B9): Inicio is always in the menu; without `home` access it is only the greeting.
+  const access = useModuleAccess();
+  return access.home === "none" ? <GreetingOnly /> : <HomeNews />;
+}
+
+function GreetingOnly() {
+  const { t } = useT();
+  const [name, setName] = useState("");
+  useEffect(() => {
+    setName(greetingName(readCurrentUser()));
+  }, []);
+  return (
+    <h1 className="text-5xl sm:text-6xl">
+      {t("home.greeting")}{" "}
+      <span className="relative inline-block">
+        {name || " "}
+        <HandUnderline className="absolute -bottom-3 left-0 h-4 w-full text-rosa" />
+      </span>
+    </h1>
+  );
+}
+
+function HomeNews() {
   // Same data as Payroll, Onboarding and Calendar.
   const { t, lang } = useT();
   const model = usePayrollModel();

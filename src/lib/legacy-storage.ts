@@ -44,3 +44,24 @@ export function clearLegacyFileStorage() {
     // IndexedDB unavailable or blocked: nothing to clean.
   }
 }
+
+/**
+ * Pre-B9 browser copies of company settings and the demo admin list (B9 T5). The company's
+ * display name and logo now come from the organization; the admin list from the members.
+ */
+const LEGACY_ADMIN_KEYS = [
+  "huma-company-name",
+  "huma-workspace-logo",
+  "huma-institutional-logo",
+  "huma-admin-people",
+] as const;
+
+/** Client only; safe to call more than once. Called from the dashboard shell. */
+export function clearLegacyAdminStorage() {
+  if (typeof window === "undefined") return;
+  try {
+    for (const key of LEGACY_ADMIN_KEYS) window.localStorage.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing to clean.
+  }
+}

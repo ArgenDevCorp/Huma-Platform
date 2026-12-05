@@ -20,6 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { usePayrollModel } from "@/lib/people/hooks";
+import { useRouteContext } from "@tanstack/react-router";
+import { useOrganizationSettings } from "@/lib/admin/hooks";
 import { useT } from "@/lib/i18n";
 
 type MailTemplate = { name: string; subject: string; body: string };
@@ -33,15 +35,6 @@ const MANUAL_VARS = {
   enlace_evento: "templates.useDialog.manualVars.eventLink",
 } as const satisfies Record<string, string>;
 type ManualVar = keyof typeof MANUAL_VARS;
-
-const companyName = () => {
-  try {
-    const raw = localStorage.getItem("huma-company-name");
-    return raw ? (JSON.parse(raw) as string) : "HUMA";
-  } catch {
-    return "HUMA";
-  }
-};
 
 /** "Use" a template: pick an employee, fill in variables and open the email in Gmail. */
 export function UseTemplateDialog({
@@ -74,7 +67,14 @@ export function UseTemplateDialog({
   const used = new Set(Array.from(text.matchAll(/\{\{(\w+)\}\}/g), (m) => m[1]));
   const manualVars = (Object.keys(MANUAL_VARS) as ManualVar[]).filter((k) => used.has(k));
   const person = people.find((p) => p.id === personId);
-  const company = companyName();
+  // Active organization's display name (B9); the session name covers a failed settings read.
+  const { session } = useRouteContext({ from: "/dashboard" });
+  const { data: orgSettings } = useOrganizationSettings();
+  const company =
+    orgSettings?.displayName ||
+    session.memberships.find((m) => m.organizationId === session.activeOrganizationId)
+      ?.organizationName ||
+    "HUMA";
   const values: Record<string, string> = {
     nombre: person?.name.split(" ")[0] ?? "",
     apellido: person?.name.split(" ").slice(1).join(" ") ?? "",
