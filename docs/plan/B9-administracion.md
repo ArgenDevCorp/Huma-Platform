@@ -76,7 +76,8 @@ empresa. El idioma se guarda en `huma-lang` (`src/lib/i18n.tsx`); la base ya tie
    Reemplaza las N llamadas a la API admin.
 6. **Datos de la empresa por RPC:** se revoca `update` directo sobre `organizations`. Columnas
    nuevas: `display_name`, `legal_name`, `tax_id` (CUIT, 11 dígitos), `country_code`,
-   `default_locale`, `logo_path`. `slug` y `name` no se editan desde la app.
+   `default_locale`, `logo_path` y `reply_to_email` (el mail de RR.HH. que B4 usa como
+   `Reply-To`). `slug` y `name` no se editan desde la app.
 7. **Logo en un bucket público aparte** (`org-branding`): solo PNG, JPEG o WEBP, máximo 512 KB,
    ruta `{organization_id}/logo-{uuid}.{ext}`, escritura solo desde el servidor después de
    validar magic bytes. Es público porque los mails (B4) y las facturas (B7) necesitan una URL
@@ -115,7 +116,9 @@ alter table public.organizations
   add column tax_id text check (tax_id is null or tax_id ~ '^\d{11}$'),
   add column country_code text check (country_code is null or country_code ~ '^[A-Z]{2}$'),
   add column default_locale text not null default 'es' check (default_locale in ('es', 'en')),
-  add column logo_path text;
+  add column logo_path text,
+  add column reply_to_email text check (reply_to_email is null or (length(reply_to_email) <= 255
+    and reply_to_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'));
 
 alter table public.departments add column archived_at timestamptz;
 alter table public.locations add column archived_at timestamptz;
@@ -131,7 +134,7 @@ public.set_member_permissions(p_org uuid, p_membership uuid, p_permissions jsonb
   -- con {before, after}. Devuelve la matriz resultante.
 public.update_organization_settings(p_org uuid, p_patch jsonb, p_ip inet default null) returns void
   -- owner/admin; claves permitidas: displayName, legalName, taxId, countryCode, timezone,
-  -- defaultLocale (camelCase o snake_case como en B2); clave desconocida = 22023;
+  -- defaultLocale, replyToEmail (camelCase o snake_case como en B2); clave desconocida = 22023;
   -- audit 'organization.settings_updated' con la lista de claves cambiadas.
 public.set_organization_logo(p_org uuid, p_object_path text, p_ip inet default null) returns text
   -- owner/admin; el objeto existe en org-branding bajo el prefijo de p_org, con mime y tamaño
@@ -233,7 +236,7 @@ componentes nuevos en `src/components/settings/**`.
 1. Sección "Mi cuenta": tema, idioma y orden del menú (siguen en el navegador).
 2. Sección "Empresa", solo owner/admin: nombre visible, logo (subida con precheck de tipo y
    tamaño, vista previa desde la URL pública), zona horaria (selector de zonas IANA), idioma por
-   defecto, razón social, CUIT, país.
+   defecto, razón social, CUIT, país y mail de RR.HH. para respuestas (lo usa B4).
 3. Sección "Estructura": áreas y sedes con crear, renombrar y archivar (`payroll:edit`).
 4. Quitar el "logo institucional" que no se usa en ningún lado.
 

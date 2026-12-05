@@ -29,8 +29,9 @@ con el `.dev.vars` apuntando a staging, un agente puede crear organizaciones en 
 darse cuenta.
 
 **Archivos exclusivos:** `scripts/private-stack.ts` (nuevo), `scripts/bootstrap-org.ts`,
-`scripts/seed-guard.ts` (+ test), `package.json` (solo scripts nuevos), `.gitignore`,
-`docs/plan/00-brief-agentes.md` (actualizar la sección 2 al final).
+`scripts/seed-guard.ts` (+ test), `scripts/env.ts`, `package.json` (solo scripts nuevos),
+`.gitignore` (sumar `.stacks/`), `docs/plan/00-brief-agentes.md` (actualizar la sección 2 al
+final).
 
 1. `bun run stack -- <comando> --name <nombre> [--prefix 446]` con los comandos:
    - `start`: copia `supabase/` a `.stacks/<nombre>/supabase` (ignorado por git), cambia
@@ -46,12 +47,16 @@ darse cuenta.
    `SUPABASE_URL` no local sin `--remote`. Los tres scripts `admin:*` imprimen al arrancar a qué
    host apuntan.
 3. Tests de la guarda para el bootstrap.
-4. Reescribir la sección "Supabase local" del brief para usar `bun run stack`.
+4. Los scripts `admin:*` aceptan `--env-file <ruta>` (en `scripts/env.ts`), para cargar las
+   credenciales de staging desde un archivo **fuera del repo** en lugar de `.dev.vars`.
+5. Reescribir la sección "Supabase local" del brief para usar `bun run stack`.
 
-**Recomendación para vos (no es tarea de agente):** renombrá tu `.dev.vars` actual (que apunta a
-staging) a `.dev.vars.staging`, fuera del alcance de `vite dev`, y dejá `.dev.vars` solo con
-valores locales. El `.gitignore` hoy ignora `.dev.vars` exacto: T1 lo cambia a `.dev.vars*`
-(manteniendo `!.dev.vars.example`).
+**Para vos, cuando T1 esté mergeada (no es tarea de agente):** mové las credenciales de staging
+de tu `.dev.vars` a un archivo fuera de la carpeta del repo (por ejemplo, en tu carpeta de
+usuario) y usá `--env-file` para los scripts contra staging. Dejá `.dev.vars` solo con valores
+locales. No lo renombres a `.dev.vars.staging`: wrangler carga `.dev.vars.<entorno>`
+automáticamente con `--env staging`. El `.gitignore` ya ignora `.dev.vars*` (desde el PR de este
+plan).
 
 ## T2. Test de "seguridad de la base" — esfuerzo alto (no bajar)
 

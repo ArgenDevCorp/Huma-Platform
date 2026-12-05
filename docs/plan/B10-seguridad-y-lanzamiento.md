@@ -5,8 +5,8 @@ headers, límites de intentos, observabilidad, backups probados, antivirus, el p
 producción, la salida de Cloudflare Access y el paquete legal. Al terminar, lo que prometen los
 textos de seguridad y privacidad es verdad.
 
-**Depende de:** B4 (mail propio). Las tareas de la parte A pueden ir **en paralelo con B4**. La
-parte D va justo antes del primer cliente.
+**Depende de:** B4 (mail propio). En la parte A, A1, A2 y A5 pueden ir **en paralelo con B4**;
+A3 y A4 van después de B4 T3 y T7. La parte D va justo antes del primer cliente.
 **Ramas:** una por parte (`feat/b10a-hardening`, `feat/b10b-encryption`, `feat/b10c-ops`), y la
 D se hace con pasos tuyos y del coordinador.
 
@@ -40,7 +40,7 @@ Datos de proveedores con link en [`fuentes-externas.md`](./fuentes-externas.md).
   no se corrigieron todavía: **este bloque es el momento**, con tu abogado.
 - **Contactos:** soporte y legales apuntan a `opsbyhuma@gmail.com`.
 
-## Parte A. Endurecimiento de la app (en paralelo con B4)
+## Parte A. Endurecimiento de la app (en parte en paralelo con B4)
 
 ### Decisiones
 
@@ -81,13 +81,78 @@ Datos de proveedores con link en [`fuentes-externas.md`](./fuentes-externas.md).
 
 ### Tareas
 
-| Tarea                                                                                                                                                                                                                                                                                                 | Esfuerzo        |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| **A1. Prueba de concepto de CSP con nonce (sí/no):** verificar que la versión instalada de TanStack incluye `ssr.nonce` y el nonce en `headers()`; generar el nonce por request y pasarlo al router; comprobar que todos los scripts y estilos de SSR lo llevan y que la app hidrata sin violaciones. | alto            |
-| **A2. Middleware de headers** (archivo nuevo `src/security-headers.ts`, registrado en `src/start.ts`), con test que verifique cada header en una respuesta HTML y en una de server function.                                                                                                          | alto            |
-| **A3. Límites y Turnstile** en login, reset, aceptar invitación y contacto. Mensajes iguales para "no existe" y "contraseña incorrecta". pgTAP para los contadores.                                                                                                                                   | alto            |
-| **A4. MFA:** pantallas de alta y desafío; middleware; `private.can_access` con `aal2` para owner/admin; gracia por empresa; procedimiento de recuperación en `docs/RUNBOOKS.md`; pgTAP con JWT `aal1` y `aal2`.                                                                                       | alto (no bajar) |
-| **A5. Cadena de suministro:** `.github/dependabot.yml`, job de `gitleaks`, revisar `bun audit` (verificar si la versión instalada lo trae).                                                                                                                                                           | bajo            |
+Orden y choques de archivos:
+
+- A1 → A2.
+- A5 en cualquier momento, pero no a la vez que otra tarea que toque `ci.yml` (B11 T10).
+- A3 va después de B4 T3 y T7: reusa los helpers de seguridad de T7 y toca archivos de login
+  que T3 también toca.
+- A4 va después de A3 (comparten `auth.functions.ts` y `login.tsx`).
+
+#### A1. Prueba de concepto de CSP con nonce (sí/no) — esfuerzo alto
+
+1. Verificar que la versión instalada de TanStack incluye `ssr.nonce` y el nonce en
+   `headers()`.
+2. Generar el nonce por request y pasarlo al router.
+3. Comprobar que todos los scripts y estilos de SSR lo llevan y que la app hidrata sin
+   violaciones.
+
+El resultado va en el PR de A2. El código de prueba no queda en `main`.
+
+#### A2. Middleware de headers — después de A1, esfuerzo alto
+
+**Archivos exclusivos:** `src/security-headers.ts` (nuevo) y su test, `src/start.ts` (solo
+registrar el middleware), `src/router.tsx` (solo pasar el nonce).
+
+- El test verifica cada header en una respuesta HTML y en una de server function.
+- La CSP arranca en `Report-Only`.
+
+#### A3. Límites y Turnstile — después de B4 T3 y T7, esfuerzo alto
+
+**Archivos exclusivos:**
+
+- `src/server/auth/actions.ts` y `src/lib/auth.functions.ts` (login, reset y aceptar
+  invitación);
+- `src/routes/login.tsx`, `src/routes/forgot-password.tsx` y `src/routes/auth.accept-invite.tsx`;
+- `src/server/security/**`: los helpers de B4 T7, que se pueden extender;
+- `src/locales/{es,en}/auth.ts`;
+- `supabase/tests/database/<nn>_auth_limits.test.sql`.
+
+Implementar:
+
+- los límites de la decisión 2;
+- mensajes iguales para "no existe" y "contraseña incorrecta";
+- pgTAP para los contadores.
+
+Si `private.rate_limit_hit` (B3) no alcanza, la migración nueva también es de esta tarea.
+
+#### A4. MFA — después de A3, esfuerzo alto (no bajar)
+
+**Archivos exclusivos:**
+
+- `supabase/migrations/<timestamp>_mfa.sql`: `private.can_access` con `aal2` para owner y
+  admin, y `organizations.mfa_enforced_at`;
+- `supabase/tests/database/<nn>_mfa.test.sql`: pgTAP con JWT `aal1` y `aal2`;
+- `supabase/config.jsonc` (solo el bloque `mfa.totp`);
+- `src/server/auth/mfa.ts` (nuevo) y `authMiddleware` en `src/lib/auth.functions.ts`;
+- `src/routes/login.tsx` (el paso del desafío);
+- `src/routes/dashboard.account.tsx` (nuevo, "Mi cuenta", con el alta del factor; B8 suma ahí
+  el feed ICS);
+- `src/components/dashboard-shell.tsx` (solo el link a "Mi cuenta" en el menú de usuario);
+- `src/locales/{es,en}/auth.ts`;
+- `docs/RUNBOOKS.md` (nuevo, con el procedimiento de recuperación).
+
+Probarlo en staging con tu cuenta, que es owner, antes de activar la exigencia. Ojo: el
+comentario de `config.jsonc` dice que MFA es del plan Pro de Supabase. Para TOTP la
+documentación actual dice que es gratis (ver `fuentes-externas.md`): verificarlo en el panel de
+staging.
+
+#### A5. Cadena de suministro — esfuerzo bajo
+
+**Archivos exclusivos:** `.github/dependabot.yml` (nuevo) y `.github/workflows/ci.yml` (solo el
+job de `gitleaks`).
+
+Revisar también `bun audit` (verificar si la versión instalada lo trae).
 
 ## Parte B. Datos sensibles
 

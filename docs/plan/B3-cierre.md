@@ -39,7 +39,10 @@ Ningún agente corre hasta terminar esto.
 1. `git checkout -- .dev.vars.example` para restaurarlo.
 2. Confirmar que `.dev.vars` está ignorado (`git check-ignore .dev.vars`) y no aparece en
    `git status`.
-3. Commit de resguardo en la rama: `git add -A && git commit -m "wip(b3): files, documents and preboarding (unverified)"`
+3. Commit de resguardo en la rama. Antes, revisar `git status --porcelain`: no tiene que
+   aparecer ningún `.dev.vars*` ni archivos de scratch o de contraseñas de los agentes. La
+   rama todavía no tiene el `.gitignore` nuevo de `main`, que ignora `.dev.vars*`. Después:
+   `git add -A -- . ':!.dev.vars*' && git commit -m "wip(b3): files, documents and preboarding (unverified)"`
    y `git push -u origin feat/b3-files-preboarding`. No abrir PR todavía.
 4. `git merge origin/main` y resolver conflictos:
    - `src/locales/{es,en}/shell.ts`: quedarse con **las claves de los dos lados** (son claves

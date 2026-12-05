@@ -134,125 +134,282 @@ Otros datos que condicionan el diseño:
 13. **Retención:** el cuerpo renderizado de un mail no se guarda. La fila de la cola guarda la
     plantilla, los ids y el resultado, y la dirección de destino se borra a los 90 días.
 
-## Contrato de datos (borrador; la T1 lo cierra)
+## Contrato de datos (borrador; la T0 lo congela en `docs/B4-DESIGN.md`)
 
 ```text
 email_outbox        id, organization_id (null para mails de sistema), kind (invitation |
-                    password_reset_notice | document_reminder | preboarding_submitted |
-                    template | automation | survey_* | lead_notification | ...),
-                    template_key, recipient_type (employee | member | system),
-                    recipient_id, to_address, params jsonb (ids, nunca tokens ni datos
-                    sensibles), link_ref (tabla, id, propósito, para derivar el token),
-                    status (queued | sending | sent | failed | suppressed | suppressed_env),
-                    attempts, next_attempt_at, provider_message_id, last_error_code,
-                    idempotency_key unique, created_at, sent_at
+                    preboarding_link | document_reminder | preboarding_submitted | template |
+                    automation | survey_* | lead_notification | ...), template_key,
+                    recipient_type (employee | member | system), recipient_id, to_address,
+                    params jsonb (ids, nunca tokens ni datos sensibles), link_ref (tabla, id y
+                    propósito, para derivar el token al enviar), status (queued | sending |
+                    sent | failed | suppressed | suppressed_env), attempts, next_attempt_at,
+                    provider_message_id, last_error_code, idempotency_key unique, created_at,
+                    sent_at
                     sin select para authenticated; RPC de lectura para owner/admin
                     (historial de envíos de su empresa, sin cuerpo)
 email_events        id, provider_event_id unique, outbox_id, type (delivered | bounced |
-                    complained | opened...), payload mínimo, received_at
+                    complained | ...), payload mínimo, received_at
 email_suppressions  address (normalizada), reason, source_event, created_at
 email_templates     id, organization_id, key, name, subject, body, kind (original | copy |
                     huma), archived_at, created_by, updated_at; select: templates:view
 email_automations   organization_id, type (birthday | anniversary | first_month |
                     document_reminder | preboarding_submitted_hr), enabled, template_id,
                     send_hour_local, options jsonb
-public_leads        id, form, nombre, mail, empresa, país, teléfono, plan, extras jsonb,
-                    consent_at, ip_hash, created_at (sin organización; solo service role)
+public_leads        id, form, first_name, last_name, email, company, country, phone, plan,
+                    employees, extra jsonb, consent_at, ip_hash, created_at
+                    (sin organización; solo service role)
+invitations         + token_nonce (links derivados, decisión 3)
+preboarding_links   + token_nonce (links derivados, decisión 3)
 ```
 
 Helpers de servidor nuevos: `src/server/email/` (transporte del proveedor, transporte de
 desarrollo, render, cola, cron, webhook) y `src/server/links/` (`deriveLinkToken`,
 `hashLinkToken`, con tests de vectores fijos).
 
+Hoy una invitación se crea con un `insert` con la clave secreta en
+`src/server/invitations/service.ts`, no con una RPC. Para encolar el mail en la misma
+transacción hace falta una RPC nueva (solo service role) que inserte la invitación y la fila de
+la cola juntas.
+
 ## Tareas
 
-### T0. Pruebas de concepto — esfuerzo medio, con pasos tuyos
+Orden: T0 → T1 y T2 en paralelo → T3, T4, T5 y T7 en paralelo → T6 → T8 → T9 a T12. Los
+archivos exclusivos de abajo son la propuesta: T0 los confirma o ajusta contra el código del
+momento (B9 cambia antes la pantalla de Administración). Ninguna tarea crea un namespace de
+traducción nuevo; si hace falta uno, lo define T0.
 
-1. **Cron en staging (sí/no):** una tarea de Nitro que escribe una fila en una tabla de
-   prueba cada minuto, desplegada en staging. Resultado: si corre, con evidencia de 5 minutos de
-   filas; si no, el error y la prueba de la alternativa (`huma-cron`).
-2. **Webhook detrás de Access:** crear la aplicación de bypass solo para `/api/webhooks/email`
-   en staging (lo hacés vos en Cloudflare Zero Trust, con los pasos que prepara el agente) y
-   comprobar que el resto del dominio sigue protegido.
-3. **Dominio y proveedor:** el agente prepara la lista de registros DNS (SPF, DKIM, DMARC,
-   retorno) y vos los cargás en Cloudflare DNS y verificás el dominio en el proveedor.
+### T0. Contrato y pruebas de concepto — esfuerzo alto, con pasos tuyos
 
-### T1. Migración y pgTAP — en paralelo con T2, esfuerzo alto (no bajar)
+Escribir `docs/B4-DESIGN.md`, que congela:
 
-Tablas del contrato. RPCs para encolar desde las funciones existentes (`issue_invitation`,
-`remind_document`, `preboarding_submit`, …) en la misma transacción. Tests: aislamiento, nadie
-lee la cola directo, idempotencia, supresión, que una plantilla solo se pueda mandar a ids de la
-propia empresa, purga a los 90 días.
+- el nombre de la migración, las columnas y constraints finales;
+- las firmas de las RPCs (incluido el cambio de `issue_preboarding_link` para recibir nonce y
+  hash);
+- los archivos exclusivos de cada tarea.
 
-### T2. Núcleo de mail — en paralelo con T1, esfuerzo alto
+Pruebas de concepto, cada una con resultado sí/no y evidencia:
 
-Transporte del proveedor y transporte `dev` (no envía: deja el mail renderizado en una página
-solo de desarrollo, o en el Mailpit del stack local si su API lo permite); render con escape;
-derivación de links; envío inmediato con `waitUntil` y reintentos por cron; webhook con
-verificación de firma; lista de supresión; allowlist de staging; topes por empresa y
-destinatario. Tests unitarios de todo lo puro, y una prueba contra el modo de pruebas del
-proveedor.
+1. **Cron en staging:** una tarea de Nitro (`scheduledTasks` o el hook `cloudflare:scheduled`)
+   que escribe una fila por minuto en una tabla de prueba, desplegada con `--env staging`.
+   Evidencia: 5 minutos de filas. Si no corre, el error y la prueba de la alternativa
+   (`huma-cron`).
+2. **Ruta de servidor para webhooks bajo Nitro:** una ruta de TanStack Start con handlers (el
+   repo todavía no tiene ninguna; con la convención de nombres con puntos, por ejemplo
+   `src/routes/api.webhooks.email.ts`) que lea el **body crudo**, que hace falta para verificar
+   la firma. Confirmar que `csrfMiddleware` no la bloquea (su filtro es solo `serverFn`) y que
+   el límite de subida de B3 la deja pasar.
+3. **`waitUntil` desde una server function** con Nitro `cloudflare-module`: cómo se llega al
+   contexto de ejecución. Si no se puede, el envío inmediato se hace con un `await` con timeout
+   corto y el cron queda de respaldo.
+4. **Bypass de Access** solo para `/api/webhooks/email` en staging. Lo creás vos en Cloudflare
+   Zero Trust, con los pasos que prepara el agente, y se comprueba que el resto del dominio sigue
+   protegido.
+5. **Dominio y proveedor:** el agente prepara la lista de registros DNS (SPF, DKIM, DMARC y
+   retorno, los que muestre el panel del proveedor). Vos los cargás en Cloudflare DNS y
+   verificás el dominio en el proveedor.
 
-### T3. Auth e invitaciones por mail — después de T1 y T2, esfuerzo alto
+Las pruebas no quedan en `main`: se borran o quedan en una rama aparte.
 
-1. Invitar manda el mail (con opción "copiar link" como hoy). Reenviar invitación.
-2. SMTP propio en Supabase Auth: en local con `config.jsonc`; en staging y producción lo cargás
-   vos en el panel de Supabase (o por la Management API con el access token del repo). Plantillas
-   de Auth en español. `site_url` y redirects por ambiente.
+### T1. Migración y pgTAP — después de T0, en paralelo con T2, esfuerzo alto (no bajar)
+
+**Archivos exclusivos:** `supabase/migrations/<timestamp>_email.sql`,
+`supabase/tests/database/<nn>_email_*.test.sql`.
+
+Implementar:
+
+- las tablas del contrato, con RLS habilitado y forzado;
+- `token_nonce` en `invitations` y `preboarding_links`, e `issue_preboarding_link` (B3) con
+  nonce y hash;
+- RPCs que encolan en la misma transacción que el cambio:
+  - `remind_document` y `preboarding_submit` (de B3);
+  - una nueva, solo para la service role, que crea la invitación y encola su mail;
+  - una para mandar una plantilla a ids de empleados o miembros de la propia empresa;
+- funciones para el proceso de envío, solo para la service role: tomar un lote de la cola con
+  `for update skip locked`, marcar enviado o fallido, registrar eventos y supresiones, purgar.
+
+Tests:
+
+- aislamiento entre empresas;
+- nadie lee la cola directo;
+- idempotencia;
+- supresión;
+- una plantilla no se puede mandar a ids de otra empresa ni a direcciones sueltas;
+- purga de direcciones a los 90 días.
+
+### T2. Núcleo de mail — después de T0, en paralelo con T1, esfuerzo alto
+
+**Archivos exclusivos:** `src/server/email/**` y `src/server/links/**` (nuevos), la ruta del
+webhook que fije T0, `src/server/env.ts` y `.dev.vars.example` (todas las variables del mail y
+`LINK_SIGNING_SECRET`).
+
+Implementar:
+
+- **Transportes:** el del proveedor, y uno de desarrollo que no envía. Deja el mail renderizado
+  en el Mailpit del stack local si su API lo permite (verificar), o en el log.
+- **Render:** con escape HTML.
+- **Links:** derivación con HMAC y vectores de prueba fijos.
+- **Envío:** inmediato (según la prueba 3 de T0) y reintentos por cron.
+- **Webhook:** con verificación de firma sobre el body crudo.
+- **Protecciones:** lista de supresión, allowlist de staging, dominios reservados, topes por
+  empresa y por destinatario.
+
+Tests unitarios de todo lo puro, y una prueba contra el modo de pruebas del proveedor.
+
+### T3. Invitaciones y "olvidé mi contraseña" por mail — después de T1 y T2, esfuerzo alto
+
+**Archivos exclusivos:**
+
+- `src/server/invitations/**`, incluido `tokens.ts`, que pasa a links derivados;
+- `src/lib/invitations.functions.ts`;
+- `src/server/auth/actions.ts` (solo el reset);
+- `src/routes/dashboard.admin.tsx` (solo el diálogo de invitar y "reenviar");
+- `src/routes/auth.accept-invite.tsx`;
+- `supabase/config.jsonc` (solo Auth y SMTP local);
+- `src/locales/{es,en}/{admin,auth}.ts`.
+
+Pasos:
+
+1. Invitar manda el mail. "Copiar link" sigue disponible, porque el link se recalcula. Se
+   puede reenviar una invitación pendiente.
+2. SMTP propio en Supabase Auth:
+   - en local, con `config.jsonc`;
+   - en staging y producción lo cargás vos en el panel de Supabase, o por la Management API con
+     el access token del repo.
+
+   Plantillas de Auth en español. `site_url` y redirects por ambiente.
+
 3. Probar "olvidé mi contraseña" de punta a punta en staging con tu cuenta.
 
-### T4. Plantillas y envíos desde la app — después de T2, esfuerzo medio
+### T4. Link de preboarding por mail — después de T1 y T2, en paralelo con T3, esfuerzo alto
 
-Plantillas desde la base (migrar las 14 + 3 de HUMA como catálogo y copiar a la empresa al
-usarlas); "Enviar" por la cola desde el diálogo de plantillas, con "Copiar" como alternativa;
-mails del calendario por la cola a destinatarios elegidos de la empresa; recordatorio de firma
-real; historial de envíos visible para owner/admin. Sumar `huma-email-templates` a la limpieza
-legacy.
+**Archivos exclusivos:**
 
-### T5. Automatizaciones — después de T2, esfuerzo medio
+- `src/server/preboarding/**`;
+- `issuePreboardingLinkFn` en `src/lib/people.functions.ts` y `preboardingLink` en
+  `src/lib/people/actions.ts`;
+- las dos pantallas que generan el link: `src/components/new-hire-wizard.tsx` (solo ese paso) y
+  `src/routes/dashboard.onboarding.tsx` (solo esa acción);
+- `src/locales/{es,en}/{onboarding,preboarding,newHire}.ts`.
 
-Cumpleaños, aniversarios y primer mes en la zona horaria de la empresa y a la hora elegida;
-aviso por mail a RR.HH. cuando llega un preboarding (miembros con `onboarding:view` que lo
-activen); recordatorio automático de firma a los N días. Pantalla de configuración para
-owner/admin (desactivadas por defecto).
+Cambios:
 
-### T6. Formulario de contacto — esfuerzo alto (endpoint público)
+- El link de preboarding pasa a ser derivado (nonce + hash).
+- "Enviar por mail" al mail personal del ingresante, con confirmación. Si no tiene mail
+  personal, solo se puede copiar.
+- El link se puede volver a copiar, porque se recalcula.
+- Revocar sigue funcionando: cambia el nonce.
 
-Tabla de leads, Turnstile (verificado en el servidor), rate limit por IP, campo trampa,
-consentimiento, aviso a tu casilla por la cola. Borrar el gateway de Lovable y sus tres
-variables. Corregir "Agendar demo" (claves nuevas de texto).
+### T5. Plantillas y envíos desde la app — después de T1 y T2, esfuerzo medio
 
-### T7. Limpieza — esfuerzo bajo
+**Archivos exclusivos:**
+
+- `src/routes/dashboard.templates.tsx` y `src/components/use-template-dialog.tsx`;
+- `src/routes/dashboard.calendar.tsx` (solo las acciones de mail);
+- `src/routes/dashboard.documents.tsx` (solo el recordatorio);
+- `src/lib/email-templates/**` (nuevo) y `src/lib/legacy-storage.ts`;
+- `src/locales/{es,en}/{templates,calendar,documents}.ts`.
+
+Implementar:
+
+- **Plantillas desde la base:** las 14 + 3 de HUMA quedan como catálogo y se copian a la
+  empresa al usarlas.
+- **"Enviar" por la cola** desde el diálogo de plantillas, con "Copiar" como alternativa.
+- **Mails del calendario** por la cola, a destinatarios elegidos de la empresa.
+- **Recordatorio de firma real.**
+- **Historial de envíos** para owner/admin.
+
+Sumar `huma-email-templates` a la limpieza legacy.
+
+### T6. Automatizaciones — después de T5, esfuerzo medio
+
+**Archivos exclusivos:** `src/server/email/automations/**` (nuevo) y su registro en el
+despachador del cron (T2 ya está mergeada), `src/components/settings/email-automations.tsx`
+(nuevo), `src/routes/dashboard.settings.tsx` (solo sumar la sección),
+`src/locales/{es,en}/settings.ts`.
+
+Implementar:
+
+- **Fechas:** cumpleaños, aniversarios y primer mes, en la zona horaria de la empresa y a la
+  hora elegida.
+- **Aviso de preboarding:** mail a RR.HH. cuando llega un preboarding, para los miembros con
+  `onboarding:view` que lo activen.
+- **Recordatorio de firma** automático a los N días.
+
+Configuración para owner/admin; todo desactivado por defecto.
+
+### T7. Formulario de contacto — después de T1 y T2, en paralelo con T3 a T5, esfuerzo alto (endpoint público)
+
+**Archivos exclusivos:**
+
+- `src/lib/contact.functions.ts` y `src/components/landing/contact-section.tsx`;
+- `src/server/security/turnstile.ts` (nuevo);
+- `src/server/security/rate-limit.ts` (nuevo): envoltorio de `private.rate_limit_hit` (B3) por
+  IP;
+- `src/server/env.ts` y `.dev.vars.example` (solo las variables de Turnstile; T3 a T5 no tocan
+  esos archivos);
+- `src/locales/{es,en}/landing.ts`.
+
+Implementar:
+
+- leads en la tabla, con aviso a tu casilla por la cola;
+- protecciones: Turnstile verificado en el servidor, rate limit por IP, campo trampa y
+  consentimiento;
+- borrar el gateway de Lovable y sus tres variables;
+- corregir "Agendar demo" con claves nuevas de texto.
+
+B10 A3 reusa los dos helpers de seguridad, así que va después de esta tarea.
+
+### T8. Limpieza — después de T3 a T7, esfuerzo bajo
+
+**Archivos exclusivos:** `src/routes/dashboard.admin.tsx` (solo los links de ventas y ayuda),
+`src/components/humi-chat.tsx` y `src/lib/humi.ts` (solo el mail de soporte), y los locales de
+esos módulos.
 
 Reemplazar los links de Gmail que quedan y `opsbyhuma@gmail.com` por direcciones del dominio
-propio (cuando existan, B10). Ajustar los textos que ahora son verdad o dejaron de serlo.
+propio, cuando existan. La dirección de los textos legales (`LEGAL_CONTACT`) se cambia en B10
+parte D, junto con los textos.
 
-### T8. Secrets en el deploy — coordinador, esfuerzo medio
+### T9. Secrets en el deploy — coordinador, esfuerzo medio
 
-Generalizar el paso de `deploy.yml` para que tome una lista de secrets por ambiente
-(`EMAIL_API_KEY`, `EMAIL_WEBHOOK_SECRET`, `LINK_SIGNING_SECRET`, `TURNSTILE_SECRET_KEY`,
-`EMAIL_ALLOWLIST`, …) y avise cuáles faltan. Los valores los cargás vos con
-`gh secret set --env staging` (nunca por el chat).
+**Archivo:** `.github/workflows/deploy.yml`.
 
-### T9. Prueba de punta a punta — esfuerzo medio
+Generalizar el paso para que tome una lista de secrets por ambiente y avise cuáles faltan:
+`EMAIL_API_KEY`, `EMAIL_WEBHOOK_SECRET`, `LINK_SIGNING_SECRET`, `TURNSTILE_SECRET_KEY`,
+`EMAIL_ALLOWLIST`, etc. Los valores los cargás vos con `gh secret set --env staging`, nunca por
+el chat. Hace falta antes de desplegar T3 en staging.
 
-En staging, con la allowlist: invitar a una cuenta tuya con alias, aceptar; "olvidé mi
-contraseña"; mandar una plantilla a un empleado de prueba con mail permitido; forzar un rebote
-(dirección de prueba de rebote del proveedor) y ver la supresión; revisar en "mostrar original"
-de Gmail que SPF, DKIM y DMARC den `pass`.
+### T10. Prueba de punta a punta — esfuerzo medio
 
-### T10. Revisión de seguridad — dos agentes en paralelo, esfuerzo alto (no bajar)
+En staging, con la allowlist:
 
-- **Enfoque 1, abuso del envío:** uso de la app como relay de spam, inyección de headers, HTML
-  o links en plantillas y variables, derivación y vencimiento de los links, webhook falsificado
-  o repetido, allowlist de staging, formulario de contacto (bots, relleno, Turnstile).
-- **Enfoque 2, datos y operación:** qué queda guardado y cuánto tiempo (PII en la cola y los
-  eventos), autenticación del cron y de los endpoints internos, alcance del bypass de Access,
-  topes, qué pasa si el proveedor cae, secretos en logs.
+1. Invitar a una cuenta tuya con alias y aceptar.
+2. "Olvidé mi contraseña".
+3. Mandar un link de preboarding a una dirección permitida.
+4. Mandar una plantilla a un empleado de prueba con mail permitido.
+5. Forzar un rebote con la dirección de prueba de rebote del proveedor y ver la supresión.
+6. En "mostrar original" de Gmail, revisar que SPF, DKIM y DMARC den `pass`.
 
-### T11. Cierre — coordinador
+### T11. Revisión de seguridad — dos agentes en paralelo, esfuerzo alto (no bajar)
 
-PR, CI, merge, staging. Actualizar `docs/DATA.md` y `docs/AUTH.md` (invitaciones y reset por
+- **Enfoque 1, abuso del envío:**
+  - uso de la app como relay de spam;
+  - inyección de headers, HTML o links en plantillas y variables;
+  - derivación, rotación y vencimiento de los links;
+  - webhook falsificado o repetido;
+  - allowlist de staging;
+  - formulario de contacto: bots, relleno, Turnstile.
+- **Enfoque 2, datos y operación:**
+  - qué queda guardado y cuánto tiempo (PII en la cola y los eventos);
+  - autenticación del cron y de los endpoints internos;
+  - alcance del bypass de Access;
+  - topes;
+  - qué pasa si el proveedor cae;
+  - secretos en logs.
+
+### T12. Cierre — coordinador
+
+PR, CI, merge y staging. Actualizar `docs/DATA.md` y `docs/AUTH.md` (invitaciones y reset por
 mail).
 
 ## Decisiones tuyas
@@ -261,5 +418,5 @@ mail).
 | --------------------------------------------------------------------------------------------------------- | -------------------- |
 | Proveedor de mail (ver "Proveedor y costos")                                                              | Antes de T0          |
 | Dominio: comprar uno de marca para HUMA o usar `sekai.com.ar` (cambiarlo después cuesta reputación y DNS) | Antes de T0          |
-| Casillas propias para ventas, soporte y legales (reemplazan `opsbyhuma@gmail.com`)                        | Antes de T7          |
-| ¿Saludos automáticos activados por defecto en empresas nuevas?                                            | T5 (por defecto, no) |
+| Casillas propias para ventas, soporte y legales (reemplazan `opsbyhuma@gmail.com`)                        | Antes de T8          |
+| ¿Saludos automáticos activados por defecto en empresas nuevas?                                            | T6 (por defecto, no) |

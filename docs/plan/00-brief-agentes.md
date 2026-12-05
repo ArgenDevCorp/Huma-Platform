@@ -1,8 +1,9 @@
 # Brief común para agentes
 
-Pegá este brief **antes** de cada tarea de los archivos `Bx-*.md`. La tarea dice qué hacer;
-este documento dice cómo trabajar en el repo sin romper nada. Si algo de una tarea contradice
-este brief, gana el brief, salvo que la tarea lo diga de forma explícita.
+Antes de empezar una tarea de los archivos `Bx-*.md`, el agente lee **este brief y el archivo
+completo del bloque** (las tareas citan decisiones y el contrato del mismo archivo). La tarea
+dice qué hacer; este documento dice cómo trabajar en el repo sin romper nada. Si algo de una
+tarea contradice este brief, gana el brief, salvo que la tarea lo diga de forma explícita.
 
 ## 1. Arquitectura vigente (gana sobre cualquier documento viejo)
 
@@ -97,11 +98,15 @@ hasta que se mergee).
   `private.can_access(...)` (o `has_role`), después leer la fila **dentro de esa organización**,
   después escribir, después `audit_log`. `revoke execute ... from public, anon`.
 - Nunca confíes en el rol, el plan ni los permisos que manda el cliente.
-- Tokens públicos (links de preboarding, encuestas, firma, etc.): 32 bytes aleatorios
-  (base64url), en la base solo el SHA-256, vencimiento, revocación y rate limit con
-  `private.rate_limit_hit`.
-- Webhooks entrantes: verificar la firma **antes** de parsear, rechazar si el timestamp es
-  viejo, guardar el id del evento con `unique` para que sean idempotentes.
+- Tokens públicos (links de preboarding, encuestas, firma, etc.): 32 bytes (base64url), en la
+  base solo el SHA-256, vencimiento, revocación y rate limit con `private.rate_limit_hit`. Los
+  links que **viajan por mail** (desde B4) no son aleatorios puros: se derivan con HMAC al
+  enviar (B4, decisión 3), y la base guarda el `nonce` y el hash, nunca el token.
+- Webhooks entrantes: en una ruta de servidor propia (`/api/webhooks/...`), no en una server
+  function (el CSRF de `src/csrf.ts` solo filtra server functions). Verificar la firma sobre el
+  body crudo **antes** de parsear, rechazar si el timestamp es viejo, guardar el id del evento
+  con `unique` para que sean idempotentes, y si el proveedor no firma, consultar el estado por
+  su API antes de cambiar nada ("fetch to verify").
 - Nada de PII en logs (`console.*` solo con códigos de error e ids).
 - Archivos solo por la capa de B3. Nunca mostrar un archivo subido en el origen de la app.
 - CSV exportados: neutralizar celdas que empiezan con `= + - @`, tab o CR.

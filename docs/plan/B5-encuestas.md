@@ -73,12 +73,12 @@ Todo vive en el navegador. No hay código de encuestas en `src/server`. Archivos
 4. **Exportar:** solo un CSV **agregado** (pregunta × grupo, con los mismos ocultamientos que la
    pantalla) y con celdas neutralizadas. Nunca filas por persona. El PDF sigue siendo imprimir
    la pantalla.
-5. **Link personal por invitación:** token de 32 bytes, en la base solo el SHA-256, generado en el
-   Worker (como `src/server/invitations/tokens.ts`). Sirve para que cada persona responda una
-   sola vez y para mandar recordatorios solo a quien no respondió. La página pública es
-   `/s/$token`, sin sesión, con rate limit por IP y por token (`private.rate_limit_hit`). El
-   envío del link usa la cola de mails de B4 y su regla para links con token (ver B4: el token
-   no se guarda en claro en la cola).
+5. **Link personal por invitación,** derivado con HMAC según la regla de B4 (decisión 3): la
+   invitación guarda `token_nonce` y `token_hash`, nunca el token, y el link se recalcula al
+   enviar cada mail. Así un recordatorio manda el mismo link que la invitación original. Sirve
+   para que cada persona responda una sola vez y para mandar recordatorios solo a quien no
+   respondió. La página pública es `/s/$token`, sin sesión, con rate limit por IP y por token
+   (`private.rate_limit_hit`).
 6. **Atributos para los cortes, congelados al responder:** área, sede y **banda** de antigüedad
    (menos de 1 año / 1 a 3 / más de 3), copiados del empleado en el momento de la respuesta.
    Nunca la antigüedad exacta ni la fecha de ingreso. Así los resultados no cambian si después
@@ -130,8 +130,8 @@ survey_campaigns      id, organization_id, template_id (nullable), kind ('one_of
                       unique parcial: un solo lifecycle abierto por tipo y empresa
                       select: surveys:view
 
-survey_invitations    id, organization_id, campaign_id, employee_id, token_hash text unique,
-                      expires_at, sent_at, last_reminded_at, reminders_sent, responded boolean,
+survey_invitations    id, organization_id, campaign_id, employee_id, token_nonce bytea,
+                      token_hash text unique, expires_at, sent_at, last_reminded_at, reminders_sent, responded boolean,
                       revoked_at; unique (campaign_id, employee_id)
                       SIN política de select para authenticated
 
@@ -151,7 +151,7 @@ anónima, que **no** se audita con datos de la persona):
 upsert_survey_template(p_org, p_id, p_payload, p_ip)          surveys:edit
 archive_survey_template(p_org, p_id, p_ip)                     surveys:edit
 launch_survey(p_org, p_payload, p_invites jsonb, p_ip)         surveys:edit
-    -- p_invites: [{employee_id, token_hash}] generados en el Worker; la RPC valida que cada
+    -- p_invites: [{employee_id, token_nonce, token_hash}] generados en el Worker (B4, decisión 3); la RPC valida que cada
     -- empleado sea de la empresa, esté activo y entre en la audiencia; congela preguntas.
 close_survey(p_org, p_campaign, p_ip)                          surveys:edit
 cancel_survey(p_org, p_campaign, p_ip)                         surveys:edit
