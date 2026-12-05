@@ -830,6 +830,11 @@ function RecordDetailPanel({
         </p>
       </div>
 
+      {detail.data?.sensitiveUnavailable && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("records.detail.sensitiveUnavailable")}
+        </p>
+      )}
       {d ? (
         <RecordDetailFields name={r.name} d={d} />
       ) : detail.error ? (

@@ -103,6 +103,7 @@ export const FILE_ERROR_STATUS = {
   rate_limited: 429,
   storage_failed: 502,
   failed: 500,
+  encryption_unavailable: 503,
 } as const;
 export type FileErrorCode = keyof typeof FILE_ERROR_STATUS;
 

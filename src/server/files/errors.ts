@@ -35,7 +35,13 @@ export function mapFileDbError(error: DbError | null | undefined): FileErrorCode
       return "invalid";
     case "23505":
       if (text.includes("employee_folders_employee_name_key")) return "duplicate_folder";
-      if (text.includes("employee_sensitive_org_document_key")) return "duplicate_document";
+      // Old (B2) and new (B10 blind index) names, while the transition lasts.
+      if (
+        text.includes("employee_sensitive_org_document_hmac_key") ||
+        text.includes("employee_sensitive_org_document_key")
+      ) {
+        return "duplicate_document";
+      }
       return "invalid";
     case "23503":
     case "23502":

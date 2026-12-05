@@ -52,7 +52,10 @@ B2, y cómo sembrar la demo, están en [`DATA.md`](./DATA.md).
   (después de verificar el permiso; la función de la base que los registra lo vuelve a
   verificar), firmar URLs de descarga (después de que una función de la base autorizó y
   auditó la descarga), borrar el objeto de una subida fallida y las funciones del
-  preboarding público (ver abajo).
+  preboarding público (ver abajo). Desde B10 también lee y crea las claves envueltas de
+  `org_keys` (`src/server/crypto/org-keys.ts`), siempre **después** de verificar
+  `records:edit` (o de que la base devolvió la fila sensible por RLS) o, en el preboarding,
+  después de que la base validó el token (`docs/B10-ENCRYPTION.md` §4.2).
 
 ## Cómo crear la primera organización en staging
 

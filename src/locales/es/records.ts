@@ -169,6 +169,8 @@ export default {
     fileNumberShort: "N° {fileNumber}",
     fullName: "Nombre y apellido",
     idNumber: "DNI / Documento",
+    sensitiveUnavailable:
+      "Los datos sensibles (documento, contacto de emergencia) no están disponibles en este momento.",
     nationality: "Nacionalidad",
     gender: "Género",
     hasChildren: "¿Tiene hijos?",

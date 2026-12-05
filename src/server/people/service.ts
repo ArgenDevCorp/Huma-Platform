@@ -37,6 +37,23 @@ import { generateInviteToken, hashInviteToken } from "../invitations/tokens";
 import { sendSoon } from "../email/send-now";
 import { serverEnv } from "../env";
 import { deriveLinkToken, hashLinkToken, isLinkNonce, newDerivedLink } from "../links";
+import { EncryptionUnavailableError } from "../crypto/errors";
+import { isEnvelope } from "../crypto/envelope";
+import { encryptionStatus, getOrgKeyring, type OrgKeyring } from "../crypto/org-keys";
+import {
+  ENCRYPTED_DRAFT_KEYS,
+  ENCRYPTED_SENSITIVE_FIELDS,
+  SENSITIVE_COLUMN,
+  draftHasEnvelopes,
+  draftHasSensitive,
+  keyLookup,
+  openDraft,
+  openSensitiveRow,
+  sealDraft,
+  sealSensitive,
+  type PlainSensitive,
+} from "../crypto/sensitive";
+import { createAdminClient } from "../supabase";
 import { PeopleError, failDb, meets, type PeopleContext } from "./context";
 import {
   ROSTER_COLUMNS,
@@ -55,6 +72,40 @@ const OK: Ok = { ok: true };
 export const PREBOARDING_TTL_DAYS = 14;
 const EXPORT_CAP = 10_000;
 const EVENTS_LIMIT = 200;
+
+// ---------------------------------------------------------------------------
+// Encryption of sensitive data (docs/B10-ENCRYPTION.md). Keys are read with the secret key, so
+// every caller below checks records:edit (or reads a row RLS only shows to records editors)
+// before touching them.
+// ---------------------------------------------------------------------------
+
+function isEncryptionUnavailable(error: unknown): error is EncryptionUnavailableError {
+  if (!(error instanceof EncryptionUnavailableError)) return false;
+  console.error("people: encryption_unavailable");
+  return true;
+}
+
+/** Keyring of the caller's org; `create` on the first sensitive write. */
+function orgKeyring(ctx: PeopleContext, create = false): Promise<OrgKeyring | null> {
+  return getOrgKeyring(createAdminClient(), ctx.orgId, { create });
+}
+
+/** Keyring for a write, or PeopleError("encryption_unavailable") (HTTP 503). */
+async function writeKeyring(ctx: PeopleContext): Promise<OrgKeyring> {
+  try {
+    const ring = await orgKeyring(ctx, true);
+    if (!ring) throw new EncryptionUnavailableError();
+    return ring;
+  } catch (error) {
+    if (isEncryptionUnavailable(error)) throw new PeopleError("encryption_unavailable");
+    throw error;
+  }
+}
+
+/** Reloads the org keys once when an envelope names a version the cached ring does not know. */
+function reloadingLookup(ctx: PeopleContext, ring: OrgKeyring | null) {
+  return keyLookup(ring, () => getOrgKeyring(createAdminClient(), ctx.orgId, { fresh: true }));
+}
 
 // ---------------------------------------------------------------------------
 // Reads
@@ -295,7 +346,36 @@ export async function getEmployeeDetail(
   if (sensitive.error) failDb(sensitive.error, "employee_sensitive");
   if (events.error) failDb(events.error, "lifecycle events");
 
+  // RLS only returned the row to a records editor: that is the permission check before the
+  // keys are read. Without keys the record still opens, without the sensitive section.
+  let sensitiveOut: EmployeeDetail["sensitive"] = null;
+  let sensitiveErrors: string[] = [];
+  let sensitiveUnavailable = false;
   if (sensitive.data) {
+    try {
+      const ring = await orgKeyring(ctx);
+      const opened = await openSensitiveRow(
+        ctx.orgId,
+        employeeId,
+        sensitive.data,
+        reloadingLookup(ctx, ring),
+      );
+      sensitiveOut = toSensitive({
+        ...sensitive.data,
+        document_number: opened.values.documentNumber,
+        cuil: opened.values.cuil,
+        tax_id: opened.values.taxId,
+        bank_account: opened.values.bankAccount,
+        bank_alias: opened.values.bankAlias,
+        emergency_contacts: opened.values.emergencyContacts ?? [],
+      });
+      sensitiveErrors = opened.errors;
+    } catch (error) {
+      if (!isEncryptionUnavailable(error)) throw error;
+      sensitiveUnavailable = true;
+    }
+  }
+  if (sensitiveOut) {
     await writeAudit({
       organizationId: ctx.orgId,
       actorUserId: ctx.userId,
@@ -307,8 +387,10 @@ export async function getEmployeeDetail(
   return {
     employee: toRosterRow(emp.data),
     personal: personal.data ? toPersonal(personal.data) : null,
-    sensitive: sensitive.data ? toSensitive(sensitive.data) : null,
+    sensitive: sensitiveOut,
     canEditSensitive,
+    ...(sensitiveUnavailable ? { sensitiveUnavailable } : {}),
+    ...(sensitiveErrors.length > 0 ? { sensitiveErrors } : {}),
     events: (events.data ?? []).map(toEvent),
   };
 }
@@ -341,11 +423,22 @@ export async function hireEmployee(
   if (input.employee.birthDate && input.employee.birthDate > orgToday(ctx.timezone)) {
     throw new PeopleError("invalid");
   }
+  // With sensitive data the Worker picks the employee id, so the envelopes are bound to it
+  // (AAD) inside the same atomic hire.
+  let employee: Record<string, unknown> = input.employee;
+  let sensitive: Record<string, unknown> | null = null;
+  if (input.sensitive) {
+    const ring = await writeKeyring(ctx);
+    const id = crypto.randomUUID();
+    const { documentType, ...plain } = input.sensitive;
+    sensitive = { documentType, ...(await sealSensitive(ring, id, plain, documentType)) };
+    employee = { ...input.employee, id };
+  }
   const { data, error } = await ctx.db.rpc("hire_employee", {
     p_org: ctx.orgId,
-    p_employee: input.employee,
+    p_employee: employee,
     p_personal: input.personal,
-    p_sensitive: input.sensitive ?? null,
+    p_sensitive: sensitive,
     p_start_onboarding: input.startOnboarding,
     p_draft_id: input.draftId ?? null,
     p_ip: ctx.ip,
@@ -424,6 +517,9 @@ export async function updateEmployee(
     | z.output<typeof personalPatch>
     | z.output<typeof sensitivePatch>,
 ): Promise<Ok> {
+  if (rpc === "update_employee_sensitive") {
+    return updateSensitive(ctx, employeeId, patch as z.output<typeof sensitivePatch>);
+  }
   const { error } = await ctx.db.rpc(rpc, {
     p_org: ctx.orgId,
     p_employee: employeeId,
@@ -431,6 +527,76 @@ export async function updateEmployee(
     p_ip: ctx.ip,
   });
   if (error) failDb(error, rpc);
+  return OK;
+}
+
+const emptyToNull = (v: unknown) =>
+  v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0) ? null : v;
+
+/**
+ * Sensitive patch (§5.2): the Worker decrypts the current row, sends only the encrypted fields
+ * that really changed (random IVs make the database unable to compare) plus the plain ones,
+ * and recomputes the blind index whenever the document number or type changes.
+ */
+export async function updateSensitive(
+  ctx: PeopleContext,
+  employeeId: string,
+  patch: z.output<typeof sensitivePatch>,
+): Promise<Ok> {
+  if (!meets(ctx.access, ["records"], "edit")) throw new PeopleError("forbidden");
+  const rpcPatch: Record<string, unknown> = {};
+  if ("documentType" in patch) rpcPatch.documentType = patch.documentType;
+  if ("bankName" in patch) rpcPatch.bankName = patch.bankName;
+  const encrypted = ENCRYPTED_SENSITIVE_FIELDS.filter((f) => f in patch);
+
+  if (encrypted.length > 0 || "documentType" in patch) {
+    const current = await ctx.db
+      .from("employee_sensitive")
+      .select("*")
+      .eq("organization_id", ctx.orgId)
+      .eq("employee_id", employeeId)
+      .maybeSingle<Raw>();
+    if (current.error) failDb(current.error, "employee_sensitive");
+    const ring = await writeKeyring(ctx);
+    let opened: Awaited<ReturnType<typeof openSensitiveRow>> | null = null;
+    try {
+      opened = current.data
+        ? await openSensitiveRow(ctx.orgId, employeeId, current.data, reloadingLookup(ctx, ring))
+        : null;
+    } catch (error) {
+      if (isEncryptionUnavailable(error)) throw new PeopleError("encryption_unavailable");
+      throw error;
+    }
+    const changed: PlainSensitive = {};
+    for (const field of encrypted) {
+      const next = emptyToNull(patch[field]);
+      const prev = opened ? emptyToNull(opened.values[field]) : null;
+      const unreadable = opened?.errors.includes(SENSITIVE_COLUMN[field]) ?? false;
+      if (unreadable || JSON.stringify(next) !== JSON.stringify(prev)) {
+        Object.assign(changed, { [field]: next });
+      }
+    }
+    const storedType = (current.data?.document_type ?? null) as string | null;
+    const nextType = "documentType" in patch ? (patch.documentType ?? null) : storedType;
+    const number =
+      "documentNumber" in changed
+        ? changed.documentNumber
+        : (opened?.values.documentNumber ?? null);
+    if (nextType !== storedType && !("documentNumber" in changed) && number) {
+      // The blind index covers the type: re-send the number so the index is recomputed.
+      changed.documentNumber = number;
+    }
+    Object.assign(rpcPatch, await sealSensitive(ring, employeeId, changed, nextType));
+  }
+
+  if (Object.keys(rpcPatch).length === 0) return OK;
+  const { error } = await ctx.db.rpc("update_employee_sensitive", {
+    p_org: ctx.orgId,
+    p_employee: employeeId,
+    p_patch: rpcPatch,
+    p_ip: ctx.ip,
+  });
+  if (error) failDb(error, "update_employee_sensitive");
   return OK;
 }
 
@@ -452,6 +618,22 @@ export function sanitizeDraft(payload: DraftPayload, canSeeSensitive: boolean): 
   return out;
 }
 
+/** Drops encrypted draft keys that are empty (nothing to seal; never stored as plaintext). */
+function withoutEmptyEncryptedKeys(payload: DraftPayload): DraftPayload {
+  const out: DraftPayload = { ...payload };
+  for (const k of ENCRYPTED_DRAFT_KEYS) {
+    if (emptyToNull(out[k]) === null) delete out[k];
+  }
+  return out;
+}
+
+/** Removes the encrypted draft keys (when they cannot be sealed or opened). */
+function withoutEncryptedDraftKeys(payload: DraftPayload): DraftPayload {
+  const out: DraftPayload = { ...payload };
+  for (const k of ENCRYPTED_DRAFT_KEYS) delete out[k];
+  return out;
+}
+
 export async function listDrafts(ctx: PeopleContext): Promise<{ drafts: DraftRow[] }> {
   const canSeeSensitive = meets(ctx.access, ["records"], "edit");
   // `payload` is not readable through the table: the RPC strips the sensitive keys itself
@@ -463,24 +645,70 @@ export async function listDrafts(ctx: PeopleContext): Promise<{ drafts: DraftRow
         error: unknown;
       }>,
   );
-  return {
-    drafts: rows.map((r) => ({
-      id: String(r.id),
-      payload: sanitizeDraft((r.payload ?? {}) as DraftPayload, canSeeSensitive),
+  // Envelopes are opened only for records editors (the RPC already removed them for the rest)
+  // and never reach the browser: without keys, those keys are dropped.
+  let ring: Promise<OrgKeyring | null> | null = null;
+  let unavailable = false;
+  const drafts: DraftRow[] = [];
+  for (const r of rows) {
+    const id = String(r.id);
+    let payload = sanitizeDraft((r.payload ?? {}) as DraftPayload, canSeeSensitive);
+    if (draftHasEnvelopes(payload)) {
+      if (!unavailable) {
+        try {
+          ring ??= orgKeyring(ctx);
+          payload = await openDraft(ctx.orgId, id, payload, reloadingLookup(ctx, await ring));
+        } catch (error) {
+          if (!isEncryptionUnavailable(error)) throw error;
+          unavailable = true;
+        }
+      }
+      if (unavailable) payload = withoutEncryptedDraftKeys(payload);
+    }
+    drafts.push({
+      id,
+      payload,
       createdAt: String(r.created_at),
       updatedAt: String(r.updated_at),
-    })),
-  };
+    });
+  }
+  return { drafts };
 }
 
 export async function saveDraft(
   ctx: PeopleContext,
   input: { id?: string; payload: Record<string, unknown> },
 ): Promise<{ id: string }> {
-  const payload = sanitizeDraft(
-    input.payload as DraftPayload,
-    meets(ctx.access, ["records"], "edit"),
-  );
+  const canSeeSensitive = meets(ctx.access, ["records"], "edit");
+  let payload = sanitizeDraft(input.payload as DraftPayload, canSeeSensitive);
+  if (canSeeSensitive && draftHasSensitive(payload)) {
+    // Sensitive draft keys are stored as envelopes; without keys the rest of the draft is saved.
+    try {
+      const ring = await orgKeyring(ctx, true);
+      if (!ring) throw new EncryptionUnavailableError();
+      payload = await sealDraft(ring, payload);
+    } catch (error) {
+      if (!isEncryptionUnavailable(error)) throw error;
+      payload = withoutEncryptedDraftKeys(payload);
+    }
+  } else {
+    payload = withoutEmptyEncryptedKeys(payload);
+  }
+  if (canSeeSensitive && input.id && (await encryptionStatus()) === "missing") {
+    // Without keys listDrafts hid the stored envelopes; the RPC replaces the whole payload for
+    // records editors, so keep them instead of silently deleting them.
+    const stored = await createAdminClient()
+      .from("employee_drafts")
+      .select("payload")
+      .eq("organization_id", ctx.orgId)
+      .eq("id", input.id)
+      .maybeSingle<{ payload: DraftPayload }>();
+    if (stored.error) failDb(stored.error, "employee_drafts");
+    for (const k of ENCRYPTED_DRAFT_KEYS) {
+      const value = stored.data?.payload?.[k];
+      if (isEnvelope(value)) payload = { ...payload, [k]: value };
+    }
+  }
   const { data, error } = await ctx.db.rpc("save_employee_draft", {
     p_org: ctx.orgId,
     p_id: input.id ?? null,
@@ -717,7 +945,13 @@ export async function issuePreboardingLink(
 ): Promise<PreboardingLinkResult> {
   const canSensitive = ctx.access.records === "edit";
   if (collectSensitive === true && !canSensitive) throw new PeopleError("forbidden");
-  const collect = collectSensitive ?? canSensitive;
+  let collect = collectSensitive ?? canSensitive;
+  if (collect && (await encryptionStatus()) === "missing") {
+    // B10: without the master key the new hire could not submit sensitive data. The link is
+    // issued without it (the result says so) instead of breaking the hire flow.
+    console.error("people: encryption_unavailable (preboarding link without sensitive data)");
+    collect = false;
+  }
   const expiresAt = new Date(Date.now() + PREBOARDING_TTL_DAYS * 86_400_000).toISOString();
   const secret = linkSecretOrNull();
 

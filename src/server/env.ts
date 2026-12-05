@@ -45,6 +45,24 @@ export function parseEmailAllowlist(raw: string | undefined): string[] {
     .filter((entry) => entry.length > 0);
 }
 
+/** True when `raw` is base64/base64url (padding optional) of exactly 32 bytes. */
+export function isMasterKeyValue(raw: string): boolean {
+  if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(raw)) return false;
+  const body = raw.replace(/=+$/, "");
+  // 32 bytes = 43 base64 characters without padding.
+  return body.length === 43 && /[AEIMQUYcgkosw048]$/.test(body);
+}
+
+function validMasterKey(name: string): string | undefined {
+  const value = optional(name);
+  if (!value) return undefined;
+  if (!isMasterKeyValue(value)) {
+    console.error(`env: ${name} is malformed (expected base64 of 32 bytes)`);
+    return undefined;
+  }
+  return value;
+}
+
 export const serverEnv = {
   get supabaseUrl() {
     return normalizeSupabaseUrl(required("SUPABASE_URL"));
@@ -100,6 +118,25 @@ export const serverEnv = {
   /** Inbox that gets the landing lead notifications. Without it leads are only stored. */
   get leadsNotifyEmail(): string | undefined {
     return optional("LEADS_NOTIFY_EMAIL")?.toLowerCase();
+  },
+  /**
+   * Master key of the sensitive data (B10 encryption §4.1): base64 of exactly 32 bytes.
+   * Optional: missing or malformed → undefined, and only sensitive-data operations fail
+   * (`encryption_unavailable`). Never log or return it.
+   */
+  get dataMasterKey(): string | undefined {
+    return validMasterKey("DATA_MASTER_KEY");
+  },
+  /** Id stored in org_keys.kek_id (`^[a-z0-9-]{1,32}$`); `k1` when missing. */
+  get dataMasterKeyId(): string {
+    return optional("DATA_MASTER_KEY_ID") ?? "k1";
+  },
+  /** Previous master key, only while org keys are re-wrapped after a rotation. */
+  get dataMasterKeyPrevious(): string | undefined {
+    return validMasterKey("DATA_MASTER_KEY_PREVIOUS");
+  },
+  get dataMasterKeyPreviousId(): string | undefined {
+    return optional("DATA_MASTER_KEY_PREVIOUS_ID");
   },
   /** Local only: Mailpit web/API base of the Supabase stack (`http://127.0.0.1:<prefix>24`). */
   get mailpitUrl(): string | undefined {

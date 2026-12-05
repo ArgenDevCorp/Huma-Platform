@@ -171,6 +171,7 @@ export default {
       duplicate_email: "No se pudo guardar. Intentá de nuevo.",
       duplicate_document: "No se pudo guardar. Intentá de nuevo.",
       failed: "No se pudo guardar. Intentá de nuevo.",
+      encryption_unavailable: "No se pudo guardar. Intentá de nuevo.",
     },
   },
 };
