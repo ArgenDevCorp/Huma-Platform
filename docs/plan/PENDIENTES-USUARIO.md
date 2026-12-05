@@ -673,3 +673,14 @@ bloquea **ofrecer encuestas a clientes**.
   `/s` y `/preboarding`.
 - **Riesgo residual a conocer:** alguien de RRHH con permiso de edición en legajos puede cambiar el
   mail del empleado y reemitir el link; queda auditado y el mail figura en la constancia.
+
+### B13 D — Vacaciones y licencias
+
+- **Confirmar las decisiones de contrato tomadas sin T0** (no existe `docs/B13-DESIGN.md`): medio
+  día, comprobante al legajo (carpeta Licencias, descarga con `records:view`), panel "Ausentes"
+  con `home:view` + (`absences:view` o `calendar:view`), alcance de empresa completa para líderes
+  en v1. Detalle en el PR "B13 D: vacaciones y licencias".
+- **Antigüedad justa de 5/10/20 años:** se aplica el tramo superior como pediste; la letra del
+  art. 150 LCT daría el tramo inferior. Confirmalo con tu contador o abogado.
+- **Feriados:** no están en la base; el requisito de días trabajados del art. 151 cuenta lunes a
+  viernes sin descontar feriados. Decidir si se agrega una tabla de feriados.
