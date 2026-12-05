@@ -10,16 +10,18 @@ import {
   ChevronRight,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
+import { useEffect, useState } from "react";
+import { useModuleAccess, useOrgToday } from "@/lib/people/hooks";
+import { accessQueryOptions } from "@/lib/people/queries";
 import { canFollowLink } from "@/lib/module-links";
-import { readCustomEvents } from "@/lib/calendar-store";
+import { useHomeNews } from "@/lib/calendar/hooks";
+import { homeNewsQueryOptions } from "@/lib/calendar/queries";
+import { DEFAULT_TIMEZONE, orgToday } from "@/lib/org-today";
 import { greetingName, readCurrentUser } from "@/lib/current-user";
 import {
   UPCOMING_WEEKS,
   dayLabel,
   weekLabel,
-  weeklyNews,
   type NewsCategory,
   type NewsItem,
 } from "@/lib/weekly-news";
@@ -29,6 +31,18 @@ import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/")({
   head: () => humaHead(translate("home.meta.title"), translate("home.meta.description")),
+  // Weekly news computed on the server (organization timezone and module access), dehydrated
+  // after SSR. Client navigations fetch it from the component (the language is client-side).
+  loader: async ({ context }) => {
+    if (typeof window !== "undefined") return;
+    const orgId = context.session.activeOrganizationId;
+    if (!orgId) return;
+    const { access } = await context.queryClient.ensureQueryData(accessQueryOptions(orgId));
+    if (access.home === "none") return;
+    const membership = context.session.memberships.find((m) => m.organizationId === orgId);
+    const today = orgToday(membership?.organizationTimezone || DEFAULT_TIMEZONE);
+    await context.queryClient.prefetchQuery(homeNewsQueryOptions(orgId, "es", today));
+  },
   component: Home,
 });
 
@@ -180,29 +194,19 @@ function GreetingOnly() {
 }
 
 function HomeNews() {
-  // Same data as Payroll, Onboarding and Calendar.
+  // Computed on the server: same people data as Payroll, Onboarding and Calendar, plus the
+  // company events, filtered by the modules the member can view.
   const { t, lang } = useT();
   const access = useModuleAccess();
-  const model = usePayrollModel();
-  const { today } = model;
-  const onboardingIds = useMemo(
-    () =>
-      new Set(
-        model.all
-          .filter((p) => p.stage === "onboarding" || p.lifecycle === "Próximo ingreso")
-          .map((p) => p.id),
-      ),
-    [model],
-  );
-  // Name and custom events live in the browser: they are read on mount.
+  const orgDay = useOrgToday();
+  const { data } = useHomeNews();
+  const today = data?.today ?? orgDay;
+  const news: NewsItem[] | null = data?.items ?? null;
+  // The greeting name lives in the browser: it is read on mount.
   const [name, setName] = useState("");
-  const [news, setNews] = useState<NewsItem[] | null>(null);
   useEffect(() => {
     setName(greetingName(readCurrentUser()));
   }, []);
-  useEffect(() => {
-    setNews(weeklyNews(model.all, readCustomEvents(), onboardingIds, today, lang));
-  }, [model, onboardingIds, today, lang]);
 
   const [expanded, setExpanded] = useState<Set<NewsCategory>>(new Set());
   const byCat = (id: NewsCategory) => (news ?? []).filter((n) => n.category === id);

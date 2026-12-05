@@ -3,7 +3,14 @@ import { humaHead } from "@/lib/page-head";
 import { translate, useT } from "@/lib/i18n";
 import { PageTitle } from "@/components/page-title";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { readCustomEvents, writeCustomEvents } from "@/lib/calendar-store";
+import { useCompanyEventMutations, useCompanyEvents } from "@/lib/calendar/hooks";
+import { companyEventsQueryOptions } from "@/lib/calendar/queries";
+import { readLegacyCalendarEvents } from "@/lib/calendar/legacy";
+import type { CompanyEventInput } from "@/lib/calendar/schemas";
+import type { CompanyEvent } from "@/lib/calendar/types";
+import { clearLegacyCalendarStorage } from "@/lib/legacy-storage";
+import { accessQueryOptions } from "@/lib/people/queries";
+import { peopleErrorCode } from "@/lib/people/types";
 import {
   addDays,
   coversDay,
@@ -58,6 +65,14 @@ import { useEmailTemplates } from "@/lib/email-templates/hooks";
 
 export const Route = createFileRoute("/dashboard/calendar")({
   head: () => humaHead(translate("calendar.meta.title"), translate("calendar.meta.description")),
+  // Company events dehydrated after SSR (skipped without calendar access).
+  loader: async ({ context }) => {
+    const orgId = context.session.activeOrganizationId;
+    if (!orgId) return;
+    const { access } = await context.queryClient.ensureQueryData(accessQueryOptions(orgId));
+    if (access.calendar !== "none")
+      await context.queryClient.prefetchQuery(companyEventsQueryOptions(orgId));
+  },
   component: CalendarPage,
   validateSearch: (search: Record<string, unknown>): { date?: string } => ({
     date:
@@ -165,6 +180,33 @@ function todayParts(iso: string) {
   return { y, m: m - 1, d };
 }
 
+/** Calendar event of a stored company event. */
+function fromCompanyEvent(e: CompanyEvent): CalEvent {
+  return {
+    id: e.id,
+    date: e.startsOn,
+    endDate: e.endsOn ?? undefined,
+    type: e.kind,
+    title: e.title,
+    team: e.audience ?? undefined,
+  };
+}
+
+/** Payload of the edit dialog; fields the dialog does not show keep their stored value. */
+function toEventInput(ev: CalEvent, stored?: CompanyEvent): CompanyEventInput {
+  return {
+    title: ev.title.trim(),
+    kind: ev.type,
+    startsOn: ev.date,
+    endsOn: ev.endDate && ev.endDate !== ev.date ? ev.endDate : null,
+    audience: ev.team?.trim() || null,
+    description: stored?.description ?? null,
+    location: stored?.location ?? null,
+    allDay: stored?.allDay ?? true,
+    visibility: stored?.visibility ?? "organization",
+  };
+}
+
 /** Catalog template offered for each event type's mail action (B4 T5). */
 const MAIL_TEMPLATE_BY_TYPE: Record<EventType, string | null> = {
   birthday: "birthday",
@@ -230,16 +272,29 @@ function CalendarContent() {
   const [month, setMonth] = useState(targetDate ? Number(targetDate.slice(5, 7)) - 1 : today.m);
   const [view, setView] = useState<"month" | "week">("month");
   const [weekAnchor, setWeekAnchor] = useState<Date>(() => new Date(today.y, today.m, today.d));
-  const [custom, setCustom] = useState<CalEvent[]>([]);
-  // Custom events are stored locally (they used to be lost on reload).
-  const [customLoaded, setCustomLoaded] = useState(false);
+  // Company events live in the database (company_events); automatic ones come from people.
+  const eventsQuery = useCompanyEvents();
+  const stored = useMemo(() => eventsQuery.data?.events ?? [], [eventsQuery.data]);
+  const custom = useMemo(() => stored.map(fromCompanyEvent), [stored]);
+  const mutations = useCompanyEventMutations();
   useEffect(() => {
-    setCustom(readCustomEvents<CalEvent>());
-    setCustomLoaded(true);
-  }, []);
+    if (eventsQuery.isError) toast.error(t("calendar.store.loadError"));
+  }, [eventsQuery.isError, t]);
+  // One-time import of events this browser kept before they moved to the database. Read after
+  // mount (localStorage is client only); never imported without the editor asking for it.
+  const [legacy, setLegacy] = useState<CompanyEventInput[]>([]);
   useEffect(() => {
-    if (customLoaded) writeCustomEvents(custom);
-  }, [custom, customLoaded]);
+    if (canEdit) setLegacy(readLegacyCalendarEvents());
+  }, [canEdit]);
+  const importLegacy = () =>
+    mutations.importLegacy.mutate(legacy, {
+      onSuccess: ({ count }) => {
+        clearLegacyCalendarStorage();
+        setLegacy([]);
+        toast.success(t("calendar.legacyImport.done", { count }));
+      },
+      onError: () => toast.error(t("calendar.legacyImport.error")),
+    });
   const [editing, setEditing] = useState<CalEvent | null>(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [activeTypes, setActiveTypes] = useState<Set<EventType>>(
@@ -307,18 +362,39 @@ function CalendarContent() {
     setEditing(ev);
     setOpenDialog(true);
   };
+  const saving = mutations.create.isPending || mutations.update.isPending;
   const save = () => {
-    if (!editing || !editing.title.trim()) return;
-    setCustom((xs) => {
-      if (editing.id) return xs.map((x) => (x.id === editing.id ? editing : x));
-      return [...xs, { ...editing, id: `c-${Date.now()}` }];
-    });
-    setOpenDialog(false);
+    if (!editing || !editing.title.trim() || saving) return;
+    const event = toEventInput(
+      editing,
+      stored.find((e) => e.id === editing.id),
+    );
+    const done = {
+      onSuccess: () => {
+        setOpenDialog(false);
+        toast.success(t("calendar.store.saved"));
+      },
+      onError: (error: Error) =>
+        toast.error(
+          t(
+            peopleErrorCode(error) === "invalid"
+              ? "calendar.store.invalid"
+              : "calendar.store.saveError",
+          ),
+        ),
+    };
+    if (editing.id) mutations.update.mutate({ id: editing.id, event }, done);
+    else mutations.create.mutate(event, done);
   };
   const remove = () => {
-    if (!editing?.id) return;
-    setCustom((xs) => xs.filter((x) => x.id !== editing.id));
-    setOpenDialog(false);
+    if (!editing?.id || mutations.remove.isPending) return;
+    mutations.remove.mutate(editing.id, {
+      onSuccess: () => {
+        setOpenDialog(false);
+        toast.success(t("calendar.store.deleted"));
+      },
+      onError: () => toast.error(t("calendar.store.deleteError")),
+    });
   };
 
   const goPrev = () => {
@@ -468,6 +544,22 @@ function CalendarContent() {
           </Button>
         )}
       </div>
+
+      {canEdit && legacy.length > 0 && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-dashed p-4">
+          <p className="text-sm text-muted-foreground">
+            {t("calendar.legacyImport.message", { count: legacy.length })}
+          </p>
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => setLegacy([])}>
+              {t("calendar.legacyImport.dismiss")}
+            </Button>
+            <Button onClick={importLegacy} disabled={mutations.importLegacy.isPending}>
+              {t("calendar.legacyImport.action", { count: legacy.length })}
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {/* Top bar */}
       <Card className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 shadow-sm">
@@ -942,7 +1034,12 @@ function CalendarContent() {
           )}
           <DialogFooter className="gap-2 sm:justify-between">
             {editing?.id ? (
-              <Button variant="ghost" className="text-destructive" onClick={remove}>
+              <Button
+                variant="ghost"
+                className="text-destructive"
+                onClick={remove}
+                disabled={mutations.remove.isPending}
+              >
                 <Trash2 className="mr-2 h-4 w-4" /> {t("common.delete")}
               </Button>
             ) : (
@@ -952,7 +1049,9 @@ function CalendarContent() {
               <Button variant="outline" onClick={() => setOpenDialog(false)}>
                 {t("common.cancel")}
               </Button>
-              <Button onClick={save}>{t("common.save")}</Button>
+              <Button onClick={save} disabled={saving}>
+                {t("common.save")}
+              </Button>
             </div>
           </DialogFooter>
         </DialogContent>
