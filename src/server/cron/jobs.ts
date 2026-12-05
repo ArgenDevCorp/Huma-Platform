@@ -6,6 +6,9 @@ import { emailAutomationsJob } from "../email/automations/job";
 import { supabaseQueue } from "../email/queue";
 import { defaultWorkerDeps } from "../email/runtime";
 import { drainOutbox } from "../email/worker";
+import { filesBackupConfigured, runConfiguredFilesBackup } from "../backup/files-backup";
+import { defaultScanJobDeps, scanPendingFiles } from "../files/scan-job";
+import { getScanner } from "../files/scanner";
 
 export type CronJob = {
   name: string;
@@ -29,5 +32,23 @@ export const cronJobs: CronJob[] = [
     shouldRun: (now) => now.getUTCHours() === 3 && now.getUTCMinutes() === 0,
     budgetMs: 15_000,
     run: (now) => supabaseQueue().purge(now),
+  },
+  // B10 C3: re-scan files left `pending` by an unanswered inline scan. No-op without a scanner.
+  {
+    name: "files.scan_pending",
+    shouldRun: (now) => now.getUTCMinutes() % 5 === 0 && getScanner().enabled,
+    budgetMs: 45_000,
+    run: () => scanPendingFiles(defaultScanJobDeps(), { maxFiles: 20, budgetMs: 40_000 }),
+  },
+  // B10 C4: daily Storage → R2 copy, 04:00–04:25 UTC every 5 min (resumable). No-op unconfigured.
+  {
+    name: "backup.files",
+    shouldRun: (now) =>
+      now.getUTCHours() === 4 &&
+      now.getUTCMinutes() < 30 &&
+      now.getUTCMinutes() % 5 === 0 &&
+      filesBackupConfigured(),
+    budgetMs: 55_000,
+    run: () => runConfiguredFilesBackup(),
   },
 ];

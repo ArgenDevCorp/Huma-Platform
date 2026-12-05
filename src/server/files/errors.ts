@@ -29,6 +29,7 @@ export function mapFileDbError(error: DbError | null | undefined): FileErrorCode
       return "not_found";
     case "P0001":
       if (/\bfile_blocked\b/.test(text)) return "file_blocked";
+      if (/\bfile_pending_scan\b/.test(text)) return "file_pending_scan";
       if (/\binvalid_transition\b/.test(text)) return "invalid_transition";
       // object_mismatch: the server uploaded something the RPC cannot find. A server bug.
       if (/\bobject_mismatch\b/.test(text)) return "failed";

@@ -667,6 +667,11 @@ function FolderAccordion({ f }: { f: DocFolder }) {
               {t("files.errors.file_blocked")}
             </p>
           )}
+          {preview?.scanStatus === "pending" && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("files.errors.file_pending_scan")}
+            </p>
+          )}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setPreview(null)}>
               {t("records.folder.close")}
@@ -674,7 +679,11 @@ function FolderAccordion({ f }: { f: DocFolder }) {
             {preview?.hasFile && (
               <Button
                 className="gap-1.5"
-                disabled={downloading !== null || preview.scanStatus === "infected"}
+                disabled={
+                  downloading !== null ||
+                  preview.scanStatus === "infected" ||
+                  preview.scanStatus === "pending"
+                }
                 aria-busy={downloading === preview.id}
                 onClick={() => download(preview)}
               >
