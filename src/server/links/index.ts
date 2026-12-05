@@ -6,7 +6,7 @@
  */
 import { serverEnv } from "../env";
 
-export type LinkPurpose = "invitation" | "preboarding" | "survey" | "signature";
+export type LinkPurpose = "invitation" | "preboarding" | "survey" | "signature" | "buddy_kit";
 
 const NONCE = /^[A-Za-z0-9_-]{22}$/;
 

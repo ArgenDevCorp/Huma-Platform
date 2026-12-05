@@ -31,6 +31,8 @@ export function mapFileDbError(error: DbError | null | undefined): FileErrorCode
       if (/\bfile_blocked\b/.test(text)) return "file_blocked";
       if (/\bfile_pending_scan\b/.test(text)) return "file_pending_scan";
       if (/\binvalid_transition\b/.test(text)) return "invalid_transition";
+      // B13: the buddy kit holds at most 10 files.
+      if (/\bkit_files_limit\b/.test(text)) return "quota_exceeded";
       // object_mismatch: the server uploaded something the RPC cannot find. A server bug.
       if (/\bobject_mismatch\b/.test(text)) return "failed";
       return "invalid";

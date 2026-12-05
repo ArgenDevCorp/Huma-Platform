@@ -29,7 +29,13 @@ export type WorkerDeps = {
 
 export type ProcessOutcome = "sent" | "failed" | "retry" | "suppressed";
 
-const LINK_PURPOSES: readonly LinkPurpose[] = ["invitation", "preboarding", "survey", "signature"];
+const LINK_PURPOSES: readonly LinkPurpose[] = [
+  "invitation",
+  "preboarding",
+  "survey",
+  "signature",
+  "buddy_kit",
+];
 
 /** URL that carries the derived token, per purpose. */
 export function linkUrlFor(purpose: LinkPurpose, appUrl: string, token: string): string {
@@ -41,6 +47,8 @@ export function linkUrlFor(purpose: LinkPurpose, appUrl: string, token: string):
   if (purpose === "signature") {
     return new URL(`/sign/${encodeURIComponent(token)}`, appUrl).toString();
   }
+  // B13: buddy kit page (one link per assignment; the page lists the files).
+  if (purpose === "buddy_kit") return new URL(`/k/${encodeURIComponent(token)}`, appUrl).toString();
   throw new Error("link_purpose_unsupported");
 }
 

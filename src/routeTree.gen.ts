@@ -34,6 +34,7 @@ import { Route as DashboardRecordsRouteImport } from './routes/dashboard.records
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
 import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
+import { Route as KTokenRouteImport } from './routes/k.$token'
 import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
@@ -164,6 +165,11 @@ const DashboardTemplatesRoute = DashboardTemplatesRouteImport.update({
   path: '/templates',
   getParentRoute: () => DashboardRoute,
 } as any)
+const KTokenRoute = KTokenRouteImport.update({
+  id: '/k/$token',
+  path: '/k/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PreboardingTokenRoute = PreboardingTokenRouteImport.update({
   id: '/preboarding/$token',
   path: '/preboarding/$token',
@@ -210,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
+  '/k/$token': typeof KTokenRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
@@ -240,6 +247,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
+  '/k/$token': typeof KTokenRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
@@ -272,6 +280,7 @@ export interface FileRoutesById {
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
+  '/k/$token': typeof KTokenRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
@@ -305,6 +314,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard/templates'
+    | '/k/$token'
     | '/preboarding/$token'
     | '/s/$token'
     | '/sign/$token'
@@ -335,6 +345,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard/templates'
+    | '/k/$token'
     | '/preboarding/$token'
     | '/s/$token'
     | '/sign/$token'
@@ -366,6 +377,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard/templates'
+    | '/k/$token'
     | '/preboarding/$token'
     | '/s/$token'
     | '/sign/$token'
@@ -384,6 +396,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   AuthAcceptInviteRoute: typeof AuthAcceptInviteRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+  KTokenRoute: typeof KTokenRoute
   PreboardingTokenRoute: typeof PreboardingTokenRoute
   STokenRoute: typeof STokenRoute
   SignTokenRoute: typeof SignTokenRoute
@@ -567,6 +580,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardTemplatesRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/k/$token': {
+      id: '/k/$token'
+      path: '/k/$token'
+      fullPath: '/k/$token'
+      preLoaderRoute: typeof KTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/preboarding/$token': {
       id: '/preboarding/$token'
       path: '/preboarding/$token'
@@ -649,6 +669,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   AuthAcceptInviteRoute: AuthAcceptInviteRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
+  KTokenRoute: KTokenRoute,
   PreboardingTokenRoute: PreboardingTokenRoute,
   STokenRoute: STokenRoute,
   SignTokenRoute: SignTokenRoute,

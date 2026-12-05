@@ -32,6 +32,7 @@ import {
   GripVertical,
   UserSearch,
   HelpCircle,
+  HeartHandshake,
   EyeOff,
   Eye,
   Plus,
@@ -41,6 +42,7 @@ import {
 import type { OnbStep, OnbPhase } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";
+import { BuddyPanel } from "@/components/onboarding/buddy-panel";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -128,11 +130,13 @@ function StepRow({
   onDelete,
   onMoveUp,
   onMoveDown,
+  onToggleBuddy,
   readOnly,
 }: {
   step: OnbStep;
   hidden?: boolean;
   readOnly?: boolean;
+  onToggleBuddy: () => void;
   onToggle: () => void;
   onHide: () => void;
   onEdit: () => void;
@@ -205,6 +209,12 @@ function StepRow({
         </p>
         <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
           <span>{step.owner}</span>
+          {step.assignee === "buddy" && (
+            <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[11px]">
+              <HeartHandshake className="h-3 w-3" />
+              {t("onboarding.buddy.badge")}
+            </Badge>
+          )}
           <span>
             {/^\d{4}-/.test(step.due) ? step.due.split("-").reverse().join("/") : step.due}
           </span>
@@ -212,6 +222,18 @@ function StepRow({
       </div>
       {!readOnly && (
         <div className="flex gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-pressed={step.assignee === "buddy"}
+            title={t("onboarding.buddy.toggleTitle")}
+            onClick={onToggleBuddy}
+          >
+            <HeartHandshake />
+            {step.assignee === "buddy"
+              ? t("onboarding.buddy.unassignStep")
+              : t("onboarding.buddy.assignStep")}
+          </Button>
           <Button variant="ghost" size="sm" onClick={onEdit}>
             <Pencil />
             {t("onboarding.step.edit")}
@@ -255,9 +277,11 @@ function PhaseCard({
   onDelete,
   onReorder,
   onDeletePhase,
+  onToggleBuddy,
   readOnly,
 }: {
   phase: OnbPhase;
+  onToggleBuddy: (id: number) => void;
   readOnly?: boolean;
   hiddenIds: Set<number>;
   onToggle: (phase: string, id: number) => void;
@@ -337,6 +361,7 @@ function PhaseCard({
                 hidden={hiddenIds.has(step.id)}
                 readOnly={readOnly}
                 onToggle={() => onToggle(phase.id, step.id)}
+                onToggleBuddy={() => onToggleBuddy(step.id)}
                 onHide={() =>
                   hiddenIds.has(step.id) ? onUnhideStep(step.id) : onHideStep(step.id)
                 }
@@ -679,6 +704,18 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
       ),
     );
 
+  const toggleBuddyStep = (stepId: number) =>
+    edit(() =>
+      setPhases((ps) =>
+        ps.map((p) => ({
+          ...p,
+          steps: p.steps.map((s) =>
+            s.id === stepId ? { ...s, assignee: s.assignee === "buddy" ? null : "buddy" } : s,
+          ),
+        })),
+      ),
+    );
+
   const hideStep = (id: number) =>
     edit(() =>
       setHiddenIds((s) => {
@@ -868,6 +905,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
           hiddenIds={hiddenIds}
           readOnly={!canEdit}
           onToggle={toggle}
+          onToggleBuddy={toggleBuddyStep}
           onHideStep={hideStep}
           onUnhideStep={unhideStep}
           onHidePhase={() => edit(() => setHiddenPhases((ids) => new Set([...ids, p.id])))}
@@ -1014,6 +1052,18 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
               </Badge>
             </div>
           </Card>
+
+          {currentHire && (
+            <BuddyPanel
+              employeeId={currentHire.id}
+              canEdit={canEdit}
+              buddyStepCount={
+                loadedId === currentId
+                  ? phases.flatMap((x) => x.steps).filter((s) => s.assignee === "buddy").length
+                  : 0
+              }
+            />
+          )}
 
           {checklistBody()}
         </div>

@@ -154,6 +154,8 @@ export type OnbStep = {
   automation?: string;
   area?: string;
   person?: string;
+  /** B13: the step is a task of the onboarding buddy (validated by save_employee_checklist). */
+  assignee?: "buddy" | null;
 };
 
 // ---------- Offboarding phases (mirror onboarding) ----------

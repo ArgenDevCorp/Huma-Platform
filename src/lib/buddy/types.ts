@@ -1,0 +1,56 @@
+/** Onboarding buddy (B13 part B): shapes shared by the server functions and the screens. */
+
+export type OnboardingBuddy = {
+  /** Assignment row id. */
+  id: string;
+  /** The new hire. */
+  employeeId: string;
+  buddyEmployeeId: string;
+  buddyName: string;
+  assignedAt: string;
+  notifiedAt: string | null;
+};
+
+export type BuddyCandidate = {
+  id: string;
+  name: string;
+  position: string | null;
+  /** Without a work mail the buddy cannot be assigned (decision 6). */
+  hasWorkEmail: boolean;
+};
+
+export type BuddyOverview = { buddies: OnboardingBuddy[]; candidates: BuddyCandidate[] };
+
+export type BuddyKitLink = { label: string; url: string };
+
+export type BuddyKitFile = {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  scanStatus?: string;
+};
+
+export type BuddyKit = {
+  title: string;
+  body: string;
+  links: BuddyKitLink[];
+  files: BuddyKitFile[];
+  updatedAt: string | null;
+};
+
+export const MAX_KIT_LINKS = 20;
+export const MAX_KIT_FILES = 10;
+export const MAX_KIT_TITLE = 120;
+export const MAX_KIT_BODY = 2000;
+
+/** Public kit page (`/k/$token`): company and kit only, nothing about the people. */
+export type ResolvedBuddyKit =
+  | {
+      status: "ok";
+      org: { displayName: string; logoUrl: string | null };
+      kit: { title: string; body: string; links: BuddyKitLink[] };
+      files: BuddyKitFile[];
+      expiresAt: string | null;
+    }
+  | { status: "invalid" | "rate_limited" };
