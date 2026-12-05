@@ -67,7 +67,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { PendingTasks } from "@/components/pending-tasks";
-import { translate, useT, type Lang } from "@/lib/i18n";
+import { translate, useT, type Lang, type TranslateVars } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/offboarding")({
   head: () =>
@@ -81,13 +81,13 @@ export const Route = createFileRoute("/dashboard/offboarding")({
   }),
 });
 
-function OffboardingNotice({ messageKey }: { messageKey: string }) {
+function OffboardingNotice({ messageKey, vars }: { messageKey: string; vars?: TranslateVars }) {
   const { t } = useT();
   return (
     <div className="space-y-8">
       <PageTitle>{t("offboarding.pageTitle")}</PageTitle>
       <Card className="p-6 text-center text-sm text-muted-foreground">
-        <p>{t(messageKey)}</p>
+        <p>{t(messageKey, vars)}</p>
       </Card>
     </div>
   );
@@ -518,8 +518,15 @@ function PeopleInProgress({
 }
 
 function Offboarding() {
+  const { t } = useT();
   const access = useModuleAccess();
-  if (access.offboarding === "none") return <OffboardingNotice messageKey="people.noAccess" />;
+  if (access.offboarding === "none")
+    return (
+      <OffboardingNotice
+        messageKey="shell.noModuleAccess"
+        vars={{ module: t("shell.nav.offboarding") }}
+      />
+    );
   return <OffboardingModule />;
 }
 

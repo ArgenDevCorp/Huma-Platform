@@ -205,6 +205,20 @@ function autoEventsFor(people: PayrollPerson[], from: string, to: string): CalEv
 
 function CalendarPage() {
   const { t } = useT();
+  if (useModuleAccess().calendar === "none")
+    return (
+      <div className="space-y-6">
+        <PageTitle>{t("calendar.pageTitle")}</PageTitle>
+        <Card className="p-8 text-center text-muted-foreground">
+          {t("shell.noModuleAccess", { module: t("shell.nav.calendar") })}
+        </Card>
+      </div>
+    );
+  return <CalendarContent />;
+}
+
+function CalendarContent() {
+  const { t } = useT();
   // Same data and "today" (organization timezone) as Payroll, Onboarding and Home.
   const { all: people, today: orgToday } = usePayrollModel();
   const today = todayParts(orgToday);

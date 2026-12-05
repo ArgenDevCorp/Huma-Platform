@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { canFollowLink, moduleForPath } from "./module-links";
+import type { ModuleAccess } from "@/lib/people/types";
+
+const access = {
+  onboarding: "none",
+  offboarding: "view",
+  calendar: "edit",
+} as unknown as ModuleAccess;
+
+describe("moduleForPath", () => {
+  it("maps dashboard paths to modules", () => {
+    expect(moduleForPath("/dashboard/calendar")).toBe("calendar");
+    expect(moduleForPath("/dashboard/onboarding?person=1")).toBe("onboarding");
+    expect(moduleForPath("/dashboard")).toBeNull();
+    expect(moduleForPath("/dashboard/unknown")).toBeNull();
+  });
+});
+
+describe("canFollowLink", () => {
+  it("hides links only to modules with access none", () => {
+    expect(canFollowLink(access, "/dashboard/onboarding")).toBe(false);
+    expect(canFollowLink(access, "/dashboard/offboarding")).toBe(true);
+    expect(canFollowLink(access, "/dashboard/calendar")).toBe(true);
+    expect(canFollowLink(access, "/login")).toBe(true);
+  });
+});

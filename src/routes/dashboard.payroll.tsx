@@ -245,7 +245,9 @@ function Payroll() {
     return (
       <div className="space-y-6">
         <PageTitle>{t("payroll.pageTitle")}</PageTitle>
-        <Card className="p-8 text-center text-muted-foreground">{t("people.noAccess")}</Card>
+        <Card className="p-8 text-center text-muted-foreground">
+          {t("shell.noModuleAccess", { module: t("shell.nav.payroll") })}
+        </Card>
       </div>
     );
   return <PayrollPage />;
