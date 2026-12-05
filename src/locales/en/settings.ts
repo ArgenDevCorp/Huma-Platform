@@ -170,6 +170,7 @@ export default {
       duplicate_email: "We couldn't save. Try again.",
       duplicate_document: "We couldn't save. Try again.",
       failed: "We couldn't save. Try again.",
+      encryption_unavailable: "We couldn't save. Try again.",
     },
   },
 };

@@ -125,8 +125,9 @@ insert into public.preboarding_links (id, organization_id, employee_id, token_ha
   ('65000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000a1', repeat('6', 64), now() + interval '7 days', null, null, false),
   ('65000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000a3', repeat('7', 64), now() + interval '7 days', null, null, false);
 -- Employee a3 already holds DNI 30000001 (duplicate-document case).
-insert into public.employee_sensitive (employee_id, organization_id, document_type, document_number)
-values ('50000000-0000-0000-0000-0000000000a3', '10000000-0000-0000-0000-000000000001', 'dni', '30000001');
+-- (B10: duplicates are detected on the blind index document_hmac.)
+insert into public.employee_sensitive (employee_id, organization_id, document_type, document_number, document_hmac)
+values ('50000000-0000-0000-0000-0000000000a3', '10000000-0000-0000-0000-000000000001', 'dni', 'v1.1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB', 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd');
 
 select plan(98);
 
@@ -146,11 +147,14 @@ reset role;
 -- Resolve states
 -- ---------------------------------------------------------------------------
 select pg_temp.as_service();
-select is(public.preboarding_resolve(pg_temp.h('1'), '10.1.0.1') - 'consentVersion',
+select is(public.preboarding_resolve(pg_temp.h('1'), '10.1.0.1') - 'consentVersion' - 'organizationId' - 'employeeId',
   '{"status":"ok","firstName":"Ana","orgName":"Org One","collectSensitive":false,"consented":false,"uploadsRemaining":10,"bytesRemaining":52428800}'::jsonb,
   'resolve ok returns only first name, org name, flags and quotas');
-select ok(not (public.preboarding_resolve(pg_temp.h('1'), '10.1.0.1') ?| array['employeeId', 'organizationId', 'lastName', 'phone']),
-  'resolve never returns ids or stored personal data');
+-- B10: the ids go to service_role only (the server needs them to encrypt) and never reach the
+-- browser (src/server/preboarding/service.ts whitelists the fields it returns).
+select ok((select r ?& array['employeeId', 'organizationId'] and not (r ?| array['lastName', 'phone'])
+  from (select public.preboarding_resolve(pg_temp.h('1'), '10.1.0.1') r) x),
+  'resolve returns the ids to service_role and never stored personal data');
 select is(public.preboarding_resolve(pg_temp.h('f'), '10.1.0.1') ->> 'status', 'invalid', 'unknown token -> invalid');
 select is(public.preboarding_resolve('not-a-hash', '10.1.0.1') ->> 'status', 'invalid', 'malformed hash -> invalid');
 select is(public.preboarding_resolve(pg_temp.h('3'), '10.1.0.1') ->> 'status', 'invalid', 'expired link -> invalid');
@@ -361,7 +365,7 @@ select is(public.preboarding_consent(pg_temp.h('1'), '2026-12-v3', 'es', pg_temp
   'no re-consent after submit');
 
 -- Duplicate document: generic status, whole submit rolled back, counters kept.
-select is(public.preboarding_submit(pg_temp.h('2'), '{"phone":"999"}', '{"documentType":"dni","documentNumber":"30000001"}', '10.5.0.1') ->> 'status',
+select is(public.preboarding_submit(pg_temp.h('2'), '{"phone":"999"}', '{"documentType":"dni","documentNumber":"v1.1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC","documentHmac":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}', '10.5.0.1') ->> 'status',
   'duplicate_document', 'a document number of another employee -> duplicate_document');
 select is(public.preboarding_submit(pg_temp.h('2'), null, '{"bankAccount":"0000003100010000000001"}', '10.5.0.1') ->> 'status', 'invalid',
   'bank data is never collected');
@@ -375,11 +379,11 @@ select is(pg_temp.hits('pb:submit:tok:' || pg_temp.h('2')), 2, 'rejected submits
 
 select pg_temp.as_service();
 select is(public.preboarding_submit(pg_temp.h('2'), null,
-  '{"documentType":"dni","documentNumber":"40000001","cuil":"20-40000001-3","emergencyContacts":[{"name":"Mamá","relation":"mother","phone":"123"}]}',
+  '{"documentType":"dni","documentNumber":"v1.1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC","documentHmac":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","cuil":"v1.1.AAAAAAAAAAAAAAAA.DDDDDDDDDDDDDDDDDDDDDD","emergencyContacts":"v1.1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB"}',
   '10.5.0.2') ->> 'status', 'ok', 'sensitive submit on a link that collects it');
 select pg_temp.logout();
-select is((select format('%s|%s|%s|%s', document_type, document_number, cuil, jsonb_array_length(emergency_contacts))
-  from public.employee_sensitive where employee_id = '50000000-0000-0000-0000-0000000000a2'), 'dni|40000001|20-40000001-3|1',
+select is((select format('%s|%s|%s|%s|%s', document_type, document_number, document_hmac, cuil, emergency_contacts)
+  from public.employee_sensitive where employee_id = '50000000-0000-0000-0000-0000000000a2'), 'dni|v1.1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC|ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff|v1.1.AAAAAAAAAAAAAAAA.DDDDDDDDDDDDDDDDDDDDDD|v1.1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB',
   'allowlisted sensitive fields applied');
 select is((select format('%s|%s', actor_user_id is null, changes ->> 'source') from public.employment_lifecycle_events
   where employee_id = '50000000-0000-0000-0000-0000000000a2' and event_type = 'sensitive_updated'), 't|preboarding',

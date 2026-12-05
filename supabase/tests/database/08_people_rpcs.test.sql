@@ -305,11 +305,11 @@ select throws_ok($$select pg_temp.hire('d1', '10000000-0000-0000-0000-0000000000
   '23505', 'duplicate key value violates unique constraint "employees_org_work_email_key"',
   'duplicate work email (case-insensitive) in the same org');
 select lives_ok($$select pg_temp.hire('s1', '10000000-0000-0000-0000-000000000001', 'Doc', 's1@one.test', '2024-01-01',
-  false, '{"documentType":"dni","documentNumber":"40111222","emergencyContacts":[{"name":"M","relation":"mother","phone":"1"}]}')$$,
+  false, '{"documentType":"dni","documentNumber":"v1.1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB","documentHmac":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","emergencyContacts":"v1.1.AAAAAAAAAAAAAAAA.CCCCCCCCCCCCCCCCCCCCCC"}')$$,
   'owner can hire with sensitive data');
 select throws_ok($$select pg_temp.hire('s2', '10000000-0000-0000-0000-000000000001', 'Doc', 's2@one.test', '2024-01-01',
-  false, '{"documentType":"dni","documentNumber":"40111222"}')$$,
-  '23505', 'duplicate key value violates unique constraint "employee_sensitive_org_document_key"',
+  false, '{"documentType":"dni","documentNumber":"v1.1.AAAAAAAAAAAAAAAA.DDDDDDDDDDDDDDDDDDDDDD","documentHmac":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}')$$,
+  '23505', 'duplicate key value violates unique constraint "employee_sensitive_org_document_hmac_key"',
   'duplicate document in the same org');
 
 -- ---------------------------------------------------------------------------

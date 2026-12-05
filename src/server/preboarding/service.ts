@@ -19,6 +19,9 @@ import type {
   preboardingSensitive,
 } from "@/lib/preboarding/schemas";
 import { hashInviteToken } from "../invitations/tokens";
+import { EncryptionUnavailableError } from "../crypto/errors";
+import { getOrgKeyring } from "../crypto/org-keys";
+import { keyLookup, openSensitiveRow, sealSensitive } from "../crypto/sensitive";
 import { FileError } from "../files/errors";
 import { employeeObjectPath, removeObject, uploadObject } from "../files/storage";
 import { rpcFile, validateUpload } from "../files/upload";
@@ -183,6 +186,61 @@ export async function uploadPreboardingFile(
   }
 }
 
+/**
+ * Encrypts the sensitive part of a submit (docs/B10-ENCRYPTION.md §5.3). The database first
+ * validates the token (preboarding_resolve, rate limited) and hands the organization and
+ * employee ids to the server only; then the org keys are read and the values are sealed for
+ * that employee. Every field the person filled is sent (the form never shows stored values).
+ */
+async function sealPreboardingSensitive(
+  tokenHash: string,
+  ip: string | null,
+  sensitive: z.output<typeof preboardingSensitive>,
+): Promise<Record<string, unknown>> {
+  const resolved = await call("preboarding_resolve", { p_token_hash: tokenHash, p_ip: ip });
+  await ensureOk("preboarding_resolve", resolved, tokenHash);
+  const orgId = typeof resolved.organizationId === "string" ? resolved.organizationId : "";
+  const employeeId = typeof resolved.employeeId === "string" ? resolved.employeeId : "";
+  if (!orgId || !employeeId) {
+    console.error("preboarding: resolve returned no ids");
+    throw new FileError("failed");
+  }
+  // A link without collect_sensitive is refused by preboarding_submit anyway; do not create keys.
+  if (resolved.collectSensitive !== true) throw new FileError("invalid");
+  try {
+    const ring = await getOrgKeyring(createAdminClient(), orgId, { create: true });
+    if (!ring) throw new EncryptionUnavailableError();
+    const { documentType, ...plain } = sensitive;
+    // The blind index covers type and number: use the type the row will have, and when only
+    // the type changes on a row that has a number, re-send that number (as updateSensitive).
+    const stored = await createAdminClient()
+      .from("employee_sensitive")
+      .select("document_type, document_number")
+      .eq("organization_id", orgId)
+      .eq("employee_id", employeeId)
+      .maybeSingle<{ document_type: string | null; document_number: string | null }>();
+    if (stored.error) {
+      console.error("preboarding: employee_sensitive read failed", stored.error.code);
+      throw new FileError("failed");
+    }
+    const storedType = stored.data?.document_type ?? null;
+    const nextType = documentType !== undefined ? documentType : storedType;
+    const toSeal = { ...plain };
+    if (nextType !== storedType && !("documentNumber" in toSeal) && stored.data?.document_number) {
+      const opened = await openSensitiveRow(orgId, employeeId, stored.data, keyLookup(ring));
+      if (opened.values.documentNumber) toSeal.documentNumber = opened.values.documentNumber;
+    }
+    const sealed = await sealSensitive(ring, employeeId, toSeal, nextType);
+    return documentType === undefined ? { ...sealed } : { documentType, ...sealed };
+  } catch (error) {
+    if (error instanceof EncryptionUnavailableError) {
+      console.error("preboarding: encryption_unavailable");
+      throw new FileError("encryption_unavailable");
+    }
+    throw error;
+  }
+}
+
 export async function submitPreboarding(
   input: {
     token: string;
@@ -191,9 +249,11 @@ export async function submitPreboarding(
   },
   ip: string | null,
 ): Promise<{ ok: true }> {
-  const sensitive =
-    input.sensitive && Object.keys(input.sensitive).length > 0 ? input.sensitive : null;
   const tokenHash = await hashInviteToken(input.token);
+  const sensitive =
+    input.sensitive && Object.keys(input.sensitive).length > 0
+      ? await sealPreboardingSensitive(tokenHash, ip, input.sensitive)
+      : null;
   const r = await call("preboarding_submit", {
     p_token_hash: tokenHash,
     p_personal: input.personal,

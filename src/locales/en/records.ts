@@ -160,6 +160,8 @@ export default {
     fileNumberShort: "No. {fileNumber}",
     fullName: "Full name",
     idNumber: "ID / Document",
+    sensitiveUnavailable:
+      "Sensitive data (document, emergency contact) is not available right now.",
     nationality: "Nationality",
     gender: "Gender",
     hasChildren: "Has children?",

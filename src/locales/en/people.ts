@@ -9,6 +9,8 @@ export default {
     duplicate_email: "Someone with that work email already exists.",
     duplicate_document: "Someone with that document number already exists.",
     failed: "We couldn't complete the operation. Please try again.",
+    encryption_unavailable:
+      "Sensitive data is not available right now. The rest of the record works normally.",
   },
   loading: "Loading people…",
   empty: "No people yet.",

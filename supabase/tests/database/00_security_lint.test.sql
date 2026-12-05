@@ -37,8 +37,13 @@ insert into sec_write_exceptions values
 create temporary table sec_anon_exec_exceptions (proname text) on commit drop;
 
 -- Check 6: public functions with a p_org parameter that do not call can_access / has_role /
--- require_access directly. Empty today.
+-- require_access directly. Only create_org_keys (B10): it is executable by service_role alone
+-- (asserted in 26_encryption.test.sql), called by the server after its own permission check.
 create temporary table sec_porg_exceptions (proname text) on commit drop;
+insert into sec_porg_exceptions values ('create_org_keys');
+-- B10 B3: encryption maintenance RPCs, service_role only (asserted in 27_encryption_maintenance.test.sql).
+insert into sec_porg_exceptions values ('reseal_sensitive_row'), ('reseal_draft'), ('rotate_org_key'),
+  ('rewrap_org_key'), ('delete_retired_org_key');
 
 -- Check 7: argument overrides for the dynamic cross-org probe. By default every argument other
 -- than p_org is null. Functions that validate an argument before checking permissions get one

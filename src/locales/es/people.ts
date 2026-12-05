@@ -9,6 +9,8 @@ export default {
     duplicate_email: "Ya existe una persona con ese correo corporativo.",
     duplicate_document: "Ya existe una persona con ese número de documento.",
     failed: "No pudimos completar la operación. Intentá de nuevo.",
+    encryption_unavailable:
+      "Los datos sensibles no están disponibles en este momento. El resto del legajo funciona normalmente.",
   },
   loading: "Cargando personas…",
   empty: "Todavía no hay personas cargadas.",

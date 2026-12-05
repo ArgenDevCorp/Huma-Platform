@@ -21,6 +21,8 @@ export default {
     rate_limited: "Too many attempts. Please try again in a few minutes.",
     storage_failed: "We could not store the file. Please try again.",
     failed: "Something went wrong. Please try again.",
+    encryption_unavailable:
+      "We can't save sensitive data right now. Try again later or contact HR.",
   },
   hints: {
     maxSize: "Up to 10 MB per file.",

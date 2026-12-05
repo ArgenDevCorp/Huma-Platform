@@ -21,6 +21,8 @@ export default {
     rate_limited: "Demasiados intentos. Probá de nuevo en unos minutos.",
     storage_failed: "No pudimos guardar el archivo. Intentá nuevamente.",
     failed: "Ocurrió un error. Intentá nuevamente.",
+    encryption_unavailable:
+      "No podemos guardar datos sensibles en este momento. Probá más tarde o consultá con RRHH.",
   },
   hints: {
     maxSize: "Máximo 10 MB por archivo.",

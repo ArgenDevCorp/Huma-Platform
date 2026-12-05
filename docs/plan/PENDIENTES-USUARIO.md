@@ -209,3 +209,157 @@ lo active desde **Mi cuenta** (menú superior), y la activación da 7 días de g
    no tiene acceso a ninguna empresa activa". Arreglo de una línea en `session.ts`:
    `organizations!memberships_organization_id_fkey(name, slug, timezone)`. Revisar si staging ya
    está afectado.
+
+## B10 B1 — Clave maestra del cifrado de datos sensibles
+
+Decisión tomada con la recomendación del plan: la clave maestra es un **secret del Worker**
+(sin costo). Contrato completo en `docs/B10-ENCRYPTION.md`. No se generó ninguna clave real.
+Mientras falte, el deploy y la app funcionan; solo fallan (con aviso) leer o escribir datos
+sensibles (documento, CUIL, CBU, alias, contactos de emergencia).
+
+1. **Generar una clave distinta por ambiente** (staging y producción), en tu máquina:
+   `openssl rand -base64 32`. Elegí también un id corto por clave (p. ej. `k2026a`).
+2. **Guardar una copia fuera de Cloudflare** (tu gestor de contraseñas) **antes** de cargar
+   datos reales: si se pierde la de producción, los datos sensibles son irrecuperables.
+3. **Cargarla directo en el Worker** (no hace falta pasarla por GitHub; los secrets del Worker
+   sobreviven a los deploys):
+
+   ```bash
+   bunx wrangler secret put DATA_MASTER_KEY --name huma-web-staging      # pegar la clave
+   bunx wrangler secret put DATA_MASTER_KEY_ID --name huma-web-staging   # p. ej. k2026a
+   # producción, con otra clave, antes del primer cliente:
+   bunx wrangler secret put DATA_MASTER_KEY --name huma-web
+   bunx wrangler secret put DATA_MASTER_KEY_ID --name huma-web
+   ```
+
+   Si preferís que viaje por GitHub como los demás secrets, la tarea B2 tiene que sumarla a
+   `deploy.yml` (solo si existe); avisá al coordinador.
+
+4. **Cuándo:** después de que B2 esté en `main` y antes de correr la migración de datos de B3 en
+   staging. Verificación: `/api/health` (o el chequeo que deje B2) informa `encryption: ok`.
+5. **Rotación anual** (o ya, si sospechás filtración): procedimiento en
+   `docs/B10-ENCRYPTION.md`, sección 4.3 (no toca los datos).
+6. **Texto legal:** borrar una empresa no destruye de inmediato sus datos en los backups (vencen
+   según el plan de Supabase). Revisarlo con tu abogado al corregir los textos (parte D).
+
+### B10 B2 (implementación del cifrado): qué quedó y qué te toca
+
+- El código ya lee `DATA_MASTER_KEY` / `DATA_MASTER_KEY_ID` (y `_PREVIOUS` / `_PREVIOUS_ID`
+  solo durante una rotación) como **secrets del Worker**. `deploy.yml` **no** se tocó: los
+  cargás vos con `wrangler secret put` como dice el punto 3 de arriba, y el deploy no falla si
+  faltan.
+- Sin la clave, `GET /api/health` responde igual `200` y agrega `"encryption": "missing"`; con
+  la clave bien cargada, `"encryption": "ok"`. Es el chequeo para después de cargarla.
+- Sin la clave: la ficha abre sin la sección sensible (con un aviso), contratar sin datos
+  sensibles funciona, contratar/editar con datos sensibles da "datos sensibles no
+  disponibles", los borradores se guardan sin documento/CUIL/contactos y los links de
+  preboarding salen **sin** pedir datos sensibles.
+- La clave debe ser exactamente `openssl rand -base64 32` (32 bytes); otro valor (una frase,
+  una clave más corta) se ignora como si faltara.
+- Para desarrollar en local: `export DATA_MASTER_KEY=$(openssl rand -base64 32)` en tu shell
+  (nunca la de staging o producción).
+- `DATA_MASTER_KEY_ID`: solo minúsculas, dígitos y guiones, hasta 32 caracteres (p. ej.
+  `k2026a`). Un id con mayúsculas u otros caracteres hace que la clave cuente como faltante
+  (`"encryption": "missing"`).
+
+## B10 B3 — Migrar los datos sensibles existentes a cifrado
+
+Lo que hizo el agente: el script `admin:encrypt-sensitive` (más `admin:rotate-org-key` y
+`admin:rewrap-org-keys`), las RPCs de servicio que usan (migración
+`20261214100000_encryption_maintenance.sql`, se aplica sola con el deploy y no rompe nada sin
+clave) y la **fase 2** preparada pero **no aplicada**: `supabase/pending/encryption_phase2.sql`.
+Se probó en un stack local privado; **no** se corrió nada contra staging ni producción.
+
+Pasos tuyos, en este orden, para **cada** ambiente (staging primero, después producción):
+
+1. **Clave maestra cargada** (sección B10 B1 de arriba): `openssl rand -base64 32`, copia en tu
+   gestor de contraseñas, `bunx wrangler secret put DATA_MASTER_KEY --env staging` (sin `--env`
+   para producción) y `DATA_MASTER_KEY_ID` (por ejemplo `k2026a`). `GET /api/health` tiene que
+   decir `"encryption": "ok"`. El deploy **no** falla si falta: solo fallan (cerradas) las
+   operaciones con datos sensibles.
+2. **Archivo de credenciales fuera del repo** (nunca el `.dev.vars`), por ejemplo
+   `~/huma-staging.env`, con `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, y **la misma**
+   `DATA_MASTER_KEY` / `DATA_MASTER_KEY_ID` que cargaste en el Worker de ese ambiente (si usás
+   otra, los datos quedan cifrados con claves que el Worker no puede abrir).
+3. **Ensayo:** `bun run admin:encrypt-sensitive -- --remote --env-file ~/huma-staging.env --dry-run`.
+   Muestra por empresa cuántas filas y borradores cifraría, y termina con la consulta de
+   control. Imprime solo ids y nombres de columna, nunca valores.
+4. **Si lista "same document in employees …"**: dos personas de la misma empresa tienen el mismo
+   documento normalizado (por ejemplo `12.345.678` y `12345678`). Corregí uno a mano en la app
+   (o borralo si es dato de prueba) y repetí el ensayo. Si lista valores "left as is" (contactos
+   de emergencia ilegibles, un campo con solo espacios), corregilos o vacialos en la app.
+5. **Correrlo de verdad:** el mismo comando sin `--dry-run`. Es idempotente: se puede cortar y
+   relanzar. Tiene que terminar con `control: 0 rows/drafts with plaintext sensitive values` y
+   código de salida 0.
+   - Alternativa permitida por el contrato (§7): si en staging no hay datos sensibles que valga
+     la pena conservar, en vez del script podés vaciar esos campos a mano; el resultado de la
+     consulta de control tiene que ser 0 igual.
+6. **Fase 2 (cuando los dos ambientes dieron 0):** pedile al coordinador que mueva
+   `supabase/pending/encryption_phase2.sql` a `supabase/migrations/<fecha>_encryption_phase2.sql`
+   y borre la rama de "texto plano heredado" del Worker. La migración tiene una guarda: si
+   queda algún valor en claro, falla con un mensaje claro (y con ella el deploy), así que nunca
+   la promuevas antes del paso 5 en producción.
+
+Mantenimiento (no hace falta ahora):
+
+- **Rotar la clave maestra (anual):** cargar la vieja como `DATA_MASTER_KEY_PREVIOUS` /
+  `DATA_MASTER_KEY_PREVIOUS_ID`, la nueva como `DATA_MASTER_KEY` / `_ID` (en el Worker y en el
+  archivo de credenciales) y correr `bun run admin:rewrap-org-keys -- --remote --env-file …`.
+  Cuando el control da 0, borrar los secrets `_PREVIOUS`.
+- **Rotar la clave de una empresa** (si sospechás filtración):
+  `bun run admin:rotate-org-key -- --org <id> [--purpose index] --remote --env-file …`. Espera
+  unos 6 minutos (caché de claves de los Workers) antes de borrar la versión vieja; si lo
+  cortás, relanzarlo continúa donde quedó.
+
+## B10 B4 — Exportar y borrar una empresa (fin de contrato)
+
+Lo que hizo el agente: `bun run admin:export-org` y `bun run admin:delete-org`, la migración
+`20261216000000_org_deletion.sql` (funciones solo para la clave secreta; se aplica sola con el
+deploy y no cambia nada de lo que ve la app) y sus tests (pgTAP `28_org_deletion` y vitest
+`scripts/org-lifecycle.test.ts`). Se probó de punta a punta en un stack local privado. **No** se
+corrió nada contra staging ni producción (el ensayo en staging queda para vos, abajo).
+
+**Clave maestra:** la exportación descifra los datos sensibles con la `DATA_MASTER_KEY` del
+mismo ambiente (la de la sección B10 B1; los scripts no la leen de Cloudflare, se la pasás vos).
+Sin la clave, o con la de otro ambiente, el script **se niega** si la empresa tiene datos
+cifrados; con `--without-sensitive` exporta sin esas columnas y lo deja escrito en
+`manifest.json`. Borrar **no** necesita la clave. El deploy no depende de nada de esto.
+
+Cómo correrlo contra un ambiente remoto (credenciales en un archivo **fuera del repo**, nunca
+en `.dev.vars`; agregá ahí `DATA_MASTER_KEY` y `DATA_MASTER_KEY_ID` de ese ambiente):
+
+```bash
+# 1) Exportar (solo lee). El ZIP tiene datos personales en claro: va fuera del repo,
+#    se entrega por un canal seguro y después se borra tu copia.
+bun run admin:export-org -- --org <uuid> --out ~/exports/acme.zip --remote --env-file ~/huma-prod.env
+
+# 2) Ver qué se va a borrar (filas por tabla, objetos de Storage, usuarios sin otra empresa)
+bun run admin:delete-org -- --org <uuid> --dry-run --remote --env-file ~/huma-prod.env
+
+# 3) Borrar (doble confirmación: slug y nombre exactos de la empresa)
+bun run admin:delete-org -- --org <uuid> --confirm-slug acme --confirm-name "Acme SA" \
+  --operator <tu-alias> --reason contract_end [--delete-orphan-users] --remote --env-file ~/huma-prod.env
+```
+
+- El borrado saca los archivos de los buckets `org-files` y `org-branding`, todas las filas de
+  la empresa (incluido su `audit_log`) y deja un **registro del borrado** fuera de la empresa: una
+  fila de `audit_log` con `organization_id` nulo, `action = 'organization.deleted'`, el id, el
+  alias del operador, el motivo y los conteos (sin nombres ni mails).
+- `--delete-orphan-users` borra las cuentas que solo pertenecían a esa empresa; las que tienen
+  otra empresa quedan. Sin el flag no se borra ninguna cuenta.
+- Si se corta a mitad de camino, se vuelve a correr el mismo comando y termina.
+- `--operator`: un alias corto (letras, dígitos, `.`, `_`, `-`), **no** un mail.
+
+Pasos tuyos:
+
+1. **Ensayo en staging** (el plan lo pide; el agente no toca staging): crear una empresa de
+   prueba (`admin:bootstrap --remote` + `admin:seed-demo --remote`), exportarla, abrir el ZIP
+   (CSV + archivos + `manifest.json`), borrarla con `--dry-run` y después de verdad, y volver a
+   correr el borrado (tiene que decir "already deleted"). Después de cargar la clave de staging
+   (B10 B1), repetir con algún dato sensible para ver que sale descifrado.
+2. **Texto legal (con tu abogado, parte D):** el borrado es inmediato en la base y en Storage,
+   pero los backups de Supabase (y la copia a R2 de C4, si se hace) conservan los datos hasta que
+   vencen. Con la clave maestra se pueden descifrar, así que **no** es "borrado criptográfico":
+   el plazo prometido ("90 días") tiene que ser mayor que la retención de los backups.
+3. **Procedimiento interno:** quién pide la baja, plazo para exportar, a quién se entrega el ZIP
+   y cómo; queda para `docs/RUNBOOKS.md` (C5).
