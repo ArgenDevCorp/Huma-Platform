@@ -10,6 +10,12 @@
  * secrets. Idempotent, keyed on `external_ref`: people already present are not updated, and
  * every child step only fills what is missing, so a run that died halfway is completed by
  * the next one. To reseed from scratch, delete the organization.
+ *
+ * Surveys (B5, docs/B5-DESIGN.md section 7): copies of the HUMA templates and four closed
+ * campaigns with synthetic anonymous responses (scripts/survey-demo.ts), created through the
+ * service_role-only seed functions `survey_seed_campaign` / `survey_seed_responses`, which refuse
+ * an organization without the demo roster. No invitations and no mails. A campaign that already
+ * has responses is left as is.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseArgs } from "node:util";
@@ -21,6 +27,13 @@ import {
 } from "../src/lib/people/demo-rows";
 import { adminClient, envFileOption, fail, loadEnv } from "./env";
 import { remoteGuardError, seedGuardError, targetHost } from "./seed-guard";
+import {
+  DEMO_CAMPAIGNS,
+  generateResponses,
+  loadSurveyCatalog,
+  opensOn,
+  type DemoPerson,
+} from "./survey-demo";
 
 const BATCH = 200;
 const PAGE = 1000;
@@ -327,11 +340,106 @@ async function main() {
   });
   if (auditError) fail(`writing audit: ${auditError.message}`);
 
-  // 9. Summary.
+  // 9. Surveys (B5): closed demo campaigns with synthetic anonymous responses.
+  const surveys = await seedSurveys(db, orgId, idByRef);
+
+  // 10. Summary.
   for (const w of warnings) console.warn(`warning: ${w}`);
   console.log(
     `${org.name} (${slug}): inserted ${fresh.length}, skipped ${skipped}, warnings ${warnings.length}`,
   );
+  console.log(
+    `surveys: ${surveys.campaigns} campaign(s), ${surveys.responses} response(s) inserted, ${surveys.kept} campaign(s) already had responses`,
+  );
+}
+
+/**
+ * Demo survey campaigns (docs/B5-DESIGN.md section 7). Responses are only inserted into a
+ * campaign that has none (survey_seed_responses appends), so a rerun changes nothing.
+ */
+async function seedSurveys(db: SupabaseClient, orgId: string, idByRef: Map<string, string>) {
+  const { data: orgRow, error: localeError } = await db
+    .from("organizations")
+    .select("default_locale")
+    .eq("id", orgId)
+    .maybeSingle<{ default_locale: string | null }>();
+  if (localeError) fail(`reading organization locale: ${localeError.message}`);
+  const lang = orgRow?.default_locale === "en" ? "en" : "es";
+
+  const demoIds = new Set(idByRef.values());
+  const departments = new Map(
+    (await readAll(db, "departments", "id, name", orgId, "name")).map((d) => [
+      String(d.id),
+      String(d.name),
+    ]),
+  );
+  const people: DemoPerson[] = (
+    await readAll(
+      db,
+      "employees",
+      "id, department_id, location_id, hire_date, exit_date, work_email",
+      orgId,
+      "file_number",
+    )
+  )
+    .filter((e) => demoIds.has(String(e.id)))
+    .map((e) => ({
+      id: String(e.id),
+      departmentId: (e.department_id as string | null) ?? null,
+      departmentName: e.department_id ? (departments.get(String(e.department_id)) ?? null) : null,
+      locationId: (e.location_id as string | null) ?? null,
+      hireDate: String(e.hire_date),
+      exitDate: (e.exit_date as string | null) ?? null,
+      hasWorkEmail: Boolean(e.work_email),
+    }));
+
+  const { catalogTemplate, findCatalogEntry } = await loadSurveyCatalog();
+  let responses = 0;
+  let kept = 0;
+  for (const c of DEMO_CAMPAIGNS) {
+    const entry = findCatalogEntry(c.humaKey);
+    if (!entry) fail(`survey catalog has no template "${c.humaKey}"`);
+    const template = catalogTemplate(entry, lang);
+    const { invited, rows } = generateResponses(c, template.questions, people);
+    if (rows.length < 5) fail(`survey "${c.name}": only ${rows.length} synthetic responses`);
+    const { data: campaignId, error } = await db.rpc("survey_seed_campaign", {
+      p_organization_id: orgId,
+      p_payload: {
+        humaKey: template.humaKey,
+        categoryKey: template.categoryKey,
+        templateName: template.name,
+        templateDescription: template.description,
+        questions: template.questions,
+        name: c.name,
+        // Noon UTC keeps both days inside the organization's local calendar.
+        opensAt: `${opensOn(c)}T12:00:00Z`,
+        closesAt: `${c.closesOn}T12:00:00Z`,
+        invitedCount: invited,
+      },
+    });
+    if (error || typeof campaignId !== "string")
+      fail(`seeding survey "${c.name}": ${error?.message ?? "no id"}`);
+
+    // service_role can read the anonymous responses (B10 export), only to count them here.
+    const { count, error: countError } = await db
+      .from("survey_responses")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", orgId)
+      .eq("campaign_id", campaignId);
+    if (countError) fail(`counting survey responses: ${countError.message}`);
+    if ((count ?? 0) > 0) {
+      kept++;
+      continue;
+    }
+    const { data: inserted, error: rowsError } = await db.rpc("survey_seed_responses", {
+      p_organization_id: orgId,
+      p_campaign: campaignId,
+      p_rows: rows,
+    });
+    if (rowsError) fail(`seeding responses of "${c.name}": ${rowsError.message}`);
+    responses += Number(inserted ?? 0);
+  }
+  return { campaigns: DEMO_CAMPAIGNS.length, responses, kept };
 }
 
 main().catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));

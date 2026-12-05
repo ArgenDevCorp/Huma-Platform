@@ -3,6 +3,10 @@ import { humaHead } from "@/lib/page-head";
 import { translate, useT } from "@/lib/i18n";
 import { LEGAL_CONTACT, LegalPage } from "@/components/legal-page";
 
+// DRAFT_LEGAL (B5): the survey anonymity texts are drafts pending legal review. They only show
+// in development builds until the user and their lawyer approve them (docs/plan/PENDIENTES-USUARIO.md).
+const SHOW_SURVEY_LEGAL_DRAFT = import.meta.env.DEV;
+
 export const Route = createFileRoute("/privacy")({
   head: () =>
     humaHead(translate("legal.privacy.metaTitle"), translate("legal.privacy.metaDescription")),
@@ -34,7 +38,9 @@ function Privacy() {
           </li>
           <li>
             <b>{t("legal.privacy.dataWeProcess.surveysLabel")}</b>
-            {t("legal.privacy.dataWeProcess.surveysText")}
+            {SHOW_SURVEY_LEGAL_DRAFT
+              ? t("legal.privacy.dataWeProcess.surveysTextDraft")
+              : t("legal.privacy.dataWeProcess.surveysText")}
           </li>
           <li>
             <b>{t("legal.privacy.dataWeProcess.contactsLabel")}</b>{" "}
@@ -51,6 +57,16 @@ function Privacy() {
         </ul>
         <p>{t("legal.privacy.purposes.noSale")}</p>
       </section>
+      {SHOW_SURVEY_LEGAL_DRAFT ? (
+        <section>
+          <h2>{t("legal.privacy.surveysAnonymityDraft.heading")}</h2>
+          <p>{t("legal.privacy.surveysAnonymityDraft.companySees")}</p>
+          <p>{t("legal.privacy.surveysAnonymityDraft.companyDoesNotSee")}</p>
+          <p>{t("legal.privacy.surveysAnonymityDraft.limit")}</p>
+          <p>{t("legal.privacy.surveysAnonymityDraft.roles")}</p>
+          <p>{t("legal.privacy.surveysAnonymityDraft.retention")}</p>
+        </section>
+      ) : null}
       <section>
         <h2>{t("legal.privacy.sharing.heading")}</h2>
         <p>{t("legal.privacy.sharing.body")}</p>

@@ -86,6 +86,12 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     viaRpc: true,
   },
   { table: "email_events", scope: "org", orderBy: ["id"], viaRpc: true },
+  // B5: anonymous survey data of the organization (responses carry no person link).
+  { table: "survey_templates", scope: "org", orderBy: ["id"] },
+  { table: "survey_campaigns", scope: "org", orderBy: ["id"] },
+  { table: "survey_responses", scope: "org", orderBy: ["id"] },
+  { table: "survey_settings", scope: "org", orderBy: ["organization_id"] },
+  { table: "analytics_goals", scope: "org", orderBy: ["organization_id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 
@@ -94,6 +100,7 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   org_keys: "wrapped encryption keys: never leave the platform (the export is decrypted)",
   email_suppressions: "global bounce/complaint list, not per organization",
   public_leads: "marketing contact form, not organization data",
+  survey_invitations: "links people with survey campaigns; tokens are never exported",
 };
 
 /** Bucket of each storage area; every object lives under `<organization_id>/`. */

@@ -36,6 +36,7 @@ export function linkUrlFor(purpose: LinkPurpose, appUrl: string, token: string):
   if (purpose === "preboarding") {
     return new URL(`/preboarding/${encodeURIComponent(token)}`, appUrl).toString();
   }
+  if (purpose === "survey") return new URL(`/s/${encodeURIComponent(token)}`, appUrl).toString();
   throw new Error("link_purpose_unsupported");
 }
 

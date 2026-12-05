@@ -1,0 +1,65 @@
+/** Survey query keys (always scoped by organization) and queryOptions factories. */
+import { queryOptions } from "@tanstack/react-query";
+import {
+  getAnalyticsClimateFn,
+  getSurveyParticipationFn,
+  getSurveyResultsFn,
+  getSurveySettingsFn,
+  listSurveyCampaignsFn,
+  listSurveyTemplatesFn,
+} from "@/lib/surveys.functions";
+import type { SurveyCut } from "./types";
+
+type Lang = "es" | "en";
+
+export const surveyKeys = {
+  all: (orgId: string) => ["surveys", orgId] as const,
+  templates: (orgId: string, lang: Lang) => ["surveys", orgId, "templates", lang] as const,
+  campaigns: (orgId: string) => ["surveys", orgId, "campaigns"] as const,
+  participation: (orgId: string, campaignId: string, cut: SurveyCut) =>
+    ["surveys", orgId, "participation", campaignId, cut] as const,
+  results: (orgId: string, campaignId: string, cut: SurveyCut, period: string | null, lang: Lang) =>
+    ["surveys", orgId, "results", campaignId, cut, period, lang] as const,
+  settings: (orgId: string) => ["surveys", orgId, "settings"] as const,
+  climate: (orgId: string, lang: Lang) => ["surveys", orgId, "climate", lang] as const,
+};
+
+export const surveyTemplatesQueryOptions = (orgId: string, lang: Lang) =>
+  queryOptions({
+    queryKey: surveyKeys.templates(orgId, lang),
+    queryFn: () => listSurveyTemplatesFn({ data: { lang } }),
+  });
+
+export const surveyCampaignsQueryOptions = (orgId: string) =>
+  queryOptions({ queryKey: surveyKeys.campaigns(orgId), queryFn: () => listSurveyCampaignsFn() });
+
+export const surveyParticipationQueryOptions = (
+  orgId: string,
+  campaignId: string,
+  cut: SurveyCut,
+) =>
+  queryOptions({
+    queryKey: surveyKeys.participation(orgId, campaignId, cut),
+    queryFn: () => getSurveyParticipationFn({ data: { campaignId, cut } }),
+  });
+
+export const surveyResultsQueryOptions = (
+  orgId: string,
+  campaignId: string,
+  cut: SurveyCut,
+  period: string | null,
+  lang: Lang,
+) =>
+  queryOptions({
+    queryKey: surveyKeys.results(orgId, campaignId, cut, period, lang),
+    queryFn: () => getSurveyResultsFn({ data: { campaignId, cut, period, lang } }),
+  });
+
+export const surveySettingsQueryOptions = (orgId: string) =>
+  queryOptions({ queryKey: surveyKeys.settings(orgId), queryFn: () => getSurveySettingsFn() });
+
+export const analyticsClimateQueryOptions = (orgId: string, lang: Lang) =>
+  queryOptions({
+    queryKey: surveyKeys.climate(orgId, lang),
+    queryFn: () => getAnalyticsClimateFn({ data: { lang } }),
+  });

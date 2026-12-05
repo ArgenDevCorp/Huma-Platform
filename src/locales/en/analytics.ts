@@ -352,4 +352,23 @@ export default {
     svg: "Download SVG",
     csv: "Download CSV",
   },
+  // B5 (T5): climate from real survey results and goals stored per organization.
+  climateLive: {
+    favHint: "4 or 5 answers over the total, on scale questions.",
+    enpsHint: "% of 9–10 minus % of 0–6.",
+    enpsMissing: "The survey has no eNPS question or had fewer than 5 answers.",
+    responses: "Responses",
+    responsesHint: "Only groups with 5 or more answers are shown.",
+    hiddenGroups:
+      "{count} area(s) are hidden because they have fewer than 5 answers (or so they cannot be deduced from the total).",
+    noData: "There is no closed company-wide climate survey with 5 or more answers yet.",
+    forbidden: "You need view access to Surveys to see climate.",
+    loading: "Loading climate results…",
+    error: "We could not load the climate results.",
+    goalsSaved: "Climate goals saved",
+    goalsError: "We could not save the goals.",
+    goalsInvalid: "Favorability goes from 0 to 100 and eNPS from −100 to +100.",
+    goalsDialogDescription:
+      "The company's climate goals: used for alerts and the status of each indicator. The other goals use the suggested values.",
+  },
 };

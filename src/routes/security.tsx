@@ -3,6 +3,10 @@ import { humaHead } from "@/lib/page-head";
 import { translate, useT } from "@/lib/i18n";
 import { LEGAL_CONTACT, LegalPage } from "@/components/legal-page";
 
+// DRAFT_LEGAL (B5): the survey anonymity texts are drafts pending legal review. They only show
+// in development builds until the user and their lawyer approve them (docs/plan/PENDIENTES-USUARIO.md).
+const SHOW_SURVEY_LEGAL_DRAFT = import.meta.env.DEV;
+
 export const Route = createFileRoute("/security")({
   head: () =>
     humaHead(translate("legal.security.metaTitle"), translate("legal.security.metaDescription")),
@@ -18,7 +22,11 @@ function Security() {
         <ul>
           <li>{t("legal.security.access.perModule")}</li>
           <li>{t("legal.security.access.staff")}</li>
-          <li>{t("legal.security.access.surveys")}</li>
+          <li>
+            {SHOW_SURVEY_LEGAL_DRAFT
+              ? t("legal.security.access.surveysDraft")
+              : t("legal.security.access.surveys")}
+          </li>
         </ul>
       </section>
       <section>

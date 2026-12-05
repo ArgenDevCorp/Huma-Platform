@@ -82,6 +82,10 @@ export default {
       solution:
         "Creá encuestas, analizá resultados y obtené insights inteligentes por área, dimensión y período.",
       highlight: "Resumen e insights generados con IA",
+      // B5 (T7): no AI in the product; the summary is rule-based.
+      solutionAuto:
+        "Creá encuestas anónimas, mandalas por mail y mirá los resultados por área, sede, antigüedad y dimensión.",
+      highlightAuto: "Resumen automático e insights por reglas",
     },
     templates: {
       name: "Plantillas",
