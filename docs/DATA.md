@@ -1,9 +1,11 @@
 # Datos: qué vive en la base y qué sigue en el navegador
 
 Desde la fase B2 las personas de cada organización viven en Postgres (Supabase), aisladas
-por organización con RLS. Este documento resume qué se guarda en la base, cómo se cargan
+por organización con RLS; desde B3 también los archivos de los legajos, los documentos
+enviados a firmar y el preboarding (metadatos en Postgres, archivos en un bucket privado de
+Supabase Storage). Este documento resume qué se guarda en la base, cómo se cargan
 los datos de demostración y qué sigue del lado del cliente. El contrato técnico completo
-(en inglés) está en [`B2-DESIGN.md`](./B2-DESIGN.md); la autenticación y los permisos de
+(en inglés) está en [`B2-DESIGN.md`](./B2-DESIGN.md) y [`B3-DESIGN.md`](./B3-DESIGN.md); la autenticación y los permisos de
 B1, en [`AUTH.md`](./AUTH.md).
 
 ## Qué vive en la base
@@ -45,10 +47,67 @@ Reglas principales:
 - **"Hoy".** Siempre es la fecha en la zona horaria de la organización: `orgToday()` en
   `src/lib/org-today.ts` y `private.org_today()` en SQL.
 
+### Archivos, documentos y preboarding (B3)
+
+Migración: `supabase/migrations/20261206000000_files_preboarding.sql`. Tests pgTAP:
+`12_files_rls`, `13_files_rpcs`, `14_storage_policies`, `15_documents`,
+`16_preboarding_public` y `17_org_notifications`.
+
+| Tabla / vista                                  | Contenido                                                                                                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stored_files`                                 | Un archivo guardado en Storage: ruta del objeto, nombre original saneado, tipo detectado, tamaño, sha256 y `scan_status`.                                                 |
+| `employee_folders`                             | Carpetas propias de cada legajo (las diez carpetas estándar son constantes del código).                                                                                   |
+| `employee_files`                               | Archivos del legajo: carpeta estándar o propia, origen (`record`, `signature`, `preboarding`) y referencia a `stored_files`.                                              |
+| `documents`, `document_recipients`             | Documentos enviados a firmar y sus destinatarios por `employee_id`, con estado (pendiente, firmado, cancelado), vencimiento, recordatorio y fecha de firma.               |
+| `preboarding_links` (columnas nuevas)          | `collect_sensitive`, `completed_at` y cupo de subidas (`upload_count`, `upload_bytes`).                                                                                   |
+| `preboarding_submissions`                      | Prueba del consentimiento (versión, idioma, hash del texto, nombre de la empresa, fecha, IP, user agent) y qué campos y cuántos archivos se enviaron (nunca los valores). |
+| `org_notifications`, `org_notification_states` | Notificaciones internas para RRHH (hoy: "pre-boarding completado") y su estado leído/descartado por usuario.                                                              |
+| `private.rate_limits`                          | Contadores por ventana fija del preboarding público (hash de la IP y hash del token).                                                                                     |
+| `employee_file_rows`, `document_rows` (vistas) | Lo que leen Legajos y Documentos; corren con los permisos de quien consulta. "Vencido" se calcula con el "hoy" de la organización.                                        |
+
+Reglas principales:
+
+- **Bucket privado `org-files`.** Lo crea la migración (`public = false`, 10 MB por archivo,
+  solo PDF, PNG, JPEG, WEBP, DOCX y XLSX). La ruta de cada objeto empieza por el id de la
+  organización (`{org}/employees/{empleado}/{uuid}` o `{org}/documents/{uuid}`); el nombre
+  del objeto es un uuid sin extensión y el nombre original solo vive en Postgres. `storage.objects`
+  no tiene ninguna política para `anon` ni `authenticated` en este bucket: solo el servidor
+  (clave secreta) sube, lee, firma y borra objetos, después de verificar el permiso del
+  módulo, y la función de la base que registra el archivo lo vuelve a verificar. Con su
+  propio token un usuario no puede subir, listar, firmar, borrar ni sobrescribir objetos.
+- **Subidas a través del Worker.** El navegador manda el archivo a una server function, que
+  verifica el permiso, el tamaño (10 MB; el request se corta antes de leerse si declara más),
+  los _magic bytes_ (no la extensión ni el MIME que declara el navegador; HTML, SVG,
+  ejecutables y DOCX/XLSX con macros o cifrados se rechazan), sanea el nombre, calcula el
+  sha256, pasa el archivo por el escáner (hoy ninguno, ver [`AUTH.md`](./AUTH.md)), lo sube y
+  recién entonces registra los metadatos con una función de la base que vuelve a verificar
+  el permiso, comprueba que el objeto exista y escribe la auditoría en la misma transacción.
+  Se eligió así (y no URLs firmadas de subida) para que ningún objeto sin validar quede
+  accesible. Si la función de la base falla, el servidor borra el objeto.
+- **Descargas con URL firmada de 60 s.** "Descargar" pide al servidor una URL firmada, que se
+  emite después de verificar el permiso y escribir `file.downloaded` en `audit_log`. La URL
+  es del dominio de Supabase (otro origen que la app), con `Content-Disposition: attachment`
+  y el `Content-Type` detectado. Los archivos subidos nunca se muestran dentro de la app
+  (sin `blob:`, `<img>` ni `<iframe>` de contenido subido); "Ver" abre un diálogo con los
+  datos del archivo y el botón de descarga.
+- **Permisos.** Ver archivos y carpetas: `records:view`. Subir: `records:edit` o
+  `payroll:edit`. Crear carpetas: `records:edit`. Documentos: `documents:view` para ver y
+  descargar, `documents:edit` para enviar, recordar, cancelar y marcar firmado. Todavía no
+  se pueden borrar, renombrar ni mover archivos, carpetas o documentos.
+- **Firma manual.** RRHH marca el documento como firmado; eso archiva en el legajo un
+  `employee_files` que apunta al mismo archivo (no se copia). La firma electrónica real
+  queda fuera de alcance. El recordatorio sigue siendo un borrador de Gmail (no hay SMTP) y
+  queda registrado en la base.
+- **Preboarding público.** Ver "Preboarding público" en [`AUTH.md`](./AUTH.md).
+
 En la app, el acceso pasa por las server functions de `src/lib/people.functions.ts`
 (implementadas en `src/server/people/`) y los hooks de `src/lib/people/hooks.ts`
 (`usePayrollModel`, `usePayrollPage`, `useEmployeeDetail`, `useChecklists`, …), que usan el
 `QueryClient` del router. El roster se carga en el servidor al entrar a `/dashboard`.
+Archivos, documentos, preboarding y notificaciones usan `src/lib/files.functions.ts`,
+`documents.functions.ts`, `preboarding.functions.ts` y `org-notifications.functions.ts`
+(implementadas en `src/server/{files,documents,preboarding,notifications}/`) y los hooks de
+`src/lib/files/hooks.ts`, `src/lib/documents/hooks.ts` y `src/lib/org-notifications/`.
 
 ## Cómo cargar los datos de demostración
 
@@ -96,38 +155,42 @@ bun run admin:bootstrap -- --org "Demo" --slug demo --email persona@demo.test
 bun run admin:seed-demo -- --slug demo
 ```
 
+El script todavía no carga archivos ni documentos de ejemplo: en una organización recién
+sembrada, Legajos (carpetas estándar sin archivos) y Documentos empiezan vacíos.
+
 Ojo: los tests pgTAP (`bunx supabase test db`) asumen una base vacía. Corré
 `bunx supabase db reset` antes de correrlos si sembraste alguna organización.
 
 ## Qué sigue en el navegador
 
-Estos datos siguen en `localStorage` o IndexedDB, sin aislamiento por organización en el
-servidor, hasta las fases B3/B5:
+Estos datos siguen en `localStorage`, sin aislamiento por organización en el servidor,
+hasta la fase B5:
 
-- Archivos (`file-store`, IndexedDB), documentos y carpetas de los legajos
-  (`huma-legajo-docs`, `huma-legajo-folders`) y archivos subidos en el preboarding
-  (`huma-preboarding-uploads`). Los documentos nuevos se asocian al id del empleado.
-- Documentos y firma electrónica (`huma-documents`); los destinatarios se siguen
-  identificando por nombre.
 - Encuestas: plantillas, encuestas lanzadas y finalizadas. Los resultados de demostración
   se calculan sobre el roster real.
 - Plantillas de email, eventos propios del calendario y metas de Analytics.
 - Personas del panel de administración (`huma-admin-people`), facturación y plan.
 - Configuración: logo, nombre de la empresa, orden del menú y tema.
-- Notificaciones: se guardan por organización en `huma-notifications:<organizationId>`.
+- Notificaciones locales (por ejemplo "documento firmado" y las de demostración): se guardan
+  por organización en `huma-notifications:<organizationId>`. La de "pre-boarding
+  completado" viene de la base y se muestra junto a estas.
+
+Ningún archivo se guarda en el navegador: IndexedDB ya no se usa. Las exportaciones (CSV,
+ficha del legajo, reportes) se generan en el navegador y se descargan en el momento.
 
 Al entrar al dashboard se borran las claves viejas `huma-people-store`,
-`huma-onboarding-checklists` y `huma-offboarding-checklists`: su contenido era de demo,
-identificado por nombre y sin organización, así que no se migra.
+`huma-onboarding-checklists` y `huma-offboarding-checklists` (B2) y, desde B3,
+`huma-legajo-docs`, `huma-legajo-folders`, `huma-preboarding-uploads`, `huma-documents` y la
+base IndexedDB `huma-files`: su contenido era de demo, sin organización, así que no se migra.
 
 ## Pendiente
 
 - **Cifrado de datos sensibles.** Documento, CUIL, datos bancarios y contactos de
   emergencia se guardan sin cifrar a nivel de columna (sí protegidos por RLS y
   `records:edit`). El cifrado queda para una fase posterior.
-- **Límite de intentos en el preboarding.** La página pública `/preboarding/$token` no
-  tiene rate limit propio. El token es largo y aleatorio y se guarda solo su hash, pero
-  conviene agregar un límite antes de abrir el acceso.
+- **Archivos: antivirus, backups y huérfanos.** Ver "Limitaciones actuales" en
+  [`AUTH.md`](./AUTH.md): no hay escáner antivirus todavía, los objetos de Storage no entran
+  en los backups/PITR de la base y los objetos huérfanos no se limpian solos.
 - **Columnas de Nómina sin orden.** El servidor no ordena por modalidad, cumpleaños, líder,
   emails, tipo de baja, motivo, recontratable ni estado; esos encabezados no se pueden
   ordenar.

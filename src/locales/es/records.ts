@@ -162,6 +162,7 @@ export default {
     continue: "Continuar",
     confirm: "Cargar en el legajo",
     success: "Documento cargado en {category} · {name}",
+    uploading: "Cargando archivo…",
   },
   detail: {
     eyebrow: "Legajo",
@@ -200,5 +201,8 @@ export default {
     submit: "Crear carpeta",
     duplicate: "Ya existe una carpeta con ese nombre.",
     created: 'Carpeta "{name}" creada',
+  },
+  files: {
+    loading: "Cargando documentos…",
   },
 };

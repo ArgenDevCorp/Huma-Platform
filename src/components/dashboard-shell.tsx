@@ -35,7 +35,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { useT } from "@/lib/i18n";
 import { currentUserFromSession, fullName, initialsOf, setSessionUser } from "@/lib/current-user";
 import { logoutFn } from "@/lib/auth.functions";
-import { clearLegacyPeopleStorage } from "@/lib/legacy-storage";
+import { clearLegacyFileStorage, clearLegacyPeopleStorage } from "@/lib/legacy-storage";
 import { setNotificationScope } from "@/lib/notification-store";
 import { clearPeopleCache, scopePeopleCacheToUser } from "@/lib/people/cache-scope";
 
@@ -159,9 +159,10 @@ export function DashboardShell() {
   useEffect(() => {
     setNotificationScope(activeOrgId);
   }, [activeOrgId]);
-  // People data moved to the database in B2: drop the old browser copies once.
+  // People (B2) and files/documents (B3) moved to the database: drop the old browser copies once.
   useEffect(() => {
     clearLegacyPeopleStorage();
+    clearLegacyFileStorage();
   }, []);
   const queryClient = useQueryClient();
   // Records the owner of the hydrated people cache (the loader drops it on a user change).

@@ -17,3 +17,30 @@ export function clearLegacyPeopleStorage() {
     // Storage can be unavailable (private mode, blocked cookies): nothing to clean then.
   }
 }
+
+/**
+ * Pre-B3 browser stores of records files, preboarding uploads, custom folders and documents
+ * (B3 design 4.5). Demo data, not tenant-scoped: dropped, not migrated.
+ */
+const LEGACY_FILE_KEYS = [
+  "huma-legajo-docs",
+  "huma-preboarding-uploads",
+  "huma-legajo-folders",
+  "huma-documents",
+] as const;
+const LEGACY_FILE_DB = "huma-files";
+
+/** Client only; safe to call more than once. Called from the dashboard shell. */
+export function clearLegacyFileStorage() {
+  if (typeof window === "undefined") return;
+  try {
+    for (const key of LEGACY_FILE_KEYS) window.localStorage.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing to clean.
+  }
+  try {
+    window.indexedDB?.deleteDatabase(LEGACY_FILE_DB);
+  } catch {
+    // IndexedDB unavailable or blocked: nothing to clean.
+  }
+}

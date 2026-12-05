@@ -5,10 +5,14 @@ import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
-import { useT } from "@/lib/i18n";
+import { translate, useT, type Lang } from "@/lib/i18n";
+import type { OrgNotificationRow } from "@/lib/files/types";
+import { useOrgNotificationActions, useOrgNotifications } from "@/lib/org-notifications/hooks";
 
 type Notif = {
   id: string;
+  /** "server": org notification in the database; "client": browser-local store. */
+  origin: "server" | "client";
   icon: typeof Cake;
   title: string;
   body: string;
@@ -28,14 +32,60 @@ function routeFor(kind: string | undefined, title: string): string {
   return "/dashboard/onboarding";
 }
 
+/** "Hoy, 14:05" / "Ayer, 09:12" / "3 dic, 18:40" in the active language. */
+function formatWhen(
+  iso: string,
+  lang: Lang,
+  t: (key: string, vars?: Record<string, string>) => string,
+) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  // Same locale as the client notifications (notification-store `nowLabel`).
+  const locale = translate("payroll.locale", undefined, lang);
+  const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOfDay(new Date()) - startOfDay(d)) / 86_400_000);
+  if (days === 0) return t("shell.notifications.todayAt", { time });
+  if (days === 1) return t("shell.notifications.yesterdayAt", { time });
+  const date = d.toLocaleDateString(locale, { day: "numeric", month: "short" });
+  return t("shell.notifications.dateAt", { date, time });
+}
+
+function serverNotif(
+  n: OrgNotificationRow,
+  lang: Lang,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): Notif {
+  const name = n.params.employeeName?.trim() || t("shell.notifications.someone");
+  const files = n.params.files ?? 0;
+  return {
+    id: n.id,
+    origin: "server",
+    icon: UserPlus,
+    title: t("shell.notifications.preboardingSubmittedTitle"),
+    body:
+      files > 0
+        ? t("shell.notifications.preboardingSubmittedBody", { name, count: files })
+        : t("shell.notifications.preboardingSubmittedBodyNoFiles", { name }),
+    time: formatWhen(n.createdAt, lang, t),
+    read: n.read,
+    to: "/dashboard/onboarding",
+  };
+}
+
 export function NotificationsPopover() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [open, setOpen] = useState(false);
   const notifications = useNotifications();
+  // Server items: only members with onboarding:view get rows (RLS); empty while loading.
+  const orgNotifications = useOrgNotifications();
+  const orgActions = useOrgNotificationActions();
   const navigate = useNavigate();
 
+  const server: Notif[] = orgNotifications.map((n) => serverNotif(n, lang, t));
   const live: Notif[] = notifications.map((n) => ({
     id: n.id,
+    origin: "client",
     icon: n.kind === "sign" ? FileSignature : n.kind === "offboarding" ? X : UserPlus,
     title: n.title,
     body: n.body,
@@ -43,17 +93,31 @@ export function NotificationsPopover() {
     read: n.read,
     to: n.to ?? routeFor(n.kind, n.title),
   }));
-  const all = live;
+  // Server items (newest first, as the server orders them) above the browser-local ones.
+  const all = [...server, ...live];
   // Read state lives in the browser: until mounted on the client, the server
   // only knows the initial notifications and the counter would show a stale value.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const unread = mounted ? all.filter((i) => !i.read).length : 0;
 
-  const markAll = () => markAllRead();
-  const clearAll = () => clear();
+  // Org-notification actions update the list optimistically and refetch; a failed call only
+  // means the item comes back on the next refetch, so errors are not surfaced.
+  const ignore = (p: Promise<unknown>) => void p.catch(() => {});
+  const markAll = () => {
+    markAllRead();
+    if (server.some((n) => !n.read)) ignore(orgActions.markAllRead());
+  };
+  const clearAll = () => {
+    clear();
+    if (server.length) ignore(orgActions.dismissAll());
+  };
   const handleClick = (n: Notif) => {
-    markRead(n.id);
+    if (n.origin === "server") {
+      if (!n.read) ignore(orgActions.markRead(n.id));
+    } else {
+      markRead(n.id);
+    }
     setOpen(false);
     navigate({ to: n.to });
   };
@@ -116,7 +180,7 @@ export function NotificationsPopover() {
               return (
                 <Button
                   variant="ghost"
-                  key={n.id}
+                  key={`${n.origin}-${n.id}`}
                   type="button"
                   onClick={() => handleClick(n)}
                   className={`flex h-auto whitespace-normal w-full cursor-pointer items-start gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors hover:bg-muted/50 ${

@@ -48,7 +48,11 @@ B2, y cómo sembrar la demo, están en [`DATA.md`](./DATA.md).
   no se expone por la Data API.
 - La clave secreta (service role) solo se usa para: aceptar invitaciones (validadas en
   el servidor), leer emails de miembros en el panel de administración, escribir
-  auditoría y el script de bootstrap.
+  auditoría, los scripts de bootstrap y seed y, desde B3, subir los archivos ya validados
+  (después de verificar el permiso; la función de la base que los registra lo vuelve a
+  verificar), firmar URLs de descarga (después de que una función de la base autorizó y
+  auditó la descarga), borrar el objeto de una subida fallida y las funciones del
+  preboarding público (ver abajo).
 
 ## Cómo crear la primera organización en staging
 
@@ -97,6 +101,54 @@ bun run admin:bootstrap -- --org "Nombre de la empresa" --slug nombre-empresa --
    (nunca a sí mismos; un admin no puede tocar a un owner). Un miembro suspendido
    pierde acceso de inmediato.
 
+## Preboarding público
+
+La persona que ingresa completa `/preboarding/$token` desde su propio dispositivo, sin
+cuenta. El contrato técnico está en [`B3-DESIGN.md`](./B3-DESIGN.md) (sección 5).
+
+- **El link es la credencial.** Token aleatorio de 32 bytes; en la base solo se guarda su
+  hash. Vence a los 14 días, se puede revocar y se cierra con el envío final (un solo uso:
+  después muestra "Ya enviaste tus datos"). Emitir un link nuevo revoca los anteriores.
+- **Sin acceso de `anon` a la base.** Las server functions públicas
+  (`src/lib/preboarding.functions.ts`) hashean el token y llaman con la clave secreta a
+  funciones de la base que solo puede ejecutar `service_role`. Cada función vuelve a validar
+  el token con el link bloqueado en la misma transacción, así que un envío o una revocación
+  simultáneos no se cuelan.
+- **Solo escritura.** La página nunca muestra datos guardados (ni nombre completo, ni lo que
+  ya tiene RRHH, ni archivos anteriores): solo el nombre de pila y el de la empresa.
+- **Qué puede completar.** Datos personales (mail y teléfono personales, nacionalidad, país
+  de residencia, hijos, idiomas, estudios). Tipo y número de documento, CUIL y contactos de
+  emergencia solo si el link se emitió con `collect_sensitive` (por defecto, cuando quien lo
+  emite tiene `records:edit`). Nunca datos bancarios, de salud, fecha de nacimiento ni
+  género. Un campo vacío no borra lo que ya estaba.
+- **Consentimiento (Ley 25.326).** Antes del formulario hay que aceptar el texto de
+  `src/locales/{es,en}/consent.ts`. Se guarda versión, idioma, hash del texto, nombre de la
+  empresa, fecha, IP y user agent en `preboarding_submissions`. Cambiar el texto obliga a
+  subir `PREBOARDING_CONSENT_VERSION` (un test lo controla). El texto es un borrador: tiene
+  que revisarlo un abogado antes del lanzamiento.
+- **Archivos.** PDF, JPG, PNG o WEBP, hasta 10 archivos y 50 MB por link, con la misma
+  validación que las subidas internas; quedan en el legajo con origen `preboarding`.
+- **Límite de intentos.** No hay rate limiter gratuito en Workers ni en Supabase, así que se
+  usan contadores por ventana fija en Postgres (`private.rate_limits`), que valen para todas
+  las instancias del Worker:
+
+  | Acción           | Por IP                                              | Por token          |
+  | ---------------- | --------------------------------------------------- | ------------------ |
+  | Abrir el link    | 60 cada 10 min, y 20 cada 10 min de links inválidos | 120 por hora       |
+  | Consentimiento   | 20 por hora                                         | 10 por hora        |
+  | Subir un archivo | 40 por hora                                         | 20 por hora + cupo |
+  | Envío final      | 20 por hora                                         | 10 por hora        |
+
+  Una IP que probó 20 tokens inválidos queda bloqueada durante la ventana aunque después use
+  uno válido. Al superar un límite la página muestra "probá en unos minutos". En IPv6 el
+  límite "por IP" se cuenta por red /64 (una conexión suele tener la /64 entera, así que rotar
+  direcciones no lo evade). El contador por token solo se crea cuando el token existe: probar
+  tokens al azar no agrega filas a `private.rate_limits`.
+
+- **Aviso a RRHH.** El envío final crea una notificación en `org_notifications` (módulo
+  onboarding) que ven en la campana los miembros con `onboarding:view`, junto a las
+  notificaciones locales. No se manda mail (no hay SMTP).
+
 ## Desarrollo local
 
 - Requiere Docker. En esta máquina Windows reserva los puertos 54298–54397, así que el
@@ -108,6 +160,12 @@ bun run admin:bootstrap -- --org "Nombre de la empresa" --slug nombre-empresa --
   `process.env`.
 - Con Node 20, supabase-js falla en dev ("native WebSocket not found"): usá
   `bunx --bun vite dev` o Node 22+.
+- Subir y descargar archivos (Legajos, Documentos, preboarding) necesita el servicio de
+  Storage: no excluyas `storage-api` en `supabase start`. Los tests pgTAP no lo necesitan
+  (CI lo excluye) porque el schema `storage` se crea igual.
+- Las variables del shell tienen prioridad sobre `.dev.vars`: para apuntar el dev server al
+  stack local sin tocar `.dev.vars`, pasá `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
+  `SUPABASE_SECRET_KEY` y `APP_URL` en el shell.
 
 ## Limitaciones actuales
 
@@ -116,18 +174,49 @@ bun run admin:bootstrap -- --org "Nombre de la empresa" --slug nombre-empresa --
   Supabase, que solo entrega a miembros del equipo del proyecto y tiene un límite muy
   bajo de envíos: hay que configurar un SMTP propio antes de abrir el acceso.
 - **Sin MFA todavía.** El acceso es solo email + contraseña.
-- **Personas en la base desde B2; el resto sigue en el navegador.** Nómina, legajos,
-  onboarding, offboarding, checklists, borradores y links de preboarding viven en
-  Postgres, aislados por organización (ver [`DATA.md`](./DATA.md)). Siguen en
-  `localStorage`/IndexedDB hasta B3/B5: archivos y documentos de legajos, archivos del
-  preboarding, documentos y firma, encuestas, plantillas de email, eventos propios del
-  calendario, metas de Analytics, personas del panel de administración, facturación,
-  configuración y notificaciones (estas, por organización).
+- **Personas (B2) y archivos, documentos y preboarding (B3) en la base; el resto sigue en
+  el navegador.** Nómina, legajos, onboarding, offboarding, checklists, borradores, links
+  de preboarding, archivos y carpetas de legajos, documentos enviados a firmar y
+  notificaciones de preboarding viven en Postgres + Storage, aislados por organización (ver
+  [`DATA.md`](./DATA.md)). Siguen en `localStorage` hasta B5: encuestas, plantillas de
+  email, eventos propios del calendario, metas de Analytics, personas del panel de
+  administración, facturación, configuración y las notificaciones locales (por
+  organización).
+- **Antivirus: brecha conocida.** Los Workers no pueden correr ClamAV y todavía no hay
+  escáner: todos los archivos quedan como `not_scanned`. Mitigaciones: lista cerrada de
+  tipos verificada por _magic bytes_ (sin HTML, SVG, XML, scripts ni Office con macros),
+  descarga solo como adjunto desde el dominio de Supabase y nunca se muestran dentro de la
+  app. El punto de extensión es `FileScanner` en `src/server/files/scanner.ts` (un archivo
+  `infected` se rechaza y no se guarda; uno marcado `infected` no se puede descargar).
+  Sumar un escáner implica un servicio externo: no se contrata nada pago sin el dueño.
+- **Storage fuera de los backups.** Los objetos de Supabase Storage no entran en los
+  backups ni en el PITR de la base. Restaurar la base puede dejar metadatos sin archivo o
+  archivos sin metadatos. La réplica del bucket a Cloudflare R2 queda pendiente
+  (documentada, no construida).
+- **Objetos huérfanos.** Borrar una organización o una persona no borra sus objetos en
+  Storage (el cascade de la base no llega), y si falla el borrado compensatorio de una subida
+  fallida el objeto queda huérfano (se loguea la ruta). La limpieza periódica queda para B4
+  (Cron Triggers).
+- **`download=` no es un control.** El parámetro que fuerza la descarga va fuera de la firma
+  de la URL: quien tiene la URL puede quitarlo y abrir el archivo en el navegador, pero en el
+  dominio de Supabase, no en el de la app. Los controles reales son el origen separado, el
+  vencimiento de 60 s, el `Content-Type` fijado por el servidor y la lista cerrada de tipos.
+- **Solo el servidor toca Storage.** `storage.objects` no tiene ninguna política para
+  `anon` ni `authenticated` en el bucket `org-files`: subir, leer y firmar URLs lo hace el
+  servidor con la clave secreta, después de validar el archivo y el permiso. Así un miembro
+  que copie su access token de la cookie (o inicie sesión directo contra Supabase Auth) no
+  puede subir bytes sin validar, listar objetos ni firmar una URL de años que siga andando
+  después de suspenderlo y sin pasar por la auditoría (revisión de seguridad de B3; lo
+  controla `14_storage_policies`). Lo que sí puede con su token es llamar a las funciones
+  de la base que ya le permite su rol, igual que desde la app.
+- **Sin cuota por organización.** Solo aplica el límite de almacenamiento del plan de
+  Supabase.
+- **IP de auditoría y rate limit.** Se toma de `cf-connecting-ip` (la pone Cloudflare);
+  detrás de otro proxy puede ser la del proxy, y usuarios detrás del mismo NAT comparten
+  límite.
 - **Datos sensibles sin cifrar a nivel de columna.** Documento, CUIL, banco y contactos
   de emergencia están protegidos por RLS y requieren `records:edit`, pero no están
   cifrados; queda para una fase posterior.
-- **El preboarding público no tiene rate limit propio.** El token es aleatorio y solo se
-  guarda su hash; conviene agregar un límite de intentos antes de abrir el acceso.
 - No hay UI para cambiar de organización activa (existe `switchOrganizationFn`).
 - `module_permissions` se aplica en los módulos de personas (lectura y edición por
   módulo, en la base y en la UI), pero todavía no hay pantalla para administrarlo: se

@@ -93,6 +93,10 @@ export default {
       "You can resume it from Payroll or Records. The employee ID is assigned on hire.",
     preboardingFailed: "The hire was created, but we could not generate the pre-boarding link.",
     emergencyFailed: "The hire was created, but we could not save the emergency contacts.",
+    uploadsFailed_one:
+      "The hire was created, but we could not upload 1 file. Upload it from Records.",
+    uploadsFailed_other:
+      "The hire was created, but we could not upload {count} files. Upload them from Records.",
   },
   review: {
     yes: "Yes",

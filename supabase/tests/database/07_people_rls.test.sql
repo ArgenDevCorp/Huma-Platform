@@ -121,7 +121,7 @@ insert into b2_rpcs values
   ('public.save_employee_draft(uuid, uuid, jsonb, inet)'),
   ('public.delete_employee_draft(uuid, uuid, inet)'),
   ('public.save_employee_checklist(uuid, uuid, public.checklist_kind, jsonb, integer)'),
-  ('public.issue_preboarding_link(uuid, uuid, text, timestamptz, inet)');
+  ('public.issue_preboarding_link(uuid, uuid, text, timestamptz, inet, boolean)');
 grant select on b2_tables, b2_rpcs to anon, authenticated;
 
 select plan(89);
