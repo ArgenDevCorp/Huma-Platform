@@ -122,6 +122,7 @@ export default {
     invalid: "Indicá días distintos de cero (múltiplos de 0,5) y un motivo.",
   },
   types: {
+    nameRequired: "Ingresá un nombre.",
     title: "Tipos de ausencia",
     description:
       "Los tipos que se pueden cargar. Solo los que descuentan saldo restan días de vacaciones.",

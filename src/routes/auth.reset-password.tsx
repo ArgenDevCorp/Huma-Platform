@@ -37,6 +37,7 @@ function ResetPassword() {
   const [recovery, setRecovery] = useState<Recovery | null>(null);
   const [checked, setChecked] = useState(false);
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -71,6 +72,10 @@ function ResetPassword() {
       toast.error(t("auth.errors.passwordTooShort", { min: MIN_PASSWORD }));
       return;
     }
+    if (password !== confirm) {
+      toast.error(t("auth.resetPassword.mismatch"));
+      return;
+    }
     setSubmitting(true);
     try {
       const result = await resetPasswordFn({ data: { ...recovery, password } });
@@ -100,6 +105,18 @@ function ResetPassword() {
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="confirm-password">{t("auth.resetPassword.confirmPassword")}</Label>
+          <Input
+            id="confirm-password"
+            type="password"
+            required
+            minLength={MIN_PASSWORD}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
           />
         </div>
         <Button type="submit" className="w-full" disabled={submitting || !recovery}>

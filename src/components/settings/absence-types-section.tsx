@@ -37,6 +37,11 @@ function TypeForm({ draft, onDone }: { draft: Draft; onDone: () => void }) {
       className="grid gap-3 rounded-md border p-3 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
+        if (upsert.isPending) return;
+        if (!d.name.trim()) {
+          toast.error(t("absences.types.nameRequired"));
+          return;
+        }
         upsert.mutate(
           {
             id: d.id,
