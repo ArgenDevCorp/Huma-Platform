@@ -5,7 +5,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(54);
+select plan(56);
 
 do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
 
@@ -182,6 +182,10 @@ select is((select v ->> 'milestone' from public.leader_alert_render_vars(
 select is((select (c -> 'recipient' ->> 'firstName') from public.email_render_context(
             (select outbox_id from public.leader_alert_log where employee_id = '50000000-0000-0000-0000-0000000000a1' and milestone = 'first_month')) c),
   'Mara', 'the render context greets the manager');
+select is((select (c ->> 'kind') || '|' || (c ->> 'templateKey') || '|' || coalesce(c ->> 'template', 'null')
+           from public.email_render_context((select outbox_id from public.leader_alert_log
+             where employee_id = '50000000-0000-0000-0000-0000000000a1' and milestone = 'first_month')) c),
+  'automation|leader_first_month|null', 'the shared render context sees an automation keyed leader_<milestone> without template');
 select pg_temp.logout();
 
 -- ---------------------------------------------------------------------------
@@ -263,9 +267,12 @@ select throws_ok($$ select public.set_employee_probation_end('10000000-0000-0000
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select is((public.leader_alert_summary('10000000-0000-0000-0000-000000000001') ->> 'withoutLeaderMail')::int, 6,
   'summary counts active people without a manager with work mail');
-select pg_temp.logout();
+select is((select probation_months::int from public.organizations where id = '10000000-0000-0000-0000-000000000001'), 0,
+  'the owner reads the probation months');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
 select is((select probation_end_on from public.employees where id = '50000000-0000-0000-0000-0000000000a1'), '2027-06-30'::date,
-  'probation end stored');
+  'records:view reads the stored probation end');
+select pg_temp.logout();
 
 select * from finish();
 rollback;
