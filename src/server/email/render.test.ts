@@ -116,3 +116,51 @@ describe("renderEmail", () => {
     expect(out.html).toContain('src="https://cdn/x.png"');
   });
 });
+
+describe("buddy mails (B13)", () => {
+  const params = {
+    buddyId: "b1",
+    newHire: {
+      firstName: "Hugo",
+      lastName: "<b>Nuevo</b>",
+      position: "Dev",
+      area: "Engineering",
+      hireDate: "2026-03-09",
+    },
+    leader: "Marta Lider",
+    tasks: [
+      { title: "Café con el equipo\r\nBcc: x", due: "2026-03-11" },
+      { title: "Sin fecha", due: null },
+    ],
+    kit: { title: "Kit", body: "Hola <script>" },
+  };
+
+  it("renders the assignment with escaped data, tasks, kit text and the kit link", () => {
+    const out = renderEmail(ctx({ kind: "buddy_assigned", params }), {
+      appUrl: APP,
+      linkUrl: `${APP}/k/tok`,
+    });
+    expect(out.subject).toBe("Sos buddy de Hugo <b>Nuevo</b> en Acme <b>SA</b>");
+    expect(out.html).toContain("Hugo &lt;b&gt;Nuevo&lt;/b&gt;");
+    expect(out.html).not.toContain("<script>");
+    expect(out.text).toContain("Ingresa el 9 de marzo de 2026.");
+    expect(out.text).toContain("Su líder es Marta Lider.");
+    expect(out.text).toContain("- Café con el equipo Bcc: x (");
+    expect(out.text).toContain("- Sin fecha");
+    expect(out.text).toContain("Hola <script>");
+    expect(out.html).toContain(`href="${APP}/k/tok"`);
+  });
+
+  it("refuses the assignment without the kit link", () => {
+    expect(() => renderEmail(ctx({ kind: "buddy_assigned", params }), { appUrl: APP })).toThrow(
+      RenderError,
+    );
+  });
+
+  it("renders the reminder without a link", () => {
+    const out = renderEmail(ctx({ kind: "buddy_reminder", params }), { appUrl: APP });
+    expect(out.subject).toBe("Recordatorio: tareas de buddy con Hugo <b>Nuevo</b>");
+    expect(out.text).toContain("- Café con el equipo Bcc: x (");
+    expect(out.html).not.toContain("href=");
+  });
+});

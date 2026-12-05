@@ -23,6 +23,11 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
     case "P0001":
       if (/\bstale_version\b/.test(text)) return "stale_version";
       if (/\binvalid_transition\b/.test(text)) return "invalid_transition";
+      if (/\babsence_overlap\b/.test(text)) return "absence_overlap";
+      if (/\bbuddy_inactive\b/.test(text)) return "buddy_inactive";
+      if (/\bbuddy_no_work_email\b/.test(text)) return "buddy_no_work_email";
+      if (/\bkit_files_limit\b/.test(text)) return "kit_files_limit";
+      if (/\bnot_onboarding\b/.test(text)) return "invalid_transition";
       return "invalid";
     case "23505":
       if (text.includes("employees_org_work_email_key")) return "duplicate_email";

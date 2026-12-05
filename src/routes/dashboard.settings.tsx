@@ -7,6 +7,9 @@ import { AccountSection } from "@/components/settings/account-section";
 import { CompanySection } from "@/components/settings/company-section";
 import { EmailAutomationsSection } from "@/components/settings/email-automations";
 import { StructureSection } from "@/components/settings/structure-section";
+import { AbsenceTypesSection } from "@/components/settings/absence-types-section";
+import { BuddyKitSection } from "@/components/settings/buddy-kit-section";
+import { LeaderAlertsSection } from "@/components/settings/leader-alerts-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => humaHead(translate("settings.meta.title"), translate("settings.meta.description")),
@@ -78,12 +81,33 @@ function Settings() {
         </Section>
       )}
 
+      {isOrgAdmin && (
+        <Section title={t("leaderAlerts.title")} description={t("leaderAlerts.description")}>
+          <LeaderAlertsSection />
+        </Section>
+      )}
+
       {seesCatalog && (
         <Section
           title={t("settings.sections.structure")}
           description={t("settings.sections.structureDescription")}
         >
           <StructureSection canEdit={editsCatalog} />
+        </Section>
+      )}
+
+      {access.onboarding !== "none" && (
+        <Section
+          title={t("onboarding.buddyKit.sectionTitle")}
+          description={t("onboarding.buddyKit.sectionDescription")}
+        >
+          <BuddyKitSection canEdit={access.onboarding === "edit"} />
+        </Section>
+      )}
+
+      {access.absences !== "none" && (
+        <Section title={t("absences.types.title")} description={t("absences.types.description")}>
+          <AbsenceTypesSection canEdit={access.absences === "edit"} />
         </Section>
       )}
     </div>

@@ -15,6 +15,7 @@ export default {
     analytics: "Analytics",
     surveys: "Encuestas",
     templates: "Plantillas",
+    absences: "Ausencias",
     admin: "Administración",
     settings: "Ajustes",
   },
@@ -131,6 +132,7 @@ export default {
     catalogOption: "{name} (catálogo HUMA)",
     hour: "Hora de envío ({timezone})",
     days: "Días después del envío",
+    daysAhead: "Días de anticipación",
     daysInvalid: "Ingresá un número entre {min} y {max}.",
     types: {
       birthday: {
@@ -154,6 +156,11 @@ export default {
         title: "Aviso de preboarding a RR.HH.",
         description:
           "Cuando un ingresante completa su preboarding, avisa por mail a los miembros con acceso a Onboarding que activen el aviso más abajo.",
+      },
+      onboarding_buddy_reminder: {
+        title: "Recordatorio al buddy",
+        description:
+          "Manda al buddy de cada ingreso un resumen de sus tareas del checklist vencidas o que vencen en los próximos días. Como mucho un mail por día; se corta cuando termina el onboarding.",
       },
     },
     subscription: {

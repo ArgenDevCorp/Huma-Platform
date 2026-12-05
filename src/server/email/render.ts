@@ -6,6 +6,7 @@
 import enEmail from "@/locales/en/email";
 import esEmail from "@/locales/es/email";
 import type { RenderContext } from "./context";
+import { leaderAlertParts } from "./leader-alert-render";
 
 export type RenderedEmail = { subject: string; html: string; text: string };
 
@@ -105,6 +106,46 @@ function textToHtml(text: string): string {
 
 function str(value: unknown): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+/** A calendar day (yyyy-mm-dd) in long form, without timezone shifts. */
+function formatDay(ymd: string, lang: "es" | "en"): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return "";
+  const date = new Date(`${ymd}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+/** Today (yyyy-mm-dd) in the company timezone. */
+function todayIn(timeZone: string | null): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: timeZone ?? "America/Argentina/Buenos_Aires",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function obj(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+type BuddyTask = { title: string; due: string };
+
+/** B13: steps assigned to the buddy, as the render context reads them (max 30). */
+function buddyTasks(value: unknown): BuddyTask[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 30).flatMap((t) => {
+    const o = obj(t);
+    const title = headerSafe(str(o.title), 200);
+    return title ? [{ title, due: /^\d{4}-\d{2}-\d{2}$/.test(str(o.due)) ? str(o.due) : "" }] : [];
+  });
 }
 
 type Parts = {
@@ -257,6 +298,59 @@ ${message}`,
         cta: { label: c.signatureReceipt.cta, url: opts.linkUrl },
       };
     }
+    case "buddy_assigned":
+    case "buddy_reminder": {
+      const hire = obj(ctx.params.newHire);
+      const newHire =
+        headerSafe([str(hire.firstName), str(hire.lastName)].join(" "), 160) ||
+        c.buddy.newHireFallback;
+      const tasks = buddyTasks(ctx.params.tasks);
+      const today = todayIn(tz);
+      const taskLine = (t: BuddyTask) => {
+        if (!t.due) return `- ${t.title}`;
+        const date = formatDay(t.due, lang);
+        return `- ${t.title} (${interpolate(t.due < today ? c.buddy.overdue : c.buddy.due, { date })})`;
+      };
+      if (ctx.kind === "buddy_reminder") {
+        return {
+          subject: interpolate(c.buddyReminder.subject, { company, newHire }),
+          greeting: true,
+          paragraphs: [
+            interpolate(c.buddyReminder.body, { company, newHire }),
+            tasks.map(taskLine).join("\n") || c.buddy.noTasks,
+          ],
+        };
+      }
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      const position = headerSafe(str(hire.position), 120);
+      const area = headerSafe(str(hire.area), 120);
+      const start = formatDay(str(hire.hireDate), lang);
+      const leader = headerSafe(str(ctx.params.leader), 160);
+      const kit = obj(ctx.params.kit);
+      const kitTitle = headerSafe(str(kit.title), 120);
+      const kitBody = str(kit.body).slice(0, 2000).trim();
+      const details = [
+        start ? interpolate(c.buddyAssigned.start, { date: start }) : "",
+        position ? interpolate(c.buddyAssigned.position, { position }) : "",
+        area ? interpolate(c.buddyAssigned.area, { area }) : "",
+        leader ? interpolate(c.buddyAssigned.leader, { leader }) : "",
+      ].filter(Boolean);
+      return {
+        subject: interpolate(c.buddyAssigned.subject, { company, newHire }),
+        greeting: true,
+        paragraphs: [
+          interpolate(c.buddyAssigned.body, { company, newHire }),
+          ...(details.length ? [details.join("\n")] : []),
+          tasks.length
+            ? `${c.buddyAssigned.tasks}\n${tasks.map(taskLine).join("\n")}`
+            : c.buddy.noTasks,
+          ...(kitTitle || kitBody ? [[kitTitle, kitBody].filter(Boolean).join("\n")] : []),
+          c.buddyAssigned.kit,
+        ],
+        cta: { label: c.buddyAssigned.cta, url: opts.linkUrl },
+        note: expires ? interpolate(c.buddyAssigned.expires, { date: expires }) : undefined,
+      };
+    }
     case "document_reminder": {
       const document = headerSafe(str(vars.documento ?? ctx.params.documentTitle), 200);
       return {
@@ -329,10 +423,18 @@ ${message}`,
   }
 }
 
-function templateParts(ctx: RenderContext, company: string, opts: RenderOptions): Parts {
-  if (!ctx.template) throw new RenderError("render_missing_template");
+function templateParts(
+  ctx: RenderContext,
+  lang: "es" | "en",
+  company: string,
+  opts: RenderOptions,
+): Parts {
+  // B13 part C: a leader alert without a company template uses the built-in suggested message.
+  const leader = leaderAlertParts(ctx, lang);
+  const template = ctx.template ?? leader?.template ?? null;
+  if (!template) throw new RenderError("render_missing_template");
   const vars: Record<string, string> = {};
-  for (const [k, v] of Object.entries(ctx.variables)) {
+  for (const [k, v] of Object.entries({ ...ctx.variables, ...leader?.variables })) {
     if (v === null || v === undefined) continue;
     const value = String(v);
     // Link variables only when the server built them for this app (never user-provided URLs).
@@ -341,8 +443,8 @@ function templateParts(ctx: RenderContext, company: string, opts: RenderOptions)
   }
   vars.empresa = company;
   return {
-    subject: fillTemplate(ctx.template.subject, vars),
-    paragraphs: [fillTemplate(ctx.template.body, vars)],
+    subject: fillTemplate(template.subject, vars),
+    paragraphs: [fillTemplate(template.body, vars)],
   };
 }
 
@@ -406,7 +508,7 @@ export function renderEmail(ctx: RenderContext, opts: RenderOptions): RenderedEm
   const company = companyName(ctx);
   const parts =
     ctx.kind === "template" || ctx.kind === "automation"
-      ? templateParts(ctx, company, opts)
+      ? templateParts(ctx, lang, company, opts)
       : systemParts(ctx, lang, company, opts);
   const frame: Frame = {
     c: CATALOGS[lang],

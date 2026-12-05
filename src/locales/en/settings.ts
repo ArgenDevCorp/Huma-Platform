@@ -15,6 +15,7 @@ export default {
     analytics: "Analytics",
     surveys: "Surveys",
     templates: "Templates",
+    absences: "Absences",
     admin: "Administration",
     settings: "Settings",
   },
@@ -131,6 +132,7 @@ export default {
     catalogOption: "{name} (HUMA catalog)",
     hour: "Send time ({timezone})",
     days: "Days after sending",
+    daysAhead: "Days ahead",
     daysInvalid: "Enter a number between {min} and {max}.",
     types: {
       birthday: {
@@ -153,6 +155,11 @@ export default {
         title: "Preboarding notice to HR",
         description:
           "When a new hire completes their preboarding, emails the members with Onboarding access who turn on the notice below.",
+      },
+      onboarding_buddy_reminder: {
+        title: "Buddy reminder",
+        description:
+          "Sends each onboarding buddy a summary of their checklist tasks that are overdue or due in the next days. At most one mail a day; it stops when the onboarding ends.",
       },
     },
     subscription: {

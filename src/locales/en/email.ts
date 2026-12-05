@@ -92,4 +92,26 @@ export default {
     download: "You can download the document and the record from the link for 30 days.",
     cta: "View record",
   },
+  buddy: {
+    newHireFallback: "the new hire",
+    due: "due {date}",
+    overdue: "overdue since {date}",
+    noTasks: "You have no tasks assigned in the onboarding checklist yet.",
+  },
+  buddyAssigned: {
+    subject: "You are {newHire}'s buddy at {company}",
+    body: "{company} chose you as {newHire}'s buddy: you will support their arrival and first weeks.",
+    start: "Start date: {date}.",
+    position: "Position: {position}.",
+    area: "Area: {area}.",
+    leader: "Their leader is {leader}.",
+    tasks: "Your buddy tasks:",
+    kit: "The buddy kit has the resources your company prepared.",
+    cta: "Open buddy kit",
+    expires: "The link is personal and expires on {date}.",
+  },
+  buddyReminder: {
+    subject: "Reminder: buddy tasks with {newHire}",
+    body: "You have pending buddy tasks with {newHire} at {company}:",
+  },
 };

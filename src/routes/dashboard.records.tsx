@@ -97,6 +97,8 @@ import { fetchEmployeeFiles, useEmployeeFiles, useFileActions } from "@/lib/file
 import { fileErrorCode, type EmployeeFileRow, type FileErrorCode } from "@/lib/files/types";
 import { toast } from "sonner";
 
+import { RecordAbsences } from "@/components/absences/record-absences";
+import { RecordProbation } from "@/components/leader-alerts/record-probation";
 export const Route = createFileRoute("/dashboard/records")({
   head: () => humaHead(translate("records.meta.title"), translate("records.meta.description")),
   component: RecordsPage,
@@ -927,6 +929,10 @@ function RecordDetailPanel({
             </div>
           ))}
       </div>
+
+      <RecordProbation employeeId={r.id} />
+
+      <RecordAbsences employeeId={r.id} name={r.name} />
 
       {canUpload && (
         <UploadWizard

@@ -19,9 +19,18 @@ describe("toAutomationSettings", () => {
   it("returns every type in order, disabled by default", () => {
     const rows = toAutomationSettings([]);
     expect(rows.map((r) => r.type)).toEqual([...AUTOMATION_TYPES]);
-    expect(rows.every((r) => !r.enabled && r.sendHourLocal === 9 && r.reminderDays === 3)).toBe(
-      true,
-    );
+    expect(
+      rows.every(
+        (r) =>
+          !r.enabled &&
+          r.sendHourLocal === 9 &&
+          r.reminderDays === (r.type === "onboarding_buddy_reminder" ? 2 : 3),
+      ),
+    ).toBe(true);
+  });
+
+  it("accepts reminder days for the buddy reminder (B13)", () => {
+    expect(() => checkInput({ type: "onboarding_buddy_reminder", reminderDays: 2 })).not.toThrow();
   });
 
   it("maps stored rows and ignores bad values", () => {

@@ -93,4 +93,26 @@ export default {
     download: "Podés descargar el documento y la constancia desde el link durante 30 días.",
     cta: "Ver constancia",
   },
+  buddy: {
+    newHireFallback: "la persona que ingresa",
+    due: "para el {date}",
+    overdue: "vencida el {date}",
+    noTasks: "Por ahora no tenés tareas asignadas en el checklist de onboarding.",
+  },
+  buddyAssigned: {
+    subject: "Sos buddy de {newHire} en {company}",
+    body: "{company} te eligió como buddy de {newHire}: vas a acompañar su ingreso y sus primeras semanas.",
+    start: "Ingresa el {date}.",
+    position: "Puesto: {position}.",
+    area: "Área: {area}.",
+    leader: "Su líder es {leader}.",
+    tasks: "Tus tareas como buddy:",
+    kit: "En el kit de buddy tenés los recursos que preparó la empresa.",
+    cta: "Ver kit de buddy",
+    expires: "El link es personal y vence el {date}.",
+  },
+  buddyReminder: {
+    subject: "Recordatorio: tareas de buddy con {newHire}",
+    body: "Tenés tareas pendientes como buddy de {newHire} en {company}:",
+  },
 };

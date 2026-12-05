@@ -25,3 +25,14 @@ describe("canFollowLink", () => {
     expect(canFollowLink(access, "/login")).toBe(true);
   });
 });
+
+describe("canFollowLink for the org chart", () => {
+  it("needs payroll or records access", () => {
+    const none = { payroll: "none", records: "none" } as unknown as ModuleAccess;
+    const records = { payroll: "none", records: "view" } as unknown as ModuleAccess;
+    const payroll = { payroll: "edit", records: "none" } as unknown as ModuleAccess;
+    expect(canFollowLink(none, "/dashboard/org-chart")).toBe(false);
+    expect(canFollowLink(records, "/dashboard/org-chart")).toBe(true);
+    expect(canFollowLink(payroll, "/dashboard/org-chart?focus=1")).toBe(true);
+  });
+});

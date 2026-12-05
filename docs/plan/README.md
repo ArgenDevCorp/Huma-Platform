@@ -54,6 +54,7 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 | B7     | [`B7-cobros.md`](./B7-cobros.md)                                     | Planes aplicados en el servidor, cobro recurrente con Mercado Pago, factura de ARCA.                       | B9, decisiones fiscales      |
 | B8     | [`B8-integraciones.md`](./B8-integraciones.md)                       | Calendario en la base, feriados, feed ICS, revocación de accesos, Humi con IA.                             | B4, B9 (C: B10)              |
 | B12    | [`B12-ats.md`](./B12-ats.md)                                         | Módulo de reclutamiento: esquema, fases y preguntas abiertas.                                              | B4, B9, B10 (B8)             |
+| B13    | [`B13-personas.md`](./B13-personas.md)                               | Organigrama, buddy de onboarding, alertas al líder por mail y ausencias con saldo de vacaciones.           | B3, B4, B9, B8 (parte A)     |
 
 ## Orden recomendado
 
@@ -75,7 +76,9 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 7. **B5 Encuestas**, **B6 Firma**, **B7 Cobros** y **B8 Integraciones**, en ese orden o según
    lo que pidan los pilotos.
 8. **B12 ATS** cuando el núcleo esté estable. Su portal público espera a B10 y a un pentest.
-9. El resto de **B11** se intercala cuando haya lugar (T4 antes de abrir a clientes).
+9. **B13 Gestión de personas** (organigrama, buddy, alertas al líder, ausencias): después de
+   B4, B9 y la parte A de B8; se puede adelantar a B12 si lo piden los pilotos.
+10. El resto de **B11** se intercala cuando haya lugar (T4 antes de abrir a clientes).
 
 ## Decisiones que tenés que tomar (y para cuándo)
 
@@ -99,3 +102,4 @@ Cada bloque las detalla; este es el resumen.
 | Revocación de accesos de Google y Microsoft (trámite de publisher verification de Microsoft)                                                            | B8        |
 | IA en Humi y en el ATS: sí o no, modelo y arquitectura                                                                                                  | B8 / B12  |
 | Alcance del ATS (10 preguntas en su archivo)                                                                                                            | B12       |
+| Supuestos del saldo de vacaciones (con tu contador) y texto sobre comprobantes médicos (con tu abogado)                                                 | B13       |

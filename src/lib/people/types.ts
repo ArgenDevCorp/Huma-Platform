@@ -73,6 +73,7 @@ export type LifecycleEventType =
   | "department_changed"
   | "location_changed"
   | "manager_changed"
+  | "buddy_changed"
   | "profile_updated"
   | "sensitive_updated";
 
@@ -91,6 +92,7 @@ export const APP_MODULES = [
   "analytics",
   "surveys",
   "templates",
+  "absences",
   "admin",
   "settings",
 ] as const;
@@ -233,6 +235,10 @@ export const PEOPLE_ERROR_STATUS = {
   stale_version: 409,
   duplicate_email: 409,
   duplicate_document: 409,
+  absence_overlap: 409,
+  buddy_inactive: 409,
+  buddy_no_work_email: 409,
+  kit_files_limit: 409,
   failed: 500,
   encryption_unavailable: 503,
 } as const;
