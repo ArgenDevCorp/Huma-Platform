@@ -46,7 +46,11 @@ export function RecordAbsences({ employeeId, name }: { employeeId: string; name:
           <span className="text-sm font-bold uppercase tracking-wider">
             {t("absences.record.tab")}
           </span>
-          {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          {open ? (
+            <ChevronUp className="h-4 w-4" aria-hidden />
+          ) : (
+            <ChevronDown className="h-4 w-4" aria-hidden />
+          )}
         </button>
         {canWrite && open && (
           <Button
@@ -54,7 +58,7 @@ export function RecordAbsences({ employeeId, name }: { employeeId: string; name:
             className="gap-1.5"
             onClick={() => setDialog({ open: true, absence: null })}
           >
-            <Plus className="h-3.5 w-3.5" /> {t("absences.list.new")}
+            <Plus className="h-3.5 w-3.5" aria-hidden /> {t("absences.list.new")}
           </Button>
         )}
       </div>
@@ -64,12 +68,20 @@ export function RecordAbsences({ employeeId, name }: { employeeId: string; name:
             <p className="text-xs font-semibold uppercase text-muted-foreground">
               {t("absences.record.balanceTitle", { year })}
             </p>
-            {balances.data && (
-              <BalanceTable
-                balances={balances.data.balances}
-                adjustments={balances.data.adjustments}
-                showEmployee={false}
-              />
+            {balances.isLoading ? (
+              <p className="text-sm text-muted-foreground">{t("absences.form.balanceLoading")}</p>
+            ) : balances.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t("absences.balances.loadError")}
+              </p>
+            ) : (
+              balances.data && (
+                <BalanceTable
+                  balances={balances.data.balances}
+                  adjustments={balances.data.adjustments}
+                  showEmployee={false}
+                />
+              )
             )}
           </div>
           <div>
@@ -78,6 +90,10 @@ export function RecordAbsences({ employeeId, name }: { employeeId: string; name:
             </p>
             {absences.isLoading ? (
               <p className="text-sm text-muted-foreground">{t("absences.loading")}</p>
+            ) : absences.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t("absences.list.loadError")}
+              </p>
             ) : (absences.data?.absences.length ?? 0) === 0 ? (
               <p className="text-sm text-muted-foreground">{t("absences.record.empty")}</p>
             ) : (

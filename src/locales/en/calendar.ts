@@ -73,6 +73,14 @@ export default {
     title: "Events this month",
     empty: "No events this month.",
   },
+  nav: {
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    prevWeek: "Previous week",
+    nextWeek: "Next week",
+    month: "Month",
+    year: "Year",
+  },
   dialog: {
     editTitle: "Edit event",
     newTitle: "New event",
@@ -86,6 +94,11 @@ export default {
     type: "Type",
     teamLabel: "Team (optional)",
     teamPlaceholder: "E.g. Sales",
+    dateRequired: "Fill in the event dates.",
+    endBeforeStart: "The end date cannot be before the start date.",
+    deleteTitle: "Delete this event?",
+    deleteDescription:
+      '"{title}" will be removed from the company calendar. This cannot be undone.',
   },
   mail: {
     noTemplates: "There are no templates available to send.",

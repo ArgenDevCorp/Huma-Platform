@@ -13,12 +13,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n";
-import { useAbsenceMutations } from "@/lib/absences/hooks";
+import { useAbsenceMutations, useVacationBalances } from "@/lib/absences/hooks";
+import { checkAgainstBalance } from "@/lib/absences/vacation-balance";
 import { HALF_DAYS, type Absence, type AbsenceType, type HalfDay } from "@/lib/absences/types";
 import { peopleErrorCode } from "@/lib/people/types";
 import { ALLOWED_FILE_TYPES } from "@/lib/files/limits";
@@ -62,6 +73,7 @@ export function AbsenceDialog({
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmExceed, setConfirmExceed] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -73,24 +85,53 @@ export function AbsenceDialog({
     setNotes(absence?.notes ?? "");
     setFile(null);
     setError(null);
+    setConfirmExceed(false);
   }, [open, absence, fixedEmployeeId, defaultDate]);
 
   const selectable = types.filter((ty) => !ty.archived || ty.id === absence?.typeId);
   const selectedType = types.find((ty) => ty.id === typeId);
   const singleDay = startOn === endOn;
   const halfDayOptions = HALF_DAYS.filter((h) => !(singleDay && h === "both"));
+  const effectiveHalfDay: HalfDay = singleDay && halfDay === "both" ? "none" : halfDay;
+  const validRange = Boolean(startOn && endOn && endOn >= startOn);
+  const balanceYear = Number((startOn || defaultDate).slice(0, 4));
+  const countsBalance = Boolean(selectedType?.countsAgainstBalance);
+  const balances = useVacationBalances(
+    balanceYear,
+    employeeId || undefined,
+    open && countsBalance && Boolean(employeeId),
+  );
+  const personBalance = balances.data?.balances.find((b) => b.employeeId === employeeId);
+  // The edited absence gives back its days only if it already counted against the same year.
+  const previousType = absence ? types.find((ty) => ty.id === absence.typeId) : undefined;
+  const previous =
+    absence &&
+    previousType?.countsAgainstBalance &&
+    absence.employeeId === employeeId &&
+    absence.startOn.slice(0, 4) === String(balanceYear)
+      ? absence
+      : null;
+  const check =
+    countsBalance && personBalance && validRange
+      ? checkAgainstBalance({
+          balance: personBalance.balance,
+          request: { startOn, endOn, halfDay: effectiveHalfDay },
+          previous,
+        })
+      : null;
   const pending = create.isPending || update.isPending || attachProof.isPending;
 
-  const submit = async () => {
+  const submit = async (overBalanceConfirmed = false) => {
     setError(null);
     if (!employeeId || !typeId || !startOn || !endOn) return setError(t("absences.form.required"));
     if (endOn < startOn) return setError(t("absences.form.invalidRange"));
+    if (check?.exceeds && !overBalanceConfirmed) return setConfirmExceed(true);
     const payload = {
       employeeId,
       typeId,
       startOn,
       endOn,
-      halfDay: singleDay && halfDay === "both" ? "none" : halfDay,
+      halfDay: effectiveHalfDay,
       notes: notes.trim() || undefined,
     } as const;
     let id: string;
@@ -208,6 +249,39 @@ export function AbsenceDialog({
               ))}
             </NativeSelect>
           </div>
+          {countsBalance && employeeId && (
+            <div
+              aria-live="polite"
+              className={
+                check?.exceeds
+                  ? "space-y-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
+                  : "space-y-1 rounded-md border bg-muted/40 p-3 text-sm"
+              }
+            >
+              {balances.isLoading || !personBalance ? (
+                <p className="text-muted-foreground">{t("absences.form.balanceLoading")}</p>
+              ) : (
+                <>
+                  <p>
+                    {t("absences.form.balanceInfo", {
+                      year: balanceYear,
+                      available: check?.available ?? personBalance.balance,
+                    })}
+                  </p>
+                  {check && <p>{t("absences.form.requestInfo", { requested: check.requested })}</p>}
+                  {check?.exceeds && (
+                    <p className="flex items-start gap-1.5 font-medium">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                      {t("absences.form.exceedsInline", {
+                        requested: check.requested,
+                        available: check.available,
+                      })}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="absence-notes">{t("absences.form.notes")}</Label>
             <Textarea
@@ -254,6 +328,30 @@ export function AbsenceDialog({
           </DialogFooter>
         </form>
       </DialogContent>
+      <AlertDialog open={confirmExceed} onOpenChange={setConfirmExceed}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("absences.form.exceedsTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("absences.form.exceedsBody", {
+                requested: check?.requested ?? 0,
+                available: check?.available ?? 0,
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("absences.form.exceedsBack")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmExceed(false);
+                void submit(true);
+              }}
+            >
+              {t("absences.form.exceedsConfirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

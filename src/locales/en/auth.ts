@@ -105,6 +105,8 @@ export default {
     title: "Choose a new password",
     subtitle: "You will be signed in once you save it.",
     newPassword: "New password",
+    confirmPassword: "Repeat the password",
+    mismatch: "The passwords don't match.",
     submit: "Save password",
     done: "Password updated.",
     invalidTitle: "Invalid link",
@@ -164,6 +166,9 @@ export default {
     enforcementNeedsMfa: "Turn on your own two-step verification first.",
     enforcementOn: "Required from {date}.",
     enforcementOff: "Not required.",
+    enforcementConfirm:
+      "Require two-step verification for every owner and admin? They will have 7 days to turn it on.",
+    cancel: "Cancel",
     enforcementEnable: "Require",
     enforcementDisable: "Stop requiring",
     enforcementSaved: "Change saved.",

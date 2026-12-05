@@ -851,13 +851,15 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
       toast.error(t("onboarding.taskDialog.invalid"));
       return;
     }
+    const area = taskForm.area.trim();
+    const person = taskForm.person.trim();
     const step: OnbStep = {
       ...taskModal.step,
       id: taskModal.step?.id ?? Date.now(),
       title: taskForm.title.trim(),
-      owner: taskForm.person.trim() ? `${taskForm.area} · ${taskForm.person}` : taskForm.area,
-      area: taskForm.area,
-      person: taskForm.person,
+      owner: person ? `${area} · ${person}` : area,
+      area,
+      person,
       due: taskForm.due,
       done: taskModal.step?.done ?? false,
     };
@@ -1104,6 +1106,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
                 <Input
                   id="task-name"
                   required
+                  maxLength={200}
                   value={taskForm.title}
                   onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
                 />
@@ -1204,33 +1207,41 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
             <DialogHeader>
               <DialogTitle>{t("onboarding.phaseDialog.title")}</DialogTitle>
             </DialogHeader>
-            <Label htmlFor="phase-name">{t("onboarding.phaseDialog.name")}</Label>
-            <Input
-              id="phase-name"
-              value={phaseName}
-              onChange={(e) => setPhaseName(e.target.value)}
-            />
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setNewPhase(false)}>
-                {t("onboarding.phaseDialog.cancel")}
-              </Button>
-              <Button
-                disabled={!phaseName.trim()}
-                onClick={() => {
-                  const title = phaseName.trim();
-                  edit(() =>
-                    setPhases((ps) => [
-                      ...ps,
-                      { id: `phase-${Date.now()}`, title, subtitle: "", steps: [] },
-                    ]),
-                  );
-                  setPhaseName("");
-                  setNewPhase(false);
-                }}
-              >
-                {t("onboarding.phaseDialog.create")}
-              </Button>
-            </DialogFooter>
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!phaseName.trim()) return;
+                const title = phaseName.trim();
+                edit(() =>
+                  setPhases((ps) => [
+                    ...ps,
+                    { id: `phase-${Date.now()}`, title, subtitle: "", steps: [] },
+                  ]),
+                );
+                setPhaseName("");
+                setNewPhase(false);
+              }}
+            >
+              <div className="space-y-1">
+                <Label htmlFor="phase-name">{t("onboarding.phaseDialog.name")}</Label>
+                <Input
+                  id="phase-name"
+                  autoFocus
+                  maxLength={120}
+                  value={phaseName}
+                  onChange={(e) => setPhaseName(e.target.value)}
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setNewPhase(false)}>
+                  {t("onboarding.phaseDialog.cancel")}
+                </Button>
+                <Button type="submit" disabled={!phaseName.trim()}>
+                  {t("onboarding.phaseDialog.create")}
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
         {/* Pending: Today / Tomorrow / Next 7 days. */}

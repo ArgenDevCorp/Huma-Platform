@@ -166,11 +166,13 @@ function DocumentsContent() {
             : t("documents.reminder.queuedNoEmail"),
         });
       }),
-    reissue: (d) =>
+    reissue: (d) => {
+      if (!window.confirm(t("documents.b6.actions.reissueConfirm", { name: d.recipient }))) return;
       void run(d.id, async () => {
         await actions.reissueLink(d.id, linkDaysFor(d.dueDate, today));
         toast.success(t("documents.b6.toast.reissued", { name: d.recipient }));
-      }),
+      });
+    },
     cancel: (d) => {
       if (!window.confirm(t("documents.b6.actions.cancelConfirm", { name: d.recipient }))) return;
       void run(d.id, async () => {

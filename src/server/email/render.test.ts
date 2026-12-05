@@ -164,3 +164,32 @@ describe("buddy mails (B13)", () => {
     expect(out.html).not.toContain("href=");
   });
 });
+
+describe("rich template bodies", () => {
+  it("renders sanitized HTML with escaped variables and a text part", () => {
+    const out = renderEmail(
+      ctx({
+        variables: { nombre: "<b>Ana</b>" },
+        template: {
+          subject: "Hola {{nombre}}",
+          body: '<h2 data-align="center">Bienvenida</h2><p onclick="x()">Hola <strong><span data-variable="nombre">{{nombre}}</span></strong><script>alert(1)</script></p><ul><li><p>uno</p></li></ul>',
+        },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.html).toContain(
+      '<h2 style="margin:0 0 14px;font-size:20px;line-height:1.3;text-align:center">Bienvenida</h2>',
+    );
+    expect(out.html).toContain("Hola <strong>&lt;b&gt;Ana&lt;/b&gt;</strong>");
+    expect(out.html).not.toContain("script");
+    expect(out.html).not.toContain("onclick");
+    expect(out.html).not.toContain("data-variable");
+    expect(out.text).toContain("Bienvenida\n\nHola <b>Ana</b>\n\n- uno");
+  });
+  it("keeps legacy plain-text bodies as before", () => {
+    const out = renderEmail(ctx({ template: { subject: "s", body: "Hola <b>\n\nChau" } }), {
+      appUrl: APP,
+    });
+    expect(out.html).toContain('<p style="margin:0 0 16px">Hola &lt;b&gt;</p>');
+  });
+});

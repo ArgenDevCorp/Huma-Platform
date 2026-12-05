@@ -5,6 +5,7 @@ export default {
   loading: "Cargando alertas…",
   error: "No pudimos cargar las alertas al líder.",
   saved: "Alerta guardada",
+  invalidLeadDays: "Los días de anticipación van de 0 a {max}.",
   timezoneNote: "Se envían a la hora elegida en la zona horaria de la empresa ({timezone}).",
   withoutLeader_one:
     "{count} persona activa no tiene un líder con mail laboral: no recibe alertas.",

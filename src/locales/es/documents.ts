@@ -164,6 +164,7 @@ export default {
       remind: "Recordar",
       remindAvailableAt: "Podés volver a recordar a las {time}",
       reissue: "Reenviar link",
+      reissueConfirm: "¿Enviar un link nuevo a {name}? El link anterior deja de funcionar.",
       cancel: "Cancelar envío",
       cancelConfirm:
         "¿Cancelar el envío a {name}? El link deja de funcionar y no se puede deshacer.",

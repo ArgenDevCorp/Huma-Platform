@@ -289,19 +289,19 @@ function HomeNews() {
 
       {canSeeAbsentPanel(access) && <AbsentPanel />}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         {[CATEGORIES.filter((c) => c.column === 0), CATEGORIES.filter((c) => c.column === 1)].map(
           (column, ci) => (
-            <div key={ci} className="space-y-4">
+            <div key={ci} className="min-w-0 space-y-4">
               {column.map((c) => {
                 const items = byCat(c.id);
                 const open = expanded.has(c.id);
                 const visible = open ? items : items.slice(0, MAX_ROWS);
                 return (
                   <Card key={c.id} id={c.id} className="scroll-mt-24 p-5">
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <span className={cn("grid h-10 w-10 place-items-center", c.tint)}>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className={cn("grid h-10 w-10 shrink-0 place-items-center", c.tint)}>
                           <c.icon className="h-5 w-5" />
                         </span>
                         <div>

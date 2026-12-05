@@ -104,6 +104,8 @@ export default {
     title: "Elegí una nueva contraseña",
     subtitle: "Vas a ingresar automáticamente al guardarla.",
     newPassword: "Nueva contraseña",
+    confirmPassword: "Repetí la contraseña",
+    mismatch: "Las contraseñas no coinciden.",
     submit: "Guardar contraseña",
     done: "Contraseña actualizada.",
     invalidTitle: "Enlace no válido",
@@ -164,6 +166,9 @@ export default {
     enforcementNeedsMfa: "Activá primero tu propia verificación en dos pasos.",
     enforcementOn: "Exigida desde el {date}.",
     enforcementOff: "No se exige.",
+    enforcementConfirm:
+      "¿Exigir la verificación en dos pasos a todos los owners y administradores? Van a tener 7 días para activarla.",
+    cancel: "Cancelar",
     enforcementEnable: "Exigir",
     enforcementDisable: "Dejar de exigir",
     enforcementSaved: "Cambio guardado.",

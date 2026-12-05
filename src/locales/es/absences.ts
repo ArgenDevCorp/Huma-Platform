@@ -39,6 +39,8 @@ export default {
   },
   list: {
     empty: "No hay ausencias en el período.",
+    emptyFiltered: "Ninguna ausencia coincide con los filtros.",
+    loadError: "No pudimos cargar las ausencias. Probá de nuevo.",
     new: "Cargar ausencia",
     employee: "Persona",
     type: "Tipo",
@@ -51,8 +53,8 @@ export default {
     cancel: "Anular",
     download: "Descargar comprobante",
     proofRestricted: "Hay comprobante (solo lo ve quien tiene acceso a Legajos)",
-    dayCount_one: "{count} día",
-    dayCount_other: "{count} días",
+    dayCount_one: "{days} día",
+    dayCount_other: "{days} días",
   },
   form: {
     createTitle: "Cargar ausencia",
@@ -78,10 +80,20 @@ export default {
     created: "Ausencia cargada.",
     updated: "Ausencia actualizada.",
     proofFailed: "La ausencia se guardó, pero no pudimos subir el comprobante.",
+    balanceLoading: "Calculando saldo…",
+    balanceInfo: "Saldo de vacaciones {year}: {available} días disponibles.",
+    requestInfo: "Este rango consume {requested} días corridos.",
+    exceedsInline: "Estás cargando {requested} días y el saldo disponible es {available}.",
+    exceedsTitle: "Supera el saldo disponible",
+    exceedsBody:
+      "Estás cargando {requested} días y el saldo disponible es {available}. Si guardás igual, el saldo quedará negativo (adelanto de días).",
+    exceedsBack: "Volver",
+    exceedsConfirm: "Guardar igual",
   },
   cancelDialog: {
     title: "¿Anular esta ausencia?",
     body: "Queda en el historial como anulada y libera esas fechas.",
+    bodyFor: "{name} · {dates}. Queda en el historial como anulada y libera esas fechas.",
     confirm: "Anular",
     done: "Ausencia anulada.",
   },
@@ -97,6 +109,8 @@ export default {
     years_one: "{count} año",
     years_other: "{count} años",
     empty: "No hay personas para ese año.",
+    loadError: "No pudimos calcular los saldos. Probá de nuevo.",
+    yearInvalid: "Ingresá un año entre 2000 y 2100.",
     adjust: "Ajustar",
     assumptions:
       "Cálculo orientativo según la LCT (arts. 150 y 151): antigüedad al 31 de diciembre, días corridos, y lunes a viernes sin feriados para el requisito de días trabajados. Revisalo con tu contador.",
@@ -106,6 +120,9 @@ export default {
     days: "Días (con signo, admite medio día)",
     reason: "Motivo",
     reasonPlaceholder: "Ej.: saldo pendiente del año anterior",
+    daysPlaceholder: "Ej.: 3 o -1,5",
+    current: "Saldo actual: {balance} días.",
+    preview: "Saldo actual: {balance} días → quedará en {result} días.",
     save: "Guardar ajuste",
     saved: "Ajuste guardado.",
     history: "Ajustes del año",
@@ -113,6 +130,7 @@ export default {
     invalid: "Indicá días distintos de cero (múltiplos de 0,5) y un motivo.",
   },
   types: {
+    nameRequired: "Ingresá un nombre.",
     title: "Tipos de ausencia",
     description:
       "Los tipos que se pueden cargar. Solo los que descuentan saldo restan días de vacaciones.",

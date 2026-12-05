@@ -164,6 +164,7 @@ export default {
       remind: "Remind",
       remindAvailableAt: "You can remind again at {time}",
       reissue: "Resend link",
+      reissueConfirm: "Send a new link to {name}? The previous link stops working.",
       cancel: "Cancel request",
       cancelConfirm:
         "Cancel the request to {name}? The link stops working and this can't be undone.",

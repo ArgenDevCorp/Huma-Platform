@@ -24,6 +24,8 @@ import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
 import { useRouteContext } from "@tanstack/react-router";
 import { useOrgMembers, useOrganizationSettings } from "@/lib/admin/hooks";
 import { useT } from "@/lib/i18n";
+import { bodyToText } from "@/lib/email-templates/rich-text";
+import { TemplateBodyPreview } from "@/components/templates/template-body-preview";
 import { useEmailTemplateActions, useEmailTemplates } from "@/lib/email-templates/hooks";
 import {
   emailTemplateErrorCode,
@@ -161,7 +163,8 @@ export function UseTemplateDialog({
     ...manual,
   };
   const subject = fillVariables(subjectRaw, values);
-  const body = fillVariables(bodyRaw, values);
+  // Plain-text version for the clipboard (rich bodies are converted).
+  const body = fillVariables(bodyToText(bodyRaw), values);
   const missing = manualVars.filter((k) => !manual[k]?.trim());
 
   const q = filter.trim().toLowerCase();
@@ -364,7 +367,7 @@ export function UseTemplateDialog({
             <span className="text-muted-foreground">{t("templates.useDialog.subjectLabel")}</span>{" "}
             <strong>{subject}</strong>
           </p>
-          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">{body}</pre>
+          <TemplateBodyPreview body={bodyRaw} values={values} />
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" className="gap-1.5" onClick={copy}>

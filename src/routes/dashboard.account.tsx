@@ -61,6 +61,7 @@ function Account() {
 
   const setEnforcement = async (enabled: boolean) => {
     if (!session.activeOrganizationId) return;
+    if (enabled && !window.confirm(t("auth.account.enforcementConfirm"))) return;
     setBusy(true);
     try {
       const result = await setMfaEnforcementFn({
@@ -100,6 +101,11 @@ function Account() {
             </Badge>
           ) : null}
         </div>
+        {!status ? (
+          <p className="text-sm text-muted-foreground" aria-busy="true">
+            …
+          </p>
+        ) : null}
         {signedIn?.required && signedIn.enforcedAt ? (
           <p className="text-sm text-muted-foreground">
             {signedIn.inForce
@@ -109,14 +115,19 @@ function Account() {
         ) : null}
         {signedIn && !hasFactor ? (
           enrolling ? (
-            <MfaEnrollForm
-              autoStart
-              onVerified={async () => {
-                toast.success(t("auth.mfa.enrolled"));
-                setEnrolling(false);
-                await refresh();
-              }}
-            />
+            <div className="space-y-3">
+              <MfaEnrollForm
+                autoStart
+                onVerified={async () => {
+                  toast.success(t("auth.mfa.enrolled"));
+                  setEnrolling(false);
+                  await refresh();
+                }}
+              />
+              <Button type="button" variant="ghost" onClick={() => setEnrolling(false)}>
+                {t("auth.account.cancel")}
+              </Button>
+            </div>
           ) : (
             <Button type="button" onClick={() => setEnrolling(true)}>
               {t("auth.account.enable")}

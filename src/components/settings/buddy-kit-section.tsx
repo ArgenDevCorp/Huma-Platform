@@ -6,6 +6,16 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,7 +32,7 @@ import {
 } from "@/lib/buddy/types";
 import { fileErrorCode } from "@/lib/files/types";
 import { useT } from "@/lib/i18n";
-import { peopleErrorCode } from "@/lib/people/types";
+import { buddyErrorKey } from "@/lib/buddy/errors";
 
 function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -36,6 +46,7 @@ export function BuddyKitSection({ canEdit }: { canEdit: boolean }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [links, setLinks] = useState<BuddyKitLink[]>([]);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const loaded = useRef(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
@@ -60,6 +71,10 @@ export function BuddyKitSection({ canEdit }: { canEdit: boolean }) {
     );
   }
   const files = kit.data.files;
+  const dirty =
+    title.trim() !== kit.data.title ||
+    body !== kit.data.body ||
+    JSON.stringify(links) !== JSON.stringify(kit.data.links);
 
   const setLink = (i: number, patch: Partial<BuddyKitLink>) =>
     setLinks((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -79,7 +94,7 @@ export function BuddyKitSection({ canEdit }: { canEdit: boolean }) {
           setLinks(clean);
           toast.success(t("onboarding.buddyKit.saved"));
         },
-        onError: (e) => toast.error(t(`onboarding.buddy.errors.${peopleErrorCode(e)}`)),
+        onError: (e) => toast.error(t(buddyErrorKey(e))),
       },
     );
   };
@@ -173,8 +188,13 @@ export function BuddyKitSection({ canEdit }: { canEdit: boolean }) {
       </div>
 
       {canEdit && (
-        <div className="flex justify-end">
-          <Button disabled={save.isPending} onClick={submit}>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {dirty && (
+            <span className="text-xs text-muted-foreground" role="status">
+              {t("onboarding.buddyKit.unsaved")}
+            </span>
+          )}
+          <Button disabled={save.isPending || !dirty} onClick={submit}>
             {t("onboarding.buddyKit.save")}
           </Button>
         </div>
@@ -233,12 +253,7 @@ export function BuddyKitSection({ canEdit }: { canEdit: boolean }) {
                   size="icon"
                   aria-label={t("onboarding.buddyKit.removeFile", { name: f.name })}
                   disabled={remove.isPending}
-                  onClick={() =>
-                    remove.mutate(f.id, {
-                      onSuccess: () => toast.success(t("onboarding.buddyKit.fileRemoved")),
-                      onError: (e) => toast.error(t(`files.errors.${fileErrorCode(e)}`)),
-                    })
-                  }
+                  onClick={() => setRemoving({ id: f.id, name: f.name })}
                 >
                   <Trash2 />
                 </Button>
@@ -247,6 +262,31 @@ export function BuddyKitSection({ canEdit }: { canEdit: boolean }) {
           ))}
         </ul>
       </div>
+      <AlertDialog open={removing !== null} onOpenChange={(o) => !o && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("onboarding.buddyKit.removeFileConfirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {t("onboarding.buddyKit.removeFileConfirmBody", { name: removing?.name ?? "" })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={remove.isPending}
+              onClick={() => {
+                if (!removing) return;
+                remove.mutate(removing.id, {
+                  onSuccess: () => toast.success(t("onboarding.buddyKit.fileRemoved")),
+                  onError: (e) => toast.error(t(`files.errors.${fileErrorCode(e)}`)),
+                });
+              }}
+            >
+              {t("common.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

@@ -39,6 +39,8 @@ export default {
   },
   list: {
     empty: "No absences in this period.",
+    emptyFiltered: "No absences match the filters.",
+    loadError: "We could not load the absences. Please try again.",
     new: "Add absence",
     employee: "Person",
     type: "Type",
@@ -51,8 +53,8 @@ export default {
     cancel: "Cancel",
     download: "Download proof",
     proofRestricted: "There is a proof (only people with Records access can see it)",
-    dayCount_one: "{count} day",
-    dayCount_other: "{count} days",
+    dayCount_one: "{days} day",
+    dayCount_other: "{days} days",
   },
   form: {
     createTitle: "Add absence",
@@ -78,10 +80,20 @@ export default {
     created: "Absence added.",
     updated: "Absence updated.",
     proofFailed: "The absence was saved, but the proof could not be uploaded.",
+    balanceLoading: "Calculating balance…",
+    balanceInfo: "{year} vacation balance: {available} days available.",
+    requestInfo: "This range uses {requested} calendar days.",
+    exceedsInline: "You are recording {requested} days and the available balance is {available}.",
+    exceedsTitle: "Exceeds the available balance",
+    exceedsBody:
+      "You are recording {requested} days and the available balance is {available}. If you save anyway, the balance will go negative (advanced days).",
+    exceedsBack: "Go back",
+    exceedsConfirm: "Save anyway",
   },
   cancelDialog: {
     title: "Cancel this absence?",
     body: "It stays in the history as cancelled and frees those dates.",
+    bodyFor: "{name} · {dates}. It stays in the history as cancelled and frees those dates.",
     confirm: "Cancel absence",
     done: "Absence cancelled.",
   },
@@ -97,6 +109,8 @@ export default {
     years_one: "{count} year",
     years_other: "{count} years",
     empty: "No people for that year.",
+    loadError: "We could not calculate the balances. Please try again.",
+    yearInvalid: "Enter a year between 2000 and 2100.",
     adjust: "Adjust",
     assumptions:
       "Indicative calculation under Argentine labor law (LCT arts. 150 and 151): seniority on December 31, calendar days, and Monday to Friday without holidays for the days-worked requirement. Review it with your accountant.",
@@ -106,6 +120,9 @@ export default {
     days: "Days (signed, half days allowed)",
     reason: "Reason",
     reasonPlaceholder: "E.g. balance carried over from last year",
+    daysPlaceholder: "E.g. 3 or -1.5",
+    current: "Current balance: {balance} days.",
+    preview: "Current balance: {balance} days → it will be {result} days.",
     save: "Save adjustment",
     saved: "Adjustment saved.",
     history: "Adjustments of the year",
@@ -113,6 +130,7 @@ export default {
     invalid: "Enter non-zero days (multiples of 0.5) and a reason.",
   },
   types: {
+    nameRequired: "Enter a name.",
     title: "Absence types",
     description:
       "The types that can be recorded. Only those that count against the balance subtract vacation days.",

@@ -145,6 +145,9 @@ export default {
     assigned: "Buddy assigned. We emailed them their tasks and the kit.",
     unchanged: "That person is already the buddy.",
     removed: "Buddy removed.",
+    removeConfirmTitle: "Remove the buddy?",
+    removeConfirmBody:
+      "{name} will stop supporting this new hire and won't get more reminders. You can assign someone else anytime.",
     hint: "Tasks marked for the buddy: {count}. Mark them before assigning so they go in the email; the buddy gets a daily reminder if you turn on the automation.",
     badge: "Buddy",
     assignStep: "Buddy task",
@@ -187,6 +190,10 @@ export default {
     noFiles: "No files.",
     fileAdded: "File added.",
     fileRemoved: "File removed.",
+    removeFileConfirmTitle: "Remove the file?",
+    removeFileConfirmBody:
+      '"{name}" will be removed from the kit. Buddies won\'t be able to download it anymore.',
+    unsaved: "You have unsaved changes.",
     removeFile: "Remove {name}",
   },
   buddyKitPage: {
