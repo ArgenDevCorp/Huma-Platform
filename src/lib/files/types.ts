@@ -41,8 +41,14 @@ export type EmployeeFolderRow = {
   createdAt: string;
 };
 
-export type DocumentStatus = "pending" | "signed" | "expired" | "cancelled";
-export type StoredRecipientStatus = "pending" | "signed" | "cancelled";
+export type StoredRecipientStatus =
+  | "pending"
+  | "signed"
+  | "cancelled"
+  | "declined"
+  | "signed_offline";
+/** B6: `expired` is derived; `evidence_pending` = signed electronically, constancia not stored yet. */
+export type DocumentStatus = StoredRecipientStatus | "expired" | "evidence_pending";
 
 /** Mirrors `SignDoc` of the documents module (design 4.2). One row per recipient. */
 export type DocumentRow = {
@@ -64,6 +70,20 @@ export type DocumentRow = {
   message?: string;
   hasFile: boolean;
   remindedAt?: string;
+  /** B6: the recipient was asked for an electronic acknowledgement (else: inform only). */
+  signatureRequired: boolean;
+  /** B6: `document_rows.display_status` as computed by the server. */
+  serverStatus: string;
+  declinedAt?: string;
+  declineReason?: string;
+  /** B6: constancia (signature_evidence) stored. */
+  hasEvidence: boolean;
+  /** B6: paper scan (signature_offline) stored. */
+  hasOfflineScan: boolean;
+  /** B6: live link (latest non-revoked); absent for inform-only and legacy rows. */
+  linkExpiresAt?: string;
+  signerEmail?: string;
+  viewedAt?: string;
 };
 
 export const ORG_NOTIFICATION_KINDS = ["preboarding_submitted"] as const;

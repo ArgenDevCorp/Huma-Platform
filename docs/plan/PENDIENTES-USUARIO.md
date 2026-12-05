@@ -656,3 +656,20 @@ bloquea **ofrecer encuestas a clientes**.
   token del owner, y la página pública sí en el navegador. Qué hacer: aplicar el arreglo de una
   línea descrito ahí (no era un archivo de T8) y, antes del lanzamiento, repetir en el navegador
   lanzar → informe → CSV como owner, como miembro con `surveys: view` y como miembro sin acceso.
+
+### B6 — Firma electrónica propia
+
+- **Revisión legal del texto de consentimiento y de la constancia:** revisá con tu abogado el
+  texto que acepta el empleado en `/sign/$token`, los mails (pedido, recordatorio, código,
+  comprobante) y el contenido de la constancia PDF (ver `docs/B6-DESIGN.md`). Bloquea el
+  lanzamiento a clientes, no el desarrollo.
+- **Secreto `LINK_SIGNING_SECRET`:** la firma lo usa para derivar el código de 6 dígitos. Si no
+  está cargado en el Worker de staging/producción, la firma responde "firma por link no
+  configurada". Cargalo vos (nunca por chat) si todavía no existe.
+- **CPU de la constancia:** medir en staging que generar la constancia con pdf-lib no supere el
+  límite de CPU de Workers Free (10 ms); si lo supera, el cron la reintenta pero conviene pasar
+  a plan pago o mover la generación.
+- **Cloudflare Access:** agregar `/sign/*` a la política de Access hasta el lanzamiento, igual que
+  `/s` y `/preboarding`.
+- **Riesgo residual a conocer:** alguien de RRHH con permiso de edición en legajos puede cambiar el
+  mail del empleado y reemitir el link; queda auditado y el mail figura en la constancia.

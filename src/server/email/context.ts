@@ -46,6 +46,12 @@ export const renderContextSchema = z.object({
     .record(z.string(), z.unknown())
     .nullish()
     .transform((v) => v ?? null),
+  // B6: nonce of the live signing code (signature_otp only). The code itself is derived by the
+  // worker with LINK_SIGNING_SECRET; it is never in the outbox nor in the database.
+  otp: z
+    .object({ nonce: z.string(), expiresAt: optText })
+    .nullish()
+    .transform((v) => v ?? null),
 });
 
 export type RenderContext = z.infer<typeof renderContextSchema>;

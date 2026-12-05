@@ -16,9 +16,12 @@ export type RenderOptions = {
   linkUrl?: string | null;
   /** Public logo URL (B9 org-branding bucket). */
   logoUrl?: string | null;
+  /** B6: 6-digit signing code, derived by the worker (signature_otp only). */
+  otpCode?: string | null;
 };
 
 export type RenderErrorCode =
+  | "render_missing_code"
   | "render_unknown_kind"
   | "render_missing_link"
   | "render_missing_template";
@@ -171,6 +174,87 @@ function systemParts(
         note: closesAt
           ? interpolate(c.surveyInvitation.closes, { date: closesAt })
           : c.surveyInvitation.noClose,
+      };
+    }
+    case "signature_request":
+    case "signature_reminder": {
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      const document = headerSafe(str(ctx.params.documentName), 200);
+      const expiresAt = formatDate(
+        str(ctx.params.expiresAt) || ctx.link?.expiresAt || null,
+        lang,
+        tz,
+      );
+      const note = expiresAt
+        ? interpolate(c.signatureRequest.expires, { date: expiresAt })
+        : undefined;
+      if (ctx.kind === "signature_reminder") {
+        return {
+          subject: interpolate(c.signatureReminder.subject, { company, document }),
+          greeting: true,
+          paragraphs: [interpolate(c.signatureReminder.body, { company, document })],
+          cta: { label: c.signatureReminder.cta, url: opts.linkUrl },
+          note,
+        };
+      }
+      const message = str(ctx.params.message).slice(0, 2000).trim();
+      return {
+        subject: interpolate(c.signatureRequest.subject, { company, document }),
+        greeting: true,
+        paragraphs: [
+          interpolate(c.signatureRequest.body, { company, document }),
+          ...(message
+            ? [
+                `${interpolate(c.signatureRequest.message, { company })}
+${message}`,
+              ]
+            : []),
+        ],
+        cta: { label: c.signatureRequest.cta, url: opts.linkUrl },
+        note,
+      };
+    }
+    case "signature_otp": {
+      if (!opts.otpCode || !/^[0-9]{6}$/.test(opts.otpCode)) {
+        throw new RenderError("render_missing_code");
+      }
+      return {
+        // The code never goes in the subject (lock-screen notifications).
+        subject: interpolate(c.signatureOtp.subject, { company }),
+        greeting: true,
+        paragraphs: [
+          interpolate(c.signatureOtp.body, { code: opts.otpCode }),
+          c.signatureOtp.ignore,
+        ],
+      };
+    }
+    case "signature_receipt": {
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      const document = headerSafe(str(ctx.params.documentName), 200);
+      const sha = /^[0-9a-f]{64}$/.test(str(ctx.params.documentSha256))
+        ? str(ctx.params.documentSha256)
+        : "";
+      const signedAt = str(ctx.params.signedAt);
+      let date = "";
+      if (signedAt && !Number.isNaN(new Date(signedAt).getTime())) {
+        try {
+          date = new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
+            dateStyle: "long",
+            timeStyle: "short",
+            timeZone: tz ?? "America/Argentina/Buenos_Aires",
+          }).format(new Date(signedAt));
+        } catch {
+          date = new Date(signedAt).toISOString();
+        }
+      }
+      return {
+        subject: interpolate(c.signatureReceipt.subject, { company, document }),
+        greeting: true,
+        paragraphs: [
+          interpolate(c.signatureReceipt.body, { date, sha }),
+          c.signatureReceipt.download,
+        ],
+        cta: { label: c.signatureReceipt.cta, url: opts.linkUrl },
       };
     }
     case "document_reminder": {

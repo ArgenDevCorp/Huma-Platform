@@ -165,7 +165,7 @@ insert into b3_functions values
   ('public.create_document(uuid, jsonb, uuid[], jsonb, inet)'),
   ('public.remind_document(uuid, uuid, inet)'),
   ('public.cancel_document(uuid, uuid, inet)'),
-  ('public.mark_document_signed(uuid, uuid, inet)'),
+  ('public.mark_document_signed_offline(uuid, uuid, jsonb, inet)'),
   ('public.authorize_file_download(uuid, text, uuid, inet)'),
   ('public.mark_org_notifications(uuid, uuid[], text)'),
   ('public.issue_preboarding_link(uuid, uuid, text, timestamptz, inet, boolean)'),
@@ -224,7 +224,7 @@ select is((select array_agg(fn::text order by fn::text) from b3_functions where 
     'authorize_file_download(uuid,text,uuid,inet)', 'cancel_document(uuid,uuid,inet)',
     'create_document(uuid,jsonb,uuid[],jsonb,inet)', 'create_employee_file(uuid,uuid,jsonb,text,text,uuid,inet)',
     'create_employee_folder(uuid,uuid,text,inet)', 'issue_preboarding_link(uuid,uuid,text,timestamp with time zone,inet,boolean)',
-    'mark_document_signed(uuid,uuid,inet)', 'mark_org_notifications(uuid,uuid[],text)',
+    'mark_document_signed_offline(uuid,uuid,jsonb,inet)', 'mark_org_notifications(uuid,uuid[],text)',
     'remind_document(uuid,uuid,inet)'
   ],
   'authenticated executes exactly the authenticated RPCs');

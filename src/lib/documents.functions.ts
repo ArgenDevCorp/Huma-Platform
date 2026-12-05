@@ -1,4 +1,7 @@
-/** Documents-for-signature server functions (design 3.2). Signature stays manual. */
+/**
+ * Documents server functions (B3 design 3.2; B6: electronic acknowledgement, docs/B6-DESIGN.md
+ * §7.2). The manual "mark as signed" is gone: only the paper signature with a scan remains.
+ */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth.functions";
@@ -70,11 +73,66 @@ export const cancelDocumentFn = createServerFn({ method: "POST" })
     ),
   );
 
-export const markDocumentSignedFn = createServerFn({ method: "POST" })
+const signatureService = () => import("@/server/signatures/service");
+
+export const previewSignatureRecipientsFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validateFiles(z.object({ employeeIds: z.array(uuid).min(1).max(200) })))
+  .handler(({ data, context }) =>
+    withFilesContext(context.session, ["documents"], "edit", async (ctx) =>
+      (await signatureService()).previewSignatureRecipients(ctx, data.employeeIds),
+    ),
+  );
+
+const sendForSignatureFields = createDocumentFields.extend({
+  expiresInDays: z.coerce.number().int().min(1).max(90).default(30),
+});
+
+/**
+ * FormData: `name`, `category`, `message?`, `dueDate?`, `recipientIds` (JSON),
+ * `expiresInDays?` (1-90, default 30), `file` (PDF, required).
+ */
+export const sendDocumentForSignatureFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(formDataValidator(sendForSignatureFields, "required"))
+  .handler(({ data, context }) =>
+    withFilesContext(context.session, ["documents"], "edit", async (ctx) =>
+      (await signatureService()).sendDocumentForSignature(ctx, data),
+    ),
+  );
+
+export const issueSignatureLinkFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    validateFiles(
+      z.object({ recipientId: uuid, expiresInDays: z.number().int().min(1).max(90).default(30) }),
+    ),
+  )
+  .handler(({ data, context }) =>
+    withFilesContext(context.session, ["documents"], "edit", async (ctx) =>
+      (await signatureService()).issueSignatureLink(ctx, data),
+    ),
+  );
+
+/** FormData: `recipientId`, `file` (scan: PDF or image). Needs documents:edit and records:edit. */
+export const markDocumentSignedOfflineFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(formDataValidator(z.object({ recipientId: uuid }), "required"))
+  .handler(({ data, context }) =>
+    withFilesContext(context.session, ["documents"], "edit", async (ctx) => {
+      if (ctx.access.records !== "edit") {
+        const { SignatureError } = await import("@/server/signatures/errors");
+        throw new SignatureError("forbidden");
+      }
+      return (await signatureService()).markDocumentSignedOffline(ctx, data);
+    }),
+  );
+
+export const listSignatureEventsFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(recipientInput)
   .handler(({ data, context }) =>
-    withFilesContext(context.session, ["documents"], "edit", async (ctx) =>
-      (await documentService()).markDocumentSigned(ctx, data.recipientId),
+    withFilesContext(context.session, ["documents"], "view", async (ctx) =>
+      (await signatureService()).listSignatureEvents(ctx, data.recipientId),
     ),
   );

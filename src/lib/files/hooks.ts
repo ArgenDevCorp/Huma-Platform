@@ -74,7 +74,11 @@ export type UploadEmployeeFileInput = {
   file: File;
 };
 
-export type DownloadKind = "employee_file" | "document_recipient";
+export type DownloadKind =
+  | "employee_file"
+  | "document_recipient"
+  | "signature_evidence"
+  | "signature_offline";
 
 /** Asks the server for a signed URL and navigates to it (never cached, never stored). */
 export async function downloadStoredFile(kind: DownloadKind, id: string): Promise<void> {

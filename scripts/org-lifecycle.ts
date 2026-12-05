@@ -62,6 +62,8 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "employee_files", scope: "org", orderBy: ["id"] },
   { table: "documents", scope: "org", orderBy: ["id"] },
   { table: "document_recipients", scope: "org", orderBy: ["id"] },
+  { table: "signature_events", scope: "org", orderBy: ["id"] },
+  { table: "signature_consents", scope: "org", orderBy: ["recipient_id"] },
   {
     table: "preboarding_links",
     scope: "org",
@@ -100,6 +102,7 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   org_keys: "wrapped encryption keys: never leave the platform (the export is decrypted)",
   email_suppressions: "global bounce/complaint list, not per organization",
   public_leads: "marketing contact form, not organization data",
+  signature_links: "signing link hashes and code nonces: credentials, never exported",
   survey_invitations: "links people with survey campaigns; tokens are never exported",
 };
 

@@ -9,6 +9,7 @@ import { drainOutbox } from "../email/worker";
 import { filesBackupConfigured, runConfiguredFilesBackup } from "../backup/files-backup";
 import { defaultScanJobDeps, scanPendingFiles } from "../files/scan-job";
 import { getScanner } from "../files/scanner";
+import { runEvidenceJob } from "../signatures/evidence";
 import { defaultSurveyTickDeps, runSurveyTick } from "../surveys/tick";
 
 export type CronJob = {
@@ -40,6 +41,13 @@ export const cronJobs: CronJob[] = [
     shouldRun: (now) => now.getUTCHours() === 3 && now.getUTCMinutes() === 0,
     budgetMs: 15_000,
     run: (now) => supabaseQueue().purge(now),
+  },
+  // B6: constancias left pending after a signature (waitUntil missing or failed).
+  {
+    name: "signatures.evidence",
+    shouldRun: (now) => now.getUTCMinutes() % 5 === 2,
+    budgetMs: 20_000,
+    run: () => runEvidenceJob(),
   },
   // B10 C3: re-scan files left `pending` by an unanswered inline scan. No-op without a scanner.
   {
