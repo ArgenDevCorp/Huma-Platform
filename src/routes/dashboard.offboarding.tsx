@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -39,22 +40,24 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { validTask } from "@/lib/onboarding-model";
-import {
-  offboardingPhases,
-  offboardingInProgress,
-  type OnbStep,
-  type OnbPhase,
-} from "@/lib/sample-data";
+import type { OnbStep, OnbPhase } from "@/lib/sample-data";
 import {
   checklistStats,
   markStepDone,
   offboardingChecklistFor,
   pendingAcross,
+  validTask,
 } from "@/lib/onboarding-model";
 import { cn } from "@/lib/utils";
-import { payrollModel } from "@/lib/payroll-model";
-import { peopleStore, usePeopleStore } from "@/lib/people-store";
+import {
+  useActiveOrg,
+  useChecklistSaver,
+  useModuleAccess,
+  usePayrollModel,
+} from "@/lib/people/hooks";
+import { usePeopleActions, PeopleActionError } from "@/lib/people/actions";
+import { checklistsQueryOptions } from "@/lib/people/queries";
+import { peopleErrorCode, type ChecklistState } from "@/lib/people/types";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -70,16 +73,45 @@ export const Route = createFileRoute("/dashboard/offboarding")({
   head: () =>
     humaHead(translate("offboarding.meta.title"), translate("offboarding.meta.description")),
   component: Offboarding,
+  pendingComponent: () => <OffboardingNotice messageKey="people.loading" />,
+  errorComponent: () => <OffboardingNotice messageKey="people.errors.failed" />,
+  // `person` is an employee id; a name is still accepted for older links.
   validateSearch: (search: Record<string, unknown>): { person?: string } => ({
     person: typeof search.person === "string" ? search.person : undefined,
   }),
 });
 
+function OffboardingNotice({ messageKey }: { messageKey: string }) {
+  const { t } = useT();
+  return (
+    <div className="space-y-8">
+      <PageTitle>{t("offboarding.pageTitle")}</PageTitle>
+      <Card className="p-6 text-center text-sm text-muted-foreground">
+        <p>{t(messageKey)}</p>
+      </Card>
+    </div>
+  );
+}
+
 const CORAL = "#3A1747";
 const VIOLET = "#3A1747";
 const TURQ = "#3A1747";
-const STORAGE_KEY = "huma-offboarding-checklists";
-type SavedChecklist = { phases: OnbPhase[]; tasks: number[] };
+/** Debounce for checklist saves (design 3.2). */
+const SAVE_DELAY_MS = 600;
+
+type LeavingCard = {
+  id: string;
+  name: string;
+  role: string;
+  area: string;
+  lastDay: string;
+  progress: number;
+  stepsDone: number;
+  stepsTotal: number;
+  nextAction: string;
+  owner: string;
+  initials: string;
+};
 
 // Formats an ISO date (YYYY-MM-DD) as a numeric date in the active language.
 function formatIsoDate(iso: string, lang: Lang): string {
@@ -111,9 +143,12 @@ function StepRow({
   onAssign,
   onEdit,
   onDelete,
+  readOnly,
 }: {
   step: OnbStep;
   hidden?: boolean;
+  /** View-only access: every edit control is disabled. */
+  readOnly: boolean;
   onToggle: (id: number) => void;
   canUp: boolean;
   canDown: boolean;
@@ -132,6 +167,7 @@ function StepRow({
       <Checkbox
         checked={step.done}
         onCheckedChange={() => onToggle(step.id)}
+        disabled={readOnly}
         className="shrink-0"
         aria-label={t("offboarding.step.completeAria", { title: step.title })}
       />
@@ -159,12 +195,19 @@ function StepRow({
           variant="ghost"
           size="sm"
           className="gap-1.5 text-xs"
+          disabled={readOnly}
           onClick={() => onAssign(step)}
         >
           <User className="h-3.5 w-3.5" />
           {t("offboarding.step.assign")}
         </Button>
-        <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={() => onEdit(step)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="gap-1.5 text-xs"
+          disabled={readOnly}
+          onClick={() => onEdit(step)}
+        >
           <Pencil className="h-3.5 w-3.5" />
           {t("offboarding.step.edit")}
         </Button>
@@ -172,6 +215,7 @@ function StepRow({
           variant="ghost"
           size="sm"
           className="gap-1.5 text-xs"
+          disabled={readOnly}
           onClick={onHide}
           title={hidden ? t("offboarding.step.showAgainTitle") : t("offboarding.step.hideTitle")}
         >
@@ -191,7 +235,7 @@ function StepRow({
           variant="ghost"
           size="icon"
           className="h-7 w-7"
-          disabled={!canUp}
+          disabled={readOnly || !canUp}
           onClick={onUp}
           aria-label={t("offboarding.step.moveUpAria")}
         >
@@ -201,7 +245,7 @@ function StepRow({
           variant="ghost"
           size="icon"
           className="h-7 w-7"
-          disabled={!canDown}
+          disabled={readOnly || !canDown}
           onClick={onDown}
           aria-label={t("offboarding.step.moveDownAria")}
         >
@@ -213,6 +257,7 @@ function StepRow({
               variant="ghost"
               size="icon"
               className="h-7 w-7"
+              disabled={readOnly}
               aria-label={t("offboarding.step.moreActionsAria", { title: step.title })}
             >
               <MoreHorizontal className="h-4 w-4" />
@@ -250,7 +295,9 @@ function PhaseCard({
   onAssign,
   onEdit,
   onDelete,
+  readOnly,
 }: StepActions & {
+  readOnly: boolean;
   phase: OnbPhase;
   index: number;
   total: number;
@@ -287,7 +334,7 @@ function PhaseCard({
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            disabled={index === 0}
+            disabled={readOnly || index === 0}
             onClick={onMovePhaseUp}
             aria-label={t("offboarding.phase.moveUpAria")}
           >
@@ -297,7 +344,7 @@ function PhaseCard({
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            disabled={index === total - 1}
+            disabled={readOnly || index === total - 1}
             onClick={onMovePhaseDown}
             aria-label={t("offboarding.phase.moveDownAria")}
           >
@@ -328,6 +375,7 @@ function PhaseCard({
             onAssign={onAssign}
             onEdit={onEdit}
             onDelete={onDelete}
+            readOnly={readOnly}
           />
         ))}
       </ul>
@@ -352,14 +400,15 @@ function PeopleInProgress({
   selected,
   onSelect,
   onCancelExit,
-  cancelled,
+  canCancel,
   people,
 }: {
   selected: string;
   onSelect: (id: string) => void;
   onCancelExit: (p: { id: string; name: string }) => void;
-  cancelled: string[];
-  people: typeof offboardingInProgress;
+  /** payroll:edit or offboarding:edit (same gate as `cancel_exit`). */
+  canCancel: boolean;
+  people: LeavingCard[];
 }) {
   const { t } = useT();
   return (
@@ -425,22 +474,17 @@ function PeopleInProgress({
                 >
                   {t("offboarding.people.view")}
                 </Button>
-                {cancelled.includes(p.name) ? (
-                  <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    {t("offboarding.people.cancelled")}
-                  </span>
-                ) : (
-                  <Button
-                    variant="outline"
-                    className="gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 dark:text-rose-300"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onCancelExit({ id: p.id, name: p.name });
-                    }}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" /> {t("offboarding.people.cancelExit")}
-                  </Button>
-                )}
+                <Button
+                  variant="outline"
+                  className="gap-1.5 border-rose-500/40 text-rose-600 hover:bg-rose-500/10 dark:text-rose-300"
+                  disabled={!canCancel}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCancelExit({ id: p.id, name: p.name });
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> {t("offboarding.people.cancelExit")}
+                </Button>
               </div>
             </div>
           );
@@ -451,27 +495,158 @@ function PeopleInProgress({
 }
 
 function Offboarding() {
+  const access = useModuleAccess();
+  if (access.offboarding === "none") return <OffboardingNotice messageKey="people.noAccess" />;
+  return <OffboardingModule />;
+}
+
+function OffboardingModule() {
   const { t, lang } = useT();
-  const store = usePeopleStore();
-  const model = useMemo(() => payrollModel(store, new Date().toLocaleDateString("sv-SE")), [store]);
+  const model = usePayrollModel();
+  const today = model.today;
+  const access = useModuleAccess();
+  // Checklist edits need offboarding:edit; cancelling an exit also accepts payroll:edit.
+  const canEditChecklist = access.offboarding === "edit";
+  const canCancel = access.offboarding === "edit" || access.payroll === "edit";
+  const actions = usePeopleActions();
+  // Rule 1.6: offboarding list = lifecycle leaving or stage offboarding.
   const leaving = model.leaving.filter(
-    (p) => p.lifecycle === "En proceso de baja" || store.startedOffboarding.includes(p.name),
+    (p) => p.lifecycle === "En proceso de baja" || p.stage === "offboarding",
   );
   const [cancelPerson, setCancelPerson] = useState<{ id: string; name: string } | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
-  // Each person in offboarding has their own checklist, stored locally.
-  const [checklists, setChecklists] = useState<Record<string, SavedChecklist>>({});
-  const [checklistsReady, setChecklistsReady] = useState(false);
-  const [loadedId, setLoadedId] = useState("");
-  const [phases, setPhases] = useState<OnbPhase[]>(offboardingPhases);
+  // ---- Checklists: one per person, stored on the server (kind "offboarding") ----
+  const { orgId } = useActiveOrg();
+  const checklistsQuery = useQuery(checklistsQueryOptions(orgId, "offboarding"));
+  const serverChecklists = useMemo(
+    () =>
+      Object.fromEntries(
+        (checklistsQuery.data?.items ?? []).map((i) => [
+          i.employeeId,
+          { state: i.state, version: i.version },
+        ]),
+      ),
+    [checklistsQuery.data],
+  );
+  const checklistsReady = checklistsQuery.isSuccess;
+  const canEdit = canEditChecklist && checklistsReady;
+  const saveChecklist = useChecklistSaver("offboarding");
+
+  // Edits not yet confirmed by the server, per employee. They win over the cached copy, so
+  // a refetch never overwrites what the user is changing.
+  const [local, setLocal] = useState<Record<string, ChecklistState>>({});
+  const localRef = useRef(local);
+  const setLocalState = useCallback((next: Record<string, ChecklistState>) => {
+    localRef.current = next;
+    setLocal(next);
+  }, []);
+  const versionsRef = useRef<Record<string, number>>({});
+  const pendingRef = useRef<Record<string, ChecklistState>>({});
+  const inFlightRef = useRef(new Set<string>());
+  const timersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const serverRef = useRef(serverChecklists);
+  serverRef.current = serverChecklists;
+
+  const stateFor = (id: string, exitDate: string): ChecklistState =>
+    local[id] ??
+    serverChecklists[id]?.state ?? {
+      phases: offboardingChecklistFor(exitDate),
+      hiddenStepIds: [],
+      hiddenPhaseIds: [],
+    };
+  const phasesFor = (id: string, exitDate: string) => stateFor(id, exitDate).phases;
+
+  // One save in flight per employee; the latest pending state goes next with the version the
+  // previous save returned, so our own saves never collide on `stale_version`.
+  const flush = useCallback(
+    async (id: string) => {
+      clearTimeout(timersRef.current[id]);
+      delete timersRef.current[id];
+      if (inFlightRef.current.has(id)) return;
+      const state = pendingRef.current[id];
+      if (!state) return;
+      delete pendingRef.current[id];
+      inFlightRef.current.add(id);
+      // The newest version we know of: our last save, or a newer one a refetch brought in.
+      const expected = Math.max(versionsRef.current[id] ?? 0, serverRef.current[id]?.version ?? 0);
+      const without = () => {
+        const rest = { ...localRef.current };
+        delete rest[id];
+        return rest;
+      };
+      try {
+        versionsRef.current[id] = await saveChecklist(id, state, expected);
+      } catch {
+        // The saver already showed the error (and refetched on `stale_version`): show the
+        // server copy again and drop what was queued.
+        inFlightRef.current.delete(id);
+        delete pendingRef.current[id];
+        delete versionsRef.current[id];
+        setLocalState(without());
+        return;
+      }
+      inFlightRef.current.delete(id);
+      if (pendingRef.current[id]) void flush(id);
+      // The cache now holds this same state (the saver wrote it).
+      else if (localRef.current[id] === state) setLocalState(without());
+    },
+    [saveChecklist, setLocalState],
+  );
+
+  // Flush pending saves when leaving the page.
+  useEffect(
+    () => () => {
+      for (const id of Object.keys(pendingRef.current)) void flush(id);
+    },
+    [flush],
+  );
+
+  /** Applies a user edit to one person's checklist and schedules the save. */
+  const updateChecklist = (
+    id: string,
+    exitDate: string,
+    fn: (s: ChecklistState) => ChecklistState,
+    immediate = false,
+  ) => {
+    if (!canEdit || !id) return;
+    const base = localRef.current[id] ?? stateFor(id, exitDate);
+    const next = fn(base);
+    if (next === base) return;
+    setLocalState({ ...localRef.current, [id]: next });
+    pendingRef.current[id] = next;
+    clearTimeout(timersRef.current[id]);
+    if (immediate) void flush(id);
+    else timersRef.current[id] = setTimeout(() => void flush(id), SAVE_DELAY_MS);
+  };
+
   const [selectedPerson, setSelectedPerson] = useState("");
-  const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set());
-  const currentId = leaving.find((p) => p.id === selectedPerson)?.id ?? leaving[0]?.id ?? "";
-  const phasesFor = (id: string, exitDate: string) =>
-    id === currentId && loadedId === currentId
-      ? phases
-      : (checklists[id]?.phases ?? offboardingChecklistFor(exitDate));
-  const people = leaving.map((p) => {
+  const currentPerson = leaving.find((p) => p.id === selectedPerson) ?? leaving[0];
+  const currentId = currentPerson?.id ?? "";
+  const currentExit = currentPerson?.exitDate ?? today;
+  const currentState = stateFor(currentId, currentExit);
+  const phases = currentState.phases;
+  const hiddenIds = useMemo(() => new Set(currentState.hiddenStepIds), [currentState]);
+  const setPhases = (fn: (ps: OnbPhase[]) => OnbPhase[]) =>
+    updateChecklist(currentId, currentExit, (s) => {
+      const next = fn(s.phases);
+      return next === s.phases ? s : { ...s, phases: next };
+    });
+  const setHiddenIds = (fn: (ids: Set<number>) => Set<number>) =>
+    updateChecklist(currentId, currentExit, (s) => ({
+      ...s,
+      hiddenStepIds: [...fn(new Set(s.hiddenStepIds))],
+    }));
+
+  // Save right away what was pending for the previous person when switching.
+  const prevIdRef = useRef(currentId);
+  useEffect(() => {
+    const prev = prevIdRef.current;
+    prevIdRef.current = currentId;
+    if (prev && prev !== currentId && pendingRef.current[prev]) void flush(prev);
+  }, [currentId, flush]);
+
+  const people: LeavingCard[] = leaving.map((p) => {
     const c = checklistStats(phasesFor(p.id, p.exitDate));
     return {
       id: p.id,
@@ -491,46 +666,13 @@ function Offboarding() {
         .join(""),
     };
   });
-  const persistChecklist = (id: string, checklist: SavedChecklist) =>
-    setChecklists((all) => {
-      const next = { ...all, [id]: checklist };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        /* storage unavailable: kept in memory */
-      }
-      return next;
-    });
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setChecklists(JSON.parse(raw));
-    } catch {
-      /* unreadable saved data: the default checklist is used */
-    }
-    setChecklistsReady(true);
-  }, []);
-  useEffect(() => {
-    const person = leaving.find((p) => p.id === currentId);
-    const saved = checklists[currentId];
-    setPhases(
-      saved?.phases ??
-        offboardingChecklistFor(person?.exitDate ?? new Date().toLocaleDateString("sv-SE")),
-    );
-    setHiddenIds(new Set(saved?.tasks ?? []));
-    setLoadedId(checklistsReady ? currentId : "");
-  }, [currentId, checklistsReady]);
-  useEffect(() => {
-    // Only save when the phases on screen already belong to the current person.
-    if (!checklistsReady || !currentId || loadedId !== currentId) return;
-    persistChecklist(currentId, { phases, tasks: [...hiddenIds] });
-  }, [phases, hiddenIds, loadedId]);
 
   const pendingRows = pendingAcross(
     leaving.map((p) => ({ id: p.id, name: p.name, phases: phasesFor(p.id, p.exitDate) })),
-    new Date().toLocaleDateString("sv-SE"),
+    today,
   );
   const completeTask = (taskId: number) => {
+    if (!canEdit) return;
     const row = pendingRows.find((r) => r.task.id === taskId);
     if (!row) return;
     if (row.personId === currentId) {
@@ -538,13 +680,29 @@ function Offboarding() {
       return;
     }
     const person = leaving.find((p) => p.id === row.personId);
-    persistChecklist(row.personId, {
-      phases: markStepDone(phasesFor(row.personId, person?.exitDate ?? ""), row.stepId),
-      tasks: checklists[row.personId]?.tasks ?? [],
-    });
+    updateChecklist(
+      row.personId,
+      person?.exitDate ?? today,
+      (s) => ({ ...s, phases: markStepDone(s.phases, row.stepId) }),
+      true,
+    );
   };
-  const [cancelledExits, setCancelledExits] = useState<string[]>([]);
   const checklistRef = useRef<HTMLDivElement | null>(null);
+
+  const confirmCancelExit = async () => {
+    if (!cancelPerson || cancelling) return;
+    setCancelling(true);
+    try {
+      await actions.cancelExit(cancelPerson);
+      setCancelPerson(null);
+      toast.success(t("offboarding.toast.exitCancelled"));
+    } catch (error) {
+      const code = error instanceof PeopleActionError ? error.code : peopleErrorCode(error);
+      toast.error(t(`people.errors.${code}`));
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const toggle = (phaseId: string, stepId: number) =>
     setPhases((ps) =>
@@ -590,7 +748,6 @@ function Offboarding() {
     });
 
   // ---- Create / edit / assign / delete tasks and phases ----
-  const today = new Date().toLocaleDateString("sv-SE");
   const areas = Array.from(new Set(model.all.map((p) => p.dept))).sort();
   const [taskDialog, setTaskDialog] = useState<{
     mode: "new" | "edit" | "assign";
@@ -704,7 +861,8 @@ function Offboarding() {
   };
   const { person: targetPerson } = Route.useSearch();
   useEffect(() => {
-    const hit = targetPerson && leaving.find((p) => p.name === targetPerson);
+    const hit =
+      targetPerson && leaving.find((p) => p.id === targetPerson || p.name === targetPerson);
     if (hit) selectAndScroll(hit.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetPerson, leaving.length]);
@@ -761,7 +919,7 @@ function Offboarding() {
         people={people}
         selected={current?.id ?? ""}
         onSelect={selectAndScroll}
-        cancelled={cancelledExits}
+        canCancel={canCancel}
         onCancelExit={(p) => {
           const person = model.all.find((x) => x.id === p.id);
           if (person?.lifecycle === "En proceso de baja") setCancelPerson(p);
@@ -769,32 +927,49 @@ function Offboarding() {
         }}
       />
 
-      <Dialog open={!!cancelPerson} onOpenChange={(v) => !v && setCancelPerson(null)}>
+      <Dialog
+        open={!!cancelPerson}
+        onOpenChange={(v) => !v && !cancelling && setCancelPerson(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("offboarding.cancelDialog.title")}</DialogTitle>
           </DialogHeader>
           <p>{t("offboarding.cancelDialog.body", { name: cancelPerson?.name ?? "" })}</p>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCancelPerson(null)}>
+            <Button variant="outline" disabled={cancelling} onClick={() => setCancelPerson(null)}>
               {t("offboarding.cancelDialog.back")}
             </Button>
-            <Button
-              onClick={() => {
-                if (!cancelPerson) return;
-                peopleStore.cancelExit(cancelPerson);
-                setCancelPerson(null);
-                toast.success(t("offboarding.toast.exitCancelled"));
-              }}
-            >
+            <Button disabled={cancelling} onClick={() => void confirmCancelExit()}>
               {t("offboarding.cancelDialog.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
       {people.length === 0 && <p className="text-muted-foreground">{t("offboarding.empty")}</p>}
+      {current && checklistsQuery.isPending && (
+        <Card className="p-6 text-center text-sm text-muted-foreground">
+          {t("offboarding.checklist.loading")}
+        </Card>
+      )}
+      {current && checklistsQuery.isError && (
+        <Card className="p-6 text-center text-sm text-muted-foreground">
+          <p>{t(`people.errors.${peopleErrorCode(checklistsQuery.error)}`)}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => void checklistsQuery.refetch()}
+          >
+            {t("offboarding.retry")}
+          </Button>
+        </Card>
+      )}
       {/* Checklist */}
-      <div ref={checklistRef} className={cn("space-y-4 scroll-mt-24", !current && "hidden")}>
+      <div
+        ref={checklistRef}
+        className={cn("space-y-4 scroll-mt-24", (!current || !checklistsReady) && "hidden")}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">
@@ -815,10 +990,20 @@ function Offboarding() {
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" className="gap-1.5" onClick={() => setPhaseDialog(true)}>
+            <Button
+              variant="outline"
+              className="gap-1.5"
+              disabled={!canEdit}
+              onClick={() => setPhaseDialog(true)}
+            >
               <Layers className="h-4 w-4" /> {t("offboarding.checklist.newPhase")}
             </Button>
-            <Button variant="outline" className="gap-1.5" onClick={() => openTask("new")}>
+            <Button
+              variant="outline"
+              className="gap-1.5"
+              disabled={!canEdit}
+              onClick={() => openTask("new")}
+            >
               <Plus className="h-4 w-4" /> {t("offboarding.checklist.newTask")}
             </Button>
           </div>
@@ -856,6 +1041,7 @@ function Offboarding() {
             onMovePhaseDown={() => movePhase(i, 1)}
             onHideStep={hideStep}
             onUnhideStep={unhideStep}
+            readOnly={!canEdit}
             {...stepActions}
           />
         ))}
@@ -1044,12 +1230,13 @@ function Offboarding() {
         </DialogContent>
       </Dialog>
 
-      {/* Pending: Today / Tomorrow / Next 7 days */}
+      {/* Pending: Today / Tomorrow / Next 7 days. */}
       <PendingTasks
         title={t("offboarding.pendingTitle")}
         tasks={pendingRows.map((r) => r.task)}
         doneIds={pendingRows.filter((r) => r.done).map((r) => r.task.id)}
         onComplete={completeTask}
+        readOnly={!canEdit}
         accent="bg-rose-500/12 text-rose-600 dark:text-rose-300"
       />
     </div>

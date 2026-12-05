@@ -42,8 +42,8 @@ import {
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { HandCircle } from "@/components/brand";
-import { usePeopleStore } from "@/lib/people-store";
-import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
+import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
+import type { PayrollPerson } from "@/lib/people/model";
 import { peopleEvents } from "@/lib/people-events";
 
 export const Route = createFileRoute("/dashboard/calendar")({
@@ -149,9 +149,10 @@ function pad(n: number) {
 function fmt(y: number, m: number, d: number) {
   return `${y}-${pad(m + 1)}-${pad(d)}`;
 }
-function todayParts() {
-  const t = new Date();
-  return { y: t.getFullYear(), m: t.getMonth(), d: t.getDate() };
+/** Splits the organization's "today" (YYYY-MM-DD) into year, 0-based month and day. */
+function todayParts(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return { y, m: m - 1, d };
 }
 
 // Automatic events come from the shared people model: that way exits,
@@ -175,13 +176,17 @@ function autoEventsFor(people: PayrollPerson[], year: number, month: number): Ca
 
 function CalendarPage() {
   const { t } = useT();
-  const today = todayParts();
+  // Same data and "today" (organization timezone) as Payroll, Onboarding and Home.
+  const { all: people, today: orgToday } = usePayrollModel();
+  const today = todayParts(orgToday);
+  // Custom events are local; only editors of the calendar module create or change them.
+  const canEdit = useModuleAccess().calendar === "edit";
   // From Home the calendar can be opened on a date (?date=).
   const { date: targetDate } = Route.useSearch();
   const [year, setYear] = useState(targetDate ? Number(targetDate.slice(0, 4)) : today.y);
   const [month, setMonth] = useState(targetDate ? Number(targetDate.slice(5, 7)) - 1 : today.m);
   const [view, setView] = useState<"month" | "week">("month");
-  const [weekAnchor, setWeekAnchor] = useState<Date>(new Date());
+  const [weekAnchor, setWeekAnchor] = useState<Date>(() => new Date(today.y, today.m, today.d));
   const [custom, setCustom] = useState<CalEvent[]>([]);
   // Custom events are stored locally (they used to be lost on reload).
   const [customLoaded, setCustomLoaded] = useState(false);
@@ -198,11 +203,6 @@ function CalendarPage() {
     new Set<EventType>(["birthday", "anniversary", "firstMonth", "hire", "exit", "company"]),
   );
 
-  const store = usePeopleStore();
-  const people = useMemo(
-    () => payrollModel(store, new Date().toLocaleDateString("sv-SE")).all,
-    [store],
-  );
   const auto = useMemo(() => autoEventsFor(people, year, month), [people, year, month]);
   const all = useMemo(
     () =>
@@ -249,11 +249,12 @@ function CalendarPage() {
   const yearOptions = Array.from({ length: 7 }, (_, i) => today.y - 2 + i);
 
   const openNewAt = (date: string, type: EventType = "company") => {
+    if (!canEdit) return;
     setEditing({ id: "", date, type, title: "" });
     setOpenDialog(true);
   };
   const openExisting = (ev: CalEvent) => {
-    if (ev.auto) return;
+    if (ev.auto || !canEdit) return;
     setEditing(ev);
     setOpenDialog(true);
   };
@@ -300,7 +301,7 @@ function CalendarPage() {
     } else setMonth(month + 1);
   };
   const goToday = () => {
-    const now = new Date();
+    const now = new Date(today.y, today.m, today.d);
     setMonth(now.getMonth());
     setYear(now.getFullYear());
     setWeekAnchor(now);
@@ -411,9 +412,11 @@ function CalendarPage() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageTitle>{t("calendar.pageTitle")}</PageTitle>
-        <Button onClick={() => openNewAt(todayStr)} className="gap-2">
-          <Plus className="h-4 w-4" /> {t("calendar.addEvent")}
-        </Button>
+        {canEdit && (
+          <Button onClick={() => openNewAt(todayStr)} className="gap-2">
+            <Plus className="h-4 w-4" /> {t("calendar.addEvent")}
+          </Button>
+        )}
       </div>
 
       {/* Top bar */}
@@ -528,7 +531,8 @@ function CalendarPage() {
                   key={i}
                   onClick={() => c.date && openNewAt(c.date)}
                   className={cn(
-                    "group relative min-h-[110px] cursor-pointer border-b border-r border-border p-2 transition-colors hover:bg-rosa/10",
+                    "group relative min-h-[110px] border-b border-r border-border p-2 transition-colors",
+                    canEdit && "cursor-pointer hover:bg-rosa/10",
                     c.day ? "" : "bg-muted/20",
                     (i + 1) % 7 === 0 && "border-r-0",
                   )}
@@ -626,7 +630,10 @@ function CalendarPage() {
                 <div
                   key={ds}
                   onClick={() => openNewAt(ds)}
-                  className="cursor-pointer space-y-1.5 border-r border-border p-3 last:border-r-0 hover:bg-accent/20"
+                  className={cn(
+                    "space-y-1.5 border-r border-border p-3 last:border-r-0",
+                    canEdit && "cursor-pointer hover:bg-accent/20",
+                  )}
                 >
                   {dayEvs.map((e) => {
                     const m = TYPE_META[e.type];

@@ -57,6 +57,7 @@ export default {
     newTask: "New task",
     personLastDay: "{role} · Last day: {date}",
     showingProcess: "Showing {name}'s process",
+    loading: "Loading checklists…",
   },
   taskDialog: {
     newTitle: "New task",
@@ -99,4 +100,5 @@ export default {
     exitAlreadyDone: "The exit has already been finalized. Reactivate the employee from Payroll.",
     exitCancelled: "Exit cancelled",
   },
+  retry: "Try again",
 };

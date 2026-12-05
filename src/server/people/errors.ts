@@ -1,0 +1,43 @@
+/**
+ * PostgREST / RPC error → people error code (design 1.1). Pure, so it is unit tested
+ * without a request.
+ */
+import type { PeopleErrorCode } from "@/lib/people/types";
+
+export type DbError = {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+  hint?: string | null;
+};
+
+export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
+  if (!error) return "failed";
+  const code = error.code ?? "";
+  const text = `${error.message ?? ""} ${error.details ?? ""}`;
+  switch (code) {
+    case "42501":
+      return "forbidden";
+    case "P0002":
+      return "not_found";
+    case "P0001":
+      if (/\bstale_version\b/.test(text)) return "stale_version";
+      if (/\binvalid_transition\b/.test(text)) return "invalid_transition";
+      return "invalid";
+    case "23505":
+      if (text.includes("employees_org_work_email_key")) return "duplicate_email";
+      if (text.includes("employee_sensitive_org_document_key")) return "duplicate_document";
+      return "invalid";
+    // Foreign key (e.g. a manager or draft of another org), not null, check.
+    case "23503":
+    case "23502":
+    case "23514":
+      return "invalid";
+    // PostgREST: no rows for .single().
+    case "PGRST116":
+      return "not_found";
+  }
+  // 22xxx: data exceptions (bad enum, bad date, invalid parameter).
+  if (/^22[0-9A-Z]{3}$/.test(code)) return "invalid";
+  return "failed";
+}

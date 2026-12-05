@@ -27,6 +27,7 @@ export default {
   clearFilters: "Limpiar filtros",
   downloadCsv: "Descargar CSV",
   actions: "Acciones",
+  retry: "Reintentar",
   noResults: "Sin resultados",
   showing: "Mostrando {from}–{to} de {total} legajos disponibles",
   sampleNote: "Nómina de ejemplo: {count} personas en el total agregado.",

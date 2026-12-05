@@ -44,6 +44,7 @@ export default {
     view: "View onboarding",
     startChecklist: "Start checklist",
     checklistDone: "Checklist completed",
+    empty: "No employees are currently in onboarding.",
   },
   stats: {
     inProgress: "Candidates in progress",
@@ -63,6 +64,10 @@ export default {
     noHire: "No employee selected",
     joined: "Start date {date}",
     showing: "Showing {name}'s process",
+    loading: "Loading checklists…",
+    loadError: "We couldn't load the checklists.",
+    retry: "Retry",
+    selectHire: "Select an employee in onboarding to see their checklist.",
   },
   taskDialog: {
     editTitle: "Edit task",

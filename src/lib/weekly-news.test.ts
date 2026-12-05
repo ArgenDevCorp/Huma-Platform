@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dayLabel, weekLabel, weekOf, weeklyNews } from "@/lib/weekly-news";
 import { greetingName, suggestNickname } from "@/lib/current-user";
-import type { PayrollPerson } from "@/lib/payroll-model";
+import type { PayrollPerson } from "@/lib/people/model";
 
 const TODAY = "2026-11-12"; // Thursday
 const person = (over: Partial<PayrollPerson>): PayrollPerson => ({
@@ -12,6 +12,10 @@ const person = (over: Partial<PayrollPerson>): PayrollPerson => ({
   country: "Argentina",
   office: "—",
   status: "Activo",
+  fileNumber: "LG-0001",
+  stage: "active",
+  departmentId: "d-ventas",
+  managerId: null,
   joined: "2024-03-01",
   birthday: "1990-01-01",
   modality: "Híbrido",
@@ -83,11 +87,11 @@ describe("weeklyNews", () => {
     });
     expect(find("Beto Arranca")).toEqual({
       to: "/dashboard/onboarding",
-      search: { person: "Beto Arranca" },
+      search: { person: "B" },
     });
     expect(find("Caro Sale")).toEqual({
       to: "/dashboard/offboarding",
-      search: { person: "Caro Sale" },
+      search: { person: "C" },
     });
   });
   it("says how many years someone completes", () => {

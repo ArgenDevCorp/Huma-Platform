@@ -53,11 +53,13 @@ function TaskRow({
   done,
   onComplete,
   accent,
+  readOnly,
 }: {
   task: Next7Task;
   done: boolean;
   onComplete: () => void;
   accent: string;
+  readOnly: boolean;
 }) {
   const { t } = useT();
   return (
@@ -79,9 +81,9 @@ function TaskRow({
       <Button
         size="sm"
         variant="outline"
-        disabled={done}
+        disabled={done || readOnly}
         onClick={onComplete}
-        title={done ? undefined : t("shell.tasks.completeTask")}
+        title={done || readOnly ? undefined : t("shell.tasks.completeTask")}
         className={cn(
           "gap-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider",
           done
@@ -110,6 +112,7 @@ export function PendingTasks({
   accent = "bg-primary/10 text-primary",
   doneIds: doneIdsProp,
   onComplete: onCompleteProp,
+  readOnly = false,
 }: {
   title: string;
   tasks: Next7Task[];
@@ -117,6 +120,8 @@ export function PendingTasks({
   /** ids completed from outside (e.g. the checklist above) */
   doneIds?: number[];
   onComplete?: (id: number) => void;
+  /** view-only users see the tasks but cannot complete them */
+  readOnly?: boolean;
 }) {
   const { t } = useT();
   const [localDone, setLocalDone] = useState<number[]>([]);
@@ -124,6 +129,7 @@ export function PendingTasks({
 
   const doneIds = doneIdsProp ?? localDone;
   const complete = (task: Next7Task) => {
+    if (readOnly) return;
     if (onCompleteProp) onCompleteProp(task.id);
     else setLocalDone((d) => [...d, task.id]);
     toast.success(t("shell.tasks.completedToast"), {
@@ -183,6 +189,7 @@ export function PendingTasks({
                     task={task}
                     accent={accent}
                     done={doneIds.includes(task.id)}
+                    readOnly={readOnly}
                     onComplete={() => complete(task)}
                   />
                 ))}

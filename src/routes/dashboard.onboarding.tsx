@@ -38,13 +38,7 @@ import {
   Layers,
   Trash2,
 } from "lucide-react";
-import {
-  onboardingPhases,
-  onboardingNext7Days,
-  newHiresInProgress,
-  type OnbStep,
-  type OnbPhase,
-} from "@/lib/sample-data";
+import type { OnbStep, OnbPhase } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";
 import { toast } from "sonner";
@@ -64,8 +58,18 @@ import {
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { peopleStore, usePeopleStore } from "@/lib/people-store";
-import { payrollModel } from "@/lib/payroll-model";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useActiveOrg,
+  useChecklistSaver,
+  useChecklists,
+  useModuleAccess,
+  usePayrollModel,
+} from "@/lib/people/hooks";
+import { usePeopleActions, PeopleActionError } from "@/lib/people/actions";
+import { checklistsQueryOptions } from "@/lib/people/queries";
+import { peopleErrorCode, type ChecklistRow, type ChecklistState } from "@/lib/people/types";
+import { addDays } from "@/lib/org-today";
 import {
   checklistFor,
   checklistStats,
@@ -123,9 +127,11 @@ function StepRow({
   onDelete,
   onMoveUp,
   onMoveDown,
+  readOnly,
 }: {
   step: OnbStep;
   hidden?: boolean;
+  readOnly?: boolean;
   onToggle: () => void;
   onHide: () => void;
   onEdit: () => void;
@@ -136,6 +142,7 @@ function StepRow({
   const { t } = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: step.id,
+    disabled: readOnly,
   });
   return (
     <li
@@ -147,45 +154,48 @@ function StepRow({
         isDragging && "z-10 shadow-lg ring-2 ring-primary/30",
       )}
     >
-      <div className="flex items-center">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 cursor-grab touch-none active:cursor-grabbing"
-          aria-label={t("onboarding.step.move", { title: step.title })}
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical />
-        </Button>
-        <div className="flex flex-col">
+      {!readOnly && (
+        <div className="flex items-center">
           <Button
             variant="ghost"
             size="icon"
-            className="h-4 w-6"
-            aria-label={t("onboarding.step.moveUp", { title: step.title })}
-            title={t("onboarding.step.moveUpTitle")}
-            disabled={!onMoveUp}
-            onClick={onMoveUp}
+            className="h-8 w-8 cursor-grab touch-none active:cursor-grabbing"
+            aria-label={t("onboarding.step.move", { title: step.title })}
+            {...attributes}
+            {...listeners}
           >
-            <ArrowUp className="h-3 w-3" />
+            <GripVertical />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-4 w-6"
-            aria-label={t("onboarding.step.moveDown", { title: step.title })}
-            title={t("onboarding.step.moveDownTitle")}
-            disabled={!onMoveDown}
-            onClick={onMoveDown}
-          >
-            <ArrowDown className="h-3 w-3" />
-          </Button>
+          <div className="flex flex-col">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-4 w-6"
+              aria-label={t("onboarding.step.moveUp", { title: step.title })}
+              title={t("onboarding.step.moveUpTitle")}
+              disabled={!onMoveUp}
+              onClick={onMoveUp}
+            >
+              <ArrowUp className="h-3 w-3" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-4 w-6"
+              aria-label={t("onboarding.step.moveDown", { title: step.title })}
+              title={t("onboarding.step.moveDownTitle")}
+              disabled={!onMoveDown}
+              onClick={onMoveDown}
+            >
+              <ArrowDown className="h-3 w-3" />
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
       <Checkbox
         aria-label={t("onboarding.step.complete", { title: step.title })}
         checked={step.done}
+        disabled={readOnly}
         onCheckedChange={onToggle}
       />
       <div className="min-w-0 flex-1">
@@ -199,34 +209,36 @@ function StepRow({
           </span>
         </div>
       </div>
-      <div className="flex gap-1">
-        <Button variant="ghost" size="sm" onClick={onEdit}>
-          <Pencil />
-          {t("onboarding.step.edit")}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={onHide}>
-          {hidden ? (
-            <>
-              <Eye />
-              {t("onboarding.step.show")}
-            </>
-          ) : (
-            <>
-              <EyeOff />
-              {t("onboarding.step.hide")}
-            </>
-          )}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t("onboarding.step.delete", { title: step.title })}
-          title={t("onboarding.step.deleteTitle")}
-          onClick={onDelete}
-        >
-          <Trash2 />
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="flex gap-1">
+          <Button variant="ghost" size="sm" onClick={onEdit}>
+            <Pencil />
+            {t("onboarding.step.edit")}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onHide}>
+            {hidden ? (
+              <>
+                <Eye />
+                {t("onboarding.step.show")}
+              </>
+            ) : (
+              <>
+                <EyeOff />
+                {t("onboarding.step.hide")}
+              </>
+            )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("onboarding.step.delete", { title: step.title })}
+            title={t("onboarding.step.deleteTitle")}
+            onClick={onDelete}
+          >
+            <Trash2 />
+          </Button>
+        </div>
+      )}
     </li>
   );
 }
@@ -242,8 +254,10 @@ function PhaseCard({
   onDelete,
   onReorder,
   onDeletePhase,
+  readOnly,
 }: {
   phase: OnbPhase;
+  readOnly?: boolean;
   hiddenIds: Set<number>;
   onToggle: (phase: string, id: number) => void;
   onHideStep: (id: number) => void;
@@ -278,22 +292,26 @@ function PhaseCard({
           <Badge variant="secondary">
             {t("onboarding.phase.completed", { done, total: phase.steps.length })}
           </Badge>
-          <Button variant="outline" onClick={onNew}>
-            <Plus />
-            {t("onboarding.phase.newTask")}
-          </Button>
-          <Button variant="ghost" onClick={onHidePhase}>
-            <EyeOff />
-            {t("onboarding.phase.hide")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("onboarding.phase.delete")}
-            onClick={() => setAskDelete(true)}
-          >
-            <Trash2 />
-          </Button>
+          {!readOnly && (
+            <>
+              <Button variant="outline" onClick={onNew}>
+                <Plus />
+                {t("onboarding.phase.newTask")}
+              </Button>
+              <Button variant="ghost" onClick={onHidePhase}>
+                <EyeOff />
+                {t("onboarding.phase.hide")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("onboarding.phase.delete")}
+                onClick={() => setAskDelete(true)}
+              >
+                <Trash2 />
+              </Button>
+            </>
+          )}
         </div>
       </div>
       <Progress
@@ -316,6 +334,7 @@ function PhaseCard({
                 key={step.id}
                 step={step}
                 hidden={hiddenIds.has(step.id)}
+                readOnly={readOnly}
                 onToggle={() => onToggle(phase.id, step.id)}
                 onHide={() =>
                   hiddenIds.has(step.id) ? onUnhideStep(step.id) : onHideStep(step.id)
@@ -370,6 +389,23 @@ function PhaseCard({
   );
 }
 
+type HireCard = {
+  id: string;
+  name: string;
+  role: string;
+  area: string;
+  /** ISO hire date, used for the default checklist. */
+  joinedIso: string;
+  /** dd/mm/yyyy, as shown on screen. */
+  joined: string;
+  progress: number;
+  stepsDone: number;
+  stepsTotal: number;
+  nextAction: string;
+  owner: string;
+  initials: string;
+};
+
 function CollaboratorsInProgress({
   selected,
   onSelect,
@@ -377,7 +413,7 @@ function CollaboratorsInProgress({
 }: {
   selected: string;
   onSelect: (id: string) => void;
-  hires: typeof newHiresInProgress;
+  hires: HireCard[];
 }) {
   const { t } = useT();
   return (
@@ -391,6 +427,9 @@ function CollaboratorsInProgress({
       </div>
       <div className="mt-4 -mx-1 overflow-x-auto pb-3 [scrollbar-color:theme(colors.primary/40)_transparent] [scrollbar-width:thin]">
         <div className="flex gap-4 px-1 min-w-full">
+          {hires.length === 0 && (
+            <p className="py-6 text-sm text-muted-foreground">{t("onboarding.hires.empty")}</p>
+          )}
           {hires.map((p) => {
             const active = p.id === selected;
             return (
@@ -451,91 +490,226 @@ function CollaboratorsInProgress({
 
 function Onboarding() {
   const { t } = useT();
-  const store = usePeopleStore();
-  const model = useMemo(() => payrollModel(store, new Date().toLocaleDateString("sv-SE")), [store]);
-  const rawHires = model.all
-    .filter(
-      (p) =>
-        (store.overrides[p.id] ?? store.overrides[p.name]) === "onboarding" ||
-        p.lifecycle === "Próximo ingreso",
-    )
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      role: p.role,
-      area: p.dept,
-      joined: p.joined.split("-").reverse().join("/"),
-      progress: 0,
-      stepsDone: 0,
-      stepsTotal: 0,
-      nextAction: t("onboarding.hires.startChecklist"),
-      owner: p.lead,
-      initials: p.name
-        .split(" ")
-        .map((w) => w[0])
-        .slice(0, 2)
-        .join(""),
-    }));
-  const [checklists, setChecklists] = useState<
-    Record<string, { phases: OnbPhase[]; tasks: number[]; hiddenPhases: string[] }>
-  >({});
-  const [checklistsReady, setChecklistsReady] = useState(false);
+  const access = useModuleAccess();
+  // Without onboarding access the checklist queries would 403; show the notice instead.
+  if (access.onboarding === "none") {
+    return (
+      <div className="space-y-8">
+        <PageTitle>{t("onboarding.pageTitle")}</PageTitle>
+        <Card className="p-6 text-sm text-muted-foreground">{t("people.noAccess")}</Card>
+      </div>
+    );
+  }
+  return (
+    <OnboardingContent
+      canEdit={access.onboarding === "edit"}
+      canIssueLink={access.onboarding === "edit" || access.payroll === "edit"}
+    />
+  );
+}
+
+const SAVE_DEBOUNCE_MS = 600;
+
+function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIssueLink: boolean }) {
+  const { t } = useT();
+  const model = usePayrollModel();
+  const today = model.today;
+  const { orgId } = useActiveOrg();
+  const actions = usePeopleActions();
+  const queryClient = useQueryClient();
+  // Same query as useChecklists (deduped); used for its loading / error state.
+  const checklistsQuery = useQuery(checklistsQueryOptions(orgId, "onboarding"));
+  const checklists = useChecklists("onboarding");
+  const saveChecklist = useChecklistSaver("onboarding");
+  const checklistsReady = checklistsQuery.data !== undefined;
+
+  // Onboarding list (design rule 1.6): stage onboarding or upcoming hire.
+  const rawHires = useMemo(
+    () =>
+      model.all
+        .filter((p) => p.stage === "onboarding" || p.lifecycle === "Próximo ingreso")
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          role: p.role,
+          area: p.dept,
+          joinedIso: p.joined,
+          joined: p.joined.split("-").reverse().join("/"),
+          progress: 0,
+          stepsDone: 0,
+          stepsTotal: 0,
+          nextAction: "",
+          owner: p.lead,
+          initials: p.name
+            .split(" ")
+            .map((w) => w[0])
+            .slice(0, 2)
+            .join(""),
+        })),
+    [model.all],
+  );
   const [loadedId, setLoadedId] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [hiddenPhases, setHiddenPhases] = useState<Set<string>>(new Set());
   const [taskModal, setTaskModal] = useState<{ phase: string; step?: OnbStep } | null>(null);
   const [taskForm, setTaskForm] = useState({ title: "", area: "", person: "", due: "" });
   const [deleteTask, setDeleteTask] = useState<{ phase: string; step: OnbStep } | null>(null);
   const [newPhase, setNewPhase] = useState(false);
   const [phaseName, setPhaseName] = useState("");
-  const [phases, setPhases] = useState<OnbPhase[]>(onboardingPhases);
+  const [phases, setPhases] = useState<OnbPhase[]>([]);
   const [selectedHire, setSelectedHire] = useState("");
   const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set());
+  const [issuingLink, setIssuingLink] = useState(false);
   const checklistRef = useRef<HTMLDivElement | null>(null);
 
+  const currentId = rawHires.find((h) => h.id === selectedHire)?.id ?? rawHires[0]?.id ?? "";
+
+  // ---- Checklist persistence -------------------------------------------------------------
+  // Only user edits are saved (never the load itself), debounced, one save at a time, with the
+  // version that was loaded for that person (optimistic concurrency on the server).
+  const dirty = useRef(false);
+  const versions = useRef<Record<string, number>>({});
+  const generations = useRef<Record<string, number>>({});
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const pendingSave = useRef<{ id: string; state: ChecklistState } | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const currentIdRef = useRef(currentId);
+  currentIdRef.current = currentId;
+  const checklistsRef = useRef(checklists);
+  checklistsRef.current = checklists;
+
+  /** Saved checklist of one person as it is in the query cache right now. */
+  const cachedChecklist = (employeeId: string) =>
+    queryClient
+      .getQueryData(checklistsQueryOptions(orgId, "onboarding").queryKey)
+      ?.items.find((i) => i.employeeId === employeeId);
+
+  /**
+   * Queues a save. `state` may be a function, evaluated when the save runs, so edits of a
+   * person who is not on screen build on the latest saved state (the saver updates the cache).
+   */
+  const enqueueSave = (
+    employeeId: string,
+    state: ChecklistState | ((saved: ChecklistRow | undefined) => ChecklistState),
+  ) => {
+    if (!employeeId || !canEdit) return;
+    const generation = generations.current[employeeId] ?? 0;
+    saveQueue.current = saveQueue.current.then(async () => {
+      // A stale_version reload happened after this edit was queued: drop it.
+      if ((generations.current[employeeId] ?? 0) !== generation) return;
+      const saved = cachedChecklist(employeeId);
+      const expected = versions.current[employeeId] ?? saved?.version ?? 0;
+      try {
+        const next = typeof state === "function" ? state(saved) : state;
+        versions.current[employeeId] = await saveChecklist(employeeId, next, expected);
+      } catch (error) {
+        // useChecklistSaver already showed the toast (and refetched on stale_version).
+        if (peopleErrorCode(error) !== "stale_version") return;
+        generations.current[employeeId] = generation + 1;
+        delete versions.current[employeeId];
+        if (employeeId === currentIdRef.current) {
+          dirty.current = false;
+          pendingSave.current = null;
+          clearTimeout(saveTimer.current);
+          setReloadKey((k) => k + 1);
+        }
+      }
+    });
+  };
+  const flushSave = () => {
+    clearTimeout(saveTimer.current);
+    const pending = pendingSave.current;
+    pendingSave.current = null;
+    if (pending) enqueueSave(pending.id, pending.state);
+  };
+  const flushRef = useRef(flushSave);
+  flushRef.current = flushSave;
+  useEffect(() => () => flushRef.current(), []);
+
+  /** Wraps a local edit of the selected person's checklist so it gets saved. */
+  const edit = (apply: () => void) => {
+    if (!canEdit) return;
+    dirty.current = true;
+    apply();
+  };
+
+  // Load the selected person's checklist once the saved ones are known. Keyed on the person
+  // (not on the query data) so background refetches never overwrite edits in progress.
+  useEffect(() => {
+    flushRef.current();
+    dirty.current = false;
+    if (!checklistsReady || !currentId) {
+      setLoadedId("");
+      return;
+    }
+    const saved = checklistsRef.current[currentId];
+    const hire = rawHires.find((h) => h.id === currentId);
+    setPhases(saved?.state.phases ?? checklistFor(hire?.joinedIso ?? today));
+    setHiddenIds(new Set(saved?.state.hiddenStepIds ?? []));
+    setHiddenPhases(new Set(saved?.state.hiddenPhaseIds ?? []));
+    versions.current[currentId] = saved?.version ?? 0;
+    setLoadedId(currentId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId, checklistsReady, reloadKey]);
+
+  useEffect(() => {
+    if (!dirty.current || !canEdit || !currentId || loadedId !== currentId) return;
+    dirty.current = false;
+    pendingSave.current = {
+      id: currentId,
+      state: { phases, hiddenStepIds: [...hiddenIds], hiddenPhaseIds: [...hiddenPhases] },
+    };
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => flushRef.current(), SAVE_DEBOUNCE_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phases, hiddenIds, hiddenPhases]);
+  // ----------------------------------------------------------------------------------------
+
   const toggle = (phaseId: string, stepId: number) =>
-    setPhases((ps) =>
-      ps.map((p) =>
-        p.id === phaseId
-          ? { ...p, steps: p.steps.map((s) => (s.id === stepId ? { ...s, done: !s.done } : s)) }
-          : p,
+    edit(() =>
+      setPhases((ps) =>
+        ps.map((p) =>
+          p.id === phaseId
+            ? { ...p, steps: p.steps.map((s) => (s.id === stepId ? { ...s, done: !s.done } : s)) }
+            : p,
+        ),
       ),
     );
 
   const hideStep = (id: number) =>
-    setHiddenIds((s) => {
-      const n = new Set(s);
-      n.add(id);
-      return n;
-    });
+    edit(() =>
+      setHiddenIds((s) => {
+        const n = new Set(s);
+        n.add(id);
+        return n;
+      }),
+    );
   const unhideStep = (id: number) =>
-    setHiddenIds((s) => {
-      const n = new Set(s);
-      n.delete(id);
-      return n;
-    });
+    edit(() =>
+      setHiddenIds((s) => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
+      }),
+    );
 
   const setStepDone = (stepId: number, value: boolean) =>
-    setPhases((ps) =>
-      ps.map((p) => ({
-        ...p,
-        steps: p.steps.map((s) => (s.id === stepId ? { ...s, done: value } : s)),
-      })),
+    edit(() =>
+      setPhases((ps) =>
+        ps.map((p) => ({
+          ...p,
+          steps: p.steps.map((s) => (s.id === stepId ? { ...s, done: value } : s)),
+        })),
+      ),
     );
 
-  const findStepDone = (stepId: number) => {
-    for (const p of phases) {
-      const step = p.steps.find((s) => s.id === stepId);
-      if (step) return step.done;
-    }
-    return false;
-  };
+  const phasesFor = (hireId: string, joinedIso: string) =>
+    hireId === currentId && loadedId === currentId
+      ? phases
+      : (checklists[hireId]?.state.phases ?? checklistFor(joinedIso));
 
-  const currentId = rawHires.find((h) => h.id === selectedHire)?.id ?? rawHires[0]?.id ?? "";
-  const savedChecklist = checklists[currentId];
-  const hires = rawHires.map((h) => {
-    const c = checklistStats(
-      checklists[h.id]?.phases ?? checklistFor(h.joined.split("/").reverse().join("-")),
-    );
+  const hires: HireCard[] = rawHires.map((h) => {
+    const c = checklistStats(phasesFor(h.id, h.joinedIso));
     return {
       ...h,
       progress: c.progress,
@@ -545,51 +719,47 @@ function Onboarding() {
       owner: c.next?.owner ?? h.owner,
     };
   });
-  type SavedChecklist = { phases: OnbPhase[]; tasks: number[]; hiddenPhases: string[] };
-  const persistChecklist = (hireId: string, checklist: SavedChecklist) =>
-    setChecklists((all) => {
-      const next = { ...all, [hireId]: checklist };
-      try {
-        localStorage.setItem("huma-onboarding-checklists", JSON.stringify(next));
-      } catch {
-        /* storage unavailable: kept in memory */
-      }
-      return next;
-    });
-  const phasesFor = (hireId: string, joined: string) =>
-    hireId === currentId
-      ? phases
-      : (checklists[hireId]?.phases ?? checklistFor(joined.split("/").reverse().join("-")));
 
   // Pending tasks of all employees in onboarding, not just the selected one.
-  const pendingRows = pendingAcross(
-    rawHires.map((h) => ({ id: h.id, name: h.name, phases: phasesFor(h.id, h.joined) })),
-    new Date().toLocaleDateString("sv-SE"),
-  );
+  const pendingRows = checklistsReady
+    ? pendingAcross(
+        rawHires.map((h) => ({ id: h.id, name: h.name, phases: phasesFor(h.id, h.joinedIso) })),
+        today,
+      )
+    : [];
   const pendingTasks = pendingRows.map((r) => r.task);
   const pendingDoneIds = pendingRows.filter((r) => r.done).map((r) => r.task.id);
   const completeTask = (taskId: number) => {
+    if (!canEdit) return;
     const row = pendingRows.find((r) => r.task.id === taskId);
     if (!row) return;
     if (row.personId === currentId) {
       setStepDone(row.stepId, true);
       return;
     }
-    const hire = rawHires.find((h) => h.id === row.personId);
-    const saved = checklists[row.personId];
-    persistChecklist(row.personId, {
-      phases: markStepDone(phasesFor(row.personId, hire?.joined ?? ""), row.stepId),
-      tasks: saved?.tasks ?? [],
-      hiddenPhases: saved?.hiddenPhases ?? [],
-    });
+    const joinedIso = rawHires.find((h) => h.id === row.personId)?.joinedIso ?? today;
+    enqueueSave(row.personId, (saved) => ({
+      phases: markStepDone(saved?.state.phases ?? checklistFor(joinedIso), row.stepId),
+      hiddenStepIds: saved?.state.hiddenStepIds ?? [],
+      hiddenPhaseIds: saved?.state.hiddenPhaseIds ?? [],
+    }));
   };
 
-  const generatePreboardingLink = () => {
-    if (!currentHire) return;
-    const token = peopleStore.preboardingLink(currentHire);
-    const url = `${window.location.origin}/preboarding/${token}`;
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).catch(() => {});
-    toast.success(t("onboarding.checklist.preboardingCopied"), { description: url });
+  const currentHire = hires.find((h) => h.id === currentId);
+
+  const generatePreboardingLink = async () => {
+    if (!currentHire || issuingLink) return;
+    setIssuingLink(true);
+    try {
+      const { url } = await actions.preboardingLink(currentHire);
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).catch(() => {});
+      toast.success(t("onboarding.checklist.preboardingCopied"), { description: url });
+    } catch (error) {
+      const code = error instanceof PeopleActionError ? error.code : peopleErrorCode(error);
+      toast.error(t(`people.errors.${code}`));
+    } finally {
+      setIssuingLink(false);
+    }
   };
 
   const selectAndScroll = (id: string) => {
@@ -601,41 +771,38 @@ function Onboarding() {
   };
   const { person: targetPerson } = Route.useSearch();
   useEffect(() => {
-    const hit = targetPerson && rawHires.find((h) => h.name === targetPerson);
+    // New links pass the employee id; old links passed the name.
+    const hit =
+      targetPerson &&
+      (rawHires.find((h) => h.id === targetPerson) ??
+        rawHires.find((h) => h.name === targetPerson));
     if (hit) selectAndScroll(hit.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetPerson, rawHires.length]);
 
-  const stats = useMemo(
-    () => [
-      {
-        label: t("onboarding.stats.inProgress"),
-        value: String(hires.length),
-        Icon: UserSearch,
-        tone: "violet" as const,
-        help: t("onboarding.stats.inProgressHelp"),
-      },
-      {
-        label: t("onboarding.stats.upcoming7"),
-        value: String(
-          model.upcoming.filter(
-            (p) => p.joined <= new Date(Date.now() + 7 * 86400000).toLocaleDateString("sv-SE"),
-          ).length,
-        ),
-        Icon: CalIcon,
-        tone: "turq" as const,
-      },
-      {
-        label: t("onboarding.stats.completionRate"),
-        value: `${hires.length ? Math.round(hires.reduce((sum, h) => sum + h.progress, 0) / hires.length) : 0}%`,
-        Icon: CheckCircle2,
-        tone: "yellow" as const,
-      },
-    ],
-    [hires, model.upcoming, t],
-  );
+  const in7Days = addDays(today, 7);
+  const stats = [
+    {
+      label: t("onboarding.stats.inProgress"),
+      value: String(hires.length),
+      Icon: UserSearch,
+      tone: "violet" as const,
+      help: t("onboarding.stats.inProgressHelp"),
+    },
+    {
+      label: t("onboarding.stats.upcoming7"),
+      value: String(model.upcoming.filter((p) => p.joined <= in7Days).length),
+      Icon: CalIcon,
+      tone: "turq" as const,
+    },
+    {
+      label: t("onboarding.stats.completionRate"),
+      value: `${hires.length ? Math.round(hires.reduce((sum, h) => sum + h.progress, 0) / hires.length) : 0}%`,
+      Icon: CheckCircle2,
+      tone: "yellow" as const,
+    },
+  ];
 
-  const currentHire = hires.find((h) => h.id === selectedHire) ?? hires[0];
   const areas = Array.from(new Set(model.all.map((p) => p.dept))).sort();
   const openTask = (phase: string, step?: OnbStep) => {
     setTaskModal({ phase, step });
@@ -643,8 +810,7 @@ function Onboarding() {
       title: step?.title ?? "",
       area: step?.area ?? step?.owner ?? "",
       person: step?.person ?? "",
-      due:
-        step?.due && /^\d{4}-/.test(step.due) ? step.due : new Date().toLocaleDateString("sv-SE"),
+      due: step?.due && /^\d{4}-/.test(step.due) ? step.due : today,
     });
   };
   const saveTask = () => {
@@ -663,16 +829,18 @@ function Onboarding() {
       due: taskForm.due,
       done: taskModal.step?.done ?? false,
     };
-    setPhases((ps) =>
-      ps.map((p) =>
-        p.id === taskModal.phase
-          ? {
-              ...p,
-              steps: taskModal.step
-                ? p.steps.map((s) => (s.id === step.id ? step : s))
-                : [...p.steps, step],
-            }
-          : p,
+    edit(() =>
+      setPhases((ps) =>
+        ps.map((p) =>
+          p.id === taskModal.phase
+            ? {
+                ...p,
+                steps: taskModal.step
+                  ? p.steps.map((s) => (s.id === step.id ? step : s))
+                  : [...p.steps, step],
+              }
+            : p,
+        ),
       ),
     );
     setTaskModal(null);
@@ -680,31 +848,57 @@ function Onboarding() {
       taskModal.step ? t("onboarding.taskDialog.updated") : t("onboarding.taskDialog.created"),
     );
   };
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem("huma-onboarding-checklists");
-      if (raw) setChecklists(JSON.parse(raw));
-    } catch {}
-    setChecklistsReady(true);
-  }, []);
-  useEffect(() => {
-    const hire = rawHires.find((h) => h.id === currentId);
-    setPhases(
-      savedChecklist?.phases ??
-        checklistFor(
-          hire?.joined.split("/").reverse().join("-") ?? new Date().toLocaleDateString("sv-SE"),
-        ),
-    );
-    setHiddenIds(new Set(savedChecklist?.tasks ?? []));
-    setHiddenPhases(new Set(savedChecklist?.hiddenPhases ?? []));
-    setLoadedId(checklistsReady ? currentId : "");
-  }, [currentId, checklistsReady]);
-  useEffect(() => {
-    // Only save when the phases on screen already belong to the current employee;
-    // otherwise the default checklist would overwrite the saved one on reload or when switching person.
-    if (!checklistsReady || !currentId || loadedId !== currentId) return;
-    persistChecklist(currentId, { phases, tasks: [...hiddenIds], hiddenPhases: [...hiddenPhases] });
-  }, [phases, hiddenIds, hiddenPhases, loadedId]);
+
+  const checklistBody = () => {
+    if (!checklistsReady) {
+      if (checklistsQuery.isError) {
+        return (
+          <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <p className="text-sm text-muted-foreground">{t("onboarding.checklist.loadError")}</p>
+            <Button variant="outline" onClick={() => void checklistsQuery.refetch()}>
+              {t("onboarding.checklist.retry")}
+            </Button>
+          </Card>
+        );
+      }
+      return <p className="text-sm text-muted-foreground">{t("onboarding.checklist.loading")}</p>;
+    }
+    if (!currentHire) {
+      return (
+        <p className="text-sm text-muted-foreground">{t("onboarding.checklist.selectHire")}</p>
+      );
+    }
+    if (loadedId !== currentId) {
+      return <p className="text-sm text-muted-foreground">{t("onboarding.checklist.loading")}</p>;
+    }
+    return phases
+      .filter((p) => !hiddenPhases.has(p.id))
+      .map((p) => (
+        <PhaseCard
+          key={p.id}
+          phase={p}
+          hiddenIds={hiddenIds}
+          readOnly={!canEdit}
+          onToggle={toggle}
+          onHideStep={hideStep}
+          onUnhideStep={unhideStep}
+          onHidePhase={() => edit(() => setHiddenPhases((ids) => new Set([...ids, p.id])))}
+          onNew={() => openTask(p.id)}
+          onEdit={(step) => openTask(p.id, step)}
+          onDelete={(step) => setDeleteTask({ phase: p.id, step })}
+          onReorder={(source, target) =>
+            edit(() =>
+              setPhases((ps) =>
+                ps.map((x) =>
+                  x.id === p.id ? { ...x, steps: reorderTask(x.steps, source, target) } : x,
+                ),
+              ),
+            )
+          }
+          onDeletePhase={() => edit(() => setPhases((ps) => ps.filter((x) => x.id !== p.id)))}
+        />
+      ));
+  };
 
   return (
     <TooltipProvider delayDuration={100}>
@@ -787,15 +981,28 @@ function Onboarding() {
                   ))}
                 </SelectContent>
               </Select>
-              <Button variant="outline" disabled={!currentHire} onClick={generatePreboardingLink}>
-                <Link2 />
-                {t("onboarding.checklist.preboardingLink")}
-              </Button>
-              <Button variant="outline" className="gap-1.5" onClick={() => setNewPhase(true)}>
-                <Layers className="h-4 w-4" /> {t("onboarding.checklist.newPhase")}
-              </Button>
-              {hiddenPhases.size > 0 && (
-                <Button variant="outline" onClick={() => setHiddenPhases(new Set())}>
+              {canIssueLink && (
+                <Button
+                  variant="outline"
+                  disabled={!currentHire || issuingLink}
+                  onClick={() => void generatePreboardingLink()}
+                >
+                  <Link2 />
+                  {t("onboarding.checklist.preboardingLink")}
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  variant="outline"
+                  className="gap-1.5"
+                  disabled={!currentHire || loadedId !== currentId}
+                  onClick={() => setNewPhase(true)}
+                >
+                  <Layers className="h-4 w-4" /> {t("onboarding.checklist.newPhase")}
+                </Button>
+              )}
+              {canEdit && hiddenPhases.size > 0 && (
+                <Button variant="outline" onClick={() => edit(() => setHiddenPhases(new Set()))}>
                   <Eye />
                   {t("onboarding.checklist.unhidePhases", { count: hiddenPhases.size })}
                 </Button>
@@ -820,30 +1027,7 @@ function Onboarding() {
             </div>
           </Card>
 
-          {phases
-            .filter((p) => !hiddenPhases.has(p.id))
-            .map((p) => (
-              <PhaseCard
-                key={p.id}
-                phase={p}
-                hiddenIds={hiddenIds}
-                onToggle={toggle}
-                onHideStep={hideStep}
-                onUnhideStep={unhideStep}
-                onHidePhase={() => setHiddenPhases((ids) => new Set([...ids, p.id]))}
-                onNew={() => openTask(p.id)}
-                onEdit={(step) => openTask(p.id, step)}
-                onDelete={(step) => setDeleteTask({ phase: p.id, step })}
-                onReorder={(source, target) =>
-                  setPhases((ps) =>
-                    ps.map((x) =>
-                      x.id === p.id ? { ...x, steps: reorderTask(x.steps, source, target) } : x,
-                    ),
-                  )
-                }
-                onDeletePhase={() => setPhases((ps) => ps.filter((x) => x.id !== p.id))}
-              />
-            ))}
+          {checklistBody()}
         </div>
 
         <Dialog open={!!taskModal} onOpenChange={(v) => !v && setTaskModal(null)}>
@@ -944,11 +1128,13 @@ function Onboarding() {
                 variant="destructive"
                 onClick={() => {
                   if (!deleteTask) return;
-                  setPhases((ps) =>
-                    ps.map((p) =>
-                      p.id === deleteTask.phase
-                        ? { ...p, steps: p.steps.filter((s) => s.id !== deleteTask.step.id) }
-                        : p,
+                  edit(() =>
+                    setPhases((ps) =>
+                      ps.map((p) =>
+                        p.id === deleteTask.phase
+                          ? { ...p, steps: p.steps.filter((s) => s.id !== deleteTask.step.id) }
+                          : p,
+                      ),
                     ),
                   );
                   setDeleteTask(null);
@@ -978,10 +1164,13 @@ function Onboarding() {
               <Button
                 disabled={!phaseName.trim()}
                 onClick={() => {
-                  setPhases((ps) => [
-                    ...ps,
-                    { id: `phase-${Date.now()}`, title: phaseName.trim(), subtitle: "", steps: [] },
-                  ]);
+                  const title = phaseName.trim();
+                  edit(() =>
+                    setPhases((ps) => [
+                      ...ps,
+                      { id: `phase-${Date.now()}`, title, subtitle: "", steps: [] },
+                    ]),
+                  );
                   setPhaseName("");
                   setNewPhase(false);
                 }}
@@ -991,12 +1180,13 @@ function Onboarding() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        {/* Pending: Today / Tomorrow / Next 7 days */}
+        {/* Pending: Today / Tomorrow / Next 7 days. */}
         <PendingTasks
           title={t("onboarding.pending.title")}
           tasks={pendingTasks}
           doneIds={pendingDoneIds}
           onComplete={completeTask}
+          readOnly={!canEdit}
         />
       </div>
     </TooltipProvider>

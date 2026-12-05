@@ -1,6 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { requireSessionFn } from "@/lib/auth.functions";
+import { scopePeopleCacheToUser } from "@/lib/people/cache-scope";
+import { accessQueryOptions, rosterQueryOptions } from "@/lib/people/queries";
 
 export const Route = createFileRoute("/dashboard")({
   // Runs on the server for the first load and as an RPC on client navigations;
@@ -11,6 +13,18 @@ export const Route = createFileRoute("/dashboard")({
     });
     if (!session) throw redirect({ to: "/login", search: { redirect: back ?? undefined } });
     return { session };
+  },
+  // People data used by every module; dehydrated into the client cache after SSR.
+  loader: async ({ context }) => {
+    // Another user in the same tab (logout + login, expired session) must not read the
+    // previous user's cached people data.
+    scopePeopleCacheToUser(context.queryClient, context.session.user.id);
+    const orgId = context.session.activeOrganizationId;
+    if (!orgId) return;
+    await Promise.all([
+      context.queryClient.ensureQueryData(rosterQueryOptions(orgId)),
+      context.queryClient.ensureQueryData(accessQueryOptions(orgId)),
+    ]);
   },
   component: DashboardShell,
 });

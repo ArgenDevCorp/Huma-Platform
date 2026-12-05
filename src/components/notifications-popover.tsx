@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { FileSignature } from "lucide-react";
-import { peopleStore, usePeopleStore } from "@/lib/people-store";
+import { clear, markAllRead, markRead, useNotifications } from "@/lib/notification-store";
 import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -31,10 +31,10 @@ function routeFor(kind: string | undefined, title: string): string {
 export function NotificationsPopover() {
   const { t } = useT();
   const [open, setOpen] = useState(false);
-  const store = usePeopleStore();
+  const notifications = useNotifications();
   const navigate = useNavigate();
 
-  const live: Notif[] = store.notifications.map((n) => ({
+  const live: Notif[] = notifications.map((n) => ({
     id: n.id,
     icon: n.kind === "sign" ? FileSignature : n.kind === "offboarding" ? X : UserPlus,
     title: n.title,
@@ -50,10 +50,10 @@ export function NotificationsPopover() {
   useEffect(() => setMounted(true), []);
   const unread = mounted ? all.filter((i) => !i.read).length : 0;
 
-  const markAll = () => peopleStore.markAllRead();
-  const clearAll = () => peopleStore.clearNotifications();
+  const markAll = () => markAllRead();
+  const clearAll = () => clear();
   const handleClick = (n: Notif) => {
-    peopleStore.markRead(n.id);
+    markRead(n.id);
     setOpen(false);
     navigate({ to: n.to });
   };

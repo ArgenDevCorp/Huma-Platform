@@ -1,0 +1,106 @@
+/**
+ * Pure people model on top of roster rows (design 1.6 and 3.2). Same return shape as the
+ * legacy `payrollModel(state, today)`, keyed by employee uuid.
+ */
+import type { Employee } from "@/lib/sample-data";
+import {
+  EMPLOYEE_GENDER_LABEL,
+  EXIT_TYPE_LABEL,
+  LIFECYCLE_LABEL,
+  MODALITY_LABEL,
+  formatFileNumber,
+  type LifecycleLabel,
+} from "./mapping";
+import type { EmployeeStage, Lifecycle, RosterRow } from "./types";
+
+export type PayrollPerson = Employee & {
+  /** "LG-0001" */
+  fileNumber: string;
+  stage: EmployeeStage;
+  departmentId: string;
+  managerId: string | null;
+  personalEmail: string;
+  exitDate: string;
+  reason: string;
+  exitType: string;
+  rehireable: boolean | null;
+  lifecycle: LifecycleLabel;
+};
+
+/** Accepts DD/MM/YYYY (old demo data) and returns ISO; ISO passes through. */
+export function isoDate(value: string) {
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(value)) return value.split("/").reverse().join("-");
+  return value;
+}
+
+/** Rule 1.6, identical to the `lifecycle` column of `public.employee_roster`. */
+export function deriveLifecycle(
+  row: Pick<RosterRow, "exitDate" | "hireDate" | "stage">,
+  today: string,
+): Lifecycle {
+  if (row.exitDate) return row.exitDate > today ? "leaving" : "exited";
+  if (row.hireDate > today && row.stage !== "active") return "upcoming";
+  return "active";
+}
+
+export function toPayrollPerson(row: RosterRow, today: string): PayrollPerson {
+  const lifecycle = LIFECYCLE_LABEL[deriveLifecycle(row, today)];
+  return {
+    id: row.id,
+    name: row.fullName,
+    role: row.position ?? "—",
+    dept: row.departmentName,
+    country: row.country ?? "—",
+    office: row.city || "—",
+    status: lifecycle === "Baja" ? "Baja" : row.stage === "onboarding" ? "Onboarding" : "Activo",
+    joined: row.hireDate,
+    birthday: row.birthDate ?? "",
+    modality: MODALITY_LABEL[row.modality],
+    lead: row.managerName ?? "—",
+    email: row.workEmail ?? "",
+    gender: row.gender ? EMPLOYEE_GENDER_LABEL[row.gender] : undefined,
+    fileNumber: formatFileNumber(row.fileNumber),
+    stage: row.stage,
+    departmentId: row.departmentId,
+    managerId: row.managerId,
+    personalEmail: row.personalEmail ?? "",
+    exitDate: row.exitDate ?? "",
+    reason: row.exitReason ?? "",
+    exitType: row.exitType ? EXIT_TYPE_LABEL[row.exitType] : "—",
+    rehireable: row.rehireEligible,
+    lifecycle,
+  };
+}
+
+/** Were they on the payroll on that date? (already joined and not yet gone) */
+export const activeOn = (p: PayrollPerson, date: string) =>
+  p.lifecycle !== "Próximo ingreso" && p.joined <= date && (!p.exitDate || p.exitDate > date);
+
+export function buildPayrollModel(rows: readonly RosterRow[], today: string) {
+  const all = rows.map((r) => toPayrollPerson(r, today));
+  const active = all.filter(
+    (p) => p.lifecycle === "Activo" || p.lifecycle === "En proceso de baja",
+  );
+  const upcoming = all.filter((p) => p.lifecycle === "Próximo ingreso" && p.stage !== "onboarding");
+  const leaving = all.filter((p) => p.exitDate);
+  const historical = all.filter((p) => p.lifecycle !== "Próximo ingreso");
+  // Headcount change versus the same day of the previous month.
+  const monthAgo = new Date(`${today}T12:00:00Z`);
+  monthAgo.setUTCMonth(monthAgo.getUTCMonth() - 1);
+  const activeMonthAgo = all.filter((p) => activeOn(p, monthAgo.toISOString().slice(0, 10))).length;
+  return {
+    all,
+    active,
+    upcoming,
+    leaving,
+    historical,
+    counts: {
+      active: active.length,
+      exits: leaving.filter((p) => p.lifecycle === "Baja").length,
+      historical: historical.length,
+      delta: active.length - activeMonthAgo,
+    },
+  };
+}
+
+export type PayrollModel = ReturnType<typeof buildPayrollModel>;

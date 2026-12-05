@@ -19,8 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { usePeopleStore } from "@/lib/people-store";
-import { payrollModel } from "@/lib/payroll-model";
+import { usePayrollModel } from "@/lib/people/hooks";
 import { useT } from "@/lib/i18n";
 
 type MailTemplate = { name: string; subject: string; body: string };
@@ -53,11 +52,8 @@ export function UseTemplateDialog({
   onClose: () => void;
 }) {
   const { t, lang } = useT();
-  const store = usePeopleStore();
-  const people = useMemo(
-    () => payrollModel(store, new Date().toLocaleDateString("sv-SE")).active.filter((p) => p.email),
-    [store],
-  );
+  const { active, today } = usePayrollModel();
+  const people = useMemo(() => active.filter((p) => p.email), [active]);
   const [personId, setPersonId] = useState("");
   const [manual, setManual] = useState<Record<string, string>>({});
   const [date, setDate] = useState("");
@@ -66,7 +62,12 @@ export function UseTemplateDialog({
     if (!template) return;
     setPersonId(people[0]?.id ?? "");
     setManual({});
-    setDate(new Date().toLocaleDateString(lang === "en" ? "en-US" : "es-AR"));
+    // "today" is the organization's date (YYYY-MM-DD), shown in the user's locale.
+    setDate(
+      new Date(`${today}T12:00:00Z`).toLocaleDateString(lang === "en" ? "en-US" : "es-AR", {
+        timeZone: "UTC",
+      }),
+    );
   }, [template]);
 
   const text = `${template?.subject ?? ""}\n${template?.body ?? ""}`;
@@ -141,6 +142,11 @@ export function UseTemplateDialog({
               </SelectContent>
             </Select>
             {person && <p className="mt-1 text-xs text-muted-foreground">{person.email}</p>}
+            {people.length === 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("templates.useDialog.noPeople")}
+              </p>
+            )}
           </div>
           {used.has("fecha") && (
             <div>

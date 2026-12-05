@@ -34,10 +34,10 @@ import {
   ArrowLeft,
   ArrowRight,
 } from "lucide-react";
-import { employees } from "@/lib/sample-data";
 import { DOC_CATEGORIES } from "@/lib/doc-categories";
-import { peopleStore, usePeopleStore } from "@/lib/people-store";
-import { payrollModel } from "@/lib/payroll-model";
+import { notify } from "@/lib/notification-store";
+import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
+import type { PayrollPerson } from "@/lib/people/model";
 import { addRecordDoc } from "@/lib/record-store";
 import { downloadFile, saveFile, viewFile } from "@/lib/file-store";
 import { toast } from "sonner";
@@ -128,10 +128,14 @@ function writeDocs(list: SignDoc[]) {
   } catch {}
 }
 /** Files the signed document in the recipient's record (with its file, if any). */
-function pushSignedToRecords(d: SignDoc) {
-  const person = employees.find((e) => e.name === d.recipient);
+/**
+ * Files the signed document in the recipient's record. Recipients are still stored by name
+ * (until B3); the record doc is keyed by the employee uuid when exactly one person has that name.
+ */
+function pushSignedToRecords(d: SignDoc, people: readonly PayrollPerson[]) {
+  const matches = people.filter((p) => p.name === d.recipient);
   addRecordDoc({
-    personId: person?.id ?? d.recipient,
+    personId: matches.length === 1 ? matches[0].id : d.recipient,
     personName: d.recipient,
     name: d.name.replace(/.pdf$/i, ""),
     category: d.type,
@@ -221,11 +225,13 @@ function DocumentsPage() {
 
   const [preview, setPreview] = useState<SignDoc | null>(null);
   // The reminder opens in Gmail ready to send, like in Templates.
-  const store = usePeopleStore();
-  const emailOf = useMemo(() => {
-    const all = payrollModel(store, new Date().toLocaleDateString("sv-SE")).all;
-    return (name: string) => all.find((p) => p.name === name)?.email ?? "";
-  }, [store]);
+  const { all: people, active, today } = usePayrollModel();
+  // Sending, reminding, cancelling and signing need edit on the documents module.
+  const canEdit = useModuleAccess().documents === "edit";
+  const emailOf = useMemo(
+    () => (name: string) => people.find((p) => p.name === name)?.email ?? "",
+    [people],
+  );
   const resend = (d: SignDoc) => {
     const to = emailOf(d.recipient);
     const first = d.recipient.split(" ")[0];
@@ -265,12 +271,12 @@ function DocumentsPage() {
     const signed: SignDoc = {
       ...d,
       status: "signed",
-      signedAt: new Date().toISOString().slice(0, 10),
+      signedAt: today,
     };
     // Side effects go outside the updater: React may run it twice and it would duplicate the record entry and notice.
     setDocs((prev) => prev.map((x) => (x.id === id ? signed : x)));
-    pushSignedToRecords(signed);
-    peopleStore.notifySigned(signed.recipient, signed.name);
+    pushSignedToRecords(signed, people);
+    notify.signed(signed.recipient, signed.name);
   };
 
   const addDoc = (draft: Omit<SignDoc, "id" | "sentAt" | "status" | "fileId">, file?: File) => {
@@ -285,7 +291,7 @@ function DocumentsPage() {
         name: draft.name,
         type: draft.type,
         recipient: t,
-        sentAt: new Date().toISOString().slice(0, 10),
+        sentAt: today,
         dueDate: draft.dueDate,
         message: draft.message,
         status: "pending",
@@ -307,9 +313,11 @@ function DocumentsPage() {
           <PageTitle>{t("documents.title")}</PageTitle>
           <p className="text-sm text-muted-foreground">{t("documents.subtitle")}</p>
         </div>
-        <Button className="gap-1.5 uppercase font-semibold" onClick={() => setOpenNew(true)}>
-          <Plus className="h-4 w-4" /> {t("documents.newDocument")}
-        </Button>
+        {canEdit && (
+          <Button className="gap-1.5 uppercase font-semibold" onClick={() => setOpenNew(true)}>
+            <Plus className="h-4 w-4" /> {t("documents.newDocument")}
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -414,7 +422,7 @@ function DocumentsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {d.status === "pending" && (
+                {canEdit && d.status === "pending" && (
                   <Button size="sm" variant="outline" className="gap-1.5" onClick={() => resend(d)}>
                     <Bell className="h-3.5 w-3.5" /> {t("documents.actions.resend")}
                   </Button>
@@ -422,7 +430,7 @@ function DocumentsPage() {
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => view(d)}>
                   <Eye className="h-3.5 w-3.5" /> {t("documents.actions.viewDocument")}
                 </Button>
-                {d.status !== "cancelled" && (
+                {canEdit && d.status !== "cancelled" && (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -432,7 +440,7 @@ function DocumentsPage() {
                     <X className="h-3.5 w-3.5" /> {t("documents.actions.cancel")}
                   </Button>
                 )}
-                {d.status === "pending" && (
+                {canEdit && d.status === "pending" && (
                   <Button size="sm" className="gap-1.5" onClick={() => markSigned(d.id)}>
                     <CheckCircle2 className="h-3.5 w-3.5" /> {t("documents.actions.markSigned")}
                   </Button>
@@ -486,7 +494,12 @@ function DocumentsPage() {
         </div>
       )}
 
-      <NewDocumentDialog open={openNew} onOpenChange={setOpenNew} onCreate={addDoc} />
+      <NewDocumentDialog
+        open={openNew && canEdit}
+        onOpenChange={setOpenNew}
+        onCreate={addDoc}
+        people={active}
+      />
       <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -595,10 +608,13 @@ function NewDocumentDialog({
   open,
   onOpenChange,
   onCreate,
+  people,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onCreate: (d: Omit<SignDoc, "id" | "sentAt" | "status" | "fileId">, file?: File) => void;
+  /** Active people of the organization; recipients are still stored by name (B3). */
+  people: readonly PayrollPerson[];
 }) {
   const { t } = useT();
   const [step, setStep] = useState(1);
@@ -623,7 +639,7 @@ function NewDocumentDialog({
     }
   }, [open]);
 
-  const filtered = employees.filter((e) => {
+  const filtered = people.filter((e) => {
     const s = q.trim().toLowerCase();
     if (!s) return true;
     return [e.name, e.dept, e.role].join(" ").toLowerCase().includes(s);
@@ -771,7 +787,9 @@ function NewDocumentDialog({
               })}
               {filtered.length === 0 && (
                 <p className="p-4 text-center text-xs text-muted-foreground">
-                  {t("documents.wizard.noResults")}
+                  {people.length === 0
+                    ? t("documents.wizard.noRecipients")
+                    : t("documents.wizard.noResults")}
                 </p>
               )}
             </div>

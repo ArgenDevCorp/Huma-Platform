@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { buildPayrollModel, deriveLifecycle, toPayrollPerson } from "./model";
+import { demoRoster } from "./test-fixtures";
+import type { EmployeeStage, Lifecycle, RosterRow } from "./types";
+
+const TODAY = "2026-12-04";
+const row = (over: Partial<RosterRow>): RosterRow => ({ ...demoRoster()[0], ...over });
+
+type LifecycleCase = [
+  string,
+  { exitDate?: string; hireDate?: string; stage: EmployeeStage },
+  Lifecycle,
+];
+const lifecycleCases: LifecycleCase[] = [
+  ["exit today is already Baja", { exitDate: TODAY, stage: "offboarding" }, "exited"],
+  ["exit tomorrow is leaving", { exitDate: "2026-12-05", stage: "offboarding" }, "leaving"],
+  ["past exit not completed is Baja", { exitDate: "2026-11-01", stage: "offboarding" }, "exited"],
+  ["hire today is active", { hireDate: TODAY, stage: "upcoming_hire" }, "active"],
+  ["hire tomorrow is upcoming", { hireDate: "2026-12-05", stage: "upcoming_hire" }, "upcoming"],
+  ["hire tomorrow onboarding", { hireDate: "2026-12-05", stage: "onboarding" }, "upcoming"],
+  ["hire tomorrow, stage active", { hireDate: "2026-12-05", stage: "active" }, "active"],
+];
+
+describe("deriveLifecycle (rule 1.6)", () => {
+  it.each(lifecycleCases)("%s", (_label, over, expected) => {
+    expect(deriveLifecycle({ hireDate: "2026-01-01", exitDate: null, ...over }, TODAY)).toBe(
+      expected,
+    );
+  });
+});
+
+describe("toPayrollPerson", () => {
+  it("fills the legacy PayrollPerson fields", () => {
+    const p = toPayrollPerson(
+      row({
+        id: "uuid-1",
+        fileNumber: 7,
+        position: null,
+        country: null,
+        city: "",
+        managerName: null,
+        workEmail: null,
+        birthDate: null,
+        modality: "hybrid",
+        gender: "prefer_not_to_say",
+        exitType: "termination",
+        exitDate: "2026-11-01",
+        exitReason: "Reestructuración",
+        stage: "exited",
+      }),
+      TODAY,
+    );
+    expect(p).toMatchObject({
+      id: "uuid-1",
+      fileNumber: "LG-0007",
+      role: "—",
+      country: "—",
+      office: "—",
+      lead: "—",
+      email: "",
+      birthday: "",
+      modality: "Híbrido",
+      gender: undefined,
+      exitType: "Desvinculación",
+      reason: "Reestructuración",
+      lifecycle: "Baja",
+      status: "Baja",
+    });
+  });
+
+  it("marks onboarding people", () => {
+    expect(toPayrollPerson(row({ stage: "onboarding" }), TODAY).status).toBe("Onboarding");
+  });
+});
+
+describe("buildPayrollModel leads", () => {
+  it("resolves leads by unique name; missing leads show —", () => {
+    const m = buildPayrollModel(demoRoster(TODAY), TODAY);
+    const byId = new Map(m.all.map((p) => [p.id, p]));
+    // "Florencia Méndez" is not on the roster.
+    expect(byId.get("C-03")!.lead).toBe("—");
+    const names = new Set(m.all.map((p) => p.name));
+    for (const p of m.all) if (p.lead !== "—") expect(names.has(p.lead), p.id).toBe(true);
+  });
+});

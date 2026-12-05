@@ -1,0 +1,16 @@
+export default {
+  errors: {
+    unauthenticated: "Your session expired. Please sign in again.",
+    forbidden: "You don't have permission to do this.",
+    not_found: "We couldn't find that person.",
+    invalid: "Please check the data you entered.",
+    invalid_transition: "That action isn't available for this person's current status.",
+    stale_version: "Someone else updated this checklist. We loaded the latest version.",
+    duplicate_email: "Someone with that work email already exists.",
+    duplicate_document: "Someone with that document number already exists.",
+    failed: "We couldn't complete the operation. Please try again.",
+  },
+  loading: "Loading people…",
+  empty: "No people yet.",
+  noAccess: "You don't have access to people data.",
+};

@@ -90,6 +90,7 @@ export default {
     selectAll: "Select all",
     clear: "Clear",
     noResults: "No results.",
+    noRecipients: "There are no active employees to choose from yet.",
     summaryDocument: "Document:",
     summaryRecipients: "Recipients:",
     dueDate: "Due date (optional)",

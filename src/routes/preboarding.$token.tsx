@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, type DragEvent } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,10 +15,39 @@ import { toast } from "sonner";
 import { HumaLogo } from "@/components/huma-logo";
 import { DOC_CATEGORIES } from "@/lib/doc-categories";
 import { addPreboardingUploads } from "@/lib/record-store";
-import { usePeopleStore } from "@/lib/people-store";
+import { resolvePreboardingTokenFn } from "@/lib/people.functions";
 import { translate, useT } from "@/lib/i18n";
 
+type ResolvedLink =
+  | { status: "ok"; person: { id: string; firstName: string; name: string } }
+  | { status: "invalid" }
+  | { status: "error" };
+
+// Same bounds the server validates; anything outside them can never be a real token.
+const TOKEN_MIN = 20;
+const TOKEN_MAX = 100;
+
 export const Route = createFileRoute("/preboarding/$token")({
+  // Public route: the token is resolved server-side (SSR on first load) to the employee id and
+  // name only. Invalid, revoked or expired links resolve to null.
+  loader: async ({ params }): Promise<ResolvedLink> => {
+    const { token } = params;
+    if (token.length < TOKEN_MIN || token.length > TOKEN_MAX) return { status: "invalid" };
+    try {
+      const resolved = await resolvePreboardingTokenFn({ data: { token } });
+      if (!resolved) return { status: "invalid" };
+      return {
+        status: "ok",
+        person: {
+          id: resolved.employeeId,
+          firstName: resolved.firstName,
+          name: resolved.fullName,
+        },
+      };
+    } catch {
+      return { status: "error" };
+    }
+  },
   component: PreboardingUpload,
   head: () => ({
     meta: [
@@ -41,19 +70,20 @@ type PendingFile = {
 function PreboardingUpload() {
   const { token } = Route.useParams();
   const { t } = useT();
-  // The token is resolved against the links generated in Onboarding or at hire time,
-  // so documents stay linked to the right person's record.
-  const store = usePeopleStore();
-  const linked = store.preboardingLinks[token];
-  const added = store.addedPeople.find((p) => p.preboardingToken === token);
-  // Links live in the browser: until mounted on the client we cannot know if the token is valid.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const person = linked
-    ? { id: linked.personId, name: linked.personName }
-    : added
-      ? { id: added.id, name: added.name }
-      : null;
+  const router = useRouter();
+  // The token is resolved against the links issued in Onboarding or at hire time, so uploads
+  // stay keyed by the employee uuid and land in the right person's record.
+  const resolved = Route.useLoaderData();
+  const person = resolved.status === "ok" ? resolved.person : null;
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await router.invalidate();
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -126,7 +156,17 @@ function PreboardingUpload() {
           <HumaLogo />
         </div>
 
-        {!mounted ? null : !person ? (
+        {resolved.status === "error" ? (
+          <Card className="p-10 text-center">
+            <h1 className="text-2xl font-black tracking-tight">{t("preboarding.error.title")}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {t("preboarding.error.description")}
+            </p>
+            <Button className="mt-6" onClick={retry} disabled={retrying}>
+              {retrying ? t("preboarding.error.retrying") : t("preboarding.error.retry")}
+            </Button>
+          </Card>
+        ) : !person ? (
           <Card className="p-10 text-center">
             <h1 className="text-2xl font-black tracking-tight">{t("preboarding.invalid.title")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -148,7 +188,7 @@ function PreboardingUpload() {
         ) : (
           <Card className="p-8">
             <h1 className="text-2xl font-black tracking-tight">
-              {t("preboarding.form.welcome", { name: person.name.split(" ")[0] })}
+              {t("preboarding.form.welcome", { name: person.firstName })}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">{t("preboarding.form.intro")}</p>
 

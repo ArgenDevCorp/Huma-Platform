@@ -15,6 +15,13 @@ export default {
     description:
       "This pre-boarding link doesn't exist or is no longer active. Ask HR to send you a new one.",
   },
+  error: {
+    title: "We couldn't verify your link",
+    description:
+      "Something went wrong while validating your pre-boarding link. Check your connection and try again.",
+    retry: "Try again",
+    retrying: "Retrying…",
+  },
   success: {
     title: "Documents submitted!",
     description:

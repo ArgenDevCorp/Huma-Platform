@@ -76,6 +76,9 @@ export default {
     invalidPhone: "Teléfono inválido",
     invalidChildrenCount: "Indicá un número válido",
     emergencyIncomplete: "Cada contacto necesita nombre y teléfono",
+    pickFromList: "Elegí una opción de la lista",
+    leadNotFound: "Elegí una persona de la lista",
+    emergencyRelation: "Elegí un parentesco de la lista para cada contacto",
   },
   toasts: {
     draftSaved: "Borrador guardado · {fileNumber}",
@@ -85,6 +88,10 @@ export default {
     hireCreated: "Alta de {name} creada · Legajo {fileNumber}",
     viewRecord: "Ver legajo",
     draftDeleted: "Borrador eliminado",
+    draftSavedNoNumber: "Borrador guardado",
+    draftSavedHint: "Podés retomarlo desde Nómina o Legajos. El legajo se asigna al dar de alta.",
+    preboardingFailed: "El alta se creó, pero no pudimos generar el link de pre-boarding.",
+    emergencyFailed: "El alta se creó, pero no pudimos guardar los contactos de emergencia.",
   },
   review: {
     yes: "Sí",
@@ -120,6 +127,9 @@ export default {
     checkRed: "Revisá los campos marcados en rojo.",
     goToOnboarding: "Ir a Onboarding",
     confirm: "Dar de alta colaborador",
+    saving: "Guardando…",
+    emergencyRestricted:
+      "Los contactos de emergencia y los datos de documento los completa alguien con permiso de edición en Legajos.",
   },
   discard: {
     title: "¿Descartar los cambios?",
@@ -138,5 +148,7 @@ export default {
     deleteDescription: "{name} · Legajo {fileNumber}. Esta acción no se puede deshacer.",
     back: "Volver",
     confirmDelete: "Sí, eliminar",
+    noName: "Sin nombre",
+    deleteDescriptionNoNumber: "{name}. Esta acción no se puede deshacer.",
   },
 };

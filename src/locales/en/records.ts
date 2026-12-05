@@ -163,6 +163,7 @@ export default {
     gender: "Gender",
     hasChildren: "Has children?",
     yesCount: "Yes ({count})",
+    yes: "Yes",
     no: "No",
     residenceCountry: "Country of residence",
     joinedDate: "Hire date",

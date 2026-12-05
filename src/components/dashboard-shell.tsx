@@ -1,5 +1,6 @@
 import { Link, Outlet, useNavigate, useRouteContext, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   LayoutDashboard,
@@ -34,6 +35,9 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { useT } from "@/lib/i18n";
 import { currentUserFromSession, fullName, initialsOf, setSessionUser } from "@/lib/current-user";
 import { logoutFn } from "@/lib/auth.functions";
+import { clearLegacyPeopleStorage } from "@/lib/legacy-storage";
+import { setNotificationScope } from "@/lib/notification-store";
+import { clearPeopleCache, scopePeopleCacheToUser } from "@/lib/people/cache-scope";
 
 type NavItem = { id: string; to: string; labelKey: string; icon: LucideIcon; exact: boolean };
 const NAV_DEFAULT: NavItem[] = [
@@ -150,11 +154,26 @@ export function DashboardShell() {
     session.memberships.find((m) => m.organizationId === session.activeOrganizationId) ??
     session.memberships[0];
   const [loggingOut, setLoggingOut] = useState(false);
+  const activeOrgId = session.activeOrganizationId ?? null;
+  // Notifications are stored per organization (design 6.1).
+  useEffect(() => {
+    setNotificationScope(activeOrgId);
+  }, [activeOrgId]);
+  // People data moved to the database in B2: drop the old browser copies once.
+  useEffect(() => {
+    clearLegacyPeopleStorage();
+  }, []);
+  const queryClient = useQueryClient();
+  // Records the owner of the hydrated people cache (the loader drops it on a user change).
+  useEffect(() => {
+    scopePeopleCacheToUser(queryClient, session.user.id);
+  }, [queryClient, session.user.id]);
   const onLogout = async () => {
     setLoggingOut(true);
     try {
       await logoutFn();
     } finally {
+      clearPeopleCache(queryClient);
       await navigate({ to: "/login", replace: true });
     }
   };

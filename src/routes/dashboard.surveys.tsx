@@ -26,8 +26,7 @@ import {
   runFromLaunched,
   type SurveyRun,
 } from "@/lib/survey-results";
-import { usePeopleStore } from "@/lib/people-store";
-import { payrollModel } from "@/lib/payroll-model";
+import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,7 +55,20 @@ import { translate, useT } from "@/lib/i18n";
 export const Route = createFileRoute("/dashboard/surveys")({
   head: () => humaHead(translate("surveys.meta.title"), translate("surveys.meta.description")),
   component: Surveys,
+  pendingComponent: () => <PeopleNotice messageKey="people.loading" />,
+  errorComponent: () => <PeopleNotice messageKey="people.errors.failed" />,
 });
+
+/** Page title plus a single message (loading, error or no access). */
+function PeopleNotice({ messageKey }: { messageKey: string }) {
+  const { t: tr } = useT();
+  return (
+    <div className="space-y-6">
+      <PageTitle>{tr("surveys.pageTitle")}</PageTitle>
+      <Card className="p-6 text-center text-sm text-muted-foreground">{tr(messageKey)}</Card>
+    </div>
+  );
+}
 
 const FINISHED_KEY = "huma-surveys-finished";
 const readFinished = (): SurveyRun[] => {
@@ -88,6 +100,7 @@ function CategoryAccordion({
   onView,
   onEdit,
   onUse,
+  canEdit,
 }: {
   cat: SurveyCategory;
   open: boolean;
@@ -95,6 +108,8 @@ function CategoryAccordion({
   onView: (t: SurveyTemplate) => void;
   onEdit: (t: SurveyTemplate) => void;
   onUse: (t: SurveyTemplate) => void;
+  /** View-only users can open templates but not edit or launch them. */
+  canEdit: boolean;
 }) {
   const { t: tr } = useT();
   return (
@@ -137,12 +152,21 @@ function CategoryAccordion({
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onView(t)}>
                   <Eye className="h-3.5 w-3.5" /> {tr("surveys.actions.view")}
                 </Button>
-                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onEdit(t)}>
-                  <Pencil className="h-3.5 w-3.5" /> {tr("surveys.actions.edit")}
-                </Button>
-                <Button size="sm" className="gap-1.5" onClick={() => onUse(t)}>
-                  <Sparkles className="h-3.5 w-3.5" /> {tr("surveys.actions.use")}
-                </Button>
+                {canEdit && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      onClick={() => onEdit(t)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> {tr("surveys.actions.edit")}
+                    </Button>
+                    <Button size="sm" className="gap-1.5" onClick={() => onUse(t)}>
+                      <Sparkles className="h-3.5 w-3.5" /> {tr("surveys.actions.use")}
+                    </Button>
+                  </>
+                )}
               </div>
             </li>
           ))}
@@ -175,10 +199,12 @@ function Surveys() {
   const [launching, setLaunching] = useState<SurveyTemplate | null>(null);
   const [query, setQuery] = useState("");
 
-  const today = new Date().toLocaleDateString("sv-SE");
-  const store = usePeopleStore();
-  const model = useMemo(() => payrollModel(store, today), [store, today]);
+  // Recipients come from the server roster; "today" is the organization's date.
+  const model = usePayrollModel();
+  const today = model.today;
   const people = model.active;
+  const access = useModuleAccess().surveys;
+  const canEdit = access === "edit";
   const peopleAreas = useMemo(
     () => Array.from(new Set(people.map((p) => p.dept))).sort(),
     [people],
@@ -285,16 +311,20 @@ function Surveys() {
     [runs, fYear, fType, fArea, query, lang],
   );
 
+  if (access === "none") return <PeopleNotice messageKey="people.noAccess" />;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle>{tr("surveys.pageTitle")}</PageTitle>
-        <Button
-          className="gap-1.5"
-          onClick={() => setDialog({ mode: "create", categoryId: openCat || cats[0]?.id })}
-        >
-          <Plus className="h-4 w-4" /> {tr("surveys.createSurvey")}
-        </Button>
+        {canEdit && (
+          <Button
+            className="gap-1.5"
+            onClick={() => setDialog({ mode: "create", categoryId: openCat || cats[0]?.id })}
+          >
+            <Plus className="h-4 w-4" /> {tr("surveys.createSurvey")}
+          </Button>
+        )}
       </div>
 
       {/* Tabs */}
@@ -335,6 +365,7 @@ function Surveys() {
               onView={(t) => setDialog({ mode: "view", template: t, categoryId: c.id })}
               onEdit={(t) => setDialog({ mode: "edit", template: t, categoryId: c.id })}
               onUse={setLaunching}
+              canEdit={canEdit}
             />
           ))}
         </div>
@@ -430,9 +461,11 @@ function Surveys() {
                         />
                       </div>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => closeSurvey(l)}>
-                      {tr("surveys.actions.closeSurvey")}
-                    </Button>
+                    {canEdit && (
+                      <Button size="sm" variant="outline" onClick={() => closeSurvey(l)}>
+                        {tr("surveys.actions.closeSurvey")}
+                      </Button>
+                    )}
                   </Card>
                 );
               })}
@@ -442,55 +475,62 @@ function Surveys() {
             </div>
           )}
           <div className="space-y-3">
-            {filteredResults.map((r) => {
-              const rep = reports.get(r.id)!;
-              const isOpen = analyzed === r.id;
-              return (
-                <Card key={r.id} className="overflow-hidden p-0">
-                  <div className="flex flex-wrap items-center justify-between gap-4 p-4">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold">{r.name}</p>
-                        <Badge variant="secondary">{typeLabel(r.categoryId)}</Badge>
-                        <Badge variant="outline">{areaLabel(r.area)}</Badge>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {tr("surveys.results.finishedSummary", {
-                          responses: String(rep.responses),
-                          invited: String(rep.invited),
-                          participation: String(rep.participation),
-                          date: fmtDate(r.date, locale),
-                        })}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <p className="font-display text-2xl font-extrabold leading-none">
-                          {rep.score}%
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          {tr("surveys.results.favorable", { status: rep.status.label })}
+            {/* Results are computed over the roster: with nobody on it there is nothing to show. */}
+            {model.all.length === 0 && (
+              <Card className="p-6 text-center text-sm text-muted-foreground">
+                {tr("people.empty")}
+              </Card>
+            )}
+            {model.all.length > 0 &&
+              filteredResults.map((r) => {
+                const rep = reports.get(r.id)!;
+                const isOpen = analyzed === r.id;
+                return (
+                  <Card key={r.id} className="overflow-hidden p-0">
+                    <div className="flex flex-wrap items-center justify-between gap-4 p-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold">{r.name}</p>
+                          <Badge variant="secondary">{typeLabel(r.categoryId)}</Badge>
+                          <Badge variant="outline">{areaLabel(r.area)}</Badge>
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {tr("surveys.results.finishedSummary", {
+                            responses: String(rep.responses),
+                            invited: String(rep.invited),
+                            participation: String(rep.participation),
+                            date: fmtDate(r.date, locale),
+                          })}
                         </p>
                       </div>
-                      <Button
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={() => setAnalyzed(isOpen ? null : r.id)}
-                      >
-                        <BarChart3 className="h-3.5 w-3.5" />{" "}
-                        {isOpen ? tr("surveys.actions.close") : tr("surveys.actions.viewResults")}
-                      </Button>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <p className="font-display text-2xl font-extrabold leading-none">
+                            {rep.score}%
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {tr("surveys.results.favorable", { status: rep.status.label })}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          className="gap-1.5"
+                          onClick={() => setAnalyzed(isOpen ? null : r.id)}
+                        >
+                          <BarChart3 className="h-3.5 w-3.5" />{" "}
+                          {isOpen ? tr("surveys.actions.close") : tr("surveys.actions.viewResults")}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                  {isOpen && (
-                    <div className="border-t border-border bg-background/60 p-4">
-                      <SurveyReport report={rep} />
-                    </div>
-                  )}
-                </Card>
-              );
-            })}
-            {filteredResults.length === 0 && (
+                    {isOpen && (
+                      <div className="border-t border-border bg-background/60 p-4">
+                        <SurveyReport report={rep} />
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
+            {model.all.length > 0 && filteredResults.length === 0 && (
               <Card className="p-6 text-center text-sm text-muted-foreground">
                 {tr("surveys.results.empty")}
               </Card>
@@ -499,7 +539,7 @@ function Surveys() {
         </div>
       )}
       <SurveyTemplateDialog
-        mode={dialog?.mode ?? null}
+        mode={canEdit || dialog?.mode === "view" ? (dialog?.mode ?? null) : null}
         template={dialog?.template}
         categoryId={dialog?.categoryId}
         categories={cats}
@@ -507,7 +547,7 @@ function Surveys() {
         onSave={saveTemplate}
       />
       <LaunchSurveyDialog
-        template={launching}
+        template={canEdit ? launching : null}
         areas={peopleAreas}
         countFor={countFor}
         onClose={() => setLaunching(null)}

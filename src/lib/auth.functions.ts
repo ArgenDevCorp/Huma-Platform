@@ -15,6 +15,7 @@ export type ClientSession = {
     organizationId: string;
     organizationName: string;
     organizationSlug: string;
+    organizationTimezone: string;
     role: MemberRole;
   }[];
   activeOrganizationId: string | null;
@@ -28,6 +29,7 @@ function toClient(session: Session): ClientSession {
       organizationId: m.organizationId,
       organizationName: m.organizationName,
       organizationSlug: m.organizationSlug,
+      organizationTimezone: m.organizationTimezone,
       role: m.role,
     })),
     activeOrganizationId: session.activeOrganizationId,

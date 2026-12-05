@@ -188,6 +188,7 @@ export default {
     title: "Cost of turnover",
     total: "Estimated cost of exits in the period",
     assumption: "Assumption: {cost} per replacement · edit",
+    assumptionReadOnly: "Assumption: {cost} per replacement",
     resignations: "Resignations",
     resignationsHint: "{count} voluntary exits",
     early: "Early exits (< 6 months)",

@@ -76,6 +76,9 @@ export default {
     invalidPhone: "Invalid phone number",
     invalidChildrenCount: "Enter a valid number",
     emergencyIncomplete: "Each contact needs a name and phone number",
+    pickFromList: "Pick an option from the list",
+    leadNotFound: "Pick a person from the list",
+    emergencyRelation: "Pick a relationship from the list for each contact",
   },
   toasts: {
     draftSaved: "Draft saved · {fileNumber}",
@@ -85,6 +88,11 @@ export default {
     hireCreated: "{name} hired · Employee ID {fileNumber}",
     viewRecord: "View record",
     draftDeleted: "Draft deleted",
+    draftSavedNoNumber: "Draft saved",
+    draftSavedHint:
+      "You can resume it from Payroll or Records. The employee ID is assigned on hire.",
+    preboardingFailed: "The hire was created, but we could not generate the pre-boarding link.",
+    emergencyFailed: "The hire was created, but we could not save the emergency contacts.",
   },
   review: {
     yes: "Yes",
@@ -120,6 +128,9 @@ export default {
     checkRed: "Check the fields marked in red.",
     goToOnboarding: "Go to Onboarding",
     confirm: "Complete hire",
+    saving: "Saving…",
+    emergencyRestricted:
+      "Emergency contacts and document details are completed by someone with edit access to Records.",
   },
   discard: {
     title: "Discard changes?",
@@ -138,5 +149,7 @@ export default {
     deleteDescription: "{name} · Employee ID {fileNumber}. This action cannot be undone.",
     back: "Back",
     confirmDelete: "Yes, delete",
+    noName: "No name",
+    deleteDescriptionNoNumber: "{name}. This action cannot be undone.",
   },
 };

@@ -64,6 +64,7 @@ export default {
       "Elegí a quién va. Las variables se completan con sus datos y el mail se abre en Gmail listo para enviar.",
     employee: "Colaborador",
     employeePlaceholder: "Elegí un colaborador",
+    noPeople: "No hay colaboradores activos con correo cargado.",
     date: "Fecha",
     subjectLabel: "Asunto:",
     copyText: "Copiar texto",

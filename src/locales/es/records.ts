@@ -172,6 +172,7 @@ export default {
     gender: "Género",
     hasChildren: "¿Tiene hijos?",
     yesCount: "Sí ({count})",
+    yes: "Sí",
     no: "No",
     residenceCountry: "País de residencia",
     joinedDate: "Fecha de ingreso",

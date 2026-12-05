@@ -1,6 +1,6 @@
 // Demo roster: ~276 active employees and ~34 exits since 2024, generated
 // with a fixed seed (always the same ones). Together with the named people in
-// sample-data they form the payroll used by Payroll, Records, Home and Analytics.
+// demo-people they form the demo org loaded by `bun run admin:seed-demo`.
 import type { Employee, Exit } from "@/lib/sample-data";
 
 export type Gender = "Mujer" | "Hombre" | "No binario";
