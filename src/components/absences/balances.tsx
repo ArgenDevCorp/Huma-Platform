@@ -18,6 +18,8 @@ import { useT } from "@/lib/i18n";
 import { useAbsenceAccess, useAbsenceMutations } from "@/lib/absences/hooks";
 import type { BalanceAdjustment, EmployeeVacationBalance } from "@/lib/absences/types";
 import { peopleErrorCode } from "@/lib/people/types";
+import { cn } from "@/lib/utils";
+import { formatDays } from "./shared";
 
 export function BalanceTable({
   balances,
@@ -28,7 +30,7 @@ export function BalanceTable({
   adjustments: BalanceAdjustment[];
   showEmployee?: boolean;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { canAdjust } = useAbsenceAccess();
   const [adjusting, setAdjusting] = useState<EmployeeVacationBalance | null>(null);
 
@@ -46,7 +48,9 @@ export function BalanceTable({
           <thead>
             <tr className="border-b text-left text-xs uppercase text-muted-foreground">
               {showEmployee && (
-                <th className="py-2 pr-3 font-semibold">{t("absences.balances.employee")}</th>
+                <th className="sticky left-0 bg-card py-2 pr-3 font-semibold">
+                  {t("absences.balances.employee")}
+                </th>
               )}
               <th className="py-2 pr-3 font-semibold">{t("absences.balances.seniority")}</th>
               <th className="py-2 pr-3 text-right font-semibold">
@@ -66,7 +70,7 @@ export function BalanceTable({
             {balances.map((b) => (
               <tr key={b.employeeId} className="border-b">
                 {showEmployee && (
-                  <td className="py-2 pr-3">
+                  <td className="sticky left-0 bg-card py-2 pr-3">
                     <div className="font-medium">{b.employeeName}</div>
                     <div className="text-xs text-muted-foreground">{b.departmentName}</div>
                   </td>
@@ -79,15 +83,30 @@ export function BalanceTable({
                     </Badge>
                   )}
                 </td>
-                <td className="py-2 pr-3 text-right tabular-nums">{b.entitlement}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">
-                  {b.adjustments > 0 ? `+${b.adjustments}` : b.adjustments}
+                  {formatDays(b.entitlement, lang)}
                 </td>
-                <td className="py-2 pr-3 text-right tabular-nums">{b.used}</td>
-                <td className="py-2 pr-3 text-right font-semibold tabular-nums">{b.balance}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">
+                  {formatDays(b.adjustments, lang, true)}
+                </td>
+                <td className="py-2 pr-3 text-right tabular-nums">{formatDays(b.used, lang)}</td>
+                <td
+                  className={cn(
+                    "py-2 pr-3 text-right font-semibold tabular-nums",
+                    b.balance < 0 && "text-destructive",
+                  )}
+                >
+                  {formatDays(b.balance, lang)}
+                </td>
                 <td className="py-2 text-right">
                   {canAdjust && (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setAdjusting(b)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`${t("absences.balances.adjust")} · ${b.employeeName}`}
+                      onClick={() => setAdjusting(b)}
+                    >
                       <SlidersHorizontal className="mr-1 h-4 w-4" aria-hidden />
                       {t("absences.balances.adjust")}
                     </Button>
@@ -117,7 +136,7 @@ function AdjustDialog({
   adjustments: BalanceAdjustment[];
   onClose: () => void;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { adjust } = useAbsenceMutations();
   const [days, setDays] = useState("");
   const [reason, setReason] = useState("");
@@ -129,9 +148,12 @@ function AdjustDialog({
     setError(null);
   }, [balance]);
 
+  const parsed = Number(days.trim().replace(",", "."));
+  const validDays = days.trim() !== "" && Number.isFinite(parsed) && parsed !== 0;
+
   const submit = () => {
-    if (!balance) return;
-    const n = Number(days.replace(",", "."));
+    if (!balance || adjust.isPending) return;
+    const n = parsed;
     if (
       !Number.isFinite(n) ||
       n === 0 ||
@@ -175,9 +197,23 @@ function AdjustDialog({
             <Input
               id="adjust-days"
               inputMode="decimal"
+              placeholder={t("absences.adjust.daysPlaceholder")}
               value={days}
-              onChange={(e) => setDays(e.target.value)}
+              onChange={(e) => {
+                setDays(e.target.value);
+                setError(null);
+              }}
             />
+            {balance && (
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {validDays
+                  ? t("absences.adjust.preview", {
+                      balance: formatDays(balance.balance, lang),
+                      result: formatDays(Math.round((balance.balance + parsed) * 10) / 10, lang),
+                    })
+                  : t("absences.adjust.current", { balance: formatDays(balance.balance, lang) })}
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="adjust-reason">{t("absences.adjust.reason")}</Label>
@@ -186,7 +222,10 @@ function AdjustDialog({
               maxLength={200}
               placeholder={t("absences.adjust.reasonPlaceholder")}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setError(null);
+              }}
             />
           </div>
           <div>
@@ -200,7 +239,7 @@ function AdjustDialog({
                 {adjustments.map((a) => (
                   <li key={a.id} className="flex justify-between gap-3">
                     <span className="truncate">{a.reason}</span>
-                    <span className="tabular-nums">{a.days > 0 ? `+${a.days}` : a.days}</span>
+                    <span className="tabular-nums">{formatDays(a.days, lang, true)}</span>
                   </li>
                 ))}
               </ul>
