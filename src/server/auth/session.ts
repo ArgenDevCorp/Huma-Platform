@@ -1,5 +1,6 @@
 import type { User } from "@supabase/supabase-js";
 import { setResponseStatus } from "@tanstack/react-start/server";
+import { DEFAULT_TIMEZONE } from "@/lib/org-today";
 import { createAuthClient, createUserClient } from "./clients";
 import {
   clearAuthCookies,
@@ -23,6 +24,8 @@ export type SessionMembership = {
   organizationId: string;
   organizationName: string;
   organizationSlug: string;
+  /** IANA zone that defines "today" for the organization (B2). */
+  organizationTimezone: string;
   role: MemberRole;
 };
 
@@ -95,7 +98,7 @@ type MembershipRow = {
   id: string;
   organization_id: string;
   role: MemberRole;
-  organizations: { name: string; slug: string } | null;
+  organizations: { name: string; slug: string; timezone: string } | null;
 };
 
 /**
@@ -123,7 +126,7 @@ export async function getSession(fresh?: CookieTokens): Promise<Session | null> 
       .maybeSingle(),
     db
       .from("memberships")
-      .select("id, organization_id, role, organizations(name, slug)")
+      .select("id, organization_id, role, organizations(name, slug, timezone)")
       .eq("user_id", user.id)
       .eq("status", "active")
       .order("created_at", { ascending: true }),
@@ -140,6 +143,7 @@ export async function getSession(fresh?: CookieTokens): Promise<Session | null> 
     organizationId: m.organization_id,
     organizationName: m.organizations?.name ?? "",
     organizationSlug: m.organizations?.slug ?? "",
+    organizationTimezone: m.organizations?.timezone ?? DEFAULT_TIMEZONE,
     role: m.role,
   }));
 

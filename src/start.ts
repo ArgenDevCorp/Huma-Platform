@@ -1,6 +1,7 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import { csrfMiddleware } from "./csrf";
+import { applyNoStore } from "./no-store";
 import { renderErrorPage } from "./lib/error-page";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
@@ -18,6 +19,13 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+// Outermost after CSRF so the branded error page is covered too.
+const noStoreMiddleware = createMiddleware().server(async ({ next }) => {
+  const result = await next();
+  applyNoStore(result instanceof Response ? result : result.response);
+  return result;
+});
+
 export const startInstance = createStart(() => ({
-  requestMiddleware: [csrfMiddleware, errorMiddleware],
+  requestMiddleware: [csrfMiddleware, noStoreMiddleware, errorMiddleware],
 }));

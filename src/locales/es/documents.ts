@@ -91,6 +91,7 @@ export default {
     selectAll: "Seleccionar todos",
     clear: "Limpiar",
     noResults: "Sin resultados.",
+    noRecipients: "Todavía no hay colaboradores activos para elegir.",
     summaryDocument: "Documento:",
     summaryRecipients: "Destinatarios:",
     dueDate: "Fecha de vencimiento (opcional)",

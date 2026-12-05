@@ -27,6 +27,7 @@ export default {
   clearFilters: "Clear filters",
   downloadCsv: "Download CSV",
   actions: "Actions",
+  retry: "Retry",
   noResults: "No results",
   showing: "Showing {from}–{to} of {total} available records",
   sampleNote: "Sample payroll: {count} people in the aggregate total.",

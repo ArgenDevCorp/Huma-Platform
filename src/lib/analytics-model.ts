@@ -1,6 +1,6 @@
 // Analytics metrics computed over the same payroll used by Payroll and Home.
 // Everything depends on the period (from/to) and the area chosen in the filters.
-import { activeOn, type PayrollPerson } from "@/lib/payroll-model";
+import { activeOn, type PayrollPerson } from "@/lib/people/model";
 import { translate } from "@/lib/i18n";
 
 export type Direction = "higherGood" | "lowerGood" | "neutral";

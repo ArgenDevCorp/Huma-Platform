@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { payrollModel } from "@/lib/payroll-model";
-import type { State } from "@/lib/people-store";
+import { buildPayrollModel } from "@/lib/people/model";
+import { demoRoster } from "@/lib/people/test-fixtures";
 import { DEFAULT_CATEGORIES } from "@/lib/survey-model";
 import {
   DEMO_RUNS,
@@ -10,19 +10,7 @@ import {
   runFromLaunched,
 } from "@/lib/survey-results";
 
-const base: State = {
-  overrides: {},
-  addedPeople: [],
-  startedOnboarding: [],
-  startedOffboarding: [],
-  exitDates: {},
-  exitDetails: {},
-  cancelledExits: [],
-  reactivated: [],
-  notifications: [],
-  preboardingLinks: {},
-};
-const people = payrollModel(base, "2026-10-30").all;
+const people = buildPayrollModel(demoRoster("2026-10-30"), "2026-10-30").all;
 const run = (id: string) => DEMO_RUNS.find((r) => r.id === id)!;
 
 describe("survey templates", () => {

@@ -16,6 +16,13 @@ export default {
     description:
       "Este link de pre-boarding no existe o ya no está activo. Pedile a RRHH que te envíe uno nuevo.",
   },
+  error: {
+    title: "No pudimos verificar tu link",
+    description:
+      "Hubo un problema al validar tu link de pre-boarding. Revisá tu conexión e intentá nuevamente.",
+    retry: "Reintentar",
+    retrying: "Reintentando…",
+  },
   success: {
     title: "¡Documentación enviada!",
     description:

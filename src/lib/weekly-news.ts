@@ -1,6 +1,6 @@
 // Weekly news for Home: upcoming hires, planned exits, birthdays,
 // anniversaries and company events. Each item links to where it can be acted on.
-import type { PayrollPerson } from "@/lib/payroll-model";
+import type { PayrollPerson } from "@/lib/people/model";
 import { peopleEvents } from "@/lib/people-events";
 import { translate, type Lang } from "@/lib/i18n";
 
@@ -164,7 +164,7 @@ export function weeklyNews(
         lang,
       ),
       date: p.joined,
-      link: { to: "/dashboard/onboarding", search: { person: p.name } },
+      link: { to: "/dashboard/onboarding", search: { person: p.id } },
     });
   }
 
@@ -177,7 +177,7 @@ export function weeklyNews(
       title: p.name,
       detail: translate("home.news.exit", { role: p.role, dept: p.dept }, lang),
       date: p.exitDate,
-      link: { to: "/dashboard/offboarding", search: { person: p.name } },
+      link: { to: "/dashboard/offboarding", search: { person: p.id } },
     });
   }
 

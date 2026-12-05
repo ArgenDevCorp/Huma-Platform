@@ -2,7 +2,8 @@
 
 Este documento describe cómo funciona el acceso a HUMA desde la fase B1: Supabase Auth
 (email + contraseña, solo por invitación), sesiones del lado del servidor y multi-tenant
-por organización con RLS en Postgres.
+por organización con RLS en Postgres. Los datos de personas que viven en la base desde
+B2, y cómo sembrar la demo, están en [`DATA.md`](./DATA.md).
 
 ## Cómo funcionan las sesiones
 
@@ -115,11 +116,21 @@ bun run admin:bootstrap -- --org "Nombre de la empresa" --slug nombre-empresa --
   Supabase, que solo entrega a miembros del equipo del proyecto y tiene un límite muy
   bajo de envíos: hay que configurar un SMTP propio antes de abrir el acceso.
 - **Sin MFA todavía.** El acceso es solo email + contraseña.
-- **Los datos de negocio siguen en `localStorage`** (nómina, legajos, documentos,
-  encuestas, etc.) hasta la fase B2. La autenticación protege el acceso a la app, pero
-  esos datos no están aislados por organización ni en el servidor.
+- **Personas en la base desde B2; el resto sigue en el navegador.** Nómina, legajos,
+  onboarding, offboarding, checklists, borradores y links de preboarding viven en
+  Postgres, aislados por organización (ver [`DATA.md`](./DATA.md)). Siguen en
+  `localStorage`/IndexedDB hasta B3/B5: archivos y documentos de legajos, archivos del
+  preboarding, documentos y firma, encuestas, plantillas de email, eventos propios del
+  calendario, metas de Analytics, personas del panel de administración, facturación,
+  configuración y notificaciones (estas, por organización).
+- **Datos sensibles sin cifrar a nivel de columna.** Documento, CUIL, banco y contactos
+  de emergencia están protegidos por RLS y requieren `records:edit`, pero no están
+  cifrados; queda para una fase posterior.
+- **El preboarding público no tiene rate limit propio.** El token es aleatorio y solo se
+  guarda su hash; conviene agregar un límite de intentos antes de abrir el acceso.
 - No hay UI para cambiar de organización activa (existe `switchOrganizationFn`).
-- `module_permissions` existe en la base pero la UI todavía no lo administra ni lo
-  aplica por módulo.
+- `module_permissions` se aplica en los módulos de personas (lectura y edición por
+  módulo, en la base y en la UI), pero todavía no hay pantalla para administrarlo: se
+  carga a mano en la base.
 - El listado de miembros hace un request a Supabase Auth por miembro para obtener el
   email; en organizaciones grandes conviene mover el email a `profiles` o a una vista.

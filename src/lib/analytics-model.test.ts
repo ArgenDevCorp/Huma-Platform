@@ -7,24 +7,12 @@ import {
   goalStatus,
   turnoverCost,
 } from "@/lib/analytics-model";
-import { activeOn, payrollModel } from "@/lib/payroll-model";
+import { activeOn, buildPayrollModel } from "@/lib/people/model";
+import { demoRoster } from "@/lib/people/test-fixtures";
 import { demoEmployees, demoExits } from "@/lib/demo-roster";
-import type { State } from "@/lib/people-store";
 
 const TODAY = "2026-10-30";
-const base: State = {
-  overrides: {},
-  addedPeople: [],
-  startedOnboarding: [],
-  startedOffboarding: [],
-  exitDates: {},
-  exitDetails: {},
-  cancelledExits: [],
-  reactivated: [],
-  notifications: [],
-  preboardingLinks: {},
-};
-const model = payrollModel(base, TODAY);
+const model = buildPayrollModel(demoRoster(TODAY), TODAY);
 const ytd = analyticsModel(model.all, { from: "2026-01-01", to: TODAY, area: "all", today: TODAY });
 const kpi = (key: string, a = ytd) => a.kpis.find((k) => k.key === key)!;
 

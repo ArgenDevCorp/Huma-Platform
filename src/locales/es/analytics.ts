@@ -188,6 +188,7 @@ export default {
     title: "Costo de la rotación",
     total: "Costo estimado de las bajas del período",
     assumption: "Supuesto: {cost} por reemplazo · editar",
+    assumptionReadOnly: "Supuesto: {cost} por reemplazo",
     resignations: "Renuncias",
     resignationsHint: "{count} bajas voluntarias",
     early: "Bajas tempranas (< 6 meses)",

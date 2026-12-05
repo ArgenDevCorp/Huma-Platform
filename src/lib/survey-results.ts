@@ -1,7 +1,7 @@
 // Survey results: per-person answers (demo data, generated with a fixed seed
 // from the real payroll) and the analysis computed ONLY from those answers.
 // That way every chart, insight and comment matches that survey's questions.
-import { activeOn, type PayrollPerson } from "@/lib/payroll-model";
+import { activeOn, type PayrollPerson } from "@/lib/people/model";
 import { translate } from "@/lib/i18n";
 import {
   DEFAULT_CATEGORIES,
@@ -430,7 +430,12 @@ export function invitedFor(run: SurveyRun, people: PayrollPerson[]): PayrollPers
   );
   if (run.audience === "recent-hires")
     pool = pool.filter((p) => monthsBetween(p.joined, run.date) <= 5);
-  pool.sort((a, b) => a.id.localeCompare(b.id));
+  // File numbers are stable across seeded orgs; employee ids are random uuids.
+  pool.sort(
+    (a, b) =>
+      a.fileNumber.localeCompare(b.fileNumber, undefined, { numeric: true }) ||
+      a.id.localeCompare(b.id),
+  );
   if (run.invited && run.invited < pool.length) {
     const rand = rng(hash(`${run.id}-invited`));
     pool = pool

@@ -11,8 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { usePeopleStore } from "@/lib/people-store";
-import { payrollModel } from "@/lib/payroll-model";
+import { usePayrollModel } from "@/lib/people/hooks";
 import { readCustomEvents } from "@/lib/calendar-store";
 import { greetingName, readCurrentUser } from "@/lib/current-user";
 import {
@@ -150,21 +149,16 @@ function NewsRow({ item, today }: { item: NewsItem; today: string }) {
 function Home() {
   // Same data as Payroll, Onboarding and Calendar.
   const { t, lang } = useT();
-  const store = usePeopleStore();
-  const today = new Date().toLocaleDateString("sv-SE");
-  const model = useMemo(() => payrollModel(store, today), [store, today]);
+  const model = usePayrollModel();
+  const { today } = model;
   const onboardingIds = useMemo(
     () =>
       new Set(
         model.all
-          .filter(
-            (p) =>
-              (store.overrides[p.id] ?? store.overrides[p.name]) === "onboarding" ||
-              p.lifecycle === "Próximo ingreso",
-          )
+          .filter((p) => p.stage === "onboarding" || p.lifecycle === "Próximo ingreso")
           .map((p) => p.id),
       ),
-    [model, store.overrides],
+    [model],
   );
   // Name and custom events live in the browser: they are read on mount.
   const [name, setName] = useState("");

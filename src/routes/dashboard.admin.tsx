@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,8 +53,7 @@ import {
   writePlanId,
   type Plan,
 } from "@/lib/plans";
-import { usePeopleStore } from "@/lib/people-store";
-import { payrollModel } from "@/lib/payroll-model";
+import { usePayrollModel } from "@/lib/people/hooks";
 import { translate, useT } from "@/lib/i18n";
 import {
   Select,
@@ -279,9 +278,8 @@ function Admin() {
   const today = new Date().toLocaleDateString("sv-SE");
   const [billing, setBilling] = useState<Billing | null>(null);
   const [fx, setFx] = useState<FxRates | null>(null);
-  // The price depends on the payroll's active employees.
-  const store = usePeopleStore();
-  const seats = useMemo(() => payrollModel(store, today).active.length, [store, today]);
+  // The price depends on the payroll's active employees (server roster).
+  const seats = usePayrollModel().active.length;
   useEffect(() => {
     // "Resumen" was renamed "Inicio": permissions saved under the old name are kept.
     try {

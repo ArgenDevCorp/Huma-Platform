@@ -64,6 +64,7 @@ export default {
       "Choose the recipient. Variables are filled in with their data and the email opens in Gmail, ready to send.",
     employee: "Employee",
     employeePlaceholder: "Choose an employee",
+    noPeople: "There are no active employees with an email on file.",
     date: "Date",
     subjectLabel: "Subject:",
     copyText: "Copy text",

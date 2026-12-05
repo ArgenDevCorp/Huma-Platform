@@ -4,8 +4,7 @@ import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { usePeopleStore } from "@/lib/people-store";
-import { payrollModel } from "@/lib/payroll-model";
+import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
 import {
   DEFAULT_GOALS,
   analyticsModel,
@@ -92,7 +91,20 @@ import { ChartCard } from "@/components/chart-card";
 export const Route = createFileRoute("/dashboard/analytics")({
   head: () => humaHead(translate("analytics.meta.title"), translate("analytics.meta.description")),
   component: Analytics,
+  pendingComponent: () => <PeopleNotice messageKey="people.loading" />,
+  errorComponent: () => <PeopleNotice messageKey="people.errors.failed" />,
 });
+
+/** Page title plus a single message (loading, error, empty roster or no access). */
+function PeopleNotice({ messageKey }: { messageKey: string }) {
+  const { t } = useT();
+  return (
+    <div className="space-y-10">
+      <PageTitle>{t("analytics.pageTitle")}</PageTitle>
+      <Card className="p-6 text-center text-sm text-muted-foreground">{t(messageKey)}</Card>
+    </div>
+  );
+}
 
 // ---------- Brief palette: plum, lime, pink, lilac and light blue (data and UI) ----------
 const VIOLET = "#3A1747"; // plum
@@ -290,17 +302,24 @@ const MONTH_LONG_KEYS = [
 // ---------- Page ----------
 function Analytics() {
   const { t, lang } = useT();
-  const [from, setFrom] = useState<Date | undefined>(new Date(new Date().getFullYear(), 0, 1));
-  const [to, setTo] = useState<Date | undefined>(new Date());
+  // People come from the server roster; "today" is the organization's date.
+  const model = usePayrollModel();
+  const today = model.today;
+  const people = model.all;
+  const access = useModuleAccess().analytics;
+  const canEdit = access === "edit";
+  const [from, setFrom] = useState<Date | undefined>(
+    () => new Date(`${today.slice(0, 4)}-01-01T12:00:00`),
+  );
+  const [to, setTo] = useState<Date | undefined>(() => new Date(`${today}T12:00:00`));
   const [month, setMonth] = useState<string>("all");
-  const [year, setYear] = useState<string>(String(new Date().getFullYear()));
+  const [year, setYear] = useState<string>(() => today.slice(0, 4));
   const [area, setArea] = useState<string>("all");
   const [section, setSection] = useState<(typeof SECTIONS)[number]["id"]>("overview");
   const [downloadOpen, setDownloadOpen] = useState(false);
 
   // Month and year set the period; "Desde" and "Hasta" allow adjusting it by hand.
   const isoOf = (d: Date) => d.toLocaleDateString("sv-SE");
-  const today = isoOf(new Date());
   const applyPeriod = (y: string, m: string) => {
     const start = m === "all" ? `${y}-01-01` : `${y}-${m.padStart(2, "0")}-01`;
     const endDate = m === "all" ? new Date(Number(y), 11, 31) : new Date(Number(y), Number(m), 0);
@@ -308,8 +327,6 @@ function Analytics() {
     setFrom(new Date(`${start}T12:00:00`));
     setTo(new Date(`${end}T12:00:00`));
   };
-  const store = usePeopleStore();
-  const people = useMemo(() => payrollModel(store, today).all, [store, today]);
   const a = useMemo(
     () =>
       analyticsModel(people, {
@@ -544,6 +561,9 @@ function Analytics() {
     },
   ];
 
+  if (access === "none") return <PeopleNotice messageKey="people.noAccess" />;
+  if (people.length === 0) return <PeopleNotice messageKey="people.empty" />;
+
   return (
     <div className="space-y-10">
       {/* Title + period */}
@@ -723,14 +743,16 @@ function Analytics() {
                   <Target className="h-4 w-4 text-primary" />
                   <h3 className="font-semibold">{t("analytics.goals.title")}</h3>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => setGoalsOpen(true)}
-                >
-                  <Pencil className="h-3.5 w-3.5" /> {t("analytics.goals.edit")}
-                </Button>
+                {canEdit && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={() => setGoalsOpen(true)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> {t("analytics.goals.edit")}
+                  </Button>
+                )}
               </div>
               <ul className="mt-4 space-y-2">
                 {goalRows.map((g) => (
@@ -910,13 +932,19 @@ function Analytics() {
             <div>
               <p className="text-xs text-muted-foreground">{t("analytics.cost.total")}</p>
               <p className="mt-1 font-display text-4xl font-extrabold">{usd(cost.total)}</p>
-              <button
-                type="button"
-                onClick={() => setGoalsOpen(true)}
-                className="mt-1 text-xs font-medium text-primary hover:underline"
-              >
-                {t("analytics.cost.assumption", { cost: usd(goals.costPerExit) })}
-              </button>
+              {canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => setGoalsOpen(true)}
+                  className="mt-1 text-xs font-medium text-primary hover:underline"
+                >
+                  {t("analytics.cost.assumption", { cost: usd(goals.costPerExit) })}
+                </button>
+              ) : (
+                <p className="mt-1 text-xs font-medium text-muted-foreground">
+                  {t("analytics.cost.assumptionReadOnly", { cost: usd(goals.costPerExit) })}
+                </p>
+              )}
             </div>
             {[
               {
@@ -1746,7 +1774,12 @@ function Analytics() {
         </section>
       )}
 
-      <GoalsDialog open={goalsOpen} onOpenChange={setGoalsOpen} goals={goals} onSave={saveGoals} />
+      <GoalsDialog
+        open={canEdit && goalsOpen}
+        onOpenChange={setGoalsOpen}
+        goals={goals}
+        onSave={saveGoals}
+      />
       <DownloadDialog
         open={downloadOpen}
         onOpenChange={setDownloadOpen}

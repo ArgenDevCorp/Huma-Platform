@@ -1,0 +1,122 @@
+/**
+ * `usePeopleActions()` (design 3.4): async replacements for `peopleStore.*`. Each action
+ * calls its server function, invalidates `['people', orgId]`, pushes the same notification
+ * as before and resolves; on failure it rejects with a `PeopleActionError` whose `code`
+ * maps to `t('people.errors.<code>')`.
+ */
+import { useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import {
+  cancelExitFn,
+  completeOffboardingFn,
+  completeOnboardingFn,
+  deleteDraftFn,
+  hireEmployeeFn,
+  issuePreboardingLinkFn,
+  previewNextFileNumberFn,
+  reactivateEmployeeFn,
+  saveDraftFn,
+  startOffboardingFn,
+  startOnboardingFn,
+  updateEmployeeFn,
+  updateEmployeePersonalFn,
+  updateEmployeeSensitiveFn,
+} from "@/lib/people.functions";
+import { notify, setNotificationScope } from "@/lib/notification-store";
+import { useActiveOrg } from "./hooks";
+import { peopleKeys } from "./queries";
+import type {
+  EmployeePatch,
+  HireInput,
+  PersonalPatch,
+  SensitivePatch,
+  StartOffboardingInput,
+} from "./schemas";
+import { peopleErrorCode, type DraftPayload, type PeopleErrorCode } from "./types";
+
+export class PeopleActionError extends Error {
+  constructor(
+    public readonly code: PeopleErrorCode,
+    options?: { cause?: unknown },
+  ) {
+    super(code, options);
+    this.name = "PeopleActionError";
+  }
+}
+
+type PersonRef = { id: string; name: string };
+export type OffboardingDetails = Omit<StartOffboardingInput, "employeeId">;
+
+export function usePeopleActions() {
+  const { orgId } = useActiveOrg();
+  const queryClient = useQueryClient();
+
+  return useMemo(() => {
+    /** Runs a server call; on success invalidates the org's people data and runs `after`. */
+    async function run<T>(call: () => Promise<T>, after?: (result: T) => void): Promise<T> {
+      let result: T;
+      try {
+        result = await call();
+      } catch (error) {
+        throw new PeopleActionError(peopleErrorCode(error), { cause: error });
+      }
+      await queryClient.invalidateQueries({ queryKey: peopleKeys.all(orgId) });
+      if (after) {
+        setNotificationScope(orgId);
+        after(result);
+      }
+      return result;
+    }
+
+    const byId = (person: PersonRef) => ({ data: { employeeId: person.id } });
+
+    return {
+      startOnboarding: (person: PersonRef) =>
+        run(
+          () => startOnboardingFn(byId(person)),
+          () => notify.onboardingStarted(person.name),
+        ),
+      completeOnboarding: (person: PersonRef) => run(() => completeOnboardingFn(byId(person))),
+      startOffboarding: (person: PersonRef, details: OffboardingDetails) =>
+        run(
+          () => startOffboardingFn({ data: { employeeId: person.id, ...details } }),
+          () => notify.exitStarted(person.name, details.exitDate),
+        ),
+      cancelExit: (person: PersonRef) =>
+        run(
+          () => cancelExitFn(byId(person)),
+          () => notify.exitCancelled(person.name),
+        ),
+      completeOffboarding: (person: PersonRef) => run(() => completeOffboardingFn(byId(person))),
+      reactivateToPayroll: (person: PersonRef) =>
+        run(
+          () => reactivateEmployeeFn(byId(person)),
+          () => notify.reactivated(person.name),
+        ),
+      /** One call; `startOnboarding` in the input replaces the second call of the old flow. */
+      hire: (input: HireInput) =>
+        run(
+          () => hireEmployeeFn({ data: input }),
+          (r) => {
+            const name = `${input.employee.firstName} ${input.employee.lastName ?? ""}`.trim();
+            notify.newHire(name, r.fileNumber);
+            if (input.startOnboarding) notify.onboardingStarted(name);
+          },
+        ),
+      nextFileNumber: async () => (await previewNextFileNumberFn()).fileNumber,
+      saveDraft: (payload: DraftPayload, draftId?: string) =>
+        run(() => saveDraftFn({ data: { id: draftId, payload } })),
+      removeDraft: (id: string) => run(() => deleteDraftFn({ data: { id } })),
+      preboardingLink: (person: { id: string }) =>
+        run(() => issuePreboardingLinkFn({ data: { employeeId: person.id } })),
+      updateEmployee: (employeeId: string, patch: EmployeePatch) =>
+        run(() => updateEmployeeFn({ data: { employeeId, patch } })),
+      updatePersonal: (employeeId: string, patch: PersonalPatch) =>
+        run(() => updateEmployeePersonalFn({ data: { employeeId, patch } })),
+      updateSensitive: (employeeId: string, patch: SensitivePatch) =>
+        run(() => updateEmployeeSensitiveFn({ data: { employeeId, patch } })),
+    };
+  }, [orgId, queryClient]);
+}
+
+export type PeopleActions = ReturnType<typeof usePeopleActions>;

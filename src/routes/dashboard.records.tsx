@@ -58,10 +58,16 @@ import {
   SelectTrigger as UiSelectTrigger,
   SelectValue as UiSelectValue,
 } from "@/components/ui/select";
-import { personnelRecords, employees } from "@/lib/sample-data";
 import { NewHireWizard, PendingDrafts } from "@/components/new-hire-wizard";
-import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
-import { usePeopleStore } from "@/lib/people-store";
+import type { PayrollPerson } from "@/lib/people/model";
+import { useEmployeeDetail, useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
+import {
+  EMERGENCY_RELATION_LABEL,
+  LANGUAGE_LABEL,
+  WIZARD_GENDER_LABEL,
+  parseFileNumber,
+} from "@/lib/people/mapping";
+import { peopleErrorCode, type EmployeeDetail } from "@/lib/people/types";
 import { cn } from "@/lib/utils";
 import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER, docCategoryLabel } from "@/lib/doc-categories";
 import { translate, useT } from "@/lib/i18n";
@@ -78,28 +84,34 @@ export const Route = createFileRoute("/dashboard/records")({
 });
 
 type EnrichedRecord = {
+  /** Employee uuid. */
+  id: string;
+  /** "LG-0001" */
   fileNumber: string;
   name: string;
   area: string;
   country: string;
   role: string;
-  hasPdf: boolean;
   joinedYear: number | null;
   joinedIso: string;
   lifecycle?: PayrollPerson["lifecycle"];
 };
 
-const enriched: EnrichedRecord[] = personnelRecords.map((r) => {
-  const emp = employees.find((e) => e.name === r.name);
-  const iso = emp?.joined ?? "";
-  return {
-    ...r,
-    joinedIso: iso,
-    joinedYear: iso ? Number(iso.slice(0, 4)) : null,
-  };
-});
+/**
+ * Legacy keys (file number) are only trusted for the ten preset records LG-0001…LG-0010:
+ * the same people before and after the seed. Higher numbers now belong to other people.
+ */
+function legacyKeyFor(r: EnrichedRecord): string | null {
+  const n = parseFileNumber(r.fileNumber);
+  return n !== null && n <= 10 ? r.fileNumber : null;
+}
 
-const ENRICHED_BY_NAME = new Map(enriched.map((r) => [r.name, r]));
+/** Record docs of this person: keyed by employee uuid, or by preset file number (design 3.5). */
+function docBelongsTo(doc: RecordDoc, r: EnrichedRecord): boolean {
+  if (doc.personId === r.id) return true;
+  const legacy = legacyKeyFor(r);
+  return legacy !== null && doc.personId === legacy;
+}
 
 type SortKey = "fileNumber" | "name" | "area" | "country" | "role";
 type SortDir = "asc" | "desc";
@@ -131,13 +143,15 @@ function SortHeader({
   );
 }
 
-// Demographic mock for the record detail
+const DASH = "—";
+
+/** Record detail as shown on screen. `null` booleans mean "no data" and render as "—". */
 type RecordDetail = {
   idNumber: string;
   nationality: string;
   gender: string;
-  hasChildren: boolean;
-  childrenCount?: number;
+  hasChildren: boolean | null;
+  childrenCount: number | null;
   residenceCountry: string;
   joinedDate: string;
   birthDate: string;
@@ -146,37 +160,41 @@ type RecordDetail = {
   emergencyRelation: string;
   emergencyPhone: string;
   personalEmail: string;
-  hasUniversity: boolean;
-  career?: string;
+  hasUniversity: boolean | null;
+  career: string | null;
   nativeLanguage: string;
   secondaryLanguages: string[];
 };
 
-function detailFor(r: EnrichedRecord): RecordDetail {
-  const seed = r.fileNumber.length + r.name.length;
-  const genders: RecordDetail["gender"][] = [
-    "Femenino",
-    "Masculino",
-    "Ninguna de las dos me representa",
-  ];
+/**
+ * Server detail → display values. Sensitive data (document, emergency contact) only comes
+ * back for records editors; otherwise it shows "—".
+ */
+function toRecordDetail({ employee, personal, sensitive }: EmployeeDetail): RecordDetail {
+  const contact = sensitive?.emergencyContacts[0];
+  const gender = employee.gender
+    ? employee.gender === "other" && employee.genderOther
+      ? employee.genderOther
+      : WIZARD_GENDER_LABEL[employee.gender]
+    : DASH;
   return {
-    idNumber: `${30_000_000 + seed * 12345}`,
-    nationality: r.country === "Argentina" ? "Argentina" : r.country,
-    gender: genders[seed % 3],
-    hasChildren: seed % 2 === 0,
-    childrenCount: seed % 2 === 0 ? (seed % 3) + 1 : undefined,
-    residenceCountry: r.country,
-    joinedDate: r.joinedIso || "2023-05-10",
-    birthDate: `199${seed % 10}-0${(seed % 8) + 1}-1${seed % 8}`,
-    phone: `+54 9 11 5${seed}${seed}${seed}-${1000 + seed}`,
-    emergencyName: seed % 2 === 0 ? "María López" : "Carlos Pérez",
-    emergencyRelation: seed % 2 === 0 ? "Madre" : "Hermano",
-    emergencyPhone: `+54 9 11 4${seed}${seed}${seed}-${2000 + seed}`,
-    personalEmail: `${r.name.toLowerCase().split(" ")[0]}@gmail.com`,
-    hasUniversity: seed % 3 !== 0,
-    career: seed % 3 !== 0 ? "Lic. en Administración" : undefined,
-    nativeLanguage: "Español",
-    secondaryLanguages: seed % 2 === 0 ? ["Inglés", "Portugués"] : ["Inglés"],
+    idNumber: sensitive?.documentNumber || DASH,
+    nationality: personal?.nationality || DASH,
+    gender,
+    hasChildren: personal ? personal.hasChildren : null,
+    childrenCount: personal?.childrenCount ?? null,
+    residenceCountry: personal?.residenceCountry || employee.country || DASH,
+    joinedDate: employee.hireDate,
+    birthDate: employee.birthDate || DASH,
+    phone: personal?.phone || DASH,
+    emergencyName: contact?.name || DASH,
+    emergencyRelation: contact ? EMERGENCY_RELATION_LABEL[contact.relation] : DASH,
+    emergencyPhone: contact?.phone || DASH,
+    personalEmail: personal?.personalEmail || DASH,
+    hasUniversity: personal ? personal.hasUniversity : null,
+    career: personal?.career ?? null,
+    nativeLanguage: personal?.nativeLanguage ? LANGUAGE_LABEL[personal.nativeLanguage] : DASH,
+    secondaryLanguages: (personal?.secondaryLanguages ?? []).map((l) => LANGUAGE_LABEL[l]),
   };
 }
 
@@ -218,9 +236,14 @@ type DocFolder = {
 
 // Folders created by hand, per record.
 const FOLDERS_KEY = "huma-legajo-folders";
-function readCustomFolders(personId: string): { id: string; name: string }[] {
+/** Keyed by employee uuid; the legacy file-number key is read only as a fallback. */
+function readCustomFolders(
+  personId: string,
+  legacyKey: string | null,
+): { id: string; name: string }[] {
   try {
-    return JSON.parse(localStorage.getItem(FOLDERS_KEY) || "{}")[personId] ?? [];
+    const all = JSON.parse(localStorage.getItem(FOLDERS_KEY) || "{}");
+    return all[personId] ?? (legacyKey ? all[legacyKey] : undefined) ?? [];
   } catch {
     return [];
   }
@@ -614,41 +637,87 @@ function FolderAccordion({ f }: { f: DocFolder }) {
   );
 }
 
-function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
+function RecordDetailFields({ name, d }: { name: string; d: RecordDetail }) {
   const { t } = useT();
-  const people = usePeopleStore();
-  const person = people.addedPeople.find((p) => p.id === r.fileNumber);
-  const d: RecordDetail = person
-    ? {
-        idNumber: person.docNumber,
-        nationality: person.nationality,
-        gender: person.gender,
-        hasChildren: person.hasChildren,
-        childrenCount: person.childrenCount,
-        residenceCountry: person.country,
-        joinedDate: person.joined,
-        birthDate: person.birthday,
-        phone: person.phone,
-        emergencyName: person.emergency[0]?.name ?? "—",
-        emergencyRelation: person.emergency[0]?.relation ?? "—",
-        emergencyPhone: person.emergency[0]?.phone ?? "—",
-        personalEmail: person.personalEmail,
-        hasUniversity: person.hasUniversity,
-        career: person.career,
-        nativeLanguage: person.nativeLanguage,
-        secondaryLanguages: person.secondaryLanguages,
-      }
-    : detailFor(r);
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <DetailField label={t("records.detail.fullName")} value={name} />
+        <DetailField label={t("records.detail.idNumber")} value={d.idNumber} />
+        <DetailField label={t("records.detail.nationality")} value={d.nationality} />
+        <DetailField label={t("records.detail.gender")} value={d.gender} />
+        <DetailField
+          label={t("records.detail.hasChildren")}
+          value={
+            d.hasChildren === null
+              ? DASH
+              : d.hasChildren
+                ? d.childrenCount !== null
+                  ? t("records.detail.yesCount", { count: String(d.childrenCount) })
+                  : t("records.detail.yes")
+                : t("records.detail.no")
+          }
+        />
+        <DetailField label={t("records.detail.residenceCountry")} value={d.residenceCountry} />
+        <DetailField label={t("records.detail.joinedDate")} value={d.joinedDate} />
+        <DetailField label={t("records.detail.birthDate")} value={d.birthDate} />
+        <DetailField label={t("records.detail.phone")} value={d.phone} />
+        <DetailField
+          label={t("records.detail.personalEmail")}
+          value={
+            d.personalEmail === DASH ? (
+              DASH
+            ) : (
+              <span className="text-primary">{d.personalEmail}</span>
+            )
+          }
+        />
+        <DetailField label={t("records.detail.nativeLanguage")} value={d.nativeLanguage} />
+        <DetailField
+          label={t("records.detail.secondaryLanguages")}
+          value={d.secondaryLanguages.length ? d.secondaryLanguages.join(", ") : DASH}
+        />
+        <DetailField
+          label={t("records.detail.university")}
+          value={
+            d.hasUniversity === null
+              ? DASH
+              : d.hasUniversity
+                ? d.career
+                  ? t("records.detail.yesCareer", { career: d.career })
+                  : t("records.detail.yes")
+                : t("records.detail.no")
+          }
+        />
+      </div>
+
+      <div className="rounded-xl border border-border bg-muted/30 p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {t("records.detail.emergencyContact")}
+        </p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-3">
+          <DetailField label={t("records.detail.emergencyName")} value={d.emergencyName} />
+          <DetailField label={t("records.detail.emergencyRelation")} value={d.emergencyRelation} />
+          <DetailField label={t("records.detail.emergencyPhone")} value={d.emergencyPhone} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function RecordDetailPanel({ r, canEdit }: { r: EnrichedRecord; canEdit: boolean }) {
+  const { t } = useT();
+  const detail = useEmployeeDetail(r.id);
+  const d = useMemo(() => (detail.data ? toRecordDetail(detail.data) : null), [detail.data]);
+  const legacyKey = legacyKeyFor(r);
   const [docsOpen, setDocsOpen] = useState(true);
   const [customFolders, setCustomFolders] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => setCustomFolders(readCustomFolders(r.fileNumber)), [r.fileNumber]);
+  useEffect(() => setCustomFolders(readCustomFolders(r.id, legacyKey)), [r.id, legacyKey]);
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const storeDocs = useRecordDocs();
   const merged = useMemo(() => {
-    const mine = storeDocs.filter(
-      (doc) => doc.personId === r.fileNumber || doc.personName === r.name,
-    );
+    const mine = storeDocs.filter((doc) => docBelongsTo(doc, r));
     const folders: DocFolder[] = [
       ...DEFAULT_FOLDERS,
       ...customFolders.map((c) => ({
@@ -676,7 +745,7 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
         }));
       return extra.length ? { ...f, files: [...extra, ...f.files] } : f;
     });
-  }, [customFolders, storeDocs, r.fileNumber, r.name, t]);
+  }, [customFolders, storeDocs, r, t]);
   const createFolder = () => {
     const name = newFolder?.trim();
     if (!name) return;
@@ -686,7 +755,7 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
     }
     const next = [...customFolders, { id: `f-${Date.now()}`, name }];
     setCustomFolders(next);
-    writeCustomFolders(r.fileNumber, next);
+    writeCustomFolders(r.id, next);
     setNewFolder(null);
     toast.success(t("records.newFolder.created", { name }));
   };
@@ -702,52 +771,17 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <DetailField label={t("records.detail.fullName")} value={r.name} />
-        <DetailField label={t("records.detail.idNumber")} value={d.idNumber} />
-        <DetailField label={t("records.detail.nationality")} value={d.nationality} />
-        <DetailField label={t("records.detail.gender")} value={d.gender} />
-        <DetailField
-          label={t("records.detail.hasChildren")}
-          value={
-            d.hasChildren
-              ? t("records.detail.yesCount", { count: String(d.childrenCount) })
-              : t("records.detail.no")
-          }
-        />
-        <DetailField label={t("records.detail.residenceCountry")} value={d.residenceCountry} />
-        <DetailField label={t("records.detail.joinedDate")} value={d.joinedDate} />
-        <DetailField label={t("records.detail.birthDate")} value={d.birthDate} />
-        <DetailField label={t("records.detail.phone")} value={d.phone} />
-        <DetailField
-          label={t("records.detail.personalEmail")}
-          value={<span className="text-primary">{d.personalEmail}</span>}
-        />
-        <DetailField label={t("records.detail.nativeLanguage")} value={d.nativeLanguage} />
-        <DetailField
-          label={t("records.detail.secondaryLanguages")}
-          value={d.secondaryLanguages.join(", ")}
-        />
-        <DetailField
-          label={t("records.detail.university")}
-          value={
-            d.hasUniversity
-              ? t("records.detail.yesCareer", { career: d.career ?? "" })
-              : t("records.detail.no")
-          }
-        />
-      </div>
-
-      <div className="rounded-xl border border-border bg-muted/30 p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t("records.detail.emergencyContact")}
+      {d ? (
+        <RecordDetailFields name={r.name} d={d} />
+      ) : detail.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t(`people.errors.${peopleErrorCode(detail.error)}`)}
         </p>
-        <div className="mt-2 grid gap-3 sm:grid-cols-3">
-          <DetailField label={t("records.detail.emergencyName")} value={d.emergencyName} />
-          <DetailField label={t("records.detail.emergencyRelation")} value={d.emergencyRelation} />
-          <DetailField label={t("records.detail.emergencyPhone")} value={d.emergencyPhone} />
-        </div>
-      </div>
+      ) : (
+        <p className="text-sm text-muted-foreground" aria-busy="true">
+          {t("people.loading")}
+        </p>
+      )}
 
       <div className="h-px bg-border" />
 
@@ -763,19 +797,21 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
             </span>
             {docsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => setNewFolder("")}
-            >
-              <FolderPlus className="h-3.5 w-3.5" /> {t("records.detail.createFolder")}
-            </Button>
-            <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
-              <Upload className="h-3.5 w-3.5" /> {t("records.detail.uploadFile")}
-            </Button>
-          </div>
+          {canEdit && (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setNewFolder("")}
+              >
+                <FolderPlus className="h-3.5 w-3.5" /> {t("records.detail.createFolder")}
+              </Button>
+              <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
+                <Upload className="h-3.5 w-3.5" /> {t("records.detail.uploadFile")}
+              </Button>
+            </div>
+          )}
         </div>
         {docsOpen && (
           <div className="mt-3 space-y-2">
@@ -789,7 +825,7 @@ function RecordDetailPanel({ r }: { r: EnrichedRecord }) {
       <UploadWizard
         open={uploadOpen}
         onOpenChange={setUploadOpen}
-        personId={r.fileNumber}
+        personId={r.id}
         personName={r.name}
         extraFolders={customFolders.map((c) => c.name)}
       />
@@ -835,6 +871,30 @@ const PAGE_SIZE = 25;
 
 function RecordsPage() {
   const { t } = useT();
+  const access = useModuleAccess();
+  if (access.records === "none") {
+    return (
+      <div className="space-y-8">
+        <div>
+          <PageTitle>{t("records.page.title")}</PageTitle>
+          <p className="text-sm text-muted-foreground">{t("records.page.subtitle")}</p>
+        </div>
+        <Card className="p-6 text-center text-sm text-muted-foreground">
+          {t("people.noAccess")}
+        </Card>
+      </div>
+    );
+  }
+  return (
+    <RecordsList
+      canEditRecords={access.records === "edit"}
+      canHire={access.records === "edit" || access.payroll === "edit"}
+    />
+  );
+}
+
+function RecordsList({ canEditRecords, canHire }: { canEditRecords: boolean; canHire: boolean }) {
+  const { t } = useT();
   const recordDocs = useRecordDocs();
   const [page, setPage] = useState(0);
   const [q, setQ] = useState("");
@@ -846,35 +906,36 @@ function RecordsPage() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [uploadFor, setUploadFor] = useState<EnrichedRecord | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
-  const store = usePeopleStore();
+  const model = usePayrollModel();
   const allRecords = useMemo<EnrichedRecord[]>(
     () =>
-      payrollModel(store, new Date().toLocaleDateString("sv-SE")).all.map((p) => {
-        const seed = ENRICHED_BY_NAME.get(p.name);
-        return {
-          fileNumber: seed?.fileNumber ?? p.id,
-          name: p.name ?? t("records.table.unnamed"),
-          area: p.dept ?? "—",
-          country: p.country ?? "—",
-          role: p.role ?? "—",
-          hasPdf: seed?.hasPdf ?? false,
-          joinedIso: p.joined ?? "",
-          joinedYear: p.joined ? Number(String(p.joined).slice(0, 4)) : null,
-          lifecycle: p.lifecycle,
-        };
-      }),
-    [store, t],
+      model.all.map((p) => ({
+        id: p.id,
+        fileNumber: p.fileNumber,
+        name: p.name || t("records.table.unnamed"),
+        area: p.dept || "—",
+        country: p.country || "—",
+        role: p.role || "—",
+        joinedIso: p.joined ?? "",
+        joinedYear: p.joined ? Number(String(p.joined).slice(0, 4)) : null,
+        lifecycle: p.lifecycle,
+      })),
+    [model.all, t],
   );
+  // New links pass the employee uuid; old links may still carry a file number or a name.
   const { person: targetPerson } = Route.useSearch();
   useEffect(() => {
     if (!targetPerson) return;
-    const person = allRecords.find((r) => r.name === targetPerson || r.fileNumber === targetPerson);
+    const person =
+      allRecords.find((r) => r.id === targetPerson) ??
+      allRecords.find((r) => r.fileNumber === targetPerson) ??
+      allRecords.find((r) => r.name === targetPerson);
     if (person) {
       setQ(person.name);
       setArea("all");
       setCountry("all");
       setYear("all");
-      setExpanded(person.fileNumber);
+      setExpanded(person.id);
     }
   }, [targetPerson, allRecords]);
 
@@ -906,6 +967,11 @@ function RecordsPage() {
       return okQ && okA && okC && okY;
     });
     const sorted = [...filtered].sort((a, b) => {
+      if (sortKey === "fileNumber") {
+        // Numeric, so LG-10000 sorts after LG-9999.
+        const diff = (parseFileNumber(a.fileNumber) ?? 0) - (parseFileNumber(b.fileNumber) ?? 0);
+        return sortDir === "asc" ? diff : -diff;
+      }
       const av = String(a[sortKey] ?? "").toLowerCase();
       const bv = String(b[sortKey] ?? "").toLowerCase();
       if (av < bv) return sortDir === "asc" ? -1 : 1;
@@ -948,9 +1014,12 @@ function RecordsPage() {
       r.role,
       r.joinedYear ?? "",
     ]);
-    const csv = [header, ...body]
-      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
+    // Names and areas are user-entered: neutralize spreadsheet formulas (= + - @).
+    const cell = (v: string | number) => {
+      const text = String(v);
+      return `"${(/^[=+\-@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+    };
+    const csv = [header, ...body].map((r) => r.map(cell).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -961,7 +1030,7 @@ function RecordsPage() {
 
   return (
     <div className="space-y-8">
-      <NewHireWizard open={wizardOpen} onOpenChange={setWizardOpen} />
+      {canHire && <NewHireWizard open={wizardOpen} onOpenChange={setWizardOpen} />}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <PageTitle>{t("records.page.title")}</PageTitle>
@@ -972,13 +1041,15 @@ function RecordsPage() {
             <FolderOpen className="h-3 w-3" />{" "}
             {t("records.page.count", { count: allRecords.length })}
           </Badge>
-          <Button className="gap-1.5 uppercase font-semibold" onClick={() => setWizardOpen(true)}>
-            <Plus className="h-4 w-4" /> {t("records.page.createRecord")}
-          </Button>
+          {canHire && (
+            <Button className="gap-1.5 uppercase font-semibold" onClick={() => setWizardOpen(true)}>
+              <Plus className="h-4 w-4" /> {t("records.page.createRecord")}
+            </Button>
+          )}
         </div>
       </div>
 
-      <PendingDrafts />
+      {canHire && <PendingDrafts />}
 
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <div className="relative min-w-[240px] flex-1">
@@ -1085,16 +1156,16 @@ function RecordsPage() {
           </TableHeader>
           <TableBody>
             {pageRows.map((r) => {
-              const isOpen = expanded === r.fileNumber;
+              const isOpen = expanded === r.id;
               return (
-                <Fragment key={r.fileNumber}>
+                <Fragment key={r.id}>
                   <TableRow>
                     <TableCell>
                       <Button
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7"
-                        onClick={() => setExpanded(isOpen ? null : r.fileNumber)}
+                        onClick={() => setExpanded(isOpen ? null : r.id)}
                         aria-label={
                           isOpen ? t("records.table.collapse") : t("records.table.expand")
                         }
@@ -1128,19 +1199,21 @@ function RecordsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap justify-end gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="gap-1.5"
-                          onClick={() => setUploadFor(r)}
-                        >
-                          <UploadCloud className="h-3.5 w-3.5" /> {t("records.table.uploadFile")}
-                        </Button>
+                        {canEditRecords && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="gap-1.5"
+                            onClick={() => setUploadFor(r)}
+                          >
+                            <UploadCloud className="h-3.5 w-3.5" /> {t("records.table.uploadFile")}
+                          </Button>
+                        )}
                         <Button
                           variant={isOpen ? "default" : "outline"}
                           size="sm"
                           className="gap-1.5"
-                          onClick={() => setExpanded(isOpen ? null : r.fileNumber)}
+                          onClick={() => setExpanded(isOpen ? null : r.id)}
                         >
                           <Eye className="h-3.5 w-3.5" />{" "}
                           {isOpen ? t("records.table.close") : t("records.table.view")}
@@ -1153,9 +1226,7 @@ function RecordsPage() {
                           onClick={() =>
                             downloadRecordSheet(
                               r,
-                              recordDocs.filter(
-                                (d) => d.personId === r.fileNumber || d.personName === r.name,
-                              ),
+                              recordDocs.filter((d) => docBelongsTo(d, r)),
                             )
                           }
                         >
@@ -1167,7 +1238,7 @@ function RecordsPage() {
                   {isOpen && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={8} className="bg-muted/20 p-0">
-                        <RecordDetailPanel r={r} />
+                        <RecordDetailPanel r={r} canEdit={canEditRecords} />
                       </TableCell>
                     </TableRow>
                   )}
@@ -1177,7 +1248,7 @@ function RecordsPage() {
             {rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
-                  {t("records.table.noResults")}
+                  {allRecords.length === 0 ? t("people.empty") : t("records.table.noResults")}
                 </TableCell>
               </TableRow>
             )}
@@ -1219,13 +1290,13 @@ function RecordsPage() {
         )}
       </div>
 
-      {uploadFor && (
+      {canEditRecords && uploadFor && (
         <UploadWizard
           open={!!uploadFor}
           onOpenChange={(v) => {
             if (!v) setUploadFor(null);
           }}
-          personId={uploadFor.fileNumber}
+          personId={uploadFor.id}
           personName={uploadFor.name}
         />
       )}

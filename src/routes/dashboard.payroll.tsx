@@ -1,5 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageTitle } from "@/components/page-title";
 import { NewHireWizard, PendingDrafts } from "@/components/new-hire-wizard";
 import { Button } from "@/components/ui/button";
@@ -47,24 +48,17 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { peopleStore, usePeopleStore, type ExitDetails } from "@/lib/people-store";
-import { payrollModel, type PayrollPerson } from "@/lib/payroll-model";
+import { exportPayrollFn } from "@/lib/people.functions";
+import { PeopleActionError, usePeopleActions } from "@/lib/people/actions";
+import { useActiveOrg, useModuleAccess, usePayrollModel, usePayrollPage } from "@/lib/people/hooks";
+import { fromLabel, type ExitTypeLabel } from "@/lib/people/mapping";
+import { toPayrollPerson, type PayrollPerson } from "@/lib/people/model";
+import { accessQueryOptions, payrollPageQueryOptions, peopleKeys } from "@/lib/people/queries";
+import type { ExportPayrollInput, PayrollPageInput } from "@/lib/people/schemas";
+import { peopleErrorCode } from "@/lib/people/types";
 import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
 
-export const Route = createFileRoute("/dashboard/payroll")({
-  component: Payroll,
-  head: () => ({
-    meta: [
-      { title: translate("payroll.meta.title") },
-      { name: "description", content: translate("payroll.meta.description") },
-      { property: "og:title", content: translate("payroll.meta.title") },
-      { property: "og:description", content: translate("payroll.meta.ogDescription") },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-});
 type Tab = "current" | "upcoming" | "exits" | "history";
 type SortKey = keyof PayrollPerson | "tenure";
 type Filter = {
@@ -77,6 +71,14 @@ type Filter = {
   reason: string;
   exitType: string;
 };
+type ExitDetails = {
+  exitDate: string;
+  type: ExitTypeLabel;
+  reason: string;
+  personalEmail: string;
+  rehireable: boolean;
+};
+type ServerSortKey = NonNullable<ExportPayrollInput["sort"]>["key"];
 const EMPTY: Filter = {
   q: "",
   dept: "all",
@@ -87,7 +89,72 @@ const EMPTY: Filter = {
   reason: "all",
   exitType: "all",
 };
-const today = () => new Date().toLocaleDateString("sv-SE");
+const PAGE_SIZE = 10;
+const DEFAULT_SORT = { key: "name", asc: true } as const;
+// Columns the server can sort by (listPayrollPageFn); the rest have plain headers.
+const serverSort: Partial<Record<SortKey, ServerSortKey>> = {
+  name: "name",
+  role: "position",
+  dept: "department",
+  country: "country",
+  joined: "hireDate",
+  exitDate: "exitDate",
+  tenure: "tenure",
+};
+const opt = (v: string) => (v === "all" ? undefined : v);
+/** Screen filters (Spanish values) → server query (DB vocabulary). */
+function buildQuery(
+  tab: Tab,
+  f: Filter,
+  q: string,
+  sort: { key: SortKey; asc: boolean },
+): ExportPayrollInput {
+  const filters: NonNullable<ExportPayrollInput["filters"]> = {};
+  if (opt(f.dept)) filters.departmentName = f.dept;
+  if (opt(f.role)) filters.position = f.role;
+  if (opt(f.country)) filters.country = f.country;
+  if (opt(f.reason)) filters.reason = f.reason;
+  const modality = opt(f.modality) && fromLabel.modality(f.modality);
+  if (modality) filters.modality = modality;
+  const lifecycle = opt(f.lifecycle) && fromLabel.lifecycle(f.lifecycle);
+  if (lifecycle) filters.lifecycle = lifecycle;
+  const exitType = opt(f.exitType) && fromLabel.exitType(f.exitType);
+  if (exitType) filters.exitType = exitType;
+  return {
+    tab,
+    q: q.trim(),
+    filters,
+    sort: { key: serverSort[sort.key] ?? "name", asc: sort.asc },
+  };
+}
+const pageInput = (query: ExportPayrollInput, page: number): PayrollPageInput => ({
+  ...query,
+  page,
+  pageSize: PAGE_SIZE,
+});
+const INITIAL_INPUT = pageInput(buildQuery("current", EMPTY, "", DEFAULT_SORT), 1);
+
+export const Route = createFileRoute("/dashboard/payroll")({
+  component: Payroll,
+  // First page of the default tab, dehydrated after SSR (skipped without payroll access).
+  loader: async ({ context }) => {
+    const orgId = context.session.activeOrganizationId;
+    if (!orgId) return;
+    const { access } = await context.queryClient.ensureQueryData(accessQueryOptions(orgId));
+    if (access.payroll !== "none")
+      await context.queryClient.prefetchQuery(payrollPageQueryOptions(orgId, INITIAL_INPUT));
+  },
+  head: () => ({
+    meta: [
+      { title: translate("payroll.meta.title") },
+      { name: "description", content: translate("payroll.meta.description") },
+      { property: "og:title", content: translate("payroll.meta.title") },
+      { property: "og:description", content: translate("payroll.meta.ogDescription") },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+});
 const fmt = (s: string, locale: string) =>
   s
     ? new Intl.DateTimeFormat(locale, {
@@ -97,8 +164,11 @@ const fmt = (s: string, locale: string) =>
         timeZone: "UTC",
       }).format(new Date(`${s}T00:00:00Z`))
     : "—";
-const tenure = (p: PayrollPerson) =>
-  Math.max(0, Math.floor((Date.parse(p.exitDate || today()) - Date.parse(p.joined)) / 86400000));
+const tenure = (p: PayrollPerson, today: string) =>
+  Math.max(0, Math.floor((Date.parse(p.exitDate || today) - Date.parse(p.joined)) / 86400000));
+/** Neutralizes spreadsheet formulas in CSV cells. */
+const csvSafe = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+const errorCode = (e: unknown) => (e instanceof PeopleActionError ? e.code : peopleErrorCode(e));
 const tabs: { id: Tab; labelKey: string }[] = [
   { id: "current", labelKey: "payroll.tabs.current" },
   { id: "upcoming", labelKey: "payroll.tabs.upcoming" },
@@ -149,6 +219,7 @@ const toastKeys = {
   react: "payroll.toast.react",
   onb: "payroll.toast.onb",
 } as const;
+type ActionKind = keyof typeof toastKeys;
 function Mail({ value }: { value: string }) {
   return value ? (
     <a className="text-primary hover:underline" href={`mailto:${value}`}>
@@ -159,11 +230,37 @@ function Mail({ value }: { value: string }) {
   );
 }
 function Payroll() {
+  const { t } = useT();
+  const access = useModuleAccess();
+  if (access.payroll === "none")
+    return (
+      <div className="space-y-6">
+        <PageTitle>{t("payroll.pageTitle")}</PageTitle>
+        <Card className="p-8 text-center text-muted-foreground">{t("people.noAccess")}</Card>
+      </div>
+    );
+  return <PayrollPage />;
+}
+function PayrollPage() {
   const { t, lang } = useT();
   const locale = t("payroll.locale");
   const valueLabel = (v: string) => (valueKeys[v] ? t(valueKeys[v]) : v);
-  const store = usePeopleStore();
-  const model = useMemo(() => payrollModel(store, today()), [store]);
+  const model = usePayrollModel();
+  const today = model.today;
+  const access = useModuleAccess();
+  const actions = usePeopleActions();
+  const { orgId } = useActiveOrg();
+  const queryClient = useQueryClient();
+  const canEdit = (m: keyof typeof access) => access[m] === "edit";
+  // Same guards as the server functions; the server enforces them anyway.
+  const allowed: Record<ActionKind, boolean> = {
+    onb: canEdit("payroll") || canEdit("onboarding"),
+    off: canEdit("payroll") || canEdit("offboarding"),
+    cancel: canEdit("payroll") || canEdit("offboarding"),
+    react: canEdit("payroll"),
+  };
+  const canHire = canEdit("payroll") || canEdit("records");
+  const showActions = allowed.onb || allowed.off || allowed.react;
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("current");
   const [filters, setFilters] = useState<Record<Tab, Filter>>({
@@ -172,23 +269,36 @@ function Payroll() {
     exits: { ...EMPTY },
     history: { ...EMPTY },
   });
-  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "name", asc: true });
+  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ ...DEFAULT_SORT });
   const [page, setPage] = useState(1);
   const [wizard, setWizard] = useState(false);
   const [confirm, setConfirm] = useState<{
     person: PayrollPerson;
-    kind: "onb" | "off" | "cancel" | "react";
+    kind: ActionKind;
     step: number;
   } | null>(null);
   const [details, setDetails] = useState<ExitDetails>({
-    exitDate: today(),
+    exitDate: today,
     type: "Renuncia",
     reason: reasons[0],
     personalEmail: "",
     rehireable: false,
   });
   const [other, setOther] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const f = filters[tab];
+  // Search is sent to the server 300 ms after the last keystroke (immediately on tab change).
+  const [debounced, setDebounced] = useState({ tab, q: f.q });
+  useEffect(() => {
+    if (debounced.tab !== tab) {
+      setDebounced({ tab, q: f.q });
+      return;
+    }
+    const timer = setTimeout(() => setDebounced({ tab, q: f.q }), 300);
+    return () => clearTimeout(timer);
+  }, [tab, f.q, debounced.tab]);
+  const searchQ = debounced.tab === tab ? debounced.q : f.q;
   const base =
     tab === "current"
       ? model.active
@@ -218,24 +328,19 @@ function Payroll() {
     setFilters((fs) => ({ ...fs, [tab]: next }));
     setPage(1);
   };
-  const filtered = base
-    .filter(
-      (p) =>
-        Object.values(p).join(" ").toLocaleLowerCase().includes(f.q.trim().toLocaleLowerCase()) &&
-        fields.every(({ key }) => f[key] === "all" || p[key as keyof PayrollPerson] === f[key]),
-    )
-    .sort((a, b) => {
-      const av = sort.key === "tenure" ? tenure(a) : String(a[sort.key] ?? "");
-      const bv = sort.key === "tenure" ? tenure(b) : String(b[sort.key] ?? "");
-      return (
-        (typeof av === "number" && typeof bv === "number"
-          ? av - bv
-          : String(av).localeCompare(String(bv), lang, { numeric: true })) * (sort.asc ? 1 : -1)
-      );
-    });
-  const pages = Math.max(1, Math.ceil(filtered.length / 10));
+  const query = buildQuery(tab, f, searchQ, sort);
+  const pageQuery = usePayrollPage(pageInput(query, page));
+  const visible = useMemo(
+    () => (pageQuery.data?.rows ?? []).map((r) => toPayrollPerson(r, today)),
+    [pageQuery.data, today],
+  );
+  const total = pageQuery.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
-  const visible = filtered.slice((currentPage - 1) * 10, currentPage * 10);
+  // A mutation or filter can shrink the tab below the current page: go to the last one.
+  useEffect(() => {
+    if (pageQuery.data && !pageQuery.isPlaceholderData && page > pages) setPage(pages);
+  }, [pageQuery.data, pageQuery.isPlaceholderData, page, pages]);
   const columns: { key: SortKey; label: string }[] = [
     { key: "name", label: t("payroll.fields.name") },
     { key: "role", label: t("payroll.fields.role") },
@@ -275,8 +380,8 @@ function Payroll() {
   const cellValue = (p: PayrollPerson, key: SortKey): string =>
     key === "tenure"
       ? t("payroll.tenureValue", {
-          years: Math.floor(tenure(p) / 365),
-          months: Math.floor((tenure(p) % 365) / 30),
+          years: Math.floor(tenure(p, today) / 365),
+          months: Math.floor((tenure(p, today) % 365) / 30),
         })
       : key === "rehireable"
         ? p.rehireable === null
@@ -287,24 +392,35 @@ function Payroll() {
         : ["joined", "exitDate", "birthday"].includes(key)
           ? fmt(String(p[key] ?? ""), locale)
           : valueLabel(String(p[key] ?? "—"));
-  const exportCsv = () => {
-    const text = [
-      columns.map((c) => c.label),
-      ...filtered.map((p) => columns.map((c) => cellValue(p, c.key))),
-    ]
-      .map((row) => row.map((v) => `"${v.replace(/"/g, '""')}"`).join(","))
-      .join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\ufeff", text], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `huma-${tab}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const { rows } = await exportPayrollFn({ data: query });
+      const people = rows.map((r) => toPayrollPerson(r, today));
+      const text = [
+        columns.map((c) => c.label),
+        ...people.map((p) => columns.map((c) => cellValue(p, c.key))),
+      ]
+        .map((row) => row.map((v) => `"${csvSafe(v).replace(/"/g, '""')}"`).join(","))
+        .join("\r\n");
+      const url = URL.createObjectURL(
+        new Blob([String.fromCharCode(0xfeff), text], { type: "text/csv;charset=utf-8" }),
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `huma-${tab}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      toast.error(t(`people.errors.${errorCode(e)}`));
+    } finally {
+      setExporting(false);
+    }
   };
-  const open = (person: PayrollPerson, kind: "onb" | "off" | "cancel" | "react") => {
+  const open = (person: PayrollPerson, kind: ActionKind) => {
     setConfirm({ person, kind, step: 1 });
     setDetails({
-      exitDate: today(),
+      exitDate: today,
       type: "Renuncia",
       reason: reasons[0],
       personalEmail: person.personalEmail,
@@ -312,9 +428,11 @@ function Payroll() {
     });
     setOther("");
   };
-  const finish = (mode?: "onb" | "direct") => {
-    if (!confirm) return;
+  const finish = async (mode?: "onb" | "direct") => {
+    if (!confirm || busy) return;
     const { person, kind } = confirm;
+    const ref = { id: person.id, name: person.name };
+    const onboarding = kind === "onb" || mode === "onb";
     if (kind === "off") {
       if (
         !details.exitDate ||
@@ -325,26 +443,45 @@ function Payroll() {
         toast.error(t("payroll.toast.invalidExit"));
         return;
       }
-      peopleStore.startOffboarding(person, details.exitDate, {
-        ...details,
-        reason: details.reason === "Otro" ? other.trim() : details.reason,
-      });
-    } else if (kind === "cancel") peopleStore.cancelExit(person);
-    else if (kind === "onb" || mode === "onb") peopleStore.startOnboarding(person);
-    else peopleStore.reactivateToPayroll(person);
+    }
+    setBusy(true);
+    try {
+      if (kind === "off")
+        await actions.startOffboarding(ref, {
+          exitDate: details.exitDate,
+          exitType: fromLabel.exitType(details.type) ?? "resignation",
+          reason: details.reason === "Otro" ? other.trim() : details.reason,
+          rehireEligible: details.rehireable,
+          personalEmail: details.personalEmail.trim(),
+        });
+      else if (kind === "cancel") await actions.cancelExit(ref);
+      else if (onboarding) await actions.startOnboarding(ref);
+      else await actions.reactivateToPayroll(ref);
+    } catch (e) {
+      const code = errorCode(e);
+      toast.error(t(`people.errors.${code}`));
+      // Someone else changed this person: show the current state.
+      if (code === "invalid_transition" || code === "not_found")
+        void queryClient.invalidateQueries({ queryKey: peopleKeys.all(orgId) });
+      return;
+    } finally {
+      setBusy(false);
+    }
     setConfirm(null);
     toast.success(t(toastKeys[kind]));
-    if (kind === "onb" || mode === "onb") navigate({ to: "/dashboard/onboarding" });
+    if (onboarding) navigate({ to: "/dashboard/onboarding" });
   };
   return (
     <div className="space-y-6">
-      <NewHireWizard open={wizard} onOpenChange={setWizard} />
+      {canHire && <NewHireWizard open={wizard} onOpenChange={setWizard} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>{t("payroll.pageTitle")}</PageTitle>
-        <Button onClick={() => setWizard(true)}>
-          <Plus />
-          {t("payroll.addEmployee")}
-        </Button>
+        {canHire && (
+          <Button onClick={() => setWizard(true)}>
+            <Plus />
+            {t("payroll.addEmployee")}
+          </Button>
+        )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
@@ -384,7 +521,7 @@ function Payroll() {
           </Card>
         ))}
       </div>
-      <PendingDrafts />
+      {canHire && <PendingDrafts />}
       <div role="tablist" aria-label={t("payroll.tabsLabel")} className="flex flex-wrap gap-2">
         {tabs.map((tb) => (
           <Button
@@ -395,7 +532,7 @@ function Payroll() {
             onClick={() => {
               setTab(tb.id);
               setPage(1);
-              setSort({ key: "name", asc: true });
+              setSort({ ...DEFAULT_SORT });
             }}
           >
             {t(tb.labelKey)}
@@ -414,6 +551,7 @@ function Payroll() {
               id="payroll-search"
               className="pl-9"
               value={f.q}
+              maxLength={100}
               placeholder={t("payroll.searchPlaceholder")}
               onChange={(e) => update({ ...f, q: e.target.value })}
             />
@@ -432,7 +570,8 @@ function Payroll() {
               <SelectContent>
                 <SelectItem value="all">{t("payroll.allOf", { label })}</SelectItem>
                 {Array.from(new Set(base.map((p) => String(p[key as keyof PayrollPerson] ?? ""))))
-                  .filter(Boolean)
+                  // "—" stands for an empty value, which the server cannot filter on.
+                  .filter((v) => v && v !== "—")
                   .sort()
                   .map((v) => (
                     <SelectItem value={v} key={v}>
@@ -449,97 +588,144 @@ function Payroll() {
             {t("payroll.clearFilters")} <Badge variant="secondary">{activeFilters}</Badge>
           </Button>
         )}
-        <Button variant="outline" onClick={exportCsv}>
+        <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
           <Download />
           {t("payroll.downloadCsv")}
         </Button>
       </div>
-      <div className="overflow-x-auto border border-border rounded-md">
+      <div
+        aria-busy={pageQuery.isFetching}
+        className={`overflow-x-auto border border-border rounded-md transition-opacity ${
+          pageQuery.isPlaceholderData ? "opacity-60" : ""
+        }`}
+      >
         <Table>
           <TableHeader>
             <TableRow>
-              {columns.map((c) => (
-                <TableHead
-                  key={c.key}
-                  aria-sort={sort.key === c.key ? (sort.asc ? "ascending" : "descending") : "none"}
-                >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      setSort({ key: c.key, asc: sort.key === c.key ? !sort.asc : true })
+              {columns.map((c) =>
+                serverSort[c.key] ? (
+                  <TableHead
+                    key={c.key}
+                    aria-sort={
+                      sort.key === c.key ? (sort.asc ? "ascending" : "descending") : "none"
                     }
                   >
-                    {c.label}
-                    <ArrowUpDown className="h-3 w-3" />
-                  </Button>
-                </TableHead>
-              ))}
-              <TableHead>{t("payroll.actions")}</TableHead>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setSort({ key: c.key, asc: sort.key === c.key ? !sort.asc : true })
+                      }
+                    >
+                      {c.label}
+                      <ArrowUpDown className="h-3 w-3" />
+                    </Button>
+                  </TableHead>
+                ) : (
+                  <TableHead key={c.key}>
+                    <span className="inline-flex h-8 items-center px-3 text-sm font-medium">
+                      {c.label}
+                    </span>
+                  </TableHead>
+                ),
+              )}
+              {showActions && <TableHead>{t("payroll.actions")}</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((p) => (
-              <TableRow key={p.id}>
-                {columns.map((c) => (
-                  <TableCell key={c.key}>
-                    {c.key === "name" ? (
-                      <Link
-                        to="/dashboard/records"
-                        search={{ person: p.name }}
-                        className="font-medium text-primary hover:underline"
-                      >
-                        {p.name}
-                      </Link>
-                    ) : c.key === "email" || c.key === "personalEmail" ? (
-                      <Mail value={p[c.key]} />
-                    ) : c.key === "lifecycle" ? (
-                      <Badge
-                        variant={p.lifecycle === "En proceso de baja" ? "outline" : "secondary"}
-                        className={
-                          p.lifecycle === "En proceso de baja"
-                            ? "bg-warning/20 text-warning-foreground"
-                            : ""
-                        }
-                      >
-                        {valueLabel(p.lifecycle)}
-                      </Badge>
-                    ) : (
-                      cellValue(p, c.key)
-                    )}
-                  </TableCell>
-                ))}
-                <TableCell>
-                  <div className="flex flex-nowrap gap-1">
-                    {tab === "upcoming" ? (
-                      <Button variant="ghost" size="sm" onClick={() => open(p, "onb")}>
-                        <Rocket />
-                        {t("payroll.rowActions.startOnboarding")}
-                      </Button>
-                    ) : p.lifecycle === "En proceso de baja" ? (
-                      <Button variant="ghost" size="sm" onClick={() => open(p, "cancel")}>
-                        <Undo2 />
-                        {t("payroll.rowActions.cancelExit")}
-                      </Button>
-                    ) : p.lifecycle === "Baja" ? (
-                      <Button variant="ghost" size="sm" onClick={() => open(p, "react")}>
-                        <RotateCcw />
-                        {t("payroll.rowActions.reactivate")}
-                      </Button>
-                    ) : (
-                      <Button variant="ghost" size="sm" onClick={() => open(p, "off")}>
-                        <UserX />
-                        {t("payroll.rowActions.offboard")}
-                      </Button>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-            {visible.length === 0 && (
+            {!pageQuery.isError &&
+              visible.map((p) => (
+                <TableRow key={p.id}>
+                  {columns.map((c) => (
+                    <TableCell key={c.key}>
+                      {c.key === "name" ? (
+                        <Link
+                          to="/dashboard/records"
+                          search={{ person: p.id }}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {p.name}
+                        </Link>
+                      ) : c.key === "email" || c.key === "personalEmail" ? (
+                        <Mail value={p[c.key]} />
+                      ) : c.key === "lifecycle" ? (
+                        <Badge
+                          variant={p.lifecycle === "En proceso de baja" ? "outline" : "secondary"}
+                          className={
+                            p.lifecycle === "En proceso de baja"
+                              ? "bg-warning/20 text-warning-foreground"
+                              : ""
+                          }
+                        >
+                          {valueLabel(p.lifecycle)}
+                        </Badge>
+                      ) : (
+                        cellValue(p, c.key)
+                      )}
+                    </TableCell>
+                  ))}
+                  {showActions && (
+                    <TableCell>
+                      <div className="flex flex-nowrap gap-1">
+                        {tab === "upcoming"
+                          ? allowed.onb && (
+                              <Button variant="ghost" size="sm" onClick={() => open(p, "onb")}>
+                                <Rocket />
+                                {t("payroll.rowActions.startOnboarding")}
+                              </Button>
+                            )
+                          : p.lifecycle === "En proceso de baja"
+                            ? allowed.cancel && (
+                                <Button variant="ghost" size="sm" onClick={() => open(p, "cancel")}>
+                                  <Undo2 />
+                                  {t("payroll.rowActions.cancelExit")}
+                                </Button>
+                              )
+                            : p.lifecycle === "Baja"
+                              ? allowed.react && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => open(p, "react")}
+                                  >
+                                    <RotateCcw />
+                                    {t("payroll.rowActions.reactivate")}
+                                  </Button>
+                                )
+                              : allowed.off && (
+                                  <Button variant="ghost" size="sm" onClick={() => open(p, "off")}>
+                                    <UserX />
+                                    {t("payroll.rowActions.offboard")}
+                                  </Button>
+                                )}
+                      </div>
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            {(pageQuery.isError || visible.length === 0) && (
               <TableRow>
-                <TableCell colSpan={columns.length + 1} className="py-8 text-center">
-                  {t("payroll.noResults")}
+                <TableCell
+                  colSpan={columns.length + (showActions ? 1 : 0)}
+                  className="py-8 text-center"
+                >
+                  {pageQuery.isError ? (
+                    <div className="flex flex-col items-center gap-2">
+                      <span role="alert">
+                        {t(`people.errors.${peopleErrorCode(pageQuery.error)}`)}
+                      </span>
+                      <Button variant="outline" size="sm" onClick={() => void pageQuery.refetch()}>
+                        <RotateCcw />
+                        {t("payroll.retry")}
+                      </Button>
+                    </div>
+                  ) : pageQuery.isPending ? (
+                    <span className="text-muted-foreground">{t("people.loading")}</span>
+                  ) : model.all.length === 0 ? (
+                    t("people.empty")
+                  ) : (
+                    t("payroll.noResults")
+                  )}
                 </TableCell>
               </TableRow>
             )}
@@ -549,9 +735,9 @@ function Payroll() {
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
         <div>
           {t("payroll.showing", {
-            from: filtered.length ? (currentPage - 1) * 10 + 1 : 0,
-            to: Math.min(currentPage * 10, filtered.length),
-            total: filtered.length,
+            from: total ? (currentPage - 1) * PAGE_SIZE + 1 : 0,
+            to: Math.min(currentPage * PAGE_SIZE, total),
+            total,
           })}
           {tab === "current" && (
             <p className="text-xs">{t("payroll.sampleNote", { count: model.counts.active })}</p>
@@ -579,7 +765,7 @@ function Payroll() {
           </Button>
         </div>
       </div>
-      <Dialog open={!!confirm} onOpenChange={(v) => !v && setConfirm(null)}>
+      <Dialog open={!!confirm} onOpenChange={(v) => !v && !busy && setConfirm(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t(dialogTitleKeys[confirm?.kind ?? "onb"])}</DialogTitle>
@@ -602,7 +788,7 @@ function Payroll() {
                 <Label>{t("payroll.fields.exitType")}</Label>
                 <Select
                   value={details.type}
-                  onValueChange={(v) => setDetails({ ...details, type: v as ExitDetails["type"] })}
+                  onValueChange={(v) => setDetails({ ...details, type: v as ExitTypeLabel })}
                 >
                   <SelectTrigger aria-label={t("payroll.fields.exitType")}>
                     <SelectValue />
@@ -640,6 +826,7 @@ function Payroll() {
                   <Input
                     id="other-reason"
                     value={other}
+                    maxLength={200}
                     onChange={(e) => setOther(e.target.value)}
                   />
                 </div>
@@ -664,25 +851,26 @@ function Payroll() {
           )}
           {confirm?.step === 2 && confirm.kind === "react" && (
             <div className="flex flex-col gap-2">
-              <Button onClick={() => finish("onb")}>
+              <Button disabled={busy} onClick={() => void finish("onb")}>
                 <Rocket />
                 {t("payroll.dialog.startOnboardingProcess")}
               </Button>
-              <Button variant="outline" onClick={() => finish("direct")}>
+              <Button variant="outline" disabled={busy} onClick={() => void finish("direct")}>
                 <RotateCcw />
                 {t("payroll.dialog.moveToCurrent")}
               </Button>
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirm(null)}>
+            <Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>
               {confirm?.kind === "cancel" ? t("payroll.dialog.back") : t("payroll.dialog.cancel")}
             </Button>
             {confirm && !(confirm.kind === "react" && confirm.step === 2) && (
               <Button
+                disabled={busy}
                 onClick={() => {
                   if (confirm.kind === "onb" || confirm.kind === "cancel" || confirm.step === 2)
-                    finish();
+                    void finish();
                   else setConfirm({ ...confirm, step: 2 });
                 }}
               >

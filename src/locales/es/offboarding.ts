@@ -57,6 +57,7 @@ export default {
     newTask: "Nueva tarea",
     personLastDay: "{role} · Último día: {date}",
     showingProcess: "Mostrando el proceso de {name}",
+    loading: "Cargando checklists…",
   },
   taskDialog: {
     newTitle: "Nueva tarea",
@@ -99,4 +100,5 @@ export default {
     exitAlreadyDone: "La baja ya se concretó. Reactivá al colaborador desde Nómina.",
     exitCancelled: "Baja cancelada",
   },
+  retry: "Reintentar",
 };

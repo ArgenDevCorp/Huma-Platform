@@ -44,6 +44,7 @@ export default {
     view: "Ver onboarding",
     startChecklist: "Iniciar checklist",
     checklistDone: "Checklist completado",
+    empty: "No hay colaboradores en proceso de onboarding.",
   },
   stats: {
     inProgress: "Candidatos en proceso",
@@ -63,6 +64,10 @@ export default {
     noHire: "Sin colaborador seleccionado",
     joined: "Ingreso {date}",
     showing: "Mostrando el proceso de {name}",
+    loading: "Cargando checklists…",
+    loadError: "No pudimos cargar los checklists.",
+    retry: "Reintentar",
+    selectHire: "Seleccioná un colaborador en proceso de onboarding para ver su checklist.",
   },
   taskDialog: {
     editTitle: "Editar tarea",

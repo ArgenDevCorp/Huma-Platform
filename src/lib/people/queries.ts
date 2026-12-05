@@ -1,0 +1,67 @@
+/** Query keys (always scoped by organization) and queryOptions factories (design 3.1). */
+import { queryOptions } from "@tanstack/react-query";
+import {
+  getEmployeeDetailFn,
+  getMyAccessFn,
+  getOrgCatalogFn,
+  listChecklistsFn,
+  listDraftsFn,
+  listPayrollPageFn,
+  listRosterFn,
+  previewNextFileNumberFn,
+} from "@/lib/people.functions";
+import type { PayrollPageInput } from "./schemas";
+import type { ChecklistKind } from "./types";
+
+export const peopleKeys = {
+  all: (orgId: string) => ["people", orgId] as const,
+  roster: (orgId: string) => ["people", orgId, "roster"] as const,
+  payrollPage: (orgId: string, input: PayrollPageInput) =>
+    ["people", orgId, "payroll-page", input] as const,
+  catalog: (orgId: string) => ["people", orgId, "catalog"] as const,
+  access: (orgId: string) => ["people", orgId, "access"] as const,
+  employee: (orgId: string, employeeId: string) =>
+    ["people", orgId, "employee", employeeId] as const,
+  drafts: (orgId: string) => ["people", orgId, "drafts"] as const,
+  nextFileNumber: (orgId: string) => ["people", orgId, "next-file-number"] as const,
+  checklists: (orgId: string, kind: ChecklistKind) =>
+    ["people", orgId, "checklists", kind] as const,
+  checklist: (orgId: string, kind: ChecklistKind, employeeId: string) =>
+    ["people", orgId, "checklist", kind, employeeId] as const,
+};
+
+export const rosterQueryOptions = (orgId: string) =>
+  queryOptions({ queryKey: peopleKeys.roster(orgId), queryFn: () => listRosterFn() });
+
+export const accessQueryOptions = (orgId: string) =>
+  queryOptions({ queryKey: peopleKeys.access(orgId), queryFn: () => getMyAccessFn() });
+
+export const payrollPageQueryOptions = (orgId: string, input: PayrollPageInput) =>
+  queryOptions({
+    queryKey: peopleKeys.payrollPage(orgId, input),
+    queryFn: () => listPayrollPageFn({ data: input }),
+  });
+
+export const catalogQueryOptions = (orgId: string) =>
+  queryOptions({ queryKey: peopleKeys.catalog(orgId), queryFn: () => getOrgCatalogFn() });
+
+export const employeeQueryOptions = (orgId: string, employeeId: string) =>
+  queryOptions({
+    queryKey: peopleKeys.employee(orgId, employeeId),
+    queryFn: () => getEmployeeDetailFn({ data: { employeeId } }),
+  });
+
+export const draftsQueryOptions = (orgId: string) =>
+  queryOptions({ queryKey: peopleKeys.drafts(orgId), queryFn: () => listDraftsFn() });
+
+export const nextFileNumberQueryOptions = (orgId: string) =>
+  queryOptions({
+    queryKey: peopleKeys.nextFileNumber(orgId),
+    queryFn: () => previewNextFileNumberFn(),
+  });
+
+export const checklistsQueryOptions = (orgId: string, kind: ChecklistKind) =>
+  queryOptions({
+    queryKey: peopleKeys.checklists(orgId, kind),
+    queryFn: () => listChecklistsFn({ data: { kind } }),
+  });

@@ -1,4 +1,4 @@
-import type { PayrollPerson } from "@/lib/payroll-model";
+import type { PayrollPerson } from "@/lib/people/model";
 import { translate } from "@/lib/i18n";
 export type PeopleEvent = {
   id: string;

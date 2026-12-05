@@ -13,8 +13,7 @@ import {
   type HumiChoice,
   type HumiReply,
 } from "@/lib/humi";
-import { usePeopleStore } from "@/lib/people-store";
-import { payrollModel } from "@/lib/payroll-model";
+import { usePayrollModel } from "@/lib/people/hooks";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -33,19 +32,16 @@ export function HumiChat() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const store = usePeopleStore();
-  const ctx = useMemo(() => {
-    const { counts, upcoming, leaving } = payrollModel(
-      store,
-      new Date().toLocaleDateString("sv-SE"),
-    );
-    return {
+  const { counts, upcoming, leaving } = usePayrollModel();
+  const ctx = useMemo(
+    () => ({
       active: counts.active,
       upcoming: upcoming.length,
       leaving: leaving.filter((p) => p.lifecycle === "En proceso de baja").length,
       exits: counts.exits,
-    };
-  }, [store]);
+    }),
+    [counts, upcoming, leaving],
+  );
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
