@@ -81,6 +81,10 @@ export default {
       solution:
         "Create surveys, analyze results and get smart insights by area, dimension and period.",
       highlight: "AI-generated summary and insights",
+      // B5 (T7): no AI in the product; the summary is rule-based.
+      solutionAuto:
+        "Create anonymous surveys, send them by email and see the results by area, location, tenure and dimension.",
+      highlightAuto: "Automatic summary and rule-based insights",
     },
     templates: {
       name: "Templates",

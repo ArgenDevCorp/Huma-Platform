@@ -141,6 +141,38 @@ function systemParts(
         cta: { label: c.preboardingLink.cta, url: opts.linkUrl },
         note: interpolate(c.preboardingLink.expires, { date: expires }),
       };
+    case "survey_invitation":
+    case "survey_reminder": {
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      const campaign = headerSafe(str(ctx.params.campaignName), 120);
+      // Lifecycle campaigns have no closing date: the personal link still expires (21 days).
+      const closesAt = formatDate(
+        str(ctx.params.closesAt) || ctx.link?.expiresAt || null,
+        lang,
+        tz,
+      );
+      const anonymity = interpolate(c.surveyInvitation.anonymity, { company });
+      if (ctx.kind === "survey_reminder") {
+        return {
+          subject: interpolate(c.surveyReminder.subject, { company, campaign }),
+          greeting: true,
+          paragraphs: [interpolate(c.surveyReminder.body, { company, campaign }), anonymity],
+          cta: { label: c.surveyReminder.cta, url: opts.linkUrl },
+          note: closesAt
+            ? interpolate(c.surveyInvitation.closes, { date: closesAt })
+            : c.surveyInvitation.noClose,
+        };
+      }
+      return {
+        subject: interpolate(c.surveyInvitation.subject, { company, campaign }),
+        greeting: true,
+        paragraphs: [interpolate(c.surveyInvitation.body, { company, campaign }), anonymity],
+        cta: { label: c.surveyInvitation.cta, url: opts.linkUrl },
+        note: closesAt
+          ? interpolate(c.surveyInvitation.closes, { date: closesAt })
+          : c.surveyInvitation.noClose,
+      };
+    }
     case "document_reminder": {
       const document = headerSafe(str(vars.documento ?? ctx.params.documentTitle), 200);
       return {

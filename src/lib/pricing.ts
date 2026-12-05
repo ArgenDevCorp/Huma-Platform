@@ -74,7 +74,7 @@ export const PRICING_PLANS: PricingPlan[] = [
       return [
         translate("pricing.plans.pro.includes.everythingIn"),
         translate("pricing.plans.pro.includes.analytics"),
-        translate("pricing.plans.pro.includes.surveys"),
+        translate("pricing.plans.pro.includes.surveysAuto"),
         translate("pricing.plans.pro.includes.autoOnboarding"),
         translate("pricing.plans.pro.includes.exports"),
         translate("pricing.plans.pro.includes.support"),
@@ -153,7 +153,7 @@ export const COMPARISON: {
   { labelKey: "pricing.comparison.onboarding", values: [true, true, true] },
   { labelKey: "pricing.comparison.autoOnboarding", values: [false, true, true] },
   { labelKey: "pricing.comparison.analytics", values: [false, true, true] },
-  { labelKey: "pricing.comparison.surveys", values: [false, true, true] },
+  { labelKey: "pricing.comparison.surveysAuto", values: [false, true, true] },
   { labelKey: "pricing.comparison.exports", values: [false, true, true] },
   { labelKey: "pricing.comparison.implementation", values: [false, false, true] },
   { labelKey: "pricing.comparison.consulting", values: [false, false, true] },

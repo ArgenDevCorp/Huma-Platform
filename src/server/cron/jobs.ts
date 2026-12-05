@@ -9,6 +9,7 @@ import { drainOutbox } from "../email/worker";
 import { filesBackupConfigured, runConfiguredFilesBackup } from "../backup/files-backup";
 import { defaultScanJobDeps, scanPendingFiles } from "../files/scan-job";
 import { getScanner } from "../files/scanner";
+import { defaultSurveyTickDeps, runSurveyTick } from "../surveys/tick";
 
 export type CronJob = {
   name: string;
@@ -21,6 +22,13 @@ export type CronJob = {
 export const cronJobs: CronJob[] = [
   // Before the drain, so what it enqueues goes out in the same tick.
   emailAutomationsJob,
+  // B5: closes expired surveys, enqueues reminders and lifecycle invitations (before the drain).
+  {
+    name: "surveys.tick",
+    shouldRun: (now) => now.getUTCMinutes() % 15 === 5,
+    budgetMs: 20_000,
+    run: (now) => runSurveyTick(defaultSurveyTickDeps(), now),
+  },
   {
     name: "email.drain",
     shouldRun: () => true,

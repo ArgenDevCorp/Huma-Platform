@@ -352,4 +352,24 @@ export default {
     svg: "Descargar SVG",
     csv: "Descargar CSV",
   },
+  // B5 (T5): climate from real survey results and goals stored per organization.
+  climateLive: {
+    favHint: "Respuestas 4 o 5 sobre el total, en preguntas de escala.",
+    enpsHint: "% de 9–10 menos % de 0–6.",
+    enpsMissing: "La encuesta no tiene pregunta de eNPS o tuvo menos de 5 respuestas.",
+    responses: "Respuestas",
+    responsesHint: "Solo se muestran grupos con 5 respuestas o más.",
+    hiddenGroups:
+      "{count} área(s) quedan ocultas por tener menos de 5 respuestas (o para que no se deduzcan restando del total).",
+    noData:
+      "Todavía no hay una encuesta de clima cerrada para toda la empresa con 5 respuestas o más.",
+    forbidden: "Para ver el clima necesitás permiso de lectura en Encuestas.",
+    loading: "Cargando resultados de clima…",
+    error: "No pudimos cargar los resultados de clima.",
+    goalsSaved: "Metas de clima guardadas",
+    goalsError: "No pudimos guardar las metas.",
+    goalsInvalid: "La favorabilidad va de 0 a 100 y el eNPS de −100 a +100.",
+    goalsDialogDescription:
+      "Metas de clima de la empresa: se usan para las alertas y el estado de cada indicador. Las demás metas usan los valores sugeridos.",
+  },
 };

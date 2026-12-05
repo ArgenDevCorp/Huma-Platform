@@ -32,6 +32,9 @@ export default {
       surveysLabel: "Respuestas a encuestas",
       surveysText:
         ", que se muestran agrupadas y nunca por persona en grupos de menos de 5 respuestas.",
+      // DRAFT_LEGAL: pendiente de revisión legal (B5).
+      surveysTextDraft:
+        " (BORRADOR — pendiente de revisión legal): se guardan sin identidad de quién respondió. De cada respuesta solo queda el día, el área, la sede y una banda de antigüedad (menos de 1 año, 1 a 3, más de 3); los comentarios se muestran sin ningún atributo.",
       contactsLabel: "De quienes nos contactan",
       contactsText: "desde la web: nombre, mail, empresa, país y la información del formulario.",
     },
@@ -42,6 +45,21 @@ export default {
       support: "Dar soporte, avisar cambios importantes y facturar el plan contratado.",
       improve: "Mejorar la plataforma con información agregada y anonimizada.",
       noSale: "No vendemos datos personales ni los usamos para publicidad de terceros.",
+    },
+    // B5 (T7): new section, shown only while the draft is under review (see privacy.tsx).
+    // DRAFT_LEGAL: pendiente de revisión legal (B5).
+    surveysAnonymityDraft: {
+      heading: "Encuestas y anonimato (BORRADOR — pendiente de revisión legal)",
+      companySees:
+        "Qué ve la empresa: solo resultados agregados de grupos de 5 respuestas o más, un corte por vez (área, sede o antigüedad, sin cruzarlos) y recién cuando la campaña cierra. Los comentarios se muestran sin datos de quién los escribió y en orden aleatorio.",
+      companyDoesNotSee:
+        "Qué no ve: quién respondió qué. HUMA no guarda el vínculo entre la persona invitada y su respuesta, y nadie de la empresa (ni sus administradores) puede leer respuestas individuales.",
+      limit:
+        "Límite: la empresa sí sabe a quién invitó y a quién le mandamos recordatorios porque todavía no había respondido. La invitación y la respuesta se registran en el mismo momento, por lo que HUMA no garantiza el anonimato frente a un análisis forense de la base de datos.",
+      roles:
+        "La empresa cliente es la responsable del tratamiento de estas respuestas y HUMA actúa como encargada, según la Ley 25.326.",
+      retention:
+        "Las respuestas se conservan mientras la empresa sea cliente y se eliminan junto con sus datos al darse de baja. Las invitaciones se conservan para no invitar dos veces a la misma persona.",
     },
     sharing: {
       heading: "4. Con quién los compartimos",
@@ -73,6 +91,9 @@ export default {
       perModule: "Cada empresa define quién puede ver o editar cada módulo, persona por persona.",
       staff: "El equipo de HUMA accede solo con un usuario identificado y para dar soporte.",
       surveys: "Los resultados de encuestas no se muestran para grupos de menos de 5 respuestas.",
+      // DRAFT_LEGAL: pendiente de revisión legal (B5).
+      surveysDraft:
+        "BORRADOR — pendiente de revisión legal. Las respuestas a encuestas son anónimas: no guardamos quién respondió qué. La empresa solo ve resultados de grupos de 5 personas o más y los comentarios sin datos de quién los escribió.",
     },
     data: {
       heading: "Datos protegidos",
@@ -128,6 +149,9 @@ export default {
     acceptableUse: {
       heading: "4. Uso aceptable",
       body: "No está permitido usar HUMA para fines ilegales, cargar información que no corresponda, intentar acceder a datos de otras empresas, ni afectar el funcionamiento de la plataforma.",
+      // DRAFT_LEGAL: pendiente de revisión legal (B5).
+      noReidentificationDraft:
+        "BORRADOR — pendiente de revisión legal. La empresa cliente se compromete a no intentar identificar a quién pertenece una respuesta de encuesta anónima, ni por medios técnicos ni pidiéndoselo a las personas.",
     },
     ownership: {
       heading: "5. Propiedad de la información",

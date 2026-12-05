@@ -52,4 +52,20 @@ export default {
       slot: "Time slot",
     },
   },
+  // B5. DRAFT_LEGAL: the anonymity notice is a draft pending legal review.
+  surveyInvitation: {
+    subject: "{company}: your opinion on “{campaign}”",
+    body: "{company} invites you to answer the survey “{campaign}”. It only takes a few minutes.",
+    // DRAFT_LEGAL: pending legal review (B5).
+    anonymity:
+      "Your answers are anonymous: we do not store who answered what. {company} only sees results for groups of 5 people or more.",
+    cta: "Answer the survey",
+    closes: "This link is personal and works only once, until {date}. Do not share it.",
+    noClose: "This link is personal and works only once. Do not share it.",
+  },
+  surveyReminder: {
+    subject: "Reminder: “{campaign}” from {company}",
+    body: "You have not answered the survey “{campaign}” from {company} yet. If you already did, ignore this email.",
+    cta: "Answer the survey",
+  },
 };

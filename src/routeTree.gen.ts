@@ -33,6 +33,7 @@ import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settin
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
 import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
 import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$token'
+import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
 
 const IndexRoute = IndexRouteImport.update({
@@ -155,6 +156,11 @@ const PreboardingTokenRoute = PreboardingTokenRouteImport.update({
   path: '/preboarding/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const STokenRoute = STokenRouteImport.update({
+  id: '/s/$token',
+  path: '/s/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhooksEmailRoute = ApiWebhooksEmailRouteImport.update({
   id: '/api/webhooks/email',
   path: '/api/webhooks/email',
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/s/$token': typeof STokenRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
 }
@@ -211,6 +218,7 @@ export interface FileRoutesByTo {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/s/$token': typeof STokenRoute
   '/dashboard': typeof DashboardIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
 }
@@ -239,6 +247,7 @@ export interface FileRoutesById {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/s/$token': typeof STokenRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
 }
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/preboarding/$token'
+    | '/s/$token'
     | '/dashboard/'
     | '/api/webhooks/email'
   fileRoutesByTo: FileRoutesByTo
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/preboarding/$token'
+    | '/s/$token'
     | '/dashboard'
     | '/api/webhooks/email'
   id:
@@ -321,6 +332,7 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/preboarding/$token'
+    | '/s/$token'
     | '/dashboard/'
     | '/api/webhooks/email'
   fileRoutesById: FileRoutesById
@@ -337,6 +349,7 @@ export interface RootRouteChildren {
   AuthAcceptInviteRoute: typeof AuthAcceptInviteRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   PreboardingTokenRoute: typeof PreboardingTokenRoute
+  STokenRoute: typeof STokenRoute
   ApiWebhooksEmailRoute: typeof ApiWebhooksEmailRoute
 }
 
@@ -510,6 +523,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PreboardingTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/s/$token': {
+      id: '/s/$token'
+      path: '/s/$token'
+      fullPath: '/s/$token'
+      preLoaderRoute: typeof STokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/email': {
       id: '/api/webhooks/email'
       path: '/api/webhooks/email'
@@ -568,6 +588,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthAcceptInviteRoute: AuthAcceptInviteRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   PreboardingTokenRoute: PreboardingTokenRoute,
+  STokenRoute: STokenRoute,
   ApiWebhooksEmailRoute: ApiWebhooksEmailRoute,
 }
 export const routeTree = rootRouteImport

@@ -491,3 +491,104 @@ Pasos tuyos:
    el criterio de aviso a la AAIP tienen que coincidir con el DPA.
 4. **Registro de operaciones:** elegir dónde vive (documento privado) para anotar
    rotaciones, accesos de soporte, bajas e incidentes.
+
+## B5 — Encuestas
+
+Contrato: [`docs/B5-DESIGN.md`](../B5-DESIGN.md). Nada de esto bloquea el desarrollo; sí
+bloquea **ofrecer encuestas a clientes**.
+
+1. **Texto legal de anonimato (con tu abogado).** Los agentes dejan claves i18n nuevas con un
+   texto **BORRADOR** marcado `// DRAFT_LEGAL` (lista exacta en `docs/B5-DESIGN.md` §10:
+   privacidad, nueva sección "Encuestas y anonimato", seguridad, aviso de la página pública y
+   del mail, términos). Hay que aprobar o reemplazar ese texto, incluido el límite: HUMA no
+   guarda quién respondió qué, pero no garantiza anonimato frente a un análisis forense de la
+   base, y la empresa sabe a quién invitó y a quién le llegaron recordatorios.
+2. **Retención de invitaciones** (decidir con el abogado): por defecto se conservan mientras la
+   empresa sea cliente; se puede pedir una purga N días después de cerrar cada campaña.
+3. **Plan de Resend:** el plan gratis manda 100 mails por día. Una campaña de más de ~90
+   personas tarda más de un día en salir (reintenta sola). Si querés campañas grandes en un
+   día, hace falta un plan pago de Resend (decisión tuya; no se contrató nada).
+4. **Decisiones tomadas por defecto** (cambiables): sin "IA" en textos ("resumen automático");
+   encuestas de primer mes y salida automáticas pero desactivables por empresa; nunca al mail
+   personal; sin encuestas no anónimas; los resultados se ven recién al cerrar la campaña
+   (mientras está abierta solo la participación).
+
+### B5 T2 — Servidor, mails y cron de encuestas
+
+1. **Texto del mail de invitación y recordatorio (borrador legal).** Las claves nuevas
+   `email.surveyInvitation.*` y `email.surveyReminder.*` (`src/locales/{es,en}/email.ts`)
+   llevan el comentario `DRAFT_LEGAL`: el aviso "Tus respuestas son anónimas: no guardamos
+   quién respondió qué. <Empresa> solo ve resultados de grupos de 5 personas o más" es un
+   **borrador pendiente de revisión legal**. Cuando tu abogado apruebe el texto final, se
+   agrega como clave nueva (no se editan las existentes) y se cambia la referencia en
+   `src/server/email/render.ts`.
+2. **Nada que configurar.** No hay variables nuevas: usa `LINK_SIGNING_SECRET`, `APP_URL` y el
+   mail de B4. Sin `LINK_SIGNING_SECRET` válido, lanzar una encuesta responde
+   `link_secret_missing` y no crea nada; el cron no emite invitaciones del ciclo de vida hasta
+   que exista (reintenta solo).
+3. **Cron:** la tarea `surveys.tick` corre a los minutos 5, 20, 35 y 50 de cada hora (cierra
+   campañas vencidas, encola recordatorios e invitaciones del ciclo de vida). Usa el cron por
+   minuto que ya existe; no hay que crear nada en Cloudflare.
+
+### B5 T3 — Página pública de encuesta (`/s/$token`)
+
+- **Aviso de anonimato en borrador.** La página muestra arriba del formulario el texto de
+  `surveyPublic.anonymity.*` (`src/locales/{es,en}/surveyPublic.ts`, marcado
+  `// DRAFT_LEGAL`), con la leyenda visible "Texto en revisión legal". Dice qué se guarda (día,
+  área, sede, banda de antigüedad), que la empresa ve solo grupos de 5 o más, que sabe a quién
+  invitó y si respondió, y el límite frente a un análisis forense de la base. **Revisarlo con tu
+  abogado** junto con los textos de §10 de `docs/B5-DESIGN.md`; cuando esté aprobado, se
+  agregan claves nuevas con el texto final y se saca la leyenda `anonymity.draft`. Bloquea el
+  lanzamiento a clientes, no el desarrollo.
+
+### B5 T4 — Pantalla de Encuestas
+
+- **Aviso de anonimato en borrador también en la pantalla de Encuestas:** la clave
+  `surveyReport.screen.anonymityNotice` (es/en, marcada `// DRAFT_LEGAL`) se muestra en el
+  diálogo de lanzar y al pie de cada informe, con el prefijo "BORRADOR — pendiente de revisión
+  legal". Dice: respuestas anónimas, no se guarda quién respondió qué, la empresa ve solo grupos
+  de 5 o más, un corte por vez y recién al cerrar, comentarios sin autor. Tiene que quedar igual
+  al texto corto que apruebe tu abogado para la página pública y el mail (§10.5 de
+  `docs/B5-DESIGN.md`); cuando esté aprobado se agrega una clave nueva con el texto final.
+- **Aviso de envío lento:** la pantalla de lanzar avisa cuando hay más de 90 invitaciones (plan
+  gratis de Resend, 100 mails/día). Si contratás un plan mayor, avisá para subir el umbral.
+
+### B5 T7 — Textos (legal en borrador, "IA", avisos)
+
+- **Textos legales de encuestas en borrador, visibles solo en desarrollo.** Claves nuevas
+  marcadas `// DRAFT_LEGAL` en `src/locales/{es,en}/legal.ts`:
+  `privacy.dataWeProcess.surveysTextDraft`, la sección nueva `privacy.surveysAnonymityDraft.*`
+  ("Encuestas y anonimato": qué ve la empresa, qué no, el límite forense, responsable/encargado
+  según Ley 25.326, retención), `security.access.surveysDraft` y
+  `terms.acceptableUse.noReidentificationDraft` (prohibición de re-identificar). Las páginas
+  `/privacy`, `/security` y `/terms` las muestran **solo en builds de desarrollo**
+  (`SHOW_SURVEY_LEGAL_DRAFT = import.meta.env.DEV` en cada ruta); staging y producción siguen
+  mostrando el texto legal vigente. Qué te toca: revisarlas con tu abogado (junto con §10 de
+  `docs/B5-DESIGN.md`); cuando el texto esté aprobado, se agregan claves nuevas con el texto
+  final (sin "BORRADOR") y se reemplaza la constante por `true` (o se borra la condición). Para
+  verlas: `bunx --bun vite dev` y abrir `/privacy`.
+- **Pendiente sin decidir (va en el texto):** retención de invitaciones; el borrador dice que se
+  conservan para no reinvitar (default del plan).
+- **"IA" → "resumen automático"** (default del plan, aplicado): landing
+  (`landing.modules.surveys.solutionAuto/highlightAuto`), precios
+  (`pricing.*.surveysAuto`) e informe (`surveyReport.header.eyebrowAuto`). Si más adelante se
+  implementa un resumen con IA (B8), se vuelven a cambiar con claves nuevas.
+- **Fuera del alcance de T7 (queda para otra tarea):** la notificación de demo "Encuesta
+  pendiente" (`payroll.notifications.demoSurvey*`, usada en `src/lib/notification-store.ts`) y
+  el link de ejemplo `https://huma.app/e/clima-q3` en la vista previa de plantillas
+  (`src/routes/dashboard.templates.tsx`) no son archivos de T7.
+
+### B5 T8 — Prueba de punta a punta de encuestas
+
+- **Texto de anonimato en borrador (sin cambios en T8):** la página pública `/s/$token` y el mail
+  de invitación muestran el texto de anonimato con la leyenda "Texto en revisión legal". Es el
+  borrador de T3/T4/T7: revisalo con tu abogado junto con §10 de `docs/B5-DESIGN.md` (ver las
+  secciones B5 T4 y B5 T7 de arriba). Bloquea el lanzamiento a clientes, no el desarrollo.
+- **El bug del login local sigue abierto y bloqueó la prueba de la pantalla de Encuestas en el
+  navegador:** el mismo de la sección B10 (MFA), punto 5 (`PGRST201` en
+  `src/server/auth/session.ts` por `email_member_subscriptions`). Con la base actual el owner no
+  puede entrar al dashboard en local, así que T8 verificó el informe, la participación y el CSV
+  llamando a los servicios que usan las server functions (`src/server/surveys/service.ts`) con el
+  token del owner, y la página pública sí en el navegador. Qué hacer: aplicar el arreglo de una
+  línea descrito ahí (no era un archivo de T8) y, antes del lanzamiento, repetir en el navegador
+  lanzar → informe → CSV como owner, como miembro con `surveys: view` y como miembro sin acceso.

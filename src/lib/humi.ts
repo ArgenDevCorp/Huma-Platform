@@ -631,8 +631,8 @@ export const GUIDE: GuideSection[] = [
         stepKeys: [
           "humi.guide.surveys.tasks.launch.steps.s1",
           "humi.guide.surveys.tasks.launch.steps.s2",
-          "humi.guide.surveys.tasks.launch.steps.s3",
-          "humi.guide.surveys.tasks.launch.steps.s4",
+          "humi.guide.surveys.tasks.launch.steps.s3Real",
+          "humi.guide.surveys.tasks.launch.steps.s4Real",
         ],
       },
       {
@@ -657,7 +657,7 @@ export const GUIDE: GuideSection[] = [
         keys: ["cerrar encuesta", "en curso", "finalizadas", "terminar encuesta"],
         stepKeys: [
           "humi.guide.surveys.tasks.close.steps.s1",
-          "humi.guide.surveys.tasks.close.steps.s2",
+          "humi.guide.surveys.tasks.close.steps.s2Real",
         ],
       },
       {
@@ -666,9 +666,9 @@ export const GUIDE: GuideSection[] = [
         keys: ["resultados", "respuestas", "insights", "participacion"],
         stepKeys: [
           "humi.guide.surveys.tasks.results.steps.s1",
-          "humi.guide.surveys.tasks.results.steps.s2",
+          "humi.guide.surveys.tasks.results.steps.s2Real",
         ],
-        tipKey: "humi.guide.surveys.tasks.results.tip",
+        tipKey: "humi.guide.surveys.tasks.results.tipReal",
       },
     ],
   },
