@@ -531,7 +531,8 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- Minimal-visibility read (Calendar and Inicio), decision 22.
--- Callable with home, calendar or absences view. The type (key, name, color) comes back only
+-- Callable with calendar or absences view (the Inicio panel also needs home:view, checked by
+-- the app; home:view alone must not list who is absent, decisions 17 and 25). The type (key, name, color) comes back only
 -- when the caller has absences:view; otherwise it is null and the UI shows "Ausente". Never
 -- notes nor the proof. Exited employees are left out. At most 400 days per call.
 -- ---------------------------------------------------------------------------
@@ -557,7 +558,7 @@ as $$
 declare
   v_typed boolean;
 begin
-  perform private.require_access(p_org, array['home', 'calendar', 'absences']::public.app_module[], 'view');
+  perform private.require_access(p_org, array['calendar', 'absences']::public.app_module[], 'view');
   if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 400 then
     raise exception 'invalid range' using errcode = '22023';
   end if;

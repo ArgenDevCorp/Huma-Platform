@@ -32,7 +32,7 @@ returns void language sql security definer as $$
   values ('org-files', path, jsonb_build_object('size', size, 'mimetype', mime));
 $$;
 
--- a1 owner, a2 absences:view, a3 absences:edit, a4 records:edit, a5 home:view, a6 nothing,
+-- a1 owner, a2 absences:view, a3 absences:edit, a4 records:edit, a5 home+calendar:view, a6 home:view only,
 -- a7 payroll:edit, b1 owner org2.
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a1', 'o1-' || current_setting('test.run') || '@ab-one.com', 'authenticated', 'authenticated'),
@@ -63,6 +63,8 @@ insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-0000-0000-0000000000a3', 'absences', 'edit'),
   ('20000000-0000-0000-0000-0000000000a4', 'records', 'edit'),
   ('20000000-0000-0000-0000-0000000000a5', 'home', 'view'),
+  ('20000000-0000-0000-0000-0000000000a5', 'calendar', 'view'),
+  ('20000000-0000-0000-0000-0000000000a6', 'home', 'view'),
   ('20000000-0000-0000-0000-0000000000a7', 'payroll', 'edit');
 
 insert into public.departments (id, organization_id, name) values
@@ -96,7 +98,7 @@ returns jsonb language sql security definer as $$
     'startOn', s, 'endOn', e) || extra;
 $$;
 
-select plan(56);
+select plan(57);
 
 -- ---------------------------------------------------------------- structure and seed
 select ok((select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
@@ -269,7 +271,7 @@ select throws_ok($$select count(*) from public.absences$$, '42501', null, 'anon 
 select pg_temp.login('00000000-0000-0000-0000-0000000000a5');
 select is((select count(*)::int || '/' || count(type_key)::int from public.absences_in_range(
   '10000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-31')), '3/0',
-  'home:view sees who is absent but never the type');
+  'calendar:view sees who is absent but never the type');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
 select is((select string_agg(type_key, ',' order by start_on) from public.absences_in_range(
   '10000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-31')), 'vacation,vacation,study',
@@ -278,7 +280,10 @@ select is((select count(*)::int from public.absences_in_range('10000000-0000-000
   '2026-12-01', '2026-12-31', '40000000-0000-0000-0000-0000000000a2')), 2, 'department filter');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a6');
 select throws_ok($$select * from public.absences_in_range('10000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-31')$$,
-  '42501', null, 'a member without home, calendar or absences cannot read');
+  '42501', null, 'home:view alone (no calendar or absences) cannot list absences');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a7');
+select throws_ok($$select * from public.absences_in_range('10000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-31')$$,
+  '42501', null, 'payroll:edit without calendar or absences cannot list absences');
 
 select pg_temp.logout();
 
