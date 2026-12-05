@@ -3,7 +3,7 @@
  * when the caller has the access its RPC requires (see `editAccess`). Only changed fields are
  * sent; after saving, the people queries are refetched by `usePeopleActions`.
  */
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -106,10 +106,23 @@ export function EmployeeEditDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const detail = useEmployeeDetail(open ? employeeId : null);
+  // The header X closes through onOpenChange; route it to the body so unsaved edits ask first.
+  const closeGuard = useRef<(() => void) | null>(null);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && closeGuard.current) closeGuard.current();
+        else onOpenChange(next);
+      }}
+    >
       {open && detail.data ? (
-        <EditBody key={employeeId} detail={detail.data} onClose={() => onOpenChange(false)} />
+        <EditBody
+          key={employeeId}
+          detail={detail.data}
+          onClose={() => onOpenChange(false)}
+          closeGuard={closeGuard}
+        />
       ) : open ? (
         <DialogContent className="max-w-2xl">
           <LoadingState error={detail.error} />
@@ -132,7 +145,15 @@ function LoadingState({ error }: { error: unknown }) {
   );
 }
 
-function EditBody({ detail, onClose }: { detail: EmployeeDetail; onClose: () => void }) {
+function EditBody({
+  detail,
+  onClose,
+  closeGuard,
+}: {
+  detail: EmployeeDetail;
+  onClose: () => void;
+  closeGuard: React.MutableRefObject<(() => void) | null>;
+}) {
   const { t } = useT();
   const uid = useId();
   const today = useOrgToday();
@@ -184,6 +205,13 @@ function EditBody({ detail, onClose }: { detail: EmployeeDetail; onClose: () => 
     if (dirty) setConfirmDiscard(true);
     else onClose();
   };
+  closeGuard.current = requestClose;
+  useEffect(
+    () => () => {
+      closeGuard.current = null;
+    },
+    [closeGuard],
+  );
 
   const save = async () => {
     if (!dirty || saving) return;
@@ -297,7 +325,11 @@ function EditBody({ detail, onClose }: { detail: EmployeeDetail; onClose: () => 
                   onChange={(e) => setField("work", "firstName", e.target.value)}
                 />
               </Field>
-              <Field id={fid("lastName")} label={t("employeeEdit.fields.lastName")}>
+              <Field
+                id={fid("lastName")}
+                label={t("employeeEdit.fields.lastName")}
+                error={errorFor("work", "lastName")}
+              >
                 <Input
                   id={fid("lastName")}
                   value={w.lastName}
@@ -578,8 +610,14 @@ function EditBody({ detail, onClose }: { detail: EmployeeDetail; onClose: () => 
                     min={1}
                     max={30}
                     value={p.childrenCount}
+                    aria-invalid={Boolean(errorFor("personal", "childrenCount"))}
                     onChange={(e) => setField("personal", "childrenCount", e.target.value)}
                   />
+                )}
+                {p.hasChildren && errorFor("personal", "childrenCount") && (
+                  <p role="alert" className="text-[11px] text-destructive">
+                    {errorFor("personal", "childrenCount")}
+                  </p>
                 )}
               </div>
               <div className="flex items-end gap-3 sm:col-span-2">

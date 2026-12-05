@@ -177,6 +177,11 @@ describe("validation", () => {
     expect(validatePersonal(f.personal)).toEqual({});
     expect(validateSensitive(f.sensitive)).toEqual({});
   });
+  it("flags a birth date on or after the hire date", () => {
+    expect(
+      validateWork({ ...f.work, birthDate: "2020-05-01", hireDate: "2020-05-01" }, TODAY),
+    ).toEqual({ birthDate: "birthAfterHire" });
+  });
   it("flags bad emails, dates and required fields", () => {
     expect(
       validateWork(

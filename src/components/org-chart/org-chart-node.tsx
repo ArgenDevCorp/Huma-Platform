@@ -34,11 +34,21 @@ export function OrgChartNode({ item, dimmed, highlighted, canOpen, onOpen, onTog
         {initials}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{person.fullName}</span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block truncate text-sm font-semibold" title={person.fullName}>
+          {person.fullName}
+        </span>
+        <span
+          className="block truncate text-xs text-muted-foreground"
+          title={person.position || undefined}
+        >
           {person.position || t("orgChart.node.noPosition")}
         </span>
-        <span className="block truncate text-[11px] text-muted-foreground">{subtitle}</span>
+        <span
+          className="block truncate text-[11px] text-muted-foreground"
+          title={subtitle || undefined}
+        >
+          {subtitle}
+        </span>
       </span>
     </>
   );

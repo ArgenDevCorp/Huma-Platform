@@ -54,6 +54,7 @@ export default {
     email: "Enter a valid email.",
     date: "Enter a valid date.",
     futureDate: "The date can't be in the future.",
+    birthAfterHire: "The birth date must be before the hire date.",
     invalid: "Check this value.",
     cuil: "The CUIL is not valid (check digit).",
     cbu: "The CBU is not valid (22 digits with check digits).",

@@ -482,6 +482,10 @@ function UploadWizard({
                 value={docName}
                 maxLength={200}
                 onChange={(e) => setDocName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && docName.trim()) setStep(3);
+                }}
+                aria-label={t("records.upload.docName")}
                 placeholder={t("records.upload.docNamePlaceholder")}
               />
             </div>
@@ -885,6 +889,7 @@ function RecordDetailPanel({
           <button
             type="button"
             onClick={() => setDocsOpen((v) => !v)}
+            aria-expanded={docsOpen}
             className="flex items-center gap-2 text-left"
           >
             <span className="text-sm font-bold uppercase tracking-wider">
@@ -992,6 +997,13 @@ function RecordDetailPanel({
   );
 }
 
+const COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
+/** Lowercase without diacritics, so searching "jose" finds "José". */
+function foldText(value: string): string {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
 /** Records per page: with hundreds of people, showing everything at once made the page very heavy. */
 const PAGE_SIZE = 25;
 
@@ -1079,11 +1091,11 @@ function RecordsList({
   }, [targetPerson, allRecords]);
 
   const areas = useMemo(
-    () => Array.from(new Set(allRecords.map((r) => r.area))).sort(),
+    () => Array.from(new Set(allRecords.map((r) => r.area))).sort(COLLATOR.compare),
     [allRecords],
   );
   const countries = useMemo(
-    () => Array.from(new Set(allRecords.map((r) => r.country))).sort(),
+    () => Array.from(new Set(allRecords.map((r) => r.country))).sort(COLLATOR.compare),
     [allRecords],
   );
   const years = useMemo(
@@ -1095,11 +1107,11 @@ function RecordsList({
   );
 
   const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = foldText(q.trim());
     const filtered = allRecords.filter((r) => {
       const okQ =
         !needle ||
-        [r.fileNumber, r.name, r.role, r.area, r.country].join(" ").toLowerCase().includes(needle);
+        foldText([r.fileNumber, r.name, r.role, r.area, r.country].join(" ")).includes(needle);
       const okA = area === "all" || r.area === area;
       const okC = country === "all" || r.country === country;
       const okY = year === "all" || String(r.joinedYear) === year;
@@ -1111,11 +1123,9 @@ function RecordsList({
         const diff = (parseFileNumber(a.fileNumber) ?? 0) - (parseFileNumber(b.fileNumber) ?? 0);
         return sortDir === "asc" ? diff : -diff;
       }
-      const av = String(a[sortKey] ?? "").toLowerCase();
-      const bv = String(b[sortKey] ?? "").toLowerCase();
-      if (av < bv) return sortDir === "asc" ? -1 : 1;
-      if (av > bv) return sortDir === "asc" ? 1 : -1;
-      return 0;
+      // Locale-aware, so "Álvarez" sorts with the A's instead of after "Zapata".
+      const diff = COLLATOR.compare(String(a[sortKey] ?? ""), String(b[sortKey] ?? ""));
+      return sortDir === "asc" ? diff : -diff;
     });
     return sorted;
   }, [q, area, country, year, sortKey, sortDir, allRecords]);
@@ -1315,6 +1325,7 @@ function RecordsList({
                         size="icon"
                         className="h-7 w-7"
                         onClick={() => setExpanded(isOpen ? null : r.id)}
+                        aria-expanded={isOpen}
                         aria-label={
                           isOpen ? t("records.table.collapse") : t("records.table.expand")
                         }
