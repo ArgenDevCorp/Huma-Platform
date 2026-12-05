@@ -78,6 +78,15 @@ export default {
     created: "Ausencia cargada.",
     updated: "Ausencia actualizada.",
     proofFailed: "La ausencia se guardó, pero no pudimos subir el comprobante.",
+    balanceLoading: "Calculando saldo…",
+    balanceInfo: "Saldo de vacaciones {year}: {available} días disponibles.",
+    requestInfo: "Este rango consume {requested} días corridos.",
+    exceedsInline: "Estás cargando {requested} días y el saldo disponible es {available}.",
+    exceedsTitle: "Supera el saldo disponible",
+    exceedsBody:
+      "Estás cargando {requested} días y el saldo disponible es {available}. Si guardás igual, el saldo quedará negativo (adelanto de días).",
+    exceedsBack: "Volver",
+    exceedsConfirm: "Guardar igual",
   },
   cancelDialog: {
     title: "¿Anular esta ausencia?",

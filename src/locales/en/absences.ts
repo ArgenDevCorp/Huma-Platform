@@ -78,6 +78,15 @@ export default {
     created: "Absence added.",
     updated: "Absence updated.",
     proofFailed: "The absence was saved, but the proof could not be uploaded.",
+    balanceLoading: "Calculating balance…",
+    balanceInfo: "{year} vacation balance: {available} days available.",
+    requestInfo: "This range uses {requested} calendar days.",
+    exceedsInline: "You are recording {requested} days and the available balance is {available}.",
+    exceedsTitle: "Exceeds the available balance",
+    exceedsBody:
+      "You are recording {requested} days and the available balance is {available}. If you save anyway, the balance will go negative (advanced days).",
+    exceedsBack: "Go back",
+    exceedsConfirm: "Save anyway",
   },
   cancelDialog: {
     title: "Cancel this absence?",

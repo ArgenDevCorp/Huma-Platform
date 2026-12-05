@@ -136,3 +136,27 @@ export function vacationBalance(input: {
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
+
+export type BalanceCheck = {
+  /** Days the requested absence takes from the balance. */
+  requested: number;
+  /** Balance available for this request (the absence being edited is given back). */
+  available: number;
+  exceeds: boolean;
+};
+
+/**
+ * Client-side preview of a request against the yearly balance, using the same counting rule
+ * as `vacationBalance` (calendar days, half day = 0.5). Decision: exceeding the balance is
+ * allowed after an explicit confirmation (HR may advance days); the server does not block it.
+ * `previous` is the absence being edited when it already counted against the same balance.
+ */
+export function checkAgainstBalance(input: {
+  balance: number;
+  request: Pick<BalanceAbsence, "startOn" | "endOn" | "halfDay">;
+  previous?: Pick<BalanceAbsence, "startOn" | "endOn" | "halfDay"> | null;
+}): BalanceCheck {
+  const requested = absenceDays(input.request);
+  const available = round1(input.balance + (input.previous ? absenceDays(input.previous) : 0));
+  return { requested, available, exceeds: requested > available };
+}
