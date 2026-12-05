@@ -21,7 +21,7 @@ export type NewsItem = {
   date: string;
   link: NewsLink;
 };
-export type CustomEventLite = { date: string; title: string; team?: string };
+export type CustomEventLite = { id?: string; date: string; title: string; team?: string };
 
 const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -134,7 +134,7 @@ export function weeklyNews(
     .filter((e) => inWeek(e.date))
     .forEach((e, i) => {
       items.push({
-        id: `evento-${i}-${e.date}`,
+        id: e.id ? `event-${e.id}` : `evento-${i}-${e.date}`,
         category: "events",
         kind: "company",
         title: e.title,

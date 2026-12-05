@@ -5,10 +5,11 @@ import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
+import { useModuleAccess, useOrgToday } from "@/lib/people/hooks";
+import { buildAnalyticsModel, type AnalyticsModel } from "@/lib/analytics/people";
+import { useAnalyticsPeople } from "@/lib/analytics/hooks";
 import {
   DEFAULT_GOALS,
-  analyticsModel,
   buildAlerts,
   climateSummaryOf,
   climateVsTurnover,
@@ -117,7 +118,7 @@ const TURQ_GHOST = "#F6FEC7";
 const ROSE = "#D6457F"; // deep pink · 4.2:1
 
 // Payroll, turnover, hires, composition, onboarding and insights data are computed
-// in src/lib/analytics-model.ts with the same people as Payroll.
+// in public.analytics_people (src/lib/analytics/people.ts builds the page model).
 const KPI_ICONS: Record<KpiKey, typeof Users> = {
   payroll: Users,
   hires: UserPlus,
@@ -303,10 +304,9 @@ const MONTH_LONG_KEYS = [
 // ---------- Page ----------
 function Analytics() {
   const { t, lang } = useT();
-  // People come from the server roster; "today" is the organization's date.
-  const model = usePayrollModel();
-  const today = model.today;
-  const people = model.all;
+  // People figures are computed on the server (public.analytics_people); "today" is the
+  // organization's date.
+  const today = useOrgToday();
   const moduleAccess = useModuleAccess();
   const access = moduleAccess.analytics;
   const canEdit = access === "edit";
@@ -339,19 +339,39 @@ function Analytics() {
     setFrom(new Date(`${start}T12:00:00`));
     setTo(new Date(`${end}T12:00:00`));
   };
-  const a = useMemo(
-    () =>
-      analyticsModel(people, {
-        from: from ? isoOf(from) : `${year}-01-01`,
-        to: to ? isoOf(to) : today,
-        area,
-        today,
-        firstMonthSurveyRate,
-      }),
-    // lang: the model's labels are translated when it is computed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [people, from, to, area, today, year, lang, firstMonthSurveyRate],
+  const peopleQuery = useAnalyticsPeople(
+    { from: from ? isoOf(from) : `${year}-01-01`, to: to ? isoOf(to) : today, area },
+    access !== "none",
   );
+  const raw = peopleQuery.data;
+  const a = useMemo(
+    () => (raw ? buildAnalyticsModel(raw, { area, firstMonthSurveyRate }) : null),
+    // lang: the model's labels are translated when it is built.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [raw, area, lang, firstMonthSurveyRate],
+  );
+  const tooltipStyle = useMemo(
+    () => ({
+      background: "var(--popover)",
+      border: "1px solid var(--border)",
+      borderRadius: 8,
+      fontSize: 12,
+    }),
+    [],
+  );
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  // The old browser copy of the goals is no longer read: drop it.
+  useEffect(() => clearLegacyAnalyticsStorage(), []);
+  const setGoalsMutation = useSetAnalyticsGoals();
+
+  if (access === "none")
+    return (
+      <PeopleNotice messageKey="shell.noModuleAccess" vars={{ module: t("shell.nav.analytics") }} />
+    );
+  if (peopleQuery.isError && !a) return <PeopleNotice messageKey="people.errors.failed" />;
+  if (!a || !raw) return <PeopleNotice messageKey="people.loading" />;
+  if (raw.rosterCount === 0) return <PeopleNotice messageKey="people.empty" />;
+
   const {
     kpis,
     monthly,
@@ -414,16 +434,6 @@ function Analytics() {
     (_, i) => 2019 + i,
   ).reverse();
 
-  const tooltipStyle = useMemo(
-    () => ({
-      background: "var(--popover)",
-      border: "1px solid var(--border)",
-      borderRadius: 8,
-      fontSize: 12,
-    }),
-    [],
-  );
-
   // Each block belongs to a tab.
   const TAB_OF: Record<string, string> = {
     overview: "overview",
@@ -444,10 +454,6 @@ function Analytics() {
   // ---------- Goals, alerts and cost ----------
   // Favorability and eNPS goals live in `analytics_goals`; the rest use the suggested values.
   const goals = goalsWithClimate(climate);
-  const [goalsOpen, setGoalsOpen] = useState(false);
-  // The old browser copy of the goals is no longer read: drop it.
-  useEffect(() => clearLegacyAnalyticsStorage(), []);
-  const setGoalsMutation = useSetAnalyticsGoals();
   const saveGoals = (g: { fav: number; enps: number }) => {
     setGoalsMutation.mutate(
       { favorabilityTarget: g.fav, enpsTarget: g.enps },
@@ -558,12 +564,6 @@ function Analytics() {
         ]
       : []),
   ];
-
-  if (access === "none")
-    return (
-      <PeopleNotice messageKey="shell.noModuleAccess" vars={{ module: t("shell.nav.analytics") }} />
-    );
-  if (people.length === 0) return <PeopleNotice messageKey="people.empty" />;
 
   return (
     <div className="space-y-10">
@@ -1765,7 +1765,7 @@ function DownloadDialog({
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  data: ReturnType<typeof analyticsModel>;
+  data: AnalyticsModel;
   period: { from: string; to: string; area: string };
 }) {
   const { t } = useT();

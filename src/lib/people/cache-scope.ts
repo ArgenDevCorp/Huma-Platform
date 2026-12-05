@@ -6,7 +6,8 @@ const cacheOwner = new WeakMap<QueryClient, string>();
 /**
  * Key roots scoped by organization but holding per-user data (B2 people; B3 files, documents
  * and org notifications, whose visibility depends on the member's module permissions; B9
- * admin data: member emails and fiscal settings visible only to owner/admin).
+ * admin data: member emails and fiscal settings visible only to owner/admin; calendar company
+ * events, whose editors-only rows depend on calendar edit).
  */
 export const USER_SCOPED_QUERY_ROOTS = [
   "people",
@@ -14,6 +15,7 @@ export const USER_SCOPED_QUERY_ROOTS = [
   "documents",
   "org-notifications",
   "admin",
+  "calendar",
 ] as const;
 
 function dropUserScoped(queryClient: QueryClient) {

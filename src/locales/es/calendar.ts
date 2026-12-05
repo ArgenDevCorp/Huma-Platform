@@ -91,4 +91,24 @@ export default {
   mail: {
     noTemplates: "No hay plantillas disponibles para enviar.",
   },
+  store: {
+    saved: "Evento guardado",
+    deleted: "Evento eliminado",
+    saveError: "No se pudo guardar el evento. Probá de nuevo.",
+    deleteError: "No se pudo eliminar el evento. Probá de nuevo.",
+    loadError: "No se pudieron cargar los eventos de la empresa.",
+    invalid: "Revisá el título y las fechas del evento.",
+  },
+  legacyImport: {
+    message_one:
+      "Hay {count} evento guardado en este navegador de antes de que el calendario se guardara en la cuenta.",
+    message_other:
+      "Hay {count} eventos guardados en este navegador de antes de que el calendario se guardara en la cuenta.",
+    action_one: "Importar {count} evento guardado en este navegador",
+    action_other: "Importar {count} eventos guardados en este navegador",
+    dismiss: "Ahora no",
+    done_one: "Se importó {count} evento",
+    done_other: "Se importaron {count} eventos",
+    error: "No se pudieron importar los eventos. Probá de nuevo.",
+  },
 };

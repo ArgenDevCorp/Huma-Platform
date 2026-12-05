@@ -9,6 +9,17 @@ export type PeopleEvent = {
   person: string;
   auto: boolean;
 };
+const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/**
+ * Yearly date of a birthday or anniversary (`MM-DD` of `date`) in `year`. A Feb 29 falls on
+ * Feb 28 in non-leap years, the same rule as the birthday mails (`private.email_same_day`).
+ */
+export function yearlyDate(date: string, year: number): string {
+  const md = date.slice(5);
+  return `${year}-${md === "02-29" && !isLeap(year) ? "02-28" : md}`;
+}
+
 export function peopleEvents(people: PayrollPerson[], year: number): PeopleEvent[] {
   return people
     .flatMap((p) => {
@@ -29,9 +40,9 @@ export function peopleEvents(people: PayrollPerson[], year: number): PeopleEvent
       if (p.exitDate) add("exit", p.exitDate, translate("shell.events.exit"));
       if (p.lifecycle !== "Baja") {
         if (p.birthday)
-          add("birthday", `${year}-${p.birthday.slice(5)}`, translate("shell.events.birthday"));
+          add("birthday", yearlyDate(p.birthday, year), translate("shell.events.birthday"));
         if (Number(p.joined.slice(0, 4)) < year)
-          add("anniversary", `${year}-${p.joined.slice(5)}`, translate("shell.events.anniversary"));
+          add("anniversary", yearlyDate(p.joined, year), translate("shell.events.anniversary"));
         const month = new Date(`${p.joined}T12:00:00Z`);
         month.setUTCMonth(month.getUTCMonth() + 1);
         add("firstMonth", month.toISOString().slice(0, 10), translate("shell.events.firstMonth"));
