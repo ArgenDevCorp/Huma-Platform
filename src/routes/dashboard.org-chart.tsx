@@ -134,8 +134,10 @@ function OrgChartView({ people, canOpen }: { people: OrgChartPerson[]; canOpen: 
     });
 
   const selectPerson = (id: string) => {
-    if (focus && !focus.visible.has(id)) setArea("all");
-    setCollapsed((prev) => expandTo(forest, prev, id));
+    // Leaving an area focus (collapsed = none) must not expand the whole org: start from default.
+    const leaveArea = focus !== null && !focus.visible.has(id);
+    if (leaveArea) setArea("all");
+    setCollapsed((prev) => expandTo(forest, leaveArea ? defaultCollapsed(forest) : prev, id));
     setHighlightId(id);
     setQuery("");
     setCenterNonce((n) => n + 1);

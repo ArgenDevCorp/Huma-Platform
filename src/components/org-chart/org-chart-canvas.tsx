@@ -113,6 +113,8 @@ export function OrgChartCanvas({
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
+    // A drag released outside the box fires no click; never let it swallow the next one.
+    suppressClick.current = false;
     const v = viewRef.current;
     drag.current = { x: e.clientX, y: e.clientY, vx: v.x, vy: v.y, moved: false };
   };

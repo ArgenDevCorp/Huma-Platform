@@ -116,3 +116,16 @@ describe("layoutForest", () => {
     expect(l.nodes.map((n) => n.node.person.id).sort()).toEqual(["ceo", "cto", "dev1", "dev2"]);
   });
 });
+
+describe("expandTo from the default collapse (search leaving an area focus)", () => {
+  it("opens only the chain to the person and keeps other branches collapsed", () => {
+    const f = buildForest(people);
+    const next = expandTo(f, defaultCollapsed(f), "dev1");
+    expect(next.has("cto")).toBe(false);
+    expect(next.has("cfo")).toBe(true);
+    const layout = layoutForest(f, { ...opts, collapsed: next });
+    const ids = layout.nodes.map((n) => n.node.person.id);
+    expect(ids).toContain("dev1");
+    expect(ids).not.toContain("acc");
+  });
+});
