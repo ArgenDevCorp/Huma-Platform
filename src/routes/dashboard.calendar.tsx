@@ -58,6 +58,16 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { HandCircle } from "@/components/brand";
 import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
@@ -174,7 +184,7 @@ function fromAbsence(a: AbsenceSlot, label: string): CalEvent {
     date: a.startOn,
     endDate: a.endOn === a.startOn ? undefined : a.endOn,
     type: "absence",
-    title: `${a.employeeName} · ${label}`,
+    title: `${label} · ${a.employeeName}`,
     team: a.departmentName,
     auto: true,
     color: a.type?.color,
@@ -267,21 +277,9 @@ function eventEmployeeId(ev: CalEvent): string | null {
 // Automatic events come from the shared people model: that way exits,
 // cancellations and reactivations in Payroll also show up in the calendar.
 function autoEventsFor(people: PayrollPerson[], from: string, to: string): CalEvent[] {
-  const out: CalEvent[] = yearsInRange(from, to)
+  return yearsInRange(from, to)
     .flatMap((y) => peopleEvents(people, y))
     .filter((e) => overlapsRange(e, from, to));
-  // Sample company event
-  if (overlapsRange({ date: "2025-06-30" }, from, to)) {
-    out.push({
-      id: "co-1",
-      date: "2025-06-30",
-      type: "company",
-      title: "All-Hands trimestral",
-      team: "Toda la empresa",
-      auto: true,
-    });
-  }
-  return out;
 }
 
 function CalendarPage() {
@@ -381,8 +379,6 @@ function CalendarContent() {
     const map: Record<number, CalEvent[]> = {};
     all.forEach((e) => {
       const startD = Number(e.date.slice(-2));
-      const startMonth = e.date.slice(0, 7);
-      const currentMonth = `${year}-${pad(month + 1)}`;
       if (!e.endDate || e.endDate === e.date) {
         (map[startD] ||= []).push(e);
         return;
@@ -397,9 +393,6 @@ function CalendarContent() {
           (map[d.getDate()] ||= []).push(e);
         }
       }
-      // avoid unused-var lint
-      void startMonth;
-      void currentMonth;
     });
     return map;
   }, [all, year, month]);
@@ -411,7 +404,10 @@ function CalendarContent() {
   for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, date: fmt(year, month, d) });
   while (cells.length % 7 !== 0) cells.push({ day: null });
 
-  const yearOptions = Array.from({ length: 7 }, (_, i) => today.y - 2 + i);
+  // Always include the visible year (a ?date= link or week navigation can leave the range).
+  const yearOptions = Array.from(
+    new Set([...Array.from({ length: 7 }, (_, i) => today.y - 2 + i), year]),
+  ).sort((a, b) => a - b);
 
   const openNewAt = (date: string, type: EventType = "company") => {
     if (!canEdit) return;
@@ -424,8 +420,17 @@ function CalendarContent() {
     setOpenDialog(true);
   };
   const saving = mutations.create.isPending || mutations.update.isPending;
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const dateError = !editing
+    ? null
+    : !editing.date || (editing.endDate !== undefined && !editing.endDate)
+      ? "calendar.dialog.dateRequired"
+      : editing.endDate && editing.endDate < editing.date
+        ? "calendar.dialog.endBeforeStart"
+        : null;
+  const canSave = !!editing?.title.trim() && !dateError && !saving;
   const save = () => {
-    if (!editing || !editing.title.trim() || saving) return;
+    if (!editing || !canSave) return;
     const event = toEventInput(
       editing,
       stored.find((e) => e.id === editing.id),
@@ -451,6 +456,7 @@ function CalendarContent() {
     if (!editing?.id || mutations.remove.isPending) return;
     mutations.remove.mutate(editing.id, {
       onSuccess: () => {
+        setConfirmDelete(false);
         setOpenDialog(false);
         toast.success(t("calendar.store.deleted"));
       },
@@ -626,11 +632,20 @@ function CalendarContent() {
       {/* Top bar */}
       <Card className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" onClick={goPrev}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 rounded-full"
+            onClick={goPrev}
+            aria-label={t(view === "week" ? "calendar.nav.prevWeek" : "calendar.nav.prevMonth")}
+          >
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-            <SelectTrigger className="h-9 w-[140px] rounded-full border-none bg-muted/60 font-medium">
+            <SelectTrigger
+              aria-label={t("calendar.nav.month")}
+              className="h-9 w-[140px] rounded-full border-none bg-muted/60 font-medium"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -642,7 +657,10 @@ function CalendarContent() {
             </SelectContent>
           </Select>
           <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-            <SelectTrigger className="h-9 w-[100px] rounded-full border-none bg-muted/60 font-medium">
+            <SelectTrigger
+              aria-label={t("calendar.nav.year")}
+              className="h-9 w-[100px] rounded-full border-none bg-muted/60 font-medium"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -653,7 +671,13 @@ function CalendarContent() {
               ))}
             </SelectContent>
           </Select>
-          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" onClick={goNext}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 rounded-full"
+            onClick={goNext}
+            aria-label={t(view === "week" ? "calendar.nav.nextWeek" : "calendar.nav.nextMonth")}
+          >
             <ChevronRight className="h-4 w-4" />
           </Button>
           <Button
@@ -667,6 +691,7 @@ function CalendarContent() {
         </div>
         <div className="flex rounded-full bg-muted/60 p-1">
           <button
+            aria-pressed={view === "month"}
             onClick={() => setView("month")}
             className={cn(
               "rounded-full px-4 py-1.5 text-xs font-semibold transition-all",
@@ -678,7 +703,18 @@ function CalendarContent() {
             {t("calendar.monthView")}
           </button>
           <button
-            onClick={() => setView("week")}
+            aria-pressed={view === "week"}
+            onClick={() => {
+              // Month navigation does not move the week anchor: open the week of the visible
+              // month (today if it is in it, otherwise its first day).
+              if (weekAnchor.getFullYear() !== year || weekAnchor.getMonth() !== month)
+                setWeekAnchor(
+                  today.y === year && today.m === month
+                    ? new Date(today.y, today.m, today.d)
+                    : new Date(year, month, 1),
+                );
+              setView("week");
+            }}
             className={cn(
               "rounded-full px-4 py-1.5 text-xs font-semibold transition-all",
               view === "week"
@@ -702,6 +738,8 @@ function CalendarContent() {
           return (
             <button
               key={k}
+              type="button"
+              aria-pressed={active}
               onClick={() => toggleType(k)}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-all",
@@ -792,9 +830,18 @@ function CalendarContent() {
                           );
                         })}
                         {evs.length > 3 && (
-                          <p className="px-1 text-[10px] text-muted-foreground">
+                          <button
+                            type="button"
+                            // Hidden events are reachable: open the week of that day.
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              setWeekAnchor(new Date(year, month, c.day!));
+                              setView("week");
+                            }}
+                            className="px-1 text-[10px] text-muted-foreground hover:text-foreground hover:underline"
+                          >
                             {t("calendar.moreCount", { count: evs.length - 3 })}
-                          </p>
+                          </button>
                         )}
                       </div>
                     </>
@@ -866,19 +913,12 @@ function CalendarContent() {
 
       {/* Summary lists */}
       {(() => {
-        const todayD = new Date(today.y, today.m, today.d);
-        todayD.setHours(0, 0, 0, 0);
-        const in7 = new Date(todayD);
-        in7.setDate(in7.getDate() + 7);
         const sorted = all.slice().sort((a, b) => a.date.localeCompare(b.date));
-        const parse = (iso: string) => {
-          const [y, m, d] = iso.split("-").map(Number);
-          return new Date(y, m - 1, d);
-        };
-        const next7 = sorted.filter((e) => {
-          const d = parse(e.date);
-          return d >= todayD && d <= in7;
-        });
+        // Independent of the visible month: the next 7 days can cross into the next month, and
+        // a multi-day event that started earlier but is still running counts too.
+        const next7 = eventsIn(todayStr, addDays(todayStr, 6)).sort((a, b) =>
+          a.date.localeCompare(b.date),
+        );
         // All events of the month (including past ones)
         const monthAll = sorted;
 
@@ -956,7 +996,7 @@ function CalendarContent() {
               <p className="mb-3 text-xs text-muted-foreground">
                 {t("calendar.upcoming.subtitle")}
               </p>
-              <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
                 {next7.length === 0 ? (
                   <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
                     {t("calendar.upcoming.empty")}
@@ -970,7 +1010,7 @@ function CalendarContent() {
               <h2 className="mb-3 text-lg font-semibold tracking-tight">
                 {t("calendar.monthEvents.title")}
               </h2>
-              <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
                 {monthAll.length === 0 ? (
                   <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
                     {t("calendar.monthEvents.empty")}
@@ -995,8 +1035,14 @@ function CalendarContent() {
           {editing && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label>{t("calendar.dialog.titleLabel")}</Label>
+                <Label htmlFor="calendar-event-title">{t("calendar.dialog.titleLabel")}</Label>
                 <Input
+                  id="calendar-event-title"
+                  autoFocus
+                  maxLength={200}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") save();
+                  }}
                   value={editing.title}
                   onChange={(e) => setEditing({ ...editing, title: e.target.value })}
                   placeholder={t("calendar.dialog.titlePlaceholder")}
@@ -1084,6 +1130,11 @@ function CalendarContent() {
                   </Select>
                 </div>
               )}
+              {dateError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t(dateError)}
+                </p>
+              )}
               <div className="space-y-2">
                 <Label>{t("calendar.dialog.teamLabel")}</Label>
                 <Input
@@ -1099,7 +1150,7 @@ function CalendarContent() {
               <Button
                 variant="ghost"
                 className="text-destructive"
-                onClick={remove}
+                onClick={() => setConfirmDelete(true)}
                 disabled={mutations.remove.isPending}
               >
                 <Trash2 className="mr-2 h-4 w-4" /> {t("common.delete")}
@@ -1111,13 +1162,37 @@ function CalendarContent() {
               <Button variant="outline" onClick={() => setOpenDialog(false)}>
                 {t("common.cancel")}
               </Button>
-              <Button onClick={save} disabled={saving}>
+              <Button onClick={save} disabled={!canSave}>
                 {t("common.save")}
               </Button>
             </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("calendar.dialog.deleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("calendar.dialog.deleteDescription", { title: editing?.title ?? "" })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={mutations.remove.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                remove();
+              }}
+            >
+              {t("common.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <UseTemplateDialog
         template={mailing?.template ?? null}

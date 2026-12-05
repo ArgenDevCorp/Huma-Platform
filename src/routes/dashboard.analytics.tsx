@@ -176,16 +176,23 @@ function DateField({
   label,
   date,
   onChange,
+  min,
+  max,
 }: {
   label: string;
   date?: Date;
   onChange: (d?: Date) => void;
+  /** Days before `min` or after `max` cannot be picked (keeps "Desde" <= "Hasta"). */
+  min?: Date;
+  max?: Date;
 }) {
   const { t, lang } = useT();
+  const [open, setOpen] = useState(false);
+  const dayOf = (d: Date) => d.toLocaleDateString("sv-SE");
   return (
     <div className="flex flex-col gap-1">
       <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
@@ -204,7 +211,17 @@ function DateField({
           <Calendar
             mode="single"
             selected={date}
-            onSelect={onChange}
+            defaultMonth={date}
+            // Clicking the selected day again would clear it: keep the period always defined.
+            onSelect={(d) => {
+              if (!d) return;
+              onChange(d);
+              setOpen(false);
+            }}
+            disabled={(d) =>
+              (min !== undefined && dayOf(d) < dayOf(min)) ||
+              (max !== undefined && dayOf(d) > dayOf(max))
+            }
             initialFocus
             className="p-3 pointer-events-auto"
           />
@@ -324,6 +341,7 @@ function Analytics() {
     () => new Date(`${today.slice(0, 4)}-01-01T12:00:00`),
   );
   const [to, setTo] = useState<Date | undefined>(() => new Date(`${today}T12:00:00`));
+  const todayDate = useMemo(() => new Date(`${today}T12:00:00`), [today]);
   const [month, setMonth] = useState<string>("all");
   const [year, setYear] = useState<string>(() => today.slice(0, 4));
   const [area, setArea] = useState<string>("all");
@@ -571,8 +589,19 @@ function Analytics() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageTitle>{t("analytics.pageTitle")}</PageTitle>
         <div className="flex flex-wrap items-end gap-3">
-          <DateField label={t("analytics.filters.from")} date={from} onChange={setFrom} />
-          <DateField label={t("analytics.filters.to")} date={to} onChange={setTo} />
+          <DateField
+            label={t("analytics.filters.from")}
+            date={from}
+            onChange={setFrom}
+            max={to ?? todayDate}
+          />
+          <DateField
+            label={t("analytics.filters.to")}
+            date={to}
+            onChange={setTo}
+            min={from}
+            max={todayDate}
+          />
           <Button onClick={() => setDownloadOpen(true)} variant="outline" className="gap-2">
             <Download className="h-4 w-4" /> {t("analytics.filters.downloadSummary")}
           </Button>

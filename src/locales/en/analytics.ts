@@ -359,8 +359,10 @@ export default {
     enpsMissing: "The survey has no eNPS question or had fewer than 5 answers.",
     responses: "Responses",
     responsesHint: "Only groups with 5 or more answers are shown.",
-    hiddenGroups:
-      "{count} area(s) are hidden because they have fewer than 5 answers (or so they cannot be deduced from the total).",
+    hiddenGroups_one:
+      "{count} area is hidden because it has fewer than 5 answers (or so it cannot be deduced from the total).",
+    hiddenGroups_other:
+      "{count} areas are hidden because they have fewer than 5 answers (or so they cannot be deduced from the total).",
     noData: "There is no closed company-wide climate survey with 5 or more answers yet.",
     forbidden: "You need view access to Surveys to see climate.",
     loading: "Loading climate results…",

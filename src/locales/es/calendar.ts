@@ -64,7 +64,7 @@ export default {
   weekView: "Vista Semana",
   categories: "Categorías:",
   moreCount: "+{count} más",
-  team: "Team {team}",
+  team: "Equipo {team}",
   upcoming: {
     title: "Próximos eventos",
     subtitle: "Próximos 7 días",
@@ -73,6 +73,14 @@ export default {
   monthEvents: {
     title: "Eventos del mes",
     empty: "No hay eventos este mes.",
+  },
+  nav: {
+    prevMonth: "Mes anterior",
+    nextMonth: "Mes siguiente",
+    prevWeek: "Semana anterior",
+    nextWeek: "Semana siguiente",
+    month: "Mes",
+    year: "Año",
   },
   dialog: {
     editTitle: "Editar evento",
@@ -87,6 +95,11 @@ export default {
     type: "Tipo",
     teamLabel: "Equipo (opcional)",
     teamPlaceholder: "Ej: Comercial",
+    dateRequired: "Completá las fechas del evento.",
+    endBeforeStart: "La fecha de fin no puede ser anterior a la de inicio.",
+    deleteTitle: "¿Eliminar este evento?",
+    deleteDescription:
+      'Se eliminará "{title}" del calendario de la empresa. Esta acción no se puede deshacer.',
   },
   mail: {
     noTemplates: "No hay plantillas disponibles para enviar.",
