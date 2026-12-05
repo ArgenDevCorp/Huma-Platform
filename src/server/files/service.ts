@@ -152,7 +152,10 @@ function extForMime(mime: string): string {
 
 export async function getFileDownloadUrl(
   ctx: PeopleContext,
-  input: { kind: "employee_file" | "document_recipient"; id: string },
+  input: {
+    kind: "employee_file" | "document_recipient" | "signature_evidence" | "signature_offline";
+    id: string;
+  },
 ): Promise<{ url: string; expiresAt: string }> {
   const { data, error } = await ctx.db.rpc("authorize_file_download", {
     p_org: ctx.orgId,

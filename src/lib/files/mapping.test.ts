@@ -121,7 +121,34 @@ describe("toDocumentRow", () => {
       message: undefined,
       hasFile: true,
       remindedAt: undefined,
+      signatureRequired: false,
+      serverStatus: "pending",
+      declinedAt: undefined,
+      declineReason: undefined,
+      hasEvidence: false,
+      hasOfflineScan: false,
+      linkExpiresAt: undefined,
+      signerEmail: undefined,
+      viewedAt: undefined,
     });
+  });
+
+  it("maps B6 statuses and evidence", () => {
+    const signed = toDocumentRow(
+      { ...docRow, status: "signed", display_status: "evidence_pending", signature_required: true },
+      "2026-12-05",
+    );
+    expect(signed.status).toBe("evidence_pending");
+    const done = toDocumentRow(
+      { ...docRow, status: "signed", display_status: "signed", evidence_file_id: "f2" },
+      "2026-12-05",
+    );
+    expect(done.status).toBe("signed");
+    expect(done.hasEvidence).toBe(true);
+    expect(toDocumentRow({ ...docRow, status: "declined" }, "2026-12-05").status).toBe("declined");
+    expect(
+      toDocumentRow({ ...docRow, status: "signed_offline", offline_file_id: "f3" }, "2026-12-05"),
+    ).toMatchObject({ status: "signed_offline", hasOfflineScan: true });
   });
 
   it("derives expired the day after the due date", () => {
@@ -151,6 +178,24 @@ describe("deriveDocumentStatus", () => {
       deriveDocumentStatus({ storedStatus: "cancelled", dueDate: "2020-01-01" }, "2026-12-04"),
     ).toBe("cancelled");
     expect(deriveDocumentStatus({ storedStatus: "pending" }, "2026-12-04")).toBe("pending");
+  });
+
+  it("expires pending rows whose link expired", () => {
+    const now = Date.parse("2026-12-04T12:00:00Z");
+    expect(
+      deriveDocumentStatus(
+        { storedStatus: "pending", linkExpiresAt: "2026-12-04T11:00:00Z" },
+        "2026-12-04",
+        now,
+      ),
+    ).toBe("expired");
+    expect(
+      deriveDocumentStatus(
+        { storedStatus: "pending", linkExpiresAt: "2026-12-05T11:00:00Z" },
+        "2026-12-04",
+        now,
+      ),
+    ).toBe("pending");
   });
 });
 

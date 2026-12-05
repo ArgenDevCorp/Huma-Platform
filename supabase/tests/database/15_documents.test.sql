@@ -183,8 +183,8 @@ select throws_ok($$select public.create_document('10000000-0000-0000-0000-000000
   array['50000000-0000-0000-0000-0000000000a1']::uuid[], null)$$, '42501', null, 'documents:view cannot create_document');
 select throws_ok($$select public.remind_document('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a1')$$,
   '42501', null, 'documents:view cannot remind');
-select throws_ok($$select public.mark_document_signed('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a1')$$,
-  '42501', null, 'documents:view cannot mark signed');
+select throws_ok($$select public.mark_document_signed_offline('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a1', null)$$,
+  '42501', null, 'documents:view cannot mark signed offline');
 select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
 select throws_ok($$select public.create_document('10000000-0000-0000-0000-000000000001', '{"name":"X","category":"other"}',
   array['50000000-0000-0000-0000-0000000000a1']::uuid[], null)$$, '42501', null, 'owner of another org cannot create documents in org one');
@@ -244,15 +244,18 @@ select throws_ok($$select public.cancel_document('10000000-0000-0000-0000-000000
   'P0001', 'invalid_transition', 'cannot cancel twice');
 select throws_ok($$select public.remind_document('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a2')$$,
   'P0001', 'invalid_transition', 'cannot remind a cancelled recipient');
-select throws_ok($$select public.mark_document_signed('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a2')$$,
+-- B6: the manual mark is gone; a paper signature needs a scan (documents:edit + records:edit).
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+select throws_ok($$select public.mark_document_signed_offline('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a2',
+  pg_temp.file_json('73000000-0000-0000-0000-000000000003', 300, 'application/pdf'))$$,
   'P0001', 'invalid_transition', 'cannot sign a cancelled recipient');
-
--- Signing an expired (derived) recipient is allowed; it files the record entry.
-select is(public.mark_document_signed('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a3', '10.0.0.6'),
-  pg_temp.today(), 'mark_document_signed returns org today (also from derived expired)');
-select is(public.mark_document_signed('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a1'),
-  pg_temp.today(), 'mark a pending recipient as signed');
-select throws_ok($$select public.mark_document_signed('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a1')$$,
+select throws_ok($$select public.mark_document_signed_offline('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a3', null)$$,
+  '22023', null, 'a paper signature without scan is rejected');
+select is(public.mark_document_signed_offline('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a1',
+  pg_temp.file_json('73000000-0000-0000-0000-000000000003', 300, 'application/pdf'), '10.0.0.6'),
+  pg_temp.today(), 'mark a pending recipient as signed offline (returns org today)');
+select throws_ok($$select public.mark_document_signed_offline('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a1',
+  pg_temp.file_json('73000000-0000-0000-0000-000000000003', 300, 'application/pdf'))$$,
   'P0001', 'invalid_transition', 'cannot sign twice');
 select throws_ok($$select public.cancel_document('10000000-0000-0000-0000-000000000001', '64000000-0000-0000-0000-0000000000a1')$$,
   'P0001', 'invalid_transition', 'cannot cancel a signed recipient');
@@ -260,26 +263,25 @@ select throws_ok($$select public.remind_document('10000000-0000-0000-0000-000000
   'P0001', 'invalid_transition', 'cannot remind a signed recipient');
 
 select pg_temp.logout();
-select is((select count(*)::int from public.employee_files where document_recipient_id = '64000000-0000-0000-0000-0000000000a1'), 1,
-  'signing files exactly one employee_files row');
+select is((select count(*)::int from public.employee_files where document_recipient_id = '64000000-0000-0000-0000-0000000000a1'), 2,
+  'a paper signature files the document and the scan');
 select is((select format('%s|%s|%s|%s|%s', ef.employee_id, ef.name, ef.category, ef.source, ef.file_id)
-  from public.employee_files ef where ef.document_recipient_id = '64000000-0000-0000-0000-0000000000a1'),
+  from public.employee_files ef where ef.document_recipient_id = '64000000-0000-0000-0000-0000000000a1' and ef.source = 'signature'),
   '50000000-0000-0000-0000-0000000000a1|Contrato|employment|signature|60000000-0000-0000-0000-0000000000a2',
   'signed entry references the document file, without the .pdf suffix');
-select is((select count(*)::int from public.stored_files where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002')), 5, 'signing does not copy the stored file');
-select is((select count(*)::int from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action in ('document.reminded', 'document.cancelled', 'document.signed')), 4,
+select is((select count(*)::int from public.stored_files where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002')), 6, 'signing does not copy the stored file (only the scan is new)');
+select is((select count(*)::int from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action in ('document.reminded', 'document.cancelled', 'document.signed_offline')), 3,
   'one audit row per successful transition');
 
 -- The signed document appears in Records (records:view reads the documents-area file through the view).
 select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
-select is((select original_name from public.employee_file_rows where document_recipient_id = '64000000-0000-0000-0000-0000000000a1'),
+select is((select original_name from public.employee_file_rows where document_recipient_id = '64000000-0000-0000-0000-0000000000a1' and source = 'signature'),
   'contrato.pdf', 'records:view sees the signed document file in the record');
 
 -- ---------------------------------------------------------------------------
 -- Derived expired status
 -- ---------------------------------------------------------------------------
 select pg_temp.logout();
-update public.document_recipients set status = 'pending', signed_on = null where id = '64000000-0000-0000-0000-0000000000a3';
 select pg_temp.login('00000000-0000-0000-0000-0000000000a6');
 select is((select display_status from public.document_rows where document_id = '63000000-0000-0000-0000-0000000000a3'), 'expired',
   'pending with due date yesterday -> expired');
@@ -291,7 +293,7 @@ select is((select display_status from public.document_rows where document_id = '
   'pending with due date today -> pending');
 select is((select display_status from public.document_rows where document_id = '63000000-0000-0000-0000-0000000000a2' and status = 'cancelled'),
   'cancelled', 'cancelled stays cancelled even when overdue');
-select is((select count(*)::int from public.document_rows where display_status = 'signed'), 1, 'signed rows keep their status');
+select is((select count(*)::int from public.document_rows where display_status = 'signed_offline'), 1, 'signed rows keep their status');
 
 select * from finish();
 rollback;

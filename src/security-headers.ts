@@ -10,7 +10,7 @@ import { createMiddleware } from "@tanstack/react-start";
 export const CSP_ENFORCE = false;
 
 /** Pages whose URL carries a secret token must not leak it through Referer. */
-const TOKEN_PATH = /^\/(preboarding|s|auth)(\/|$)/;
+const TOKEN_PATH = /^\/(preboarding|s|sign|auth)(\/|$)/;
 
 export function createNonce(): string {
   const bytes = new Uint8Array(16);

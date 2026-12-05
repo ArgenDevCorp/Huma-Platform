@@ -5,6 +5,7 @@
  */
 import { acceptInviteLink } from "../invitations/tokens";
 import { deriveLinkToken, type LinkPurpose } from "../links";
+import { deriveSignatureOtp } from "../links/otp";
 import type { AppEnv } from "../env";
 import { renderContextSchema, type OutboxRow, type RenderContext } from "./context";
 import { checkRecipient } from "./guards";
@@ -37,6 +38,9 @@ export function linkUrlFor(purpose: LinkPurpose, appUrl: string, token: string):
     return new URL(`/preboarding/${encodeURIComponent(token)}`, appUrl).toString();
   }
   if (purpose === "survey") return new URL(`/s/${encodeURIComponent(token)}`, appUrl).toString();
+  if (purpose === "signature") {
+    return new URL(`/sign/${encodeURIComponent(token)}`, appUrl).toString();
+  }
   throw new Error("link_purpose_unsupported");
 }
 
@@ -94,10 +98,21 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
     }
   }
 
+  // B6: the signing code is derived here from the nonce of the live code (never stored).
+  let otpCode: string | null = null;
+  if (row.kind === "signature_otp") {
+    if (!ctx.otp) return fail(deps, row, "link_unavailable", true);
+    try {
+      otpCode = await deriveSignatureOtp(deps.linkSecret(), ctx.otp.nonce);
+    } catch {
+      return fail(deps, row, "link_invalid", true);
+    }
+  }
+
   let rendered;
   try {
     const logoUrl = ctx.org?.logoPath && deps.logoUrl ? deps.logoUrl(ctx.org.logoPath) : null;
-    rendered = renderEmail(ctx, { appUrl: deps.appUrl, linkUrl, logoUrl });
+    rendered = renderEmail(ctx, { appUrl: deps.appUrl, linkUrl, logoUrl, otpCode });
   } catch (err) {
     return fail(deps, row, err instanceof RenderError ? err.code : "render_error", true);
   }

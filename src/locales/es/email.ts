@@ -69,4 +69,28 @@ export default {
     body: "Todavía no respondiste la encuesta «{campaign}» de {company}. Si ya la respondiste, ignorá este mail.",
     cta: "Responder la encuesta",
   },
+  // B6: electronic acknowledgement (docs/B6-DESIGN.md §6). The code goes only in the body.
+  signatureRequest: {
+    subject: "{company} te envió un documento para tu conformidad",
+    body: "{company} te envió «{document}». Abrilo, leelo y, si estás de acuerdo, confirmá tu conformidad. El link es personal: no lo reenvíes.",
+    message: "Mensaje de {company}:",
+    cta: "Ver documento",
+    expires: "El link vence el {date}.",
+  },
+  signatureReminder: {
+    subject: "Recordatorio: «{document}» espera tu conformidad",
+    body: "Todavía no diste tu conformidad con «{document}» de {company}. El link es personal: no lo reenvíes.",
+    cta: "Ver documento",
+  },
+  signatureOtp: {
+    subject: "Tu código de firma de {company}",
+    body: "Tu código es {code}. Vence en 10 minutos.",
+    ignore: "Si no lo pediste, ignorá este mail: nadie puede firmar sin el código.",
+  },
+  signatureReceipt: {
+    subject: "Confirmamos tu conformidad con «{document}»",
+    body: "Registramos tu conformidad el {date}. Huella del documento (SHA-256): {sha}",
+    download: "Podés descargar el documento y la constancia desde el link durante 30 días.",
+    cta: "Ver constancia",
+  },
 };
