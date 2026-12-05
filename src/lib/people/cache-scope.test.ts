@@ -8,6 +8,8 @@ const DOCUMENTS = ["documents", "org-1", "list"];
 const NOTIFICATIONS = ["org-notifications", "org-1"];
 const ADMIN_SETTINGS = ["admin", "org-1", "org-settings"];
 const ADMIN_MEMBERS = ["admin", "org-1", "members"];
+const CALENDAR_EVENTS = ["calendar", "org-1", "events"];
+const HOME_NEWS = ["people", "org-1", "home-news", "es", "2026-12-05"];
 const OTHER = ["settings"];
 
 function seeded() {
@@ -18,6 +20,8 @@ function seeded() {
   qc.setQueryData(NOTIFICATIONS, { items: [] });
   qc.setQueryData(ADMIN_SETTINGS, { fiscal: { taxId: "20123456786" } });
   qc.setQueryData(ADMIN_MEMBERS, [{ email: "owner@x.test" }]);
+  qc.setQueryData(CALENDAR_EVENTS, { events: [{ visibility: "editors" }] });
+  qc.setQueryData(HOME_NEWS, { today: "2026-12-05", items: [] });
   qc.setQueryData(OTHER, { theme: "dark" });
   return qc;
 }
@@ -40,6 +44,9 @@ describe("scopePeopleCacheToUser", () => {
     expect(qc.getQueryData(NOTIFICATIONS)).toBeUndefined();
     expect(qc.getQueryData(ADMIN_SETTINGS)).toBeUndefined();
     expect(qc.getQueryData(ADMIN_MEMBERS)).toBeUndefined();
+    // Company events and Inicio's news depend on the member's calendar/people access.
+    expect(qc.getQueryData(CALENDAR_EVENTS)).toBeUndefined();
+    expect(qc.getQueryData(HOME_NEWS)).toBeUndefined();
     expect(qc.getQueryData(OTHER)).toBeDefined();
   });
 

@@ -94,6 +94,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "survey_responses", scope: "org", orderBy: ["id"] },
   { table: "survey_settings", scope: "org", orderBy: ["organization_id"] },
   { table: "analytics_goals", scope: "org", orderBy: ["organization_id"] },
+  { table: "company_events", scope: "org", orderBy: ["id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 

@@ -90,4 +90,24 @@ export default {
   mail: {
     noTemplates: "There are no templates available to send.",
   },
+  store: {
+    saved: "Event saved",
+    deleted: "Event deleted",
+    saveError: "The event could not be saved. Please try again.",
+    deleteError: "The event could not be deleted. Please try again.",
+    loadError: "The company events could not be loaded.",
+    invalid: "Check the event's title and dates.",
+  },
+  legacyImport: {
+    message_one:
+      "There is {count} event saved in this browser from before the calendar was stored in the account.",
+    message_other:
+      "There are {count} events saved in this browser from before the calendar was stored in the account.",
+    action_one: "Import {count} event saved in this browser",
+    action_other: "Import {count} events saved in this browser",
+    dismiss: "Not now",
+    done_one: "{count} event imported",
+    done_other: "{count} events imported",
+    error: "The events could not be imported. Please try again.",
+  },
 };

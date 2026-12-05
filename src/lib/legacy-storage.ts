@@ -114,3 +114,20 @@ export function clearLegacyAnalyticsStorage() {
     // Storage unavailable: nothing to clean.
   }
 }
+
+/**
+ * Pre-database browser copy of the Calendar's company events. Unlike the other legacy stores it
+ * is offered for a one-time import first (src/lib/calendar/legacy.ts); it is cleared only after
+ * the server confirms the import.
+ */
+const LEGACY_CALENDAR_KEYS = ["huma-calendar-events"] as const;
+
+/** Client only; safe to call more than once. Called from the Calendar after an import. */
+export function clearLegacyCalendarStorage() {
+  if (typeof window === "undefined") return;
+  try {
+    for (const key of LEGACY_CALENDAR_KEYS) window.localStorage.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing to clean.
+  }
+}
