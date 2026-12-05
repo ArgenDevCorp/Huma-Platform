@@ -980,7 +980,7 @@ function RecordsPage() {
           <p className="text-sm text-muted-foreground">{t("records.page.subtitle")}</p>
         </div>
         <Card className="p-6 text-center text-sm text-muted-foreground">
-          {t("people.noAccess")}
+          {t("shell.noModuleAccess", { module: t("shell.nav.records") })}
         </Card>
       </div>
     );

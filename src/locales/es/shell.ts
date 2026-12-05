@@ -124,4 +124,5 @@ export default {
     admin: "Administración es solo para owners y admins de la empresa.",
     goHome: "Ir al inicio",
   },
+  noModuleAccess: "No tenés acceso a {module}. Pedile acceso a un administrador de tu empresa.",
 };

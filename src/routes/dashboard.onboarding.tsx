@@ -497,7 +497,9 @@ function Onboarding() {
     return (
       <div className="space-y-8">
         <PageTitle>{t("onboarding.pageTitle")}</PageTitle>
-        <Card className="p-6 text-sm text-muted-foreground">{t("people.noAccess")}</Card>
+        <Card className="p-6 text-sm text-muted-foreground">
+          {t("shell.noModuleAccess", { module: t("shell.nav.onboarding") })}
+        </Card>
       </div>
     );
   }

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
+import { canFollowLink } from "@/lib/module-links";
 import { readCustomEvents } from "@/lib/calendar-store";
 import { greetingName, readCurrentUser } from "@/lib/current-user";
 import {
@@ -115,33 +116,42 @@ function NewsRow({ item, today }: { item: NewsItem; today: string }) {
   const past = item.date < today;
   const { lang } = useT();
   const when = dayLabel(item.date, today, lang);
-  return (
-    <li>
-      <Link
-        to={item.link.to}
-        search={item.link.search as never}
+  const linked = canFollowLink(useModuleAccess(), item.link.to);
+  const className = cn(
+    "group flex items-center gap-3 rounded-md border border-border bg-card p-3 transition-all hover:-translate-y-0.5 hover:border-ciruela/30 hover:shadow-sm",
+    past && "opacity-70",
+  );
+  const content = (
+    <>
+      <span className={cn("grid h-10 w-10 shrink-0 place-items-center", cat.tint)}>
+        <Icon className="h-4 w-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{item.title}</span>
+        <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>
+      </span>
+      <span
         className={cn(
-          "group flex items-center gap-3 rounded-md border border-border bg-card p-3 transition-all hover:-translate-y-0.5 hover:border-ciruela/30 hover:shadow-sm",
-          past && "opacity-70",
+          "shrink-0 rounded-sm px-2.5 py-0.5 text-[11px] font-semibold",
+          item.date === today ? "bg-lima text-ciruela" : "bg-muted text-muted-foreground",
         )}
       >
-        <span className={cn("grid h-10 w-10 shrink-0 place-items-center", cat.tint)}>
-          <Icon className="h-4 w-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{item.title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>
-        </span>
-        <span
-          className={cn(
-            "shrink-0 rounded-sm px-2.5 py-0.5 text-[11px] font-semibold",
-            item.date === today ? "bg-lima text-ciruela" : "bg-muted text-muted-foreground",
-          )}
-        >
-          {when}
-        </span>
+        {when}
+      </span>
+      {linked && (
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-      </Link>
+      )}
+    </>
+  );
+  return (
+    <li>
+      {linked ? (
+        <Link to={item.link.to} search={item.link.search as never} className={className}>
+          {content}
+        </Link>
+      ) : (
+        <div className={className}>{content}</div>
+      )}
     </li>
   );
 }
@@ -172,6 +182,7 @@ function GreetingOnly() {
 function HomeNews() {
   // Same data as Payroll, Onboarding and Calendar.
   const { t, lang } = useT();
+  const access = useModuleAccess();
   const model = usePayrollModel();
   const { today } = model;
   const onboardingIds = useMemo(
@@ -285,12 +296,14 @@ function HomeNews() {
                           </p>
                         </div>
                       </div>
-                      <Link
-                        to={c.all.to as never}
-                        className="text-xs font-semibold text-primary hover:underline"
-                      >
-                        {t(c.all.labelKey)} →
-                      </Link>
+                      {canFollowLink(access, c.all.to) && (
+                        <Link
+                          to={c.all.to as never}
+                          className="text-xs font-semibold text-primary hover:underline"
+                        >
+                          {t(c.all.labelKey)} →
+                        </Link>
+                      )}
                     </div>
                     {news === null ? (
                       <div className="h-16 animate-pulse rounded-2xl bg-muted/60" />
