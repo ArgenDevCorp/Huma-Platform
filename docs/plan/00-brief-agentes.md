@@ -37,6 +37,8 @@ hasta que se mergee).
   salvo que la tarea lo pida: el coordinador junta y commitea.
 - Tocá solo los archivos que la tarea te asigna. Si necesitás cambiar otro, no lo hagas:
   describilo en tu reporte.
+- `src/routeTree.gen.ts` está versionado y se regenera solo: si tu tarea agrega o saca una
+  ruta, ese archivo es parte de tus cambios. Dos tareas en paralelo no pueden agregar rutas.
 
 **Variables de entorno (crítico)**
 
@@ -152,7 +154,8 @@ sus checks. Por eso la revisión de seguridad no se saltea ni se baja de esfuerz
 
 ## 5. Cómo se orquesta un bloque (para el coordinador)
 
-1. Crear la rama `feat/<bloque>` desde `main` actualizado.
+1. Crear la rama `feat/<bloque>` desde `main` actualizado (B4 es la excepción: una rama y un
+   PR por tarea, ver su archivo).
 2. Correr las tareas en el orden del bloque. Las marcadas "en paralelo" van a la vez, cada una
    con sus archivos exclusivos.
 3. Al final: tarea de integración (prueba de punta a punta), revisión de seguridad con dos
@@ -160,5 +163,6 @@ sus checks. Por eso la revisión de seguridad no se saltea ni se baja de esfuerz
    `test db`).
 4. Mergear `main` en la rama, abrir el PR, esperar el CI, mergear.
 5. Mirar el deploy de staging (que la migración se aplicó) y hacer el smoke test del bloque en
-   staging.
+   staging. El deploy a staging sale de `main` y aplica las migraciones: nunca despliegues a
+   staging una rama con migraciones sin mergear.
 6. Actualizar `docs/DATA.md` / `docs/AUTH.md` y tachar el bloque en `docs/plan/README.md`.

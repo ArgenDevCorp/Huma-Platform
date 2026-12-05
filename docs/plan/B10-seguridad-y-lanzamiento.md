@@ -6,7 +6,8 @@ producción, la salida de Cloudflare Access y el paquete legal. Al terminar, lo 
 textos de seguridad y privacidad es verdad.
 
 **Depende de:** B4 (mail propio). En la parte A, A1, A2 y A5 pueden ir **en paralelo con B4**;
-A3 y A4 van después de B4 T3 y T7. La parte D va justo antes del primer cliente.
+A3 y A4 arrancan cuando B4 T3 y T7 estén en `main`. La parte D va justo antes del primer
+cliente.
 **Ramas:** una por parte (`feat/b10a-hardening`, `feat/b10b-encryption`, `feat/b10c-ops`), y la
 D se hace con pasos tuyos y del coordinador.
 
@@ -85,8 +86,8 @@ Orden y choques de archivos:
 
 - A1 → A2.
 - A5 en cualquier momento, pero no a la vez que otra tarea que toque `ci.yml` (B11 T10).
-- A3 va después de B4 T3 y T7: reusa los helpers de seguridad de T7 y toca archivos de login
-  que T3 también toca.
+- A3 arranca cuando B4 T3 y T7 estén en `main`: reusa los helpers de seguridad de T7 y toca
+  archivos de login que T3 también toca.
 - A4 va después de A3 (comparten `auth.functions.ts` y `login.tsx`).
 
 #### A1. Prueba de concepto de CSP con nonce (sí/no) — esfuerzo alto
@@ -107,7 +108,7 @@ registrar el middleware), `src/router.tsx` (solo pasar el nonce).
 - El test verifica cada header en una respuesta HTML y en una de server function.
 - La CSP arranca en `Report-Only`.
 
-#### A3. Límites y Turnstile — después de B4 T3 y T7, esfuerzo alto
+#### A3. Límites y Turnstile — cuando B4 T3 y T7 estén en `main`, esfuerzo alto
 
 **Archivos exclusivos:**
 
@@ -124,7 +125,8 @@ Implementar:
 - mensajes iguales para "no existe" y "contraseña incorrecta";
 - pgTAP para los contadores.
 
-Si `private.rate_limit_hit` (B3) no alcanza, la migración nueva también es de esta tarea.
+Los contadores usan la RPC `consume_rate_limit` de B4 T1. Si no alcanza, la migración nueva
+también es de esta tarea.
 
 #### A4. MFA — después de A3, esfuerzo alto (no bajar)
 
@@ -137,7 +139,7 @@ Si `private.rate_limit_hit` (B3) no alcanza, la migración nueva también es de 
 - `src/server/auth/mfa.ts` (nuevo) y `authMiddleware` en `src/lib/auth.functions.ts`;
 - `src/routes/login.tsx` (el paso del desafío);
 - `src/routes/dashboard.account.tsx` (nuevo, "Mi cuenta", con el alta del factor; B8 suma ahí
-  el feed ICS);
+  el feed ICS) y `src/routeTree.gen.ts` regenerado;
 - `src/components/dashboard-shell.tsx` (solo el link a "Mi cuenta" en el menú de usuario);
 - `src/locales/{es,en}/auth.ts`;
 - `docs/RUNBOOKS.md` (nuevo, con el procedimiento de recuperación).

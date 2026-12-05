@@ -26,11 +26,16 @@ el proyecto antes de tener backend y quedan como referencia histórica.
    exclusivos. El resto va en orden.
 5. Algunas tareas son de **contrato**: fijan los archivos y nombres exactos antes de
    construir, porque el código va a cambiar antes. Son B4 T0, B10 B1, y la primera tarea de
-   B5, B6, B7, B8 (cada parte) y B12. Esos bloques están detallados a nivel de decisiones y
-   modelo de datos; los archivos exclusivos de cada tarea los escribe su contrato. B3 cierre,
-   B9, B11, B4 y la parte A de B10 ya tienen los archivos de cada tarea. Lo que nunca se probó en
+   B5, B6, B7, B8 (cada parte) y B12.
+   - **Con archivos por tarea:** B3 cierre, B9, B11, B4 (su T0 los confirma) y la parte A de
+     B10.
+   - **A nivel de decisiones, modelo de datos y tareas:** B5 a B8, B12 y las partes B a D de
+     B10. Los archivos exclusivos los escribe su contrato o el coordinador al lanzarlas.
+
+   Lo que nunca se probó en
    este repo (cron en Workers, nonces de CSP, Sentry con Nitro, antivirus, cambio de monto en
    Mercado Pago) entra como **prueba de concepto** con resultado sí/no antes de construir encima.
+
 6. Los datos de proveedores (precios, APIs, límites) están con su link en
    **[`fuentes-externas.md`](./fuentes-externas.md)**. Lo que dice "verificar" hay que
    confirmarlo antes de usarlo. Los temas legales son decisiones tuyas con tu abogado o
@@ -61,7 +66,8 @@ el proyecto antes de tener backend y quedan como referencia histórica.
    necesita que alguien edite la base a mano. Además, el nombre y el logo de la empresa se
    necesitan en los mails (B4) y en las facturas (B7).
 4. **B4 Mail**, y en paralelo **B10 A1, A2 y A5** (CSP, headers, cadena de suministro). Los
-   límites y el MFA (A3 y A4) van después de B4 T3 y T7.
+   límites y el MFA (A3 y A4) arrancan cuando B4 T3 y T7 estén en `main`. B4 se mergea por
+   partes (ver su archivo).
 5. **B10 partes B y C** (cifrado **antes** de tener datos reales, backups, antivirus,
    observabilidad), y después la **parte D** (producción, legales, salida de Access).
 6. **Primer cliente piloto** posible acá: B3 + B9 + B4 + B10. El cobro puede ser manual
