@@ -3,6 +3,7 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 import { csrfMiddleware } from "./csrf";
 import { applyNoStore } from "./no-store";
 import { renderErrorPage } from "./lib/error-page";
+import { uploadSizeRejection } from "./upload-guard";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -26,6 +27,19 @@ const noStoreMiddleware = createMiddleware().server(async ({ next }) => {
   return result;
 });
 
+// Runs before the server-function handler buffers a multipart body (design 3.5).
+const uploadSizeGuard = createMiddleware().server(async ({ request, handlerType, next }) => {
+  if (handlerType === "serverFn") {
+    const rejection = uploadSizeRejection(
+      request.method,
+      request.headers.get("content-type"),
+      request.headers.get("content-length"),
+    );
+    if (rejection) return rejection;
+  }
+  return next();
+});
+
 export const startInstance = createStart(() => ({
-  requestMiddleware: [csrfMiddleware, noStoreMiddleware, errorMiddleware],
+  requestMiddleware: [csrfMiddleware, uploadSizeGuard, noStoreMiddleware, errorMiddleware],
 }));

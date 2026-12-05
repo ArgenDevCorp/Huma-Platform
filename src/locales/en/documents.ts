@@ -98,4 +98,19 @@ export default {
     messagePlaceholder:
       "Hi, attached is the document for your signature. Let me know if you have any questions.",
   },
+  // B3: server-backed documents (append-only).
+  state: {
+    loading: "Loading documents…",
+    error: "We couldn't load the documents.",
+    retry: "Retry",
+  },
+  detail: {
+    withFile: "You can download the original PDF sent for signature.",
+    noFile: "This request has no attached PDF.",
+  },
+  wizardB3: {
+    tooManyRecipients: "You can choose up to {max} employees per request.",
+    sending: "Sending…",
+  },
+  noAccess: "You don't have access to the documents module.",
 };

@@ -21,9 +21,10 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { UploadCloud, X, Plus, Pencil } from "lucide-react";
-import { DOC_CATEGORIES } from "@/lib/doc-categories";
-import { addRecordDoc } from "@/lib/record-store";
-import { saveFile } from "@/lib/file-store";
+import { DOC_CATEGORIES, slugFromCategory } from "@/lib/doc-categories";
+import { RECORD_FILE_TYPES, acceptAttr, precheckFile } from "@/lib/files/limits";
+import { useFileActions } from "@/lib/files/hooks";
+import type { FileErrorCode } from "@/lib/files/types";
 import {
   useEmployeeDrafts,
   useModuleAccess,
@@ -261,6 +262,7 @@ export function NewHireWizard({
   const today = useOrgToday();
   const navigate = useNavigate();
   const actions = usePeopleActions();
+  const fileActions = useFileActions();
   const { canEdit, canSensitive } = wizardAccess(useModuleAccess());
   const { all, active } = usePayrollModel();
   const catalog = useOrgCatalog();
@@ -617,22 +619,35 @@ export function NewHireWizard({
     }
     if (form.selfComplete) {
       try {
-        const { url } = await actions.preboardingLink({ id: hired.id });
+        const { url } = await actions.preboardingLink(
+          { id: hired.id },
+          { collectSensitive: canSensitive },
+        );
         navigator.clipboard?.writeText(url).catch(() => {});
         toast.info(t("newHire.toasts.preboardingCopied"), { description: url });
       } catch {
         toast.error(t("newHire.toasts.preboardingFailed"));
       }
     }
+    // Files go to the new employee's record one by one (design 5.6). A failure never undoes
+    // the hire: one toast with the count, the files can be uploaded later from Records.
+    // Docs restored from a draft have no file (drafts keep only name and category): skipped.
+    let failedUploads = 0;
     for (const d of form.docs) {
-      const doc = addRecordDoc({
-        personId: hired.id,
-        personName: name,
-        name: d.name,
-        category: d.category,
-        fileName: d.file?.name,
-      });
-      if (d.file) void saveFile(doc.id, d.file);
+      if (!d.file) continue;
+      try {
+        await fileActions.uploadEmployeeFile({
+          employeeId: hired.id,
+          name: d.name.trim() || d.file.name,
+          category: slugFromCategory(d.category) ?? "other",
+          file: d.file,
+        });
+      } catch {
+        failedUploads += 1;
+      }
+    }
+    if (failedUploads > 0) {
+      toast.error(t("newHire.toasts.uploadsFailed", { count: failedUploads }));
     }
     toast.success(t("newHire.toasts.hireCreated", { name, fileNumber: hired.fileNumber }), {
       action: {
@@ -1188,12 +1203,23 @@ export function NewHireWizard({
                 <span className="text-xs text-muted-foreground">
                   {t("newHire.wizard.dropFilesHint")}
                 </span>
+                <span className="text-xs text-muted-foreground">
+                  {t("files.hints.recordTypes")} · {t("files.hints.maxSize")}
+                </span>
                 <input
                   type="file"
                   multiple
+                  accept={acceptAttr(RECORD_FILE_TYPES)}
                   className="hidden"
                   onChange={(e) => {
-                    const files = Array.from(e.target.files ?? []);
+                    // UX precheck only (extension and size); the server checks the content.
+                    const rejected = new Set<FileErrorCode>();
+                    const files = Array.from(e.target.files ?? []).filter((f) => {
+                      const code = precheckFile(f, RECORD_FILE_TYPES);
+                      if (code) rejected.add(code);
+                      return !code;
+                    });
+                    for (const code of rejected) toast.error(t(`files.errors.${code}`));
                     if (files.length)
                       set("docs", [
                         ...form.docs,

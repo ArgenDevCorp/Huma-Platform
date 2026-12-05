@@ -153,6 +153,7 @@ export default {
     continue: "Continue",
     confirm: "Upload to record",
     success: "Document uploaded to {category} · {name}",
+    uploading: "Uploading file…",
   },
   detail: {
     eyebrow: "Employee record",
@@ -191,5 +192,8 @@ export default {
     submit: "Create folder",
     duplicate: "A folder with that name already exists.",
     created: 'Folder "{name}" created',
+  },
+  files: {
+    loading: "Loading documents…",
   },
 };

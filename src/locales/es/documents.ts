@@ -98,4 +98,19 @@ export default {
     message: "Mensaje personalizado (opcional)",
     messagePlaceholder: "Hola, adjunto el documento para tu firma. Cualquier duda, avisame.",
   },
+  // B3: server-backed documents (append-only).
+  state: {
+    loading: "Cargando documentos…",
+    error: "No pudimos cargar los documentos.",
+    retry: "Reintentar",
+  },
+  detail: {
+    withFile: "Podés descargar el PDF original enviado a firmar.",
+    noFile: "Este envío no tiene un PDF adjunto.",
+  },
+  wizardB3: {
+    tooManyRecipients: "Podés elegir hasta {max} colaboradores por envío.",
+    sending: "Enviando…",
+  },
+  noAccess: "No tenés acceso al módulo de documentos.",
 };

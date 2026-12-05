@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState, Fragment } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,12 @@ import {
 } from "@/components/ui/select";
 import { NewHireWizard, PendingDrafts } from "@/components/new-hire-wizard";
 import type { PayrollPerson } from "@/lib/people/model";
-import { useEmployeeDetail, useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
+import {
+  useActiveOrg,
+  useEmployeeDetail,
+  useModuleAccess,
+  usePayrollModel,
+} from "@/lib/people/hooks";
 import {
   EMERGENCY_RELATION_LABEL,
   LANGUAGE_LABEL,
@@ -69,10 +75,23 @@ import {
 } from "@/lib/people/mapping";
 import { peopleErrorCode, type EmployeeDetail } from "@/lib/people/types";
 import { cn } from "@/lib/utils";
-import { DOC_CATEGORIES, DOC_CATEGORY_FOLDER, docCategoryLabel } from "@/lib/doc-categories";
+import {
+  DOC_CATEGORY_SLUGS,
+  docCategoryLabelBySlug,
+  isDocCategorySlug,
+  type DocCategorySlug,
+} from "@/lib/doc-categories";
 import { translate, useT } from "@/lib/i18n";
-import { addRecordDoc, useRecordDocs, type RecordDoc } from "@/lib/record-store";
-import { downloadBlob, downloadFile, saveFile, viewFile } from "@/lib/file-store";
+import { downloadBlob } from "@/lib/file-store";
+import {
+  ALLOWED_FILE_TYPES,
+  FILE_TYPES,
+  RECORD_FILE_TYPES,
+  acceptAttr,
+  precheckFile,
+} from "@/lib/files/limits";
+import { fetchEmployeeFiles, useEmployeeFiles, useFileActions } from "@/lib/files/hooks";
+import { fileErrorCode, type EmployeeFileRow, type FileErrorCode } from "@/lib/files/types";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/records")({
@@ -96,22 +115,6 @@ type EnrichedRecord = {
   joinedIso: string;
   lifecycle?: PayrollPerson["lifecycle"];
 };
-
-/**
- * Legacy keys (file number) are only trusted for the ten preset records LG-0001…LG-0010:
- * the same people before and after the seed. Higher numbers now belong to other people.
- */
-function legacyKeyFor(r: EnrichedRecord): string | null {
-  const n = parseFileNumber(r.fileNumber);
-  return n !== null && n <= 10 ? r.fileNumber : null;
-}
-
-/** Record docs of this person: keyed by employee uuid, or by preset file number (design 3.5). */
-function docBelongsTo(doc: RecordDoc, r: EnrichedRecord): boolean {
-  if (doc.personId === r.id) return true;
-  const legacy = legacyKeyFor(r);
-  return legacy !== null && doc.personId === legacy;
-}
 
 type SortKey = "fileNumber" | "name" | "area" | "country" | "role";
 type SortDir = "asc" | "desc";
@@ -217,48 +220,46 @@ function DetailField({ label, value }: { label: string; value: React.ReactNode }
 }
 
 type DocFolder = {
+  /** Default folders: the category slug. Custom folders: the folder uuid. */
   id: string;
   /** i18n key for default folders; custom folders use `name` as typed. */
   nameKey?: string;
   name: string;
   tooltipKey: string;
-  /** docId: uploaded document (its file lives in file-store). Without docId it is a sample document. */
-  files: {
-    name: string;
-    size: string;
-    docId?: string;
-    fileName?: string;
-    uploadedAt?: string;
-    source?: string;
-  }[];
+  files: EmployeeFileRow[];
   custom?: boolean;
 };
 
-// Folders created by hand, per record.
-const FOLDERS_KEY = "huma-legajo-folders";
-/** Keyed by employee uuid; the legacy file-number key is read only as a fallback. */
-function readCustomFolders(
-  personId: string,
-  legacyKey: string | null,
-): { id: string; name: string }[] {
-  try {
-    const all = JSON.parse(localStorage.getItem(FOLDERS_KEY) || "{}");
-    return all[personId] ?? (legacyKey ? all[legacyKey] : undefined) ?? [];
-  } catch {
-    return [];
-  }
+/** Message for a failed files call (codes of `files.errors`). */
+function fileErrorMessage(error: unknown, t: (key: string) => string): string {
+  return t(`files.errors.${fileErrorCode(error)}`);
 }
-function writeCustomFolders(personId: string, folders: { id: string; name: string }[]) {
-  try {
-    const all = JSON.parse(localStorage.getItem(FOLDERS_KEY) || "{}");
-    localStorage.setItem(FOLDERS_KEY, JSON.stringify({ ...all, [personId]: folders }));
-  } catch {
-    /* storage unavailable: the folder lasts until reload */
+
+/** "1.2 MB" / "220 KB": units are the same in both languages. */
+function formatBytes(bytes: number | null, lang: string): string {
+  if (bytes === null) return DASH;
+  const locale = lang === "en" ? "en-US" : "es-AR";
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString(locale)} KB`;
   }
+  return `${(bytes / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`;
+}
+
+/** Short type label from the stored MIME type ("PDF", "JPG"…). */
+function fileTypeLabel(mime: string | null): string {
+  if (!mime) return DASH;
+  const type = FILE_TYPES.find((ft) => ALLOWED_FILE_TYPES[ft].mime === mime);
+  return type ? ALLOWED_FILE_TYPES[type].ext.toUpperCase() : mime;
+}
+
+/** Folder label of a file row: default category label or the custom folder name. */
+function fileFolderLabel(row: EmployeeFileRow, t: (key: string) => string): string {
+  if (row.category) return docCategoryLabelBySlug(row.category, t);
+  return row.folderName ?? DASH;
 }
 
 /** Downloadable record sheet (printable HTML) with data and document list. */
-function downloadRecordSheet(r: EnrichedRecord, docs: RecordDoc[]) {
+function downloadRecordSheet(r: EnrichedRecord, docs: EmployeeFileRow[]) {
   const t = (key: string, vars?: Record<string, string | number>) => translate(key, vars);
   const locale = t("records.sheet.lang") === "en" ? "en-US" : "es-AR";
   const esc = (s: string) =>
@@ -278,7 +279,7 @@ table{border-collapse:collapse;width:100%;margin-bottom:24px}td{border-bottom:1p
 h2{font-size:16px;margin:24px 0 8px}footer{margin-top:32px;font-size:12px;color:#6E5A78}</style></head><body>
 <h1>${esc(t("records.sheet.heading", { name: r.name }))}</h1><p class="sub">${esc(t("records.sheet.generatedOn", { date: new Date().toLocaleDateString(locale) }))}</p>
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v || "—")}</td></tr>`).join("")}</table>
-<h2>${esc(t("records.sheet.uploadedDocs", { count: docs.length }))}</h2><table>${docs.length ? docs.map((d) => `<tr><td>${esc(docCategoryLabel(d.category, t))}</td><td>${esc(d.name)}</td></tr>`).join("") : `<tr><td colspan=2>${esc(t("records.sheet.noDocs"))}</td></tr>`}</table>
+<h2>${esc(t("records.sheet.uploadedDocs", { count: docs.length }))}</h2><table>${docs.length ? docs.map((d) => `<tr><td>${esc(fileFolderLabel(d, t))}</td><td>${esc(d.name)}</td></tr>`).join("") : `<tr><td colspan=2>${esc(t("records.sheet.noDocs"))}</td></tr>`}</table>
 <footer>${esc(t("records.sheet.printHint"))}</footer></body></html>`;
   downloadBlob(
     new Blob([html], { type: "text/html;charset=utf-8" }),
@@ -286,93 +287,72 @@ h2{font-size:16px;margin:24px 0 8px}footer{margin-top:32px;font-size:12px;color:
   );
 }
 
-const DEFAULT_FOLDERS: DocFolder[] = [
+/** Default folders, one per category slug (the folder id is the slug). */
+const DEFAULT_FOLDERS: Omit<DocFolder, "files">[] = [
   {
     id: "personal",
     nameKey: "records.folders.personal.name",
     name: "Documentación Personal",
     tooltipKey: "records.folders.personal.tooltip",
-    files: [
-      { name: "DNI.pdf", size: "1.2 MB" },
-      { name: "CUIL.pdf", size: "220 KB" },
-      { name: "Foto carnet.jpg", size: "480 KB" },
-    ],
   },
   {
     id: "employment",
     nameKey: "records.folders.employment.name",
     name: "Documentación Laboral",
     tooltipKey: "records.folders.employment.tooltip",
-    files: [
-      { name: "Contrato.pdf", size: "480 KB" },
-      { name: "Alta AFIP.pdf", size: "310 KB" },
-      { name: "Descripción de puesto.pdf", size: "180 KB" },
-      { name: "NDA.pdf", size: "260 KB" },
-    ],
   },
   {
     id: "compensation",
     nameKey: "records.folders.compensation.name",
     name: "Compensaciones",
     tooltipKey: "records.folders.compensation.tooltip",
-    files: [
-      { name: "Cambio salarial 2025.pdf", size: "140 KB" },
-      { name: "Promoción a Sr.pdf", size: "160 KB" },
-    ],
   },
   {
     id: "payslips",
     nameKey: "records.folders.payslips.name",
     name: "Recibos de sueldo",
     tooltipKey: "records.folders.payslips.tooltip",
-    files: [
-      { name: "Recibo Junio 2026.pdf", size: "210 KB" },
-      { name: "Recibo Mayo 2026.pdf", size: "205 KB" },
-    ],
   },
   {
     id: "leave",
     nameKey: "records.folders.leave.name",
     name: "Licencias y ausencias",
     tooltipKey: "records.folders.leave.tooltip",
-    files: [{ name: "Certificado médico Marzo.pdf", size: "180 KB" }],
   },
   {
     id: "training",
     nameKey: "records.folders.training.name",
     name: "Formación y desarrollo",
     tooltipKey: "records.folders.training.tooltip",
-    files: [{ name: "Certificado Curso UX.pdf", size: "320 KB" }],
   },
   {
-    id: "desempeno",
+    id: "evaluations",
     nameKey: "records.folders.performance.name",
     name: "Evaluaciones de desempeño",
     tooltipKey: "records.folders.performance.tooltip",
-    files: [{ name: "Evaluación Q2 2026.pdf", size: "290 KB" }],
   },
   {
     id: "benefits",
     nameKey: "records.folders.benefits.name",
     name: "Beneficios",
     tooltipKey: "records.folders.benefits.tooltip",
-    files: [{ name: "Prepaga OSDE 210.pdf", size: "140 KB" }],
   },
   {
     id: "offboarding",
     nameKey: "records.folders.offboarding.name",
     name: "Offboarding",
     tooltipKey: "records.folders.offboarding.tooltip",
-    files: [],
   },
   {
     id: "other",
     nameKey: "records.folders.other.name",
     name: "Otros",
     tooltipKey: "records.folders.other.tooltip",
-    files: [],
   },
 ];
+
+/** Custom folder values in the wizard's select carry a prefix, so they never collide with a slug. */
+const CUSTOM_FOLDER_PREFIX = "folder:";
 
 /** 3-step wizard: select file → edit name → choose folder. */
 function UploadWizard({
@@ -381,48 +361,64 @@ function UploadWizard({
   personId,
   personName,
   defaultCategory,
-  extraFolders = [],
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   personId: string;
   personName: string;
-  defaultCategory?: string;
-  /** Folders created by hand in this record. */
-  extraFolders?: string[];
+  defaultCategory?: DocCategorySlug;
 }) {
   const { t } = useT();
+  const actions = useFileActions();
+  // Custom folders of this record (also when the wizard opens from the table row).
+  const { folders } = useEmployeeFiles(open ? personId : null);
   const [step, setStep] = useState(1);
   const [file, setFile] = useState<File | null>(null);
   const fileName = file?.name ?? "";
   const [docName, setDocName] = useState("");
-  const [category, setCategory] = useState<string>(defaultCategory ?? DOC_CATEGORIES[0]);
+  const [target, setTarget] = useState<string>(defaultCategory ?? DOC_CATEGORY_SLUGS[0]);
+  const [saving, setSaving] = useState(false);
 
   const reset = () => {
     setStep(1);
     setFile(null);
     setDocName("");
-    setCategory(defaultCategory ?? DOC_CATEGORIES[0]);
+    setTarget(defaultCategory ?? DOC_CATEGORY_SLUGS[0]);
+    setSaving(false);
   };
 
   const close = (v: boolean) => {
+    if (!v && saving) return;
     if (!v) reset();
     onOpenChange(v);
   };
 
+  const targetLabel = (value: string) => {
+    if (isDocCategorySlug(value)) return docCategoryLabelBySlug(value, t);
+    const id = value.slice(CUSTOM_FOLDER_PREFIX.length);
+    return folders.find((f) => f.id === id)?.name ?? DASH;
+  };
+
   const confirm = async () => {
-    const doc = addRecordDoc({
-      personId,
-      personName,
-      name: docName || fileName,
-      category,
-      fileName,
-    });
-    if (file) await saveFile(doc.id, file);
-    toast.success(
-      t("records.upload.success", { category: docCategoryLabel(category, t), name: personName }),
-    );
-    close(false);
+    if (!file || saving) return;
+    const label = targetLabel(target);
+    setSaving(true);
+    try {
+      await actions.uploadEmployeeFile({
+        employeeId: personId,
+        name: (docName.trim() || fileName).slice(0, 200),
+        ...(isDocCategorySlug(target)
+          ? { category: target }
+          : { folderId: target.slice(CUSTOM_FOLDER_PREFIX.length) }),
+        file,
+      });
+      toast.success(t("records.upload.success", { category: label, name: personName }));
+      reset();
+      onOpenChange(false);
+    } catch (error) {
+      setSaving(false);
+      toast.error(fileErrorMessage(error, t));
+    }
   };
 
   return (
@@ -442,15 +438,25 @@ function UploadWizard({
             <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-8 text-center hover:bg-muted/40">
               <UploadCloud className="h-6 w-6 text-primary" />
               <span className="text-sm font-medium">{t("records.upload.selectFile")}</span>
-              <span className="text-xs text-muted-foreground">{t("records.upload.fileTypes")}</span>
+              <span className="text-xs text-muted-foreground">
+                {t("files.hints.recordTypes")} · {t("files.hints.maxSize")}
+              </span>
               <input
                 type="file"
                 className="hidden"
+                accept={acceptAttr(RECORD_FILE_TYPES)}
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
+                  const input = e.currentTarget;
+                  const f = input.files?.[0];
                   if (!f) return;
+                  const problem: FileErrorCode | null = precheckFile(f, RECORD_FILE_TYPES);
+                  if (problem) {
+                    input.value = "";
+                    toast.error(t(`files.errors.${problem}`));
+                    return;
+                  }
                   setFile(f);
-                  setDocName(f.name.replace(/\.[^.]+$/, ""));
+                  setDocName(f.name.replace(/\.[^.]+$/, "").slice(0, 200));
                   setStep(2);
                 }}
               />
@@ -469,6 +475,7 @@ function UploadWizard({
               </span>
               <Input
                 value={docName}
+                maxLength={200}
                 onChange={(e) => setDocName(e.target.value)}
                 placeholder={t("records.upload.docNamePlaceholder")}
               />
@@ -481,14 +488,19 @@ function UploadWizard({
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t("records.upload.folder")}
             </span>
-            <UiSelect value={category} onValueChange={setCategory}>
+            <UiSelect value={target} onValueChange={setTarget} disabled={saving}>
               <UiSelectTrigger>
                 <UiSelectValue placeholder={t("records.upload.folderPlaceholder")} />
               </UiSelectTrigger>
               <UiSelectContent>
-                {[...DOC_CATEGORIES, ...extraFolders].map((c) => (
-                  <UiSelectItem key={c} value={c}>
-                    {docCategoryLabel(c, t)}
+                {DOC_CATEGORY_SLUGS.map((slug) => (
+                  <UiSelectItem key={slug} value={slug}>
+                    {docCategoryLabelBySlug(slug, t)}
+                  </UiSelectItem>
+                ))}
+                {folders.map((f) => (
+                  <UiSelectItem key={f.id} value={`${CUSTOM_FOLDER_PREFIX}${f.id}`}>
+                    {f.name}
                   </UiSelectItem>
                 ))}
               </UiSelectContent>
@@ -497,7 +509,11 @@ function UploadWizard({
         )}
 
         <DialogFooter className="gap-2 sm:justify-between">
-          <Button variant="ghost" onClick={() => (step === 1 ? close(false) : setStep(step - 1))}>
+          <Button
+            variant="ghost"
+            disabled={saving}
+            onClick={() => (step === 1 ? close(false) : setStep(step - 1))}
+          >
             {step === 1 ? t("records.upload.cancel") : t("records.upload.back")}
           </Button>
           {step === 2 && (
@@ -505,7 +521,11 @@ function UploadWizard({
               {t("records.upload.continue")}
             </Button>
           )}
-          {step === 3 && <Button onClick={confirm}>{t("records.upload.confirm")}</Button>}
+          {step === 3 && (
+            <Button onClick={confirm} disabled={saving} aria-busy={saving}>
+              {saving ? t("records.upload.uploading") : t("records.upload.confirm")}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -514,9 +534,25 @@ function UploadWizard({
 
 function FolderAccordion({ f }: { f: DocFolder }) {
   const { t, lang } = useT();
+  const actions = useFileActions();
   const folderName = f.nameKey ? t(f.nameKey) : f.name;
   const [open, setOpen] = useState(false);
-  const [preview, setPreview] = useState<DocFolder["files"][number] | null>(null);
+  const [preview, setPreview] = useState<EmployeeFileRow | null>(null);
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  const download = async (row: EmployeeFileRow) => {
+    if (!row.hasFile || downloading) return;
+    setDownloading(row.id);
+    try {
+      // Navigates to a 60-second signed URL on the Supabase origin (attachment).
+      await actions.download("employee_file", row.id);
+    } catch (error) {
+      toast.error(fileErrorMessage(error, t));
+    } finally {
+      setDownloading(null);
+    }
+  };
+
   return (
     <div className="rounded-lg border border-border bg-card">
       <button
@@ -548,39 +584,34 @@ function FolderAccordion({ f }: { f: DocFolder }) {
           )}
           {f.files.map((doc) => (
             <li
-              key={doc.docId ?? doc.name}
+              key={doc.id}
               className="flex items-center gap-3 rounded-md border border-border bg-background p-2.5"
             >
               <FileText className="h-4 w-4 text-primary" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{doc.name}</p>
-                <p className="text-[11px] text-muted-foreground">{doc.size}</p>
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {doc.fileName
+                    ? t("records.folders.uploadedWithFile", { fileName: doc.fileName })
+                    : t("records.folders.uploaded")}
+                </p>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5"
-                onClick={async () => {
-                  // With a stored file the original opens; otherwise the document sheet is shown.
-                  if (doc.docId && (await viewFile(doc.docId))) return;
-                  setPreview(doc);
-                }}
-              >
+              <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setPreview(doc)}>
                 <Eye className="h-3.5 w-3.5" /> {t("records.folder.view")}
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
                 className="gap-1.5"
-                disabled={!doc.docId}
-                title={doc.docId ? undefined : t("records.folder.sampleNoDownload")}
-                onClick={async () => {
-                  if (!doc.docId) return;
-                  const ok = await downloadFile(doc.docId, doc.fileName ?? doc.name);
-                  if (!ok) toast.error(t("records.folder.noStoredFile"));
-                }}
+                disabled={!doc.hasFile || downloading !== null}
+                aria-busy={downloading === doc.id}
+                title={doc.hasFile ? undefined : t("files.download.noFile")}
+                onClick={() => download(doc)}
               >
-                <Download className="h-3.5 w-3.5" /> {t("records.folder.download")}
+                <Download className="h-3.5 w-3.5" />{" "}
+                {downloading === doc.id
+                  ? t("files.download.downloading")
+                  : t("records.folder.download")}
               </Button>
             </li>
           ))}
@@ -589,23 +620,27 @@ function FolderAccordion({ f }: { f: DocFolder }) {
       <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{preview?.name}</DialogTitle>
+            <DialogTitle className="break-words">{preview?.name}</DialogTitle>
             <DialogDescription>
-              {preview?.docId
-                ? t("records.folder.originalNotStored")
-                : t("records.folder.sampleNoFile")}
+              {preview?.hasFile ? t("files.download.notScanned") : t("files.download.noFile")}
             </DialogDescription>
           </DialogHeader>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted-foreground">{t("records.folder.folder")}</dt>
             <dd>{folderName}</dd>
-            <dt className="text-muted-foreground">{t("records.folder.file")}</dt>
-            <dd>{preview?.fileName ?? preview?.name}</dd>
-            <dt className="text-muted-foreground">{t("records.folder.size")}</dt>
-            <dd>{preview?.size}</dd>
+            {preview?.hasFile && (
+              <>
+                <dt className="text-muted-foreground">{t("files.download.fileName")}</dt>
+                <dd className="break-all">{preview.fileName ?? DASH}</dd>
+                <dt className="text-muted-foreground">{t("files.download.size")}</dt>
+                <dd>{formatBytes(preview.sizeBytes, lang)}</dd>
+                <dt className="text-muted-foreground">{t("files.download.type")}</dt>
+                <dd>{fileTypeLabel(preview.mimeType)}</dd>
+              </>
+            )}
             {preview?.uploadedAt && (
               <>
-                <dt className="text-muted-foreground">{t("records.folder.uploadedAt")}</dt>
+                <dt className="text-muted-foreground">{t("files.download.uploadedAt")}</dt>
                 <dd>
                   {new Date(preview.uploadedAt).toLocaleDateString(
                     lang === "en" ? "en-US" : "es-AR",
@@ -613,7 +648,7 @@ function FolderAccordion({ f }: { f: DocFolder }) {
                 </dd>
               </>
             )}
-            {preview?.source && (
+            {preview && (
               <>
                 <dt className="text-muted-foreground">{t("records.folder.source")}</dt>
                 <dd>
@@ -626,10 +661,28 @@ function FolderAccordion({ f }: { f: DocFolder }) {
               </>
             )}
           </dl>
-          <DialogFooter>
+          {preview?.scanStatus === "infected" && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("files.errors.file_blocked")}
+            </p>
+          )}
+          <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setPreview(null)}>
               {t("records.folder.close")}
             </Button>
+            {preview?.hasFile && (
+              <Button
+                className="gap-1.5"
+                disabled={downloading !== null || preview.scanStatus === "infected"}
+                aria-busy={downloading === preview.id}
+                onClick={() => download(preview)}
+              >
+                <Download className="h-3.5 w-3.5" />{" "}
+                {downloading === preview.id
+                  ? t("files.download.downloading")
+                  : t("files.download.button")}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -705,59 +758,64 @@ function RecordDetailFields({ name, d }: { name: string; d: RecordDetail }) {
   );
 }
 
-function RecordDetailPanel({ r, canEdit }: { r: EnrichedRecord; canEdit: boolean }) {
+function RecordDetailPanel({
+  r,
+  canUpload,
+  canCreateFolder,
+}: {
+  r: EnrichedRecord;
+  canUpload: boolean;
+  canCreateFolder: boolean;
+}) {
   const { t } = useT();
   const detail = useEmployeeDetail(r.id);
   const d = useMemo(() => (detail.data ? toRecordDetail(detail.data) : null), [detail.data]);
-  const legacyKey = legacyKeyFor(r);
   const [docsOpen, setDocsOpen] = useState(true);
-  const [customFolders, setCustomFolders] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => setCustomFolders(readCustomFolders(r.id, legacyKey)), [r.id, legacyKey]);
   const [newFolder, setNewFolder] = useState<string | null>(null);
+  const [creatingFolder, setCreatingFolder] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const storeDocs = useRecordDocs();
-  const merged = useMemo(() => {
-    const mine = storeDocs.filter((doc) => docBelongsTo(doc, r));
+  const files = useEmployeeFiles(r.id);
+  const actions = useFileActions();
+  const merged = useMemo<DocFolder[]>(() => {
+    const customIds = new Set(files.folders.map((c) => c.id));
     const folders: DocFolder[] = [
-      ...DEFAULT_FOLDERS,
-      ...customFolders.map((c) => ({
+      ...DEFAULT_FOLDERS.map((f) => ({ ...f, files: [] as EmployeeFileRow[] })),
+      ...files.folders.map((c) => ({
         id: c.id,
         name: c.name,
         tooltipKey: "records.folders.customTooltip",
-        files: [],
+        files: [] as EmployeeFileRow[],
         custom: true,
       })),
     ];
-    return folders.map((f) => {
-      const extra = mine
-        .filter((doc) =>
-          f.custom ? doc.category === f.name : DOC_CATEGORY_FOLDER[doc.category] === f.id,
-        )
-        .map((doc) => ({
-          name: doc.name,
-          size: doc.fileName
-            ? t("records.folders.uploadedWithFile", { fileName: doc.fileName })
-            : t("records.folders.uploaded"),
-          docId: doc.fileId ?? doc.id,
-          fileName: doc.fileName,
-          uploadedAt: doc.uploadedAt,
-          source: doc.source,
-        }));
-      return extra.length ? { ...f, files: [...extra, ...f.files] } : f;
-    });
-  }, [customFolders, storeDocs, r, t]);
-  const createFolder = () => {
+    const byId = new Map(folders.map((f) => [f.id, f]));
+    for (const row of files.files) {
+      // Default folder by slug, custom folder by uuid; anything else lands in "Otros".
+      const key = row.folderId && customIds.has(row.folderId) ? row.folderId : row.category;
+      (byId.get(key ?? "other") ?? byId.get("other"))!.files.push(row);
+    }
+    return folders;
+  }, [files.files, files.folders]);
+  const createFolder = async () => {
     const name = newFolder?.trim();
-    if (!name) return;
-    if (merged.some((f) => f.name.toLowerCase() === name.toLowerCase())) {
+    if (!name || creatingFolder) return;
+    const taken = merged.some(
+      (f) => (f.nameKey ? t(f.nameKey) : f.name).toLowerCase() === name.toLowerCase(),
+    );
+    if (taken) {
       toast.error(t("records.newFolder.duplicate"));
       return;
     }
-    const next = [...customFolders, { id: `f-${Date.now()}`, name }];
-    setCustomFolders(next);
-    writeCustomFolders(r.id, next);
-    setNewFolder(null);
-    toast.success(t("records.newFolder.created", { name }));
+    setCreatingFolder(true);
+    try {
+      await actions.createFolder(r.id, name);
+      setNewFolder(null);
+      toast.success(t("records.newFolder.created", { name }));
+    } catch (error) {
+      toast.error(fileErrorMessage(error, t));
+    } finally {
+      setCreatingFolder(false);
+    }
   };
   return (
     <div className="space-y-6 p-6">
@@ -797,39 +855,56 @@ function RecordDetailPanel({ r, canEdit }: { r: EnrichedRecord; canEdit: boolean
             </span>
             {docsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
-          {canEdit && (
+          {(canCreateFolder || canUpload) && (
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => setNewFolder("")}
-              >
-                <FolderPlus className="h-3.5 w-3.5" /> {t("records.detail.createFolder")}
-              </Button>
-              <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
-                <Upload className="h-3.5 w-3.5" /> {t("records.detail.uploadFile")}
-              </Button>
+              {canCreateFolder && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setNewFolder("")}
+                >
+                  <FolderPlus className="h-3.5 w-3.5" /> {t("records.detail.createFolder")}
+                </Button>
+              )}
+              {canUpload && (
+                <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
+                  <Upload className="h-3.5 w-3.5" /> {t("records.detail.uploadFile")}
+                </Button>
+              )}
             </div>
           )}
         </div>
-        {docsOpen && (
-          <div className="mt-3 space-y-2">
-            {merged.map((f) => (
-              <FolderAccordion key={f.id} f={f} />
-            ))}
-          </div>
-        )}
+        {docsOpen &&
+          (files.error ? (
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              {fileErrorMessage(files.error, t)}
+            </p>
+          ) : files.isLoading ? (
+            <p className="mt-3 text-sm text-muted-foreground" aria-busy="true">
+              {t("records.files.loading")}
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {merged.map((f) => (
+                <FolderAccordion key={f.id} f={f} />
+              ))}
+            </div>
+          ))}
       </div>
 
-      <UploadWizard
-        open={uploadOpen}
-        onOpenChange={setUploadOpen}
-        personId={r.id}
-        personName={r.name}
-        extraFolders={customFolders.map((c) => c.name)}
-      />
-      <Dialog open={newFolder !== null} onOpenChange={(v) => !v && setNewFolder(null)}>
+      {canUpload && (
+        <UploadWizard
+          open={uploadOpen}
+          onOpenChange={setUploadOpen}
+          personId={r.id}
+          personName={r.name}
+        />
+      )}
+      <Dialog
+        open={newFolder !== null}
+        onOpenChange={(v) => !v && !creatingFolder && setNewFolder(null)}
+      >
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("records.newFolder.title")}</DialogTitle>
@@ -840,22 +915,32 @@ function RecordDetailPanel({ r, canEdit }: { r: EnrichedRecord; canEdit: boolean
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              createFolder();
+              void createFolder();
             }}
             className="space-y-4"
           >
             <Input
               autoFocus
               value={newFolder ?? ""}
+              maxLength={60}
               onChange={(e) => setNewFolder(e.target.value)}
               placeholder={t("records.newFolder.placeholder")}
               aria-label={t("records.newFolder.ariaLabel")}
             />
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setNewFolder(null)}>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={creatingFolder}
+                onClick={() => setNewFolder(null)}
+              >
                 {t("records.newFolder.cancel")}
               </Button>
-              <Button type="submit" disabled={!newFolder?.trim()}>
+              <Button
+                type="submit"
+                disabled={!newFolder?.trim() || creatingFolder}
+                aria-busy={creatingFolder}
+              >
                 {t("records.newFolder.submit")}
               </Button>
             </DialogFooter>
@@ -889,13 +974,25 @@ function RecordsPage() {
     <RecordsList
       canEditRecords={access.records === "edit"}
       canHire={access.records === "edit" || access.payroll === "edit"}
+      // Same rule as uploadEmployeeFileFn: records:edit or payroll:edit (this page needs records:view).
+      canUpload={access.records === "edit" || access.payroll === "edit"}
     />
   );
 }
 
-function RecordsList({ canEditRecords, canHire }: { canEditRecords: boolean; canHire: boolean }) {
+function RecordsList({
+  canEditRecords,
+  canHire,
+  canUpload,
+}: {
+  canEditRecords: boolean;
+  canHire: boolean;
+  canUpload: boolean;
+}) {
   const { t } = useT();
-  const recordDocs = useRecordDocs();
+  const { orgId } = useActiveOrg();
+  const queryClient = useQueryClient();
+  const [sheetFor, setSheetFor] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [q, setQ] = useState("");
   const [area, setArea] = useState("all");
@@ -994,6 +1091,20 @@ function RecordsList({ canEditRecords, canHire }: { canEditRecords: boolean; can
     else {
       setSortKey(k);
       setSortDir("asc");
+    }
+  };
+
+  /** Record sheet with the current file list (read on click, through the query cache). */
+  const downloadSheet = async (r: EnrichedRecord) => {
+    if (sheetFor) return;
+    setSheetFor(r.id);
+    try {
+      const { files } = await fetchEmployeeFiles(queryClient, orgId, r.id);
+      downloadRecordSheet(r, files);
+    } catch (error) {
+      toast.error(fileErrorMessage(error, t));
+    } finally {
+      setSheetFor(null);
     }
   };
 
@@ -1199,7 +1310,7 @@ function RecordsList({ canEditRecords, canHire }: { canEditRecords: boolean; can
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap justify-end gap-1.5">
-                        {canEditRecords && (
+                        {canUpload && (
                           <Button
                             variant="outline"
                             size="sm"
@@ -1223,12 +1334,9 @@ function RecordsList({ canEditRecords, canHire }: { canEditRecords: boolean; can
                           size="sm"
                           className="gap-1.5"
                           title={t("records.table.downloadSheetTitle")}
-                          onClick={() =>
-                            downloadRecordSheet(
-                              r,
-                              recordDocs.filter((d) => docBelongsTo(d, r)),
-                            )
-                          }
+                          disabled={sheetFor !== null}
+                          aria-busy={sheetFor === r.id}
+                          onClick={() => downloadSheet(r)}
                         >
                           <Download className="h-3.5 w-3.5" /> {t("records.table.download")}
                         </Button>
@@ -1238,7 +1346,11 @@ function RecordsList({ canEditRecords, canHire }: { canEditRecords: boolean; can
                   {isOpen && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={8} className="bg-muted/20 p-0">
-                        <RecordDetailPanel r={r} canEdit={canEditRecords} />
+                        <RecordDetailPanel
+                          r={r}
+                          canUpload={canUpload}
+                          canCreateFolder={canEditRecords}
+                        />
                       </TableCell>
                     </TableRow>
                   )}
@@ -1290,7 +1402,7 @@ function RecordsList({ canEditRecords, canHire }: { canEditRecords: boolean; can
         )}
       </div>
 
-      {canEditRecords && uploadFor && (
+      {canUpload && uploadFor && (
         <UploadWizard
           open={!!uploadFor}
           onOpenChange={(v) => {
