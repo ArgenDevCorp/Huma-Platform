@@ -88,4 +88,15 @@ describe("availableActions", () => {
       ).downloadEvidence,
     ).toBe(true);
   });
+
+  it("constancia and paper scan downloads need documents:edit", () => {
+    const signed = row({
+      storedStatus: "signed",
+      status: "signed",
+      hasEvidence: true,
+      hasOfflineScan: true,
+    });
+    const a = availableActions(signed, view, now);
+    expect([a.downloadEvidence, a.downloadScan, a.downloadOriginal]).toEqual([false, false, true]);
+  });
 });

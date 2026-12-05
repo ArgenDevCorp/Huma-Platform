@@ -108,7 +108,7 @@ select pg_temp.logout();
 create temp table sig_tables (rel text) on commit drop;
 insert into sig_tables values ('public.signature_links'), ('public.signature_events'), ('public.signature_consents');
 
-select plan(24);
+select plan(25);
 
 select is((select count(*)::int from pg_class c where c.oid in (select rel::regclass from sig_tables)
   and c.relrowsecurity and c.relforcerowsecurity), 3, 'RLS enabled and forced on the B6 tables');
@@ -144,7 +144,10 @@ select throws_ok($$select * from public.signature_consents$$, '42501', null, 'ow
 select throws_ok($$insert into public.signature_events (organization_id, recipient_id, type)
   select organization_id, id, 'signed' from public.document_recipients limit 1$$, '42501', null, 'owner cannot forge events');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
-select is((select count(*)::int from public.signature_events), 2, 'documents:view reads the events of its org only');
+select is((select count(*)::int from public.signature_events), 0, 'documents:view cannot read events directly (IP, user agent)');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
+select is((select count(*)::int from public.signature_events), 2, 'documents:edit reads the events of its org only');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
 select is((select signer_email from public.document_rows where name = 'Politica.pdf'),
   'ana-' || current_setting('test.run') || '@sig-one.com', 'document_rows shows the address of the live link');
 select ok((select link_expires_at > now() and link_viewed_at is null and signature_required from public.document_rows

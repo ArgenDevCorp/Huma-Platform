@@ -20,8 +20,9 @@ export function availableActions(row: DocumentRow, perms: RecipientPermissions, 
     cancel: perms.canEdit && open,
     offline: perms.canOffline && open,
     downloadOriginal: row.hasFile,
-    downloadEvidence: row.hasEvidence,
-    downloadScan: row.hasOfflineScan,
+    // The constancia prints IP and user agent; both files need documents:edit (server re-checks).
+    downloadEvidence: perms.canEdit && row.hasEvidence,
+    downloadScan: perms.canEdit && row.hasOfflineScan,
   };
 }
 

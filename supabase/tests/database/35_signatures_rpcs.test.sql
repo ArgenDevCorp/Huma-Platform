@@ -94,7 +94,7 @@ $$;
 select pg_temp.put_object('10000000-0000-0000-0000-000000000001/documents/73000000-0000-0000-0000-000000000001', 4096, 'application/pdf');
 select pg_temp.put_object('10000000-0000-0000-0000-000000000001/employees/50000000-0000-0000-0000-000000000002/73000000-0000-0000-0000-000000000009', 500, 'image/png');
 
-select plan(42);
+select plan(44);
 
 -- ---------------------------------------------------------------------------
 -- send_document_for_signature / preview
@@ -253,10 +253,17 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
 select ok((select count(*) filter (where ip = '10.0.0.7') = 1 from public.list_signature_events('10000000-0000-0000-0000-000000000001',
   (select recipient_id from sent where employee_id = '50000000-0000-0000-0000-000000000002'))), 'documents:edit sees the IP');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select throws_ok(format($$select * from public.authorize_file_download('10000000-0000-0000-0000-000000000001', 'signature_offline', %L)$$,
+  (select recipient_id from sent where employee_id = '50000000-0000-0000-0000-000000000002')), '42501', null,
+  'documents:view cannot download the paper scan');
+select throws_ok(format($$select * from public.authorize_file_download('10000000-0000-0000-0000-000000000001', 'signature_evidence', %L)$$,
+  (select recipient_id from sent where employee_id = '50000000-0000-0000-0000-000000000002')), '42501', null,
+  'documents:view cannot download the constancia (IP, user agent)');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
 select is((select object_path from public.authorize_file_download('10000000-0000-0000-0000-000000000001', 'signature_offline',
   (select recipient_id from sent where employee_id = '50000000-0000-0000-0000-000000000002'))),
   '10000000-0000-0000-0000-000000000001/employees/50000000-0000-0000-0000-000000000002/73000000-0000-0000-0000-000000000009',
-  'documents:view downloads the paper scan');
+  'documents:edit downloads the paper scan');
 select throws_ok(format($$select * from public.authorize_file_download('10000000-0000-0000-0000-000000000001', 'signature_evidence', %L)$$,
   (select recipient_id from sent where employee_id = '50000000-0000-0000-0000-000000000002')), 'P0002', 'not_found',
   'no constancia for a paper signature');

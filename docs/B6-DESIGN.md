@@ -167,7 +167,7 @@ Checks: `(otp_nonce is null) = (otp_hash is null) and (otp_hash is null) = (otp_
 Índice parcial único `(recipient_id) where revoked_at is null` (un solo link vigente por
 destinatario). Índice `(organization_id, recipient_id)`.
 
-**`signature_events`** — `select` para `private.can_access(organization_id, 'documents', 'view')`.
+**`signature_events`** — `select` para `private.can_access(organization_id, 'documents', 'edit')`.
 Append-only: trigger `signature_events_immutable` (`before update or delete` → `42501`; el
 borrado de empresa usa el mismo mecanismo que `audit_log`, ver `20261216000000_org_deletion.sql`
 y replicarlo).
@@ -215,7 +215,7 @@ Todas tienen `p_org` y pasan el probe del check 7 del lint (permiso antes de val
 | `list_signature_events(p_org uuid, p_recipient uuid) returns table (type signature_event_type, occurred_at timestamptz, ip inet, user_agent text, actor_name text)` | `documents:view`                      | Para el panel de detalle. **[nota]** IP y user agent son datos personales: se muestran solo con `documents:edit`; con `view` salen `null`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 `authorize_file_download(p_org, p_kind, p_id, p_ip)` (`create or replace`, misma firma) suma
-dos `p_kind`: `signature_evidence` y `signature_offline` (`documents:view`; el `p_id` es el
+dos `p_kind`: `signature_evidence` y `signature_offline` (`documents:edit`, ver `20261219000200_signatures_hardening.sql`; el `p_id` es el
 `document_recipient`). Los archivos del legajo siguen saliendo por `employee_file`
 (`records:view`).
 
