@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeCapturedError, runWithErrorCapture } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { healthResponse } from "./server/health";
+import { healthzResponse } from "./server/healthz";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -75,7 +76,9 @@ export default {
 };
 
 async function handleRequest(request: Request, env: unknown, ctx: unknown): Promise<Response> {
-  if (new URL(request.url).pathname === "/api/health") return healthResponse();
+  const pathname = new URL(request.url).pathname;
+  if (pathname === "/api/health") return healthResponse();
+  if (pathname === "/healthz") return healthzResponse(request);
   try {
     const handler = await getServerEntry();
     const response = await handler.fetch(request, env, ctx);

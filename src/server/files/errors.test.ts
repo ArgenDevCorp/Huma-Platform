@@ -6,6 +6,7 @@ describe("mapFileDbError", () => {
     [{ code: "42501", message: "forbidden" }, "forbidden"],
     [{ code: "P0002", message: "not_found" }, "not_found"],
     [{ code: "P0001", message: "file_blocked" }, "file_blocked"],
+    [{ code: "P0001", message: "file_pending_scan" }, "file_pending_scan"],
     [{ code: "P0001", message: "invalid_transition" }, "invalid_transition"],
     [{ code: "P0001", message: "object_mismatch" }, "failed"],
     [{ code: "P0001", message: "something else" }, "invalid"],

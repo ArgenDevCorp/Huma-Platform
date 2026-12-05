@@ -93,6 +93,7 @@ export const FILE_ERROR_STATUS = {
   type_mismatch: 415,
   file_infected: 422,
   file_blocked: 409,
+  file_pending_scan: 409,
   invalid_transition: 409,
   duplicate_folder: 409,
   duplicate_document: 409,

@@ -11,6 +11,8 @@ export default {
     type_mismatch: "The file extension does not match its content.",
     file_infected: "The file was blocked by the security scan.",
     file_blocked: "This file is blocked and cannot be downloaded.",
+    file_pending_scan:
+      "This file is being checked by the antivirus. You will be able to download it in a few minutes.",
     invalid_transition: "The document is no longer pending.",
     duplicate_folder: "A folder with that name already exists.",
     duplicate_document: "We could not save the document number. Check it or contact HR.",

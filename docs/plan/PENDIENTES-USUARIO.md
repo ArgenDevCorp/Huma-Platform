@@ -363,3 +363,131 @@ Pasos tuyos:
    el plazo prometido ("90 días") tiene que ser mayor que la retención de los backups.
 3. **Procedimiento interno:** quién pide la baja, plazo para exportar, a quién se entrega el ZIP
    y cómo; queda para `docs/RUNBOOKS.md` (C5).
+
+## B10 C2. `/healthz` y monitor externo
+
+Hecho por el agente: ruta `GET/HEAD /healthz` (en `src/server.ts`, antes de TanStack). Hace una
+consulta real y mínima a la base (`organizations?select=id&limit=1` con la clave secreta, timeout
+5 s) y responde solo `ok` (200) o `unavailable` (503), con `cache-control: no-store`. No devuelve
+detalles; el chequeo detallado sigue en `/api/health`. Otros métodos: 405.
+
+Pasos tuyos:
+
+1. **Elegir el servicio de monitoreo** (decisión tuya, plan gratis, verificá sus condiciones
+   actuales). Requisitos: chequeo cada 1 minuto (o 5 si el gratis no da más), aviso por mail,
+   alerta solo con fallas consecutivas (2 o más) para evitar falsos positivos. Opciones
+   habituales con plan gratis: UptimeRobot, Better Stack, Healthchecks/Cronitor (verificar).
+2. **Cloudflare Access:** mientras producción y staging estén detrás de Access, el monitor recibe
+   la pantalla de login (302/403). Agregá en Access una aplicación/política **Bypass** solo para
+   la ruta `huma.sekai.com.ar/healthz` (y `huma-staging.sekai.com.ar/healthz` si querés
+   monitorear staging). No expone datos: la respuesta es solo `ok`/`unavailable`.
+3. **Crear el monitor:** HTTP(S) a `https://huma.sekai.com.ar/healthz`, método GET (o HEAD),
+   esperar código 200 (opcionalmente la palabra clave `ok`), alertas a tu mail.
+4. Probar la alerta una vez (por ejemplo pausando y reanudando, o con un monitor temporal contra
+   una URL que dé 503) y anotar el servicio elegido en `docs/RUNBOOKS.md` (C5).
+
+## B10 C3. Antivirus (ClamAV)
+
+Hecho por el agente (todo apagado hasta que cargues la configuración):
+
+- **App:** `src/server/files/scanner.ts` tiene un adaptador HTTP hacia un endpoint interno propio.
+  Si existen los secrets `AV_SCANNER_URL` (https, o loopback en local) y `AV_SCANNER_TOKEN`
+  (32+ caracteres), cada archivo subido se escanea al subirlo: `clean` o `infected` (rechazado con
+  `file_infected`). Si el escáner no responde (timeout 8 s, configurable con
+  `AV_SCANNER_TIMEOUT_MS`), el archivo queda **`pending`** y nadie puede descargarlo
+  (`file_pending_scan`, con mensaje en la ficha) hasta que el cron `files.scan_pending` (cada
+  5 minutos, `src/server/files/scan-job.ts`) lo reescanee y lo marque `clean`. Una configuración a
+  medias o inválida falla cerrada: los archivos quedan `pending`. Sin ninguno de los dos secrets
+  todo sigue como en B3 (`not_scanned`, descargable).
+- **Base:** migración `20261217000000_antivirus.sql`: `authorize_file_download` bloquea `pending`
+  además de `infected`, y `record_file_scan` (solo service role, auditado como
+  `file.scan_clean` / `file.scan_infected`, solo saca archivos de `pending`).
+- **Prueba de concepto del escáner:** `ops/clamav-scanner/` (clamd oficial + un servidor Bun
+  chico que habla INSTREAM, con token Bearer). No se descargó ni se corrió la imagen de ClamAV en
+  esta sesión; el protocolo tiene tests unitarios y el flujo app → escáner → base se ensayó en un
+  stack local con un escáner falso.
+
+Pasos tuyos (decisión con costo, por eso no lo hizo el agente):
+
+1. **Dónde corre ClamAV** (necesita ~1-2 GB de RAM por la base de firmas):
+   - Cloudflare Containers: requiere Workers Paid y verificar precio/límites actuales; o
+   - una VM chica propia (cualquier proveedor), con `docker compose -f ops/clamav-scanner/compose.yml up -d`.
+     Nunca uses un servicio que comparta los archivos con terceros (por ejemplo la API pública de
+     VirusTotal).
+2. **Exponerlo solo a la app:** el puerto del escáner (8080 en el contenedor) detrás de HTTPS y
+   no público, por ejemplo con Cloudflare Tunnel + una política de Access de tipo service token,
+   o firewall a las IPs de Cloudflare. Nunca exponer el 3310 de clamd.
+3. **Secrets:** generar un token (`openssl rand -hex 32`), ponerlo en la VM como
+   `AV_SCANNER_TOKEN` y cargar `AV_SCANNER_URL` (`https://.../scan`) y `AV_SCANNER_TOKEN` como
+   secrets del Worker de staging (y de producción después). Si `deploy.yml` sube secrets desde
+   GitHub, hay que agregar esos dos nombres ahí (no lo toqué: no era archivo de esta tarea).
+4. **Prueba en staging:** subir un PDF normal (tiene que quedar `clean`) y el archivo de prueba
+   EICAR renombrado según el tipo permitido (tiene que rechazarse o quedar `infected`); apagar el
+   escáner, subir un archivo (queda `pending`, sin descarga) y prenderlo: en ≤5 min queda `clean`.
+5. **Textos legales:** si se activa, se puede decir que los archivos se escanean; si no, no
+   prometerlo.
+
+## B10 C4. Copia de los archivos de Storage a R2
+
+Hecho por el agente: job `backup.files` en el cron (04:00–04:25 UTC, una pasada cada 5 minutos,
+reanudable) y script `bun run admin:backup-files` (pasada completa + verificación, y
+`-- --restore <clave> [--out <archivo>]` para recuperar un archivo). Lee el bucket `org-files`
+por la **API S3 de Supabase** y escribe en R2 por su API S3, bajo el prefijo `org-files/`. Nunca
+sobrescribe (el lock lo impide); guarda el SHA-256 de cada copia, verifica conteos y bytes al
+terminar y borra las copias de archivos ya eliminados recién después de 35 días
+(`FILES_BACKUP_RETENTION_DAYS`, se acepta entre 31 y 89: tiene que superar el lock de 30 días y
+quedar por debajo de los 90 días de borrado del texto legal). **Sin estos secrets el job no
+hace nada.** Ensayado solo en local (stack privado, con otro bucket de Supabase haciendo de R2).
+
+Pasos tuyos (para producción; repetí con otro bucket si querés copia de staging):
+
+1. **Workers Paid** (necesario para el cron y para el tiempo de CPU de copiar archivos de hasta
+   50 MiB). Verificá que el cron `* * * * *` esté activo en el Worker.
+2. **Crear el bucket R2** (por ejemplo `huma-files-backup`, ubicación cercana a São Paulo o
+   automática): `bunx wrangler r2 bucket create huma-files-backup`.
+3. **Bucket lock de 30 días** sobre todo el bucket:
+   `bunx wrangler r2 bucket lock add huma-files-backup --name lock-30d --retention-days 30`
+   (o desde el dashboard: R2 → bucket → Settings → Bucket lock rules). No agregues reglas de
+   lifecycle que borren antes de 30 días.
+4. **Token de R2** (R2 → Manage API tokens): permiso _Object Read & Write_ **solo** sobre ese
+   bucket. Anotá el Access Key ID, el Secret Access Key y el endpoint
+   `https://<account_id>.r2.cloudflarestorage.com`.
+5. **Claves S3 de Supabase** del proyecto (Dashboard → Storage → S3 Connection → New access
+   key) y la región que muestra esa pantalla (São Paulo: `sa-east-1`).
+6. **Cargar los secrets del Worker** (`wrangler secret put ... --env staging` o en
+   producción): `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY`,
+   `SUPABASE_S3_REGION`, `FILES_BACKUP_S3_ENDPOINT`, `FILES_BACKUP_BUCKET`,
+   `FILES_BACKUP_ACCESS_KEY_ID`, `FILES_BACKUP_SECRET_ACCESS_KEY` (opcionales:
+   `FILES_BACKUP_S3_REGION`, por defecto `auto`; `FILES_BACKUP_RETENTION_DAYS`, por defecto 35).
+   Ojo: `.github/workflows/deploy.yml` hoy solo sincroniza los tres secrets de Supabase; si
+   querés que el deploy los cargue, hay que sumarlos ahí y en el environment de GitHub (no lo
+   toqué).
+7. **Primer ensayo real** con un archivo de prueba: correr una pasada desde tu máquina con las
+   credenciales en un archivo fuera del repo,
+   `bun run admin:backup-files -- --env-file <ruta> --remote`, confirmar `verified: true`, y
+   recuperar un archivo con `-- --restore <org>/documents/<id> --out ./prueba.bin --env-file
+<ruta> --remote`. Comprobar en R2 que intentar borrar la copia falla por el lock.
+8. Al otro día, buscar en los logs del Worker la línea `backup.files {...}` con
+   `"verified":true` (un `cron.tick` con `"backup.files":"error"` indica faltantes o tamaños
+   distintos).
+
+## B10 C5. Runbooks y ensayo de restauración
+
+Hecho: `docs/RUNBOOKS.md` suma incidente de seguridad, restauración (PITR y dump lógico),
+rotación de claves y secrets, acceso de soporte y baja de un cliente. La restauración se ensayó
+**solo en local** (stack privado → otro stack vacío): dump ~10 s, restauración ~1,2 s, conteos
+idénticos en 72 tablas. No se tocó staging.
+
+Pasos tuyos:
+
+1. **Ensayo en un proyecto hospedado:** crear un proyecto de Supabase nuevo y temporal (Free
+   alcanza; borralo al terminar), seguir "Restauración de la base → Opción B" de
+   `docs/RUNBOOKS.md` con staging como origen, cronometrar dump, restauración y controles, y
+   sumar una fila a la tabla "Ensayo". Cuando producción tenga PITR, repetir con la Opción A
+   cada trimestre.
+2. **Datos de contacto del runbook de incidentes:** definir quién es el responsable de
+   seguridad y su reemplazo, y la casilla de seguridad del dominio propio (Parte D, paso 5).
+3. **Revisión del abogado:** el plazo de aviso a clientes (72 h por defecto en el runbook) y
+   el criterio de aviso a la AAIP tienen que coincidir con el DPA.
+4. **Registro de operaciones:** elegir dónde vive (documento privado) para anotar
+   rotaciones, accesos de soporte, bajas e incidentes.
