@@ -19,6 +19,7 @@ import { storeThenCommit } from "../files/service";
 import { orgResourceObjectPath, removeObject, uploadObject } from "../files/storage";
 import { rpcFile, validateUpload } from "../files/upload";
 import { newDerivedLink } from "../links";
+import { sendSoon } from "../email/send-now";
 
 type Ctx = Pick<PeopleContext, "db" | "orgId" | "ip">;
 type Raw = Record<string, unknown>;
@@ -101,6 +102,9 @@ export async function assignBuddy(
     p_token_nonce: link.nonce,
     p_ip: ctx.ip,
   });
+  // Hand the assignment mail to the worker now, like every other user-triggered mail; the
+  // cron only retries. Without this the buddy waited for the next cron run.
+  await sendSoon(textOrNull(data?.outboxId));
   return { buddyId: text(data?.buddyId), unchanged: data?.unchanged === true };
 }
 
