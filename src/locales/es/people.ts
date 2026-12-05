@@ -8,6 +8,7 @@ export default {
     stale_version: "Alguien más actualizó este checklist. Recargamos la última versión.",
     duplicate_email: "Ya existe una persona con ese correo corporativo.",
     duplicate_document: "Ya existe una persona con ese número de documento.",
+    absence_overlap: "Esa persona ya tiene una ausencia en esas fechas.",
     failed: "No pudimos completar la operación. Intentá de nuevo.",
     encryption_unavailable:
       "Los datos sensibles no están disponibles en este momento. El resto del legajo funciona normalmente.",

@@ -34,6 +34,7 @@ describe("permission presets", () => {
       analytics: "view",
       surveys: "view",
       templates: "view",
+      absences: "edit",
     });
   });
   it("leader views home, calendar and payroll only", () => {

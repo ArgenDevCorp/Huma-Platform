@@ -10,6 +10,7 @@ export default {
     analytics: "Analytics",
     surveys: "Encuestas",
     templates: "Plantillas",
+    absences: "Ausencias",
     admin: "Administración",
     orgChart: "Organigrama",
     settings: "Ajustes",

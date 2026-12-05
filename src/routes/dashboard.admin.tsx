@@ -96,6 +96,7 @@ const MODULE_LABEL_KEYS: Record<MatrixModule, string> = {
   analytics: "admin.modules.analytics",
   surveys: "admin.modules.surveys",
   templates: "admin.modules.templates",
+  absences: "admin.modules.absences",
 };
 
 /** Display order of the levels in the matrix (as in the previous design). */

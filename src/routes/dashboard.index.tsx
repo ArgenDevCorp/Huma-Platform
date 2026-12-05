@@ -16,6 +16,8 @@ import { accessQueryOptions } from "@/lib/people/queries";
 import { canFollowLink } from "@/lib/module-links";
 import { useHomeNews } from "@/lib/calendar/hooks";
 import { homeNewsQueryOptions } from "@/lib/calendar/queries";
+import { absentPanelQueryOptions } from "@/lib/absences/queries";
+import { AbsentPanel, canSeeAbsentPanel } from "@/components/absences/absent-panel";
 import { DEFAULT_TIMEZONE, orgToday } from "@/lib/org-today";
 import { greetingName, readCurrentUser } from "@/lib/current-user";
 import {
@@ -41,7 +43,13 @@ export const Route = createFileRoute("/dashboard/")({
     if (access.home === "none") return;
     const membership = context.session.memberships.find((m) => m.organizationId === orgId);
     const today = orgToday(membership?.organizationTimezone || DEFAULT_TIMEZONE);
-    await context.queryClient.prefetchQuery(homeNewsQueryOptions(orgId, "es", today));
+    await Promise.all([
+      context.queryClient.prefetchQuery(homeNewsQueryOptions(orgId, "es", today)),
+      // B13: "Ausentes" panel (home:view plus absences or calendar view), today and all areas.
+      canSeeAbsentPanel(access)
+        ? context.queryClient.prefetchQuery(absentPanelQueryOptions(orgId, "today", null, today))
+        : Promise.resolve(),
+    ]);
   },
   component: Home,
 });
@@ -278,6 +286,8 @@ function HomeNews() {
           );
         })}
       </div>
+
+      {canSeeAbsentPanel(access) && <AbsentPanel />}
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {[CATEGORIES.filter((c) => c.column === 0), CATEGORIES.filter((c) => c.column === 1)].map(

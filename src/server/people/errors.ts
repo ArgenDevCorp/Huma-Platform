@@ -23,6 +23,7 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
     case "P0001":
       if (/\bstale_version\b/.test(text)) return "stale_version";
       if (/\binvalid_transition\b/.test(text)) return "invalid_transition";
+      if (/\babsence_overlap\b/.test(text)) return "absence_overlap";
       return "invalid";
     case "23505":
       if (text.includes("employees_org_work_email_key")) return "duplicate_email";

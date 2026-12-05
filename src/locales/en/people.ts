@@ -8,6 +8,7 @@ export default {
     stale_version: "Someone else updated this checklist. We loaded the latest version.",
     duplicate_email: "Someone with that work email already exists.",
     duplicate_document: "Someone with that document number already exists.",
+    absence_overlap: "That person already has an absence on those dates.",
     failed: "We couldn't complete the operation. Please try again.",
     encryption_unavailable:
       "Sensitive data is not available right now. The rest of the record works normally.",
