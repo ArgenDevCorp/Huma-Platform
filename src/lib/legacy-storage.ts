@@ -65,3 +65,19 @@ export function clearLegacyAdminStorage() {
     // Storage unavailable: nothing to clean.
   }
 }
+
+/**
+ * Pre-B4 browser copy of the mail templates (B4 T5). Templates now live in `email_templates`
+ * per organization; the old list was not tenant-scoped, so it is dropped, not migrated.
+ */
+const LEGACY_TEMPLATE_KEYS = ["huma-email-templates"] as const;
+
+/** Client only; safe to call more than once. Called from the templates screen. */
+export function clearLegacyTemplateStorage() {
+  if (typeof window === "undefined") return;
+  try {
+    for (const key of LEGACY_TEMPLATE_KEYS) window.localStorage.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing to clean.
+  }
+}

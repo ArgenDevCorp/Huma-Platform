@@ -195,30 +195,18 @@ function DocumentsContent() {
     }
   };
 
-  // The reminder opens in Gmail ready to send, like in Templates; then the server records it.
-  const resend = (d: DocumentRow) => {
-    const to = d.recipientEmail;
-    const first = d.recipient.split(" ")[0];
-    const due = d.dueDate
-      ? t("documents.reminder.dueSuffix", { date: d.dueDate.split("-").reverse().join("/") })
-      : "";
-    const subject = t("documents.reminder.subject", { name: d.name.replace(/\.pdf$/i, "") });
-    const body = t("documents.reminder.body", { first, name: d.name, due });
-    // Opened synchronously inside the click so popup blockers allow it.
-    window.open(
-      `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
-      "_blank",
-      "noopener",
-    );
-    void run(d.id, async () => {
+  // The reminder is a real mail (B4 T5): `remind_document` records it and enqueues the mail
+  // to the employee's work email in the same transaction; the queue sends it.
+  const resend = (d: DocumentRow) =>
+    run(d.id, async () => {
       await actions.remind(d.id);
-      toast.success(t("documents.reminder.toastTitle", { name: d.recipient }), {
+      const to = d.recipientEmail;
+      toast.success(t("documents.reminder.queuedTitle", { name: d.recipient }), {
         description: to
-          ? t("documents.reminder.toastTo", { email: to })
-          : t("documents.reminder.toastNoEmail"),
+          ? t("documents.reminder.queuedTo", { email: to })
+          : t("documents.reminder.queuedNoEmail"),
       });
     });
-  };
   const download = (d: DocumentRow) => run(d.id, () => actions.download(d.id));
   const cancel = (d: DocumentRow) =>
     run(d.id, async () => {

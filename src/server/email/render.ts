@@ -1,0 +1,306 @@
+/**
+ * Mail rendering (design §8). User content is never HTML: subjects are plain text without
+ * CR/LF, bodies are text with line breaks turned into <p>/<br>, every value is HTML-escaped,
+ * and the only links are the ones the server builds (derived link, APP_URL).
+ */
+import enEmail from "@/locales/en/email";
+import esEmail from "@/locales/es/email";
+import type { RenderContext } from "./context";
+
+export type RenderedEmail = { subject: string; html: string; text: string };
+
+export type RenderOptions = {
+  /** Base of the app (APP_URL or request origin), used for the CTA of non-link mails. */
+  appUrl: string;
+  /** Full URL with the derived token, for invitation / preboarding mails. */
+  linkUrl?: string | null;
+  /** Public logo URL (B9 org-branding bucket). */
+  logoUrl?: string | null;
+};
+
+export type RenderErrorCode =
+  | "render_unknown_kind"
+  | "render_missing_link"
+  | "render_missing_template";
+
+export class RenderError extends Error {
+  constructor(public code: RenderErrorCode) {
+    super(code);
+  }
+}
+
+type Catalog = typeof esEmail;
+const CATALOGS: Record<"es" | "en", Catalog> = { es: esEmail, en: enEmail };
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Plain-text header value: no CR/LF or other control characters, collapsed spaces. */
+export function headerSafe(value: string, max = 200): string {
+  return (
+    value
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, max)
+  );
+}
+
+function interpolate(text: string, vars: Record<string, string>): string {
+  return text.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
+}
+
+/** Template variables (`{{nombre}}`); unknown ones render empty. */
+export function fillTemplate(text: string, vars: Record<string, string>): string {
+  return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k: string) => vars[k] ?? "");
+}
+
+function isAppUrl(url: string, appUrl: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      (u.protocol === "https:" || u.protocol === "http:") && u.origin === new URL(appUrl).origin
+    );
+  } catch {
+    return false;
+  }
+}
+
+function pickLang(ctx: RenderContext): "es" | "en" {
+  const raw = (ctx.recipient?.locale ?? ctx.org?.locale ?? "es").toLowerCase();
+  return raw.startsWith("en") ? "en" : "es";
+}
+
+function formatDate(iso: string | null, lang: "es" | "en", timeZone: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
+      dateStyle: "long",
+      timeZone: timeZone ?? "America/Argentina/Buenos_Aires",
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+function textToHtml(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .split(/\n{2,}/)
+    .map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+function str(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+type Parts = {
+  subject: string;
+  greeting?: boolean;
+  paragraphs: string[];
+  cta?: { label: string; url: string };
+  note?: string;
+};
+
+function systemParts(
+  ctx: RenderContext,
+  lang: "es" | "en",
+  company: string,
+  opts: RenderOptions,
+): Parts {
+  const c = CATALOGS[lang];
+  const vars = ctx.variables;
+  const tz = ctx.org?.timezone ?? null;
+  const expires = formatDate(ctx.link?.expiresAt ?? null, lang, tz);
+  switch (ctx.kind) {
+    case "invitation":
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      return {
+        subject: interpolate(c.invitation.subject, { company }),
+        greeting: true,
+        paragraphs: [interpolate(c.invitation.body, { company })],
+        cta: { label: c.invitation.cta, url: opts.linkUrl },
+        note: interpolate(c.invitation.expires, { date: expires }),
+      };
+    case "preboarding_link":
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      return {
+        subject: interpolate(c.preboardingLink.subject, { company }),
+        greeting: true,
+        paragraphs: [interpolate(c.preboardingLink.body, { company })],
+        cta: { label: c.preboardingLink.cta, url: opts.linkUrl },
+        note: interpolate(c.preboardingLink.expires, { date: expires }),
+      };
+    case "document_reminder": {
+      const document = headerSafe(str(vars.documento ?? ctx.params.documentTitle), 200);
+      return {
+        subject: interpolate(c.documentReminder.subject, { company }),
+        greeting: true,
+        paragraphs: [
+          document
+            ? interpolate(c.documentReminder.body, { document })
+            : c.documentReminder.bodyNoTitle,
+        ],
+        cta: { label: c.documentReminder.cta, url: new URL("/dashboard", opts.appUrl).toString() },
+      };
+    }
+    case "preboarding_submitted": {
+      const employee = headerSafe(
+        [str(vars.nombre_ingresante ?? vars.empleado), str(vars.apellido_ingresante)].join(" "),
+        160,
+      );
+      return {
+        subject: interpolate(c.preboardingSubmitted.subject, { company }),
+        greeting: true,
+        paragraphs: [
+          employee
+            ? interpolate(c.preboardingSubmitted.body, { employee })
+            : c.preboardingSubmitted.bodyNoName,
+        ],
+        cta: {
+          label: c.preboardingSubmitted.cta,
+          url: new URL("/dashboard/onboarding", opts.appUrl).toString(),
+        },
+      };
+    }
+    case "lead_notification": {
+      const lead = ctx.lead ?? {};
+      const extra = (lead.extra && typeof lead.extra === "object" ? lead.extra : {}) as Record<
+        string,
+        unknown
+      >;
+      const form =
+        str(lead.form) === "demo" ? c.leadNotification.formDemo : c.leadNotification.formContact;
+      const f = c.leadNotification.fields;
+      const name = [str(lead.first_name ?? lead.firstName), str(lead.last_name ?? lead.lastName)]
+        .join(" ")
+        .trim();
+      const rows: [string, string][] = [
+        [f.name, name],
+        [f.email, str(lead.email)],
+        [f.company, str(lead.company)],
+        [f.country, str(lead.country)],
+        [f.phone, str(lead.phone)],
+        [f.plan, str(lead.plan)],
+        [f.employees, str(lead.employees)],
+        [f.day, str(extra.day)],
+        [f.slot, str(extra.slot)],
+        [f.message, str(lead.message)],
+      ];
+      return {
+        subject: interpolate(c.leadNotification.subject, { form }),
+        paragraphs: [
+          c.leadNotification.body,
+          rows
+            .filter(([, v]) => v)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join("\n"),
+        ],
+      };
+    }
+    default:
+      throw new RenderError("render_unknown_kind");
+  }
+}
+
+function templateParts(ctx: RenderContext, company: string, opts: RenderOptions): Parts {
+  if (!ctx.template) throw new RenderError("render_missing_template");
+  const vars: Record<string, string> = {};
+  for (const [k, v] of Object.entries(ctx.variables)) {
+    if (v === null || v === undefined) continue;
+    const value = String(v);
+    // Link variables only when the server built them for this app (never user-provided URLs).
+    if (k.startsWith("enlace_") && !isAppUrl(value, opts.appUrl)) continue;
+    vars[k] = value;
+  }
+  vars.empresa = company;
+  return {
+    subject: fillTemplate(ctx.template.subject, vars),
+    paragraphs: [fillTemplate(ctx.template.body, vars)],
+  };
+}
+
+type Frame = { c: Catalog; company: string; firstName: string; replyTo: boolean };
+
+function greetingLine({ c, firstName }: Frame): string {
+  return firstName ? interpolate(c.layout.greeting, { name: firstName }) : c.layout.greetingNoName;
+}
+
+function automatedLine({ c, company, replyTo }: Frame): string {
+  return interpolate(replyTo ? c.layout.automated : c.layout.automatedNoReply, { company });
+}
+
+function layoutHtml(parts: Parts, frame: Frame, logoUrl: string | null): string {
+  const { c, company } = frame;
+  const header = logoUrl
+    ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(company)}" style="max-height:48px;max-width:200px">`
+    : `<strong style="font-size:18px">${escapeHtml(company)}</strong>`;
+  const greeting = parts.greeting
+    ? `<p style="margin:0 0 16px">${escapeHtml(greetingLine(frame))}</p>`
+    : "";
+  const body = parts.paragraphs.map(textToHtml).join("");
+  const cta = parts.cta
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(parts.cta.url)}" style="background:#111827;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">${escapeHtml(parts.cta.label)}</a></p>` +
+      `<p style="margin:0 0 16px;font-size:12px;color:#6b7280">${escapeHtml(c.layout.linkFallback)}<br><span style="word-break:break-all">${escapeHtml(parts.cta.url)}</span></p>`
+    : "";
+  const note = parts.note
+    ? `<p style="margin:0 0 16px;font-size:13px;color:#4b5563">${escapeHtml(parts.note)}</p>`
+    : "";
+  const footer = `${escapeHtml(interpolate(c.layout.footer, { company }))}<br>${escapeHtml(automatedLine(frame))}`;
+  return (
+    `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>` +
+    `<body style="margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#111827">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 0"><tr><td align="center">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:8px">` +
+    `<tr><td style="padding:24px 32px;border-bottom:1px solid #e5e7eb">${header}</td></tr>` +
+    `<tr><td style="padding:24px 32px;font-size:15px;line-height:1.5">${greeting}${body}${cta}${note}</td></tr>` +
+    `<tr><td style="padding:16px 32px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280">${footer}</td></tr>` +
+    `</table></td></tr></table></body></html>`
+  );
+}
+
+function layoutText(parts: Parts, frame: Frame): string {
+  const lines: string[] = [];
+  if (parts.greeting) lines.push(greetingLine(frame), "");
+  for (const p of parts.paragraphs) lines.push(p.replace(/\r\n?/g, "\n"), "");
+  if (parts.cta) lines.push(`${parts.cta.label}: ${parts.cta.url}`, "");
+  if (parts.note) lines.push(parts.note, "");
+  lines.push("--", interpolate(frame.c.layout.footer, { company: frame.company }));
+  lines.push(automatedLine(frame));
+  return lines.join("\n");
+}
+
+/** Visible company name (display_name or name), header-safe; "HUMA" when missing. */
+export function companyName(ctx: RenderContext): string {
+  return headerSafe(ctx.org?.displayName ?? "", 120) || "HUMA";
+}
+
+export function renderEmail(ctx: RenderContext, opts: RenderOptions): RenderedEmail {
+  const lang = pickLang(ctx);
+  const company = companyName(ctx);
+  const parts =
+    ctx.kind === "template" || ctx.kind === "automation"
+      ? templateParts(ctx, company, opts)
+      : systemParts(ctx, lang, company, opts);
+  const frame: Frame = {
+    c: CATALOGS[lang],
+    company,
+    firstName: headerSafe(ctx.recipient?.firstName ?? "", 80),
+    replyTo: Boolean(ctx.org?.replyTo),
+  };
+  return {
+    subject: headerSafe(parts.subject, 200) || company,
+    html: layoutHtml(parts, frame, opts.logoUrl ?? null),
+    text: layoutText(parts, frame),
+  };
+}

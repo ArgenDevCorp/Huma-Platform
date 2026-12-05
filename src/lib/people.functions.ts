@@ -246,10 +246,30 @@ export const saveChecklistFn = createServerFn({ method: "POST" })
 
 export const issuePreboardingLinkFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(validate(issuePreboardingLinkInput))
+  .validator(validate(issuePreboardingLinkInput.extend({ send: z.boolean().optional() })))
   .handler(({ data, context }) =>
     withPeople(context.session, ["onboarding", "payroll"], "edit", (s, c) =>
-      s.issuePreboardingLink(c, data.employeeId, data.collectSensitive),
+      s.issuePreboardingLink(c, data.employeeId, data.collectSensitive, data.send === true),
+    ),
+  );
+
+/** The live link (rebuilt from its nonce, so it can be copied again) and the mail options. */
+export const preboardingLinkStatusFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validate(employeeIdInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, ["onboarding", "payroll"], "edit", (s, c) =>
+      s.preboardingLinkStatus(c, data.employeeId),
+    ),
+  );
+
+/** Mails the live link again to the new hire's personal address (B4 T4). */
+export const sendPreboardingLinkFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validate(employeeIdInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, ["onboarding", "payroll"], "edit", (s, c) =>
+      s.sendPreboardingLink(c, data.employeeId),
     ),
   );
 

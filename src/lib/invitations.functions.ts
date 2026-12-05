@@ -43,6 +43,16 @@ export const revokeInvitation = createServerFn({ method: "POST" })
   .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(({ data }) => withAdmin((s, ctx) => s.revokeInvitation(ctx, data.id)));
 
+/** Re-sends the mail of a pending invitation (rate limited in the database). */
+export const resendInvitation = createServerFn({ method: "POST" })
+  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(({ data }) => withAdmin((s, ctx) => s.resendInvitation(ctx, data.id)));
+
+/** Recomputes the link of a pending invitation so the admin can copy it again. */
+export const getInvitationLink = createServerFn({ method: "POST" })
+  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(({ data }) => withAdmin((s, ctx) => s.getInvitationLink(ctx, data.id)));
+
 export const changeMemberRole = createServerFn({ method: "POST" })
   .validator((d) => z.object({ membershipId, role }).parse(d))
   .handler(({ data }) =>

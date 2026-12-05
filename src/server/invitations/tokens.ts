@@ -1,4 +1,6 @@
 /** Invitation tokens: the raw token travels only in the link; the database keeps its sha256. */
+import { serverEnv } from "../env";
+import { deriveLinkToken, newDerivedLink } from "../links";
 
 export const INVITE_TTL_DAYS = 7;
 
@@ -32,4 +34,25 @@ export function acceptInviteLink(appUrl: string, token: string): string {
   const url = new URL("/auth/accept-invite", appUrl);
   url.searchParams.set("token", token);
   return url.toString();
+}
+
+/**
+ * Derived invitation links (B4, decision 3): the token is HMAC(LINK_SIGNING_SECRET,
+ * "invitation:<nonce>") and the database keeps only the nonce and the hash, so the link can be
+ * recomputed for "copy" / "resend" without ever storing it.
+ */
+export async function newInviteLink(
+  secret?: string,
+): Promise<{ nonce: string; token: string; tokenHash: string }> {
+  return newDerivedLink("invitation", secret ?? serverEnv.linkSigningSecret);
+}
+
+/** Recomputes the acceptance link of an invitation from its stored nonce. */
+export async function inviteLinkFromNonce(
+  appUrl: string,
+  nonce: string,
+  secret?: string,
+): Promise<string> {
+  const token = await deriveLinkToken(secret ?? serverEnv.linkSigningSecret, "invitation", nonce);
+  return acceptInviteLink(appUrl, token);
 }

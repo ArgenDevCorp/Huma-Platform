@@ -1,0 +1,4 @@
+# Fixed test vectors (not secrets) committed before the inline gitleaks:allow markers.
+d105d6ceec7ddbfce2e3b6980775bc750ee046f6:src/server/preboarding/derived-link.test.ts:generic-api-key:11
+d105d6ceec7ddbfce2e3b6980775bc750ee046f6:src/server/email/webhook.test.ts:generic-api-key:6
+d105d6ceec7ddbfce2e3b6980775bc750ee046f6:src/server/invitations/roles.test.ts:generic-api-key:50

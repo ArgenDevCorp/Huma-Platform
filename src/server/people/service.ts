@@ -34,6 +34,9 @@ import { orgToday } from "@/lib/org-today";
 import { writeAudit } from "../auth/audit";
 import { appUrl } from "../invitations/service";
 import { generateInviteToken, hashInviteToken } from "../invitations/tokens";
+import { sendSoon } from "../email/send-now";
+import { serverEnv } from "../env";
+import { deriveLinkToken, hashLinkToken, isLinkNonce, newDerivedLink } from "../links";
 import { PeopleError, failDb, meets, type PeopleContext } from "./context";
 import {
   ROSTER_COLUMNS,
@@ -560,30 +563,228 @@ export async function saveChecklist(
 // Preboarding
 // ---------------------------------------------------------------------------
 
+/** Outcome of a "send by mail" request (B4 T4). Only `queued` means a mail was enqueued. */
+export type PreboardingMailOutcome =
+  | "queued"
+  | "not_requested"
+  | "no_personal_email"
+  | "rate_limited"
+  | "link_invalid"
+  | "unavailable";
+
+export type PreboardingLinkResult = {
+  url: string;
+  expiresAt: string;
+  collectSensitive: boolean;
+  mail: PreboardingMailOutcome;
+  /** Outbox row to hand to `sendSoon`; null unless `mail === "queued"`. */
+  outboxId: string | null;
+};
+
+export type PreboardingLinkStatus = {
+  /** The live link, rebuilt from its nonce; null when there is none or it cannot be rebuilt. */
+  link: { url: string; expiresAt: string; collectSensitive: boolean } | null;
+  /** A live link exists but predates derived links (or the secret changed): copy needs a new one. */
+  liveButNotReusable: boolean;
+  hasPersonalEmail: boolean;
+  /** Mail sending is possible at all (LINK_SIGNING_SECRET configured). */
+  mailAvailable: boolean;
+};
+
 /**
- * `collectSensitive` decides whether the new hire may fill document type/number, CUIL and
- * emergency contacts (B3 design 3.2, 5.4). Default: the issuer has records:edit. Asking for
- * it without records:edit is forbidden (the RPC checks it again).
+ * LINK_SIGNING_SECRET, or null when it is missing or too short. Without it links fall back to
+ * the B3 random token (copy only, no mail): issuing a link keeps working in an environment
+ * where the secret was not loaded yet.
+ */
+function linkSecretOrNull(): string | null {
+  try {
+    return serverEnv.linkSigningSecret;
+  } catch {
+    console.error("people: preboarding link_secret_unavailable");
+    return null;
+  }
+}
+
+const preboardingUrl = (token: string) =>
+  new URL(`/preboarding/${encodeURIComponent(token)}`, appUrl()).toString();
+
+/** P0001 messages of the B4 preboarding RPCs that the screen explains (not generic errors). */
+export function preboardingMailError(
+  error: { code?: string; message?: string } | null,
+): "no_personal_email" | "rate_limited" | "link_invalid" | null {
+  if (error?.code !== "P0001") return null;
+  const text = error.message ?? "";
+  if (/\bno_personal_email\b/.test(text)) return "no_personal_email";
+  if (/\brate_limited\b/.test(text)) return "rate_limited";
+  if (/\blink_invalid\b/.test(text)) return "link_invalid";
+  return null;
+}
+
+async function hasPersonalEmail(ctx: PeopleContext, employeeId: string): Promise<boolean> {
+  const { data, error } = await ctx.db
+    .from("employee_personal")
+    .select("personal_email")
+    .eq("organization_id", ctx.orgId)
+    .eq("employee_id", employeeId)
+    .maybeSingle();
+  if (error) failDb(error, "employee_personal");
+  const value = (data as { personal_email?: unknown } | null)?.personal_email;
+  return typeof value === "string" && value.length > 0;
+}
+
+type LiveLinkRow = {
+  id: string;
+  token_hash: string;
+  token_nonce: string | null;
+  expires_at: string;
+  collect_sensitive: boolean;
+};
+
+async function liveLink(ctx: PeopleContext, employeeId: string): Promise<LiveLinkRow | null> {
+  const { data, error } = await ctx.db
+    .from("preboarding_links")
+    .select("id, token_hash, token_nonce, expires_at, collect_sensitive")
+    .eq("organization_id", ctx.orgId)
+    .eq("employee_id", employeeId)
+    .is("revoked_at", null)
+    .is("completed_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) failDb(error, "preboarding_links");
+  return (data as LiveLinkRow | null) ?? null;
+}
+
+/** Rebuilds the URL of a live link from its nonce; null if it cannot (old link, rotated secret). */
+export async function rebuildPreboardingUrl(
+  row: Pick<LiveLinkRow, "token_hash" | "token_nonce">,
+  secret: string | null,
+): Promise<string | null> {
+  if (!secret || !isLinkNonce(row.token_nonce)) return null;
+  const token = await deriveLinkToken(secret, "preboarding", row.token_nonce);
+  if ((await hashLinkToken(token)) !== row.token_hash) return null;
+  return preboardingUrl(token);
+}
+
+/**
+ * A link that collects sensitive data (document, CUIL, emergency contacts) is only handed out
+ * again to someone who could have issued it (records:edit), so copying never widens access.
+ */
+export function mayCopyLiveLink(
+  row: Pick<LiveLinkRow, "collect_sensitive">,
+  access: Pick<PeopleContext["access"], "records">,
+): boolean {
+  return !row.collect_sensitive || access.records === "edit";
+}
+
+/** What the "preboarding link" dialog shows: the live link (to copy again) and mail options. */
+export async function preboardingLinkStatus(
+  ctx: PeopleContext,
+  employeeId: string,
+): Promise<PreboardingLinkStatus> {
+  const secret = linkSecretOrNull();
+  const [row, personal] = await Promise.all([
+    liveLink(ctx, employeeId),
+    hasPersonalEmail(ctx, employeeId),
+  ]);
+  const url =
+    row && mayCopyLiveLink(row, ctx.access) ? await rebuildPreboardingUrl(row, secret) : null;
+  return {
+    link:
+      row && url
+        ? { url, expiresAt: row.expires_at, collectSensitive: row.collect_sensitive }
+        : null,
+    liveButNotReusable: row !== null && url === null,
+    hasPersonalEmail: personal,
+    mailAvailable: secret !== null,
+  };
+}
+
+/**
+ * Issues a new link (as in B3, only links beyond the 5 most recent live ones are revoked). `collectSensitive` decides
+ * whether the new hire may fill document type/number, CUIL and emergency contacts (B3 design
+ * 3.2, 5.4). Default: the issuer has records:edit. Asking for it without records:edit is
+ * forbidden (the RPC checks it again). With `send`, the mail to the personal address is
+ * enqueued in the same transaction; without a personal address the link is still issued and
+ * the outcome says why nothing was sent.
  */
 export async function issuePreboardingLink(
   ctx: PeopleContext,
   employeeId: string,
   collectSensitive?: boolean,
-) {
+  send = false,
+): Promise<PreboardingLinkResult> {
   const canSensitive = ctx.access.records === "edit";
   if (collectSensitive === true && !canSensitive) throw new PeopleError("forbidden");
   const collect = collectSensitive ?? canSensitive;
-  const token = generateInviteToken();
   const expiresAt = new Date(Date.now() + PREBOARDING_TTL_DAYS * 86_400_000).toISOString();
-  const { error } = await ctx.db.rpc("issue_preboarding_link", {
+  const secret = linkSecretOrNull();
+
+  if (!secret) {
+    // B3 fallback: random token, nothing stored to rebuild it, no mail.
+    const token = generateInviteToken();
+    const { error } = await ctx.db.rpc("issue_preboarding_link", {
+      p_org: ctx.orgId,
+      p_employee: employeeId,
+      p_token_hash: await hashInviteToken(token),
+      p_expires_at: expiresAt,
+      p_ip: ctx.ip,
+      p_collect_sensitive: collect,
+    });
+    if (error) failDb(error, "issue_preboarding_link");
+    return {
+      url: preboardingUrl(token),
+      expiresAt,
+      collectSensitive: collect,
+      mail: send ? "unavailable" : "not_requested",
+      outboxId: null,
+    };
+  }
+
+  // Checked first so a missing address never rolls back the whole issue (the RPC raises).
+  const wantsMail = send && (await hasPersonalEmail(ctx, employeeId));
+  const link = await newDerivedLink("preboarding", secret);
+  const { data, error } = await ctx.db.rpc("issue_preboarding_link_derived", {
     p_org: ctx.orgId,
     p_employee: employeeId,
-    p_token_hash: await hashInviteToken(token),
+    p_token_hash: link.tokenHash,
+    p_token_nonce: link.nonce,
     p_expires_at: expiresAt,
+    p_send: wantsMail,
     p_ip: ctx.ip,
     p_collect_sensitive: collect,
   });
-  if (error) failDb(error, "issue_preboarding_link");
-  const url = new URL(`/preboarding/${encodeURIComponent(token)}`, appUrl()).toString();
-  return { token, url, expiresAt, collectSensitive: collect };
+  if (error) failDb(error, "issue_preboarding_link_derived");
+  const result = (data ?? {}) as { outboxId?: unknown };
+  const outboxId = typeof result.outboxId === "string" ? result.outboxId : null;
+  await sendSoon(outboxId);
+  return {
+    url: preboardingUrl(link.token),
+    expiresAt,
+    collectSensitive: collect,
+    mail: !send ? "not_requested" : outboxId ? "queued" : "no_personal_email",
+    outboxId,
+  };
+}
+
+/** Mails the live link again (rate limit 3 per link per day, in the RPC). */
+export async function sendPreboardingLink(
+  ctx: PeopleContext,
+  employeeId: string,
+): Promise<{ mail: PreboardingMailOutcome; outboxId: string | null }> {
+  if (!linkSecretOrNull()) return { mail: "unavailable", outboxId: null };
+  const row = await liveLink(ctx, employeeId);
+  if (!row || !isLinkNonce(row.token_nonce)) return { mail: "link_invalid", outboxId: null };
+  const { data, error } = await ctx.db.rpc("send_preboarding_link", {
+    p_org: ctx.orgId,
+    p_link: row.id,
+    p_ip: ctx.ip,
+  });
+  const known = preboardingMailError(error);
+  if (known) return { mail: known, outboxId: null };
+  if (error) failDb(error, "send_preboarding_link");
+  const outboxId = typeof data === "string" ? data : null;
+  await sendSoon(outboxId);
+  return { mail: "queued", outboxId };
 }

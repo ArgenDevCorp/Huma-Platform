@@ -5,6 +5,7 @@ import { HumiAvatar } from "@/components/humi-avatar";
 import {
   humiGreeting,
   SUPPORT_EMAIL,
+  mailtoHref,
   humiReply,
   menuReply,
   otherReply,
@@ -161,7 +162,7 @@ export function HumiChat() {
                         ))}
                         {m.support && (
                           <a
-                            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t("humi.chat.mailSubject"))}`}
+                            href={mailtoHref(SUPPORT_EMAIL, t("humi.chat.mailSubject"))}
                             className="inline-flex items-center gap-1 rounded-full bg-ciruela px-2.5 py-1 text-xs font-medium text-crema transition-opacity hover:opacity-90"
                           >
                             <Mail className="h-3 w-3" /> {SUPPORT_EMAIL}

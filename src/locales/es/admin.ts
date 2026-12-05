@@ -56,6 +56,7 @@ export default {
     chargeDay: "Se debita el día {day} de cada mes (alta: {since}).",
     paymentMethod: "Medio de pago",
     changeMethod: "Para cambiarlo, escribinos a opsbyhuma@gmail.com.",
+    changeMethodTo: "Para cambiarlo, escribinos a {email}.",
     methodLabel: "{brand} terminada en {last4}",
     enterprise:
       "Tienen <b>{seats} colaboradores activos</b>: con más de 200 les conviene el plan <b>Empresas</b>, con precio por volumen.",
@@ -186,7 +187,18 @@ export default {
     },
     cancel: "Cancelar",
     status: { active: "Activo", suspended: "Suspendido" },
+    inviteHintMail:
+      "Le mandamos la invitación por mail y además podés copiar el enlace. Vence en 7 días.",
+    inviteSend: "Enviar invitación",
+    linkReadySent: "Mandamos la invitación a {email}. También podés copiar el enlace:",
+    resend: "Reenviar",
+    copyLink: "Copiar enlace",
+    legacyLink: "Creada antes del envío por mail: no se puede reenviar ni copiar.",
     toasts: {
+      createdSent: "Invitación enviada a {email}",
+      resent: "Invitación reenviada por mail",
+      resendLimited: "Ya reenviaste esta invitación 3 veces hoy. Probá mañana.",
+      linkUnavailable: "Esta invitación no tiene un enlace para copiar. Revocala y creá otra.",
       invalidEmail: "Ingresá un correo válido.",
       created: "Invitación creada para {email}",
       revoked: "Invitación revocada",

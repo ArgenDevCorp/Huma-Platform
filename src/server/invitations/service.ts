@@ -4,7 +4,9 @@ import type { PermissionMatrix } from "@/lib/admin/types";
 import { writeAudit } from "./audit";
 import { InvitationError, type AdminContext } from "./context";
 import { canGrantRole, type MemberRole } from "./roles";
-import { acceptInviteLink, generateInviteToken, hashInviteToken, inviteExpiry } from "./tokens";
+import { sendSoon } from "../email/send-now";
+import { clientIp } from "../request-ip";
+import { acceptInviteLink, inviteExpiry, inviteLinkFromNonce, newInviteLink } from "./tokens";
 
 export type MemberRow = {
   membershipId: string;
@@ -23,11 +25,13 @@ export type InvitationRow = {
   role: MemberRole;
   expiresAt: string;
   createdAt: string;
+  /** Derived links (B4) can be copied and re-sent; links issued before B4 cannot. */
+  derivable: boolean;
 };
 
 /** Base URL for invite links: APP_URL if set, otherwise the origin of the current request. */
 export function appUrl(): string {
-  if (process.env.APP_URL) return process.env.APP_URL;
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, "");
   try {
     return getRequestUrl().origin;
   } catch {
@@ -60,7 +64,7 @@ export async function listMembers(ctx: AdminContext): Promise<MemberRow[]> {
 export async function listInvitations(ctx: AdminContext): Promise<InvitationRow[]> {
   const { data, error } = await ctx.db
     .from("invitations")
-    .select("id, email, role, expires_at, created_at")
+    .select("id, email, role, expires_at, created_at, token_nonce")
     .eq("organization_id", ctx.orgId)
     .is("accepted_at", null)
     .is("revoked_at", null)
@@ -73,43 +77,93 @@ export async function listInvitations(ctx: AdminContext): Promise<InvitationRow[
     role: r.role as MemberRole,
     expiresAt: r.expires_at as string,
     createdAt: r.created_at as string,
+    derivable: typeof r.token_nonce === "string",
   }));
 }
 
+/** Maps the PostgREST error of an invitation RPC to an InvitationError code. */
+function rpcError(error: { code?: string; message?: string }): InvitationError {
+  if (error.code === "42501") return new InvitationError("forbidden");
+  if (error.code === "P0002") return new InvitationError("notFound");
+  if (error.code === "P0001" && error.message === "rate_limited") {
+    return new InvitationError("rateLimited");
+  }
+  if (error.code === "P0001" && error.message === "link_not_derivable") {
+    return new InvitationError("notDerivable");
+  }
+  if (error.code === "P0001") return new InvitationError("notFound");
+  if (error.code === "22023") return new InvitationError("invalid");
+  return new InvitationError("failed");
+}
+
+/**
+ * Creates the invitation and enqueues its mail in one transaction (`create_invitation`), then
+ * tries to send it right away (the cron retries). The link stays available to copy because it
+ * is derived from the stored nonce.
+ */
 export async function createInvitation(
   ctx: AdminContext,
   input: { email: string; role: MemberRole; permissions?: PermissionMatrix },
-): Promise<{ id: string; link: string; expiresAt: string }> {
+): Promise<{ id: string; link: string; expiresAt: string; emailQueued: boolean }> {
   if (!canGrantRole(ctx.role, input.role)) throw new InvitationError("forbidden");
   // Owners and admins have full access by role: a matrix for them is meaningless.
   const hasMatrix = input.role === "leader" || input.role === "member";
   const permissions = hasMatrix ? compactMatrix(input.permissions ?? {}) : {};
   const email = input.email.trim().toLowerCase();
-  const token = generateInviteToken();
+  const { nonce, token, tokenHash } = await newInviteLink();
   const expiresAt = inviteExpiry();
+  const { data, error } = await ctx.db.rpc("create_invitation", {
+    p_org: ctx.orgId,
+    p_email: email,
+    p_role: input.role,
+    p_permissions: permissions,
+    p_token_hash: tokenHash,
+    p_token_nonce: nonce,
+    p_expires_at: expiresAt,
+    p_send: true,
+    p_ip: clientIp(),
+  });
+  if (error) throw rpcError(error);
+  const result = (data ?? {}) as { id?: string; outboxId?: string | null };
+  if (!result.id) throw new InvitationError("failed");
+  await sendSoon(result.outboxId);
+  // The link shown to the admin carries the same token the mail will carry.
+  return {
+    id: result.id,
+    link: acceptInviteLink(appUrl(), token),
+    expiresAt,
+    emailQueued: !!result.outboxId,
+  };
+}
+
+/** Re-sends a pending invitation by mail (`resend_invitation`: 3 per invitation per day). */
+export async function resendInvitation(ctx: AdminContext, id: string): Promise<void> {
+  const { data, error } = await ctx.db.rpc("resend_invitation", {
+    p_org: ctx.orgId,
+    p_invitation: id,
+    p_ip: clientIp(),
+  });
+  if (error) throw rpcError(error);
+  await sendSoon(typeof data === "string" ? data : null);
+}
+
+/** Recomputes the link of a pending invitation (owner/admin; RLS scopes the read). */
+export async function getInvitationLink(ctx: AdminContext, id: string): Promise<{ link: string }> {
   const { data, error } = await ctx.db
     .from("invitations")
-    .insert({
-      organization_id: ctx.orgId,
-      email,
-      role: input.role,
-      invited_by: ctx.userId,
-      token_hash: await hashInviteToken(token),
-      expires_at: expiresAt,
-      module_permissions: permissions,
-    })
-    .select("id")
-    .single();
-  if (error || !data) throw new InvitationError("failed");
-  await writeAudit({
-    orgId: ctx.orgId,
-    actorUserId: ctx.userId,
-    action: "invitation.created",
-    targetType: "invitation",
-    targetId: data.id as string,
-    metadata: { email, role: input.role, permissions },
-  });
-  return { id: data.id as string, link: acceptInviteLink(appUrl(), token), expiresAt };
+    .select("id, role, token_nonce")
+    .eq("id", id)
+    .eq("organization_id", ctx.orgId)
+    .is("accepted_at", null)
+    .is("revoked_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (error) throw new InvitationError("failed");
+  if (!data) throw new InvitationError("notFound");
+  // Same rule as creating or re-sending it: only owners hand out an owner invitation.
+  if (data.role === "owner" && ctx.role !== "owner") throw new InvitationError("forbidden");
+  if (typeof data.token_nonce !== "string") throw new InvitationError("notDerivable");
+  return { link: await inviteLinkFromNonce(appUrl(), data.token_nonce) };
 }
 
 export async function revokeInvitation(ctx: AdminContext, id: string): Promise<void> {

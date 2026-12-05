@@ -1,0 +1,94 @@
+/**
+ * Thin wrapper over the service-role RPCs of the outbox (design §2.6, migration of T1). Every
+ * call the worker makes to the database goes through this interface, so the worker is unit
+ * tested against a fake and only this file knows RPC names and parameters.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminClient } from "../supabase";
+import type { OutboxRow } from "./context";
+
+export type EventType =
+  | "sent"
+  | "delivered"
+  | "delivery_delayed"
+  | "bounced"
+  | "complained"
+  | "failed"
+  | "other";
+
+export type OutboxQueue = {
+  claimBatch(limit: number, leaseSeconds?: number): Promise<OutboxRow[]>;
+  claim(id: string, leaseSeconds?: number): Promise<OutboxRow | null>;
+  renderContext(id: string): Promise<unknown>;
+  markSent(id: string, providerMessageId: string): Promise<void>;
+  markFailed(id: string, code: string, permanent: boolean): Promise<void>;
+  markSuppressed(
+    id: string,
+    status: "suppressed" | "suppressed_env",
+    reason: string,
+  ): Promise<void>;
+  recordEvent(input: {
+    providerEventId: string;
+    providerMessageId: string | null;
+    type: EventType;
+    payload: Record<string, unknown>;
+    occurredAt: string;
+    hardBounce: boolean;
+  }): Promise<boolean>;
+  purge(now?: Date): Promise<unknown>;
+};
+
+export class QueueError extends Error {
+  constructor(
+    public rpc: string,
+    public dbCode: string | undefined,
+  ) {
+    super(`email_rpc_failed:${rpc}`);
+  }
+}
+
+export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQueue {
+  async function call<T>(rpc: string, args: Record<string, unknown>): Promise<T> {
+    const { data, error } = await db.rpc(rpc, args);
+    if (error) throw new QueueError(rpc, error.code);
+    return data as T;
+  }
+  return {
+    async claimBatch(limit, leaseSeconds = 120) {
+      const rows = await call<OutboxRow[] | null>("email_claim_batch", {
+        p_limit: limit,
+        p_lease_seconds: leaseSeconds,
+      });
+      return rows ?? [];
+    },
+    async claim(id, leaseSeconds = 60) {
+      const rows = await call<OutboxRow[] | null>("email_claim", {
+        p_id: id,
+        p_lease_seconds: leaseSeconds,
+      });
+      return rows?.[0] ?? null;
+    },
+    renderContext: (id) => call("email_render_context", { p_id: id }),
+    async markSent(id, providerMessageId) {
+      await call("email_mark_sent", { p_id: id, p_provider_message_id: providerMessageId });
+    },
+    async markFailed(id, code, permanent) {
+      await call("email_mark_failed", { p_id: id, p_error_code: code, p_permanent: permanent });
+    },
+    async markSuppressed(id, status, reason) {
+      await call("email_mark_suppressed", { p_id: id, p_status: status, p_reason: reason });
+    },
+    async recordEvent(e) {
+      const inserted = await call<boolean | null>("email_record_event", {
+        p_provider_event_id: e.providerEventId,
+        p_provider_message_id: e.providerMessageId,
+        p_type: e.type,
+        p_payload: e.payload,
+        p_occurred_at: e.occurredAt,
+        p_hard_bounce: e.hardBounce,
+      });
+      return inserted === true;
+    },
+    purge: (now = new Date()) => call("email_purge", { p_now: now.toISOString() }),
+  };
+}
