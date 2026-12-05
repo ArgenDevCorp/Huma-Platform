@@ -145,6 +145,9 @@ export default {
     assigned: "Buddy asignado. Le enviamos un mail con sus tareas y el kit.",
     unchanged: "Esa persona ya es el buddy.",
     removed: "Buddy quitado.",
+    removeConfirmTitle: "¿Quitar al buddy?",
+    removeConfirmBody:
+      "{name} deja de acompañar este ingreso y ya no recibe recordatorios. Podés asignar otro cuando quieras.",
     hint: "Tareas marcadas para el buddy: {count}. Marcalas antes de asignarlo para que vayan en el mail; el buddy recibe un recordatorio diario si activás la automatización.",
     badge: "Buddy",
     assignStep: "Del buddy",
@@ -187,6 +190,9 @@ export default {
     noFiles: "Sin archivos.",
     fileAdded: "Archivo agregado.",
     fileRemoved: "Archivo quitado.",
+    removeFileConfirmTitle: "¿Quitar el archivo?",
+    removeFileConfirmBody: "Se quita «{name}» del kit. Los buddies ya no podrán descargarlo.",
+    unsaved: "Tenés cambios sin guardar.",
     removeFile: "Quitar {name}",
   },
   buddyKitPage: {

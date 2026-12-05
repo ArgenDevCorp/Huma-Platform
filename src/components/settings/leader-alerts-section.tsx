@@ -5,6 +5,7 @@
  * Owner/admin only; the server functions and the RPCs check the role again.
  */
 import { useState } from "react";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,7 @@ function MilestoneRow({
     const n = Number(days);
     if (!Number.isInteger(n) || n < 0 || n > MAX_LEAD_DAYS) {
       setDays(String(setting.leadDays));
+      toast.error(t("leaderAlerts.invalidLeadDays", { max: MAX_LEAD_DAYS }));
       return;
     }
     if (n !== setting.leadDays) save.mutate({ milestone: setting.milestone, leadDays: n });
@@ -96,6 +98,9 @@ function MilestoneRow({
             disabled={busy}
             onChange={(e) => setDays(e.target.value)}
             onBlur={commitDays}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
           />
         </div>
         <div className="space-y-1">
