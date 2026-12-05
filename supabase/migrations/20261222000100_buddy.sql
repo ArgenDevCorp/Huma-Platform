@@ -462,8 +462,10 @@ language sql stable security definer set search_path = ''
 as $$
   select l.* from public.onboarding_buddy_links l
   join public.onboarding_buddies b on b.organization_id = l.organization_id and b.id = l.buddy_id
+  -- a buddy who left the company loses the kit (company resources) at once
+  join public.employees be on be.organization_id = b.organization_id and be.id = b.buddy_employee_id
   where p_token_hash ~ '^[0-9a-f]{64}$' and l.token_hash = p_token_hash
-    and l.expires_at > now() and b.ended_at is null;
+    and l.expires_at > now() and b.ended_at is null and be.stage <> 'exited';
 $$;
 
 create or replace function public.buddy_kit_resolve(p_token_hash text, p_ip inet)
@@ -899,7 +901,9 @@ begin
       into v_link
     from public.onboarding_buddy_links l
     join public.onboarding_buddies b on b.organization_id = l.organization_id and b.id = l.buddy_id
-    where l.id = o.link_id and l.organization_id = o.organization_id and b.ended_at is null and l.expires_at > now();
+    join public.employees be on be.organization_id = b.organization_id and be.id = b.buddy_employee_id
+    where l.id = o.link_id and l.organization_id = o.organization_id and b.ended_at is null and l.expires_at > now()
+      and be.stage <> 'exited';
   end if;
 
   -- B13: buddy mails print the new hire, the leader, the buddy's pending steps and the kit.

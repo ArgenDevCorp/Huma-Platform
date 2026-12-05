@@ -227,12 +227,19 @@ function StepRow({
             size="sm"
             aria-pressed={step.assignee === "buddy"}
             title={t("onboarding.buddy.toggleTitle")}
+            aria-label={
+              step.assignee === "buddy"
+                ? t("onboarding.buddy.unassignStep")
+                : t("onboarding.buddy.assignStep")
+            }
             onClick={onToggleBuddy}
           >
             <HeartHandshake />
-            {step.assignee === "buddy"
-              ? t("onboarding.buddy.unassignStep")
-              : t("onboarding.buddy.assignStep")}
+            <span className="hidden sm:inline">
+              {step.assignee === "buddy"
+                ? t("onboarding.buddy.unassignStep")
+                : t("onboarding.buddy.assignStep")}
+            </span>
           </Button>
           <Button variant="ghost" size="sm" onClick={onEdit}>
             <Pencil />
@@ -1055,6 +1062,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
 
           {currentHire && (
             <BuddyPanel
+              key={currentHire.id}
               employeeId={currentHire.id}
               canEdit={canEdit}
               buddyStepCount={

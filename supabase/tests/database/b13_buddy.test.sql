@@ -111,7 +111,7 @@ create or replace function pg_temp.checklist(done boolean) returns jsonb languag
     'hiddenStepIds', jsonb_build_array(3), 'hiddenPhaseIds', jsonb_build_array());
 $$;
 
-select plan(56);
+select plan(58);
 
 -- ---------------------------------------------------------------- structure
 select ok((select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
@@ -291,6 +291,17 @@ select is((select public.buddy_kit_file(pg_temp.h('tok2'), '70000000-0000-0000-0
 select is((select public.buddy_kit_file(pg_temp.h('tok2'), gen_random_uuid(), '10.0.0.9') ->> 'status'), 'invalid',
   'a file outside the kit is refused');
 select pg_temp.logout();
+-- security review: a buddy who left the company cannot keep using the kit link
+update public.employees set stage = 'exited' where id = (select b.buddy_employee_id from public.onboarding_buddies b
+  where b.employee_id = '50000000-0000-0000-0000-0000000000a1' and b.ended_at is null);
+select pg_temp.as_service();
+select is((select public.buddy_kit_resolve(pg_temp.h('tok2'), '10.0.0.9') ->> 'status'), 'invalid',
+  'the link of an exited buddy is invalid');
+select is((select public.buddy_kit_file(pg_temp.h('tok2'), '70000000-0000-0000-0000-000000000001', '10.0.0.9') ->> 'status'),
+  'invalid', 'an exited buddy cannot download kit files');
+select pg_temp.logout();
+update public.employees set stage = 'active' where id = (select b.buddy_employee_id from public.onboarding_buddies b
+  where b.employee_id = '50000000-0000-0000-0000-0000000000a1' and b.ended_at is null);
 
 -- ---------------------------------------------------------------- end and audit
 select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
