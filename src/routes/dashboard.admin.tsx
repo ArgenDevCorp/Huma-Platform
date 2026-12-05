@@ -26,7 +26,6 @@ import {
   ArrowUpRight,
   ArrowDownRight,
 } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
 import { fmtDate, fmtUsd, planById } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
