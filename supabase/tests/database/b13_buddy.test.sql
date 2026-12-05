@@ -292,7 +292,7 @@ select is((select public.buddy_kit_file(pg_temp.h('tok2'), gen_random_uuid(), '1
   'a file outside the kit is refused');
 select pg_temp.logout();
 -- security review: a buddy who left the company cannot keep using the kit link
-update public.employees set stage = 'exited' where id = (select b.buddy_employee_id from public.onboarding_buddies b
+update public.employees set stage = 'exited', exit_date = '2026-03-01' where id = (select b.buddy_employee_id from public.onboarding_buddies b
   where b.employee_id = '50000000-0000-0000-0000-0000000000a1' and b.ended_at is null);
 select pg_temp.as_service();
 select is((select public.buddy_kit_resolve(pg_temp.h('tok2'), '10.0.0.9') ->> 'status'), 'invalid',
@@ -300,7 +300,7 @@ select is((select public.buddy_kit_resolve(pg_temp.h('tok2'), '10.0.0.9') ->> 's
 select is((select public.buddy_kit_file(pg_temp.h('tok2'), '70000000-0000-0000-0000-000000000001', '10.0.0.9') ->> 'status'),
   'invalid', 'an exited buddy cannot download kit files');
 select pg_temp.logout();
-update public.employees set stage = 'active' where id = (select b.buddy_employee_id from public.onboarding_buddies b
+update public.employees set stage = 'active', exit_date = null where id = (select b.buddy_employee_id from public.onboarding_buddies b
   where b.employee_id = '50000000-0000-0000-0000-0000000000a1' and b.ended_at is null);
 
 -- ---------------------------------------------------------------- end and audit
