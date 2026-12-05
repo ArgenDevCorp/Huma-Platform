@@ -66,7 +66,9 @@ export function toEmployeeFolderRow(r: Raw): EmployeeFolderRow {
 /** Columns of `public.document_rows` (design 1.5). */
 export const DOCUMENT_COLUMNS =
   "id, document_id, name, category, message, due_date, file_id, employee_id, " +
-  "recipient_name, recipient_email, status, sent_on, signed_on, reminded_at, created_at";
+  "recipient_name, recipient_email, status, sent_on, signed_on, reminded_at, created_at, " +
+  "display_status, signature_required, declined_at, decline_reason, evidence_file_id, " +
+  "offline_file_id, link_expires_at, signer_email, link_viewed_at";
 
 /**
  * `today` is the organization's date: overdue pending rows become `expired` (design 1.2).
@@ -74,11 +76,13 @@ export const DOCUMENT_COLUMNS =
  */
 export function toDocumentRow(r: Raw, today: string): DocumentRow {
   const storedStatus = oneOf<StoredRecipientStatus>(
-    ["pending", "signed", "cancelled"],
+    ["pending", "signed", "cancelled", "declined", "signed_offline"],
     r.status,
     "pending",
   );
   const dueDate = opt(r.due_date);
+  const serverStatus = String(r.display_status ?? storedStatus);
+  const linkExpiresAt = opt(r.link_expires_at);
   return {
     id: String(r.id),
     documentId: String(r.document_id),
@@ -91,10 +95,28 @@ export function toDocumentRow(r: Raw, today: string): DocumentRow {
     dueDate,
     signedAt: opt(r.signed_on),
     storedStatus,
-    status: deriveDocumentStatus({ storedStatus, dueDate }, today),
+    status: deriveDocumentStatus(
+      {
+        storedStatus,
+        dueDate,
+        serverStatus,
+        linkExpiresAt,
+        hasEvidence: r.evidence_file_id != null,
+      },
+      today,
+    ),
     message: opt(r.message),
     hasFile: r.file_id != null,
     remindedAt: opt(r.reminded_at),
+    signatureRequired: r.signature_required === true,
+    serverStatus,
+    declinedAt: opt(r.declined_at),
+    declineReason: opt(r.decline_reason),
+    hasEvidence: r.evidence_file_id != null,
+    hasOfflineScan: r.offline_file_id != null,
+    linkExpiresAt,
+    signerEmail: opt(r.signer_email),
+    viewedAt: opt(r.link_viewed_at),
   };
 }
 

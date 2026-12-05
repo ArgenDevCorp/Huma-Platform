@@ -60,7 +60,17 @@ export const createEmployeeFolderFn = createServerFn({ method: "POST" })
 export const getFileDownloadUrlFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
-    validateFiles(z.object({ kind: z.enum(["employee_file", "document_recipient"]), id: uuid })),
+    validateFiles(
+      z.object({
+        kind: z.enum([
+          "employee_file",
+          "document_recipient",
+          "signature_evidence",
+          "signature_offline",
+        ]),
+        id: uuid,
+      }),
+    ),
   )
   .handler(({ data, context }) =>
     withFilesContext(context.session, "member", "view", async (ctx) =>

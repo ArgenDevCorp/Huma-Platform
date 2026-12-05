@@ -2,60 +2,54 @@ import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import {
+  CheckCircle2,
+  Clock,
+  Eye,
+  FileSignature,
   FileText,
   Plus,
-  Upload,
-  FileSignature,
-  Send,
-  Eye,
-  Download,
-  Bell,
-  X,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
   Search,
-  ArrowLeft,
-  ArrowRight,
+  XCircle,
 } from "lucide-react";
 import {
   DOC_CATEGORY_SLUGS,
   docCategoryLabelBySlug,
   type DocCategorySlug,
 } from "@/lib/doc-categories";
-import { notify } from "@/lib/notification-store";
 import { useActiveOrg, useModuleAccess, useOrgToday, usePayrollModel } from "@/lib/people/hooks";
-import type { PayrollPerson } from "@/lib/people/model";
 import { accessQueryOptions } from "@/lib/people/queries";
 import {
+  documentErrorKey,
   useDocumentActions,
   useDocuments,
   useDocumentsState,
-  type CreateDocumentInput,
 } from "@/lib/documents/hooks";
-import { FileActionError } from "@/lib/files/hooks";
-import { DOCUMENT_FILE_TYPES, acceptAttr, precheckFile } from "@/lib/files/limits";
+import {
+  DOCUMENT_STATUSES,
+  STATUS_GROUP,
+  linkDaysFor,
+  type StatusGroup,
+} from "@/lib/documents/status";
 import { documentsKeys, documentsQueryOptions } from "@/lib/files/queries";
-import type { DocumentRow, DocumentStatus, FileErrorCode } from "@/lib/files/types";
+import type { DocumentRow, DocumentStatus } from "@/lib/files/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
+import { DocumentStatusBadge } from "@/components/documents/status-badge";
+import { SendDocumentDialog } from "@/components/documents/send-document-dialog";
+import { OfflineSignDialog } from "@/components/documents/offline-sign-dialog";
+import { RecipientDetailDialog } from "@/components/documents/recipient-detail-dialog";
+import { formatDateTime } from "@/lib/documents/ui";
+import {
+  RecipientActions,
+  type RecipientHandlers,
+  type RecipientPermissions,
+} from "@/components/documents/recipient-actions";
 
 export const Route = createFileRoute("/dashboard/documents")({
   head: () => humaHead(translate("documents.meta.title"), translate("documents.meta.description")),
@@ -69,60 +63,6 @@ export const Route = createFileRoute("/dashboard/documents")({
   },
   component: DocumentsPage,
 });
-
-type DocStatus = DocumentStatus;
-
-/** Server limit of `create_document` (1..200 recipients). */
-const MAX_RECIPIENTS = 200;
-
-const errorCode = (error: unknown): FileErrorCode =>
-  error instanceof FileActionError ? error.code : "failed";
-
-const STATUS_LABEL_KEY = {
-  pending: "documents.status.pendingLong",
-  signed: "documents.status.signed",
-  expired: "documents.status.expired",
-  cancelled: "documents.status.cancelled",
-} as const satisfies Record<DocStatus, string>;
-
-function StatusBadge({ s }: { s: DocStatus }) {
-  const { t } = useT();
-  const map: Record<DocStatus, { bg: string; fg: string; icon: React.ReactNode; label: string }> = {
-    pending: {
-      bg: "#E8FD65",
-      fg: "#3A1747",
-      icon: <Clock className="h-3 w-3" />,
-      label: t("documents.status.pending"),
-    },
-    signed: {
-      bg: "#A9C9EE",
-      fg: "#3A1747",
-      icon: <CheckCircle2 className="h-3 w-3" />,
-      label: t("documents.status.signed"),
-    },
-    expired: {
-      bg: "#FF9EC7",
-      fg: "#3A1747",
-      icon: <AlertTriangle className="h-3 w-3" />,
-      label: t("documents.status.expired"),
-    },
-    cancelled: {
-      bg: "#EFEDE4",
-      fg: "#6E5A78",
-      icon: <X className="h-3 w-3" />,
-      label: t("documents.status.cancelled"),
-    },
-  };
-  const c = map[s];
-  return (
-    <span
-      className="inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-[11px] font-semibold"
-      style={{ background: c.bg, color: c.fg }}
-    >
-      {c.icon} {c.label}
-    </span>
-  );
-}
 
 function DocumentsPage() {
   const { t } = useT();
@@ -139,6 +79,8 @@ function DocumentsPage() {
   return <DocumentsContent />;
 }
 
+const TABS: StatusGroup[] = ["open", "completed", "closed"];
+
 function DocumentsContent() {
   const { t, lang } = useT();
   const docs = useDocuments();
@@ -146,19 +88,34 @@ function DocumentsContent() {
   const actions = useDocumentActions();
   const queryClient = useQueryClient();
   const { orgId } = useActiveOrg();
-  const [tab, setTab] = useState<"pending" | "signed">("pending");
+  const today = useOrgToday();
+  const access = useModuleAccess();
+  const [tab, setTab] = useState<StatusGroup>("open");
   const [openNew, setOpenNew] = useState(false);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | DocCategorySlug>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | DocumentStatus>("all");
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [offlineId, setOfflineId] = useState<string | null>(null);
   // Recipient ids with an action in flight (prevents double submits).
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const { active } = usePayrollModel();
+
+  // Server rules: actions need documents:edit; the paper signature also records:edit (the scan
+  // goes to the employee record). Listing, the timeline and downloads need documents:view.
+  const perms: RecipientPermissions = {
+    canEdit: access.documents === "edit",
+    canOffline: access.documents === "edit" && access.records === "edit",
+  };
 
   const kpis = useMemo(() => {
-    const total = docs.length;
-    const pending = docs.filter((d) => d.status === "pending").length;
-    const signed = docs.filter((d) => d.status === "signed").length;
-    const expired = docs.filter((d) => d.status === "expired").length;
-    return { total, pending, signed, expired };
+    const count = (g: StatusGroup) => docs.filter((d) => STATUS_GROUP[d.status] === g).length;
+    return {
+      total: docs.length,
+      open: count("open"),
+      completed: count("completed"),
+      declined: docs.filter((d) => d.status === "declined").length,
+    };
   }, [docs]);
 
   const matches = (d: DocumentRow) => {
@@ -170,16 +127,15 @@ function DocumentsContent() {
         .toLowerCase()
         .includes(q);
     const okT = typeFilter === "all" || d.category === typeFilter;
-    return okQ && okT;
+    const okS = statusFilter === "all" || d.status === statusFilter;
+    return okQ && okT && okS;
   };
-  const pendingList = docs.filter((d) => d.status !== "signed").filter(matches);
-  const signedList = docs.filter((d) => d.status === "signed").filter(matches);
+  const filtered = docs.filter(matches);
+  const byTab = (g: StatusGroup) => filtered.filter((d) => STATUS_GROUP[d.status] === g);
+  const list = byTab(tab);
 
-  const [preview, setPreview] = useState<DocumentRow | null>(null);
-  const { active } = usePayrollModel();
-  // Sending, reminding, cancelling and signing need edit on the documents module (server:
-  // documents:edit); listing and downloading need view.
-  const canEdit = useModuleAccess().documents === "edit";
+  const detail = detailId ? (docs.find((d) => d.id === detailId) ?? null) : null;
+  const offline = offlineId ? (docs.find((d) => d.id === offlineId) ?? null) : null;
 
   const run = async (id: string, action: () => Promise<void>) => {
     if (busy.has(id)) return;
@@ -187,7 +143,7 @@ function DocumentsContent() {
     try {
       await action();
     } catch (err) {
-      toast.error(t(`files.errors.${errorCode(err)}`));
+      toast.error(t(documentErrorKey(err)));
     } finally {
       setBusy((prev) => {
         const next = new Set(prev);
@@ -197,29 +153,36 @@ function DocumentsContent() {
     }
   };
 
-  // The reminder is a real mail (B4 T5): `remind_document` records it and enqueues the mail
-  // to the employee's work email in the same transaction; the queue sends it.
-  const resend = (d: DocumentRow) =>
-    run(d.id, async () => {
-      await actions.remind(d.id);
-      const to = d.recipientEmail;
-      toast.success(t("documents.reminder.queuedTitle", { name: d.recipient }), {
-        description: to
-          ? t("documents.reminder.queuedTo", { email: to })
-          : t("documents.reminder.queuedNoEmail"),
+  const handlers: RecipientHandlers = {
+    // The reminder is a real mail: with a live link it carries the link (B6), otherwise the
+    // plain B4 reminder. The server limits it to one per hour and three per day.
+    remind: (d) =>
+      void run(d.id, async () => {
+        await actions.remind(d.id);
+        const to = d.signerEmail || d.recipientEmail;
+        toast.success(t("documents.b6.toast.reminded", { name: d.recipient }), {
+          description: to
+            ? t("documents.b6.toast.remindedTo", { email: to })
+            : t("documents.reminder.queuedNoEmail"),
+        });
+      }),
+    reissue: (d) =>
+      void run(d.id, async () => {
+        await actions.reissueLink(d.id, linkDaysFor(d.dueDate, today));
+        toast.success(t("documents.b6.toast.reissued", { name: d.recipient }));
+      }),
+    cancel: (d) => {
+      if (!window.confirm(t("documents.b6.actions.cancelConfirm", { name: d.recipient }))) return;
+      void run(d.id, async () => {
+        await actions.cancel(d.id);
+        toast.success(t("documents.b6.toast.cancelled"));
       });
-    });
-  const download = (d: DocumentRow) => run(d.id, () => actions.download(d.id));
-  const cancel = (d: DocumentRow) =>
-    run(d.id, async () => {
-      await actions.cancel(d.id);
-    });
-  const markSigned = (d: DocumentRow) =>
-    run(d.id, async () => {
-      // The server files the signed document in the employee record in the same transaction.
-      await actions.markSigned(d.id);
-      notify.signed(d.recipient, d.name);
-    });
+    },
+    offline: (d) => setOfflineId(d.id),
+    downloadOriginal: (d) => void run(d.id, () => actions.download(d.id)),
+    downloadEvidence: (d) => void run(d.id, () => actions.downloadEvidence(d.id)),
+    downloadScan: (d) => void run(d.id, () => actions.downloadOfflineScan(d.id)),
+  };
 
   const retry = () => void queryClient.invalidateQueries({ queryKey: documentsKeys.all(orgId) });
   // A failed background refetch keeps showing the rows already loaded.
@@ -231,11 +194,11 @@ function DocumentsContent() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <PageTitle>{t("documents.title")}</PageTitle>
-          <p className="text-sm text-muted-foreground">{t("documents.subtitle")}</p>
+          <p className="text-sm text-muted-foreground">{t("documents.b6.subtitle")}</p>
         </div>
-        {canEdit && (
+        {perms.canEdit && (
           <Button className="gap-1.5 uppercase font-semibold" onClick={() => setOpenNew(true)}>
-            <Plus className="h-4 w-4" /> {t("documents.newDocument")}
+            <Plus className="h-4 w-4" /> {t("documents.b6.sendForConformity")}
           </Button>
         )}
       </div>
@@ -250,22 +213,22 @@ function DocumentsContent() {
         />
         <KpiCard
           icon={<Clock className="h-4 w-4" />}
-          label={t("documents.kpi.pending")}
-          value={kpis.pending}
+          label={t("documents.b6.kpi.pending")}
+          value={kpis.open}
           tint="#E8FD65"
           fg="#3A1747"
         />
         <KpiCard
           icon={<CheckCircle2 className="h-4 w-4" />}
-          label={t("documents.kpi.signed")}
-          value={kpis.signed}
+          label={t("documents.b6.kpi.completed")}
+          value={kpis.completed}
           tint="#A9C9EE"
           fg="#3A1747"
         />
         <KpiCard
-          icon={<AlertTriangle className="h-4 w-4" />}
-          label={t("documents.kpi.expired")}
-          value={kpis.expired}
+          icon={<XCircle className="h-4 w-4" />}
+          label={t("documents.b6.kpi.declined")}
+          value={kpis.declined}
           tint="#FF9EC7"
           fg="#3A1747"
         />
@@ -294,15 +257,31 @@ function DocumentsContent() {
             </option>
           ))}
         </select>
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            const v = e.target.value as "all" | DocumentStatus;
+            setStatusFilter(v);
+            if (v !== "all") setTab(STATUS_GROUP[v]);
+          }}
+          aria-label={t("documents.b6.statusFilter")}
+          className="rounded-md border border-border bg-background px-3 py-2 text-sm"
+        >
+          <option value="all">{t("documents.b6.allStatuses")}</option>
+          {DOCUMENT_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t(`documents.b6.status.${s}`)}
+            </option>
+          ))}
+        </select>
       </Card>
 
       <div className="flex flex-wrap gap-2">
-        <TabPill active={tab === "pending"} onClick={() => setTab("pending")}>
-          {t("documents.tabs.pending", { count: pendingList.length })}
-        </TabPill>
-        <TabPill active={tab === "signed"} onClick={() => setTab("signed")}>
-          {t("documents.tabs.signed", { count: signedList.length })}
-        </TabPill>
+        {TABS.map((g) => (
+          <TabPill key={g} active={tab === g} onClick={() => setTab(g)}>
+            {t(`documents.b6.tabs.${g}`, { count: byTab(g).length })}
+          </TabPill>
+        ))}
       </div>
 
       {isLoading && (
@@ -319,212 +298,127 @@ function DocumentsContent() {
         </Card>
       )}
 
-      {ready && tab === "pending" && (
+      {ready && (
         <div className="space-y-3">
-          {pendingList.length === 0 && (
+          {list.length === 0 && (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              {t("documents.empty.pending")}
+              {t(`documents.b6.empty.${tab}`)}
             </Card>
           )}
-          {pendingList.map((d) => {
-            const isBusy = busy.has(d.id);
-            // Stored status pending (shown as pending or expired): the server accepts
-            // remind, cancel and sign only from here.
-            const open = d.storedStatus === "pending";
+          {list.map((d) => {
+            const email = d.signerEmail || d.recipientEmail;
+            const legacy = d.storedStatus === "pending" && d.signatureRequired && !d.linkExpiresAt;
             return (
               <Card key={d.id} className="flex flex-wrap items-start gap-4 p-5">
                 <div
                   className="grid h-11 w-11 place-items-center rounded-xl"
                   style={{ background: "#A9C9EE", color: "#3A1747" }}
                 >
-                  <FileSignature className="h-5 w-5" />
+                  {STATUS_GROUP[d.status] === "completed" ? (
+                    <CheckCircle2 className="h-5 w-5" />
+                  ) : (
+                    <FileSignature className="h-5 w-5" />
+                  )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold">{d.name}</p>
-                    <StatusBadge s={d.status} />
+                    <p className="break-words font-semibold">{d.name}</p>
+                    <DocumentStatusBadge status={d.status} />
+                    {!d.signatureRequired && (
+                      <span className="text-[11px] text-muted-foreground">
+                        {t("documents.b6.row.informOnly")}
+                      </span>
+                    )}
+                    {legacy && (
+                      <span className="text-[11px] text-muted-foreground">
+                        {t("documents.b6.row.legacy")}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">
                     {d.recipient} · {docCategoryLabelBySlug(d.category, t)} ·{" "}
                     {t("documents.row.sent", { date: d.sentAt })}
                     {d.dueDate && <> · {t("documents.row.due", { date: d.dueDate })}</>}
-                    {d.remindedAt && (
+                  </p>
+                  <p className="mt-0.5 break-all text-xs text-muted-foreground">
+                    {email
+                      ? t("documents.b6.row.sentTo", { email })
+                      : t("documents.b6.row.noEmail")}
+                    {d.signatureRequired && d.storedStatus === "pending" && (
                       <>
-                        {" "}
-                        ·{" "}
+                        {" · "}
+                        {d.viewedAt
+                          ? t("documents.b6.row.viewed")
+                          : t("documents.b6.row.notViewed")}
+                      </>
+                    )}
+                    {d.storedStatus === "pending" && d.linkExpiresAt && (
+                      <>
+                        {" · "}
+                        {t("documents.b6.row.linkExpires", {
+                          date: formatDateTime(d.linkExpiresAt, lang),
+                        })}
+                      </>
+                    )}
+                    {d.signedAt && <> · {t("documents.b6.row.signedAt", { date: d.signedAt })}</>}
+                    {d.declinedAt && (
+                      <>
+                        {" · "}
+                        {t("documents.b6.row.declinedAt", {
+                          date: formatDateTime(d.declinedAt, lang),
+                        })}
+                      </>
+                    )}
+                    {d.remindedAt && d.storedStatus === "pending" && (
+                      <>
+                        {" · "}
                         {t("documents.row.reminded", {
-                          date: new Date(d.remindedAt).toLocaleDateString(
-                            lang === "en" ? "en-US" : "es-AR",
-                          ),
+                          date: formatDateTime(d.remindedAt, lang),
                         })}
                       </>
                     )}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {canEdit && d.status === "pending" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-1.5"
-                      disabled={isBusy}
-                      onClick={() => resend(d)}
-                    >
-                      <Bell className="h-3.5 w-3.5" /> {t("documents.actions.resend")}
-                    </Button>
-                  )}
                   <Button
                     size="sm"
                     variant="outline"
                     className="gap-1.5"
-                    onClick={() => setPreview(d)}
+                    onClick={() => setDetailId(d.id)}
                   >
-                    <Eye className="h-3.5 w-3.5" /> {t("documents.actions.viewDocument")}
+                    <Eye className="h-3.5 w-3.5" /> {t("documents.b6.actions.details")}
                   </Button>
-                  {canEdit && open && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="gap-1.5 text-destructive"
-                      disabled={isBusy}
-                      onClick={() => void cancel(d)}
-                    >
-                      <X className="h-3.5 w-3.5" /> {t("documents.actions.cancel")}
-                    </Button>
-                  )}
-                  {canEdit && open && (
-                    <Button
-                      size="sm"
-                      className="gap-1.5"
-                      disabled={isBusy}
-                      onClick={() => void markSigned(d)}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> {t("documents.actions.markSigned")}
-                    </Button>
-                  )}
+                  <RecipientActions
+                    row={d}
+                    perms={perms}
+                    busy={busy.has(d.id)}
+                    handlers={handlers}
+                  />
                 </div>
               </Card>
             );
           })}
         </div>
       )}
-      {ready && tab === "signed" && (
-        <div className="space-y-3">
-          {signedList.length === 0 && (
-            <Card className="p-8 text-center text-sm text-muted-foreground">
-              {t("documents.empty.signed")}
-            </Card>
-          )}
-          {signedList.map((d) => (
-            <Card key={d.id} className="flex flex-wrap items-start gap-4 p-5">
-              <div
-                className="grid h-11 w-11 place-items-center rounded-xl"
-                style={{ background: "#A9C9EE", color: "#3A1747" }}
-              >
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-semibold">{d.name}</p>
-                  <StatusBadge s={d.status} />
-                </div>
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  {d.recipient} · {t("documents.row.signed", { date: d.signedAt ?? "" })} ·{" "}
-                  {t("documents.row.filedIn", { category: docCategoryLabelBySlug(d.category, t) })}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => setPreview(d)}
-                >
-                  <Eye className="h-3.5 w-3.5" /> {t("documents.actions.view")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  disabled={!d.hasFile || busy.has(d.id)}
-                  title={d.hasFile ? undefined : t("documents.noFileToDownload")}
-                  onClick={() => void download(d)}
-                >
-                  <Download className="h-3.5 w-3.5" /> {t("documents.actions.download")}
-                </Button>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
 
-      <NewDocumentDialog
-        open={openNew && canEdit}
+      <SendDocumentDialog
+        open={openNew && perms.canEdit}
         onOpenChange={setOpenNew}
-        onCreate={actions.create}
+        actions={actions}
         people={active}
       />
-      <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{preview?.name}</DialogTitle>
-            <DialogDescription>
-              {preview?.hasFile ? t("documents.detail.withFile") : t("documents.detail.noFile")}
-            </DialogDescription>
-          </DialogHeader>
-          {preview && (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">{t("documents.preview.recipient")}</dt>
-              <dd>{preview.recipient}</dd>
-              <dt className="text-muted-foreground">{t("documents.preview.type")}</dt>
-              <dd>{docCategoryLabelBySlug(preview.category, t)}</dd>
-              <dt className="text-muted-foreground">{t("documents.preview.status")}</dt>
-              <dd>{t(STATUS_LABEL_KEY[preview.status])}</dd>
-              <dt className="text-muted-foreground">{t("documents.preview.sent")}</dt>
-              <dd>{preview.sentAt}</dd>
-              {preview.dueDate && (
-                <>
-                  <dt className="text-muted-foreground">{t("documents.preview.due")}</dt>
-                  <dd>{preview.dueDate}</dd>
-                </>
-              )}
-              {preview.signedAt && (
-                <>
-                  <dt className="text-muted-foreground">{t("documents.preview.signed")}</dt>
-                  <dd>{preview.signedAt}</dd>
-                </>
-              )}
-              {preview.message && (
-                <>
-                  <dt className="text-muted-foreground">{t("documents.preview.message")}</dt>
-                  <dd className="whitespace-pre-wrap break-words">{preview.message}</dd>
-                </>
-              )}
-            </dl>
-          )}
-          {preview?.hasFile && (
-            <p className="text-xs text-muted-foreground">{t("files.download.notScanned")}</p>
-          )}
-          <DialogFooter className="flex-wrap gap-2">
-            {preview?.hasFile && (
-              <Button
-                variant="outline"
-                className="gap-1.5"
-                disabled={busy.has(preview.id)}
-                onClick={() => void download(preview)}
-              >
-                <Download className="h-4 w-4" />{" "}
-                {busy.has(preview.id)
-                  ? t("files.download.downloading")
-                  : t("documents.actions.download")}
-              </Button>
-            )}
-            <Button variant="outline" onClick={() => setPreview(null)}>
-              {t("documents.actions.close")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RecipientDetailDialog
+        row={detail}
+        onOpenChange={(v) => !v && setDetailId(null)}
+        perms={perms}
+        busy={detail ? busy.has(detail.id) : false}
+        handlers={handlers}
+      />
+      <OfflineSignDialog
+        row={offline && perms.canOffline ? offline : null}
+        onOpenChange={(v) => !v && setOfflineId(null)}
+        onSave={actions.markSignedOffline}
+      />
     </div>
   );
 }
@@ -581,324 +475,5 @@ function TabPill({
     >
       {children}
     </button>
-  );
-}
-
-function NewDocumentDialog({
-  open,
-  onOpenChange,
-  onCreate,
-  people,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  onCreate: (input: CreateDocumentInput) => Promise<{ documentId: string; count: number }>;
-  /** Active people of the organization; recipients are their employee uuids. */
-  people: readonly PayrollPerson[];
-}) {
-  const { t } = useT();
-  const today = useOrgToday();
-  const [step, setStep] = useState(1);
-  const [fileName, setFileName] = useState("");
-  const [file, setFile] = useState<File | undefined>();
-  const [fileError, setFileError] = useState<FileErrorCode | null>(null);
-  const [docType, setDocType] = useState<DocCategorySlug>("employment");
-  // Employee uuids.
-  const [recipients, setRecipients] = useState<string[]>([]);
-  const [q, setQ] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [message, setMessage] = useState("");
-  const [sending, setSending] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setStep(1);
-      setFileName("");
-      setFile(undefined);
-      setFileError(null);
-      setDocType("employment");
-      setRecipients([]);
-      setQ("");
-      setDueDate("");
-      setMessage("");
-      setSending(false);
-    }
-  }, [open]);
-
-  const nameById = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
-  const nameOf = (id: string) => nameById.get(id) ?? "";
-
-  const filtered = people.filter((e) => {
-    const s = q.trim().toLowerCase();
-    if (!s) return true;
-    return [e.name, e.dept, e.role].join(" ").toLowerCase().includes(s);
-  });
-
-  const toggle = (id: string) =>
-    setRecipients((prev) => (prev.includes(id) ? prev.filter((n) => n !== id) : [...prev, id]));
-
-  const tooMany = recipients.length > MAX_RECIPIENTS;
-  const pastDue = !!dueDate && dueDate < today;
-  const canNext =
-    (step === 1 && !!fileName.trim() && !fileError) ||
-    (step === 2 && recipients.length > 0 && !tooMany) ||
-    step === 3;
-
-  const submit = async () => {
-    if (sending || pastDue) return;
-    setSending(true);
-    try {
-      const { count } = await onCreate({
-        name: fileName.trim(),
-        category: docType,
-        recipientIds: recipients,
-        dueDate: dueDate || undefined,
-        message: message.trim() || undefined,
-        file,
-      });
-      toast.success(
-        count === 1
-          ? t("documents.toast.sentOne", { name: nameOf(recipients[0]) })
-          : t("documents.toast.sentMany", { count }),
-      );
-      onOpenChange(false);
-    } catch (err) {
-      toast.error(t(`files.errors.${errorCode(err)}`));
-      setSending(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => !sending && onOpenChange(v)}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="uppercase tracking-tight flex items-center gap-2">
-            <FileSignature className="h-5 w-5" /> {t("documents.wizard.title", { step })}
-          </DialogTitle>
-          <DialogDescription>
-            {step === 1 && t("documents.wizard.step1")}
-            {step === 2 && t("documents.wizard.step2")}
-            {step === 3 && t("documents.wizard.step3")}
-          </DialogDescription>
-        </DialogHeader>
-
-        {step === 1 && (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("documents.wizard.uploadPdf")}
-              </label>
-              <Input
-                type="file"
-                accept={acceptAttr(DOCUMENT_FILE_TYPES)}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  const err = f ? precheckFile(f, DOCUMENT_FILE_TYPES) : null;
-                  setFileError(err);
-                  setFile(f && !err ? f : undefined);
-                  if (f && !err) setFileName(f.name.slice(0, 200));
-                }}
-              />
-              <p className="text-[11px] text-muted-foreground">
-                {t("files.hints.documentTypes")} · {t("files.hints.maxSize")}
-              </p>
-              {fileError && (
-                <p className="text-xs text-destructive" role="alert">
-                  {t(`files.errors.${fileError}`)}
-                </p>
-              )}
-              {file && (
-                <p className="text-xs text-muted-foreground">
-                  {t("documents.wizard.selected", { name: file.name })}
-                </p>
-              )}
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t("documents.wizard.documentName")}
-                </label>
-                <Input
-                  value={fileName}
-                  maxLength={200}
-                  onChange={(e) => setFileName(e.target.value)}
-                  placeholder={t("documents.wizard.documentNamePlaceholder")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t("documents.wizard.category")}
-                </label>
-                <select
-                  value={docType}
-                  onChange={(e) => setDocType(e.target.value as DocCategorySlug)}
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                >
-                  {DOC_CATEGORY_SLUGS.map((c) => (
-                    <option key={c} value={c}>
-                      {docCategoryLabelBySlug(c, t)}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-muted-foreground">
-                  {t("documents.wizard.categoryHint")}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={t("documents.wizard.searchPlaceholder")}
-                className="pl-9"
-              />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                {t("documents.wizard.selectedCount", { count: recipients.length })}
-              </p>
-              <div className="flex gap-1.5">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setRecipients(
-                      Array.from(new Set([...recipients, ...filtered.map((e) => e.id)])),
-                    )
-                  }
-                >
-                  {t("documents.wizard.selectAll")}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setRecipients([])}>
-                  {t("documents.wizard.clear")}
-                </Button>
-              </div>
-            </div>
-            {tooMany && (
-              <p className="text-xs text-destructive" role="alert">
-                {t("documents.wizardB3.tooManyRecipients", { max: MAX_RECIPIENTS })}
-              </p>
-            )}
-            <div className="max-h-72 overflow-y-auto rounded-lg border border-border">
-              {filtered.map((e) => {
-                const checked = recipients.includes(e.id);
-                return (
-                  <label
-                    key={e.id}
-                    className="flex cursor-pointer items-center gap-3 border-b border-border p-3 last:border-b-0 hover:bg-muted/40"
-                  >
-                    <Checkbox checked={checked} onCheckedChange={() => toggle(e.id)} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{e.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {e.role} · {e.dept}
-                      </p>
-                    </div>
-                  </label>
-                );
-              })}
-              {filtered.length === 0 && (
-                <p className="p-4 text-center text-xs text-muted-foreground">
-                  {people.length === 0
-                    ? t("documents.wizard.noRecipients")
-                    : t("documents.wizard.noResults")}
-                </p>
-              )}
-            </div>
-            {recipients.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {recipients.map((id) => (
-                  <Badge key={id} variant="secondary" className="gap-1">
-                    {nameOf(id)}
-                    <button type="button" onClick={() => toggle(id)}>
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="space-y-3">
-            <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
-              <p>
-                <span className="text-muted-foreground">
-                  {t("documents.wizard.summaryDocument")}
-                </span>{" "}
-                <strong>{fileName}</strong> ({docCategoryLabelBySlug(docType, t)})
-              </p>
-              <p className="mt-1">
-                <span className="text-muted-foreground">
-                  {t("documents.wizard.summaryRecipients")}
-                </span>{" "}
-                {recipients.map(nameOf).join(", ")}
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("documents.wizard.dueDate")}
-              </label>
-              <Input
-                type="date"
-                min={today}
-                value={dueDate}
-                aria-invalid={pastDue || undefined}
-                onChange={(e) => setDueDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("documents.wizard.message")}
-              </label>
-              <Textarea
-                rows={4}
-                maxLength={2000}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder={t("documents.wizard.messagePlaceholder")}
-              />
-            </div>
-          </div>
-        )}
-
-        <DialogFooter className="flex-wrap gap-2">
-          {step > 1 && (
-            <Button
-              variant="ghost"
-              className="gap-1.5"
-              disabled={sending}
-              onClick={() => setStep((s) => s - 1)}
-            >
-              <ArrowLeft className="h-4 w-4" /> {t("documents.actions.back")}
-            </Button>
-          )}
-          <Button variant="ghost" disabled={sending} onClick={() => onOpenChange(false)}>
-            {t("documents.actions.cancel")}
-          </Button>
-          {step < 3 ? (
-            <Button className="gap-1.5" disabled={!canNext} onClick={() => setStep((s) => s + 1)}>
-              {t("documents.actions.next")} <ArrowRight className="h-4 w-4" />
-            </Button>
-          ) : (
-            <Button
-              className="gap-1.5 uppercase font-semibold"
-              disabled={sending || pastDue}
-              onClick={() => void submit()}
-            >
-              <Send className="h-4 w-4" />{" "}
-              {sending ? t("documents.wizardB3.sending") : t("documents.actions.sendForSignature")}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

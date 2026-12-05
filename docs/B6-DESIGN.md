@@ -574,3 +574,10 @@ Ninguna nueva: `LINK_SIGNING_SECRET`, `APP_URL`, `APP_ENV` y la configuración d
 - El escaneo en papel (`mark_document_signed_offline`) acepta los mismos tipos que el preboarding (PDF o imagen).
 - El código OTP no aparece en el asunto del mail (notificaciones en pantalla bloqueada).
 - Pendiente fuera de T1/T2: manifiesto `signatures: {signed, evidence}` de export-org.
+
+## 17. Desvíos de la implementación (T3)
+
+- Archivos fuera de la lista de T3, mínimos e imprescindibles para la pantalla: `src/lib/files/{types,mapping,mapping.test,hooks}.ts` (estados `declined` / `signed_offline` / `evidence_pending`, columnas B6 de `document_rows` en `DocumentRow`, kinds de descarga `signature_evidence` / `signature_offline`), `src/lib/files.functions.ts` y `src/server/files/service.ts` (el enum del kind de descarga; la RPC ya los aceptaba).
+- `evidence_pending` se toma de `document_rows.display_status` (la vista no expone si la firma fue electrónica); en el cliente solo se re-deriva `expired` (fecha límite o link vencido).
+- "Reenviar link" también aparece en filas pendientes con PDF y sin link (legadas o "solo informar"): `issue_signature_link` las pasa a `signature_required`.
+- Pendiente fuera de T3: `src/locales/*/humi.ts` (la guía de Humi todavía describe "Marcar firmado") y `ORG_NOTIFICATION_KINDS` (descarta `document_signed` / `document_declined`).
