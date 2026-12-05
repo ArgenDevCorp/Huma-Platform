@@ -351,6 +351,10 @@ function Templates() {
     </div>
   );
 
+  if (access.templates === "none") {
+    return <Card className="p-8 text-center text-muted-foreground">{tr("people.noAccess")}</Card>;
+  }
+
   return (
     <div className="space-y-6">
       <div>
