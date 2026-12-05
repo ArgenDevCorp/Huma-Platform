@@ -103,6 +103,9 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "onboarding_buddies", scope: "org", orderBy: ["id"] },
   { table: "onboarding_buddy_kits", scope: "org", orderBy: ["organization_id"] },
   { table: "onboarding_buddy_kit_files", scope: "org", orderBy: ["file_id"] },
+  // B13 part C: leader alert settings and the log of sent alerts.
+  { table: "leader_alert_settings", scope: "org", orderBy: ["milestone"] },
+  { table: "leader_alert_log", scope: "org", orderBy: ["id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 

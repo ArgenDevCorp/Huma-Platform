@@ -6,6 +6,7 @@
 import enEmail from "@/locales/en/email";
 import esEmail from "@/locales/es/email";
 import type { RenderContext } from "./context";
+import { leaderAlertParts } from "./leader-alert-render";
 
 export type RenderedEmail = { subject: string; html: string; text: string };
 
@@ -422,10 +423,18 @@ ${message}`,
   }
 }
 
-function templateParts(ctx: RenderContext, company: string, opts: RenderOptions): Parts {
-  if (!ctx.template) throw new RenderError("render_missing_template");
+function templateParts(
+  ctx: RenderContext,
+  lang: "es" | "en",
+  company: string,
+  opts: RenderOptions,
+): Parts {
+  // B13 part C: a leader alert without a company template uses the built-in suggested message.
+  const leader = leaderAlertParts(ctx, lang);
+  const template = ctx.template ?? leader?.template ?? null;
+  if (!template) throw new RenderError("render_missing_template");
   const vars: Record<string, string> = {};
-  for (const [k, v] of Object.entries(ctx.variables)) {
+  for (const [k, v] of Object.entries({ ...ctx.variables, ...leader?.variables })) {
     if (v === null || v === undefined) continue;
     const value = String(v);
     // Link variables only when the server built them for this app (never user-provided URLs).
@@ -434,8 +443,8 @@ function templateParts(ctx: RenderContext, company: string, opts: RenderOptions)
   }
   vars.empresa = company;
   return {
-    subject: fillTemplate(ctx.template.subject, vars),
-    paragraphs: [fillTemplate(ctx.template.body, vars)],
+    subject: fillTemplate(template.subject, vars),
+    paragraphs: [fillTemplate(template.body, vars)],
   };
 }
 
@@ -499,7 +508,7 @@ export function renderEmail(ctx: RenderContext, opts: RenderOptions): RenderedEm
   const company = companyName(ctx);
   const parts =
     ctx.kind === "template" || ctx.kind === "automation"
-      ? templateParts(ctx, company, opts)
+      ? templateParts(ctx, lang, company, opts)
       : systemParts(ctx, lang, company, opts);
   const frame: Frame = {
     c: CATALOGS[lang],

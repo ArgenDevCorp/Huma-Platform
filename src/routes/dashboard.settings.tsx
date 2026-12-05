@@ -9,6 +9,7 @@ import { EmailAutomationsSection } from "@/components/settings/email-automations
 import { StructureSection } from "@/components/settings/structure-section";
 import { AbsenceTypesSection } from "@/components/settings/absence-types-section";
 import { BuddyKitSection } from "@/components/settings/buddy-kit-section";
+import { LeaderAlertsSection } from "@/components/settings/leader-alerts-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => humaHead(translate("settings.meta.title"), translate("settings.meta.description")),
@@ -77,6 +78,12 @@ function Settings() {
           description={t("settings.sections.automationsDescription")}
         >
           <EmailAutomationsSection />
+        </Section>
+      )}
+
+      {isOrgAdmin && (
+        <Section title={t("leaderAlerts.title")} description={t("leaderAlerts.description")}>
+          <LeaderAlertsSection />
         </Section>
       )}
 
