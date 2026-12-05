@@ -62,6 +62,8 @@ function invitationsTable() {
 
 vi.mock("../supabase", () => ({
   createAdminClient: () => ({
+    // B10 A3 rate-limit counters: always under the limit here.
+    rpc: async () => ({ data: true, error: null }),
     from: (table: string) => {
       if (table === "invitations") return invitationsTable();
       if (table === "module_permissions") {
@@ -156,6 +158,7 @@ describe("acceptInvitation", () => {
     await expect(acceptInvitation(input)).resolves.toEqual({
       ok: false,
       error: "invalid_invitation",
+      captcha: false,
     });
     expect(state.events).not.toContain("createUser");
     expect(state.events).not.toContain("deleteUser");
@@ -181,7 +184,11 @@ describe("acceptInvitation", () => {
   it("rolls everything back when the permissions cannot be written", async () => {
     state.invitation.module_permissions = { records: "view" };
     state.failPermissions = true;
-    await expect(acceptInvitation(input)).resolves.toEqual({ ok: false, error: "failed" });
+    await expect(acceptInvitation(input)).resolves.toEqual({
+      ok: false,
+      error: "failed",
+      captcha: false,
+    });
     expect(state.events).toEqual([
       "claim",
       "createUser",

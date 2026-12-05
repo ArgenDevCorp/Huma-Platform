@@ -153,3 +153,59 @@ la prueba no tendría sentido antes. Cuando esté todo, en
 
 Al terminar: borrar los empleados/ingresantes de prueba y sacar `bounced@resend.dev` de la
 allowlist. Si algún paso falla, anotar el paso y el mensaje: se corrige antes de producción.
+
+## B10 A3 — Límites propios y Turnstile en login, recuperación e invitaciones
+
+Sin claves de Turnstile, staging y producción **no piden captcha** en login, "olvidé mi
+contraseña" ni aceptar invitación (se loguea `auth.captcha_unavailable`); siguen aplicando los
+contadores estrictos de la base. En local se usan las claves de prueba oficiales (siempre pasan).
+
+1. **Claves de Turnstile:** las mismas del formulario de contacto (sección B4 T7). Agregar en el
+   widget los hostnames `huma-staging.sekai.com.ar` y `huma.sekai.com.ar` (y el dominio propio
+   cuando exista). Con `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` cargados, el login pide el
+   widget desde el tercer intento después de 2 fallos (por mail o por IP, 15 minutos), y
+   "olvidé mi contraseña" lo pide siempre.
+2. **CSP:** la CSP report-only no permite el iframe de `https://challenges.cloudflare.com`
+   (`frame-src`). Antes de pasar la CSP a modo enforcing hay que agregarlo en
+   `src/security-headers.ts` (archivo de A2), si no el widget deja de funcionar (contacto y login).
+3. **Binding de rate limiting de Cloudflare (opcional, primera barrera):** el código usa un
+   binding `AUTH_RATE_LIMITER` si existe; sin él no hace nada. Para activarlo, agregar en
+   `wrangler.jsonc` (raíz y `env.staging`) y verificar que el plan lo permite:
+
+   ```jsonc
+   "ratelimits": [
+     { "name": "AUTH_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+   ]
+   ```
+
+   Verificar después del deploy que Nitro expone el binding en `globalThis.__env__` (si no, el
+   binding queda sin efecto pero nada se rompe).
+
+4. **Límites de Supabase Auth:** siguen activos por debajo de los nuestros (panel → Auth → Rate
+   Limits). No hace falta cambiarlos.
+
+## B10 A4 — MFA (TOTP) para owners y admins
+
+Queda todo construido y **apagado por defecto**: ninguna empresa exige MFA hasta que un owner
+lo active desde **Mi cuenta** (menú superior), y la activación da 7 días de gracia.
+
+1. **Habilitar TOTP en Supabase (staging y después producción):** panel → Authentication →
+   Multi-Factor (o "Sign In / Providers" → MFA) → activar **TOTP (App Authenticator)**: enroll y
+   verify. La documentación actual dice que TOTP es gratis en todos los planes (lo pago es MFA
+   por teléfono): confirmalo en el panel antes de activarlo. En local ya está activo en
+   `supabase/config.jsonc` (`auth.mfa.totp`); `config.jsonc` no se sube a los proyectos remotos,
+   por eso hay que hacerlo a mano.
+2. **Probarlo en staging con tu cuenta de owner antes de exigirlo:** Mi cuenta → Activar →
+   escanear el QR → código. Cerrar sesión y volver a entrar: tiene que pedir el código.
+3. **Recién después**, en Mi cuenta → "Exigir" (solo aparece habilitado con la sesión verificada
+   con MFA). Owners y admins tienen 7 días para activar su factor.
+4. **Procedimiento de dispositivo perdido:** está en `docs/RUNBOOKS.md`. Definí quién del equipo
+   puede ejecutarlo y por qué canal se piden las verificaciones.
+5. **Bug encontrado (no es de esta tarea, bloquea el login en local con la base actual):** desde
+   la migración de B4 (`email_member_subscriptions` tiene FK a `memberships` y a
+   `organizations`), PostgREST ve dos relaciones entre `memberships` y `organizations` y la
+   consulta de `src/server/auth/session.ts` (`organizations(name, slug, timezone)`) falla con
+   "Could not embed because more than one relationship was found": el login responde "Tu cuenta
+   no tiene acceso a ninguna empresa activa". Arreglo de una línea en `session.ts`:
+   `organizations!memberships_organization_id_fkey(name, slug, timezone)`. Revisar si staging ya
+   está afectado.

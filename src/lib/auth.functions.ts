@@ -5,6 +5,7 @@
 import { createMiddleware, createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import * as actions from "@/server/auth/actions";
+import * as mfa from "@/server/auth/mfa";
 import { safeRedirect } from "@/server/auth/redirect";
 import { failAuth, getSession, type MemberRole, type Session } from "@/server/auth/session";
 
@@ -36,16 +37,44 @@ function toClient(session: Session): ClientSession {
   };
 }
 
-/** Reusable guard for server functions: injects `context.session` or throws. */
+/**
+ * Session only, without the MFA step (B10 A4). For the MFA functions themselves and the
+ * organization switch; everything else uses `authMiddleware`.
+ */
+export const sessionMiddleware = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  const session = await getSession();
+  if (!session) failAuth("UNAUTHENTICATED");
+  return next({ context: { session } });
+});
+
+/**
+ * Reusable guard for server functions: injects `context.session` or throws. A session that
+ * still owes the MFA step (challenge, or an owner/admin who must enroll) gets 403.
+ */
 export const authMiddleware = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const session = await getSession();
   if (!session) failAuth("UNAUTHENTICATED");
+  let step: mfa.MfaStep;
+  try {
+    step = (await mfa.getMfaState(session)).step;
+  } catch {
+    console.error("auth.mfa.state_error");
+    failAuth("FORBIDDEN");
+  }
+  if (step !== "ok") failAuth("FORBIDDEN");
   return next({ context: { session } });
 });
 
 const email = z.string().trim().toLowerCase().email().max(255);
 const password = z.string().min(8).max(72);
 const name = z.string().trim().min(1).max(100);
+/** Turnstile widget token (B10 A3); empty when the widget is not shown. */
+const captchaToken = z.string().max(2048).optional();
+
+/** Public Turnstile site key for login, forgot password and accept invite (null = off). */
+export const getAuthCaptchaConfigFn = createServerFn({ method: "GET" }).handler(async () => ({
+  siteKey: actions.authCaptchaSiteKey(),
+}));
 
 export const loginFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
@@ -54,11 +83,12 @@ export const loginFn = createServerFn({ method: "POST" })
         email,
         password: z.string().min(1).max(72),
         redirect: z.string().max(2048).optional(),
+        captchaToken,
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const result = await actions.login(data.email, data.password);
+    const result = await actions.login(data.email, data.password, data.captchaToken);
     return result.ok ? { ok: true as const, to: safeRedirect(data.redirect) } : result;
   });
 
@@ -81,18 +111,24 @@ export const requireSessionFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const session = await getSession();
     if (session && session.memberships.length > 0) {
-      return { session: toClient(session), redirect: null };
+      // A pending MFA step goes back to /login, which shows the challenge or the enrollment.
+      const step = await mfa
+        .getMfaState(session)
+        .then((s) => s.step)
+        .catch(() => "challenge" as const);
+      if (step === "ok") return { session: toClient(session), redirect: null };
     }
     return { session: null, redirect: safeRedirect(data.path) };
   });
 
 export const requestPasswordResetFn = createServerFn({ method: "POST" })
-  .validator((d: unknown) => z.object({ email }).parse(d))
+  .validator((d: unknown) => z.object({ email, captchaToken }).parse(d))
   .handler(async ({ data }) => {
     try {
-      await actions.requestPasswordReset(data.email);
-    } catch (error) {
-      console.error("password reset request error", error);
+      // Limit and captcha errors do not depend on whether the account exists.
+      return await actions.requestPasswordReset(data.email, data.captchaToken);
+    } catch {
+      console.error("auth.forgot.request_error");
     }
     // Always the same answer, whether or not the account exists.
     return { ok: true as const };
@@ -117,11 +153,89 @@ export const getInvitationFn = createServerFn({ method: "GET" })
 
 export const acceptInvitationFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
-    z.object({ token: z.string().max(256), firstName: name, lastName: name, password }).parse(d),
+    z
+      .object({
+        token: z.string().max(256),
+        firstName: name,
+        lastName: name,
+        password,
+        captchaToken,
+      })
+      .parse(d),
   )
   .handler(async ({ data }) => actions.acceptInvitation(data));
 
 export const switchOrganizationFn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([sessionMiddleware])
   .validator((d: unknown) => z.object({ organizationId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => ({ ok: await actions.switchOrganization(data.organizationId) }));
+
+// ---------------------------------------------------------------------------
+// MFA (B10 A4)
+// ---------------------------------------------------------------------------
+
+export type ClientMfaStatus =
+  | { signedIn: false }
+  | {
+      signedIn: true;
+      step: mfa.MfaStep;
+      aal: mfa.Aal;
+      factorId: string | null;
+      role: MemberRole | null;
+      /** ISO date from which MFA is mandatory for owners/admins of the active org. */
+      enforcedAt: string | null;
+      required: boolean;
+      inForce: boolean;
+    };
+
+export const getMfaStatusFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<ClientMfaStatus> => {
+    const session = await getSession();
+    if (!session) return { signedIn: false };
+    const state = await mfa.getMfaState(session, true);
+    return {
+      signedIn: true,
+      step: state.step,
+      aal: state.aal,
+      factorId: state.factorId,
+      role: state.requirement?.role ?? null,
+      enforcedAt: state.requirement?.enforcedAt ?? null,
+      required: state.requirement?.required ?? false,
+      inForce: state.requirement?.inForce ?? false,
+    };
+  },
+);
+
+export const mfaEnrollFn = createServerFn({ method: "POST" })
+  .middleware([sessionMiddleware])
+  .handler(async ({ context }) => mfa.enroll(context.session));
+
+export const mfaVerifyFn = createServerFn({ method: "POST" })
+  .middleware([sessionMiddleware])
+  .validator((d: unknown) =>
+    z
+      .object({
+        factorId: z.string().uuid(),
+        code: z.string().trim().max(6),
+        redirect: z.string().max(2048).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const result = await mfa.verify(context.session, data.factorId, data.code);
+    return result.ok ? { ok: true as const, to: safeRedirect(data.redirect) } : result;
+  });
+
+export const mfaUnenrollFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => z.object({ factorId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => mfa.unenroll(context.session, data.factorId));
+
+export const setMfaEnforcementFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) =>
+    z.object({ organizationId: z.string().uuid(), enabled: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    mfa.setEnforcement(context.session, data.organizationId, data.enabled),
+  );

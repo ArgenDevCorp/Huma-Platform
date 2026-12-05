@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createUserClient } from "../auth/clients";
 import { setResponseStatus } from "@tanstack/react-start/server";
 import { AuthError, requireSession } from "../auth/session";
+import { getMfaState } from "../auth/mfa";
 import type { MemberRole } from "./roles";
 
 export type AdminContext = {
@@ -53,6 +54,17 @@ export async function requireOrgAdmin(): Promise<AdminContext> {
   if (!membership || (membership.role !== "owner" && membership.role !== "admin")) {
     throw new InvitationError("forbidden");
   }
+  // B10 A4: these functions do not go through `authMiddleware`, so the pending MFA step
+  // (challenge, or forced enrollment) is checked here too. Without it a password-only
+  // session of an admin with a factor could manage members and invitations.
+  let step;
+  try {
+    step = (await getMfaState(session)).step;
+  } catch {
+    console.error("invitations.mfa.state_error");
+    throw new InvitationError("forbidden");
+  }
+  if (step !== "ok") throw new InvitationError("forbidden");
   return {
     db: createUserClient(session.accessToken),
     userId: session.user.id,
