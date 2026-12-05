@@ -1,0 +1,292 @@
+/**
+ * Server-side auth flows. Called only from server function handlers in
+ * src/lib/auth.functions.ts.
+ *
+ * Email delivery: Supabase's default SMTP only delivers to members of the
+ * project team (and is heavily rate limited). Password-reset and invitation
+ * emails to real users need a custom SMTP provider configured in the Supabase
+ * dashboard; that comes in a later phase.
+ */
+import { getRequestUrl } from "@tanstack/react-start/server";
+import { createAdminClient } from "../supabase";
+import { writeAudit } from "./audit";
+import { createAuthClient } from "./clients";
+import { clearAuthCookies, readActiveOrg, writeActiveOrg, writeTokens } from "./cookies";
+import { sha256Hex } from "./crypto";
+import { getSession, type MemberRole } from "./session";
+
+export type LoginError = "invalid_credentials" | "rate_limited" | "no_access";
+export type Result<E extends string> = { ok: true } | { ok: false; error: E };
+
+function isRateLimited(error: { status?: number; code?: string } | null): boolean {
+  return !!error && (error.status === 429 || error.code === "over_request_rate_limit");
+}
+
+export async function login(email: string, password: string): Promise<Result<LoginError>> {
+  const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
+  if (isRateLimited(error)) return { ok: false, error: "rate_limited" };
+  // One generic error for unknown email, wrong password or unconfirmed account,
+  // so the response never reveals whether an account exists.
+  if (error || !data.session) return { ok: false, error: "invalid_credentials" };
+
+  writeTokens(data.session);
+  const session = await getSession({
+    accessToken: data.session.access_token,
+    refreshToken: data.session.refresh_token,
+  });
+  if (!session || session.memberships.length === 0) {
+    // Authenticated but not an active member of any organization: nothing to show.
+    if (session) await createAdminClient().auth.admin.signOut(session.accessToken, "local");
+    clearAuthCookies();
+    return { ok: false, error: "no_access" };
+  }
+  await writeAudit({
+    organizationId: session.activeOrganizationId,
+    actorUserId: session.user.id,
+    action: "auth.login",
+    targetType: "user",
+    targetId: session.user.id,
+  });
+  return { ok: true };
+}
+
+export async function logout(): Promise<void> {
+  const session = await getSession().catch(() => null);
+  if (session) {
+    // Revokes this session's refresh token server-side (scope "local").
+    const { error } = await createAdminClient().auth.admin.signOut(session.accessToken, "local");
+    if (error) console.error("logout: revoke failed", error.message);
+    await writeAudit({
+      organizationId: session.activeOrganizationId,
+      actorUserId: session.user.id,
+      action: "auth.logout",
+      targetType: "user",
+      targetId: session.user.id,
+    });
+  }
+  clearAuthCookies();
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const origin = getRequestUrl().origin;
+  const { error } = await createAuthClient().auth.resetPasswordForEmail(email, {
+    redirectTo: `${origin}/auth/reset-password`,
+  });
+  // Never surface the outcome: the caller always reports success.
+  if (error && !isRateLimited(error)) console.error("password reset request failed", error.code);
+}
+
+export type ResetError = "invalid_link" | "weak_password" | "rate_limited";
+
+/**
+ * Completes a recovery: obtains a session from the recovery link (token_hash
+ * from a custom email template, or the access/refresh tokens the default
+ * template puts in the URL fragment), sets the new password and signs the user in.
+ */
+export async function resetPassword(input: {
+  password: string;
+  tokenHash?: string;
+  accessToken?: string;
+  refreshToken?: string;
+}): Promise<Result<ResetError>> {
+  const auth = createAuthClient();
+  if (input.tokenHash) {
+    const { error } = await auth.auth.verifyOtp({ token_hash: input.tokenHash, type: "recovery" });
+    if (error) return { ok: false, error: isRateLimited(error) ? "rate_limited" : "invalid_link" };
+  } else if (input.accessToken && input.refreshToken) {
+    const { error } = await auth.auth.setSession({
+      access_token: input.accessToken,
+      refresh_token: input.refreshToken,
+    });
+    if (error) return { ok: false, error: "invalid_link" };
+  } else {
+    return { ok: false, error: "invalid_link" };
+  }
+
+  const { data: userData, error: updateError } = await auth.auth.updateUser({
+    password: input.password,
+  });
+  if (updateError) {
+    if (updateError.code === "weak_password" || updateError.code === "same_password") {
+      return { ok: false, error: "weak_password" };
+    }
+    return { ok: false, error: isRateLimited(updateError) ? "rate_limited" : "invalid_link" };
+  }
+  const { data } = await auth.auth.getSession();
+  if (data.session) {
+    // A password reset must evict whoever else holds a session (e.g. a stolen
+    // refresh token); updateUser alone leaves every other session alive.
+    const { error } = await createAdminClient().auth.admin.signOut(
+      data.session.access_token,
+      "others",
+    );
+    if (error) console.error("password reset: revoking other sessions failed", error.message);
+    writeTokens(data.session);
+  }
+  await writeAudit({
+    actorUserId: userData.user?.id ?? null,
+    action: "auth.password_reset",
+    targetType: "user",
+    targetId: userData.user?.id,
+  });
+  return { ok: true };
+}
+
+type InvitationRow = {
+  id: string;
+  organization_id: string;
+  email: string;
+  role: MemberRole;
+  expires_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
+  organizations: { name: string } | null;
+};
+
+async function findPendingInvitation(token: string): Promise<InvitationRow | null> {
+  if (!/^[A-Za-z0-9_-]{20,200}$/.test(token)) return null;
+  const { data, error } = await createAdminClient()
+    .from("invitations")
+    .select(
+      "id, organization_id, email, role, expires_at, accepted_at, revoked_at, organizations(name)",
+    )
+    .eq("token_hash", await sha256Hex(token))
+    .maybeSingle();
+  if (error) {
+    console.error("invitation lookup failed", error.message);
+    return null;
+  }
+  const row = data as unknown as InvitationRow | null;
+  if (!row || row.accepted_at || row.revoked_at) return null;
+  if (new Date(row.expires_at).getTime() <= Date.now()) return null;
+  return row;
+}
+
+export type InvitationPreview = { email: string; organizationName: string; role: MemberRole };
+
+export async function previewInvitation(token: string): Promise<InvitationPreview | null> {
+  const row = await findPendingInvitation(token);
+  return row
+    ? { email: row.email, organizationName: row.organizations?.name ?? "", role: row.role }
+    : null;
+}
+
+export type AcceptError =
+  | "invalid_invitation"
+  | "email_mismatch"
+  | "existing_account_password"
+  | "already_member"
+  | "weak_password"
+  | "failed";
+
+export async function acceptInvitation(input: {
+  token: string;
+  firstName: string;
+  lastName: string;
+  password: string;
+}): Promise<Result<AcceptError>> {
+  const invitation = await findPendingInvitation(input.token);
+  if (!invitation) return { ok: false, error: "invalid_invitation" };
+  const email = invitation.email.toLowerCase();
+
+  // Someone already signed in as a different person must not consume this invite.
+  const current = await getSession().catch(() => null);
+  if (current && current.user.email.toLowerCase() !== email) {
+    return { ok: false, error: "email_mismatch" };
+  }
+
+  const admin = createAdminClient();
+
+  // Claim the invitation first and atomically, so a token is consumed at most once and a
+  // concurrent submit cannot create (and later roll back) an account for the same invite.
+  const nowIso = new Date().toISOString();
+  const claimed = await admin
+    .from("invitations")
+    .update({ accepted_at: nowIso })
+    .eq("id", invitation.id)
+    .is("accepted_at", null)
+    .is("revoked_at", null)
+    .gt("expires_at", nowIso)
+    .select("id");
+  if (claimed.error || !claimed.data?.length) return { ok: false, error: "invalid_invitation" };
+  const unclaim = async () => {
+    await admin
+      .from("invitations")
+      .update({ accepted_at: null })
+      .eq("id", invitation.id)
+      .eq("accepted_at", nowIso);
+  };
+
+  let userId: string;
+  let createdUser = false;
+  const created = await admin.auth.admin.createUser({
+    email,
+    password: input.password,
+    email_confirm: true, // the invitation link proves control of the mailbox
+    user_metadata: { first_name: input.firstName, last_name: input.lastName, locale: "es" },
+  });
+  if (created.data.user) {
+    userId = created.data.user.id;
+    createdUser = true;
+  } else if (created.error?.code === "email_exists") {
+    // Existing account: link it only if the person proves they own it.
+    const signIn = await createAuthClient().auth.signInWithPassword({
+      email,
+      password: input.password,
+    });
+    if (signIn.error || !signIn.data.user) {
+      await unclaim();
+      return { ok: false, error: "existing_account_password" };
+    }
+    userId = signIn.data.user.id;
+  } else {
+    await unclaim();
+    if (created.error?.code === "weak_password") return { ok: false, error: "weak_password" };
+    console.error("accept invitation: createUser failed", created.error?.code);
+    return { ok: false, error: "failed" };
+  }
+
+  const rollbackUser = async () => {
+    if (createdUser) await admin.auth.admin.deleteUser(userId);
+  };
+
+  const membership = await admin
+    .from("memberships")
+    .insert({ organization_id: invitation.organization_id, user_id: userId, role: invitation.role })
+    .select("id")
+    .single();
+  if (membership.error) {
+    await unclaim();
+    await rollbackUser();
+    if (membership.error.code === "23505") return { ok: false, error: "already_member" };
+    console.error("accept invitation: membership insert failed", membership.error.message);
+    return { ok: false, error: "failed" };
+  }
+
+  await writeAudit({
+    organizationId: invitation.organization_id,
+    actorUserId: userId,
+    action: "invitation.accepted",
+    targetType: "invitation",
+    targetId: invitation.id,
+    metadata: { role: invitation.role, membership_id: membership.data.id, new_user: createdUser },
+  });
+
+  const signIn = await createAuthClient().auth.signInWithPassword({
+    email,
+    password: input.password,
+  });
+  if (signIn.data.session) {
+    writeTokens(signIn.data.session);
+    writeActiveOrg(invitation.organization_id);
+  }
+  return { ok: true };
+}
+
+/** Switches the active organization; only to one the user is an active member of. */
+export async function switchOrganization(organizationId: string): Promise<boolean> {
+  const session = await getSession();
+  if (!session?.memberships.some((m) => m.organizationId === organizationId)) return false;
+  if (readActiveOrg() !== organizationId) writeActiveOrg(organizationId);
+  return true;
+}

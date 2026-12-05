@@ -23,4 +23,5 @@ export default {
   back: "Back",
   next: "Next",
   all: "All",
+  language: "Language",
 };

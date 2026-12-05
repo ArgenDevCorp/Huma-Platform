@@ -8,9 +8,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Sun, Moon } from "lucide-react";
 import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
+import { loginFn } from "@/lib/auth.functions";
 
 export const Route = createFileRoute("/login")({
   head: () => humaHead(translate("auth.login.metaTitle"), translate("auth.login.metaDescription")),
+  // The redirect target is re-validated on the server (same-origin paths only).
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
   component: Login,
 });
 
@@ -25,6 +30,8 @@ const GREETING_KEYS = {
 function Login() {
   const { t } = useT();
   const navigate = useNavigate();
+  const { redirect } = Route.useSearch();
+  const [submitting, setSubmitting] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [greeting, setGreeting] = useState<{
@@ -43,7 +50,7 @@ function Login() {
     } catch {}
   }, []);
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const key = email.trim().toLowerCase();
     if (!key || !password) return;
@@ -51,11 +58,22 @@ function Login() {
       toast.error(t("auth.login.passwordTooShort"));
       return;
     }
+    setSubmitting(true);
     try {
-      localStorage.setItem(EMAIL_KEY, key);
-      localStorage.setItem("huma-session-active", "1");
-    } catch {}
-    navigate({ to: "/dashboard" });
+      const result = await loginFn({ data: { email: key, password, redirect } });
+      if (!result.ok) {
+        toast.error(t(`auth.login.errors.${result.error}`));
+        return;
+      }
+      try {
+        localStorage.setItem(EMAIL_KEY, key);
+      } catch {}
+      await navigate({ href: result.to, replace: true });
+    } catch {
+      toast.error(t("auth.errors.generic"));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -102,7 +120,7 @@ function Login() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-        <Button type="submit" className="w-full">
+        <Button type="submit" className="w-full" disabled={submitting}>
           {t("auth.login.submit")}
         </Button>
       </form>

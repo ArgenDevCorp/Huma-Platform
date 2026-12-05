@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { HumaLogo } from "@/components/huma-logo";
@@ -108,6 +109,7 @@ function Nav() {
           </a>
         </nav>
         <div className="flex items-center gap-1.5 sm:gap-3">
+          <LanguageSwitcher className="hidden sm:flex" />
           {/* On hover, instead of a background, the brand's hand-drawn oval is drawn. */}
           <Link
             to="/login"

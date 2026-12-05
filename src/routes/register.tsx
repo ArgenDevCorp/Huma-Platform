@@ -1,10 +1,7 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { AuthLayout } from "@/components/auth-layout";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import type { FormEvent } from "react";
 import { translate, useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/register")({
@@ -13,13 +10,10 @@ export const Route = createFileRoute("/register")({
   component: Register,
 });
 
+// Accounts are created only by accepting an invitation (sign-ups are disabled in
+// Supabase Auth), so this page explains how to get access instead of a form.
 function Register() {
   const { t } = useT();
-  const navigate = useNavigate();
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    navigate({ to: "/dashboard" });
-  };
   return (
     <AuthLayout
       title={t("auth.register.title")}
@@ -33,33 +27,19 @@ function Register() {
         </>
       }
     >
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="first">{t("auth.fields.firstName")}</Label>
-            <Input id="first" required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="last">{t("auth.fields.lastName")}</Label>
-            <Input id="last" required />
-          </div>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="company">{t("auth.fields.company")}</Label>
-          <Input id="company" required />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="email">{t("auth.fields.corporateEmail")}</Label>
-          <Input id="email" type="email" required />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">{t("auth.fields.password")}</Label>
-          <Input id="password" type="password" required />
-        </div>
-        <Button type="submit" className="w-full">
-          {t("auth.register.submit")}
+      <div className="space-y-4">
+        <p className="rounded-lg border border-border bg-muted/40 p-4 text-sm">
+          {t("auth.register.body")}
+        </p>
+        <Button asChild className="w-full">
+          <Link to="/" hash="contact">
+            {t("auth.register.contact")}
+          </Link>
         </Button>
-      </form>
+        <Button asChild variant="outline" className="w-full">
+          <Link to="/login">{t("auth.register.signIn")}</Link>
+        </Button>
+      </div>
     </AuthLayout>
   );
 }

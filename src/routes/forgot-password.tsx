@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState, type FormEvent } from "react";
 import { translate, useT } from "@/lib/i18n";
+import { requestPasswordResetFn } from "@/lib/auth.functions";
 
 export const Route = createFileRoute("/forgot-password")({
   head: () =>
@@ -19,9 +20,21 @@ export const Route = createFileRoute("/forgot-password")({
 function Forgot() {
   const { t } = useT();
   const [sent, setSent] = useState(false);
-  const onSubmit = (e: FormEvent) => {
+  const [email, setEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  // Always shows the same confirmation, whether or not the account exists.
+  // Note: Supabase's default SMTP only delivers to the project team; real SMTP comes later.
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setSent(true);
+    setSubmitting(true);
+    try {
+      await requestPasswordResetFn({ data: { email: email.trim().toLowerCase() } });
+    } catch {
+      /* same answer regardless */
+    } finally {
+      setSubmitting(false);
+      setSent(true);
+    }
   };
   return (
     <AuthLayout
@@ -44,9 +57,15 @@ function Forgot() {
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">{t("auth.fields.corporateEmail")}</Label>
-            <Input id="email" type="email" required />
+            <Input
+              id="email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </div>
-          <Button type="submit" className="w-full">
+          <Button type="submit" className="w-full" disabled={submitting}>
             {t("auth.forgotPassword.submit")}
           </Button>
         </form>

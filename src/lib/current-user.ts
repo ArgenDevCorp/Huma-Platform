@@ -1,9 +1,35 @@
-// User currently using the platform. Until there are real accounts it is the demo
-// person; when users are created they will be asked for a nickname, stored in `nickname`.
+import type { ClientSession } from "@/lib/auth.functions";
+
+// User currently using the platform, derived from the server session (see
+// getSession in src/server/auth). `nickname` comes from the profile.
 export type CurrentUser = { firstName: string; lastName: string; nickname?: string; role: string };
 
-const KEY = "huma-current-user";
-const DEMO_USER: CurrentUser = { firstName: "Sofía", lastName: "Almeida", role: "HR Partner" };
+const EMPTY_USER: CurrentUser = { firstName: "", lastName: "", role: "" };
+
+/** Builds the display user from the session and the active organization. */
+export function currentUserFromSession(session: ClientSession | null): CurrentUser {
+  if (!session) return EMPTY_USER;
+  const membership =
+    session.memberships.find((m) => m.organizationId === session.activeOrganizationId) ??
+    session.memberships[0];
+  const fallbackName = session.user.email.split("@")[0] ?? "";
+  return {
+    firstName: session.profile?.firstName || fallbackName,
+    lastName: session.profile?.lastName ?? "",
+    nickname: session.profile?.nickname ?? undefined,
+    role: membership?.role ?? "",
+  };
+}
+
+// The shell registers the session user here so components outside the route
+// context (e.g. the home greeting) can read it synchronously.
+let sessionUser: CurrentUser = EMPTY_USER;
+export function setSessionUser(u: CurrentUser) {
+  sessionUser = u;
+}
+export function readCurrentUser(): CurrentUser {
+  return sessionUser;
+}
 
 // Common Argentine nicknames, to suggest one when the person has not entered their own.
 const NICKNAMES: Record<string, string> = {
@@ -61,23 +87,6 @@ const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerC
 /** Nickname suggested from the first name (without last name). */
 export const suggestNickname = (firstName: string) =>
   NICKNAMES[plain(firstName.split(" ")[0])] ?? firstName.split(" ")[0];
-
-export function readCurrentUser(): CurrentUser {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEMO_USER, ...(JSON.parse(raw) as Partial<CurrentUser>) };
-  } catch {
-    /* no storage */
-  }
-  return DEMO_USER;
-}
-export function writeCurrentUser(u: CurrentUser) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(u));
-  } catch {
-    /* no storage */
-  }
-}
 
 /** How to greet: the nickname the person chose or, if none, a suggested one. */
 export const greetingName = (u: CurrentUser) => u.nickname?.trim() || suggestNickname(u.firstName);

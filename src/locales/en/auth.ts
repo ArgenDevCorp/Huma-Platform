@@ -1,9 +1,8 @@
 export default {
   layout: {
     homeAriaLabel: "huma, home",
-    demoModeLabel: "Demo mode:",
-    demoModeText:
-      "you can sign in with any email and a password of 6 or more characters. Accounts, sign-up and recovery emails are not connected yet.",
+    demoModeLabel: "Invitation only:",
+    demoModeText: "accounts are created only by accepting an invitation from your company.",
     copyright: "© 2026 HUMA Labs",
     eyebrow: "HR Platform",
     taglineBefore: "Simpler, smarter and more",
@@ -28,16 +27,22 @@ export default {
     emailPlaceholder: "you@company.com",
     forgotPassword: "Forgot your password?",
     submit: "Sign in",
+    errors: {
+      invalid_credentials: "The email or password is incorrect.",
+      rate_limited: "Too many attempts. Wait a few minutes and try again.",
+      no_access: "Your account does not have access to any active company.",
+    },
     passwordTooShort: "Password must be at least 6 characters.",
   },
   register: {
-    metaTitle: "Create account",
-    metaDescription: "Create your HUMA account and start managing your team's onboarding.",
-    title: "Create your workspace",
-    subtitle: "Start your 14-day free trial. No credit card required.",
+    metaTitle: "Access by invitation",
+    metaDescription: "Access to HUMA is by invitation from your company only.",
+    title: "Access by invitation only",
+    subtitle: "HUMA accounts are created by your company's HR team.",
+    body: "If your company already uses HUMA, ask your HR team to send you an invitation. If you want to use HUMA at your company, write to us and we will get in touch.",
+    contact: "Contact HUMA",
     haveAccount: "Already have an account?",
     signIn: "Sign in",
-    submit: "Create account",
   },
   forgotPassword: {
     metaTitle: "Reset password",
@@ -49,5 +54,51 @@ export default {
     sentMessage:
       "If an account exists for that email, you will receive a link to reset your password.",
     submit: "Send link",
+  },
+  roles: {
+    owner: "Owner",
+    admin: "Admin",
+    leader: "Leader",
+    member: "Member",
+  },
+  errors: {
+    generic: "Something went wrong. Try again in a few minutes.",
+    passwordTooShort: "The password must be at least {min} characters.",
+  },
+  acceptInvite: {
+    metaTitle: "Accept invitation",
+    title: "Join {org}",
+    subtitle: "Create your access for {email}.",
+    passwordHint:
+      "At least 8 characters. If you already have a HUMA account, use your current password.",
+    submit: "Accept invitation",
+    invalidTitle: "Invalid invitation",
+    invalidBody:
+      "The link has expired, was already used or was revoked. Ask your HR team for a new invitation.",
+    errors: {
+      invalid_invitation: "The invitation has expired, was already used or was revoked.",
+      email_mismatch: "You are signed in with a different email. Sign out and open the link again.",
+      existing_account_password:
+        "An account with this email already exists. Enter your current password to join.",
+      already_member: "You are already part of this company. Sign in.",
+      weak_password: "The password is too weak. Choose a longer one.",
+      failed: "We could not accept the invitation. Try again in a few minutes.",
+    },
+  },
+  resetPassword: {
+    metaTitle: "New password",
+    title: "Choose a new password",
+    subtitle: "You will be signed in once you save it.",
+    newPassword: "New password",
+    submit: "Save password",
+    done: "Password updated.",
+    invalidTitle: "Invalid link",
+    invalidBody: "The recovery link has expired or was already used.",
+    requestNew: "Request a new link",
+    errors: {
+      invalid_link: "The recovery link has expired or was already used.",
+      weak_password: "The password is too weak or the same as the previous one.",
+      rate_limited: "Too many attempts. Wait a few minutes and try again.",
+    },
   },
 };
