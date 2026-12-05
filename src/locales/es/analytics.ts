@@ -359,8 +359,10 @@ export default {
     enpsMissing: "La encuesta no tiene pregunta de eNPS o tuvo menos de 5 respuestas.",
     responses: "Respuestas",
     responsesHint: "Solo se muestran grupos con 5 respuestas o más.",
-    hiddenGroups:
-      "{count} área(s) quedan ocultas por tener menos de 5 respuestas (o para que no se deduzcan restando del total).",
+    hiddenGroups_one:
+      "{count} área queda oculta por tener menos de 5 respuestas (o para que no se deduzca restando del total).",
+    hiddenGroups_other:
+      "{count} áreas quedan ocultas por tener menos de 5 respuestas (o para que no se deduzcan restando del total).",
     noData:
       "Todavía no hay una encuesta de clima cerrada para toda la empresa con 5 respuestas o más.",
     forbidden: "Para ver el clima necesitás permiso de lectura en Encuestas.",

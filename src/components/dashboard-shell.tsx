@@ -388,6 +388,7 @@ export function DashboardShell() {
             <NotificationsPopover />
             <Link
               to="/dashboard/account"
+              aria-label={t("auth.account.menuLink")}
               className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <UserRound className="h-4 w-4" />
@@ -397,10 +398,11 @@ export function DashboardShell() {
               type="button"
               onClick={onLogout}
               disabled={loggingOut}
+              aria-label={t("shell.logOut")}
               className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
             >
               <LogOut className="h-4 w-4" />
-              {t("shell.logOut")}
+              <span className="hidden sm:inline">{t("shell.logOut")}</span>
             </button>
           </div>
         </header>
