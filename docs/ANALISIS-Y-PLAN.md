@@ -1,5 +1,10 @@
 # HUMA: análisis del proyecto y plan de desarrollo
 
+> **Documento histórico.** Describe el proyecto **antes** de tener backend. El plan vigente
+> está en [`docs/plan/`](./plan/README.md). Las secciones 5 a 7 (plan, infraestructura y
+> próximos pasos) quedan reemplazadas: proponían archivos, Stripe y Hyperdrive, y la
+> arquitectura real es Supabase con RLS, `supabase-js` y Mercado Pago.
+
 > Auditoría del 2026-12-04 sobre `main` @ `483bb3f`. Seis grupos de módulos más infraestructura se analizaron en paralelo. Después, cuatro verificadores independientes revisaron contra el código unas 60 afirmaciones de los grupos con lógica de negocio (ciclo de vida, legajos/documentos/calendario, encuestas/analytics, administración/facturación), y un crítico revisó landing, auth e infra. Las afirmaciones refutadas se quitaron; las matizadas están aclaradas donde corresponde.
 > **No se corrieron typecheck, lint ni tests**: en esta máquina no hay `node_modules` ni `bun`. Todo lo que sigue sale de leer el código.
 
