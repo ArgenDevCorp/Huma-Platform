@@ -54,6 +54,7 @@ export default {
     email: "Ingresá un mail válido.",
     date: "Ingresá una fecha válida.",
     futureDate: "La fecha no puede ser futura.",
+    birthAfterHire: "La fecha de nacimiento debe ser anterior a la de ingreso.",
     invalid: "Revisá este valor.",
     cuil: "El CUIL no es válido (revisá el dígito verificador).",
     cbu: "El CBU no es válido (22 dígitos con dígitos verificadores).",

@@ -180,6 +180,8 @@ export function validateWork(f: WorkForm, today: string): FieldErrors {
   if (f.birthDate) {
     if (!isoDate.safeParse(f.birthDate).success) errors.birthDate = "date";
     else if (f.birthDate > today) errors.birthDate = "futureDate";
+    else if (isoDate.safeParse(f.hireDate).success && f.birthDate >= f.hireDate)
+      errors.birthDate = "birthAfterHire";
   }
   return errors;
 }
