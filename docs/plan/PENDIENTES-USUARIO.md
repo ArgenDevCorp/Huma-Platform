@@ -1,5 +1,69 @@
 # Pendientes del usuario
 
+## Resumen por prioridad (leer primero)
+
+Las secciones de más abajo tienen el detalle paso a paso de cada bloque. Este resumen las
+ordena por urgencia. Nada de esto lo puede hacer un agente: necesita cuentas, pagos, DNS,
+secrets o firma legal.
+
+**P0: antes de mergear `develop` a `main` (si no, staging queda roto en esas funciones)**
+
+1. **Ojo: `deploy.yml` hoy solo sube al Worker los tres secrets de Supabase** (`SUPABASE_URL`,
+   `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Los demás (`LINK_SIGNING_SECRET`,
+   `APP_ENV`, `APP_URL`, `EMAIL_*`, `TURNSTILE_*`, `DATA_MASTER_KEY*`, `AV_*`, backups) no los
+   carga nadie: o los ponés directo en el Worker con
+   `bunx wrangler secret put <NOMBRE> --name huma-web-staging` (sobreviven a los deploys), o se
+   pide una tarea para que `deploy.yml` los sincronice desde el environment de GitHub (los
+   `gh secret set ... --env staging` de la sección B4 solo sirven si se hace eso).
+2. Como mínimo antes del merge, en el Worker de staging: `LINK_SIGNING_SECRET`
+   (`openssl rand -base64 48`, distinto por ambiente; sin él no se pueden crear invitaciones ni
+   lanzar encuestas), `APP_ENV=staging` (sin él el Worker se trata como `local` y aceptaría las
+   claves de prueba de Turnstile) y `APP_URL=https://huma-staging.sekai.com.ar` si no está.
+3. Revisar el PR de integración `develop` → `main` y mergearlo vos (el merge despliega staging
+   y aplica las migraciones nuevas con `supabase db push`).
+
+**P1: para que staging funcione completo (mail, captcha, cifrado)**
+
+4. Clave maestra de cifrado por ambiente (`DATA_MASTER_KEY` / `DATA_MASTER_KEY_ID` con
+   `wrangler secret put`), con copia en tu gestor de contraseñas. Después, migrar los datos
+   existentes con `admin:encrypt-sensitive` (secciones B10 B1, B2 y B3).
+5. Resend: cuenta gratis, dominio `mail.sekai.com.ar`, DNS en Cloudflare, API key, webhook,
+   secrets `EMAIL_*`, bypass de Access para `/api/webhooks/email` y SMTP de Supabase Auth
+   (sección B4, pasos 1 a 6). Plantillas de Auth en español y URLs de redirect (B4 T3).
+6. Turnstile (gratis): widget y `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`; sin ellas el
+   formulario de contacto responde "no disponible" y el login no pide captcha (B4 T7, B10 A3).
+7. Verificar el cron en staging con `wrangler tail` (B4, paso 8) y la prueba de punta a punta
+   de mails (B4 T10).
+8. Activar TOTP en Supabase (staging y producción) y probar MFA con tu cuenta antes de exigirlo
+   (B10 A4).
+
+**P2: antes del primer cliente**
+
+9. Revisión legal (abogado): textos de anonimato de encuestas marcados `DRAFT_LEGAL` (B5),
+   plazos de borrado frente a backups (B10 B4), plazos de aviso de incidentes (B10 C5),
+   retención de invitaciones de encuestas.
+10. Monitor externo gratis de `/healthz` con bypass de Access para esa ruta (B10 C2).
+11. CSP: agregar `frame-src https://challenges.cloudflare.com` antes de pasar `CSP_ENFORCE` a
+    `true` (B4 T7, punto 4).
+12. Ensayos en staging: export/borrado de empresa (B10 B4) y restauración en un proyecto
+    temporal (B10 C5).
+13. Casillas propias de soporte y ventas (B4 T8) y responsable de seguridad (B10 C5).
+
+**P3: decisiones con costo (opcionales, no se contrató nada)**
+
+14. Workers Paid (USD 5/mes, verificar): necesario si el cron excede la CPU del plan gratis y
+    para la copia de Storage a R2 (B4 paso 7, B10 C4).
+15. Antivirus ClamAV en una VM o Cloudflare Containers (B10 C3).
+16. Copia de Storage a R2 con bucket lock (B10 C4).
+17. Plan pago de Resend si querés campañas de encuestas de más de ~90 personas por día (B5).
+18. Dependabot alerts en GitHub (gratis) y, cuando quieras, `bun audit fix` (B10 A5).
+
+**Resuelto en la integración nocturna:** el bug del login local (`PGRST201`, "más de una
+relación entre `memberships` y `organizations`", reportado en B10 A4 punto 5 y B5 T8) se
+corrigió en `src/server/auth/session.ts` con
+`organizations!memberships_organization_id_fkey(...)`. Afectaba a cualquier base con la
+migración de B4, así que staging también lo habría tenido al mergear.
+
 ## B10 A5 — Cadena de suministro
 
 - En GitHub → Settings → Code security del repo: activar **Dependabot alerts** y **Dependabot
