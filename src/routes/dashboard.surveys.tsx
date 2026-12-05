@@ -63,7 +63,7 @@ import {
   Archive,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { translate, useT } from "@/lib/i18n";
+import { translate, useT, type TranslateVars } from "@/lib/i18n";
 
 export const Route = createFileRoute("/dashboard/surveys")({
   head: () => humaHead(translate("surveys.meta.title"), translate("surveys.meta.description")),
@@ -73,12 +73,12 @@ export const Route = createFileRoute("/dashboard/surveys")({
 });
 
 /** Page title plus a single message (loading, error or no access). */
-function PeopleNotice({ messageKey }: { messageKey: string }) {
+function PeopleNotice({ messageKey, vars }: { messageKey: string; vars?: TranslateVars }) {
   const { t: tr } = useT();
   return (
     <div className="space-y-6">
       <PageTitle>{tr("surveys.pageTitle")}</PageTitle>
-      <Card className="p-6 text-center text-sm text-muted-foreground">{tr(messageKey)}</Card>
+      <Card className="p-6 text-center text-sm text-muted-foreground">{tr(messageKey, vars)}</Card>
     </div>
   );
 }
@@ -526,7 +526,10 @@ function Surveys() {
     }
   };
 
-  if (access === "none") return <PeopleNotice messageKey="people.noAccess" />;
+  if (access === "none")
+    return (
+      <PeopleNotice messageKey="shell.noModuleAccess" vars={{ module: tr("shell.nav.surveys") }} />
+    );
 
   const confirmText =
     confirm?.kind === "archive"

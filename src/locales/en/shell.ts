@@ -125,4 +125,6 @@ export default {
     admin: "Administration is only for the company's owners and admins.",
     goHome: "Go home",
   },
+  noModuleAccess:
+    "You don't have access to {module}. Ask an administrator of your company for access.",
 };

@@ -131,7 +131,9 @@ function DocumentsPage() {
     return (
       <div className="space-y-6">
         <PageTitle>{t("documents.title")}</PageTitle>
-        <Card className="p-8 text-center text-muted-foreground">{t("documents.noAccess")}</Card>
+        <Card className="p-8 text-center text-muted-foreground">
+          {t("shell.noModuleAccess", { module: t("shell.nav.documents") })}
+        </Card>
       </div>
     );
   return <DocumentsContent />;

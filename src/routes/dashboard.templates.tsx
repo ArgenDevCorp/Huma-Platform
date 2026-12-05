@@ -352,7 +352,11 @@ function Templates() {
   );
 
   if (access.templates === "none") {
-    return <Card className="p-8 text-center text-muted-foreground">{tr("people.noAccess")}</Card>;
+    return (
+      <Card className="p-8 text-center text-muted-foreground">
+        {tr("shell.noModuleAccess", { module: tr("shell.nav.templates") })}
+      </Card>
+    );
   }
 
   return (

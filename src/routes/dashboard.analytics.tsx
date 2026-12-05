@@ -24,7 +24,7 @@ import { useAnalyticsClimate, useSetAnalyticsGoals, useSurveyCampaigns } from "@
 import { downloadBlob } from "@/lib/file-store";
 import { format } from "date-fns";
 import { enUS, es } from "date-fns/locale";
-import { translate, useT } from "@/lib/i18n";
+import { translate, useT, type TranslateVars } from "@/lib/i18n";
 import {
   CalendarIcon,
   TrendingDown,
@@ -97,12 +97,12 @@ export const Route = createFileRoute("/dashboard/analytics")({
 });
 
 /** Page title plus a single message (loading, error, empty roster or no access). */
-function PeopleNotice({ messageKey }: { messageKey: string }) {
+function PeopleNotice({ messageKey, vars }: { messageKey: string; vars?: TranslateVars }) {
   const { t } = useT();
   return (
     <div className="space-y-10">
       <PageTitle>{t("analytics.pageTitle")}</PageTitle>
-      <Card className="p-6 text-center text-sm text-muted-foreground">{t(messageKey)}</Card>
+      <Card className="p-6 text-center text-sm text-muted-foreground">{t(messageKey, vars)}</Card>
     </div>
   );
 }
@@ -559,7 +559,10 @@ function Analytics() {
       : []),
   ];
 
-  if (access === "none") return <PeopleNotice messageKey="people.noAccess" />;
+  if (access === "none")
+    return (
+      <PeopleNotice messageKey="shell.noModuleAccess" vars={{ module: t("shell.nav.analytics") }} />
+    );
   if (people.length === 0) return <PeopleNotice messageKey="people.empty" />;
 
   return (
