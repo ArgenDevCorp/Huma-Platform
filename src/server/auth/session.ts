@@ -156,7 +156,9 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
       .maybeSingle(),
     db
       .from("memberships")
-      .select("id, organization_id, role, organizations(name, slug, timezone)")
+      .select(
+        "id, organization_id, role, organizations!memberships_organization_id_fkey(name, slug, timezone)",
+      )
       .eq("user_id", user.id)
       .eq("status", "active")
       .order("created_at", { ascending: true }),
