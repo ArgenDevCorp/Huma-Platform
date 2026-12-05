@@ -6,44 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getAuthCaptchaConfigFn } from "@/lib/auth.functions";
 import { useT } from "@/lib/i18n";
-
-type TurnstileApi = {
-  render: (
-    el: HTMLElement,
-    options: {
-      sitekey: string;
-      callback: (token: string) => void;
-      "expired-callback": () => void;
-      "error-callback": () => void;
-      language?: string;
-    },
-  ) => string;
-  reset: (id: string) => void;
-  remove: (id: string) => void;
-};
-
-const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-let loading: Promise<TurnstileApi> | null = null;
-
-/** Injected with createElement so the CSP `strict-dynamic` trusts it. */
-function loadTurnstile(): Promise<TurnstileApi> {
-  const w = window as unknown as { turnstile?: TurnstileApi };
-  if (w.turnstile) return Promise.resolve(w.turnstile);
-  if (!loading) {
-    loading = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = TURNSTILE_SCRIPT;
-      script.async = true;
-      script.onload = () => (w.turnstile ? resolve(w.turnstile) : reject(new Error("turnstile")));
-      script.onerror = () => {
-        loading = null;
-        reject(new Error("turnstile"));
-      };
-      document.head.appendChild(script);
-    });
-  }
-  return loading;
-}
+import { loadTurnstile, type TurnstileApi } from "@/lib/turnstile-loader";
 
 /** Site key (undefined = loading, null = not configured). Fetched only when `enabled`. */
 export function useAuthCaptchaSiteKey(enabled: boolean): string | null | undefined {
