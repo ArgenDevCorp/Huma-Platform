@@ -92,6 +92,10 @@ export default {
     draftSavedHint: "Podés retomarlo desde Nómina o Legajos. El legajo se asigna al dar de alta.",
     preboardingFailed: "El alta se creó, pero no pudimos generar el link de pre-boarding.",
     emergencyFailed: "El alta se creó, pero no pudimos guardar los contactos de emergencia.",
+    uploadsFailed_one:
+      "El alta se creó, pero no pudimos subir 1 archivo. Se puede subir desde Legajos.",
+    uploadsFailed_other:
+      "El alta se creó, pero no pudimos subir {count} archivos. Se pueden subir desde Legajos.",
   },
   review: {
     yes: "Sí",

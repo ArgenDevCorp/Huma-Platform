@@ -1,0 +1,123 @@
+/**
+ * Database rows (snake_case views/tables) → B3 DTOs. Pure and shared, so it is unit tested
+ * without a database.
+ */
+import { isDocCategorySlug, type DocCategorySlug } from "@/lib/doc-categories";
+import {
+  EMPLOYEE_FILE_SOURCES,
+  FILE_SCAN_STATUSES,
+  ORG_NOTIFICATION_KINDS,
+  type DocumentRow,
+  type EmployeeFileRow,
+  type EmployeeFileSource,
+  type EmployeeFolderRow,
+  type FileScanStatus,
+  type OrgNotificationKind,
+  type OrgNotificationRow,
+  type StoredRecipientStatus,
+} from "./types";
+import { deriveDocumentStatus } from "@/lib/documents/status";
+
+type Raw = Record<string, unknown>;
+const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
+const opt = (v: unknown) => (v === null || v === undefined || v === "" ? undefined : String(v));
+
+function oneOf<T extends string>(values: readonly T[], v: unknown, fallback: T): T {
+  return typeof v === "string" && (values as readonly string[]).includes(v) ? (v as T) : fallback;
+}
+
+/** Columns of `public.employee_file_rows` (design 1.5). */
+export const EMPLOYEE_FILE_COLUMNS =
+  "id, employee_id, name, category, folder_id, folder_name, source, created_at, " +
+  "file_id, original_name, mime_type, size_bytes, scan_status";
+
+export function toEmployeeFileRow(r: Raw): EmployeeFileRow {
+  const hasFile = r.file_id != null && r.original_name != null;
+  return {
+    id: String(r.id),
+    employeeId: String(r.employee_id),
+    name: String(r.name ?? ""),
+    category: isDocCategorySlug(r.category) ? r.category : null,
+    folderId: str(r.folder_id),
+    folderName: str(r.folder_name),
+    source: oneOf<EmployeeFileSource>(EMPLOYEE_FILE_SOURCES, r.source, "record"),
+    uploadedAt: String(r.created_at),
+    hasFile,
+    fileName: hasFile ? str(r.original_name) : null,
+    sizeBytes: hasFile && r.size_bytes != null ? Number(r.size_bytes) : null,
+    mimeType: hasFile ? str(r.mime_type) : null,
+    scanStatus: hasFile
+      ? oneOf<FileScanStatus>(FILE_SCAN_STATUSES, r.scan_status, "not_scanned")
+      : null,
+  };
+}
+
+export const EMPLOYEE_FOLDER_COLUMNS = "id, employee_id, name, created_at";
+
+export function toEmployeeFolderRow(r: Raw): EmployeeFolderRow {
+  return {
+    id: String(r.id),
+    employeeId: String(r.employee_id),
+    name: String(r.name ?? ""),
+    createdAt: String(r.created_at),
+  };
+}
+
+/** Columns of `public.document_rows` (design 1.5). */
+export const DOCUMENT_COLUMNS =
+  "id, document_id, name, category, message, due_date, file_id, employee_id, " +
+  "recipient_name, recipient_email, status, sent_on, signed_on, reminded_at, created_at";
+
+/**
+ * `today` is the organization's date: overdue pending rows become `expired` (design 1.2).
+ * The client re-derives with `useOrgToday()` so the status flips at midnight without a refetch.
+ */
+export function toDocumentRow(r: Raw, today: string): DocumentRow {
+  const storedStatus = oneOf<StoredRecipientStatus>(
+    ["pending", "signed", "cancelled"],
+    r.status,
+    "pending",
+  );
+  const dueDate = opt(r.due_date);
+  return {
+    id: String(r.id),
+    documentId: String(r.document_id),
+    name: String(r.name ?? ""),
+    category: (isDocCategorySlug(r.category) ? r.category : "other") as DocCategorySlug,
+    recipientId: String(r.employee_id),
+    recipient: String(r.recipient_name ?? ""),
+    recipientEmail: String(r.recipient_email ?? ""),
+    sentAt: String(r.sent_on),
+    dueDate,
+    signedAt: opt(r.signed_on),
+    storedStatus,
+    status: deriveDocumentStatus({ storedStatus, dueDate }, today),
+    message: opt(r.message),
+    hasFile: r.file_id != null,
+    remindedAt: opt(r.reminded_at),
+  };
+}
+
+export const ORG_NOTIFICATION_COLUMNS = "id, kind, employee_id, params, created_at";
+
+export function toOrgNotificationRow(
+  r: Raw,
+  state: { read_at?: unknown } | undefined,
+): OrgNotificationRow | null {
+  const kind = oneOf<OrgNotificationKind | "">(["", ...ORG_NOTIFICATION_KINDS], r.kind, "");
+  if (!kind) return null;
+  const p = (r.params && typeof r.params === "object" ? r.params : {}) as Raw;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  return {
+    id: String(r.id),
+    kind,
+    employeeId: str(r.employee_id),
+    params: {
+      employeeName: typeof p.employeeName === "string" ? p.employeeName : undefined,
+      files: num(p.files),
+      fields: num(p.fields),
+    },
+    createdAt: String(r.created_at),
+    read: state?.read_at != null,
+  };
+}

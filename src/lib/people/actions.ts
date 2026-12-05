@@ -107,8 +107,13 @@ export function usePeopleActions() {
       saveDraft: (payload: DraftPayload, draftId?: string) =>
         run(() => saveDraftFn({ data: { id: draftId, payload } })),
       removeDraft: (id: string) => run(() => deleteDraftFn({ data: { id } })),
-      preboardingLink: (person: { id: string }) =>
-        run(() => issuePreboardingLinkFn({ data: { employeeId: person.id } })),
+      /** `collectSensitive` omitted = the server default (issuer has records:edit). */
+      preboardingLink: (person: { id: string }, opts?: { collectSensitive?: boolean }) =>
+        run(() =>
+          issuePreboardingLinkFn({
+            data: { employeeId: person.id, collectSensitive: opts?.collectSensitive },
+          }),
+        ),
       updateEmployee: (employeeId: string, patch: EmployeePatch) =>
         run(() => updateEmployeeFn({ data: { employeeId, patch } })),
       updatePersonal: (employeeId: string, patch: PersonalPatch) =>

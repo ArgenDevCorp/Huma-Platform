@@ -15,9 +15,9 @@ import {
   employeePatch,
   exportPayrollInput,
   hireInput,
+  issuePreboardingLinkInput,
   payrollPageInput,
   personalPatch,
-  preboardingTokenInput,
   saveChecklistInput,
   saveDraftInput,
   sensitivePatch,
@@ -256,19 +256,11 @@ export const saveChecklistFn = createServerFn({ method: "POST" })
 
 export const issuePreboardingLinkFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(employeeIdInput))
+  .inputValidator(validate(issuePreboardingLinkInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["onboarding", "payroll"], "edit", (s, c) =>
-      s.issuePreboardingLink(c, data.employeeId),
+      s.issuePreboardingLink(c, data.employeeId, data.collectSensitive),
     ),
   );
-
-/** Public (no session): name and id only, for a valid token. Rate limiting is deferred. */
-export const resolvePreboardingTokenFn = createServerFn({ method: "GET" })
-  .inputValidator(validate(preboardingTokenInput))
-  .handler(async ({ data }) => {
-    const { resolvePreboardingToken } = await import("@/server/people/service");
-    return resolvePreboardingToken(data.token);
-  });
 
 export type { HireInput, EmployeePatch, PersonalPatch, SensitivePatch } from "@/lib/people/schemas";

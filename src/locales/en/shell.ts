@@ -23,6 +23,15 @@ export default {
     clear: "Clear",
     empty: "No notifications.",
     viewAll: "View all notifications",
+    preboardingSubmittedTitle: "Pre-boarding completed",
+    preboardingSubmittedBody_one: "{name} completed their pre-boarding and uploaded 1 file.",
+    preboardingSubmittedBody_other:
+      "{name} completed their pre-boarding and uploaded {count} files.",
+    preboardingSubmittedBodyNoFiles: "{name} completed their pre-boarding.",
+    someone: "A new hire",
+    todayAt: "Today, {time}",
+    yesterdayAt: "Yesterday, {time}",
+    dateAt: "{date}, {time}",
   },
   tasks: {
     today: "Today",

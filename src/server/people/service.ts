@@ -34,7 +34,6 @@ import { orgToday } from "@/lib/org-today";
 import { writeAudit } from "../auth/audit";
 import { appUrl } from "../invitations/service";
 import { generateInviteToken, hashInviteToken } from "../invitations/tokens";
-import { createAdminClient } from "../supabase";
 import { PeopleError, failDb, meets, type PeopleContext } from "./context";
 import {
   ROSTER_COLUMNS,
@@ -524,7 +523,19 @@ export async function saveChecklist(
 // Preboarding
 // ---------------------------------------------------------------------------
 
-export async function issuePreboardingLink(ctx: PeopleContext, employeeId: string) {
+/**
+ * `collectSensitive` decides whether the new hire may fill document type/number, CUIL and
+ * emergency contacts (B3 design 3.2, 5.4). Default: the issuer has records:edit. Asking for
+ * it without records:edit is forbidden (the RPC checks it again).
+ */
+export async function issuePreboardingLink(
+  ctx: PeopleContext,
+  employeeId: string,
+  collectSensitive?: boolean,
+) {
+  const canSensitive = ctx.access.records === "edit";
+  if (collectSensitive === true && !canSensitive) throw new PeopleError("forbidden");
+  const collect = collectSensitive ?? canSensitive;
   const token = generateInviteToken();
   const expiresAt = new Date(Date.now() + PREBOARDING_TTL_DAYS * 86_400_000).toISOString();
   const { error } = await ctx.db.rpc("issue_preboarding_link", {
@@ -533,39 +544,9 @@ export async function issuePreboardingLink(ctx: PeopleContext, employeeId: strin
     p_token_hash: await hashInviteToken(token),
     p_expires_at: expiresAt,
     p_ip: ctx.ip,
+    p_collect_sensitive: collect,
   });
   if (error) failDb(error, "issue_preboarding_link");
   const url = new URL(`/preboarding/${encodeURIComponent(token)}`, appUrl()).toString();
-  return { token, url, expiresAt };
-}
-
-/** Public: returns only the person's name and id for a valid, unexpired, unrevoked token. */
-export async function resolvePreboardingToken(
-  token: string,
-): Promise<{ employeeId: string; firstName: string; fullName: string } | null> {
-  const admin = createAdminClient();
-  const { data: link, error } = await admin
-    .from("preboarding_links")
-    .select("organization_id, employee_id")
-    .eq("token_hash", await hashInviteToken(token))
-    .is("revoked_at", null)
-    .gt("expires_at", new Date().toISOString())
-    .maybeSingle<{ organization_id: string; employee_id: string }>();
-  // A database failure is not an invalid link: throw so the page shows its retry card.
-  if (error) {
-    console.error("people: preboarding lookup failed", error.code);
-    throw new PeopleError("failed");
-  }
-  if (!link) return null;
-  const { data: emp, error: empError } = await admin
-    .from("employees")
-    .select("id, first_name, full_name")
-    .eq("organization_id", link.organization_id)
-    .eq("id", link.employee_id)
-    .maybeSingle<{ id: string; first_name: string; full_name: string }>();
-  if (empError) {
-    console.error("people: preboarding employee lookup failed", empError.code);
-    throw new PeopleError("failed");
-  }
-  return emp ? { employeeId: emp.id, firstName: emp.first_name, fullName: emp.full_name } : null;
+  return { token, url, expiresAt, collectSensitive: collect };
 }

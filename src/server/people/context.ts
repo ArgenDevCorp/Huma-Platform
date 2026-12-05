@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getRequestIP, setResponseStatus } from "@tanstack/react-start/server";
+import { setResponseStatus } from "@tanstack/react-start/server";
 import {
   APP_MODULES,
   PEOPLE_ERROR_STATUS,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/people/types";
 import { DEFAULT_TIMEZONE } from "@/lib/org-today";
 import { createUserClient } from "../auth/clients";
+import { clientIp } from "../request-ip";
 import type { MemberRole, Session } from "../auth/session";
 import { mapDbError, type DbError } from "./errors";
 
@@ -48,16 +49,6 @@ const RANK: Record<AccessLevel, number> = { none: 0, view: 1, edit: 2 };
 
 export function meets(access: ModuleAccess, modules: readonly AppModule[], level: AccessLevel) {
   return modules.some((m) => RANK[access[m]] >= RANK[level]);
-}
-
-function requestIp(): string | null {
-  try {
-    const ip = getRequestIP({ xForwardedFor: true }) ?? null;
-    // inet column: drop values Postgres would reject (same filter as auth/audit.ts).
-    return ip && /^[0-9a-fA-F:.]+$/.test(ip) ? ip : null;
-  } catch {
-    return null;
-  }
 }
 
 function accessFor(level: AccessLevel): ModuleAccess {
@@ -103,7 +94,7 @@ export async function requireModule(
     orgId: membership.organizationId,
     role: membership.role,
     timezone: membership.organizationTimezone || DEFAULT_TIMEZONE,
-    ip: requestIp(),
+    ip: clientIp(),
     access,
   };
 }

@@ -1,4 +1,4 @@
-import { getRequestIP } from "@tanstack/react-start/server";
+import { clientIp } from "../request-ip";
 import { createAdminClient } from "../supabase";
 
 type AuditEntry = {
@@ -16,12 +16,7 @@ type AuditEntry = {
  * Failures are logged, never thrown: auditing must not break the user flow.
  */
 export async function writeAudit(entry: AuditEntry): Promise<void> {
-  let ip: string | null = null;
-  try {
-    ip = getRequestIP({ xForwardedFor: true }) ?? null;
-  } catch {
-    ip = null;
-  }
+  const ip = clientIp();
   const { error } = await createAdminClient()
     .from("audit_log")
     .insert({
@@ -31,8 +26,7 @@ export async function writeAudit(entry: AuditEntry): Promise<void> {
       target_type: entry.targetType ?? null,
       target_id: entry.targetId ?? null,
       metadata: entry.metadata ?? {},
-      // inet column: drop values Postgres would reject instead of failing the insert.
-      ip: ip && /^[0-9a-fA-F:.]+$/.test(ip) ? ip : null,
+      ip,
     });
   if (error) console.error("audit: insert failed", entry.action, error.message);
 }

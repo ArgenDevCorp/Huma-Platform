@@ -265,4 +265,7 @@ export const saveChecklistInput = z.object({
   expectedVersion: z.number().int().min(0),
 });
 
-export const preboardingTokenInput = z.object({ token: z.string().min(20).max(100) });
+export const issuePreboardingLinkInput = z.object({
+  employeeId: uuid,
+  collectSensitive: z.boolean().optional(),
+});
