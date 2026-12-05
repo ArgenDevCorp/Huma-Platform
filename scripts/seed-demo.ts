@@ -6,7 +6,7 @@
  * Refuses a non-local SUPABASE_URL without --remote, and an organization that already has
  * non-demo employees without --force (scripts/seed-guard.ts).
  *
- * Reads SUPABASE_URL and SUPABASE_SECRET_KEY from the shell or .dev.vars. Never prints
+ * Reads SUPABASE_URL and SUPABASE_SECRET_KEY from the shell, `--env-file <path>` or .dev.vars. Never prints
  * secrets. Idempotent, keyed on `external_ref`: people already present are not updated, and
  * every child step only fills what is missing, so a run that died halfway is completed by
  * the next one. To reseed from scratch, delete the organization.
@@ -19,8 +19,8 @@ import {
   resolveLead,
   type DemoRow,
 } from "../src/lib/people/demo-rows";
-import { adminClient, fail, loadDevVars } from "./env";
-import { seedGuardError, targetHost } from "./seed-guard";
+import { adminClient, envFileOption, fail, loadEnv } from "./env";
+import { remoteGuardError, seedGuardError, targetHost } from "./seed-guard";
 
 const BATCH = 200;
 const PAGE = 1000;
@@ -72,21 +72,25 @@ function initialStage(r: DemoRow) {
 }
 
 async function main() {
-  loadDevVars();
   const { values } = parseArgs({
     options: {
       slug: { type: "string" },
       "dry-run": { type: "boolean", default: false },
       remote: { type: "boolean", default: false },
       force: { type: "boolean", default: false },
+      ...envFileOption,
     },
   });
+  loadEnv(values["env-file"]);
   const slug = values.slug?.trim().toLowerCase();
   const dryRun = values["dry-run"] === true;
-  if (!slug) fail("usage: --slug <org> [--dry-run] [--remote] [--force]");
-  const db = adminClient();
   const url = process.env.SUPABASE_URL ?? "";
   console.log(`target: ${targetHost(url)}`);
+  if (!slug) fail("usage: --slug <org> [--dry-run] [--remote] [--force] [--env-file <path>]");
+  // Refuse a remote project before any request; the full guard runs after reading the org.
+  const remoteGuard = remoteGuardError(url, values.remote === true);
+  if (remoteGuard) fail(remoteGuard);
+  const db = adminClient();
 
   // 1. Organization (never created here).
   const { data: org, error: orgError } = await db

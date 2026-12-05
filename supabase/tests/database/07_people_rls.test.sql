@@ -4,6 +4,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- Per-run suffix for slugs and mails, so the file does not depend on an empty database.
+do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   reset role;
@@ -26,21 +29,21 @@ begin
 end $$;
 
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner1@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a3', 'payview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a4', 'noperm@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a5', 'recview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a6', 'recedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a7', 'payedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a8', 'calview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a9', 'onbview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000aa', 'onbedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000ab', 'settings@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000b1', 'owner2@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-0000000000a1', ('owner1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a3', ('payview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a4', ('noperm-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a5', ('recview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a6', ('recedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a7', ('payedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a8', ('calview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a9', ('onbview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000aa', ('onbedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000ab', ('settings-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000b1', ('owner2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated');
 
 insert into public.organizations (id, name, slug) values
-  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one'),
-  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two');
+  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one-' || current_setting('test.run')),
+  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two-' || current_setting('test.run'));
 
 insert into public.memberships (id, organization_id, user_id, role) values
   ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'owner'),
@@ -83,17 +86,17 @@ insert into public.employees (id, organization_id, first_name, last_name, work_e
   ('50000000-0000-0000-0000-0000000000b2', '10000000-0000-0000-0000-000000000002', 'Beto', 'Dos', 'beto@two.test',
    '40000000-0000-0000-0000-0000000000b1', null, '2024-01-10', 'offboarding', private.org_today('10000000-0000-0000-0000-000000000002') + 10);
 insert into public.employee_personal (employee_id, organization_id, personal_email)
-select e.id, e.organization_id, lower(e.first_name) || '@personal.test' from public.employees e;
+select e.id, e.organization_id, lower(e.first_name) || '@personal.test' from public.employees e where e.organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002');
 insert into public.employee_sensitive (employee_id, organization_id, document_type, document_number)
-select e.id, e.organization_id, 'dni', '3000000' || row_number() over (order by e.id) from public.employees e;
+select e.id, e.organization_id, 'dni', '3000000' || row_number() over (order by e.id) from public.employees e where e.organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002');
 insert into public.exit_details (organization_id, employee_id, exit_date, exit_type, reason)
-select e.organization_id, e.id, e.exit_date, 'resignation', 'Personal' from public.employees e where e.stage = 'offboarding';
+select e.organization_id, e.id, e.exit_date, 'resignation', 'Personal' from public.employees e where e.organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and e.stage = 'offboarding';
 insert into public.employment_lifecycle_events (organization_id, employee_id, event_type, effective_date, to_stage)
-select e.organization_id, e.id, 'hired', e.hire_date, 'active' from public.employees e;
+select e.organization_id, e.id, 'hired', e.hire_date, 'active' from public.employees e where e.organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002');
 insert into public.employee_checklists (organization_id, employee_id, kind, state)
 select e.organization_id, e.id, k.kind, '{}' from public.employees e
 cross join (values ('onboarding'::public.checklist_kind), ('offboarding'::public.checklist_kind)) k (kind)
-where e.stage = 'active';
+where e.stage = 'active' and e.organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002');
 insert into public.employee_drafts (organization_id, payload) values
   ('10000000-0000-0000-0000-000000000001', '{"firstName":"Draft"}'),
   ('10000000-0000-0000-0000-000000000002', '{"firstName":"Draft"}');

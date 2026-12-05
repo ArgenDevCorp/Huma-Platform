@@ -2,6 +2,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- Per-run suffix for slugs and mails, so the file does not depend on an empty database.
+do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   reset role;
@@ -16,16 +19,16 @@ begin
 end $$;
 
 insert into auth.users (id, email, aud, role, raw_user_meta_data) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner1@test.local', 'authenticated', 'authenticated', '{"first_name":"Olga"}'),
-  ('00000000-0000-0000-0000-0000000000a2', 'admin1@test.local', 'authenticated', 'authenticated', '{}'),
-  ('00000000-0000-0000-0000-0000000000a3', 'member1@test.local', 'authenticated', 'authenticated', '{}'),
-  ('00000000-0000-0000-0000-0000000000b1', 'owner2@test.local', 'authenticated', 'authenticated', '{}'),
-  ('00000000-0000-0000-0000-0000000000b2', 'member2@test.local', 'authenticated', 'authenticated', '{}'),
-  ('00000000-0000-0000-0000-0000000000c1', 'loner@test.local', 'authenticated', 'authenticated', '{}');
+  ('00000000-0000-0000-0000-0000000000a1', ('owner1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{"first_name":"Olga"}'),
+  ('00000000-0000-0000-0000-0000000000a2', ('admin1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-0000-0000-0000000000a3', ('member1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-0000-0000-0000000000b1', ('owner2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-0000-0000-0000000000b2', ('member2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-0000-0000-0000000000c1', ('loner-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}');
 
 insert into public.organizations (id, name, slug) values
-  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one'),
-  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two');
+  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one-' || current_setting('test.run')),
+  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two-' || current_setting('test.run'));
 
 insert into public.memberships (id, organization_id, user_id, role) values
   ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'owner'),
@@ -40,9 +43,9 @@ insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-0000-0000-0000000000b2', 'payroll', 'edit');
 
 insert into public.invitations (id, organization_id, email, role, invited_by, token_hash, expires_at) values
-  ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'new1@test.local', 'member',
+  ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', ('new1-' || current_setting('test.run') || '@test.local'), 'member',
    '00000000-0000-0000-0000-0000000000a1', repeat('a', 64), now() + interval '7 days'),
-  ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'new2@test.local', 'member',
+  ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', ('new2-' || current_setting('test.run') || '@test.local'), 'member',
    '00000000-0000-0000-0000-0000000000b1', repeat('b', 64), now() + interval '7 days');
 
 select private.write_audit('10000000-0000-0000-0000-000000000001', 'seed.org1');

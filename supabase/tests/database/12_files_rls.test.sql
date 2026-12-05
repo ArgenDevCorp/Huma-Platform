@@ -4,6 +4,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- Per-run suffix for slugs and mails, so the file does not depend on an empty database.
+do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   reset role;
@@ -46,21 +49,21 @@ create or replace function pg_temp.file_json(id uuid, size bigint, mime text) re
 $$;
 
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner1@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a2', 'recview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a3', 'recedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a4', 'payedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a5', 'payview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a6', 'docview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a7', 'docedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a8', 'onbview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a9', 'noperm@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000aa', 'onbedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000b1', 'owner2@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-0000000000a1', ('owner1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a2', ('recview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a3', ('recedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a4', ('payedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a5', ('payview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a6', ('docview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a7', ('docedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a8', ('onbview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a9', ('noperm-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000aa', ('onbedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000b1', ('owner2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated');
 
 insert into public.organizations (id, name, slug) values
-  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one'),
-  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two');
+  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one-' || current_setting('test.run')),
+  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two-' || current_setting('test.run'));
 
 insert into public.memberships (id, organization_id, user_id, role)
 select ('20000000-0000-0000-0000-0000000000' || right(u.id::text, 2))::uuid,
@@ -68,7 +71,7 @@ select ('20000000-0000-0000-0000-0000000000' || right(u.id::text, 2))::uuid,
        else '10000000-0000-0000-0000-000000000001'::uuid end,
   u.id,
   case when right(u.id::text, 2) in ('a1', 'b1') then 'owner'::public.member_role else 'member'::public.member_role end
-from auth.users u where u.email like '%@test.local';
+from auth.users u where u.email like '%-' || current_setting('test.run') || '@test.local';
 
 insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-0000-0000-0000000000a2', 'records', 'view'),

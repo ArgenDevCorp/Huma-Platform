@@ -4,6 +4,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- Per-run suffix for slugs and mails, so the file does not depend on an empty database.
+do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   reset role;
@@ -46,21 +49,21 @@ create or replace function pg_temp.file_json(id uuid, size bigint, mime text) re
 $$;
 
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner1@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a2', 'recview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a3', 'recedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a4', 'payedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a5', 'payview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a6', 'docview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a7', 'docedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a8', 'onbview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a9', 'noperm@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000aa', 'onbedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000b1', 'owner2@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-0000000000a1', ('owner1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a2', ('recview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a3', ('recedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a4', ('payedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a5', ('payview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a6', ('docview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a7', ('docedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a8', ('onbview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a9', ('noperm-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000aa', ('onbedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000b1', ('owner2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated');
 
 insert into public.organizations (id, name, slug) values
-  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one'),
-  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two');
+  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one-' || current_setting('test.run')),
+  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two-' || current_setting('test.run'));
 
 insert into public.memberships (id, organization_id, user_id, role)
 select ('20000000-0000-0000-0000-0000000000' || right(u.id::text, 2))::uuid,
@@ -68,7 +71,7 @@ select ('20000000-0000-0000-0000-0000000000' || right(u.id::text, 2))::uuid,
        else '10000000-0000-0000-0000-000000000001'::uuid end,
   u.id,
   case when right(u.id::text, 2) in ('a1', 'b1') then 'owner'::public.member_role else 'member'::public.member_role end
-from auth.users u where u.email like '%@test.local';
+from auth.users u where u.email like '%-' || current_setting('test.run') || '@test.local';
 
 insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-0000-0000-0000000000a2', 'records', 'view'),
@@ -149,7 +152,7 @@ insert into public.org_notification_states (notification_id, user_id, read_at) v
   ('67000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b1', now());
 
 create or replace function pg_temp.audits(act text) returns int language sql security definer as $$
-  select count(*)::int from public.audit_log where action = act;
+  select count(*)::int from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = act;
 $$;
 
 create or replace function pg_temp.today() returns date language sql as $$
@@ -219,7 +222,7 @@ select is((select count(*)::int from public.document_recipients r join public.do
   where d.name = 'Política.pdf' and r.status = 'pending' and r.sent_on = pg_temp.today()), 2,
   'duplicate recipients removed; recipients pending, sent today');
 select pg_temp.logout();
-select is((select format('%s|%s|%s', metadata ->> 'recipients', metadata ->> 'hasFile', ip) from public.audit_log where action = 'document.created'),
+select is((select format('%s|%s|%s', metadata ->> 'recipients', metadata ->> 'hasFile', ip) from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = 'document.created'),
   '2|true|10.0.0.5', 'document.created audited with recipient count and file flag');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a7');
 select lives_ok($$select public.create_document('10000000-0000-0000-0000-000000000001', '{"name":"Sin archivo","category":"other"}',
@@ -263,8 +266,8 @@ select is((select format('%s|%s|%s|%s|%s', ef.employee_id, ef.name, ef.category,
   from public.employee_files ef where ef.document_recipient_id = '64000000-0000-0000-0000-0000000000a1'),
   '50000000-0000-0000-0000-0000000000a1|Contrato|employment|signature|60000000-0000-0000-0000-0000000000a2',
   'signed entry references the document file, without the .pdf suffix');
-select is((select count(*)::int from public.stored_files), 5, 'signing does not copy the stored file');
-select is((select count(*)::int from public.audit_log where action in ('document.reminded', 'document.cancelled', 'document.signed')), 4,
+select is((select count(*)::int from public.stored_files where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002')), 5, 'signing does not copy the stored file');
+select is((select count(*)::int from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action in ('document.reminded', 'document.cancelled', 'document.signed')), 4,
   'one audit row per successful transition');
 
 -- The signed document appears in Records (records:view reads the documents-area file through the view).

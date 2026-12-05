@@ -1,5 +1,5 @@
 /**
- * Safety checks of `admin:seed-demo` (pure, unit tested). The seed writes 329 fictitious
+ * Safety checks of the admin scripts (pure, unit tested). The seed (`admin:seed-demo`) writes 329 fictitious
  * people that can only be removed by deleting the organization, so it refuses a remote
  * project unless confirmed and an organization that already holds real (non-demo) people.
  */
@@ -40,11 +40,21 @@ export type SeedGuardInput = {
   nonDemoEmployees: number;
 };
 
+/**
+ * Error message when a write script must not touch `url` (a non-local project without
+ * `--remote`), otherwise null. Shared by `admin:bootstrap` and `admin:seed-demo`.
+ */
+export function remoteGuardError(url: string, remote: boolean, action = "seed it"): string | null {
+  if (!isLocalSupabaseUrl(url) && !remote) {
+    return `SUPABASE_URL points to ${targetHost(url)}, not a local stack; pass --remote to ${action}`;
+  }
+  return null;
+}
+
 /** Error message when the seed must not run, otherwise null. */
 export function seedGuardError(input: SeedGuardInput): string | null {
-  if (!isLocalSupabaseUrl(input.url) && !input.remote) {
-    return `SUPABASE_URL points to ${targetHost(input.url)}, not a local stack; pass --remote to seed it`;
-  }
+  const remote = remoteGuardError(input.url, input.remote);
+  if (remote) return remote;
   if (input.nonDemoEmployees > 0 && !input.force) {
     return (
       `the organization already has ${input.nonDemoEmployees} non-demo employee(s); demo people ` +

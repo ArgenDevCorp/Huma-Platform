@@ -16,6 +16,7 @@
     "check": "bun run typecheck && bun run lint && bun run test",
     "admin:bootstrap": "bun scripts/bootstrap-org.ts",
     "admin:seed-demo": "bun scripts/seed-demo.ts",
+    "stack": "bun scripts/private-stack.ts",
     "deploy:staging": "bun run build && wrangler deploy --config .output/server/wrangler.json --env staging",
     "deploy:production": "bun run build && wrangler deploy --config .output/server/wrangler.json"
   },

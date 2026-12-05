@@ -5,6 +5,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- Per-run suffix for slugs and mails, so the file does not depend on an empty database.
+do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   reset role;
@@ -48,15 +51,15 @@ create or replace function pg_temp.stage(key text) returns text language sql sec
 $$;
 
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner1@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a3', 'payview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a6', 'recedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a7', 'payedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000b1', 'owner2@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-0000000000a1', ('owner1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a3', ('payview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a6', ('recedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a7', ('payedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000b1', ('owner2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated');
 
 insert into public.organizations (id, name, slug) values
-  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one'),
-  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two');
+  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one-' || current_setting('test.run')),
+  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two-' || current_setting('test.run'));
 
 insert into public.memberships (id, organization_id, user_id, role) values
   ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'owner'),
@@ -110,7 +113,7 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select is(pg_temp.hire('e4', '10000000-0000-0000-0000-000000000001', 'Cuatro', 'e4@one.test', pg_temp.today() - 10), 51,
   'next hire continues after the preset number');
 select pg_temp.logout();
-select is((select count(distinct file_number)::int - count(*)::int from public.employees), -1,
+select is((select count(distinct file_number)::int - count(*)::int from public.employees where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002')), -1,
   'only org two reuses a number of org one (per-org uniqueness)');
 
 -- ---------------------------------------------------------------------------
@@ -177,14 +180,13 @@ select pg_temp.logout();
 select is((select changes from public.employment_lifecycle_events
   where employee_id = pg_temp.emp('p1') and event_type = 'sensitive_updated'),
   '{"fields": ["bank_account", "cuil"]}'::jsonb, 'sensitive_updated event lists field names only');
-select is((select metadata from public.audit_log where action = 'employee_sensitive.updated' and target_id = pg_temp.emp('p1')::text),
+select is((select metadata from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = 'employee_sensitive.updated' and target_id = pg_temp.emp('p1')::text),
   '{"fields": ["bank_account", "cuil"]}'::jsonb, 'employee_sensitive.updated audit lists field names only');
 
 -- ---------------------------------------------------------------------------
 -- Audit row + lifecycle event written with the change
 -- ---------------------------------------------------------------------------
-select is((select count(*)::int from public.audit_log
-  where action = 'employee.hired' and target_id = pg_temp.emp('e1')::text
+select is((select count(*)::int from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = 'employee.hired' and target_id = pg_temp.emp('e1')::text
     and actor_user_id = '00000000-0000-0000-0000-0000000000a1' and ip = '10.0.0.1'), 1,
   'hire writes one employee.hired audit row with actor and ip');
 select is((select array_agg(event_type::text order by id) from public.employment_lifecycle_events where employee_id = pg_temp.emp('e1')),
@@ -201,7 +203,7 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select throws_ok(format($$select public.complete_onboarding(%L, %L)$$, '10000000-0000-0000-0000-000000000001', pg_temp.emp('e1')),
   'P0001', 'invalid_transition', 'complete_onboarding from active is invalid_transition');
 select pg_temp.logout();
-select is((select count(*)::int from public.audit_log where action = 'employee.onboarding_completed'), 0,
+select is((select count(*)::int from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = 'employee.onboarding_completed'), 0,
   'rejected transition writes no audit row');
 
 -- ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLocalSupabaseUrl, seedGuardError, targetHost } from "./seed-guard";
+import { isLocalSupabaseUrl, remoteGuardError, seedGuardError, targetHost } from "./seed-guard";
 
 const LOCAL = "http://127.0.0.1:44321";
 const REMOTE = "https://abcd.supabase.co";
@@ -33,5 +33,25 @@ describe("seedGuardError", () => {
 
   it("never echoes anything but the host", () => {
     expect(targetHost("https://user:secret@abcd.supabase.co/rest/v1")).toBe("abcd.supabase.co");
+  });
+});
+
+describe("remoteGuardError (admin:bootstrap)", () => {
+  it("allows a local stack without --remote", () => {
+    expect(remoteGuardError(LOCAL, false, "write to it")).toBeNull();
+  });
+
+  it("refuses a remote project without --remote and names the host", () => {
+    expect(remoteGuardError(REMOTE, false, "write to it")).toMatch(
+      /abcd\.supabase\.co.*--remote to write to it/,
+    );
+  });
+
+  it("allows a remote project with --remote", () => {
+    expect(remoteGuardError(REMOTE, true, "write to it")).toBeNull();
+  });
+
+  it("refuses an invalid or empty SUPABASE_URL without --remote", () => {
+    expect(remoteGuardError("", false)).toMatch(/invalid SUPABASE_URL/);
   });
 });
