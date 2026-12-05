@@ -18,6 +18,7 @@ import {
   Menu,
   type LucideIcon,
   UserRound,
+  Network,
 } from "lucide-react";
 import {
   Sheet,
@@ -44,6 +45,7 @@ import {
 } from "@/lib/legacy-storage";
 import { useOrganizationSettings } from "@/lib/admin/hooks";
 import { useModuleAccess } from "@/lib/people/hooks";
+import { canFollowLink } from "@/lib/module-links";
 import type { ModuleAccess } from "@/lib/people/types";
 import { setNotificationScope } from "@/lib/notification-store";
 import { clearPeopleCache, scopePeopleCacheToUser } from "@/lib/people/cache-scope";
@@ -76,6 +78,13 @@ const NAV_DEFAULT: NavItem[] = [
     to: "/dashboard/records",
     labelKey: "shell.nav.records",
     icon: FolderOpen,
+    exact: false,
+  },
+  {
+    id: "org-chart",
+    to: "/dashboard/org-chart",
+    labelKey: "shell.nav.orgChart",
+    icon: Network,
     exact: false,
   },
   {
@@ -146,6 +155,7 @@ const ORDER_KEY = "huma-menu-order";
 function isNavVisible(id: string, access: ModuleAccess, isOrgAdmin: boolean): boolean {
   if (id === "overview" || id === "settings") return true;
   if (id === "admin") return isOrgAdmin;
+  if (id === "org-chart") return canFollowLink(access, "/dashboard/org-chart");
   const level = access[id as keyof ModuleAccess];
   return level !== undefined && level !== "none";
 }

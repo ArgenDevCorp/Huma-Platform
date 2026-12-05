@@ -11,6 +11,7 @@ export default {
     surveys: "Surveys",
     templates: "Templates",
     admin: "Administration",
+    orgChart: "Org chart",
     settings: "Settings",
   },
   openMenu: "Open menu",
