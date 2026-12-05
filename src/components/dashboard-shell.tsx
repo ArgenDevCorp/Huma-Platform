@@ -32,6 +32,7 @@ import { HumaLogo } from "@/components/huma-logo";
 import { HumiChat } from "@/components/humi-chat";
 import { NotificationsPopover } from "@/components/notifications-popover";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { OrganizationSwitcher } from "@/components/organization-switcher";
 import { useT } from "@/lib/i18n";
 import { currentUserFromSession, fullName, initialsOf, setSessionUser } from "@/lib/current-user";
 import { logoutFn } from "@/lib/auth.functions";
@@ -215,7 +216,11 @@ export function DashboardShell() {
 
   // The organization's name comes from the session; a local override from
   // Settings (still browser-only) takes precedence until settings move server-side.
-  const companyName = customCompanyName || activeOrg?.organizationName || "HUMA";
+  // With several organizations the override is ignored: it is not per organization.
+  const companyName =
+    (session.memberships.length > 1 ? null : customCompanyName) ||
+    activeOrg?.organizationName ||
+    "HUMA";
   const initials = (companyName || "HUMA")
     .split(" ")
     .map((w) => w[0])
@@ -281,7 +286,11 @@ export function DashboardShell() {
                 {initials}
               </div>
             )}
-            <span className="truncate text-sm font-semibold">{companyName}</span>
+            <OrganizationSwitcher
+              memberships={session.memberships}
+              activeOrganizationId={activeOrg?.organizationId ?? null}
+              label={companyName}
+            />
           </div>
         </div>
         <nav className="relative z-10 flex-1 space-y-1 overflow-y-auto p-3">{navLinks()}</nav>
@@ -317,8 +326,14 @@ export function DashboardShell() {
                   <SheetTitle>
                     <HumaLogo size="sm" />
                   </SheetTitle>
-                  <SheetDescription className="truncate text-sm font-semibold text-foreground">
-                    {companyName}
+                  <SheetDescription asChild>
+                    <div className="flex text-foreground">
+                      <OrganizationSwitcher
+                        memberships={session.memberships}
+                        activeOrganizationId={activeOrg?.organizationId ?? null}
+                        label={companyName}
+                      />
+                    </div>
                   </SheetDescription>
                 </SheetHeader>
                 <nav className="flex-1 space-y-1 overflow-y-auto p-3">
