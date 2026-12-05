@@ -1,9 +1,8 @@
 export default {
   layout: {
     homeAriaLabel: "huma, inicio",
-    demoModeLabel: "Modo demo:",
-    demoModeText:
-      "podés entrar con cualquier mail y una contraseña de 6 caracteres o más. Las cuentas, el registro y los mails de recuperación todavía no están conectados.",
+    demoModeLabel: "Acceso por invitación:",
+    demoModeText: "las cuentas se crean solo al aceptar una invitación de tu empresa.",
     copyright: "© 2026 HUMA Labs",
     eyebrow: "Plataforma de RR.HH.",
     taglineBefore: "Recursos más simples, inteligentes y",
@@ -28,16 +27,22 @@ export default {
     emailPlaceholder: "vos@empresa.com",
     forgotPassword: "¿Olvidaste tu contraseña?",
     submit: "Iniciar sesión",
+    errors: {
+      invalid_credentials: "El email o la contraseña no son correctos.",
+      rate_limited: "Demasiados intentos. Esperá unos minutos y volvé a probar.",
+      no_access: "Tu cuenta no tiene acceso a ninguna empresa activa.",
+    },
     passwordTooShort: "La contraseña debe tener al menos 6 caracteres.",
   },
   register: {
-    metaTitle: "Crear cuenta",
-    metaDescription: "Creá tu cuenta de HUMA y empezá a gestionar el onboarding de tu equipo.",
-    title: "Creá tu workspace",
-    subtitle: "Empezá tu prueba gratis de 14 días. Sin tarjeta de crédito.",
+    metaTitle: "Acceso por invitación",
+    metaDescription: "El acceso a HUMA es solo por invitación de tu empresa.",
+    title: "Acceso solo por invitación",
+    subtitle: "Las cuentas de HUMA las crea el equipo de RR.HH. de tu empresa.",
+    body: "Si tu empresa ya usa HUMA, pedile a tu equipo de RR.HH. que te envíe una invitación. Si querés usar HUMA en tu empresa, escribinos y te contactamos.",
+    contact: "Contactar a HUMA",
     haveAccount: "¿Ya tenés cuenta?",
     signIn: "Iniciá sesión",
-    submit: "Crear cuenta",
   },
   forgotPassword: {
     metaTitle: "Recuperar contraseña",
@@ -49,5 +54,50 @@ export default {
     sentMessage:
       "Si existe una cuenta con ese email, recibirás un enlace para restablecer la contraseña.",
     submit: "Enviar enlace",
+  },
+  roles: {
+    owner: "Propietario",
+    admin: "Administrador",
+    leader: "Líder",
+    member: "Colaborador",
+  },
+  errors: {
+    generic: "Algo salió mal. Probá de nuevo en unos minutos.",
+    passwordTooShort: "La contraseña debe tener al menos {min} caracteres.",
+  },
+  acceptInvite: {
+    metaTitle: "Aceptar invitación",
+    title: "Sumate a {org}",
+    subtitle: "Creá tu acceso para {email}.",
+    passwordHint: "Mínimo 8 caracteres. Si ya tenés cuenta en HUMA, usá tu contraseña actual.",
+    submit: "Aceptar invitación",
+    invalidTitle: "Invitación no válida",
+    invalidBody:
+      "El enlace venció, ya se usó o fue revocado. Pedile a tu equipo de RR.HH. una nueva invitación.",
+    errors: {
+      invalid_invitation: "La invitación venció, ya se usó o fue revocada.",
+      email_mismatch: "Tenés una sesión abierta con otro email. Cerrala y volvé a abrir el enlace.",
+      existing_account_password:
+        "Ya existe una cuenta con este email. Ingresá tu contraseña actual para sumarte.",
+      already_member: "Ya sos parte de esta empresa. Iniciá sesión.",
+      weak_password: "La contraseña es demasiado débil. Elegí otra más larga.",
+      failed: "No pudimos aceptar la invitación. Probá de nuevo en unos minutos.",
+    },
+  },
+  resetPassword: {
+    metaTitle: "Nueva contraseña",
+    title: "Elegí una nueva contraseña",
+    subtitle: "Vas a ingresar automáticamente al guardarla.",
+    newPassword: "Nueva contraseña",
+    submit: "Guardar contraseña",
+    done: "Contraseña actualizada.",
+    invalidTitle: "Enlace no válido",
+    invalidBody: "El enlace de recuperación venció o ya se usó.",
+    requestNew: "Pedir un enlace nuevo",
+    errors: {
+      invalid_link: "El enlace de recuperación venció o ya se usó.",
+      weak_password: "La contraseña es demasiado débil o igual a la anterior.",
+      rate_limited: "Demasiados intentos. Esperá unos minutos y volvé a probar.",
+    },
   },
 };

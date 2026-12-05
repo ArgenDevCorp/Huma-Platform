@@ -56,6 +56,24 @@ import {
 import { usePeopleStore } from "@/lib/people-store";
 import { payrollModel } from "@/lib/payroll-model";
 import { translate, useT } from "@/lib/i18n";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  changeMemberRole as changeMemberRoleFn,
+  createInvitation as createInvitationFn,
+  listInvitations as fetchInvitations,
+  listMembers as fetchMembers,
+  revokeInvitation as revokeInvitationFn,
+  suspendMember as suspendMemberFn,
+  type InvitationRow,
+  type MemberRole,
+  type MemberRow,
+} from "@/lib/invitations.functions";
 
 export const Route = createFileRoute("/dashboard/admin")({
   head: () => humaHead(translate("admin.meta.title"), translate("admin.meta.description")),
@@ -446,6 +464,8 @@ function Admin() {
           {manageMode ? t("admin.actions.finishManaging") : t("admin.actions.managePerms")}
         </Button>
       </div>
+
+      <UsersAndInvitations />
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
@@ -996,5 +1016,277 @@ function Admin() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+const MEMBER_ROLES: MemberRole[] = ["owner", "admin", "leader", "member"];
+// Mirrors src/server/invitations/roles.ts (server code cannot be imported here).
+const grantable = (actor: MemberRole | undefined): MemberRole[] =>
+  actor === "owner" ? MEMBER_ROLES : actor === "admin" ? MEMBER_ROLES.slice(1) : [];
+
+/** Real organization members and invitations, backed by Supabase through server functions. */
+function UsersAndInvitations() {
+  const { t } = useT();
+  const [members, setMembers] = useState<MemberRow[]>([]);
+  const [invites, setInvites] = useState<InvitationRow[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<MemberRole>("member");
+  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+
+  const reload = async () => {
+    try {
+      const [m, i] = await Promise.all([fetchMembers(), fetchInvitations()]);
+      setMembers(m);
+      setInvites(i);
+      setState("ready");
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      setState(code === "unauthenticated" || code === "forbidden" ? "unavailable" : "error");
+    }
+  };
+  useEffect(() => {
+    void reload();
+  }, []);
+
+  const me = members.find((m) => m.isSelf);
+  const roles = grantable(me?.role);
+  const run = async (action: () => Promise<unknown>, success: string) => {
+    setBusy(true);
+    try {
+      await action();
+      toast.success(success);
+      await reload();
+    } catch {
+      toast.error(t("admin.members.toasts.error"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submit = () => {
+    const value = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      toast.error(t("admin.members.toasts.invalidEmail"));
+      return;
+    }
+    void run(
+      async () => {
+        const res = await createInvitationFn({ data: { email: value, role } });
+        setLink({ email: value, url: res.link });
+        setEmail("");
+      },
+      t("admin.members.toasts.created", { email: value }),
+    );
+  };
+  const copy = async () => {
+    if (!link) return;
+    await navigator.clipboard.writeText(link.url);
+    toast.success(t("admin.members.copied"));
+  };
+  const roleLabel = (r: MemberRole) => t(`admin.members.roles.${r}`);
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center gap-2">
+        <div className="h-6 w-1 rounded-full" style={{ background: VIOLET }} />
+        <h2 className="text-lg font-bold uppercase tracking-tight">{t("admin.members.title")}</h2>
+      </div>
+      <p className="text-sm text-muted-foreground">{t("admin.members.subtitle")}</p>
+      {state === "loading" ? null : state !== "ready" ? (
+        <Card className="border-dashed p-4 text-sm text-muted-foreground">
+          {state === "unavailable" ? t("admin.members.unavailable") : t("admin.members.loadError")}
+        </Card>
+      ) : (
+        <>
+          <Card className="overflow-x-auto p-0">
+            <table className="w-full text-sm">
+              <thead className="border-b text-left text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="p-3">{t("admin.members.colName")}</th>
+                  <th className="p-3">{t("admin.members.colEmail")}</th>
+                  <th className="p-3">{t("admin.members.colRole")}</th>
+                  <th className="p-3">{t("admin.members.colStatus")}</th>
+                  <th className="p-3 text-right">{t("admin.members.colActions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.length ? null : (
+                  <tr>
+                    <td colSpan={5} className="p-3 text-muted-foreground">
+                      {t("admin.members.empty")}
+                    </td>
+                  </tr>
+                )}
+                {members.map((m) => {
+                  const name = [m.firstName, m.lastName].filter(Boolean).join(" ");
+                  const locked = m.isSelf || (m.role === "owner" && me?.role !== "owner");
+                  return (
+                    <tr key={m.membershipId} className="border-b last:border-0">
+                      <td className="p-3 font-medium">
+                        {name || t("admin.members.noName")}
+                        {m.isSelf ? (
+                          <Badge variant="secondary" className="ml-2">
+                            {t("admin.members.you")}
+                          </Badge>
+                        ) : null}
+                      </td>
+                      <td className="p-3 text-muted-foreground">{m.email ?? "-"}</td>
+                      <td className="p-3">
+                        {locked ? (
+                          roleLabel(m.role)
+                        ) : (
+                          <Select
+                            value={m.role}
+                            disabled={busy}
+                            onValueChange={(v) =>
+                              run(
+                                () =>
+                                  changeMemberRoleFn({
+                                    data: { membershipId: m.membershipId, role: v as MemberRole },
+                                  }),
+                                t("admin.members.toasts.roleChanged"),
+                              )
+                            }
+                          >
+                            <SelectTrigger className="h-8 w-40">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {roles.map((r) => (
+                                <SelectItem key={r} value={r}>
+                                  {roleLabel(r)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        <Badge variant={m.status === "active" ? "secondary" : "outline"}>
+                          {t(`admin.members.status.${m.status}`)}
+                        </Badge>
+                      </td>
+                      <td className="p-3 text-right">
+                        {locked ? null : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() =>
+                              run(
+                                () =>
+                                  suspendMemberFn({
+                                    data: {
+                                      membershipId: m.membershipId,
+                                      suspended: m.status === "active",
+                                    },
+                                  }),
+                                m.status === "active"
+                                  ? t("admin.members.toasts.suspended")
+                                  : t("admin.members.toasts.reactivated"),
+                              )
+                            }
+                          >
+                            {m.status === "active"
+                              ? t("admin.members.suspend")
+                              : t("admin.members.reactivate")}
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Card className="space-y-3 p-5">
+              <div>
+                <h3 className="font-semibold">{t("admin.members.inviteTitle")}</h3>
+                <p className="text-xs text-muted-foreground">{t("admin.members.inviteHint")}</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+                <div className="space-y-1.5">
+                  <Label htmlFor="member-invite-email">{t("admin.members.email")}</Label>
+                  <Input
+                    id="member-invite-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>{t("admin.members.role")}</Label>
+                  <Select value={role} onValueChange={(v) => setRole(v as MemberRole)}>
+                    <SelectTrigger className="w-40">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {roles.map((r) => (
+                        <SelectItem key={r} value={r}>
+                          {roleLabel(r)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <Button className="gap-1.5" disabled={busy} onClick={submit}>
+                <Mail className="h-4 w-4" /> {t("admin.members.invite")}
+              </Button>
+              {link ? (
+                <div className="space-y-1.5 rounded-md border border-dashed p-3">
+                  <p className="text-xs text-muted-foreground">
+                    {t("admin.members.linkReady", { email: link.email })}
+                  </p>
+                  <div className="flex gap-2">
+                    <Input readOnly value={link.url} onFocus={(e) => e.target.select()} />
+                    <Button variant="secondary" onClick={copy}>
+                      {t("admin.members.copy")}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </Card>
+
+            <Card className="space-y-3 p-5">
+              <h3 className="font-semibold">{t("admin.members.pending")}</h3>
+              {invites.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("admin.members.noPending")}</p>
+              ) : (
+                <ul className="divide-y">
+                  {invites.map((i) => (
+                    <li key={i.id} className="flex items-center justify-between gap-3 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{i.email}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {roleLabel(i.role)} ·{" "}
+                          {t("admin.members.expires", { date: fmtDate(i.expiresAt.slice(0, 10)) })}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          run(
+                            () => revokeInvitationFn({ data: { id: i.id } }),
+                            t("admin.members.toasts.revoked"),
+                          )
+                        }
+                      >
+                        {t("admin.members.revoke")}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

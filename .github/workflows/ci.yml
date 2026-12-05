@@ -35,3 +35,26 @@ jobs:
 
       - name: Build
         run: bun run build
+
+  database:
+    name: Database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start Supabase (db + auth only)
+        run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta,kong,postgrest
+
+      - name: Reset database
+        run: supabase db reset
+
+      - name: pgTAP tests
+        run: supabase test db
+
+      - name: Lint schema
+        run: supabase db lint --fail-on error

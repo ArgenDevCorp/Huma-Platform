@@ -1,0 +1,199 @@
+import type { User } from "@supabase/supabase-js";
+import { setResponseStatus } from "@tanstack/react-start/server";
+import { createAuthClient, createUserClient } from "./clients";
+import {
+  clearAuthCookies,
+  readActiveOrg,
+  readTokens,
+  writeActiveOrg,
+  writeTokens,
+} from "./cookies";
+
+export type MemberRole = "owner" | "admin" | "leader" | "member";
+
+export type SessionProfile = {
+  firstName: string;
+  lastName: string;
+  nickname: string | null;
+  locale: string;
+};
+
+export type SessionMembership = {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  organizationSlug: string;
+  role: MemberRole;
+};
+
+export type Session = {
+  user: { id: string; email: string };
+  profile: SessionProfile | null;
+  memberships: SessionMembership[];
+  activeOrganizationId: string | null;
+  /** Current access token; server-only, never return it to the browser. */
+  accessToken: string;
+};
+
+type CookieTokens = { accessToken?: string; refreshToken?: string };
+
+/** Refresh slightly before the JWT expires so downstream calls never race the clock. */
+const EXPIRY_SKEW_SECONDS = 30;
+
+function jwtExpiry(token: string): number | null {
+  try {
+    const payload = token.split(".")[1];
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    const exp = (JSON.parse(json) as { exp?: unknown }).exp;
+    return typeof exp === "number" ? exp : null;
+  } catch {
+    return null;
+  }
+}
+
+async function refresh(refreshToken: string): Promise<string | null> {
+  const { data, error } = await createAuthClient().auth.refreshSession({
+    refresh_token: refreshToken,
+  });
+  if (error || !data.session) return null;
+  writeTokens(data.session);
+  return data.session.access_token;
+}
+
+/** Resolves a valid access token from the cookies, rotating them when expired. */
+async function resolveAccessToken(
+  tokens: CookieTokens,
+): Promise<{ token: string; user: User } | null> {
+  const { accessToken, refreshToken } = tokens;
+  if (!accessToken && !refreshToken) return null;
+
+  let token = accessToken ?? null;
+  const exp = token ? jwtExpiry(token) : null;
+  const expired = !exp || exp - EXPIRY_SKEW_SECONDS <= Date.now() / 1000;
+  if (expired) {
+    token = refreshToken ? await refresh(refreshToken) : null;
+    if (!token) return null;
+  }
+
+  // Validate with Supabase Auth (signature, revocation, banned users), not just decode.
+  const { data, error } = await createAuthClient().auth.getUser(token!);
+  if (error || !data.user) {
+    // A revoked/rotated access token: one more try through the refresh token.
+    if (!expired && refreshToken) {
+      const retried = await refresh(refreshToken);
+      if (retried) {
+        const again = await createAuthClient().auth.getUser(retried);
+        if (!again.error && again.data.user) return { token: retried, user: again.data.user };
+      }
+    }
+    return null;
+  }
+  return { token: token!, user: data.user };
+}
+
+type MembershipRow = {
+  id: string;
+  organization_id: string;
+  role: MemberRole;
+  organizations: { name: string; slug: string } | null;
+};
+
+/**
+ * Reads the session from the HttpOnly cookies. Returns null (and clears stale
+ * cookies) when there is no valid session. Profile and memberships are read with
+ * the user's own token, so RLS decides what is visible.
+ */
+export async function getSession(fresh?: CookieTokens): Promise<Session | null> {
+  // `fresh` covers the request that just signed in: request cookies are still the old ones.
+  const tokens = fresh ?? readTokens();
+  const resolved = await resolveAccessToken(tokens);
+  if (!resolved) {
+    const { accessToken, refreshToken } = tokens;
+    if (accessToken || refreshToken) clearAuthCookies();
+    return null;
+  }
+  const { token, user } = resolved;
+  const db = createUserClient(token);
+
+  const [profileRes, membershipsRes] = await Promise.all([
+    db
+      .from("profiles")
+      .select("first_name, last_name, nickname, locale")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    db
+      .from("memberships")
+      .select("id, organization_id, role, organizations(name, slug)")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .order("created_at", { ascending: true }),
+  ]);
+  if (profileRes.error) console.error("session: profile query failed", profileRes.error.message);
+  if (membershipsRes.error) {
+    console.error("session: memberships query failed", membershipsRes.error.message);
+  }
+
+  const memberships: SessionMembership[] = (
+    (membershipsRes.data ?? []) as unknown as MembershipRow[]
+  ).map((m) => ({
+    id: m.id,
+    organizationId: m.organization_id,
+    organizationName: m.organizations?.name ?? "",
+    organizationSlug: m.organizations?.slug ?? "",
+    role: m.role,
+  }));
+
+  // The active-org cookie is a preference only: it is re-validated on every request.
+  const requested = readActiveOrg();
+  const active = memberships.find((m) => m.organizationId === requested) ?? memberships[0] ?? null;
+  if (active && active.organizationId !== requested) writeActiveOrg(active.organizationId);
+
+  const p = profileRes.data;
+  return {
+    user: { id: user.id, email: user.email ?? "" },
+    profile: p
+      ? {
+          firstName: p.first_name ?? "",
+          lastName: p.last_name ?? "",
+          nickname: p.nickname ?? null,
+          locale: p.locale ?? "es",
+        }
+      : null,
+    memberships,
+    activeOrganizationId: active?.organizationId ?? null,
+    accessToken: token,
+  };
+}
+
+export class AuthError extends Error {
+  constructor(public readonly code: "UNAUTHENTICATED" | "FORBIDDEN") {
+    super(code);
+    this.name = "AuthError";
+  }
+}
+
+/**
+ * Sets the HTTP status of the current server-function response (401/403) and throws.
+ * Every guard goes through here so callers get a real status, not a generic 500.
+ */
+export function failAuth(code: AuthError["code"]): never {
+  setResponseStatus(code === "UNAUTHENTICATED" ? 401 : 403);
+  throw new AuthError(code);
+}
+
+export async function requireSession(): Promise<Session> {
+  const session = await getSession();
+  if (!session) failAuth("UNAUTHENTICATED");
+  return session;
+}
+
+/** Requires an active membership in `organizationId` with one of `roles`. */
+export async function requireRole(
+  organizationId: string,
+  roles: readonly MemberRole[],
+): Promise<Session & { membership: SessionMembership }> {
+  const session = await requireSession();
+  const membership = session.memberships.find((m) => m.organizationId === organizationId);
+  if (!membership || !roles.includes(membership.role)) failAuth("FORBIDDEN");
+  return { ...session, membership };
+}

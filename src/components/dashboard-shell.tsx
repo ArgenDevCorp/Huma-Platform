@@ -1,4 +1,4 @@
-import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouteContext, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   BarChart3,
@@ -30,15 +30,10 @@ import { HandTick, HandUnderline } from "@/components/brand";
 import { HumaLogo } from "@/components/huma-logo";
 import { HumiChat } from "@/components/humi-chat";
 import { NotificationsPopover } from "@/components/notifications-popover";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { useT } from "@/lib/i18n";
-import { fullName, initialsOf, readCurrentUser, type CurrentUser } from "@/lib/current-user";
-
-// There is no localStorage on the server: start with the demo person and update on mount.
-const readCurrentUserSafe = (): CurrentUser => ({
-  firstName: "Sofía",
-  lastName: "Almeida",
-  role: "HR Partner",
-});
+import { currentUserFromSession, fullName, initialsOf, setSessionUser } from "@/lib/current-user";
+import { logoutFn } from "@/lib/auth.functions";
 
 type NavItem = { id: string; to: string; labelKey: string; icon: LucideIcon; exact: boolean };
 const NAV_DEFAULT: NavItem[] = [
@@ -145,9 +140,24 @@ export function DashboardShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [nav, setNav] = useState(NAV_DEFAULT);
   const [logo, setLogo] = useState<string | null>(null);
-  const [companyName, setCompanyName] = useState<string>("HUMA");
-  const [user, setUser] = useState<CurrentUser>(readCurrentUserSafe);
-  useEffect(() => setUser(readCurrentUser()), []);
+  const [customCompanyName, setCompanyName] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const { session } = useRouteContext({ from: "/dashboard" });
+  const user = currentUserFromSession(session);
+  // Registered during render so child effects (which run first) already see it.
+  if (typeof window !== "undefined") setSessionUser(user);
+  const activeOrg =
+    session.memberships.find((m) => m.organizationId === session.activeOrganizationId) ??
+    session.memberships[0];
+  const [loggingOut, setLoggingOut] = useState(false);
+  const onLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logoutFn();
+    } finally {
+      await navigate({ to: "/login", replace: true });
+    }
+  };
 
   useEffect(() => {
     const applyAll = () => {
@@ -172,7 +182,7 @@ export function DashboardShell() {
       }
 
       setLogo(readLocal<string | null>(WORKSPACE_LOGO_KEY, null));
-      setCompanyName(readLocal<string>(COMPANY_NAME_KEY, "HUMA"));
+      setCompanyName(readLocal<string | null>(COMPANY_NAME_KEY, null));
     };
     applyAll();
     const onEvt = () => applyAll();
@@ -184,6 +194,9 @@ export function DashboardShell() {
     };
   }, []);
 
+  // The organization's name comes from the session; a local override from
+  // Settings (still browser-only) takes precedence until settings move server-side.
+  const companyName = customCompanyName || activeOrg?.organizationName || "HUMA";
   const initials = (companyName || "HUMA")
     .split(" ")
     .map((w) => w[0])
@@ -260,7 +273,9 @@ export function DashboardShell() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{fullName(user)}</p>
-              <p className="truncate text-xs text-muted-foreground">{user.role}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {user.role ? t(`auth.roles.${user.role}`) : session.user.email}
+              </p>
             </div>
           </div>
         </div>
@@ -298,14 +313,17 @@ export function DashboardShell() {
           </div>
           <div className="hidden lg:block" />
           <div className="flex items-center gap-2">
+            <LanguageSwitcher />
             <NotificationsPopover />
-            <Link
-              to="/login"
-              className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            <button
+              type="button"
+              onClick={onLogout}
+              disabled={loggingOut}
+              className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
             >
               <LogOut className="h-4 w-4" />
               {t("shell.logOut")}
-            </Link>
+            </button>
           </div>
         </header>
         <main className="flex-1 p-6 lg:p-8">

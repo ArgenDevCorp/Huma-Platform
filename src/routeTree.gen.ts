@@ -17,6 +17,8 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AuthAcceptInviteRouteImport } from './routes/auth.accept-invite'
+import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardAdminRouteImport } from './routes/dashboard.admin'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
@@ -69,6 +71,16 @@ const SecurityRoute = SecurityRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthAcceptInviteRoute = AuthAcceptInviteRouteImport.update({
+  id: '/auth/accept-invite',
+  path: '/auth/accept-invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
+  id: '/auth/reset-password',
+  path: '/auth/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
@@ -146,6 +158,8 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/security': typeof SecurityRoute
   '/terms': typeof TermsRoute
+  '/auth/accept-invite': typeof AuthAcceptInviteRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
@@ -168,6 +182,8 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/security': typeof SecurityRoute
   '/terms': typeof TermsRoute
+  '/auth/accept-invite': typeof AuthAcceptInviteRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
@@ -192,6 +208,8 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/security': typeof SecurityRoute
   '/terms': typeof TermsRoute
+  '/auth/accept-invite': typeof AuthAcceptInviteRoute
+  '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
@@ -217,6 +235,8 @@ export interface FileRouteTypes {
     | '/register'
     | '/security'
     | '/terms'
+    | '/auth/accept-invite'
+    | '/auth/reset-password'
     | '/dashboard/admin'
     | '/dashboard/analytics'
     | '/dashboard/calendar'
@@ -239,6 +259,8 @@ export interface FileRouteTypes {
     | '/register'
     | '/security'
     | '/terms'
+    | '/auth/accept-invite'
+    | '/auth/reset-password'
     | '/dashboard/admin'
     | '/dashboard/analytics'
     | '/dashboard/calendar'
@@ -262,6 +284,8 @@ export interface FileRouteTypes {
     | '/register'
     | '/security'
     | '/terms'
+    | '/auth/accept-invite'
+    | '/auth/reset-password'
     | '/dashboard/admin'
     | '/dashboard/analytics'
     | '/dashboard/calendar'
@@ -286,6 +310,8 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   SecurityRoute: typeof SecurityRoute
   TermsRoute: typeof TermsRoute
+  AuthAcceptInviteRoute: typeof AuthAcceptInviteRoute
+  AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   PreboardingTokenRoute: typeof PreboardingTokenRoute
 }
 
@@ -345,6 +371,20 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/accept-invite': {
+      id: '/auth/accept-invite'
+      path: '/auth/accept-invite'
+      fullPath: '/auth/accept-invite'
+      preLoaderRoute: typeof AuthAcceptInviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/reset-password': {
+      id: '/auth/reset-password'
+      path: '/auth/reset-password'
+      fullPath: '/auth/reset-password'
+      preLoaderRoute: typeof AuthResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard/': {
@@ -484,6 +524,8 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   SecurityRoute: SecurityRoute,
   TermsRoute: TermsRoute,
+  AuthAcceptInviteRoute: AuthAcceptInviteRoute,
+  AuthResetPasswordRoute: AuthResetPasswordRoute,
   PreboardingTokenRoute: PreboardingTokenRoute,
 }
 export const routeTree = rootRouteImport
