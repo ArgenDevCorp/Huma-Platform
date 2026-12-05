@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GOALS,
-  analyticsModel,
   buildAlerts,
   climateSummaryOf,
   correlation,
@@ -9,6 +8,9 @@ import {
   goalsWithClimate,
   turnoverCost,
 } from "@/lib/analytics-model";
+// The figures now come from public.analytics_people; these tests keep covering the definitions
+// through the reference model, and analytics-parity.db.test.ts proves the server matches it.
+import { referenceAnalyticsModel as analyticsModel } from "@/lib/analytics/reference-model";
 import { translate } from "@/lib/i18n";
 import { activeOn, buildPayrollModel } from "@/lib/people/model";
 import { demoRoster } from "@/lib/people/test-fixtures";
