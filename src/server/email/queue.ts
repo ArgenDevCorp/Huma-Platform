@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "../supabase";
 import type { OutboxRow } from "./context";
+import { isLeaderAlertContext, mergeLeaderAlertVars } from "./leader-alert-render";
 
 export type EventType =
   | "sent"
@@ -68,7 +69,16 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
       });
       return rows?.[0] ?? null;
     },
-    renderContext: (id) => call("email_render_context", { p_id: id }),
+    async renderContext(id) {
+      const ctx = await call<unknown>("email_render_context", { p_id: id });
+      // B13 part C: leader alerts add the collaborator's variables (separate RPC so the shared
+      // email_render_context is not redefined).
+      if (!isLeaderAlertContext(ctx)) return ctx;
+      return mergeLeaderAlertVars(
+        ctx,
+        await call<unknown>("leader_alert_render_vars", { p_id: id }),
+      );
+    },
     async markSent(id, providerMessageId) {
       await call("email_mark_sent", { p_id: id, p_provider_message_id: providerMessageId });
     },
