@@ -57,7 +57,7 @@ select plan(22);
 select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
 update public.memberships set role = 'admin' where id = '20000000-0000-0000-0000-0000000000a3';
 update public.memberships set role = 'member' where id = '20000000-0000-0000-0000-0000000000a2';
-update public.module_permissions set access = 'edit' where membership_id = '20000000-0000-0000-0000-0000000000a3' and module = 'payroll';
+do $$ begin update public.module_permissions set access = 'edit' where membership_id = '20000000-0000-0000-0000-0000000000a3' and module = 'payroll'; exception when insufficient_privilege then null; end $$; -- B9: direct write revoked
 select throws_ok($$insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-0000-0000-0000000000a3', 'records', 'edit')$$, '42501', null, 'member cannot grant self permissions');
 select throws_ok($$insert into public.memberships (organization_id, user_id, role) values
@@ -89,8 +89,8 @@ select throws_ok($$delete from public.memberships where id = '20000000-0000-0000
   '42501', null, 'admin cannot remove an owner');
 select lives_ok($$update public.memberships set role = 'leader' where id = '20000000-0000-0000-0000-0000000000a3'$$,
   'admin can change a member role');
-select lives_ok($$update public.module_permissions set access = 'edit' where membership_id = '20000000-0000-0000-0000-0000000000a3' and module = 'payroll'$$,
-  'admin can change member permissions');
+select lives_ok($$select public.set_member_permissions('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-0000000000a3', '{"payroll":"edit","calendar":"edit"}')$$,
+  'admin can change member permissions (B9: through set_member_permissions)');
 select throws_ok($$insert into public.memberships (organization_id, user_id, role) values
   ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000c1', 'member')$$,
   '42501', null, 'admin cannot attach users directly (invitations only)');

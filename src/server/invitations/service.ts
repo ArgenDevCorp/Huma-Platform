@@ -1,5 +1,6 @@
 import { getRequestUrl } from "@tanstack/react-start/server";
-import { createAdminClient } from "../supabase";
+import { compactMatrix, mapOrgMember } from "@/lib/admin/mapping";
+import type { PermissionMatrix } from "@/lib/admin/types";
 import { writeAudit } from "./audit";
 import { InvitationError, type AdminContext } from "./context";
 import { canGrantRole, type MemberRole } from "./roles";
@@ -34,35 +35,24 @@ export function appUrl(): string {
   }
 }
 
+/**
+ * Members of the active organization in one call: `list_org_members` (security definer,
+ * owner/admin only) returns role, status, names and the email read from auth.users.
+ */
 export async function listMembers(ctx: AdminContext): Promise<MemberRow[]> {
-  const { data, error } = await ctx.db
-    .from("memberships")
-    .select("id, user_id, role, status")
-    .eq("organization_id", ctx.orgId)
-    .order("created_at");
-  if (error) throw new InvitationError("failed");
-  const ids = data.map((m) => m.user_id as string);
-  const { data: profiles } = ids.length
-    ? await ctx.db.from("profiles").select("user_id, first_name, last_name").in("user_id", ids)
-    : { data: [] };
-  const byId = new Map((profiles ?? []).map((p) => [p.user_id as string, p]));
-  // Emails live in auth.users, which RLS cannot expose. Read them with the admin client,
-  // limited to the user ids the caller already saw through RLS.
-  const admin = createAdminClient();
-  const emails = await Promise.all(
-    ids.map(async (uid) => (await admin.auth.admin.getUserById(uid)).data.user?.email ?? null),
-  );
-  return data.map((m, i) => {
-    const p = byId.get(m.user_id as string);
+  const { data, error } = await ctx.db.rpc("list_org_members", { p_org: ctx.orgId });
+  if (error) throw new InvitationError(error.code === "42501" ? "forbidden" : "failed");
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => {
+    const m = mapOrgMember(r, ctx.userId);
     return {
-      membershipId: m.id as string,
-      userId: m.user_id as string,
-      firstName: (p?.first_name as string | null) ?? null,
-      lastName: (p?.last_name as string | null) ?? null,
-      email: emails[i],
-      role: m.role as MemberRole,
-      status: m.status as MemberRow["status"],
-      isSelf: m.user_id === ctx.userId,
+      membershipId: m.membershipId,
+      userId: m.userId,
+      firstName: m.firstName,
+      lastName: m.lastName,
+      email: m.email,
+      role: m.role,
+      status: m.status,
+      isSelf: m.isSelf,
     };
   });
 }
@@ -88,9 +78,12 @@ export async function listInvitations(ctx: AdminContext): Promise<InvitationRow[
 
 export async function createInvitation(
   ctx: AdminContext,
-  input: { email: string; role: MemberRole },
+  input: { email: string; role: MemberRole; permissions?: PermissionMatrix },
 ): Promise<{ id: string; link: string; expiresAt: string }> {
   if (!canGrantRole(ctx.role, input.role)) throw new InvitationError("forbidden");
+  // Owners and admins have full access by role: a matrix for them is meaningless.
+  const hasMatrix = input.role === "leader" || input.role === "member";
+  const permissions = hasMatrix ? compactMatrix(input.permissions ?? {}) : {};
   const email = input.email.trim().toLowerCase();
   const token = generateInviteToken();
   const expiresAt = inviteExpiry();
@@ -103,6 +96,7 @@ export async function createInvitation(
       invited_by: ctx.userId,
       token_hash: await hashInviteToken(token),
       expires_at: expiresAt,
+      module_permissions: permissions,
     })
     .select("id")
     .single();
@@ -113,7 +107,7 @@ export async function createInvitation(
     action: "invitation.created",
     targetType: "invitation",
     targetId: data.id as string,
-    metadata: { email, role: input.role },
+    metadata: { email, role: input.role, permissions },
   });
   return { id: data.id as string, link: acceptInviteLink(appUrl(), token), expiresAt };
 }

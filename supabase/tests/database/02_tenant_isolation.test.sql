@@ -90,13 +90,13 @@ select throws_ok($$insert into public.audit_log (organization_id, action) values
 select throws_ok($$select private.write_audit('10000000-0000-0000-0000-000000000002', 'forged')$$,
   '42501', null, 'cannot write audit entries for org 2');
 
-update public.organizations set name = 'hacked' where id = '10000000-0000-0000-0000-000000000002';
+do $$ begin update public.organizations set name = 'hacked' where id = '10000000-0000-0000-0000-000000000002'; exception when insufficient_privilege then null; end $$; -- B9: direct write revoked
 update public.memberships set role = 'admin' where id = '20000000-0000-0000-0000-0000000000b2';
-update public.module_permissions set access = 'none' where membership_id = '20000000-0000-0000-0000-0000000000b2';
+do $$ begin update public.module_permissions set access = 'none' where membership_id = '20000000-0000-0000-0000-0000000000b2'; exception when insufficient_privilege then null; end $$; -- B9: direct write revoked
 update public.invitations set revoked_at = now() where id = '30000000-0000-0000-0000-000000000002';
 update public.profiles set first_name = 'hacked' where user_id = '00000000-0000-0000-0000-0000000000b1';
 delete from public.memberships where organization_id = '10000000-0000-0000-0000-000000000002';
-delete from public.module_permissions where membership_id = '20000000-0000-0000-0000-0000000000b2';
+do $$ begin delete from public.module_permissions where membership_id = '20000000-0000-0000-0000-0000000000b2'; exception when insufficient_privilege then null; end $$; -- B9: direct write revoked
 delete from public.invitations where organization_id = '10000000-0000-0000-0000-000000000002';
 -- co-member profile is readable but not writable.
 update public.profiles set first_name = 'hacked' where user_id = '00000000-0000-0000-0000-0000000000a3';

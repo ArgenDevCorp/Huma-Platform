@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,14 +17,10 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Plus,
   ShieldCheck,
   Pencil,
-  Trash2,
   Mail,
   Sparkles,
-  Settings2,
-  UserPlus,
   CreditCard,
   CalendarClock,
   ArrowUpRight,
@@ -53,7 +50,7 @@ import {
   writePlanId,
   type Plan,
 } from "@/lib/plans";
-import { usePayrollModel } from "@/lib/people/hooks";
+import { useActiveOrg, usePayrollModel } from "@/lib/people/hooks";
 import { translate, useT } from "@/lib/i18n";
 import {
   Select,
@@ -66,13 +63,29 @@ import {
   changeMemberRole as changeMemberRoleFn,
   createInvitation as createInvitationFn,
   listInvitations as fetchInvitations,
-  listMembers as fetchMembers,
   revokeInvitation as revokeInvitationFn,
   suspendMember as suspendMemberFn,
-  type InvitationRow,
   type MemberRole,
-  type MemberRow,
 } from "@/lib/invitations.functions";
+import { useMemberPermissionsMutation, useOrgMembers } from "@/lib/admin/hooks";
+import { adminKeys } from "@/lib/admin/queries";
+import { compactMatrix } from "@/lib/admin/mapping";
+import {
+  PERMISSION_PRESETS,
+  detectPreset,
+  presetMatrix,
+  type PermissionPreset,
+} from "@/lib/admin/permission-presets";
+import {
+  ACCESS_LEVELS,
+  MATRIX_MODULES,
+  adminErrorCode,
+  hasMatrix,
+  type FullPermissionMatrix,
+  type MatrixModule,
+  type OrgMemberRow,
+} from "@/lib/admin/types";
+import type { AccessLevel } from "@/lib/people/types";
 
 export const Route = createFileRoute("/dashboard/admin")({
   head: () => humaHead(translate("admin.meta.title"), translate("admin.meta.description")),
@@ -80,47 +93,23 @@ export const Route = createFileRoute("/dashboard/admin")({
 });
 
 const VIOLET = "#3A1747";
-const TURQ = "#3A1747";
 
-/** Platform modules on which permissions are defined. */
-const MODULES = [
-  "Inicio",
-  "Onboarding",
-  "Nómina",
-  "Legajos",
-  "Documentos",
-  "Offboarding",
-  "Calendarios",
-  "Analytics",
-  "Encuestas",
-  "Plantillas",
-  "Administración",
-  "Ajustes",
-] as const;
-
-/** Display keys for the module identifiers (the identifiers are stored as permission keys). */
-const MODULE_LABEL_KEYS: Record<(typeof MODULES)[number], string> = {
-  Inicio: "admin.modules.home",
-  Onboarding: "admin.modules.onboarding",
-  Nómina: "admin.modules.payroll",
-  Legajos: "admin.modules.records",
-  Documentos: "admin.modules.documents",
-  Offboarding: "admin.modules.offboarding",
-  Calendarios: "admin.modules.calendars",
-  Analytics: "admin.modules.analytics",
-  Encuestas: "admin.modules.surveys",
-  Plantillas: "admin.modules.templates",
-  Administración: "admin.modules.admin",
-  Ajustes: "admin.modules.settings",
+/** Display keys of the matrix modules (database values → i18n). */
+const MODULE_LABEL_KEYS: Record<MatrixModule, string> = {
+  home: "admin.modules.home",
+  onboarding: "admin.modules.onboarding",
+  payroll: "admin.modules.payroll",
+  records: "admin.modules.records",
+  documents: "admin.modules.documents",
+  offboarding: "admin.modules.offboarding",
+  calendar: "admin.modules.calendars",
+  analytics: "admin.modules.analytics",
+  surveys: "admin.modules.surveys",
+  templates: "admin.modules.templates",
 };
 
-type PermLevel = "Ver" | "Editar" | "Sin acceso";
-/** Display keys for the stored permission levels. */
-const PERM_LEVEL_KEYS: Record<PermLevel, string> = {
-  Ver: "admin.permLevels.view",
-  Editar: "admin.permLevels.edit",
-  "Sin acceso": "admin.permLevels.none",
-};
+/** Display order of the levels in the matrix (as in the previous design). */
+const LEVEL_ORDER: AccessLevel[] = ["view", "edit", "none"];
 
 /** Renders a translated message, turning <b>...</b> segments into bold text. */
 function rich(msg: string): ReactNode {
@@ -134,167 +123,96 @@ function rich(msg: string): ReactNode {
       ),
     );
 }
-const PERM_LEVELS: PermLevel[] = ["Ver", "Editar", "Sin acceso"];
-type PermMap = Record<string, PermLevel>;
 
-const allPerms = (level: PermLevel): PermMap =>
-  Object.fromEntries(MODULES.map((m) => [m, level])) as PermMap;
+/** Translated message of a rejected server function. */
+function errorMessage(error: unknown): string {
+  return translate(`admin.apiErrors.${adminErrorCode(error)}`);
+}
 
-type Person = {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  initials: string;
-  kind: "admin" | "collab";
-  external?: boolean;
-  perms: PermMap;
-};
-
-const initialPeople: Person[] = [
-  {
-    id: "a1",
-    name: "Sofía Almeida",
-    email: "sofia@huma.app",
-    role: "Admin de RRHH",
-    initials: "SA",
-    kind: "admin",
-    perms: allPerms("Editar"),
-  },
-  {
-    id: "a2",
-    name: "Florencia Méndez",
-    email: "flor@huma.app",
-    role: "People Lead",
-    initials: "FM",
-    kind: "admin",
-    perms: allPerms("Editar"),
-  },
-  {
-    id: "c1",
-    name: "Mateo Rivera",
-    email: "mateo@huma.app",
-    role: "Product Designer",
-    initials: "MR",
-    kind: "collab",
-    perms: { ...allPerms("Ver"), Administración: "Sin acceso", Ajustes: "Sin acceso" },
-  },
-  {
-    id: "c2",
-    name: "Camila Torres",
-    email: "camila@huma.app",
-    role: "People Analyst",
-    initials: "CT",
-    kind: "collab",
-    perms: { ...allPerms("Ver"), Nómina: "Editar", Administración: "Sin acceso" },
-  },
-  {
-    id: "c3",
-    name: "Noah Becker",
-    email: "noah@huma.app",
-    role: "DevOps",
-    initials: "NB",
-    kind: "collab",
-    perms: { ...allPerms("Sin acceso"), Inicio: "Ver", Calendarios: "Ver" },
-  },
-];
-
-const PEOPLE_KEY = "huma-admin-people";
-
-const initialsOf = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("") || "?";
-
-function PersonCard({
-  p,
-  manageMode,
-  onEdit,
-  onDelete,
+/** Editable 10-module matrix (same design as the former local dialog). */
+function PermissionMatrixEditor({
+  value,
+  onSet,
+  disabled,
 }: {
-  p: Person;
-  manageMode: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
+  value: FullPermissionMatrix;
+  onSet: (module: MatrixModule, level: AccessLevel) => void;
+  disabled?: boolean;
 }) {
   const { t } = useT();
   return (
-    <Card className="flex items-center gap-4 p-4">
-      <div
-        className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-sm font-bold text-white"
-        style={{ background: p.kind === "admin" ? VIOLET : TURQ }}
-      >
-        {p.initials}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{p.name}</p>
-        <p className="truncate text-xs text-primary">{p.email}</p>
-        <p className="truncate text-xs text-muted-foreground">{p.role}</p>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        {p.kind === "admin" ? (
-          <Badge className="gap-1 text-[11px]" style={{ background: "#A9C9EE", color: VIOLET }}>
-            <ShieldCheck className="h-3 w-3" /> {t("admin.card.fullAccess")}
-          </Badge>
-        ) : (
-          <Badge className="text-[11px]" style={{ background: "#A9C9EE", color: TURQ }}>
-            {t("admin.card.customPerms")}
-          </Badge>
-        )}
-        {p.external && (
-          <Badge variant="outline" className="text-[10px]">
-            {t("admin.card.external")}
-          </Badge>
-        )}
-        {manageMode && (
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={onEdit}>
-              <Pencil className="h-3 w-3" /> {t("admin.card.perms")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 gap-1 text-[11px] text-destructive"
-              onClick={onDelete}
-            >
-              <Trash2 className="h-3 w-3" /> {t("admin.card.remove")}
-            </Button>
+    <div className="max-h-[55vh] space-y-1.5 overflow-y-auto pr-1">
+      {MATRIX_MODULES.map((m) => (
+        <div
+          key={m}
+          className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5"
+        >
+          <span className="text-sm font-medium">{t(MODULE_LABEL_KEYS[m])}</span>
+          <div className="flex gap-1" role="radiogroup" aria-label={t(MODULE_LABEL_KEYS[m])}>
+            {LEVEL_ORDER.filter((l) => ACCESS_LEVELS.includes(l)).map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                role="radio"
+                aria-checked={value[m] === lvl}
+                disabled={disabled}
+                onClick={() => onSet(m, lvl)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  value[m] === lvl
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border text-muted-foreground hover:bg-muted",
+                )}
+              >
+                {t(`admin.permLevels.${lvl}`)}
+              </button>
+            ))}
           </div>
-        )}
-      </div>
-    </Card>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Preset selector that fills the matrix; editing the matrix by hand switches to "custom". */
+function PresetSelect({
+  preset,
+  onChange,
+}: {
+  preset: PermissionPreset;
+  onChange: (preset: PermissionPreset) => void;
+}) {
+  const { t } = useT();
+  return (
+    <Select value={preset} onValueChange={(v) => onChange(v as PermissionPreset)}>
+      <SelectTrigger className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {PERMISSION_PRESETS.map((p) => (
+          <SelectItem key={p} value={p}>
+            {t(`admin.members.presets.${p}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
 function Admin() {
   const { t } = useT();
-  const [people, setPeople] = useState<Person[]>(initialPeople);
   const [planId, setPlanId] = useState<Plan["id"]>("pro");
-  // Users, permissions and plan are stored locally.
-  const [loaded, setLoaded] = useState(false);
   const today = new Date().toLocaleDateString("sv-SE");
   const [billing, setBilling] = useState<Billing | null>(null);
   const [fx, setFx] = useState<FxRates | null>(null);
   // The price depends on the payroll's active employees (server roster).
   const seats = usePayrollModel().active.length;
+  // Admin count for the plan limits (B7 moves the limits to the server).
+  const membersQuery = useOrgMembers();
+  const members = membersQuery.data ?? [];
+  const adminCount = members.filter((m) => !hasMatrix(m.role)).length;
+  const collabCount = members.length - adminCount;
   useEffect(() => {
-    // "Resumen" was renamed "Inicio": permissions saved under the old name are kept.
-    try {
-      const raw = localStorage.getItem(PEOPLE_KEY);
-      if (raw)
-        setPeople(
-          (JSON.parse(raw) as Person[]).map((p) =>
-            p.perms.Resumen && !p.perms.Inicio
-              ? { ...p, perms: { ...p.perms, Inicio: p.perms.Resumen } }
-              : p,
-          ),
-        );
-    } catch {
-      /* unreadable data: the sample ones are used */
-    }
     // Bring monthly charges up to date and apply the scheduled downgrade if it is due.
     const stored = readPlanId();
     const settled = settleBilling(readBilling(stored, today, seats), stored, today, seats);
@@ -305,17 +223,8 @@ function Admin() {
     if (settled.applied)
       toast.info(translate("admin.toasts.planApplied", { plan: settled.applied.name }));
     getExchangeRates().then(setFx);
-    setLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today]);
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem(PEOPLE_KEY, JSON.stringify(people));
-    } catch {
-      /* storage unavailable */
-    }
-  }, [people, loaded]);
   const plan = PLANS.find((p) => p.id === planId) ?? PLANS[1];
   // Choosing a plan opens the confirmation with what will be charged.
   const [target, setTarget] = useState<Plan | null>(null);
@@ -374,70 +283,7 @@ function Admin() {
     saveBilling({ ...billing, scheduled: undefined });
     toast.success(t("admin.toasts.keepPlan", { plan: plan.name }));
   };
-  const [manageMode, setManageMode] = useState(false);
   const [planModalOpen, setPlanModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Person | null>(null);
-  const [draftPerms, setDraftPerms] = useState<PermMap>(allPerms("Ver"));
-  const [inviteKind, setInviteKind] = useState<"admin" | "collab" | null>(null);
-  const [inviteName, setInviteName] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("");
-
-  const admins = people.filter((p) => p.kind === "admin");
-  const collabs = people.filter((p) => p.kind === "collab");
-
-  const openEdit = (p: Person) => {
-    setEditing(p);
-    setDraftPerms({ ...p.perms });
-  };
-
-  const savePerms = () => {
-    if (!editing) return;
-    setPeople((prev) => prev.map((p) => (p.id === editing.id ? { ...p, perms: draftPerms } : p)));
-    toast.success(t("admin.toasts.permsUpdated", { name: editing.name }));
-    setEditing(null);
-  };
-
-  const submitInvite = () => {
-    if (!inviteKind) return;
-    if (inviteKind === "admin" && admins.length >= plan.admins) {
-      toast.error(t("admin.toasts.adminLimit", { plan: plan.name, max: plan.admins }));
-      return;
-    }
-    const email = inviteEmail.trim().toLowerCase();
-    if (!inviteName.trim() || !/^\S+@\S+\.\S+$/.test(email)) {
-      toast.error(t("admin.toasts.invalidInvite"));
-      return;
-    }
-    const isExternal = !email.endsWith("@huma.app");
-    setPeople((prev) => [
-      ...prev,
-      {
-        id: `p-${Date.now()}`,
-        name: inviteName.trim(),
-        email,
-        role:
-          inviteRole.trim() ||
-          (inviteKind === "admin"
-            ? t("admin.invite.defaultAdminRole")
-            : t("admin.invite.defaultCollabRole")),
-        initials: initialsOf(inviteName),
-        kind: inviteKind,
-        external: inviteKind === "admin" && isExternal,
-        perms: inviteKind === "admin" ? allPerms("Editar") : allPerms("Ver"),
-      },
-    ]);
-    toast.success(t("admin.toasts.inviteSent", { email }));
-    setInviteKind(null);
-    setInviteName("");
-    setInviteEmail("");
-    setInviteRole("");
-  };
-
-  const removePerson = (p: Person) => {
-    setPeople((prev) => prev.filter((x) => x.id !== p.id));
-    toast.success(t("admin.toasts.accessRemoved", { name: p.name }));
-  };
 
   return (
     <div className="space-y-8">
@@ -446,53 +292,32 @@ function Admin() {
         <p className="text-sm text-muted-foreground">{t("admin.subtitle")}</p>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Button className="gap-1.5" onClick={() => setInviteKind("admin")}>
-          <Plus className="h-4 w-4" /> {t("admin.actions.addAdmin")}
-        </Button>
-        <Button className="gap-1.5" variant="secondary" onClick={() => setInviteKind("collab")}>
-          <UserPlus className="h-4 w-4" /> {t("admin.actions.addCollab")}
-        </Button>
-        <Button
-          variant={manageMode ? "default" : "outline"}
-          className="gap-1.5"
-          onClick={() => setManageMode((v) => !v)}
-        >
-          <Settings2 className="h-4 w-4" />{" "}
-          {manageMode ? t("admin.actions.finishManaging") : t("admin.actions.managePerms")}
-        </Button>
-      </div>
+      <UsersAndInvitations
+        members={members}
+        state={
+          membersQuery.isPending
+            ? "loading"
+            : membersQuery.isError
+              ? ["unauthenticated", "forbidden"].includes(adminErrorCode(membersQuery.error))
+                ? "unavailable"
+                : "error"
+              : "ready"
+        }
+        adminCount={adminCount}
+        adminLimit={plan.admins}
+        planName={plan.name}
+      />
 
-      <UsersAndInvitations />
-
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-1 rounded-full" style={{ background: VIOLET }} />
-          <h2 className="text-lg font-bold uppercase tracking-tight">
-            {t("admin.sections.currentAdmins")}
-          </h2>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {admins.map((p) => (
-            <PersonCard
-              key={p.id}
-              p={p}
-              manageMode={manageMode}
-              onEdit={() => openEdit(p)}
-              onDelete={() => removePerson(p)}
-            />
-          ))}
-        </div>
-
+      {membersQuery.isSuccess && (
         <Card className="flex flex-wrap items-center justify-between gap-3 border-dashed p-4">
           <div>
             <p className="text-sm">
               {rich(
                 t("admin.planSummary", {
                   plan: plan.name,
-                  admins: admins.length,
+                  admins: adminCount,
                   max: plan.admins,
-                  collabs: collabs.length,
+                  collabs: collabCount,
                 }),
               )}
             </p>
@@ -502,27 +327,7 @@ function Admin() {
             <Sparkles className="h-4 w-4" /> {t("admin.actions.changePlan")}
           </Button>
         </Card>
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-1 rounded-full" style={{ background: TURQ }} />
-          <h2 className="text-lg font-bold uppercase tracking-tight">
-            {t("admin.sections.peopleWithPerms")}
-          </h2>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {collabs.map((p) => (
-            <PersonCard
-              key={p.id}
-              p={p}
-              manageMode={manageMode}
-              onEdit={() => openEdit(p)}
-              onDelete={() => removePerson(p)}
-            />
-          ))}
-        </div>
-      </section>
+      )}
 
       {billing &&
         (() => {
@@ -695,115 +500,6 @@ function Admin() {
         </Card>
       </section>
 
-      {/* Permission matrix by module */}
-      <Dialog
-        open={!!editing}
-        onOpenChange={(v) => {
-          if (!v) setEditing(null);
-        }}
-      >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="uppercase tracking-tight">
-              {t("admin.permsDialog.title")}
-            </DialogTitle>
-            <DialogDescription>
-              {editing?.name} · {editing?.email}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[55vh] space-y-1.5 overflow-y-auto pr-1">
-            {MODULES.map((m) => (
-              <div
-                key={m}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5"
-              >
-                <span className="text-sm font-medium">{t(MODULE_LABEL_KEYS[m])}</span>
-                <div className="flex gap-1">
-                  {PERM_LEVELS.map((lvl) => (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => setDraftPerms((prev) => ({ ...prev, [m]: lvl }))}
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                        draftPerms[m] === lvl
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border text-muted-foreground hover:bg-muted",
-                      )}
-                    >
-                      {t(PERM_LEVEL_KEYS[lvl])}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-          <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setEditing(null)}>
-              Cancelar
-            </Button>
-            <Button onClick={savePerms}>{t("admin.permsDialog.save")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Add admin / employee */}
-      <Dialog
-        open={!!inviteKind}
-        onOpenChange={(v) => {
-          if (!v) setInviteKind(null);
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="uppercase tracking-tight">
-              {inviteKind === "admin" ? t("admin.actions.addAdmin") : t("admin.actions.addCollab")}
-            </DialogTitle>
-            <DialogDescription>
-              {inviteKind === "admin"
-                ? t("admin.invite.adminDescription")
-                : t("admin.invite.collabDescription")}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="inv-name">{t("admin.invite.name")}</Label>
-              <Input
-                id="inv-name"
-                value={inviteName}
-                onChange={(e) => setInviteName(e.target.value)}
-                placeholder={t("admin.invite.namePlaceholder")}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="inv-email">{t("admin.invite.email")}</Label>
-              <Input
-                id="inv-email"
-                type="email"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder={t("admin.invite.emailPlaceholder")}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="inv-role">{t("admin.invite.role")}</Label>
-              <Input
-                id="inv-role"
-                value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value)}
-                placeholder={t("admin.invite.rolePlaceholder")}
-              />
-            </div>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setInviteKind(null)}>
-              Cancelar
-            </Button>
-            <Button onClick={submitInvite}>{t("admin.invite.send")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Plan change confirmation */}
       <Dialog
         open={!!target}
@@ -817,7 +513,7 @@ function Admin() {
             (() => {
               const q = planChangeQuote(plan, target, billing.since, today, seats);
               const up = q.kind === "upgrade";
-              const admins = people.filter((x) => x.kind === "admin").length;
+              const admins = adminCount;
               const overLimit = !up && admins > target.admins;
               return (
                 <>
@@ -1022,31 +718,46 @@ const MEMBER_ROLES: MemberRole[] = ["owner", "admin", "leader", "member"];
 const grantable = (actor: MemberRole | undefined): MemberRole[] =>
   actor === "owner" ? MEMBER_ROLES : actor === "admin" ? MEMBER_ROLES.slice(1) : [];
 
-/** Real organization members and invitations, backed by Supabase through server functions. */
-function UsersAndInvitations() {
+/** Real organization members (one table) and invitations, backed by the server. */
+function UsersAndInvitations({
+  members,
+  state,
+  adminCount,
+  adminLimit,
+  planName,
+}: {
+  members: OrgMemberRow[];
+  state: "loading" | "ready" | "unavailable" | "error";
+  adminCount: number;
+  adminLimit: number;
+  planName: string;
+}) {
   const { t } = useT();
-  const [members, setMembers] = useState<MemberRow[]>([]);
-  const [invites, setInvites] = useState<InvitationRow[]>([]);
-  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
+  const { orgId } = useActiveOrg();
+  const qc = useQueryClient();
+  const invitesKey = [...adminKeys.all(orgId), "invitations"] as const;
+  const invitesQuery = useQuery({
+    queryKey: invitesKey,
+    queryFn: () => fetchInvitations(),
+    enabled: state === "ready",
+  });
+  const invites = invitesQuery.data ?? [];
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MemberRole>("member");
+  const [inviteMatrix, setInviteMatrix] = useState<FullPermissionMatrix>(() =>
+    presetMatrix("read_only"),
+  );
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const [editing, setEditing] = useState<OrgMemberRow | null>(null);
+  const [draft, setDraft] = useState<FullPermissionMatrix>(() => presetMatrix("custom"));
+  const savePermissions = useMemberPermissionsMutation();
 
-  const reload = async () => {
-    try {
-      const [m, i] = await Promise.all([fetchMembers(), fetchInvitations()]);
-      setMembers(m);
-      setInvites(i);
-      setState("ready");
-    } catch (e) {
-      const code = e instanceof Error ? e.message : "";
-      setState(code === "unauthenticated" || code === "forbidden" ? "unavailable" : "error");
-    }
-  };
-  useEffect(() => {
-    void reload();
-  }, []);
+  const reload = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: adminKeys.members(orgId) }),
+      qc.invalidateQueries({ queryKey: invitesKey }),
+    ]);
 
   const me = members.find((m) => m.isSelf);
   const roles = grantable(me?.role);
@@ -1056,21 +767,33 @@ function UsersAndInvitations() {
       await action();
       toast.success(success);
       await reload();
-    } catch {
-      toast.error(t("admin.members.toasts.error"));
+    } catch (e) {
+      toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }
   };
+  const choosePreset = (p: PermissionPreset) => setInviteMatrix((prev) => presetMatrix(p, prev));
   const submit = () => {
     const value = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
       toast.error(t("admin.members.toasts.invalidEmail"));
       return;
     }
+    // Plan limit on admins stays local until B7.
+    if (!hasMatrix(role) && adminCount >= adminLimit) {
+      toast.error(t("admin.toasts.adminLimit", { plan: planName, max: adminLimit }));
+      return;
+    }
     void run(
       async () => {
-        const res = await createInvitationFn({ data: { email: value, role } });
+        const res = await createInvitationFn({
+          data: {
+            email: value,
+            role,
+            ...(hasMatrix(role) ? { permissions: compactMatrix(inviteMatrix) } : {}),
+          },
+        });
         setLink({ email: value, url: res.link });
         setEmail("");
       },
@@ -1081,6 +804,27 @@ function UsersAndInvitations() {
     if (!link) return;
     await navigator.clipboard.writeText(link.url);
     toast.success(t("admin.members.copied"));
+  };
+  const openPermissions = (m: OrgMemberRow) => {
+    if (!m.permissions) return;
+    setEditing(m);
+    setDraft({ ...m.permissions });
+  };
+  const memberName = (m: OrgMemberRow) =>
+    [m.firstName, m.lastName].filter(Boolean).join(" ") || m.email || t("admin.members.noName");
+  const save = () => {
+    if (!editing) return;
+    const target = editing;
+    savePermissions.mutate(
+      { membershipId: target.membershipId, permissions: compactMatrix(draft) },
+      {
+        onSuccess: () => {
+          toast.success(t("admin.toasts.permsUpdated", { name: memberName(target) }));
+          setEditing(null);
+        },
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    );
   };
   const roleLabel = (r: MemberRole) => t(`admin.members.roles.${r}`);
 
@@ -1105,13 +849,14 @@ function UsersAndInvitations() {
                   <th className="p-3">{t("admin.members.colEmail")}</th>
                   <th className="p-3">{t("admin.members.colRole")}</th>
                   <th className="p-3">{t("admin.members.colStatus")}</th>
+                  <th className="p-3">{t("admin.members.colAccess")}</th>
                   <th className="p-3 text-right">{t("admin.members.colActions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {members.length ? null : (
                   <tr>
-                    <td colSpan={5} className="p-3 text-muted-foreground">
+                    <td colSpan={6} className="p-3 text-muted-foreground">
                       {t("admin.members.empty")}
                     </td>
                   </tr>
@@ -1164,6 +909,23 @@ function UsersAndInvitations() {
                         <Badge variant={m.status === "active" ? "secondary" : "outline"}>
                           {t(`admin.members.status.${m.status}`)}
                         </Badge>
+                      </td>
+                      <td className="p-3">
+                        {m.permissions ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1"
+                            disabled={busy}
+                            onClick={() => openPermissions(m)}
+                          >
+                            <Pencil className="h-3 w-3" /> {t("admin.card.perms")}
+                          </Button>
+                        ) : (
+                          <Badge className="gap-1" style={{ background: "#A9C9EE", color: VIOLET }}>
+                            <ShieldCheck className="h-3 w-3" /> {t("admin.members.fullAccess")}
+                          </Badge>
+                        )}
                       </td>
                       <td className="p-3 text-right">
                         {locked ? null : (
@@ -1231,6 +993,24 @@ function UsersAndInvitations() {
                   </Select>
                 </div>
               </div>
+              {hasMatrix(role) ? (
+                <div className="space-y-2">
+                  <div className="space-y-1.5">
+                    <Label>{t("admin.members.initialPerms")}</Label>
+                    <PresetSelect preset={detectPreset(inviteMatrix)} onChange={choosePreset} />
+                    <p className="text-xs text-muted-foreground">
+                      {t("admin.members.initialPermsHint")}
+                    </p>
+                  </div>
+                  <PermissionMatrixEditor
+                    value={inviteMatrix}
+                    disabled={busy}
+                    onSet={(m, lvl) => setInviteMatrix((prev) => ({ ...prev, [m]: lvl }))}
+                  />
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("admin.members.fullAccessHint")}</p>
+              )}
               <Button className="gap-1.5" disabled={busy} onClick={submit}>
                 <Mail className="h-4 w-4" /> {t("admin.members.invite")}
               </Button>
@@ -1285,6 +1065,50 @@ function UsersAndInvitations() {
           </div>
         </>
       )}
+
+      {/* Permission matrix by module (leader/member only) */}
+      <Dialog
+        open={!!editing}
+        onOpenChange={(v) => {
+          if (!v && !savePermissions.isPending) setEditing(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="uppercase tracking-tight">
+              {t("admin.permsDialog.title")}
+            </DialogTitle>
+            <DialogDescription>
+              {editing ? memberName(editing) : null}
+              {editing?.email ? ` · ${editing.email}` : null}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label>{t("admin.members.preset")}</Label>
+            <PresetSelect
+              preset={detectPreset(draft)}
+              onChange={(p) => setDraft((prev) => presetMatrix(p, prev))}
+            />
+          </div>
+          <PermissionMatrixEditor
+            value={draft}
+            onSet={(m, lvl) => setDraft((prev) => ({ ...prev, [m]: lvl }))}
+            disabled={savePermissions.isPending}
+          />
+          <DialogFooter className="gap-2">
+            <Button
+              variant="ghost"
+              disabled={savePermissions.isPending}
+              onClick={() => setEditing(null)}
+            >
+              {t("admin.members.cancel")}
+            </Button>
+            <Button disabled={savePermissions.isPending} onClick={save}>
+              {t("admin.permsDialog.save")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

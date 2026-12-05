@@ -6,7 +6,8 @@ type Invitation = {
   id: string;
   organization_id: string;
   email: string;
-  role: "member";
+  role: "member" | "admin";
+  module_permissions: Record<string, string>;
   expires_at: string;
   accepted_at: string | null;
   revoked_at: string | null;
@@ -17,6 +18,8 @@ const state = vi.hoisted(() => ({
   invitation: null as unknown as Invitation,
   events: [] as string[],
   onLookup: null as null | (() => void),
+  permissionRows: [] as unknown[],
+  failPermissions: false,
 }));
 
 function invitationsTable() {
@@ -61,7 +64,23 @@ vi.mock("../supabase", () => ({
   createAdminClient: () => ({
     from: (table: string) => {
       if (table === "invitations") return invitationsTable();
+      if (table === "module_permissions") {
+        return {
+          insert: async (rows: unknown[]) => {
+            state.events.push("permissions");
+            if (state.failPermissions) return { error: { code: "XX000" } };
+            state.permissionRows = rows;
+            return { error: null };
+          },
+        };
+      }
       return {
+        delete: () => ({
+          eq: async () => {
+            state.events.push("deleteMembership");
+            return { error: null };
+          },
+        }),
         insert: () => ({
           select: () => ({
             single: async () => {
@@ -109,11 +128,14 @@ describe("acceptInvitation", () => {
   beforeEach(() => {
     state.events = [];
     state.onLookup = null;
+    state.permissionRows = [];
+    state.failPermissions = false;
     state.invitation = {
       id: "i1",
       organization_id: "o1",
       email: "new@test.local",
       role: "member",
+      module_permissions: {},
       expires_at: new Date(Date.now() + 86_400_000).toISOString(),
       accepted_at: null,
       revoked_at: null,
@@ -137,5 +159,38 @@ describe("acceptInvitation", () => {
     });
     expect(state.events).not.toContain("createUser");
     expect(state.events).not.toContain("deleteUser");
+  });
+
+  it("applies the invitation's module permissions to a new leader/member", async () => {
+    state.invitation.module_permissions = { home: "view", payroll: "edit", calendar: "none" };
+    await expect(acceptInvitation(input)).resolves.toEqual({ ok: true });
+    expect(state.events).toEqual(["claim", "createUser", "membership", "permissions"]);
+    expect(state.permissionRows).toEqual([
+      { membership_id: "m1", module: "home", access: "view" },
+      { membership_id: "m1", module: "payroll", access: "edit" },
+    ]);
+  });
+
+  it("never writes a matrix for owner/admin invitations", async () => {
+    state.invitation.role = "admin";
+    state.invitation.module_permissions = { home: "view" };
+    await expect(acceptInvitation(input)).resolves.toEqual({ ok: true });
+    expect(state.events).not.toContain("permissions");
+  });
+
+  it("rolls everything back when the permissions cannot be written", async () => {
+    state.invitation.module_permissions = { records: "view" };
+    state.failPermissions = true;
+    await expect(acceptInvitation(input)).resolves.toEqual({ ok: false, error: "failed" });
+    expect(state.events).toEqual([
+      "claim",
+      "createUser",
+      "membership",
+      "permissions",
+      "deleteMembership",
+      "unclaim",
+      "deleteUser",
+    ]);
+    expect(state.invitation.accepted_at).toBeNull();
   });
 });

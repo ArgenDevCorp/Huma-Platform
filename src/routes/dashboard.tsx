@@ -3,6 +3,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { requireSessionFn } from "@/lib/auth.functions";
 import { scopePeopleCacheToUser } from "@/lib/people/cache-scope";
 import { accessQueryOptions, rosterQueryOptions } from "@/lib/people/queries";
+import { organizationSettingsQueryOptions } from "@/lib/admin/queries";
 
 export const Route = createFileRoute("/dashboard")({
   // Runs on the server for the first load and as an RPC on client navigations;
@@ -24,6 +25,9 @@ export const Route = createFileRoute("/dashboard")({
     await Promise.all([
       context.queryClient.ensureQueryData(rosterQueryOptions(orgId)),
       context.queryClient.ensureQueryData(accessQueryOptions(orgId)),
+      // Display name and logo for the menu (B9). Not fatal: the shell falls back to the
+      // session's organization name.
+      context.queryClient.prefetchQuery(organizationSettingsQueryOptions(orgId)),
     ]);
   },
   component: DashboardShell,
