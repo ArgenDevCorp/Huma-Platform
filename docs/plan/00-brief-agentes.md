@@ -45,39 +45,39 @@ RPCs y hooks) y `docs/B3-DESIGN.md` (archivos, documentos, preboarding).
   lo edites, no lo borres y no dependas de él. Tampoco toques `.dev.vars.example` salvo que la
   tarea lo pida.
 - Exportá siempre los valores **locales** en la shell (los de la shell ganan sobre `.dev.vars`
-  tanto en `vite dev` como en los scripts `admin:*`):
+  tanto en `vite dev` como en los scripts `admin:*`). Con tu stack privado (ver abajo):
 
   ```bash
-  eval "$(bunx supabase status -o env | sed -n \
-    -e 's/^API_URL=/export SUPABASE_URL=/p' \
-    -e 's/^PUBLISHABLE_KEY=/export SUPABASE_PUBLISHABLE_KEY=/p' \
-    -e 's/^SECRET_KEY=/export SUPABASE_SECRET_KEY=/p')"
+  eval "$(bun run stack -- env --name <nombre> 2>/dev/null)"
   export APP_URL="http://<tu-host>.localhost:<puerto>"
-  echo "$SUPABASE_URL"   # tiene que ser http://127.0.0.1:443xx (o el puerto de tu stack privado)
+  echo "$SUPABASE_URL"   # tiene que ser http://127.0.0.1:<prefijo>21
   ```
 
   Si `echo` muestra un dominio `*.supabase.co`, **pará**: estás apuntando a staging.
 
 - Nunca corras scripts contra staging o producción salvo que la tarea lo pida de forma
-  explícita.
+  explícita. Los scripts `admin:*` imprimen al arrancar a qué host apuntan (`target: ...`) y
+  rechazan una `SUPABASE_URL` no local sin `--remote`. Para staging, las credenciales van en un
+  archivo **fuera del repo** y se pasan con `--env-file <ruta>` (no desde `.dev.vars`).
 
 **Supabase local**
 
 - El stack compartido usa los puertos 443xx (`supabase/config.jsonc`; Windows reserva los
   5432x). Requiere Docker.
-- Para tareas que cambian la base o necesitan `db reset`, usá un **stack privado** para no
-  romper a otros agentes:
-  1. Copiá `supabase/` a una carpeta de tu scratchpad (`<scratch>/stack-<nombre>/supabase`).
-  2. En la copia de `config.jsonc` cambiá `project_id` (por ejemplo `huma-<nombre>`), el
-     prefijo de todos los puertos 443xx (por ejemplo a 446xx) e `inspector_port`.
-  3. `bunx supabase start --workdir <scratch>/stack-<nombre>` y después `db reset`,
-     `test db`, `db lint` con el mismo `--workdir`. Antes de cada `db reset` volvé a copiar
-     `supabase/migrations` y `supabase/tests`.
-  4. Al terminar: `bunx supabase stop --no-backup --workdir <scratch>/stack-<nombre>`.
+- Para tareas que cambian la base o necesitan `db reset`, usá un **stack privado** con
+  `bun run stack -- <comando> --name <nombre> [--prefix 446]`:
+  - `start`: copia `supabase/` a `.stacks/<nombre>/supabase` (ignorado por git), cambia
+    `project_id` a `huma-<nombre>`, los puertos `443xx` a `<prefijo>xx` e `inspector_port`, y
+    levanta el stack. El prefijo por defecto sale del nombre (444–459); si un puerto está
+    ocupado o reservado por Windows falla con un mensaje claro: pasá otro `--prefix`.
+  - `reset`: vuelve a copiar `migrations/` y `tests/` y corre `db reset`.
+  - `test` / `lint`: `test db` / `db lint --schema public,private` (copian los tests antes).
+  - `env`: imprime los `export SUPABASE_URL=...` y las dos claves del stack.
+  - `stop`: `supabase stop --no-backup`. Hacelo siempre al terminar.
 - En el stack compartido: no hagas `db reset` ni `supabase stop` si no lo levantaste vos.
   Para probar, creá tu propia organización de prueba (`bun run admin:bootstrap` +
   `bun run admin:seed-demo`) y borrala al final.
-- Los tests pgTAP asumen una base vacía: corrélos después de un `db reset` en tu stack.
+- Los tests pgTAP asumen una base vacía: corrélos después de un `reset` en tu stack.
 
 **Servidor de desarrollo y navegador**
 

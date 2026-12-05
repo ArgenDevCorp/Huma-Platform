@@ -3,7 +3,8 @@
  *
  *   bun run admin:bootstrap -- --org "Acme" --slug acme --email owner@acme.com
  *
- * Reads SUPABASE_URL and SUPABASE_SECRET_KEY from the shell or .dev.vars; APP_URL
+ * Reads SUPABASE_URL and SUPABASE_SECRET_KEY from the shell, `--env-file <path>` or .dev.vars;
+ * refuses a non-local SUPABASE_URL without --remote (scripts/seed-guard.ts). APP_URL
  * (default http://localhost:8080) for the link. Never prints secrets. Idempotent: rerunning
  * reuses the organization and replaces the pending owner invitation for that email.
  */
@@ -14,23 +15,31 @@ import {
   hashInviteToken,
   inviteExpiry,
 } from "../src/server/invitations/tokens";
-import { adminClient, fail, loadDevVars } from "./env";
+import { adminClient, envFileOption, fail, loadEnv } from "./env";
+import { remoteGuardError, targetHost } from "./seed-guard";
 
 async function main() {
-  loadDevVars();
   const { values } = parseArgs({
     options: {
       org: { type: "string" },
       slug: { type: "string" },
       email: { type: "string" },
+      remote: { type: "boolean", default: false },
+      ...envFileOption,
     },
   });
+  loadEnv(values["env-file"]);
+  const url = process.env.SUPABASE_URL ?? "";
+  console.log(`target: ${targetHost(url)}`);
   const name = values.org?.trim();
   const slug = values.slug?.trim().toLowerCase();
   const email = values.email?.trim().toLowerCase();
   if (!name || !slug || !email) fail('usage: --org "Name" --slug name --email owner@x.com');
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) fail("slug must be lower-case words joined by -");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("invalid email");
+
+  const guard = remoteGuardError(url, values.remote === true, "write to it");
+  if (guard) fail(guard);
 
   const db = adminClient();
 

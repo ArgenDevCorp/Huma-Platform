@@ -4,6 +4,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- Per-run suffix for slugs and mails, so the file does not depend on an empty database.
+do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   reset role;
@@ -46,21 +49,21 @@ create or replace function pg_temp.file_json(id uuid, size bigint, mime text) re
 $$;
 
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner1@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a2', 'recview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a3', 'recedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a4', 'payedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a5', 'payview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a6', 'docview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a7', 'docedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a8', 'onbview@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a9', 'noperm@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000aa', 'onbedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000b1', 'owner2@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-0000000000a1', ('owner1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a2', ('recview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a3', ('recedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a4', ('payedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a5', ('payview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a6', ('docview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a7', ('docedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a8', ('onbview-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a9', ('noperm-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000aa', ('onbedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000b1', ('owner2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated');
 
 insert into public.organizations (id, name, slug) values
-  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one'),
-  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two');
+  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one-' || current_setting('test.run')),
+  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two-' || current_setting('test.run'));
 
 insert into public.memberships (id, organization_id, user_id, role)
 select ('20000000-0000-0000-0000-0000000000' || right(u.id::text, 2))::uuid,
@@ -68,7 +71,7 @@ select ('20000000-0000-0000-0000-0000000000' || right(u.id::text, 2))::uuid,
        else '10000000-0000-0000-0000-000000000001'::uuid end,
   u.id,
   case when right(u.id::text, 2) in ('a1', 'b1') then 'owner'::public.member_role else 'member'::public.member_role end
-from auth.users u where u.email like '%@test.local';
+from auth.users u where u.email like '%-' || current_setting('test.run') || '@test.local';
 
 insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-0000-0000-0000000000a2', 'records', 'view'),
@@ -106,7 +109,7 @@ create or replace function pg_temp.hits(bucket text) returns int language sql se
 $$;
 
 create or replace function pg_temp.audits(act text) returns int language sql security definer as $$
-  select count(*)::int from public.audit_log where action = act;
+  select count(*)::int from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = act;
 $$;
 
 create or replace function pg_temp.emp_path(emp uuid, id uuid) returns text language sql as $$
@@ -231,7 +234,7 @@ select pg_temp.logout();
 select is((select format('%s|%s|%s|%s|%s|%s|%s', consent_version, consent_locale, consent_text_sha256 = pg_temp.h('d'), consent_org_name,
   consent_ip, consent_user_agent, submitted_at is null) from public.preboarding_submissions where link_id = '65000000-0000-0000-0000-000000000001'),
   '2026-12-v1|es|t|Org One|10.2.0.1|UA test|t', 'consent stores version, locale, text hash, org name, IP and user agent');
-select is((select format('%s|%s|%s', organization_id, actor_user_id is null, metadata ->> 'consentVersion') from public.audit_log where action = 'preboarding.consented'),
+select is((select format('%s|%s|%s', organization_id, actor_user_id is null, metadata ->> 'consentVersion') from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = 'preboarding.consented'),
   '10000000-0000-0000-0000-000000000001|t|2026-12-v1', 'preboarding.consented audited without actor');
 select pg_temp.as_service();
 select is(public.preboarding_consent(pg_temp.h('1'), '2026-12-v1', 'en', pg_temp.h('e'), 'UA other', '10.2.0.2') ->> 'status', 'ok',
@@ -301,7 +304,7 @@ select is((select format('%s|%s', upload_count, upload_bytes) from public.preboa
   '2|3000', 'reservations consume quota, failed uploads included');
 select is((select files_submitted from public.preboarding_submissions where link_id = '65000000-0000-0000-0000-000000000001'), 1::smallint,
   'files_submitted counts committed files');
-select is((select format('%s|%s', actor_user_id is null, metadata ->> 'fileId') from public.audit_log where action = 'preboarding.file_uploaded'),
+select is((select format('%s|%s', actor_user_id is null, metadata ->> 'fileId') from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = 'preboarding.file_uploaded'),
   't|74000000-0000-0000-0000-000000000001', 'preboarding.file_uploaded audited without actor');
 
 update public.preboarding_links set upload_count = 10 where id = '65000000-0000-0000-0000-000000000001';
@@ -343,9 +346,9 @@ select is((select format('%s|%s', completed_at is not null, revoked_at is null) 
   't|t', 'the link is closed (completed, not revoked)');
 select is((select revoked_at is not null from public.preboarding_links where id = '65000000-0000-0000-0000-000000000006'), true,
   'other active links of the employee are revoked');
-select is((select format('%s|%s|%s', module, employee_id, params) from public.org_notifications),
+select is((select format('%s|%s|%s', module, employee_id, params) from public.org_notifications where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002')),
   'onboarding|50000000-0000-0000-0000-0000000000a1|{"files": 1, "fields": 2, "employeeName": "Ana Uno"}', 'one onboarding notification for HR');
-select is((select format('%s|%s|%s', actor_user_id is null, metadata -> 'fields', metadata ->> 'files') from public.audit_log where action = 'preboarding.submitted'),
+select is((select format('%s|%s|%s', actor_user_id is null, metadata -> 'fields', metadata ->> 'files') from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = 'preboarding.submitted'),
   't|["nationality", "phone"]|1', 'preboarding.submitted audited with field names and file count');
 select throws_ok($$update public.preboarding_submissions set files_submitted = 5 where link_id = '65000000-0000-0000-0000-000000000001'$$,
   '42501', 'preboarding submission is final', 'a submitted row is frozen');
@@ -401,7 +404,7 @@ select lives_ok($$select public.issue_preboarding_link('10000000-0000-0000-0000-
 select pg_temp.logout();
 select is((select string_agg(collect_sensitive::text, ',' order by token_hash) from public.preboarding_links where token_hash in (repeat('8', 64), repeat('9', 64))),
   'false,true', 'collect_sensitive stored per link');
-select is((select string_agg(metadata ->> 'collectSensitive', ',' order by id) from public.audit_log where action = 'preboarding_link.issued'),
+select is((select string_agg(metadata ->> 'collectSensitive', ',' order by id) from public.audit_log where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002') and action = 'preboarding_link.issued'),
   'false,true', 'issue audit carries collectSensitive');
 
 select * from finish();
