@@ -5,6 +5,7 @@ export default {
   loading: "Loading alerts…",
   error: "We couldn't load the leader alerts.",
   saved: "Alert saved",
+  invalidLeadDays: "Days in advance must be between 0 and {max}.",
   timezoneNote: "Sent at the chosen hour in the company timezone ({timezone}).",
   withoutLeader_one: "{count} active person has no leader with a work email: no alerts for them.",
   withoutLeader_other:
