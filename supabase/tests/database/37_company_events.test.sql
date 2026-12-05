@@ -63,7 +63,7 @@ create or replace function pg_temp.visible() returns int language sql as $$
   select count(*)::int from public.company_events;
 $$;
 
-select plan(37);
+select plan(39);
 
 -- ---------------------------------------------------------------- structure
 select ok((select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.company_events'::regclass),
@@ -166,6 +166,13 @@ select throws_ok($$select public.import_company_events('10000000-0000-0000-0000-
   'an invalid row rejects the whole import');
 select is((select count(*)::int from public.company_events where organization_id = '10000000-0000-0000-0000-000000000001'),
   4, 'the rejected import left nothing behind');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
+select throws_ok($$select public.import_company_events('10000000-0000-0000-0000-000000000001',
+  '[{"title": "X", "startsOn": "2026-01-05"}]')$$, '42501', null, 'owner of another org cannot import into org1');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select throws_ok($$select public.import_company_events('10000000-0000-0000-0000-000000000001',
+  '[{"title": "X", "startsOn": "2026-01-05"}]')$$, '42501', null, 'calendar:view cannot import');
 
 select pg_temp.logout();
 
