@@ -3,6 +3,7 @@
  * (T6: `email.automations`; B3 orphan files; B5 closings). Times are UTC.
  */
 import { emailAutomationsJob } from "../email/automations/job";
+import { leaderAlertsJob } from "../leader-alerts/job";
 import { supabaseQueue } from "../email/queue";
 import { defaultWorkerDeps } from "../email/runtime";
 import { drainOutbox } from "../email/worker";
@@ -23,6 +24,8 @@ export type CronJob = {
 export const cronJobs: CronJob[] = [
   // Before the drain, so what it enqueues goes out in the same tick.
   emailAutomationsJob,
+  // B13 part C: leader alerts (before the drain).
+  leaderAlertsJob,
   // B5: closes expired surveys, enqueues reminders and lifecycle invitations (before the drain).
   {
     name: "surveys.tick",
