@@ -83,16 +83,29 @@ export function SigningFlow({
     }
   };
 
-  const openDocument = () =>
-    run("view", async () => {
-      const r = await viewSignatureDocumentFn({ data: { token } });
+  const openDocument = () => {
+    // Open the tab inside the click: a window.open after the await is blocked as a popup
+    // (Safari/iOS always, Chrome often). The URL is filled in once the server answers.
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    return run("view", async () => {
+      let r: Awaited<ReturnType<typeof viewSignatureDocumentFn>>;
+      try {
+        r = await viewSignatureDocumentFn({ data: { token } });
+      } catch (err) {
+        tab?.close();
+        throw err;
+      }
+      if (r.status !== "ok") tab?.close();
       if (r.status === "ok") {
         setViewed(true);
-        window.open(r.url, "_blank", "noopener,noreferrer");
+        if (tab) tab.location.href = r.url;
+        else window.location.assign(r.url);
       } else if (r.status === "file_unavailable") {
         setNotice(t("signaturePublic.document.unavailable"));
       } else terminal(r.status);
     });
+  };
 
   const requestCode = () =>
     run("otp", async () => {
@@ -203,7 +216,13 @@ export function SigningFlow({
                 : t("signaturePublic.otp.send")}
           </Button>
           {step === "verify_code" && (
-            <div className="flex flex-wrap items-end gap-2">
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (busy === null && code.length === 6) void verifyCode();
+              }}
+            >
               <div className="space-y-1">
                 <Label htmlFor="sig-code">{t("signaturePublic.otp.label")}</Label>
                 <Input
@@ -216,12 +235,12 @@ export function SigningFlow({
                   className="w-40 font-mono tracking-widest"
                 />
               </div>
-              <Button onClick={verifyCode} disabled={busy !== null || code.length !== 6}>
+              <Button type="submit" disabled={busy !== null || code.length !== 6}>
                 {busy === "verify"
                   ? t("signaturePublic.otp.verifying")
                   : t("signaturePublic.otp.verify")}
               </Button>
-            </div>
+            </form>
           )}
         </Card>
       )}

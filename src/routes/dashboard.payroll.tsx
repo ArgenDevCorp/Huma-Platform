@@ -452,7 +452,7 @@ function PayrollPage() {
       if (
         !details.exitDate ||
         details.exitDate < person.joined ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.personalEmail) ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.personalEmail.trim()) ||
         (details.reason === "Otro" && !other.trim())
       ) {
         toast.error(t("payroll.toast.invalidExit"));
