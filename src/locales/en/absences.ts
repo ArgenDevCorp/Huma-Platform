@@ -113,6 +113,7 @@ export default {
     invalid: "Enter non-zero days (multiples of 0.5) and a reason.",
   },
   types: {
+    nameRequired: "Enter a name.",
     title: "Absence types",
     description:
       "The types that can be recorded. Only those that count against the balance subtract vacation days.",
