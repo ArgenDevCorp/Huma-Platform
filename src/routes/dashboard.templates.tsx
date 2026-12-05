@@ -1,13 +1,12 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { UseTemplateDialog, type MailTemplate } from "@/components/use-template-dialog";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
@@ -59,6 +58,11 @@ import {
   type TemplateRef,
 } from "@/lib/email-templates/types";
 import { TEMPLATE_VARIABLES } from "@/lib/email-templates/variables";
+import { isHtmlBody, htmlToText } from "@/lib/email-templates/rich-text";
+import { TemplateBodyPreview } from "@/components/templates/template-body-preview";
+
+/** TipTap is only needed to edit: separate chunk, loaded on demand. */
+const RichTemplateEditor = lazy(() => import("@/components/templates/rich-template-editor"));
 
 export const Route = createFileRoute("/dashboard/templates")({
   head: () => humaHead(translate("templates.head.title"), translate("templates.head.description")),
@@ -97,6 +101,11 @@ function renderPreview(text: string) {
     /\{\{(\w+)\}\}/g,
     (_, k) => (SAMPLE as Record<string, string>)[k] ?? `{{${k}}}`,
   );
+}
+
+/** True when a body (rich or plain) has visible text. */
+function hasBodyText(body: string): boolean {
+  return (isHtmlBody(body) ? htmlToText(body) : body).trim().length > 0;
 }
 
 type NewTemplateStep = "menu" | "from-existing" | "from-huma";
@@ -233,7 +242,7 @@ function Templates() {
   };
 
   const previewSubject = useMemo(() => (draft ? renderPreview(draft.subject) : ""), [draft]);
-  const previewBody = useMemo(() => (draft ? renderPreview(draft.body) : ""), [draft]);
+  const bodyEmpty = draft !== null && !hasBodyText(draft.body);
   const failed = !isLoading && !!error;
 
   const list = (
@@ -423,17 +432,35 @@ function Templates() {
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {tr("templates.editor.body")}
                   </label>
-                  <Textarea
-                    rows={12}
-                    maxLength={20000}
-                    value={draft.body}
-                    disabled={mode === "view"}
-                    onChange={(e) => setDraft({ ...draft, body: e.target.value })}
-                  />
+                  {mode === "edit" ? (
+                    <Suspense
+                      fallback={
+                        <div className="grid min-h-[19rem] place-items-center rounded-lg border border-border bg-muted/20 text-xs text-muted-foreground">
+                          {tr("templates.editor.loading")}
+                        </div>
+                      }
+                    >
+                      <RichTemplateEditor
+                        value={draft.body}
+                        variables={TEMPLATE_VARIABLES}
+                        ariaLabel={tr("templates.editor.body")}
+                        onChange={(body) => setDraft((d) => (d ? { ...d, body } : d))}
+                      />
+                    </Suspense>
+                  ) : (
+                    <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-border bg-muted/20 px-4 py-3">
+                      <TemplateBodyPreview body={draft.body} values={{}} />
+                    </div>
+                  )}
+                  {mode === "edit" && bodyEmpty && (
+                    <p className="text-xs text-destructive">{tr("templates.editor.empty")}</p>
+                  )}
                 </div>
-                <p className="text-[11px] text-muted-foreground">
-                  {tr("templates.editor.variablesHint")} <code>{"{{nombre}}"}</code>.
-                </p>
+                {mode === "edit" && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {tr("templates.editor.variablesHint")}
+                  </p>
+                )}
               </div>
 
               <div className="rounded-xl border border-border bg-muted/20 p-4">
@@ -444,9 +471,7 @@ function Templates() {
                   <p className="text-xs text-muted-foreground">{tr("templates.editor.subject")}</p>
                   <p className="font-semibold">{previewSubject}</p>
                   <div className="my-3 h-px bg-border" />
-                  <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
-                    {previewBody}
-                  </pre>
+                  <TemplateBodyPreview body={draft.body} values={SAMPLE} />
                 </div>
               </div>
             </div>
@@ -455,13 +480,17 @@ function Templates() {
             <Button variant="ghost" onClick={closeModal} className="gap-1.5">
               <X className="h-4 w-4" /> {tr("templates.actions.cancel")}
             </Button>
-            {canEdit && (
+            {canEdit && draft?.ref && (
               <Button variant="outline" onClick={duplicateDraft} className="gap-1.5">
                 <Copy className="h-4 w-4" /> {tr("templates.actions.duplicate")}
               </Button>
             )}
             {mode === "edit" && canEdit && (
-              <Button onClick={saveDraft} disabled={saving} className="gap-1.5">
+              <Button
+                onClick={saveDraft}
+                disabled={saving || bodyEmpty || !draft?.name.trim() || !draft?.subject.trim()}
+                className="gap-1.5"
+              >
                 <Save className="h-4 w-4" /> {tr("templates.actions.saveChanges")}
               </Button>
             )}

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authMiddleware } from "@/lib/auth.functions";
 import { withFilesContext } from "@/lib/files/server-fn";
 import { isoDate } from "@/lib/people/schemas";
+import { normalizeStoredBody } from "@/lib/email-templates/rich-text";
 
 const service = () => import("@/server/email/templates/service");
 
@@ -29,7 +30,8 @@ const oneLine = (max: number) =>
 const fields = z.object({
   name: oneLine(120),
   subject: oneLine(200),
-  body: z.string().min(1).max(20000),
+  // Rich bodies are rebuilt from the allowlist before they reach the database.
+  body: z.string().min(1).max(20000).transform(normalizeStoredBody).pipe(z.string().min(1)),
 });
 
 const ref = z.union([
