@@ -9,6 +9,6 @@ const isoDate = z
 export const analyticsPeopleInput = z.object({
   from: isoDate,
   to: isoDate,
-  area: z.string().trim().min(1).max(200).default("all"),
+  area: z.string().min(1).max(200).default("all"),
 });
 export type AnalyticsPeopleInput = z.input<typeof analyticsPeopleInput>;
