@@ -73,6 +73,9 @@ function AbsencesPage() {
   const [search, setSearch] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
   const [year, setYear] = useState(Number(today.slice(0, 4)));
+  // Free text while typing (a controlled number input would snap back on "202").
+  const [yearText, setYearText] = useState(today.slice(0, 4));
+  const yearValid = /^\d{4}$/.test(yearText) && +yearText >= 2000 && +yearText <= 2100;
   const [dialog, setDialog] = useState<{ open: boolean; absence: Absence | null }>({
     open: false,
     absence: null,
@@ -218,12 +221,23 @@ function AbsencesPage() {
               </div>
             </div>
             {!validRange ? (
-              <p className="text-sm text-destructive">{t("absences.form.invalidRange")}</p>
+              <p role="alert" className="text-sm text-destructive">
+                {t("absences.form.invalidRange")}
+              </p>
             ) : absences.isLoading ? (
               <p className="text-sm text-muted-foreground">{t("absences.loading")}</p>
+            ) : absences.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t("absences.list.loadError")}
+              </p>
             ) : (
               <AbsenceList
                 absences={rows}
+                emptyText={
+                  rows.length === 0 && (absences.data?.absences.length ?? 0) > 0
+                    ? t("absences.list.emptyFiltered")
+                    : undefined
+                }
                 types={typeList}
                 onEdit={(absence) => setDialog({ open: true, absence })}
               />
@@ -239,15 +253,27 @@ function AbsencesPage() {
                 type="number"
                 min={2000}
                 max={2100}
-                value={year}
+                value={yearText}
+                aria-invalid={!yearValid}
+                aria-describedby={yearValid ? undefined : "abs-year-error"}
                 onChange={(e) => {
+                  setYearText(e.target.value);
                   const n = Number(e.target.value);
-                  if (Number.isInteger(n) && n >= 2000 && n <= 2100) setYear(n);
+                  if (/^\d{4}$/.test(e.target.value) && n >= 2000 && n <= 2100) setYear(n);
                 }}
               />
+              {!yearValid && (
+                <p id="abs-year-error" className="text-xs text-destructive">
+                  {t("absences.balances.yearInvalid")}
+                </p>
+              )}
             </div>
             {balances.isLoading ? (
               <p className="text-sm text-muted-foreground">{t("absences.loading")}</p>
+            ) : balances.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t("absences.balances.loadError")}
+              </p>
             ) : (
               <BalanceTable balances={balanceRows} adjustments={balances.data?.adjustments ?? []} />
             )}

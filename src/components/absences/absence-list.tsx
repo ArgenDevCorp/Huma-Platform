@@ -19,18 +19,21 @@ import { useAbsenceAccess, useAbsenceMutations } from "@/lib/absences/hooks";
 import type { Absence, AbsenceType } from "@/lib/absences/types";
 import { downloadStoredFile } from "@/lib/files/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
-import { absenceTypeLabel, dayCount, formatDateRange, TypeDot } from "./shared";
+import { absenceTypeLabel, dayCount, formatDateRange, formatDays, TypeDot } from "./shared";
 
 export function AbsenceList({
   absences,
   types,
   showEmployee = true,
   onEdit,
+  emptyText,
 }: {
   absences: Absence[];
   types: AbsenceType[];
   showEmployee?: boolean;
   onEdit: (absence: Absence) => void;
+  /** Shown instead of the default empty text (e.g. when filters hide every row). */
+  emptyText?: string;
 }) {
   const { t, lang } = useT();
   const { canWrite, canDownloadProof } = useAbsenceAccess();
@@ -40,7 +43,9 @@ export function AbsenceList({
 
   if (absences.length === 0) {
     return (
-      <p className="py-6 text-center text-sm text-muted-foreground">{t("absences.list.empty")}</p>
+      <p className="py-6 text-center text-sm text-muted-foreground">
+        {emptyText ?? t("absences.list.empty")}
+      </p>
     );
   }
 
@@ -101,7 +106,10 @@ export function AbsenceList({
                     )}
                   </td>
                   <td className="py-2 pr-3 whitespace-nowrap">
-                    {t("absences.list.dayCount", { count: dayCount(a) })}
+                    {t("absences.list.dayCount", {
+                      count: dayCount(a),
+                      days: formatDays(dayCount(a), lang),
+                    })}
                   </td>
                   <td className="py-2 pr-3">
                     {a.proofFileId ? (
@@ -162,18 +170,30 @@ export function AbsenceList({
           </tbody>
         </table>
       </div>
-      <AlertDialog open={cancelling !== null} onOpenChange={(o) => !o && setCancelling(null)}>
+      <AlertDialog
+        open={cancelling !== null}
+        onOpenChange={(o) => !o && !cancel.isPending && setCancelling(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("absences.cancelDialog.title")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("absences.cancelDialog.body")}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {cancelling
+                ? t("absences.cancelDialog.bodyFor", {
+                    name: cancelling.employeeName,
+                    dates: formatDateRange(cancelling.startOn, cancelling.endOn, lang),
+                  })
+                : t("absences.cancelDialog.body")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("absences.form.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={cancel.isPending}
-              onClick={() => {
-                if (!cancelling) return;
+              onClick={(e) => {
+                // Keep the dialog open until the server answers (no double submit, no flicker).
+                e.preventDefault();
+                if (!cancelling || cancel.isPending) return;
                 cancel.mutate(cancelling.id, {
                   onSuccess: () => toast.success(t("absences.cancelDialog.done")),
                   onError: (err) => toast.error(t(`people.errors.${peopleErrorCode(err)}`)),

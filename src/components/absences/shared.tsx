@@ -39,6 +39,14 @@ export function formatDay(iso: string, lang: string): string {
   }).format(new Date(`${iso}T12:00:00Z`));
 }
 
+/** Day amounts (half days allowed) in the UI language: "1,5" in es, "1.5" in en. */
+export function formatDays(n: number, lang: string, signed = false): string {
+  return new Intl.NumberFormat(lang === "en" ? "en-US" : "es-AR", {
+    maximumFractionDigits: 1,
+    signDisplay: signed ? "exceptZero" : "auto",
+  }).format(n);
+}
+
 export function dayCount(a: {
   startOn: string;
   endOn: string;
