@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState, type FormEvent } from "react";
 import { translate, useT } from "@/lib/i18n";
+import { toast } from "sonner";
 import { requestPasswordResetFn } from "@/lib/auth.functions";
+import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
 
 export const Route = createFileRoute("/forgot-password")({
   head: () =>
@@ -22,18 +24,29 @@ function Forgot() {
   const [sent, setSent] = useState(false);
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  // Always shows the same confirmation, whether or not the account exists.
-  // Note: Supabase's default SMTP only delivers to the project team; real SMTP comes later.
+  // Turnstile is always required here when configured (B10 A3); null = not configured.
+  const siteKey = useAuthCaptchaSiteKey(true);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
+  // Always shows the same confirmation, whether or not the account exists. Only limit and
+  // captcha errors (which never depend on the account) are reported.
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await requestPasswordResetFn({ data: { email: email.trim().toLowerCase() } });
+      const result = await requestPasswordResetFn({
+        data: { email: email.trim().toLowerCase(), captchaToken: captchaToken || undefined },
+      });
+      if (!result.ok) {
+        setCaptchaReset((n) => n + 1);
+        toast.error(t(`auth.forgotPassword.errors.${result.error}`));
+        return;
+      }
+      setSent(true);
     } catch {
-      /* same answer regardless */
+      setSent(true);
     } finally {
       setSubmitting(false);
-      setSent(true);
     }
   };
   return (
@@ -65,7 +78,14 @@ function Forgot() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
-          <Button type="submit" className="w-full" disabled={submitting}>
+          {siteKey ? (
+            <AuthTurnstile siteKey={siteKey} resetKey={captchaReset} onToken={setCaptchaToken} />
+          ) : null}
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={submitting || siteKey === undefined || (!!siteKey && !captchaToken)}
+          >
             {t("auth.forgotPassword.submit")}
           </Button>
         </form>

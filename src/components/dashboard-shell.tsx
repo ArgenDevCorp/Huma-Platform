@@ -17,6 +17,7 @@ import {
   FileSignature,
   Menu,
   type LucideIcon,
+  UserRound,
 } from "lucide-react";
 import {
   Sheet,
@@ -367,6 +368,13 @@ export function DashboardShell() {
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
             <NotificationsPopover />
+            <Link
+              to="/dashboard/account"
+              className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <UserRound className="h-4 w-4" />
+              <span className="hidden sm:inline">{t("auth.account.menuLink")}</span>
+            </Link>
             <button
               type="button"
               onClick={onLogout}

@@ -5,7 +5,13 @@ const writeTokens = vi.fn();
 const session = { access_token: "at-new", refresh_token: "rt-new" };
 
 vi.mock("@tanstack/react-start/server", () => ({ getRequestUrl: () => new URL("https://x.test") }));
-vi.mock("../supabase", () => ({ createAdminClient: () => ({ auth: { admin: { signOut } } }) }));
+vi.mock("../supabase", () => ({
+  // rpc: the B10 A3 rate-limit counters (always under the limit here).
+  createAdminClient: () => ({
+    auth: { admin: { signOut } },
+    rpc: async () => ({ data: true, error: null }),
+  }),
+}));
 vi.mock("./audit", () => ({ writeAudit: vi.fn(async () => undefined) }));
 vi.mock("./session", () => ({ getSession: vi.fn() }));
 vi.mock("./cookies", () => ({
