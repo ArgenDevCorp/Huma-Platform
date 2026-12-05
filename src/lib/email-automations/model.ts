@@ -13,6 +13,7 @@ export const AUTOMATION_TYPES = [
   "first_month",
   "document_reminder",
   "preboarding_submitted_hr",
+  "onboarding_buddy_reminder",
 ] as const;
 export type AutomationType = (typeof AUTOMATION_TYPES)[number];
 
@@ -29,6 +30,10 @@ export const SUGGESTED_CATALOG_KEY: Record<DateAutomationType, string> = {
 
 export const DEFAULT_SEND_HOUR = 9;
 export const DEFAULT_REMINDER_DAYS = 3;
+/** B13: the buddy reminder looks this many days ahead by default (decision 10). */
+export const DEFAULT_BUDDY_REMINDER_DAYS = 2;
+/** Types with an `options.days` setting. */
+export const DAYS_AUTOMATIONS = ["document_reminder", "onboarding_buddy_reminder"] as const;
 export const MIN_REMINDER_DAYS = 1;
 export const MAX_REMINDER_DAYS = 30;
 
@@ -37,7 +42,10 @@ export type AutomationSetting = {
   enabled: boolean;
   templateId: string | null;
   sendHourLocal: number;
-  /** Only `document_reminder`: days after sending before the automatic reminder. */
+  /**
+   * `document_reminder`: days after sending before the automatic reminder.
+   * `onboarding_buddy_reminder`: days ahead of a step's due date (B13).
+   */
   reminderDays: number;
 };
 
@@ -71,11 +79,15 @@ export function defaultSetting(type: AutomationType): AutomationSetting {
     enabled: false,
     templateId: null,
     sendHourLocal: DEFAULT_SEND_HOUR,
-    reminderDays: DEFAULT_REMINDER_DAYS,
+    reminderDays: defaultDays(type),
   };
 }
 
-function reminderDays(options: unknown): number {
+function defaultDays(type: AutomationType): number {
+  return type === "onboarding_buddy_reminder" ? DEFAULT_BUDDY_REMINDER_DAYS : DEFAULT_REMINDER_DAYS;
+}
+
+function reminderDays(options: unknown, type: AutomationType): number {
   const days =
     options && typeof options === "object" ? (options as Record<string, unknown>).days : null;
   return typeof days === "number" &&
@@ -83,7 +95,7 @@ function reminderDays(options: unknown): number {
     days >= MIN_REMINDER_DAYS &&
     days <= MAX_REMINDER_DAYS
     ? days
-    : DEFAULT_REMINDER_DAYS;
+    : defaultDays(type);
 }
 
 /** Database rows → one setting per type, in a fixed order, defaults for missing rows. */
@@ -101,7 +113,7 @@ export function toAutomationSettings(rows: Record<string, unknown>[]): Automatio
         typeof hour === "number" && Number.isInteger(hour) && hour >= 0 && hour <= 23
           ? hour
           : DEFAULT_SEND_HOUR,
-      reminderDays: reminderDays(r.options),
+      reminderDays: reminderDays(r.options, type),
     };
   });
 }

@@ -197,10 +197,13 @@ function AutomationRow({
               </select>
             </div>
           )}
-          {setting.type === "document_reminder" && (
+          {(setting.type === "document_reminder" ||
+            setting.type === "onboarding_buddy_reminder") && (
             <div className="space-y-1">
               <Label htmlFor={`${id}-days`} className="text-xs">
-                {t("settings.automations.days")}
+                {setting.type === "onboarding_buddy_reminder"
+                  ? t("settings.automations.daysAhead")
+                  : t("settings.automations.days")}
               </Label>
               <Input
                 id={`${id}-days`}

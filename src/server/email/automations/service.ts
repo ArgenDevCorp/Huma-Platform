@@ -12,6 +12,7 @@ import { adoptedBody, toTemplateRow } from "../templates/service";
 import { EMAIL_TEMPLATE_CATALOG, catalogTemplate } from "../templates/catalog";
 import {
   DATE_AUTOMATIONS,
+  DAYS_AUTOMATIONS,
   SUGGESTED_CATALOG_KEY,
   toAutomationSettings,
   type AutomationPatch,
@@ -64,7 +65,10 @@ export function toRpcPatch(
 export function checkInput(input: SaveAutomationInput): void {
   const isDate = (DATE_AUTOMATIONS as readonly string[]).includes(input.type);
   if (input.template !== undefined && !isDate) throw new PeopleError("invalid");
-  if (input.reminderDays !== undefined && input.type !== "document_reminder") {
+  if (
+    input.reminderDays !== undefined &&
+    !(DAYS_AUTOMATIONS as readonly string[]).includes(input.type)
+  ) {
     throw new PeopleError("invalid");
   }
   if (input.sendHourLocal !== undefined && input.type === "preboarding_submitted_hr") {

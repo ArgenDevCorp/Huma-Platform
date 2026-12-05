@@ -692,3 +692,12 @@ bloquea **ofrecer encuestas a clientes**.
 - **Cargar el mail laboral de los líderes:** la alerta solo va al mail laboral del líder; el
   contador "personas sin líder con mail laboral" muestra a quién no le llegará.
 - **Revisar los meses de período de prueba** de la empresa (por defecto 6; 0 desactiva la alerta).
+
+### B13 B — Responsable de onboarding (buddy)
+
+- **Probar las pantallas en el navegador** (no se hizo): panel de buddy en Onboarding, marca
+  "tarea del buddy" en cada paso, editor del kit en Configuración y la página pública `/k/<token>`.
+- **Cargar el mail laboral de quienes vayan a ser buddy:** sin mail laboral no se puede asignar.
+- **Confirmar los desvíos del plan:** mails de sistema con textos es/en (no plantillas editables),
+  un link por asignación a una página con el kit, y RR.HH. sin descarga de archivos del kit dentro
+  de la app.

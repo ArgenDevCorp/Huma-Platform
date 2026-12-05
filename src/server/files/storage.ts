@@ -25,6 +25,11 @@ export function employeeObjectPath(orgId: string, employeeId: string, fileId: st
   return `${segment(orgId)}/employees/${segment(employeeId)}/${segment(fileId)}`;
 }
 
+/** B13: company-level files (buddy kit), outside any employee record. */
+export function orgResourceObjectPath(orgId: string, fileId: string): string {
+  return `${segment(orgId)}/org_resources/${segment(fileId)}`;
+}
+
 export function documentObjectPath(orgId: string, fileId: string): string {
   return `${segment(orgId)}/documents/${segment(fileId)}`;
 }

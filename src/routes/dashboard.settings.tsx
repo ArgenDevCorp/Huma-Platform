@@ -8,6 +8,7 @@ import { CompanySection } from "@/components/settings/company-section";
 import { EmailAutomationsSection } from "@/components/settings/email-automations";
 import { StructureSection } from "@/components/settings/structure-section";
 import { AbsenceTypesSection } from "@/components/settings/absence-types-section";
+import { BuddyKitSection } from "@/components/settings/buddy-kit-section";
 import { LeaderAlertsSection } from "@/components/settings/leader-alerts-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
@@ -92,6 +93,15 @@ function Settings() {
           description={t("settings.sections.structureDescription")}
         >
           <StructureSection canEdit={editsCatalog} />
+        </Section>
+      )}
+
+      {access.onboarding !== "none" && (
+        <Section
+          title={t("onboarding.buddyKit.sectionTitle")}
+          description={t("onboarding.buddyKit.sectionDescription")}
+        >
+          <BuddyKitSection canEdit={access.onboarding === "edit"} />
         </Section>
       )}
 
