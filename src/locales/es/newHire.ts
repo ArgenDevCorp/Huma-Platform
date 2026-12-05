@@ -49,6 +49,7 @@ export default {
     selfComplete: "Completa el colaborador",
   },
   placeholders: {
+    corpEmailOptional: "Mail laboral real (opcional)",
     role: "Elegí o escribí un puesto",
     dept: "Elegí o escribí un área",
     lead: "Buscá o escribí un nombre",
@@ -113,6 +114,8 @@ export default {
     startOnboarding: "Iniciar onboarding al guardar",
   },
   wizard: {
+    noWorkEmail:
+      "Sin mail laboral: las firmas van al mail personal y no recibe encuestas. Escribí el mail laboral real si existe.",
     title: "Alta de colaborador",
     description: "Paso {step} de 5 · {stepName} · Legajo {fileNumber}",
     suggested: "Sugerido: {email}",

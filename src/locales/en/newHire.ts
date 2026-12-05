@@ -49,6 +49,7 @@ export default {
     selfComplete: "Completed by employee",
   },
   placeholders: {
+    corpEmailOptional: "Real work email (optional)",
     role: "Choose or type a job title",
     dept: "Choose or type a department",
     lead: "Search or type a name",
@@ -114,6 +115,8 @@ export default {
     startOnboarding: "Start onboarding on save",
   },
   wizard: {
+    noWorkEmail:
+      "No work email: signature requests go to the personal email and no surveys are sent. Type the real work email if there is one.",
     title: "New hire",
     description: "Step {step} of 5 · {stepName} · Employee ID {fileNumber}",
     suggested: "Suggested: {email}",

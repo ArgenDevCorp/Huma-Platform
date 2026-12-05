@@ -80,7 +80,8 @@ export const hireInput = z
     employee: z.object({
       firstName: z.string().trim().min(1).max(100),
       lastName: text(100).default(""),
-      workEmail: email,
+      /** Optional: only what the user typed, never a generated address. */
+      workEmail: email.optional(),
       position: z.string().trim().min(1).max(120),
       departmentName: z.string().trim().min(1).max(100),
       country: text(100).optional(),
