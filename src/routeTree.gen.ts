@@ -20,6 +20,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthAcceptInviteRouteImport } from './routes/auth.accept-invite'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as DashboardAbsencesRouteImport } from './routes/dashboard.absences'
 import { Route as DashboardAccountRouteImport } from './routes/dashboard.account'
 import { Route as DashboardAdminRouteImport } from './routes/dashboard.admin'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
@@ -90,6 +91,11 @@ const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAbsencesRoute = DashboardAbsencesRouteImport.update({
+  id: '/absences',
+  path: '/absences',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardAccountRoute = DashboardAccountRouteImport.update({
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/reset-password'
+    | '/dashboard/absences'
     | '/dashboard/account'
     | '/dashboard/admin'
     | '/dashboard/analytics'
@@ -301,6 +311,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/reset-password'
+    | '/dashboard/absences'
     | '/dashboard/account'
     | '/dashboard/admin'
     | '/dashboard/analytics'
@@ -330,6 +341,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/reset-password'
+    | '/dashboard/absences'
     | '/dashboard/account'
     | '/dashboard/admin'
     | '/dashboard/analytics'
@@ -443,6 +455,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/absences': {
+      id: '/dashboard/absences'
+      path: '/absences'
+      fullPath: '/dashboard/absences'
+      preLoaderRoute: typeof DashboardAbsencesRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/account': {
@@ -561,6 +580,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface DashboardRouteChildren {
+  DashboardAbsencesRoute: typeof DashboardAbsencesRoute
   DashboardAccountRoute: typeof DashboardAccountRoute
   DashboardAdminRoute: typeof DashboardAdminRoute
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
@@ -577,6 +597,7 @@ interface DashboardRouteChildren {
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAbsencesRoute: DashboardAbsencesRoute,
   DashboardAccountRoute: DashboardAccountRoute,
   DashboardAdminRoute: DashboardAdminRoute,
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,

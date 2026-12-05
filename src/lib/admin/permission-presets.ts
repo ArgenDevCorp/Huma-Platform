@@ -1,4 +1,4 @@
-/** Invitation presets (B9, decision 4): each fills the full 10-module matrix. */
+/** Invitation presets (B9, decision 4): each fills the full 11-module matrix. */
 import type { AccessLevel } from "@/lib/people/types";
 import { MATRIX_MODULES, type FullPermissionMatrix, type MatrixModule } from "./types";
 
@@ -17,6 +17,7 @@ const HR_EDIT: readonly MatrixModule[] = [
   "documents",
   "offboarding",
   "calendar",
+  "absences",
 ];
 
 export function emptyMatrix(): FullPermissionMatrix {

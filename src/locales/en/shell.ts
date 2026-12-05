@@ -10,6 +10,7 @@ export default {
     analytics: "Analytics",
     surveys: "Surveys",
     templates: "Templates",
+    absences: "Absences",
     admin: "Administration",
     settings: "Settings",
   },

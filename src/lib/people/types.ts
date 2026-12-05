@@ -91,6 +91,7 @@ export const APP_MODULES = [
   "analytics",
   "surveys",
   "templates",
+  "absences",
   "admin",
   "settings",
 ] as const;
@@ -233,6 +234,7 @@ export const PEOPLE_ERROR_STATUS = {
   stale_version: 409,
   duplicate_email: 409,
   duplicate_document: 409,
+  absence_overlap: 409,
   failed: 500,
   encryption_unavailable: 503,
 } as const;

@@ -95,6 +95,10 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "survey_settings", scope: "org", orderBy: ["organization_id"] },
   { table: "analytics_goals", scope: "org", orderBy: ["organization_id"] },
   { table: "company_events", scope: "org", orderBy: ["id"] },
+  // B13 part D: absences (notes included: the export is the organization's own data).
+  { table: "absence_types", scope: "org", orderBy: ["id"] },
+  { table: "absences", scope: "org", orderBy: ["id"] },
+  { table: "absence_balance_adjustments", scope: "org", orderBy: ["id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 

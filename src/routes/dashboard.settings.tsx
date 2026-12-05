@@ -7,6 +7,7 @@ import { AccountSection } from "@/components/settings/account-section";
 import { CompanySection } from "@/components/settings/company-section";
 import { EmailAutomationsSection } from "@/components/settings/email-automations";
 import { StructureSection } from "@/components/settings/structure-section";
+import { AbsenceTypesSection } from "@/components/settings/absence-types-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => humaHead(translate("settings.meta.title"), translate("settings.meta.description")),
@@ -84,6 +85,12 @@ function Settings() {
           description={t("settings.sections.structureDescription")}
         >
           <StructureSection canEdit={editsCatalog} />
+        </Section>
+      )}
+
+      {access.absences !== "none" && (
+        <Section title={t("absences.types.title")} description={t("absences.types.description")}>
+          <AbsenceTypesSection canEdit={access.absences === "edit"} />
         </Section>
       )}
     </div>

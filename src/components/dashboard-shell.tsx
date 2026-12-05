@@ -9,6 +9,7 @@ import {
   Settings,
   LogOut,
   Calendar as CalendarIcon,
+  CalendarOff,
   Users,
   UserMinus,
   FolderOpen,
@@ -97,6 +98,13 @@ const NAV_DEFAULT: NavItem[] = [
     to: "/dashboard/calendar",
     labelKey: "shell.nav.calendar",
     icon: CalendarIcon,
+    exact: false,
+  },
+  {
+    id: "absences",
+    to: "/dashboard/absences",
+    labelKey: "shell.nav.absences",
+    icon: CalendarOff,
     exact: false,
   },
   {

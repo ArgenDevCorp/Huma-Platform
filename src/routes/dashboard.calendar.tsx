@@ -35,7 +35,11 @@ import {
   Building2,
   ClipboardList,
   type LucideIcon,
+  CalendarOff,
 } from "lucide-react";
+import { useCalendarAbsences } from "@/lib/absences/hooks";
+import type { AbsenceSlot } from "@/lib/absences/types";
+import { absenceTypeLabel } from "@/components/absences/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -82,7 +86,14 @@ export const Route = createFileRoute("/dashboard/calendar")({
   }),
 });
 
-type EventType = "birthday" | "anniversary" | "firstMonth" | "hire" | "exit" | "company";
+type EventType =
+  | "birthday"
+  | "anniversary"
+  | "firstMonth"
+  | "hire"
+  | "exit"
+  | "company"
+  | "absence";
 
 type CalEvent = {
   id: string;
@@ -93,6 +104,8 @@ type CalEvent = {
   team?: string;
   auto?: boolean;
   person?: string;
+  /** Absence events: the type color (only with absences:view). */
+  color?: string;
 };
 
 const TYPE_META: Record<
@@ -141,7 +154,32 @@ const TYPE_META: Record<
     bg: "#6E5A78",
     icon: Building2,
   },
+  // B13: absences are a separate read-only source (never stored in company_events).
+  absence: {
+    labelKey: "absences.calendar.filter",
+    emoji: "🌴",
+    color: "#3A1747",
+    bg: "#D9D2E9",
+    icon: CalendarOff,
+  },
 };
+
+/** Types an editor can pick for a company event (absences come from their own module). */
+const EDITABLE_TYPES = (Object.keys(TYPE_META) as EventType[]).filter((k) => k !== "absence");
+
+/** Calendar event of an absence (minimal visibility: no type without absences:view). */
+function fromAbsence(a: AbsenceSlot, label: string): CalEvent {
+  return {
+    id: `absence-${a.id}`,
+    date: a.startOn,
+    endDate: a.endOn === a.startOn ? undefined : a.endOn,
+    type: "absence",
+    title: `${a.employeeName} · ${label}`,
+    team: a.departmentName,
+    auto: true,
+    color: a.type?.color,
+  };
+}
 
 const MONTH_KEYS = [
   "calendar.months.jan",
@@ -196,7 +234,7 @@ function fromCompanyEvent(e: CompanyEvent): CalEvent {
 function toEventInput(ev: CalEvent, stored?: CompanyEvent): CompanyEventInput {
   return {
     title: ev.title.trim(),
-    kind: ev.type,
+    kind: ev.type === "absence" ? "company" : ev.type,
     startsOn: ev.date,
     endsOn: ev.endDate && ev.endDate !== ev.date ? ev.endDate : null,
     audience: ev.team?.trim() || null,
@@ -215,6 +253,7 @@ const MAIL_TEMPLATE_BY_TYPE: Record<EventType, string | null> = {
   hire: "welcome",
   exit: "offboarding",
   company: "event",
+  absence: null,
 };
 
 const UUID_IN_ID = /^[a-zA-Z]+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-/;
@@ -298,7 +337,28 @@ function CalendarContent() {
   const [editing, setEditing] = useState<CalEvent | null>(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [activeTypes, setActiveTypes] = useState<Set<EventType>>(
-    new Set<EventType>(["birthday", "anniversary", "firstMonth", "hire", "exit", "company"]),
+    new Set<EventType>([
+      "birthday",
+      "anniversary",
+      "firstMonth",
+      "hire",
+      "exit",
+      "company",
+      "absence",
+    ]),
+  );
+  // Absences of the visible month plus its neighbours (the week view can cross months).
+  const absenceFrom = fmt(month === 0 ? year - 1 : year, (month + 11) % 12, 1);
+  const absenceTo = fmt(
+    month === 11 ? year + 1 : year,
+    (month + 1) % 12,
+    new Date(month === 11 ? year + 1 : year, ((month + 1) % 12) + 1, 0).getDate(),
+  );
+  const absencesQuery = useCalendarAbsences(absenceFrom, absenceTo);
+  const absenceEvents = useMemo(
+    () =>
+      (absencesQuery.data?.absences ?? []).map((a) => fromAbsence(a, absenceTypeLabel(t, a.type))),
+    [absencesQuery.data, t],
   );
 
   // Events of a date range: multi-day events count on every day they cover, so an event that
@@ -308,8 +368,9 @@ function CalendarContent() {
       [
         ...autoEventsFor(people, from, to),
         ...custom.filter((c) => overlapsRange(c, from, to)),
+        ...absenceEvents.filter((c) => overlapsRange(c, from, to)),
       ].filter((e) => activeTypes.has(e.type)),
-    [people, custom, activeTypes],
+    [people, custom, absenceEvents, activeTypes],
   );
   const all = useMemo(
     () => eventsIn(fmt(year, month, 1), fmt(year, month, new Date(year, month + 1, 0).getDate())),
@@ -521,6 +582,7 @@ function CalendarContent() {
       return mail(`🎉 ${t("calendar.actions.sendGreeting")}`, PartyPopper);
     if (ev.type === "hire") return mail(`👋 ${t("calendar.actions.sendWelcome")}`, Mail);
     if (ev.type === "exit") return mail(`🚪 ${t("calendar.actions.sendFarewell")}`, Mail);
+    if (ev.type === "absence") return [];
     if (ev.type === "company")
       return [
         ...mail(`📧 ${t("calendar.actions.announceEvent")}`, Mail),
@@ -721,7 +783,7 @@ function CalendarContent() {
                                 openExisting(e);
                               }}
                               className="flex w-full items-center gap-1 truncate rounded-sm px-1.5 py-0.5 text-left text-[11px] font-medium leading-tight transition-transform hover:scale-[1.02]"
-                              style={{ background: m.bg, color: m.color }}
+                              style={{ background: e.color ?? m.bg, color: m.color }}
                               title={e.title}
                             >
                               <Icon className="h-3 w-3 shrink-0" />
@@ -788,7 +850,7 @@ function CalendarContent() {
                           openExisting(e);
                         }}
                         className="flex w-full items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-xs font-medium hover:scale-[1.02] transition-transform"
-                        style={{ background: m.bg, color: m.color }}
+                        style={{ background: e.color ?? m.bg, color: m.color }}
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{e.title}</span>
@@ -830,7 +892,7 @@ function CalendarContent() {
               <div className="flex items-center gap-3">
                 <div
                   className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-md"
-                  style={{ background: m.bg, color: m.color }}
+                  style={{ background: e.color ?? m.bg, color: m.color }}
                 >
                   <span className="text-base font-black leading-none">{pad(day)}</span>
                   <span className="mt-0.5 text-[9px] uppercase tracking-wider">
@@ -992,7 +1054,7 @@ function CalendarContent() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {(Object.keys(TYPE_META) as EventType[]).map((k) => (
+                        {EDITABLE_TYPES.map((k) => (
                           <SelectItem key={k} value={k}>
                             {t(TYPE_META[k].labelKey)}
                           </SelectItem>
@@ -1013,7 +1075,7 @@ function CalendarContent() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {(Object.keys(TYPE_META) as EventType[]).map((k) => (
+                      {EDITABLE_TYPES.map((k) => (
                         <SelectItem key={k} value={k}>
                           {t(TYPE_META[k].labelKey)}
                         </SelectItem>
