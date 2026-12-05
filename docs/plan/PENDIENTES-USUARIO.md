@@ -684,3 +684,11 @@ bloquea **ofrecer encuestas a clientes**.
   art. 150 LCT daría el tramo inferior. Confirmalo con tu contador o abogado.
 - **Feriados:** no están en la base; el requisito de días trabajados del art. 151 cuenta lunes a
   viernes sin descontar feriados. Decidir si se agrega una tabla de feriados.
+
+### B13 C — Alertas para líderes
+
+- **Probar las pantallas en el navegador** (no se hizo): Configuración → "Alertas al líder" y la
+  fecha de fin de período de prueba en el legajo.
+- **Cargar el mail laboral de los líderes:** la alerta solo va al mail laboral del líder; el
+  contador "personas sin líder con mail laboral" muestra a quién no le llegará.
+- **Revisar los meses de período de prueba** de la empresa (por defecto 6; 0 desactiva la alerta).
