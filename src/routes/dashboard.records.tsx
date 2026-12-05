@@ -1037,6 +1037,7 @@ function RecordsList({
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [uploadFor, setUploadFor] = useState<EnrichedRecord | null>(null);
+  const [editFor, setEditFor] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
   const model = usePayrollModel();
   const allRecords = useMemo<EnrichedRecord[]>(
@@ -1346,6 +1347,16 @@ function RecordsList({
                             variant="outline"
                             size="sm"
                             className="gap-1.5"
+                            onClick={() => setEditFor(r.id)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" /> {t("employeeEdit.action")}
+                          </Button>
+                        )}
+                        {canUpload && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="gap-1.5"
                             onClick={() => setUploadFor(r)}
                           >
                             <UploadCloud className="h-3.5 w-3.5" /> {t("records.table.uploadFile")}
@@ -1442,6 +1453,15 @@ function RecordsList({
           }}
           personId={uploadFor.id}
           personName={uploadFor.name}
+        />
+      )}
+      {canUpload && editFor && (
+        <EmployeeEditDialog
+          employeeId={editFor}
+          open={!!editFor}
+          onOpenChange={(v) => {
+            if (!v) setEditFor(null);
+          }}
         />
       )}
     </div>
