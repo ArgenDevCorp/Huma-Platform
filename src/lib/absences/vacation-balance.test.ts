@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   absenceDays,
   calendarDays,
+  checkAgainstBalance,
   tierDays,
   vacationBalance,
   weekdaysBetween,
@@ -166,5 +167,39 @@ describe("vacationBalance", () => {
     expect(b.used).toBe(13.5);
     expect(b.adjustments).toBe(2.5);
     expect(b.balance).toBe(17);
+  });
+});
+
+describe("checkAgainstBalance", () => {
+  it("counts calendar days and half days", () => {
+    expect(
+      checkAgainstBalance({
+        balance: 5,
+        request: { startOn: "2026-03-02", endOn: "2026-03-08", halfDay: "none" },
+      }),
+    ).toEqual({ requested: 7, available: 5, exceeds: true });
+    expect(
+      checkAgainstBalance({
+        balance: 1,
+        request: { startOn: "2026-03-02", endOn: "2026-03-03", halfDay: "end" },
+      }),
+    ).toEqual({ requested: 1.5, available: 1, exceeds: true });
+  });
+  it("does not exceed when equal", () => {
+    expect(
+      checkAgainstBalance({
+        balance: 2,
+        request: { startOn: "2026-03-02", endOn: "2026-03-03", halfDay: "none" },
+      }).exceeds,
+    ).toBe(false);
+  });
+  it("gives back the edited absence", () => {
+    expect(
+      checkAgainstBalance({
+        balance: 0,
+        request: { startOn: "2026-03-02", endOn: "2026-03-04", halfDay: "none" },
+        previous: { startOn: "2026-03-02", endOn: "2026-03-03", halfDay: "none" },
+      }),
+    ).toEqual({ requested: 3, available: 2, exceeds: true });
   });
 });
