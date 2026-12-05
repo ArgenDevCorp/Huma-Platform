@@ -99,6 +99,24 @@ Reglas principales:
   queda fuera de alcance. El recordatorio sigue siendo un borrador de Gmail (no hay SMTP) y
   queda registrado en la base.
 - **Preboarding público.** Ver "Preboarding público" en [`AUTH.md`](./AUTH.md).
+- **Ausencias (B13 parte D).** `absence_types` (tipos por empresa; se siembran vacaciones,
+  enfermedad, estudio, licencia parental, mudanza y otra al crear la empresa), `absences`
+  (sin superposición por empleado: constraint de exclusión sobre las activas; se anulan con
+  `cancelled_at`, no se borran) y `absence_balance_adjustments` (ajustes manuales con motivo).
+  Lectura con `absences:view`; carga con `absences:edit`, `records:edit` o `payroll:edit`.
+  Calendario e Inicio leen por `absences_in_range`, que devuelve el tipo solo con
+  `absences:view` (si no, "Ausente") y nunca notas ni comprobante. El comprobante es un
+  `employee_files` con `source = 'absence'` en la carpeta Licencias (solo `records:view`).
+  Sin campo de diagnóstico; las notas no van al `audit_log`.
+- **Saldo de vacaciones (supuestos v1, revisarlos con el contador).** Se calcula en el
+  servidor (`src/lib/absences/vacation-balance.ts`) por año calendario: antigüedad al 31/12 →
+  14 / 21 / 28 / 35 días corridos (con 5, 10 y 20 años exactos ya corresponde el tramo
+  superior; la letra del art. 150 "no exceda de 5 años" dejaría 14 días con 5 años justos).
+  Art. 151: si los días hábiles trabajados (lunes a viernes, **sin feriados** porque no están
+  en la base, desde el ingreso o el 1/1 hasta el 31/12 o la baja, sin descontar ausencias) son
+  menos de la mitad de los del año, corresponde 1 día cada 20 trabajados. Saldo = derecho +
+  ajustes − días corridos de ausencias de tipos que descuentan saldo con inicio en el año
+  (medio día = 0,5). El arrastre de años anteriores solo por ajuste manual.
 
 En la app, el acceso pasa por las server functions de `src/lib/people.functions.ts`
 (implementadas en `src/server/people/`) y los hooks de `src/lib/people/hooks.ts`
