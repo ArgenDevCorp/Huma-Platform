@@ -27,7 +27,11 @@ export function useHomeNews(enabled = true) {
 function useInvalidateCalendar() {
   const { orgId } = useActiveOrg();
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: calendarKeys.all(orgId) });
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: calendarKeys.all(orgId) }),
+      qc.invalidateQueries({ queryKey: calendarKeys.homeNewsAll(orgId) }),
+    ]);
 }
 
 export function useCompanyEventMutations() {
