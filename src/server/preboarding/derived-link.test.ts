@@ -8,7 +8,7 @@ import { mayCopyLiveLink, preboardingMailError, rebuildPreboardingUrl } from "..
 const SECRET = "huma-test-link-signing-secret-0123456789";
 // Fixed vector from docs/B4-DESIGN.md §3.
 const NONCE = "AAECAwQFBgcICQoLDA0ODw";
-const TOKEN = "q2mONSIi7PGucidNKkEVMGlddKUaj6tFVHWWZw-hdk4";
+const TOKEN = "q2mONSIi7PGucidNKkEVMGlddKUaj6tFVHWWZw-hdk4"; // gitleaks:allow (fixed test vector)
 const HASH = "f129c06cd583b87068cfb9addd916dddf51c2ca2416e9daead60a945ee7fc104";
 
 describe("rebuildPreboardingUrl", () => {

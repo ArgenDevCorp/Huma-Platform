@@ -47,7 +47,7 @@ describe("invite tokens", () => {
 describe("derived invite links (B4)", () => {
   it("recomputes the fixed vector of the design (§3)", async () => {
     expect(await inviteLinkFromNonce("http://app.test", "AAECAwQFBgcICQoLDA0ODw", SECRET)).toBe(
-      "http://app.test/auth/accept-invite?token=cxwEUNyO7SqfxuEqsSf0PDrsPu4y4tDf1LOK0XV8MV4",
+      "http://app.test/auth/accept-invite?token=cxwEUNyO7SqfxuEqsSf0PDrsPu4y4tDf1LOK0XV8MV4", // gitleaks:allow (fixed test vector)
     );
   });
   it("issues a nonce whose recomputed link carries the same token and hash", async () => {
