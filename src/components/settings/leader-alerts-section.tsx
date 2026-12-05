@@ -13,8 +13,11 @@ import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
 import { useLeaderAlertMutations, useLeaderAlerts } from "@/lib/leader-alerts/hooks";
 import {
+  LEADER_MILESTONES,
+  LEADER_CATALOG_KEY,
   MAX_LEAD_DAYS,
   MAX_PROBATION_MONTHS,
+  formatSentAt,
   type LeaderAlertSetting,
   type LeaderAlertTemplateOption,
   type LeaderAlertsView,
@@ -28,6 +31,13 @@ const SUGGESTED = "suggested";
 
 function optionValue(o: LeaderAlertTemplateOption): string {
   return o.templateId ? `id:${o.templateId}` : `key:${o.sourceKey ?? ""}`;
+}
+
+/** Catalog entries (not copied yet) are named in the UI language; company templates by name. */
+function optionLabel(o: LeaderAlertTemplateOption, t: ReturnType<typeof useT>["t"]): string {
+  if (o.templateId) return o.name;
+  const m = LEADER_MILESTONES.find((x) => LEADER_CATALOG_KEY[x] === o.sourceKey);
+  return m ? `${t("leaderAlerts.title")}: ${t(`leaderAlerts.milestones.${m}`)}` : o.name;
 }
 
 function MilestoneRow({
@@ -131,7 +141,7 @@ function MilestoneRow({
             <option value={SUGGESTED}>{t("leaderAlerts.suggestedTemplate")}</option>
             {templates.map((o) => (
               <option key={optionValue(o)} value={optionValue(o)}>
-                {o.name}
+                {optionLabel(o, t)}
               </option>
             ))}
           </select>
@@ -203,7 +213,7 @@ function RecentSends({ view }: { view: LeaderAlertsView }) {
               <td className="py-1 pr-3">{r.employeeName ?? "—"}</td>
               <td className="py-1 pr-3">{r.managerName ?? "—"}</td>
               <td className="py-1 pr-3">{r.milestoneOn}</td>
-              <td className="py-1">{r.sentAt.slice(0, 16).replace("T", " ")}</td>
+              <td className="py-1">{formatSentAt(r.sentAt, view.timezone)}</td>
             </tr>
           ))}
         </tbody>

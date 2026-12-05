@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEADER_MILESTONES, leaderAlertsDue, toLeaderSettings } from "./model";
+import { LEADER_MILESTONES, formatSentAt, leaderAlertsDue, toLeaderSettings } from "./model";
 
 describe("leader alerts model", () => {
   it("returns one setting per milestone with defaults for missing rows", () => {
@@ -30,5 +30,18 @@ describe("leader alerts model", () => {
       leaderAlertsDue(new Date(Date.UTC(2027, 0, 1, 12, m))),
     ).filter(Boolean);
     expect(due).toHaveLength(4);
+  });
+});
+
+describe("formatSentAt", () => {
+  it("shows the send time in the organization timezone, across the day boundary", () => {
+    expect(formatSentAt("2026-12-06T02:01:00Z", "America/Argentina/Buenos_Aires")).toBe(
+      "2026-12-05 23:01",
+    );
+    expect(formatSentAt("2026-12-05T12:16:00+00:00", "UTC")).toBe("2026-12-05 12:16");
+  });
+  it("falls back for bad input", () => {
+    expect(formatSentAt("nope", "UTC")).toBe("nope");
+    expect(formatSentAt("2026-12-05T12:16:00Z", "Not/AZone")).toBe("2026-12-05 12:16");
   });
 });

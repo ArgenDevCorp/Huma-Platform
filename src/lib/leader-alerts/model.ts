@@ -113,3 +113,24 @@ export function isLeaderMilestone(value: unknown): value is LeaderMilestone {
 export function leaderAlertsDue(now: Date): boolean {
   return now.getUTCMinutes() % 15 === 1;
 }
+
+/** Send time in the organization timezone (the send hour is configured in local time). */
+export function formatSentAt(iso: string, timeZone: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(d);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+  } catch {
+    return iso.slice(0, 16).replace("T", " ");
+  }
+}

@@ -6,6 +6,7 @@
  * `runLeaderAlerts` is for the cron only (service role).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import enLeader from "@/locales/en/leaderAlerts";
 import esLeader from "@/locales/es/leaderAlerts";
 import { PeopleError, failDb, type PeopleContext } from "../people/context";
 import { createAdminClient } from "../supabase";
@@ -165,12 +166,20 @@ async function adoptLeaderCatalog(ctx: PeopleContext, sourceKey: string): Promis
   if (readError) failDb(readError, "leader_alerts.adopt.read");
   const found = existing?.[0];
   if (found && typeof found.id === "string") return found.id;
-  const mail = esLeader.mail[milestone];
+  // The copy is written in the organization's language (the mail goes out in that language).
+  const { data: org, error: orgError } = await ctx.db
+    .from("organizations")
+    .select("locale")
+    .eq("id", ctx.orgId)
+    .maybeSingle<Raw>();
+  if (orgError) failDb(orgError, "leader_alerts.adopt.locale");
+  const catalog = org?.locale === "en" ? enLeader : esLeader;
+  const mail = catalog.mail[milestone];
   const { data, error } = await ctx.db.rpc("copy_email_template", {
     p_org: ctx.orgId,
     p_source_key: sourceKey,
     p_fields: {
-      name: `${esLeader.title}: ${esLeader.milestones[milestone]}`,
+      name: `${catalog.title}: ${catalog.milestones[milestone]}`,
       subject: mail.subject,
       body: mail.body,
     },
