@@ -4,7 +4,7 @@ import { buildEvidencePdf, evidenceContextSchema, winAnsiSafe, wrapText } from "
 import { signDocument, type PublicDeps } from "./public";
 
 const SHA = "c".repeat(64);
-const TOKEN = "st1IcolmuLwOovyzKJctYqalC95FvT9qQnChPxAlXw4";
+const TOKEN = "st1IcolmuLwOovyzKJctYqalC95FvT9qQnChPxAlXw4"; // gitleaks:allow (fixed test vector)
 const UUID = "11111111-1111-4111-8111-111111111111";
 
 describe("winAnsiSafe / wrapText", () => {

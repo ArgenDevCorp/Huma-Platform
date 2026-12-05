@@ -2,3 +2,6 @@
 d105d6ceec7ddbfce2e3b6980775bc750ee046f6:src/server/preboarding/derived-link.test.ts:generic-api-key:11
 d105d6ceec7ddbfce2e3b6980775bc750ee046f6:src/server/email/webhook.test.ts:generic-api-key:6
 d105d6ceec7ddbfce2e3b6980775bc750ee046f6:src/server/invitations/roles.test.ts:generic-api-key:50
+f35ab1319a779e25c27d45477997e16ab02706a5:src/server/signatures/signatures.test.ts:generic-api-key:7
+f35ab1319a779e25c27d45477997e16ab02706a5:src/server/links/otp.test.ts:generic-api-key:9
+f35ab1319a779e25c27d45477997e16ab02706a5:src/server/links/otp.test.ts:generic-api-key:10

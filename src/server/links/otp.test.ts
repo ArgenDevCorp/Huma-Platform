@@ -6,8 +6,8 @@ import { deriveSignatureOtp, hashSignatureOtp, isSignatureOtp, newSignatureOtp }
 // Node's crypto (createHmac / createHash), not with these functions.
 const SECRET = "huma-test-link-signing-secret-0123456789";
 const NONCE = "AAECAwQFBgcICQoLDA0ODw";
-const TOKEN = "st1IcolmuLwOovyzKJctYqalC95FvT9qQnChPxAlXw4";
-const TOKEN_HASH = "3eee187c20fe5797a7972937908aca982c60050a9c1dd64556b30cf00cffcb8f";
+const TOKEN = "st1IcolmuLwOovyzKJctYqalC95FvT9qQnChPxAlXw4"; // gitleaks:allow (fixed test vector)
+const TOKEN_HASH = "3eee187c20fe5797a7972937908aca982c60050a9c1dd64556b30cf00cffcb8f"; // gitleaks:allow (fixed test vector)
 const CODE = "304739";
 const CODE_HASH = "0c032d0c8d8d45482da9447d1c6a262be51b0c45f8d2560901c9924ab18b2687";
 
