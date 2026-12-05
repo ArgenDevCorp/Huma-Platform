@@ -7,7 +7,7 @@ import { SurveyMessageCard as MessageCard } from "@/components/survey-public/mes
 import { SigningFlow, type FlowOutcome } from "@/components/signature-public/signing-flow";
 import { downloadSignatureEvidenceFn, resolveSignatureFn } from "@/lib/signature-public.functions";
 import { SIGNATURE_TOKEN } from "@/lib/signatures/schemas";
-import { shortSha } from "@/lib/signatures/status";
+import { shortSha, withoutTrailingPeriod } from "@/lib/signatures/status";
 import type { ResolvedSignature } from "@/lib/signatures/types";
 import { translate, useT } from "@/lib/i18n";
 
@@ -104,7 +104,7 @@ function SignPage() {
         icon={<CheckCircle2 className="h-8 w-8" />}
         title={t("signaturePublic.done.title")}
         description={t("signaturePublic.done.signedAt", {
-          date: formatDateTime(signedAt, lang, tz),
+          date: withoutTrailingPeriod(formatDateTime(signedAt, lang, tz)),
         })}
       >
         <p className="mt-2 font-mono text-xs text-muted-foreground">

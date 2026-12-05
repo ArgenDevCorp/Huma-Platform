@@ -27,3 +27,11 @@ export function shortSha(sha256: string): string {
 export function shaLines(sha256: string): [string, string] {
   return [sha256.slice(0, 32), sha256.slice(32)];
 }
+
+/**
+ * es-AR time formats end in "p. m." / "a. m.": drop that final period when the formatted date
+ * is interpolated before a sentence's own period (avoids "4:21 p. m..").
+ */
+export function withoutTrailingPeriod(text: string): string {
+  return text.replace(/\.+$/, "");
+}

@@ -9,7 +9,7 @@
 import { z } from "zod";
 import enPublic from "@/locales/en/signaturePublic";
 import esPublic from "@/locales/es/signaturePublic";
-import { shaLines } from "@/lib/signatures/status";
+import { shaLines, withoutTrailingPeriod } from "@/lib/signatures/status";
 
 const text = z
   .string()
@@ -267,7 +267,7 @@ export async function buildEvidencePdf(
   y -= 12;
   write(
     fmt(t.footer, {
-      date: formatLocal(generatedAt.toISOString(), lang, tz),
+      date: withoutTrailingPeriod(formatLocal(generatedAt.toISOString(), lang, tz)),
       recipient: ctx.recipientId,
     }),
     { size: 8, color: gray },

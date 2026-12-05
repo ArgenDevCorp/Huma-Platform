@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { consentText, CONSENT_SHA_PREFIX, sha256Text } from "./consent";
 import { signInput, SIGNATURE_TOKEN, verifyOtpInput } from "./schemas";
-import { currentStep, shaLines, shortSha } from "./status";
+import { currentStep, shaLines, shortSha, withoutTrailingPeriod } from "./status";
 
 const SHA = "a".repeat(32) + "b".repeat(32);
 
@@ -71,5 +71,18 @@ describe("schemas", () => {
     expect(signInput.safeParse(ok).success).toBe(true);
     expect(signInput.safeParse({ ...ok, signedName: "Ana\nPérez" }).success).toBe(false);
     expect(signInput.safeParse({ ...ok, accepted: false }).success).toBe(false);
+  });
+});
+
+describe("withoutTrailingPeriod", () => {
+  it("drops the es-AR meridiem period so a sentence does not end in '..'", () => {
+    const formatted = new Intl.DateTimeFormat("es-AR", {
+      dateStyle: "long",
+      timeStyle: "short",
+      timeZone: "UTC",
+    }).format(new Date("2026-12-05T19:21:00Z"));
+    expect(`${withoutTrailingPeriod(formatted)}.`).not.toMatch(/\.\.$/);
+    expect(withoutTrailingPeriod("4:21 p. m.")).toBe("4:21 p. m");
+    expect(withoutTrailingPeriod("Dec 5, 2026, 4:21 PM")).toBe("Dec 5, 2026, 4:21 PM");
   });
 });
