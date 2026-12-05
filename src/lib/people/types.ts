@@ -173,6 +173,13 @@ export type EmployeeDetail = {
   personal: EmployeePersonal | null;
   sensitive: EmployeeSensitive | null;
   canEditSensitive: boolean;
+  /**
+   * B10 encryption: true when the sensitive section could not be decrypted at all (no master
+   * key in this environment). The record opens without that section.
+   */
+  sensitiveUnavailable?: boolean;
+  /** Columns that could not be decrypted (shown empty). */
+  sensitiveErrors?: string[];
   events: LifecycleEvent[];
 };
 
@@ -202,7 +209,16 @@ export type PayrollSortKey =
   | "hireDate"
   | "exitDate"
   | "tenure"
-  | "fileNumber";
+  | "fileNumber"
+  | "modality"
+  | "birthday"
+  | "lead"
+  | "workEmail"
+  | "personalEmail"
+  | "exitType"
+  | "reason"
+  | "rehireable"
+  | "lifecycle";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -218,6 +234,7 @@ export const PEOPLE_ERROR_STATUS = {
   duplicate_email: 409,
   duplicate_document: 409,
   failed: 500,
+  encryption_unavailable: 503,
 } as const;
 export type PeopleErrorCode = keyof typeof PEOPLE_ERROR_STATUS;
 

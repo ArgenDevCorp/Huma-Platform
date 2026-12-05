@@ -8,7 +8,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Sun, Moon } from "lucide-react";
 import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
-import { loginFn } from "@/lib/auth.functions";
+import { getMfaStatusFn, loginFn, logoutFn } from "@/lib/auth.functions";
+import { MfaCodeForm, MfaEnrollForm } from "@/components/mfa-setup";
+import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
 
 export const Route = createFileRoute("/login")({
   head: () => humaHead(translate("auth.login.metaTitle"), translate("auth.login.metaDescription")),
@@ -34,6 +36,15 @@ function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Turnstile appears once the server says so (third failed attempt, B10 A3).
+  const [captchaNeeded, setCaptchaNeeded] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const siteKey = useAuthCaptchaSiteKey(captchaNeeded);
+  // Second step (B10 A4): TOTP challenge, or forced enrollment for owners/admins.
+  const [mfa, setMfa] = useState<
+    { step: "challenge"; factorId: string } | { step: "enroll" } | null
+  >(null);
   const [greeting, setGreeting] = useState<{
     textKey: keyof typeof GREETING_KEYS;
     icon: "sun" | "moon";
@@ -48,7 +59,25 @@ function Login() {
       const saved = localStorage.getItem(EMAIL_KEY);
       if (saved) setEmail(saved);
     } catch {}
+    // A signed-in session sent back here by the guard still owes the MFA step.
+    getMfaStatusFn()
+      .then((status) => {
+        if (status.signedIn) setMfa(pendingMfa(status.step, status.factorId));
+      })
+      .catch(() => {});
   }, []);
+
+  const goOn = async (to: string) => {
+    await navigate({ href: to, replace: true });
+  };
+
+  const switchAccount = async () => {
+    try {
+      await logoutFn();
+    } catch {}
+    setMfa(null);
+    setPassword("");
+  };
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -60,14 +89,24 @@ function Login() {
     }
     setSubmitting(true);
     try {
-      const result = await loginFn({ data: { email: key, password, redirect } });
+      const result = await loginFn({
+        data: { email: key, password, redirect, captchaToken: captchaToken || undefined },
+      });
       if (!result.ok) {
+        if (result.captcha) setCaptchaNeeded(true);
+        setCaptchaReset((n) => n + 1);
         toast.error(t(`auth.login.errors.${result.error}`));
         return;
       }
       try {
         localStorage.setItem(EMAIL_KEY, key);
       } catch {}
+      const status = await getMfaStatusFn();
+      const pending = status.signedIn ? pendingMfa(status.step, status.factorId) : null;
+      if (pending) {
+        setMfa(pending);
+        return;
+      }
       await navigate({ href: result.to, replace: true });
     } catch {
       toast.error(t("auth.errors.generic"));
@@ -75,6 +114,43 @@ function Login() {
       setSubmitting(false);
     }
   };
+
+  if (mfa) {
+    return (
+      <AuthLayout
+        title={t(mfa.step === "challenge" ? "auth.mfa.challengeTitle" : "auth.mfa.enrollTitle")}
+        subtitle={t(
+          mfa.step === "challenge" ? "auth.mfa.challengeSubtitle" : "auth.mfa.enrollSubtitle",
+        )}
+      >
+        <div className="space-y-4">
+          {mfa.step === "challenge" ? (
+            <MfaCodeForm
+              factorId={mfa.factorId}
+              redirect={redirect}
+              onVerified={({ to }) => goOn(to)}
+            />
+          ) : (
+            <MfaEnrollForm
+              redirect={redirect}
+              autoStart
+              onVerified={({ to }) => {
+                toast.success(t("auth.mfa.enrolled"));
+                return goOn(to);
+              }}
+            />
+          )}
+          <button
+            type="button"
+            onClick={switchAccount}
+            className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
+          >
+            {t("auth.mfa.useOtherAccount")}
+          </button>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -120,10 +196,29 @@ function Login() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-        <Button type="submit" className="w-full" disabled={submitting}>
+        {captchaNeeded && siteKey ? (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">{t("auth.captcha.hint")}</p>
+            <AuthTurnstile siteKey={siteKey} resetKey={captchaReset} onToken={setCaptchaToken} />
+          </div>
+        ) : null}
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={submitting || (captchaNeeded && !!siteKey && !captchaToken)}
+        >
           {t("auth.login.submit")}
         </Button>
       </form>
     </AuthLayout>
   );
+}
+
+function pendingMfa(
+  step: "ok" | "challenge" | "enroll",
+  factorId: string | null,
+): { step: "challenge"; factorId: string } | { step: "enroll" } | null {
+  if (step === "challenge" && factorId) return { step: "challenge", factorId };
+  if (step === "enroll") return { step: "enroll" };
+  return null;
 }

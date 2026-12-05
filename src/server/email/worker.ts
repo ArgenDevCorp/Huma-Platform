@@ -1,0 +1,154 @@
+/**
+ * Outbox worker (design §5): every claimed row ends in exactly one `email_mark_*` call.
+ * Order: render context → address / reserved / demo / allowlist → derived link → render →
+ * transport → mark. Logs carry only the outbox id, kind and error code (no PII).
+ */
+import { acceptInviteLink } from "../invitations/tokens";
+import { deriveLinkToken, type LinkPurpose } from "../links";
+import type { AppEnv } from "../env";
+import { renderContextSchema, type OutboxRow, type RenderContext } from "./context";
+import { checkRecipient } from "./guards";
+import type { OutboxQueue } from "./queue";
+import { companyName, RenderError, renderEmail } from "./render";
+import { safeReplyTo, senderFor, type Transport } from "./transport";
+
+export type WorkerDeps = {
+  queue: OutboxQueue;
+  transport: Transport;
+  appEnv: AppEnv;
+  allowlist: readonly string[];
+  /** Sending domain; the dev transport falls back to `mail.localhost`. */
+  fromDomain?: string;
+  appUrl: string;
+  /** Lazily read LINK_SIGNING_SECRET (throws when missing). */
+  linkSecret: () => string;
+  /** Public logo URL for a B9 `logo_path`. */
+  logoUrl?: (path: string) => string | null;
+};
+
+export type ProcessOutcome = "sent" | "failed" | "retry" | "suppressed";
+
+const LINK_PURPOSES: readonly LinkPurpose[] = ["invitation", "preboarding", "survey", "signature"];
+
+/** URL that carries the derived token, per purpose. */
+export function linkUrlFor(purpose: LinkPurpose, appUrl: string, token: string): string {
+  if (purpose === "invitation") return acceptInviteLink(appUrl, token);
+  if (purpose === "preboarding") {
+    return new URL(`/preboarding/${encodeURIComponent(token)}`, appUrl).toString();
+  }
+  if (purpose === "survey") return new URL(`/s/${encodeURIComponent(token)}`, appUrl).toString();
+  throw new Error("link_purpose_unsupported");
+}
+
+function log(event: string, row: OutboxRow, code?: string) {
+  const extra = code ? ` code=${code}` : "";
+  console.info(`email.${event} outbox=${row.id} kind=${row.kind}${extra}`);
+}
+
+async function fail(deps: WorkerDeps, row: OutboxRow, code: string, permanent: boolean) {
+  log(permanent ? "failed" : "retry", row, code);
+  await deps.queue.markFailed(row.id, code, permanent);
+  return permanent ? ("failed" as const) : ("retry" as const);
+}
+
+export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<ProcessOutcome> {
+  let ctx: RenderContext;
+  try {
+    const parsed = renderContextSchema.safeParse(await deps.queue.renderContext(row.id));
+    if (!parsed.success) return fail(deps, row, "context_invalid", true);
+    ctx = parsed.data;
+  } catch {
+    return fail(deps, row, "context_error", false);
+  }
+
+  const verdict = checkRecipient(row.to_address, deps);
+  if (!verdict.ok) {
+    if (verdict.status === "failed") return fail(deps, row, verdict.code, true);
+    log("suppressed", row, verdict.code);
+    await deps.queue.markSuppressed(row.id, verdict.status, verdict.code);
+    return "suppressed";
+  }
+
+  let linkUrl: string | null = null;
+  if (row.link_id) {
+    const link = ctx.link;
+    const purpose = link?.purpose as LinkPurpose | undefined;
+    if (!link || !purpose || !LINK_PURPOSES.includes(purpose) || purpose !== row.link_purpose) {
+      return fail(deps, row, "link_invalid", true);
+    }
+    let secret: string;
+    try {
+      secret = deps.linkSecret();
+    } catch {
+      // Configuration problem: retry so the mail goes out once the secret is loaded.
+      return fail(deps, row, "link_secret_missing", false);
+    }
+    try {
+      linkUrl = linkUrlFor(
+        purpose,
+        deps.appUrl,
+        await deriveLinkToken(secret, purpose, link.nonce),
+      );
+    } catch {
+      return fail(deps, row, "link_invalid", true);
+    }
+  }
+
+  let rendered;
+  try {
+    const logoUrl = ctx.org?.logoPath && deps.logoUrl ? deps.logoUrl(ctx.org.logoPath) : null;
+    rendered = renderEmail(ctx, { appUrl: deps.appUrl, linkUrl, logoUrl });
+  } catch (err) {
+    return fail(deps, row, err instanceof RenderError ? err.code : "render_error", true);
+  }
+
+  const result = await deps.transport.send({
+    outboxId: row.id,
+    kind: row.kind,
+    from: senderFor(companyName(ctx), deps.fromDomain ?? "mail.localhost"),
+    to: verdict.address,
+    replyTo: safeReplyTo(ctx.org?.replyTo),
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+    idempotencyKey: row.idempotency_key,
+  });
+  if (!result.ok) return fail(deps, row, result.code, result.permanent);
+  await deps.queue.markSent(row.id, result.messageId);
+  log("sent", row);
+  return "sent";
+}
+
+/** Same as processRow, but a database error while marking never escapes (lease expires). */
+export async function processRowSafe(
+  deps: WorkerDeps,
+  row: OutboxRow,
+): Promise<ProcessOutcome | "error"> {
+  try {
+    return await processRow(deps, row);
+  } catch {
+    console.error(`email.process_error outbox=${row.id} kind=${row.kind}`);
+    return "error";
+  }
+}
+
+export type DrainReport = { processed: number } & Partial<Record<ProcessOutcome | "error", number>>;
+
+/** Claims batches until `maxEmails` processed, the time budget runs out or the queue is empty. */
+export async function drainOutbox(
+  deps: WorkerDeps,
+  { maxEmails = 50, budgetMs = 20_000, batchSize = 10 } = {},
+): Promise<DrainReport> {
+  const started = Date.now();
+  const report: DrainReport = { processed: 0 };
+  while (report.processed < maxEmails && Date.now() - started < budgetMs) {
+    const rows = await deps.queue.claimBatch(Math.min(batchSize, maxEmails - report.processed));
+    if (rows.length === 0) break;
+    for (const row of rows) {
+      const outcome = await processRowSafe(deps, row);
+      report[outcome] = (report[outcome] ?? 0) + 1;
+      report.processed += 1;
+    }
+  }
+  return report;
+}

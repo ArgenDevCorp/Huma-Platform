@@ -17,7 +17,7 @@ export const listOrgNotificationsFn = createServerFn({ method: "GET" })
 
 export const markOrgNotificationsFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(
+  .validator(
     validateFiles(
       z.object({
         ids: z.array(z.string().uuid()).min(1).max(100).optional(),

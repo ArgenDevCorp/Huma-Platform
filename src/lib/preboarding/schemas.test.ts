@@ -17,7 +17,7 @@ describe("submitPreboardingInput", () => {
       sensitive: {
         documentType: "dni",
         documentNumber: "30123456",
-        cuil: "20-30123456-7",
+        cuil: "20-30123456-3",
         emergencyContacts: [{ name: "Marta", relation: "mother", phone: "1" }],
       },
     });

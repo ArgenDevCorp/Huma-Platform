@@ -50,6 +50,8 @@ export default {
     title: "Are you sure you want to delete this template?",
     description: "This action cannot be undone.",
     confirm: "Yes, delete",
+    archiveDescription:
+      "It no longer shows up in the list. Emails already sent stay in the history.",
   },
   toast: {
     saved: "Template saved.",
@@ -83,6 +85,78 @@ export default {
       ready: "Email ready for {name} in Gmail",
       copied: "Subject and text copied",
       copyFailed: "Could not copy to clipboard.",
+    },
+  },
+  // B4 T5: templates in the database, sends through the mail queue, history.
+  tabs: {
+    templates: "Templates",
+    history: "Send history",
+  },
+  list: {
+    ownTemplate: "Company template",
+    variablesNote:
+      "When sent by email, {{nombre}}, {{apellido}}, {{empresa}}, {{puesto}}, {{area}} and {{ubicacion}} are filled in automatically. The others only work when copying the text.",
+    loading: "Loading…",
+    loadError: "We couldn't load the templates.",
+    retry: "Retry",
+    humaEmpty: "You already added every HUMA model.",
+  },
+  send: {
+    description:
+      "Pick people from your company. The email is sent from HUMA with each person's data; you can also copy the text.",
+    template: "Template",
+    recipients: "Recipients ({count})",
+    search: "Search by name, email or team",
+    members: "HUMA users",
+    clear: "Clear all",
+    onlyCompany: "You can only send to employees and users of your company.",
+    viewOnly: "With view-only access you can copy the text, but not send it.",
+    tooMany: "You can pick up to {max} recipients per send.",
+    blocked:
+      "This template uses {vars}, which are not filled in when sending by email. Edit it to remove them or use “Copy text”.",
+    submit: "Send by email",
+    toast: {
+      queued: "{count} email(s) queued",
+      queuedHint: "They go out within a minute. Check the status in the send history.",
+    },
+    errors: {
+      unauthenticated: "Your session expired. Please sign in again.",
+      forbidden: "You don't have permission to do this.",
+      not_found: "The template no longer exists.",
+      invalid: "Check the data: something is not valid.",
+      quota_exceeded: "The company reached its daily email limit. Try again tomorrow.",
+      failed: "We couldn't complete the action. Please try again.",
+    },
+  },
+  history: {
+    subtitle: "The latest emails your company sent. Content is not stored.",
+    refresh: "Refresh",
+    empty: "No emails have been sent yet.",
+    loadError: "We couldn't load the history.",
+    suppressedAddress: "Address blocked after a bounce or complaint",
+    columns: {
+      date: "Date",
+      mail: "Email",
+      recipient: "Recipient",
+      status: "Status",
+    },
+    kinds: {
+      invitation: "Invitation",
+      preboarding_link: "Preboarding link",
+      document_reminder: "Signature reminder",
+      preboarding_submitted: "Preboarding notice",
+      template: "Template",
+      automation: "Automation",
+      lead_notification: "Contact notice",
+      other: "Email",
+    },
+    status: {
+      queued: "Queued",
+      sending: "Sending",
+      sent: "Sent",
+      failed: "Failed",
+      suppressed: "Not sent (blocked)",
+      suppressed_env: "Not sent (test environment)",
     },
   },
 };

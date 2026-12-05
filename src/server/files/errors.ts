@@ -29,13 +29,20 @@ export function mapFileDbError(error: DbError | null | undefined): FileErrorCode
       return "not_found";
     case "P0001":
       if (/\bfile_blocked\b/.test(text)) return "file_blocked";
+      if (/\bfile_pending_scan\b/.test(text)) return "file_pending_scan";
       if (/\binvalid_transition\b/.test(text)) return "invalid_transition";
       // object_mismatch: the server uploaded something the RPC cannot find. A server bug.
       if (/\bobject_mismatch\b/.test(text)) return "failed";
       return "invalid";
     case "23505":
       if (text.includes("employee_folders_employee_name_key")) return "duplicate_folder";
-      if (text.includes("employee_sensitive_org_document_key")) return "duplicate_document";
+      // Old (B2) and new (B10 blind index) names, while the transition lasts.
+      if (
+        text.includes("employee_sensitive_org_document_hmac_key") ||
+        text.includes("employee_sensitive_org_document_key")
+      ) {
+        return "duplicate_document";
+      }
       return "invalid";
     case "23503":
     case "23502":

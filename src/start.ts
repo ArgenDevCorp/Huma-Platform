@@ -3,6 +3,7 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 import { csrfMiddleware } from "./csrf";
 import { applyNoStore } from "./no-store";
 import { renderErrorPage } from "./lib/error-page";
+import { securityHeadersMiddleware } from "./security-headers";
 import { uploadSizeRejection } from "./upload-guard";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
@@ -41,5 +42,11 @@ const uploadSizeGuard = createMiddleware().server(async ({ request, handlerType,
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [csrfMiddleware, uploadSizeGuard, noStoreMiddleware, errorMiddleware],
+  requestMiddleware: [
+    securityHeadersMiddleware,
+    csrfMiddleware,
+    uploadSizeGuard,
+    noStoreMiddleware,
+    errorMiddleware,
+  ],
 }));

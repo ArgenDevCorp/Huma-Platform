@@ -1,0 +1,29 @@
+# ClamAV proof of concept for HUMA (B10 part C, task C3). Not used by CI or the deploy.
+#   AV_SCANNER_TOKEN=$(openssl rand -hex 32) docker compose -f ops/clamav-scanner/compose.yml up
+# The first start downloads the signature database (~300 MB, freshclam) and takes minutes.
+# Expose only the scanner port, never clamd's 3310, and only on an internal network or behind
+# an authenticated tunnel (see docs/plan/PENDIENTES-USUARIO.md, "Antivirus").
+services:
+  clamd:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - clamav-db:/var/lib/clamav
+  scanner:
+    image: oven/bun:1
+    restart: unless-stopped
+    depends_on: [clamd]
+    working_dir: /app
+    command: ["bun", "server.ts"]
+    environment:
+      AV_SCANNER_TOKEN: ${AV_SCANNER_TOKEN:?set AV_SCANNER_TOKEN}
+      CLAMD_HOST: clamd
+      CLAMD_PORT: "3310"
+      PORT: "8080"
+    volumes:
+      - ./clamd.ts:/app/clamd.ts:ro
+      - ./server.ts:/app/server.ts:ro
+    ports:
+      - "127.0.0.1:8089:8080"
+volumes:
+  clamav-db:

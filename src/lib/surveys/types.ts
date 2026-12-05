@@ -1,0 +1,195 @@
+/** Survey types shared by server and client (docs/B5-DESIGN.md §2, §4). */
+import type { CategoryKey, DimensionKey, QuestionType, TenureBand } from "./dimensions";
+
+export type { CategoryKey, DimensionKey, QuestionType, TenureBand };
+
+export type SurveyQuestion = {
+  id: string;
+  type: QuestionType;
+  text: string;
+  dimension?: DimensionKey;
+  required?: boolean;
+  tone?: "positive" | "negative";
+};
+
+export type SurveyKind = "one_off" | "lifecycle_onboarding" | "lifecycle_exit";
+export type SurveyStatus = "open" | "closed" | "cancelled";
+export type SurveyCut = "none" | "department" | "location" | "tenure";
+
+export type SurveyAudience =
+  | { type: "all" }
+  | { type: "departments" | "locations"; ids: string[] }
+  | { type: "recent_hires"; days: number };
+
+/** Read-only HUMA template (code catalog) or a company copy from `survey_templates`. */
+export type SurveyTemplateItem = {
+  /** Database id; null for a catalog template the company has not copied yet. */
+  id: string | null;
+  source: "huma" | "custom";
+  humaKey: string | null;
+  categoryKey: CategoryKey;
+  name: string;
+  description: string | null;
+  questions: SurveyQuestion[];
+  updatedAt: string | null;
+};
+
+export type SurveyCampaignItem = {
+  id: string;
+  name: string;
+  kind: SurveyKind;
+  categoryKey: CategoryKey;
+  status: SurveyStatus;
+  opensAt: string;
+  closesAt: string | null;
+  closedAt: string | null;
+  invitedCount: number;
+  excludedNoEmail: number;
+  createdAt: string;
+  /** Totals of `survey_participation` (open campaigns only); `responded` null below 5. */
+  participation: SurveyParticipation | null;
+  /** Closed calendar quarters with results (lifecycle campaigns), `YYYY-Qn`. */
+  periods: string[];
+};
+
+export type ParticipationGroup = {
+  key: string | null;
+  label: string | null;
+  invited: number | null;
+  responded: number | null;
+  suppressed?: boolean;
+};
+
+export type SurveyParticipation = {
+  invited: number;
+  /** null when fewer than 5 answered. */
+  responded: number | null;
+  rate: number | null;
+  groups: ParticipationGroup[];
+};
+
+/** Distribution of one question in one group: "1".."5", "0".."10" or "true"/"false". */
+export type Distribution = Record<string, number>;
+
+export type AggregatedGroup =
+  | { key: string; n: number; dist: Distribution; suppressed?: false; label?: string }
+  | { key: null; suppressed: true; n?: undefined; dist?: undefined; label?: undefined };
+
+export type AggregatedQuestion = {
+  id: string;
+  type?: QuestionType;
+  dimension?: DimensionKey;
+  tone?: "positive" | "negative";
+  suppressed?: boolean;
+  total?: { n: number; dist: Distribution };
+  groups?: AggregatedGroup[];
+  comments?: string[];
+};
+
+/** Shape of `survey_results` (§4.3). */
+export type AggregatedResults =
+  | { status: "insufficient"; minGroup: number }
+  | { status: "not_closed" }
+  | {
+      status: "ok";
+      minGroup: number;
+      n: number;
+      cut: SurveyCut;
+      hiddenGroups: number;
+      questions: AggregatedQuestion[];
+    };
+
+export type SurveyLaunchPreview = {
+  eligible: number;
+  excludedNoEmail: number;
+  warning: "similar_audience" | null;
+};
+
+export type SurveyLaunchResult = {
+  campaignId: string;
+  invited: number;
+  excludedNoEmail: number;
+  warning: "similar_audience" | null;
+};
+
+export type SurveySettings = {
+  lifecycleOnboardingEnabled: boolean;
+  lifecycleExitEnabled: boolean;
+};
+
+export type AnalyticsGoals = { favorabilityTarget: number; enpsTarget: number };
+
+export const DEFAULT_ANALYTICS_GOALS: AnalyticsGoals = { favorabilityTarget: 70, enpsTarget: 20 };
+
+export const SURVEY_ERROR_STATUS = {
+  unauthenticated: 401,
+  forbidden: 403,
+  not_found: 404,
+  invalid: 400,
+  audience_too_small: 409,
+  audience_changed: 409,
+  campaign_not_open: 409,
+  lifecycle_already_open: 409,
+  link_secret_missing: 503,
+  rate_limited: 429,
+  failed: 500,
+} as const;
+export type SurveyErrorCode = keyof typeof SURVEY_ERROR_STATUS;
+
+/** Error code of a rejected survey server function on the client. */
+export function surveyErrorCode(error: unknown): SurveyErrorCode {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  if (message in SURVEY_ERROR_STATUS) return message as SurveyErrorCode;
+  if (message === "UNAUTHENTICATED") return "unauthenticated";
+  if (message === "FORBIDDEN") return "forbidden";
+  return "failed";
+}
+
+/** Public page (`/s/$token`) result of `resolveSurveyFn`. No data about the person. */
+export type ResolvedSurvey =
+  | {
+      status: "open";
+      // Public URL of the B9 logo (org-branding bucket), never a storage path.
+      org: { displayName: string; logoUrl: string | null };
+      campaign: { name: string; closesAt: string | null };
+      questions: SurveyQuestion[];
+    }
+  | { status: "not_open"; opensAt: string | null }
+  | { status: "responded" | "closed" | "invalid" | "rate_limited" };
+
+export type SubmitSurveyResult = {
+  status:
+    | "ok"
+    | "responded"
+    | "closed"
+    | "not_open"
+    | "invalid"
+    | "rate_limited"
+    | "invalid_answers";
+};
+
+/** Climate block for Analytics (`getAnalyticsClimateFn`). */
+export type AnalyticsClimate =
+  | { status: "forbidden_surveys"; goals: AnalyticsGoals }
+  | { status: "none"; goals: AnalyticsGoals }
+  | {
+      status: "ok";
+      goals: AnalyticsGoals;
+      campaign: { id: string; name: string; closedAt: string | null };
+      summary: ClimateSummary;
+    };
+
+export type ClimateSummary = {
+  responses: number;
+  favorability: number;
+  enps: number | null;
+  dimensions: { key: string; fav: number }[];
+  departments: {
+    key: string;
+    label: string;
+    responses: number;
+    fav: number;
+    dims: Record<string, number | null>;
+  }[];
+  hiddenGroups: number;
+};

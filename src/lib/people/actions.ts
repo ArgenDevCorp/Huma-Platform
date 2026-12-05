@@ -13,9 +13,11 @@ import {
   deleteDraftFn,
   hireEmployeeFn,
   issuePreboardingLinkFn,
+  preboardingLinkStatusFn,
   previewNextFileNumberFn,
   reactivateEmployeeFn,
   saveDraftFn,
+  sendPreboardingLinkFn,
   startOffboardingFn,
   startOnboardingFn,
   updateEmployeeFn,
@@ -107,13 +109,35 @@ export function usePeopleActions() {
       saveDraft: (payload: DraftPayload, draftId?: string) =>
         run(() => saveDraftFn({ data: { id: draftId, payload } })),
       removeDraft: (id: string) => run(() => deleteDraftFn({ data: { id } })),
-      /** `collectSensitive` omitted = the server default (issuer has records:edit). */
-      preboardingLink: (person: { id: string }, opts?: { collectSensitive?: boolean }) =>
+      /**
+       * Issues a new preboarding link (older live links keep working, up to 5).
+       * `collectSensitive` omitted = the server default (issuer has records:edit); `send` also
+       * mails it to the personal address (the result's `mail` says whether it was enqueued).
+       */
+      preboardingLink: (
+        person: { id: string },
+        opts?: { collectSensitive?: boolean; send?: boolean },
+      ) =>
         run(() =>
           issuePreboardingLinkFn({
-            data: { employeeId: person.id, collectSensitive: opts?.collectSensitive },
+            data: {
+              employeeId: person.id,
+              collectSensitive: opts?.collectSensitive,
+              send: opts?.send,
+            },
           }),
         ),
+      /** Live link to copy again (null if none can be rebuilt) and the mail options. Read only. */
+      preboardingLinkStatus: async (person: { id: string }) => {
+        try {
+          return await preboardingLinkStatusFn({ data: { employeeId: person.id } });
+        } catch (error) {
+          throw new PeopleActionError(peopleErrorCode(error), { cause: error });
+        }
+      },
+      /** Mails the live link again to the personal address. */
+      sendPreboardingLink: (person: { id: string }) =>
+        run(() => sendPreboardingLinkFn({ data: { employeeId: person.id } })),
       updateEmployee: (employeeId: string, patch: EmployeePatch) =>
         run(() => updateEmployeeFn({ data: { employeeId, patch } })),
       updatePersonal: (employeeId: string, patch: PersonalPatch) =>

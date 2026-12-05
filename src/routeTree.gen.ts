@@ -20,6 +20,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthAcceptInviteRouteImport } from './routes/auth.accept-invite'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as DashboardAccountRouteImport } from './routes/dashboard.account'
 import { Route as DashboardAdminRouteImport } from './routes/dashboard.admin'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardCalendarRouteImport } from './routes/dashboard.calendar'
@@ -32,6 +33,8 @@ import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settin
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
 import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
 import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$token'
+import { Route as STokenRouteImport } from './routes/s.$token'
+import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -86,6 +89,11 @@ const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAccountRoute = DashboardAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardAdminRoute = DashboardAdminRouteImport.update({
@@ -148,6 +156,16 @@ const PreboardingTokenRoute = PreboardingTokenRouteImport.update({
   path: '/preboarding/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const STokenRoute = STokenRouteImport.update({
+  id: '/s/$token',
+  path: '/s/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksEmailRoute = ApiWebhooksEmailRouteImport.update({
+  id: '/api/webhooks/email',
+  path: '/api/webhooks/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -160,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
@@ -172,7 +191,9 @@ export interface FileRoutesByFullPath {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/s/$token': typeof STokenRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/api/webhooks/email': typeof ApiWebhooksEmailRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -184,6 +205,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
@@ -196,7 +218,9 @@ export interface FileRoutesByTo {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/s/$token': typeof STokenRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/api/webhooks/email': typeof ApiWebhooksEmailRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -210,6 +234,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/dashboard/account': typeof DashboardAccountRoute
   '/dashboard/admin': typeof DashboardAdminRoute
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
@@ -222,7 +247,9 @@ export interface FileRoutesById {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/s/$token': typeof STokenRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/api/webhooks/email': typeof ApiWebhooksEmailRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -237,6 +264,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/reset-password'
+    | '/dashboard/account'
     | '/dashboard/admin'
     | '/dashboard/analytics'
     | '/dashboard/calendar'
@@ -249,7 +277,9 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/preboarding/$token'
+    | '/s/$token'
     | '/dashboard/'
+    | '/api/webhooks/email'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -261,6 +291,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/reset-password'
+    | '/dashboard/account'
     | '/dashboard/admin'
     | '/dashboard/analytics'
     | '/dashboard/calendar'
@@ -273,7 +304,9 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/preboarding/$token'
+    | '/s/$token'
     | '/dashboard'
+    | '/api/webhooks/email'
   id:
     | '__root__'
     | '/'
@@ -286,6 +319,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/reset-password'
+    | '/dashboard/account'
     | '/dashboard/admin'
     | '/dashboard/analytics'
     | '/dashboard/calendar'
@@ -298,7 +332,9 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/preboarding/$token'
+    | '/s/$token'
     | '/dashboard/'
+    | '/api/webhooks/email'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -313,6 +349,8 @@ export interface RootRouteChildren {
   AuthAcceptInviteRoute: typeof AuthAcceptInviteRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   PreboardingTokenRoute: typeof PreboardingTokenRoute
+  STokenRoute: typeof STokenRoute
+  ApiWebhooksEmailRoute: typeof ApiWebhooksEmailRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -392,6 +430,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/account': {
+      id: '/dashboard/account'
+      path: '/account'
+      fullPath: '/dashboard/account'
+      preLoaderRoute: typeof DashboardAccountRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/admin': {
@@ -478,10 +523,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PreboardingTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/s/$token': {
+      id: '/s/$token'
+      path: '/s/$token'
+      fullPath: '/s/$token'
+      preLoaderRoute: typeof STokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/email': {
+      id: '/api/webhooks/email'
+      path: '/api/webhooks/email'
+      fullPath: '/api/webhooks/email'
+      preLoaderRoute: typeof ApiWebhooksEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface DashboardRouteChildren {
+  DashboardAccountRoute: typeof DashboardAccountRoute
   DashboardAdminRoute: typeof DashboardAdminRoute
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
   DashboardCalendarRoute: typeof DashboardCalendarRoute
@@ -497,6 +557,7 @@ interface DashboardRouteChildren {
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAccountRoute: DashboardAccountRoute,
   DashboardAdminRoute: DashboardAdminRoute,
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
   DashboardCalendarRoute: DashboardCalendarRoute,
@@ -527,6 +588,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthAcceptInviteRoute: AuthAcceptInviteRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   PreboardingTokenRoute: PreboardingTokenRoute,
+  STokenRoute: STokenRoute,
+  ApiWebhooksEmailRoute: ApiWebhooksEmailRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

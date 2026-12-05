@@ -1,0 +1,658 @@
+# Pendientes del usuario
+
+## Resumen por prioridad (leer primero)
+
+Las secciones de más abajo tienen el detalle paso a paso de cada bloque. Este resumen las
+ordena por urgencia. Nada de esto lo puede hacer un agente: necesita cuentas, pagos, DNS,
+secrets o firma legal.
+
+**P0: antes de mergear `develop` a `main` (si no, staging queda roto en esas funciones)**
+
+1. **Ojo: `deploy.yml` hoy solo sube al Worker los tres secrets de Supabase** (`SUPABASE_URL`,
+   `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Los demás (`LINK_SIGNING_SECRET`,
+   `APP_ENV`, `APP_URL`, `EMAIL_*`, `TURNSTILE_*`, `DATA_MASTER_KEY*`, `AV_*`, backups) no los
+   carga nadie: o los ponés directo en el Worker con
+   `bunx wrangler secret put <NOMBRE> --name huma-web-staging` (sobreviven a los deploys), o se
+   pide una tarea para que `deploy.yml` los sincronice desde el environment de GitHub (los
+   `gh secret set ... --env staging` de la sección B4 solo sirven si se hace eso).
+2. Como mínimo antes del merge, en el Worker de staging: `LINK_SIGNING_SECRET`
+   (`openssl rand -base64 48`, distinto por ambiente; sin él no se pueden crear invitaciones ni
+   lanzar encuestas), `APP_ENV=staging` (sin él el Worker se trata como `local` y aceptaría las
+   claves de prueba de Turnstile) y `APP_URL=https://huma-staging.sekai.com.ar` si no está.
+3. Revisar el PR de integración `develop` → `main` y mergearlo vos (el merge despliega staging
+   y aplica las migraciones nuevas con `supabase db push`).
+
+**P1: para que staging funcione completo (mail, captcha, cifrado)**
+
+4. Clave maestra de cifrado por ambiente (`DATA_MASTER_KEY` / `DATA_MASTER_KEY_ID` con
+   `wrangler secret put`), con copia en tu gestor de contraseñas. Después, migrar los datos
+   existentes con `admin:encrypt-sensitive` (secciones B10 B1, B2 y B3).
+5. Resend: cuenta gratis, dominio `mail.sekai.com.ar`, DNS en Cloudflare, API key, webhook,
+   secrets `EMAIL_*`, bypass de Access para `/api/webhooks/email` y SMTP de Supabase Auth
+   (sección B4, pasos 1 a 6). Plantillas de Auth en español y URLs de redirect (B4 T3).
+6. Turnstile (gratis): widget y `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`; sin ellas el
+   formulario de contacto responde "no disponible" y el login no pide captcha (B4 T7, B10 A3).
+7. Verificar el cron en staging con `wrangler tail` (B4, paso 8) y la prueba de punta a punta
+   de mails (B4 T10).
+8. Activar TOTP en Supabase (staging y producción) y probar MFA con tu cuenta antes de exigirlo
+   (B10 A4).
+
+**P2: antes del primer cliente**
+
+9. Revisión legal (abogado): textos de anonimato de encuestas marcados `DRAFT_LEGAL` (B5),
+   plazos de borrado frente a backups (B10 B4), plazos de aviso de incidentes (B10 C5),
+   retención de invitaciones de encuestas.
+10. Monitor externo gratis de `/healthz` con bypass de Access para esa ruta (B10 C2).
+11. CSP: agregar `frame-src https://challenges.cloudflare.com` antes de pasar `CSP_ENFORCE` a
+    `true` (B4 T7, punto 4).
+12. Ensayos en staging: export/borrado de empresa (B10 B4) y restauración en un proyecto
+    temporal (B10 C5).
+13. Casillas propias de soporte y ventas (B4 T8) y responsable de seguridad (B10 C5).
+
+**P3: decisiones con costo (opcionales, no se contrató nada)**
+
+14. Workers Paid (USD 5/mes, verificar): necesario si el cron excede la CPU del plan gratis y
+    para la copia de Storage a R2 (B4 paso 7, B10 C4).
+15. Antivirus ClamAV en una VM o Cloudflare Containers (B10 C3).
+16. Copia de Storage a R2 con bucket lock (B10 C4).
+17. Plan pago de Resend si querés campañas de encuestas de más de ~90 personas por día (B5).
+18. Dependabot alerts en GitHub (gratis) y, cuando quieras, `bun audit fix` (B10 A5).
+
+**Resuelto en la integración nocturna:** el bug del login local (`PGRST201`, "más de una
+relación entre `memberships` y `organizations`", reportado en B10 A4 punto 5 y B5 T8) se
+corrigió en `src/server/auth/session.ts` con
+`organizations!memberships_organization_id_fkey(...)`. Afectaba a cualquier base con la
+migración de B4, así que staging también lo habría tenido al mergear.
+
+## B10 A5 — Cadena de suministro
+
+- En GitHub → Settings → Code security del repo: activar **Dependabot alerts** y **Dependabot
+  security updates** (gratis). `.github/dependabot.yml` ya configura las actualizaciones
+  semanales de `bun` y `github-actions`.
+- Opcional: agregar el check "Secret scanning (gitleaks)" a los checks obligatorios de `main`.
+- `bun audit` (bun 1.4.5) hoy reporta 79 vulnerabilidades (1 critical: `cross-spawn` vía
+  eslint, solo Windows/dev; 40 high, p. ej. `ws` vía miniflare y `zod` < 4.6.6). No se corrió
+  `bun audit fix` (cambia el lockfile; se deja para una tarea propia o para los PRs de Dependabot).
+
+## B4 — Mail transaccional
+
+Contrato: [`docs/B4-DESIGN.md`](../B4-DESIGN.md). Mientras no hagas estos pasos, la app usa el
+transporte de desarrollo (no sale ningún mail real) y todo lo demás funciona.
+
+1. **Cuenta de Resend** (plan gratis: 3.000/mes, 100/día). Crear la cuenta, agregar el dominio
+   **`mail.sekai.com.ar`**, región São Paulo (`sa-east-1`) si la ofrece.
+2. **DNS en Cloudflare** (zona `sekai.com.ar`), con los valores **exactos** que muestre Resend
+   (no hay valores inventados acá):
+   - `TXT` DKIM: nombre tipo `resend._domainkey.mail` → la clave pública que da Resend.
+   - `MX` del subdominio de retorno (tipo `send.mail`) → `feedback-smtp.<región>.amazonses.com`,
+     prioridad 10 (lo muestra Resend).
+   - `TXT` SPF en ese mismo subdominio de retorno → `v=spf1 include:amazonses.com ~all`.
+   - `TXT` DMARC: `_dmarc.mail` → `v=DMARC1; p=none; rua=mailto:<tu casilla>; fo=1`. Después de
+     dos semanas limpias, pasar a `p=quarantine`.
+   - Todos en **DNS only** (nube gris), no proxied. Luego "Verify" en Resend.
+3. **API key** en Resend con permiso _Sending access_ limitado a ese dominio, y un **webhook**
+   a `https://huma-staging.sekai.com.ar/api/webhooks/email` (y otro para producción) con los
+   eventos `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`,
+   `email.complained`, `email.failed`. Copiar su _signing secret_ (`whsec_...`).
+4. **Secrets del environment** (nunca por el chat), para `staging` y después `production`:
+
+   ```bash
+   gh secret set LINK_SIGNING_SECRET --env staging   # pegar: openssl rand -base64 48
+   gh secret set EMAIL_API_KEY --env staging          # re_...
+   gh secret set EMAIL_WEBHOOK_SECRET --env staging   # whsec_...
+   gh secret set EMAIL_FROM_DOMAIN --env staging      # mail.sekai.com.ar
+   gh secret set EMAIL_ALLOWLIST --env staging        # p. ej. *@sekai.com.ar,tu@gmail.com
+   gh secret set LEADS_NOTIFY_EMAIL --env staging     # casilla que recibe los leads
+   gh secret set TURNSTILE_SECRET_KEY --env staging   # de Cloudflare Turnstile (gratis)
+   gh secret set TURNSTILE_SITE_KEY --env staging
+   ```
+
+   `LINK_SIGNING_SECRET` tiene que ser distinto en cada ambiente. En producción **no** cargues
+   `EMAIL_ALLOWLIST` (fuera de producción, sin allowlist no se manda nada).
+
+5. **Bypass de Access solo para el webhook** (Cloudflare Zero Trust → Access → Applications →
+   Add → Self-hosted): dominio `huma-staging.sekai.com.ar`, path `api/webhooks/email`, política
+   con acción **Bypass** e include **Everyone**. Repetir para `huma.sekai.com.ar`. Verificar:
+   `curl -i -X POST https://huma-staging.sekai.com.ar/api/webhooks/email` tiene que responder
+   la app (401/503/404, no la pantalla de Access) y `curl -i https://huma-staging.sekai.com.ar/dashboard`
+   tiene que seguir redirigiendo a Access. No abras `/_serverFn/`.
+6. **SMTP de Supabase Auth** ("olvidé mi contraseña") en staging y producción: panel de Supabase →
+   Authentication → SMTP Settings: host `smtp.resend.com`, puerto 465, usuario `resend`,
+   contraseña = una API key de Resend, remitente `no-reply@mail.sekai.com.ar`, nombre "HUMA".
+   Subir el rate limit de mails a 30/h o más. _Site URL_ y _Redirect URLs_ por ambiente
+   (`https://huma-staging.sekai.com.ar/auth/reset-password`, ídem producción).
+7. **Workers Paid** (USD 5/mes, verificar precio): el cron corre cada minuto en staging y en
+   producción (2 de los 5 Cron Triggers gratis de la cuenta) y el plan gratis da 10 ms de CPU
+   por invocación. Para el piloto alcanza el gratis; si `wrangler tail` muestra `exceededCpu`
+   en el cron, hay que pasar a Paid. Decisión tuya.
+8. **Verificar el cron en staging** (después del primer merge a `main` con B4):
+   `bunx wrangler tail huma-web-staging --format pretty` durante 5 minutos tiene que mostrar 5
+   eventos `scheduled` con la línea `cron.tick`. Si no aparece, avisá: hay plan B
+   (`docs/B4-DESIGN.md` §7.5).
+9. Casillas propias para ventas, soporte y legales (reemplazan `opsbyhuma@gmail.com`, T8):
+   mientras no existan, T8 deja los links actuales.
+
+### B4 T3 — Invitaciones y "olvidé mi contraseña"
+
+- **Sin `LINK_SIGNING_SECRET` no se pueden crear invitaciones** (ni copiar/reenviar): desde T3
+  el link se deriva con ese secret. Cargalo en staging (paso de arriba) **antes** de mergear B4
+  a `main`, o "Enviar invitación" en Administración responde error.
+- **Plantillas de Auth en español** (staging y producción; local ya las toma de
+  `supabase/config.jsonc`): panel de Supabase → Authentication → Email Templates.
+  - _Reset Password_: asunto `Restablecé tu contraseña de HUMA`, cuerpo = contenido de
+    `supabase/templates/recovery.html`. Importante: el link usa
+    `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery` (la app lo verifica en el
+    servidor); no lo cambies por `{{ .ConfirmationURL }}`.
+  - _Password changed_ (Notifications, activarla): asunto `Tu contraseña de HUMA cambió`, cuerpo
+    = `supabase/templates/password_changed_notification.html`.
+- **URLs de Auth por ambiente** (Authentication → URL Configuration): _Site URL_
+  `https://huma-staging.sekai.com.ar` (producción `https://huma.sekai.com.ar`) y en _Redirect
+  URLs_ `https://huma-staging.sekai.com.ar/auth/reset-password` (ídem producción). La app arma
+  el redirect con `APP_URL`, que pone el deploy.
+- Después del merge: probar "olvidé mi contraseña" de punta a punta en staging con tu cuenta
+  (necesita el SMTP del paso 6 y que tu dirección esté en `EMAIL_ALLOWLIST` solo para los mails
+  de HUMA; los de Auth no pasan por la allowlist).
+
+## B4 T7 — Formulario de contacto (Turnstile y leads)
+
+Sin estos pasos el formulario de la landing en staging/producción responde "no está disponible"
+(`captcha_unavailable`); en local funciona con las claves de prueba oficiales de Turnstile.
+
+1. **Crear el widget de Turnstile** (gratis): Cloudflare → Turnstile → Add widget, modo
+   "Managed", hostnames `huma-staging.sekai.com.ar` y `huma.sekai.com.ar` (o un widget por
+   ambiente). Cargar `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` como secrets del environment
+   (ver el paso 4 de B4). Hacen falta **las dos**: con una sola el formulario sigue rechazando.
+2. **`LEADS_NOTIFY_EMAIL`**: la casilla que recibe los avisos. En staging tiene que estar en
+   `EMAIL_ALLOWLIST`, si no el aviso queda `suppressed_env`. Sin esta variable los leads se
+   guardan igual (tabla `public_leads`), pero no llega ningún aviso.
+3. **Que el deploy ponga `APP_ENV`** (T9) en staging y producción: un Worker sin `APP_ENV` se
+   considera `local` y aceptaría las claves de prueba de Turnstile (que siempre pasan).
+4. **CSP antes de pasar `CSP_ENFORCE` a `true`** (B10): agregar
+   `frame-src https://challenges.cloudflare.com` en `src/security-headers.ts`; hoy el iframe de
+   Turnstile solo genera reportes (CSP en modo report-only).
+5. Los leads viejos de la planilla de Google y la casilla `opsbyhuma@gmail.com` quedan fuera de
+   HUMA: el formulario ya no los usa. Podés borrar los secrets `LOVABLE_API_KEY`,
+   `GOOGLE_MAIL_API_KEY` y `GOOGLE_SHEETS_API_KEY` de Cloudflare cuando quieras.
+
+### B4 T8: casillas propias de soporte y ventas
+
+La app ya no abre la ventana de redacción de Gmail: "Hablar con ventas", "¿Tenés alguna duda?"
+(Administración) y el chat de Humi usan links `mailto:` (el cliente de mail de quien hace clic).
+Las direcciones viven en un solo lugar, `src/lib/humi.ts` (`SUPPORT_EMAIL` y `SALES_EMAIL`), y
+hoy siguen apuntando a `opsbyhuma@gmail.com` porque las casillas propias todavía no existen.
+
+1. Decidir y crear las casillas (por ejemplo `soporte@sekai.com.ar` y `ventas@sekai.com.ar`, o
+   en el dominio de marca si comprás uno). Pueden ser reenvíos gratis con Cloudflare Email
+   Routing hacia tu casilla. Tienen que **recibir** mail: no usar el subdominio de envío
+   (`mail.sekai.com.ar`), que es solo para `no-reply`.
+2. Cuando existan, pedir el cambio de esos dos valores (un commit de dos líneas). La dirección
+   de los textos legales (`LEGAL_CONTACT` en `src/components/legal-page.tsx`) se cambia aparte en
+   B10 parte D.
+
+### B4 T10 — Prueba de punta a punta en staging (pendiente, bloqueada)
+
+No se pudo correr: necesita B4 mergeado en `main` y desplegado en staging, y los pasos 1–6 de
+B4 hechos (cuenta y dominio de Resend verificados, `EMAIL_API_KEY`, `EMAIL_WEBHOOK_SECRET`,
+`LINK_SIGNING_SECRET`, `EMAIL_ALLOWLIST`, bypass de Access del webhook y SMTP de Auth). Sin
+`EMAIL_API_KEY` el Worker usa el transporte de desarrollo y no sale ningún mail real, así que
+la prueba no tendría sentido antes. Cuando esté todo, en
+`https://huma-staging.sekai.com.ar`, con una dirección tuya con alias (por ejemplo
+`tu+b4@gmail.com`) incluida en `EMAIL_ALLOWLIST`:
+
+1. Administración → invitar a `tu+invite@...` → llega el mail → aceptar la invitación → entra.
+   Probar también "Reenviar" y "Copiar link" sobre una invitación pendiente.
+2. Pantalla de login → "Olvidé mi contraseña" con esa cuenta → llega el mail (en español) →
+   el link abre `/auth/reset-password` y permite cambiarla; llega el aviso de "contraseña
+   cambió".
+3. Onboarding → generar el link de preboarding de un ingresante de prueba con mail personal
+   permitido → "Enviar por mail" → llega y abre el formulario público.
+4. Plantillas → mandar una plantilla a un empleado de prueba con mail permitido → llega, y
+   figura en el historial de envíos como enviada/entregada.
+5. Rebote: crear un empleado de prueba con mail `bounced@resend.dev` y agregar
+   `bounced@resend.dev` a `EMAIL_ALLOWLIST` temporalmente → mandarle una plantilla → en el
+   historial queda `bounced` (llega el webhook) y un segundo envío a esa dirección queda
+   suprimido. Si el webhook no llega: revisar el bypass de Access (paso 5) y el secret.
+6. En Gmail, "Mostrar original" de cualquiera de esos mails: SPF, DKIM y DMARC en `PASS`
+   (alineados con `mail.sekai.com.ar`).
+
+Al terminar: borrar los empleados/ingresantes de prueba y sacar `bounced@resend.dev` de la
+allowlist. Si algún paso falla, anotar el paso y el mensaje: se corrige antes de producción.
+
+## B10 A3 — Límites propios y Turnstile en login, recuperación e invitaciones
+
+Sin claves de Turnstile, staging y producción **no piden captcha** en login, "olvidé mi
+contraseña" ni aceptar invitación (se loguea `auth.captcha_unavailable`); siguen aplicando los
+contadores estrictos de la base. En local se usan las claves de prueba oficiales (siempre pasan).
+
+1. **Claves de Turnstile:** las mismas del formulario de contacto (sección B4 T7). Agregar en el
+   widget los hostnames `huma-staging.sekai.com.ar` y `huma.sekai.com.ar` (y el dominio propio
+   cuando exista). Con `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` cargados, el login pide el
+   widget desde el tercer intento después de 2 fallos (por mail o por IP, 15 minutos), y
+   "olvidé mi contraseña" lo pide siempre.
+2. **CSP:** la CSP report-only no permite el iframe de `https://challenges.cloudflare.com`
+   (`frame-src`). Antes de pasar la CSP a modo enforcing hay que agregarlo en
+   `src/security-headers.ts` (archivo de A2), si no el widget deja de funcionar (contacto y login).
+3. **Binding de rate limiting de Cloudflare (opcional, primera barrera):** el código usa un
+   binding `AUTH_RATE_LIMITER` si existe; sin él no hace nada. Para activarlo, agregar en
+   `wrangler.jsonc` (raíz y `env.staging`) y verificar que el plan lo permite:
+
+   ```jsonc
+   "ratelimits": [
+     { "name": "AUTH_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+   ]
+   ```
+
+   Verificar después del deploy que Nitro expone el binding en `globalThis.__env__` (si no, el
+   binding queda sin efecto pero nada se rompe).
+
+4. **Límites de Supabase Auth:** siguen activos por debajo de los nuestros (panel → Auth → Rate
+   Limits). No hace falta cambiarlos.
+
+## B10 A4 — MFA (TOTP) para owners y admins
+
+Queda todo construido y **apagado por defecto**: ninguna empresa exige MFA hasta que un owner
+lo active desde **Mi cuenta** (menú superior), y la activación da 7 días de gracia.
+
+1. **Habilitar TOTP en Supabase (staging y después producción):** panel → Authentication →
+   Multi-Factor (o "Sign In / Providers" → MFA) → activar **TOTP (App Authenticator)**: enroll y
+   verify. La documentación actual dice que TOTP es gratis en todos los planes (lo pago es MFA
+   por teléfono): confirmalo en el panel antes de activarlo. En local ya está activo en
+   `supabase/config.jsonc` (`auth.mfa.totp`); `config.jsonc` no se sube a los proyectos remotos,
+   por eso hay que hacerlo a mano.
+2. **Probarlo en staging con tu cuenta de owner antes de exigirlo:** Mi cuenta → Activar →
+   escanear el QR → código. Cerrar sesión y volver a entrar: tiene que pedir el código.
+3. **Recién después**, en Mi cuenta → "Exigir" (solo aparece habilitado con la sesión verificada
+   con MFA). Owners y admins tienen 7 días para activar su factor.
+4. **Procedimiento de dispositivo perdido:** está en `docs/RUNBOOKS.md`. Definí quién del equipo
+   puede ejecutarlo y por qué canal se piden las verificaciones.
+5. **Bug encontrado (no es de esta tarea, bloquea el login en local con la base actual):** desde
+   la migración de B4 (`email_member_subscriptions` tiene FK a `memberships` y a
+   `organizations`), PostgREST ve dos relaciones entre `memberships` y `organizations` y la
+   consulta de `src/server/auth/session.ts` (`organizations(name, slug, timezone)`) falla con
+   "Could not embed because more than one relationship was found": el login responde "Tu cuenta
+   no tiene acceso a ninguna empresa activa". Arreglo de una línea en `session.ts`:
+   `organizations!memberships_organization_id_fkey(name, slug, timezone)`. Revisar si staging ya
+   está afectado.
+
+## B10 B1 — Clave maestra del cifrado de datos sensibles
+
+Decisión tomada con la recomendación del plan: la clave maestra es un **secret del Worker**
+(sin costo). Contrato completo en `docs/B10-ENCRYPTION.md`. No se generó ninguna clave real.
+Mientras falte, el deploy y la app funcionan; solo fallan (con aviso) leer o escribir datos
+sensibles (documento, CUIL, CBU, alias, contactos de emergencia).
+
+1. **Generar una clave distinta por ambiente** (staging y producción), en tu máquina:
+   `openssl rand -base64 32`. Elegí también un id corto por clave (p. ej. `k2026a`).
+2. **Guardar una copia fuera de Cloudflare** (tu gestor de contraseñas) **antes** de cargar
+   datos reales: si se pierde la de producción, los datos sensibles son irrecuperables.
+3. **Cargarla directo en el Worker** (no hace falta pasarla por GitHub; los secrets del Worker
+   sobreviven a los deploys):
+
+   ```bash
+   bunx wrangler secret put DATA_MASTER_KEY --name huma-web-staging      # pegar la clave
+   bunx wrangler secret put DATA_MASTER_KEY_ID --name huma-web-staging   # p. ej. k2026a
+   # producción, con otra clave, antes del primer cliente:
+   bunx wrangler secret put DATA_MASTER_KEY --name huma-web
+   bunx wrangler secret put DATA_MASTER_KEY_ID --name huma-web
+   ```
+
+   Si preferís que viaje por GitHub como los demás secrets, la tarea B2 tiene que sumarla a
+   `deploy.yml` (solo si existe); avisá al coordinador.
+
+4. **Cuándo:** después de que B2 esté en `main` y antes de correr la migración de datos de B3 en
+   staging. Verificación: `/api/health` (o el chequeo que deje B2) informa `encryption: ok`.
+5. **Rotación anual** (o ya, si sospechás filtración): procedimiento en
+   `docs/B10-ENCRYPTION.md`, sección 4.3 (no toca los datos).
+6. **Texto legal:** borrar una empresa no destruye de inmediato sus datos en los backups (vencen
+   según el plan de Supabase). Revisarlo con tu abogado al corregir los textos (parte D).
+
+### B10 B2 (implementación del cifrado): qué quedó y qué te toca
+
+- El código ya lee `DATA_MASTER_KEY` / `DATA_MASTER_KEY_ID` (y `_PREVIOUS` / `_PREVIOUS_ID`
+  solo durante una rotación) como **secrets del Worker**. `deploy.yml` **no** se tocó: los
+  cargás vos con `wrangler secret put` como dice el punto 3 de arriba, y el deploy no falla si
+  faltan.
+- Sin la clave, `GET /api/health` responde igual `200` y agrega `"encryption": "missing"`; con
+  la clave bien cargada, `"encryption": "ok"`. Es el chequeo para después de cargarla.
+- Sin la clave: la ficha abre sin la sección sensible (con un aviso), contratar sin datos
+  sensibles funciona, contratar/editar con datos sensibles da "datos sensibles no
+  disponibles", los borradores se guardan sin documento/CUIL/contactos y los links de
+  preboarding salen **sin** pedir datos sensibles.
+- La clave debe ser exactamente `openssl rand -base64 32` (32 bytes); otro valor (una frase,
+  una clave más corta) se ignora como si faltara.
+- Para desarrollar en local: `export DATA_MASTER_KEY=$(openssl rand -base64 32)` en tu shell
+  (nunca la de staging o producción).
+- `DATA_MASTER_KEY_ID`: solo minúsculas, dígitos y guiones, hasta 32 caracteres (p. ej.
+  `k2026a`). Un id con mayúsculas u otros caracteres hace que la clave cuente como faltante
+  (`"encryption": "missing"`).
+
+## B10 B3 — Migrar los datos sensibles existentes a cifrado
+
+Lo que hizo el agente: el script `admin:encrypt-sensitive` (más `admin:rotate-org-key` y
+`admin:rewrap-org-keys`), las RPCs de servicio que usan (migración
+`20261214100000_encryption_maintenance.sql`, se aplica sola con el deploy y no rompe nada sin
+clave) y la **fase 2** preparada pero **no aplicada**: `supabase/pending/encryption_phase2.sql`.
+Se probó en un stack local privado; **no** se corrió nada contra staging ni producción.
+
+Pasos tuyos, en este orden, para **cada** ambiente (staging primero, después producción):
+
+1. **Clave maestra cargada** (sección B10 B1 de arriba): `openssl rand -base64 32`, copia en tu
+   gestor de contraseñas, `bunx wrangler secret put DATA_MASTER_KEY --env staging` (sin `--env`
+   para producción) y `DATA_MASTER_KEY_ID` (por ejemplo `k2026a`). `GET /api/health` tiene que
+   decir `"encryption": "ok"`. El deploy **no** falla si falta: solo fallan (cerradas) las
+   operaciones con datos sensibles.
+2. **Archivo de credenciales fuera del repo** (nunca el `.dev.vars`), por ejemplo
+   `~/huma-staging.env`, con `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, y **la misma**
+   `DATA_MASTER_KEY` / `DATA_MASTER_KEY_ID` que cargaste en el Worker de ese ambiente (si usás
+   otra, los datos quedan cifrados con claves que el Worker no puede abrir).
+3. **Ensayo:** `bun run admin:encrypt-sensitive -- --remote --env-file ~/huma-staging.env --dry-run`.
+   Muestra por empresa cuántas filas y borradores cifraría, y termina con la consulta de
+   control. Imprime solo ids y nombres de columna, nunca valores.
+4. **Si lista "same document in employees …"**: dos personas de la misma empresa tienen el mismo
+   documento normalizado (por ejemplo `12.345.678` y `12345678`). Corregí uno a mano en la app
+   (o borralo si es dato de prueba) y repetí el ensayo. Si lista valores "left as is" (contactos
+   de emergencia ilegibles, un campo con solo espacios), corregilos o vacialos en la app.
+5. **Correrlo de verdad:** el mismo comando sin `--dry-run`. Es idempotente: se puede cortar y
+   relanzar. Tiene que terminar con `control: 0 rows/drafts with plaintext sensitive values` y
+   código de salida 0.
+   - Alternativa permitida por el contrato (§7): si en staging no hay datos sensibles que valga
+     la pena conservar, en vez del script podés vaciar esos campos a mano; el resultado de la
+     consulta de control tiene que ser 0 igual.
+6. **Fase 2 (cuando los dos ambientes dieron 0):** pedile al coordinador que mueva
+   `supabase/pending/encryption_phase2.sql` a `supabase/migrations/<fecha>_encryption_phase2.sql`
+   y borre la rama de "texto plano heredado" del Worker. La migración tiene una guarda: si
+   queda algún valor en claro, falla con un mensaje claro (y con ella el deploy), así que nunca
+   la promuevas antes del paso 5 en producción.
+
+Mantenimiento (no hace falta ahora):
+
+- **Rotar la clave maestra (anual):** cargar la vieja como `DATA_MASTER_KEY_PREVIOUS` /
+  `DATA_MASTER_KEY_PREVIOUS_ID`, la nueva como `DATA_MASTER_KEY` / `_ID` (en el Worker y en el
+  archivo de credenciales) y correr `bun run admin:rewrap-org-keys -- --remote --env-file …`.
+  Cuando el control da 0, borrar los secrets `_PREVIOUS`.
+- **Rotar la clave de una empresa** (si sospechás filtración):
+  `bun run admin:rotate-org-key -- --org <id> [--purpose index] --remote --env-file …`. Espera
+  unos 6 minutos (caché de claves de los Workers) antes de borrar la versión vieja; si lo
+  cortás, relanzarlo continúa donde quedó.
+
+## B10 B4 — Exportar y borrar una empresa (fin de contrato)
+
+Lo que hizo el agente: `bun run admin:export-org` y `bun run admin:delete-org`, la migración
+`20261216000000_org_deletion.sql` (funciones solo para la clave secreta; se aplica sola con el
+deploy y no cambia nada de lo que ve la app) y sus tests (pgTAP `28_org_deletion` y vitest
+`scripts/org-lifecycle.test.ts`). Se probó de punta a punta en un stack local privado. **No** se
+corrió nada contra staging ni producción (el ensayo en staging queda para vos, abajo).
+
+**Clave maestra:** la exportación descifra los datos sensibles con la `DATA_MASTER_KEY` del
+mismo ambiente (la de la sección B10 B1; los scripts no la leen de Cloudflare, se la pasás vos).
+Sin la clave, o con la de otro ambiente, el script **se niega** si la empresa tiene datos
+cifrados; con `--without-sensitive` exporta sin esas columnas y lo deja escrito en
+`manifest.json`. Borrar **no** necesita la clave. El deploy no depende de nada de esto.
+
+Cómo correrlo contra un ambiente remoto (credenciales en un archivo **fuera del repo**, nunca
+en `.dev.vars`; agregá ahí `DATA_MASTER_KEY` y `DATA_MASTER_KEY_ID` de ese ambiente):
+
+```bash
+# 1) Exportar (solo lee). El ZIP tiene datos personales en claro: va fuera del repo,
+#    se entrega por un canal seguro y después se borra tu copia.
+bun run admin:export-org -- --org <uuid> --out ~/exports/acme.zip --remote --env-file ~/huma-prod.env
+
+# 2) Ver qué se va a borrar (filas por tabla, objetos de Storage, usuarios sin otra empresa)
+bun run admin:delete-org -- --org <uuid> --dry-run --remote --env-file ~/huma-prod.env
+
+# 3) Borrar (doble confirmación: slug y nombre exactos de la empresa)
+bun run admin:delete-org -- --org <uuid> --confirm-slug acme --confirm-name "Acme SA" \
+  --operator <tu-alias> --reason contract_end [--delete-orphan-users] --remote --env-file ~/huma-prod.env
+```
+
+- El borrado saca los archivos de los buckets `org-files` y `org-branding`, todas las filas de
+  la empresa (incluido su `audit_log`) y deja un **registro del borrado** fuera de la empresa: una
+  fila de `audit_log` con `organization_id` nulo, `action = 'organization.deleted'`, el id, el
+  alias del operador, el motivo y los conteos (sin nombres ni mails).
+- `--delete-orphan-users` borra las cuentas que solo pertenecían a esa empresa; las que tienen
+  otra empresa quedan. Sin el flag no se borra ninguna cuenta.
+- Si se corta a mitad de camino, se vuelve a correr el mismo comando y termina.
+- `--operator`: un alias corto (letras, dígitos, `.`, `_`, `-`), **no** un mail.
+
+Pasos tuyos:
+
+1. **Ensayo en staging** (el plan lo pide; el agente no toca staging): crear una empresa de
+   prueba (`admin:bootstrap --remote` + `admin:seed-demo --remote`), exportarla, abrir el ZIP
+   (CSV + archivos + `manifest.json`), borrarla con `--dry-run` y después de verdad, y volver a
+   correr el borrado (tiene que decir "already deleted"). Después de cargar la clave de staging
+   (B10 B1), repetir con algún dato sensible para ver que sale descifrado.
+2. **Texto legal (con tu abogado, parte D):** el borrado es inmediato en la base y en Storage,
+   pero los backups de Supabase (y la copia a R2 de C4, si se hace) conservan los datos hasta que
+   vencen. Con la clave maestra se pueden descifrar, así que **no** es "borrado criptográfico":
+   el plazo prometido ("90 días") tiene que ser mayor que la retención de los backups.
+3. **Procedimiento interno:** quién pide la baja, plazo para exportar, a quién se entrega el ZIP
+   y cómo; queda para `docs/RUNBOOKS.md` (C5).
+
+## B10 C2. `/healthz` y monitor externo
+
+Hecho por el agente: ruta `GET/HEAD /healthz` (en `src/server.ts`, antes de TanStack). Hace una
+consulta real y mínima a la base (`organizations?select=id&limit=1` con la clave secreta, timeout
+5 s) y responde solo `ok` (200) o `unavailable` (503), con `cache-control: no-store`. No devuelve
+detalles; el chequeo detallado sigue en `/api/health`. Otros métodos: 405.
+
+Pasos tuyos:
+
+1. **Elegir el servicio de monitoreo** (decisión tuya, plan gratis, verificá sus condiciones
+   actuales). Requisitos: chequeo cada 1 minuto (o 5 si el gratis no da más), aviso por mail,
+   alerta solo con fallas consecutivas (2 o más) para evitar falsos positivos. Opciones
+   habituales con plan gratis: UptimeRobot, Better Stack, Healthchecks/Cronitor (verificar).
+2. **Cloudflare Access:** mientras producción y staging estén detrás de Access, el monitor recibe
+   la pantalla de login (302/403). Agregá en Access una aplicación/política **Bypass** solo para
+   la ruta `huma.sekai.com.ar/healthz` (y `huma-staging.sekai.com.ar/healthz` si querés
+   monitorear staging). No expone datos: la respuesta es solo `ok`/`unavailable`.
+3. **Crear el monitor:** HTTP(S) a `https://huma.sekai.com.ar/healthz`, método GET (o HEAD),
+   esperar código 200 (opcionalmente la palabra clave `ok`), alertas a tu mail.
+4. Probar la alerta una vez (por ejemplo pausando y reanudando, o con un monitor temporal contra
+   una URL que dé 503) y anotar el servicio elegido en `docs/RUNBOOKS.md` (C5).
+
+## B10 C3. Antivirus (ClamAV)
+
+Hecho por el agente (todo apagado hasta que cargues la configuración):
+
+- **App:** `src/server/files/scanner.ts` tiene un adaptador HTTP hacia un endpoint interno propio.
+  Si existen los secrets `AV_SCANNER_URL` (https, o loopback en local) y `AV_SCANNER_TOKEN`
+  (32+ caracteres), cada archivo subido se escanea al subirlo: `clean` o `infected` (rechazado con
+  `file_infected`). Si el escáner no responde (timeout 8 s, configurable con
+  `AV_SCANNER_TIMEOUT_MS`), el archivo queda **`pending`** y nadie puede descargarlo
+  (`file_pending_scan`, con mensaje en la ficha) hasta que el cron `files.scan_pending` (cada
+  5 minutos, `src/server/files/scan-job.ts`) lo reescanee y lo marque `clean`. Una configuración a
+  medias o inválida falla cerrada: los archivos quedan `pending`. Sin ninguno de los dos secrets
+  todo sigue como en B3 (`not_scanned`, descargable).
+- **Base:** migración `20261217000000_antivirus.sql`: `authorize_file_download` bloquea `pending`
+  además de `infected`, y `record_file_scan` (solo service role, auditado como
+  `file.scan_clean` / `file.scan_infected`, solo saca archivos de `pending`).
+- **Prueba de concepto del escáner:** `ops/clamav-scanner/` (clamd oficial + un servidor Bun
+  chico que habla INSTREAM, con token Bearer). No se descargó ni se corrió la imagen de ClamAV en
+  esta sesión; el protocolo tiene tests unitarios y el flujo app → escáner → base se ensayó en un
+  stack local con un escáner falso.
+
+Pasos tuyos (decisión con costo, por eso no lo hizo el agente):
+
+1. **Dónde corre ClamAV** (necesita ~1-2 GB de RAM por la base de firmas):
+   - Cloudflare Containers: requiere Workers Paid y verificar precio/límites actuales; o
+   - una VM chica propia (cualquier proveedor), con `docker compose -f ops/clamav-scanner/compose.yml up -d`.
+     Nunca uses un servicio que comparta los archivos con terceros (por ejemplo la API pública de
+     VirusTotal).
+2. **Exponerlo solo a la app:** el puerto del escáner (8080 en el contenedor) detrás de HTTPS y
+   no público, por ejemplo con Cloudflare Tunnel + una política de Access de tipo service token,
+   o firewall a las IPs de Cloudflare. Nunca exponer el 3310 de clamd.
+3. **Secrets:** generar un token (`openssl rand -hex 32`), ponerlo en la VM como
+   `AV_SCANNER_TOKEN` y cargar `AV_SCANNER_URL` (`https://.../scan`) y `AV_SCANNER_TOKEN` como
+   secrets del Worker de staging (y de producción después). Si `deploy.yml` sube secrets desde
+   GitHub, hay que agregar esos dos nombres ahí (no lo toqué: no era archivo de esta tarea).
+4. **Prueba en staging:** subir un PDF normal (tiene que quedar `clean`) y el archivo de prueba
+   EICAR renombrado según el tipo permitido (tiene que rechazarse o quedar `infected`); apagar el
+   escáner, subir un archivo (queda `pending`, sin descarga) y prenderlo: en ≤5 min queda `clean`.
+5. **Textos legales:** si se activa, se puede decir que los archivos se escanean; si no, no
+   prometerlo.
+
+## B10 C4. Copia de los archivos de Storage a R2
+
+Hecho por el agente: job `backup.files` en el cron (04:00–04:25 UTC, una pasada cada 5 minutos,
+reanudable) y script `bun run admin:backup-files` (pasada completa + verificación, y
+`-- --restore <clave> [--out <archivo>]` para recuperar un archivo). Lee el bucket `org-files`
+por la **API S3 de Supabase** y escribe en R2 por su API S3, bajo el prefijo `org-files/`. Nunca
+sobrescribe (el lock lo impide); guarda el SHA-256 de cada copia, verifica conteos y bytes al
+terminar y borra las copias de archivos ya eliminados recién después de 35 días
+(`FILES_BACKUP_RETENTION_DAYS`, se acepta entre 31 y 89: tiene que superar el lock de 30 días y
+quedar por debajo de los 90 días de borrado del texto legal). **Sin estos secrets el job no
+hace nada.** Ensayado solo en local (stack privado, con otro bucket de Supabase haciendo de R2).
+
+Pasos tuyos (para producción; repetí con otro bucket si querés copia de staging):
+
+1. **Workers Paid** (necesario para el cron y para el tiempo de CPU de copiar archivos de hasta
+   50 MiB). Verificá que el cron `* * * * *` esté activo en el Worker.
+2. **Crear el bucket R2** (por ejemplo `huma-files-backup`, ubicación cercana a São Paulo o
+   automática): `bunx wrangler r2 bucket create huma-files-backup`.
+3. **Bucket lock de 30 días** sobre todo el bucket:
+   `bunx wrangler r2 bucket lock add huma-files-backup --name lock-30d --retention-days 30`
+   (o desde el dashboard: R2 → bucket → Settings → Bucket lock rules). No agregues reglas de
+   lifecycle que borren antes de 30 días.
+4. **Token de R2** (R2 → Manage API tokens): permiso _Object Read & Write_ **solo** sobre ese
+   bucket. Anotá el Access Key ID, el Secret Access Key y el endpoint
+   `https://<account_id>.r2.cloudflarestorage.com`.
+5. **Claves S3 de Supabase** del proyecto (Dashboard → Storage → S3 Connection → New access
+   key) y la región que muestra esa pantalla (São Paulo: `sa-east-1`).
+6. **Cargar los secrets del Worker** (`wrangler secret put ... --env staging` o en
+   producción): `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY`,
+   `SUPABASE_S3_REGION`, `FILES_BACKUP_S3_ENDPOINT`, `FILES_BACKUP_BUCKET`,
+   `FILES_BACKUP_ACCESS_KEY_ID`, `FILES_BACKUP_SECRET_ACCESS_KEY` (opcionales:
+   `FILES_BACKUP_S3_REGION`, por defecto `auto`; `FILES_BACKUP_RETENTION_DAYS`, por defecto 35).
+   Ojo: `.github/workflows/deploy.yml` hoy solo sincroniza los tres secrets de Supabase; si
+   querés que el deploy los cargue, hay que sumarlos ahí y en el environment de GitHub (no lo
+   toqué).
+7. **Primer ensayo real** con un archivo de prueba: correr una pasada desde tu máquina con las
+   credenciales en un archivo fuera del repo,
+   `bun run admin:backup-files -- --env-file <ruta> --remote`, confirmar `verified: true`, y
+   recuperar un archivo con `-- --restore <org>/documents/<id> --out ./prueba.bin --env-file
+<ruta> --remote`. Comprobar en R2 que intentar borrar la copia falla por el lock.
+8. Al otro día, buscar en los logs del Worker la línea `backup.files {...}` con
+   `"verified":true` (un `cron.tick` con `"backup.files":"error"` indica faltantes o tamaños
+   distintos).
+
+## B10 C5. Runbooks y ensayo de restauración
+
+Hecho: `docs/RUNBOOKS.md` suma incidente de seguridad, restauración (PITR y dump lógico),
+rotación de claves y secrets, acceso de soporte y baja de un cliente. La restauración se ensayó
+**solo en local** (stack privado → otro stack vacío): dump ~10 s, restauración ~1,2 s, conteos
+idénticos en 72 tablas. No se tocó staging.
+
+Pasos tuyos:
+
+1. **Ensayo en un proyecto hospedado:** crear un proyecto de Supabase nuevo y temporal (Free
+   alcanza; borralo al terminar), seguir "Restauración de la base → Opción B" de
+   `docs/RUNBOOKS.md` con staging como origen, cronometrar dump, restauración y controles, y
+   sumar una fila a la tabla "Ensayo". Cuando producción tenga PITR, repetir con la Opción A
+   cada trimestre.
+2. **Datos de contacto del runbook de incidentes:** definir quién es el responsable de
+   seguridad y su reemplazo, y la casilla de seguridad del dominio propio (Parte D, paso 5).
+3. **Revisión del abogado:** el plazo de aviso a clientes (72 h por defecto en el runbook) y
+   el criterio de aviso a la AAIP tienen que coincidir con el DPA.
+4. **Registro de operaciones:** elegir dónde vive (documento privado) para anotar
+   rotaciones, accesos de soporte, bajas e incidentes.
+
+## B5 — Encuestas
+
+Contrato: [`docs/B5-DESIGN.md`](../B5-DESIGN.md). Nada de esto bloquea el desarrollo; sí
+bloquea **ofrecer encuestas a clientes**.
+
+1. **Texto legal de anonimato (con tu abogado).** Los agentes dejan claves i18n nuevas con un
+   texto **BORRADOR** marcado `// DRAFT_LEGAL` (lista exacta en `docs/B5-DESIGN.md` §10:
+   privacidad, nueva sección "Encuestas y anonimato", seguridad, aviso de la página pública y
+   del mail, términos). Hay que aprobar o reemplazar ese texto, incluido el límite: HUMA no
+   guarda quién respondió qué, pero no garantiza anonimato frente a un análisis forense de la
+   base, y la empresa sabe a quién invitó y a quién le llegaron recordatorios.
+2. **Retención de invitaciones** (decidir con el abogado): por defecto se conservan mientras la
+   empresa sea cliente; se puede pedir una purga N días después de cerrar cada campaña.
+3. **Plan de Resend:** el plan gratis manda 100 mails por día. Una campaña de más de ~90
+   personas tarda más de un día en salir (reintenta sola). Si querés campañas grandes en un
+   día, hace falta un plan pago de Resend (decisión tuya; no se contrató nada).
+4. **Decisiones tomadas por defecto** (cambiables): sin "IA" en textos ("resumen automático");
+   encuestas de primer mes y salida automáticas pero desactivables por empresa; nunca al mail
+   personal; sin encuestas no anónimas; los resultados se ven recién al cerrar la campaña
+   (mientras está abierta solo la participación).
+
+### B5 T2 — Servidor, mails y cron de encuestas
+
+1. **Texto del mail de invitación y recordatorio (borrador legal).** Las claves nuevas
+   `email.surveyInvitation.*` y `email.surveyReminder.*` (`src/locales/{es,en}/email.ts`)
+   llevan el comentario `DRAFT_LEGAL`: el aviso "Tus respuestas son anónimas: no guardamos
+   quién respondió qué. <Empresa> solo ve resultados de grupos de 5 personas o más" es un
+   **borrador pendiente de revisión legal**. Cuando tu abogado apruebe el texto final, se
+   agrega como clave nueva (no se editan las existentes) y se cambia la referencia en
+   `src/server/email/render.ts`.
+2. **Nada que configurar.** No hay variables nuevas: usa `LINK_SIGNING_SECRET`, `APP_URL` y el
+   mail de B4. Sin `LINK_SIGNING_SECRET` válido, lanzar una encuesta responde
+   `link_secret_missing` y no crea nada; el cron no emite invitaciones del ciclo de vida hasta
+   que exista (reintenta solo).
+3. **Cron:** la tarea `surveys.tick` corre a los minutos 5, 20, 35 y 50 de cada hora (cierra
+   campañas vencidas, encola recordatorios e invitaciones del ciclo de vida). Usa el cron por
+   minuto que ya existe; no hay que crear nada en Cloudflare.
+
+### B5 T3 — Página pública de encuesta (`/s/$token`)
+
+- **Aviso de anonimato en borrador.** La página muestra arriba del formulario el texto de
+  `surveyPublic.anonymity.*` (`src/locales/{es,en}/surveyPublic.ts`, marcado
+  `// DRAFT_LEGAL`), con la leyenda visible "Texto en revisión legal". Dice qué se guarda (día,
+  área, sede, banda de antigüedad), que la empresa ve solo grupos de 5 o más, que sabe a quién
+  invitó y si respondió, y el límite frente a un análisis forense de la base. **Revisarlo con tu
+  abogado** junto con los textos de §10 de `docs/B5-DESIGN.md`; cuando esté aprobado, se
+  agregan claves nuevas con el texto final y se saca la leyenda `anonymity.draft`. Bloquea el
+  lanzamiento a clientes, no el desarrollo.
+
+### B5 T4 — Pantalla de Encuestas
+
+- **Aviso de anonimato en borrador también en la pantalla de Encuestas:** la clave
+  `surveyReport.screen.anonymityNotice` (es/en, marcada `// DRAFT_LEGAL`) se muestra en el
+  diálogo de lanzar y al pie de cada informe, con el prefijo "BORRADOR — pendiente de revisión
+  legal". Dice: respuestas anónimas, no se guarda quién respondió qué, la empresa ve solo grupos
+  de 5 o más, un corte por vez y recién al cerrar, comentarios sin autor. Tiene que quedar igual
+  al texto corto que apruebe tu abogado para la página pública y el mail (§10.5 de
+  `docs/B5-DESIGN.md`); cuando esté aprobado se agrega una clave nueva con el texto final.
+- **Aviso de envío lento:** la pantalla de lanzar avisa cuando hay más de 90 invitaciones (plan
+  gratis de Resend, 100 mails/día). Si contratás un plan mayor, avisá para subir el umbral.
+
+### B5 T7 — Textos (legal en borrador, "IA", avisos)
+
+- **Textos legales de encuestas en borrador, visibles solo en desarrollo.** Claves nuevas
+  marcadas `// DRAFT_LEGAL` en `src/locales/{es,en}/legal.ts`:
+  `privacy.dataWeProcess.surveysTextDraft`, la sección nueva `privacy.surveysAnonymityDraft.*`
+  ("Encuestas y anonimato": qué ve la empresa, qué no, el límite forense, responsable/encargado
+  según Ley 25.326, retención), `security.access.surveysDraft` y
+  `terms.acceptableUse.noReidentificationDraft` (prohibición de re-identificar). Las páginas
+  `/privacy`, `/security` y `/terms` las muestran **solo en builds de desarrollo**
+  (`SHOW_SURVEY_LEGAL_DRAFT = import.meta.env.DEV` en cada ruta); staging y producción siguen
+  mostrando el texto legal vigente. Qué te toca: revisarlas con tu abogado (junto con §10 de
+  `docs/B5-DESIGN.md`); cuando el texto esté aprobado, se agregan claves nuevas con el texto
+  final (sin "BORRADOR") y se reemplaza la constante por `true` (o se borra la condición). Para
+  verlas: `bunx --bun vite dev` y abrir `/privacy`.
+- **Pendiente sin decidir (va en el texto):** retención de invitaciones; el borrador dice que se
+  conservan para no reinvitar (default del plan).
+- **"IA" → "resumen automático"** (default del plan, aplicado): landing
+  (`landing.modules.surveys.solutionAuto/highlightAuto`), precios
+  (`pricing.*.surveysAuto`) e informe (`surveyReport.header.eyebrowAuto`). Si más adelante se
+  implementa un resumen con IA (B8), se vuelven a cambiar con claves nuevas.
+- **Fuera del alcance de T7 (queda para otra tarea):** la notificación de demo "Encuesta
+  pendiente" (`payroll.notifications.demoSurvey*`, usada en `src/lib/notification-store.ts`) y
+  el link de ejemplo `https://huma.app/e/clima-q3` en la vista previa de plantillas
+  (`src/routes/dashboard.templates.tsx`) no son archivos de T7.
+
+### B5 T8 — Prueba de punta a punta de encuestas
+
+- **Texto de anonimato en borrador (sin cambios en T8):** la página pública `/s/$token` y el mail
+  de invitación muestran el texto de anonimato con la leyenda "Texto en revisión legal". Es el
+  borrador de T3/T4/T7: revisalo con tu abogado junto con §10 de `docs/B5-DESIGN.md` (ver las
+  secciones B5 T4 y B5 T7 de arriba). Bloquea el lanzamiento a clientes, no el desarrollo.
+- **El bug del login local sigue abierto y bloqueó la prueba de la pantalla de Encuestas en el
+  navegador:** el mismo de la sección B10 (MFA), punto 5 (`PGRST201` en
+  `src/server/auth/session.ts` por `email_member_subscriptions`). Con la base actual el owner no
+  puede entrar al dashboard en local, así que T8 verificó el informe, la participación y el CSV
+  llamando a los servicios que usan las server functions (`src/server/surveys/service.ts`) con el
+  token del owner, y la página pública sí en el navegador. Qué hacer: aplicar el arreglo de una
+  línea descrito ahí (no era un archivo de T8) y, antes del lanzamiento, repetir en el navegador
+  lanzar → informe → CSV como owner, como miembro con `surveys: view` y como miembro sin acceso.

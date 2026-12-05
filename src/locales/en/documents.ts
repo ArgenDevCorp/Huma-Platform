@@ -57,6 +57,10 @@ export default {
     toastTitle: "Reminder ready in Gmail for {name}",
     toastTo: "To: {email}",
     toastNoEmail: "We couldn't find their email: add it in Gmail.",
+    queuedTitle: "Reminder sent to {name}",
+    queuedTo: "It reaches {email} by email within a minute.",
+    queuedNoEmail:
+      "No work email: if they have a personal one, it goes there; otherwise the reminder is only recorded.",
   },
   toast: {
     noStoredFile: "This document has no file saved in this browser.",

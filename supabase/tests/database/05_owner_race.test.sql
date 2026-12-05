@@ -16,7 +16,8 @@ $$;
 select plan(3);
 
 select extensions.dblink_connect('setup', pg_temp.connstr());
--- Leftovers from an aborted earlier run.
+-- Committed through dblink (the race needs real sessions), so mails and slug are unique per
+-- run and the rows are removed by id below. Leftovers from an aborted earlier run:
 select extensions.dblink_exec('setup', $sql$
   delete from public.organizations where id = '00000000-0000-0000-0000-00000000e0c0';
   delete from auth.users where id in
@@ -24,10 +25,10 @@ select extensions.dblink_exec('setup', $sql$
 $sql$);
 select extensions.dblink_exec('setup', $sql$
   insert into auth.users (id, email, aud, role) values
-    ('00000000-0000-0000-0000-00000000e0a1', 'race-a@test.local', 'authenticated', 'authenticated'),
-    ('00000000-0000-0000-0000-00000000e0b1', 'race-b@test.local', 'authenticated', 'authenticated');
+    ('00000000-0000-0000-0000-00000000e0a1', 'race-a-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12) || '@test.local', 'authenticated', 'authenticated'),
+    ('00000000-0000-0000-0000-00000000e0b1', 'race-b-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12) || '@test.local', 'authenticated', 'authenticated');
   insert into public.organizations (id, name, slug)
-    values ('00000000-0000-0000-0000-00000000e0c0', 'Race', 'race-test');
+    values ('00000000-0000-0000-0000-00000000e0c0', 'Race', 'race-test-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
   insert into public.memberships (organization_id, user_id, role) values
     ('00000000-0000-0000-0000-00000000e0c0', '00000000-0000-0000-0000-00000000e0a1', 'owner'),
     ('00000000-0000-0000-0000-00000000e0c0', '00000000-0000-0000-0000-00000000e0b1', 'owner');

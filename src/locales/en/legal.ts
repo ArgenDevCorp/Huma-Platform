@@ -32,6 +32,9 @@ export default {
       surveysLabel: "Survey responses",
       surveysText:
         ", which are shown aggregated and never per person in groups of fewer than 5 responses.",
+      // DRAFT_LEGAL: pendiente de revisión legal (B5).
+      surveysTextDraft:
+        " (DRAFT — pending legal review): stored without the identity of who answered. Each response keeps only the day, the area, the location and a tenure band (under 1 year, 1 to 3, over 3); comments are shown without any attribute.",
       contactsLabel: "From people who contact us",
       contactsText:
         "through the website: name, email, company, country and the information in the form.",
@@ -43,6 +46,21 @@ export default {
       support: "Providing support, announcing important changes and billing the subscribed plan.",
       improve: "Improving the platform with aggregated, anonymized information.",
       noSale: "We do not sell personal data or use it for third-party advertising.",
+    },
+    // B5 (T7): new section, shown only while the draft is under review (see privacy.tsx).
+    // DRAFT_LEGAL: pendiente de revisión legal (B5).
+    surveysAnonymityDraft: {
+      heading: "Surveys and anonymity (DRAFT — pending legal review)",
+      companySees:
+        "What the company sees: only aggregated results for groups of 5 or more responses, one breakdown at a time (area, location or tenure, never combined) and only once the campaign closes. Comments are shown without any data about who wrote them, in random order.",
+      companyDoesNotSee:
+        "What it does not see: who answered what. HUMA does not store the link between the invited person and their response, and no one at the company (administrators included) can read individual responses.",
+      limit:
+        "Limit: the company does know whom it invited and to whom we sent reminders because they had not answered yet. The invitation and the response are recorded at the same moment, so HUMA does not guarantee anonymity against a forensic analysis of the database.",
+      roles:
+        "The client company is the data controller for these responses and HUMA acts as the data processor, under Argentine Law 25,326.",
+      retention:
+        "Responses are kept while the company is a client and are deleted together with its data when it leaves. Invitations are kept so the same person is not invited twice.",
     },
     sharing: {
       heading: "4. Who we share it with",
@@ -74,6 +92,9 @@ export default {
       staff:
         "The HUMA team accesses data only through an identified user account and only to provide support.",
       surveys: "Survey results are not shown for groups of fewer than 5 responses.",
+      // DRAFT_LEGAL: pendiente de revisión legal (B5).
+      surveysDraft:
+        "DRAFT — pending legal review. Survey responses are anonymous: we do not store who answered what. The company only sees results for groups of 5 people or more, and comments without any data about who wrote them.",
     },
     data: {
       heading: "Protected data",
@@ -131,6 +152,9 @@ export default {
     acceptableUse: {
       heading: "4. Acceptable use",
       body: "HUMA may not be used for illegal purposes, to upload inappropriate information, to attempt to access other companies' data, or to disrupt the operation of the platform.",
+      // DRAFT_LEGAL: pendiente de revisión legal (B5).
+      noReidentificationDraft:
+        "DRAFT — pending legal review. The client company agrees not to attempt to identify who an anonymous survey response belongs to, whether by technical means or by asking people.",
     },
     ownership: {
       heading: "5. Ownership of information",

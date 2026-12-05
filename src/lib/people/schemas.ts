@@ -34,6 +34,44 @@ export function ageAt(birthDate: string, on: string): number {
   return (Date.parse(on) - Date.parse(birthDate)) / (365.25 * 24 * 3600 * 1000);
 }
 
+/** CUIL/CUIT check digit (mod 11, weights 5432765432). `value`: 11 digits, hyphens allowed. */
+export function isValidCuil(value: string): boolean {
+  const digits = value.replace(/-/g, "");
+  if (!/^\d{11}$/.test(digits)) return false;
+  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const sum = weights.reduce((acc, w, i) => acc + w * Number(digits[i]), 0);
+  const check = 11 - (sum % 11);
+  if (check === 10) return false;
+  return (check === 11 ? 0 : check) === Number(digits[10]);
+}
+
+/** CBU: 22 digits with the check digits of the 8-digit bank block and the 14-digit account block. */
+export function isValidCbu(value: string): boolean {
+  if (!/^\d{22}$/.test(value)) return false;
+  const block = (digits: string, weights: number[]) => {
+    const sum = weights.reduce((acc, w, i) => acc + w * Number(digits[i]), 0);
+    return (10 - (sum % 10)) % 10 === Number(digits[weights.length]);
+  };
+  return (
+    block(value.slice(0, 8), [7, 1, 3, 9, 7, 1, 3]) &&
+    block(value.slice(8), [3, 9, 7, 1, 3, 9, 7, 1, 3, 9, 7, 1, 3])
+  );
+}
+
+/**
+ * CUIL as stored (B10 encryption §1.3): format, check digit, then normalized without hyphens.
+ * Validation happens here because the database only sees the encrypted value.
+ */
+export const cuilSchema = z
+  .string()
+  .regex(/^\d{2}-?\d{7,8}-?\d$/)
+  .refine(isValidCuil, "invalid cuil")
+  .transform((v) => v.replace(/-/g, ""));
+export const cbuSchema = z
+  .string()
+  .regex(/^\d{22}$/)
+  .refine(isValidCbu, "invalid cbu");
+
 export const employeeIdInput = z.object({ employeeId: uuid });
 
 export const hireInput = z
@@ -72,10 +110,7 @@ export const hireInput = z
       .object({
         documentType: z.enum(DOCUMENT_TYPES),
         documentNumber: z.string().regex(/^[A-Za-z0-9.-]{5,15}$/),
-        cuil: z
-          .string()
-          .regex(/^\d{2}-?\d{7,8}-?\d$/)
-          .optional(),
+        cuil: cuilSchema.optional(),
         emergencyContacts: z
           .array(
             z.object({
@@ -165,16 +200,10 @@ export const sensitivePatch = z
       .string()
       .regex(/^[A-Za-z0-9.-]{5,15}$/)
       .nullable(),
-    cuil: z
-      .string()
-      .regex(/^\d{2}-?\d{7,8}-?\d$/)
-      .nullable(),
+    cuil: cuilSchema.nullable(),
     taxId: nullableText(30),
     bankName: nullableText(80),
-    bankAccount: z
-      .string()
-      .regex(/^\d{22}$/)
-      .nullable(),
+    bankAccount: cbuSchema.nullable(),
     bankAlias: z
       .string()
       .regex(/^[A-Za-z0-9.-]{6,20}$/)
@@ -220,6 +249,15 @@ const payrollQuery = {
         "exitDate",
         "tenure",
         "fileNumber",
+        "modality",
+        "birthday",
+        "lead",
+        "workEmail",
+        "personalEmail",
+        "exitType",
+        "reason",
+        "rehireable",
+        "lifecycle",
       ]),
       asc: z.boolean(),
     })

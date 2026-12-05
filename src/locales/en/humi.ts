@@ -337,6 +337,8 @@ export default {
           title: "Send a greeting",
           steps: {
             s1: "Click a birthday, anniversary, hire or exit on the calendar.",
+            s1List:
+              'Find the birthday, anniversary, hire or exit in "Upcoming events" or "Events this month", next to the calendar.',
             s2: 'Use "Send greeting", "Send welcome" or "Send farewell": Gmail opens with the email already written.',
           },
         },
@@ -383,6 +385,10 @@ export default {
             s2: 'Click "Use".',
             s3: "Enter a name for this edition, choose the recipients (the whole company or an area) and the closing date.",
             s4: 'Click "Launch survey". It moves to "In progress".',
+            s3Real:
+              "Enter a name for this edition, choose the recipients (the whole company, areas, locations or recent hires), the closing date and the reminders. You'll see how many people are left out because they have no work email.",
+            s4Real:
+              'Click "Launch campaign". Each person gets a personal link by email to answer without signing in.',
           },
         },
         create: {
@@ -398,6 +404,8 @@ export default {
           steps: {
             s1: 'In Surveys, check the "In progress" list.',
             s2: 'Click "Close survey" to end it before the date. It moves to "Completed".',
+            s2Real:
+              'In "Campaigns" you see how many people responded. Click "Close now" to end it before the date (it also closes on its own when it expires).',
           },
         },
         results: {
@@ -405,8 +413,11 @@ export default {
           steps: {
             s1: 'In Surveys, click "View" on a survey, or check the results section.',
             s2: "You see participation by area, metrics, trends and a suggested action plan.",
+            s2Real:
+              "Results appear when the campaign closes: metrics, breakdowns by area, location or tenure, comments and a suggested action plan. Groups with fewer than 5 responses are not shown.",
           },
           tip: "For now, the engagement results are sample data.",
+          tipReal: "Responses are anonymous: no one at the company can see who answered what.",
         },
       },
     },

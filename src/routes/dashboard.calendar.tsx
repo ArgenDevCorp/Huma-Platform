@@ -2,8 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { translate, useT } from "@/lib/i18n";
 import { PageTitle } from "@/components/page-title";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { readCustomEvents, writeCustomEvents } from "@/lib/calendar-store";
+import {
+  addDays,
+  coversDay,
+  googleCalendarDates,
+  overlapsRange,
+  yearsInRange,
+} from "@/lib/calendar-range";
 import {
   Cake,
   Sparkles,
@@ -45,6 +52,9 @@ import { HandCircle } from "@/components/brand";
 import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
 import type { PayrollPerson } from "@/lib/people/model";
 import { peopleEvents } from "@/lib/people-events";
+import { toast } from "sonner";
+import { UseTemplateDialog, type MailTemplate } from "@/components/use-template-dialog";
+import { useEmailTemplates } from "@/lib/email-templates/hooks";
 
 export const Route = createFileRoute("/dashboard/calendar")({
   head: () => humaHead(translate("calendar.meta.title"), translate("calendar.meta.description")),
@@ -155,13 +165,32 @@ function todayParts(iso: string) {
   return { y, m: m - 1, d };
 }
 
+/** Catalog template offered for each event type's mail action (B4 T5). */
+const MAIL_TEMPLATE_BY_TYPE: Record<EventType, string | null> = {
+  birthday: "birthday",
+  anniversary: "anniversary",
+  firstMonth: "first_month",
+  hire: "welcome",
+  exit: "offboarding",
+  company: "event",
+};
+
+const UUID_IN_ID = /^[a-zA-Z]+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-/;
+
+/** Employee of an automatic event (`<type>-<employee uuid>-<date>`, see people-events). */
+function eventEmployeeId(ev: CalEvent): string | null {
+  if (!ev.auto && !ev.person) return null;
+  return UUID_IN_ID.exec(ev.id)?.[1] ?? null;
+}
+
 // Automatic events come from the shared people model: that way exits,
 // cancellations and reactivations in Payroll also show up in the calendar.
-function autoEventsFor(people: PayrollPerson[], year: number, month: number): CalEvent[] {
-  const prefix = `${year}-${pad(month + 1)}`;
-  const out: CalEvent[] = peopleEvents(people, year).filter((e) => e.date.startsWith(prefix));
+function autoEventsFor(people: PayrollPerson[], from: string, to: string): CalEvent[] {
+  const out: CalEvent[] = yearsInRange(from, to)
+    .flatMap((y) => peopleEvents(people, y))
+    .filter((e) => overlapsRange(e, from, to));
   // Sample company event
-  if (month === 5 && year === 2025) {
+  if (overlapsRange({ date: "2025-06-30" }, from, to)) {
     out.push({
       id: "co-1",
       date: "2025-06-30",
@@ -203,13 +232,19 @@ function CalendarPage() {
     new Set<EventType>(["birthday", "anniversary", "firstMonth", "hire", "exit", "company"]),
   );
 
-  const auto = useMemo(() => autoEventsFor(people, year, month), [people, year, month]);
+  // Events of a date range: multi-day events count on every day they cover, so an event that
+  // starts in the previous month (or week) still shows up.
+  const eventsIn = useCallback(
+    (from: string, to: string) =>
+      [
+        ...autoEventsFor(people, from, to),
+        ...custom.filter((c) => overlapsRange(c, from, to)),
+      ].filter((e) => activeTypes.has(e.type)),
+    [people, custom, activeTypes],
+  );
   const all = useMemo(
-    () =>
-      [...auto, ...custom.filter((c) => c.date.startsWith(`${year}-${pad(month + 1)}`))].filter(
-        (e) => activeTypes.has(e.type),
-      ),
-    [auto, custom, year, month, activeTypes],
+    () => eventsIn(fmt(year, month, 1), fmt(year, month, new Date(year, month + 1, 0).getDate())),
+    [eventsIn, year, month],
   );
 
   const byDay = useMemo(() => {
@@ -331,80 +366,81 @@ function CalendarPage() {
     d.setDate(d.getDate() + i);
     return d;
   });
+  const weekFrom = fmt(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
+  const weekTo = addDays(weekFrom, 6);
+  const weekEvents = useMemo(() => eventsIn(weekFrom, weekTo), [eventsIn, weekFrom, weekTo]);
 
-  // Gmail compose helper
-  const gmail = (subject: string, body: string) =>
-    `https://mail.google.com/mail/?view=cm&fs=1&to=&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const gcal = (title: string, startISO: string, endISO?: string) =>
+    `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${googleCalendarDates(startISO, endISO)}`;
 
-  const gcal = (title: string, startISO: string, endISO?: string) => {
-    const s = startISO.replace(/-/g, "");
-    const e = (endISO ?? startISO).replace(/-/g, "");
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${s}/${e}`;
+  // Mail actions go through the mail queue (B4 T5): a template sent to people of the
+  // company, picked by id. Sending needs templates:edit.
+  const canMail = useModuleAccess().templates === "edit";
+  const { data: templateList } = useEmailTemplates();
+  const [mailing, setMailing] = useState<{ template: MailTemplate; employeeIds: string[] } | null>(
+    null,
+  );
+  const templateFor = (key: string | null): MailTemplate | null => {
+    const own = key ? templateList.templates.find((x) => x.sourceKey === key) : undefined;
+    if (own)
+      return { ref: { templateId: own.id }, name: own.name, subject: own.subject, body: own.body };
+    const entry = key ? templateList.catalog.find((x) => x.key === key) : undefined;
+    if (entry)
+      return {
+        ref: { sourceKey: entry.key },
+        name: entry.name,
+        subject: entry.subject,
+        body: entry.body,
+      };
+    const first = templateList.templates[0];
+    if (first)
+      return {
+        ref: { templateId: first.id },
+        name: first.name,
+        subject: first.subject,
+        body: first.body,
+      };
+    const firstEntry = templateList.catalog[0];
+    return firstEntry
+      ? {
+          ref: { sourceKey: firstEntry.key },
+          name: firstEntry.name,
+          subject: firstEntry.subject,
+          body: firstEntry.body,
+        }
+      : null;
+  };
+  const openMail = (ev: CalEvent) => {
+    const template = templateFor(MAIL_TEMPLATE_BY_TYPE[ev.type]);
+    if (!template) {
+      toast.error(t("calendar.mail.noTemplates"));
+      return;
+    }
+    // A farewell or company event goes to the team: nobody preselected (an exited employee
+    // is not a valid recipient anyway).
+    const employeeId = ev.type === "exit" || ev.type === "company" ? null : eventEmployeeId(ev);
+    setMailing({ template, employeeIds: employeeId ? [employeeId] : [] });
   };
 
-  const eventActions = (ev: CalEvent): { icon: LucideIcon; label: string; href: string }[] => {
-    const who = ev.person ?? ev.title;
-    if (ev.type === "birthday")
-      return [
-        {
-          icon: Cake,
-          label: `🎂 ${t("calendar.actions.sendGreeting")}`,
-          href: gmail(
-            t("calendar.emails.birthdaySubject", { name: who }),
-            t("calendar.emails.birthdayBody", { name: who }),
-          ),
-        },
-      ];
+  type EventAction = { icon: LucideIcon; label: string; href?: string; onClick?: () => void };
+  const eventActions = (ev: CalEvent): EventAction[] => {
+    const mail = (label: string, icon: LucideIcon): EventAction[] =>
+      canMail ? [{ icon, label, onClick: () => openMail(ev) }] : [];
+    if (ev.type === "birthday") return mail(`🎂 ${t("calendar.actions.sendGreeting")}`, Cake);
     if (ev.type === "anniversary")
-      return [
-        {
-          icon: PartyPopper,
-          label: `🎉 ${t("calendar.actions.sendGreeting")}`,
-          href: gmail(
-            t("calendar.emails.anniversarySubject", { name: who }),
-            t("calendar.emails.anniversaryBody", { name: who }),
-          ),
-        },
-      ];
-    if (ev.type === "hire")
-      return [
-        {
-          icon: Mail,
-          label: `👋 ${t("calendar.actions.sendWelcome")}`,
-          href: gmail(
-            t("calendar.emails.welcomeSubject", { name: who }),
-            t("calendar.emails.welcomeBody", { name: who }),
-          ),
-        },
-      ];
-    if (ev.type === "exit")
-      return [
-        {
-          icon: Mail,
-          label: `🚪 ${t("calendar.actions.sendFarewell")}`,
-          href: gmail(
-            t("calendar.emails.farewellSubject", { name: who }),
-            t("calendar.emails.farewellBody", { name: who }),
-          ),
-        },
-      ];
+      return mail(`🎉 ${t("calendar.actions.sendGreeting")}`, PartyPopper);
+    if (ev.type === "hire") return mail(`👋 ${t("calendar.actions.sendWelcome")}`, Mail);
+    if (ev.type === "exit") return mail(`🚪 ${t("calendar.actions.sendFarewell")}`, Mail);
     if (ev.type === "company")
       return [
-        {
-          icon: Mail,
-          label: `📧 ${t("calendar.actions.announceEvent")}`,
-          href: gmail(
-            t("calendar.emails.companySubject", { title: ev.title }),
-            t("calendar.emails.companyBody", { title: ev.title }),
-          ),
-        },
+        ...mail(`📧 ${t("calendar.actions.announceEvent")}`, Mail),
         {
           icon: Clock,
           label: `📅 ${t("calendar.actions.schedule")}`,
           href: gcal(ev.title, ev.date, ev.endDate),
         },
       ];
-    return [{ icon: Mail, label: t("calendar.actions.sendEmail"), href: gmail(ev.title, "") }];
+    return mail(t("calendar.actions.sendEmail"), Mail);
   };
 
   return (
@@ -625,7 +661,7 @@ function CalendarPage() {
           <div className="grid grid-cols-7 min-h-[320px]">
             {weekDays.map((d) => {
               const ds = fmt(d.getFullYear(), d.getMonth(), d.getDate());
-              const dayEvs = all.filter((e) => e.date === ds);
+              const dayEvs = weekEvents.filter((e) => coversDay(e, ds));
               return (
                 <div
                   key={ds}
@@ -692,7 +728,7 @@ function CalendarPage() {
                 >
                   <span className="text-base font-black leading-none">{pad(day)}</span>
                   <span className="mt-0.5 text-[9px] uppercase tracking-wider">
-                    {t(MONTH_KEYS[month]).slice(0, 3)}
+                    {t(MONTH_KEYS[Number(e.date.slice(5, 7)) - 1]).slice(0, 3)}
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
@@ -712,19 +748,31 @@ function CalendarPage() {
                   )}
                 </div>
                 <div className="flex shrink-0 flex-col gap-1">
-                  {actions.map((a) => (
-                    <Button
-                      key={a.label}
-                      asChild
-                      size="sm"
-                      variant="outline"
-                      className="h-7 gap-1 px-2 text-[11px]"
-                    >
-                      <a href={a.href} target="_blank" rel="noreferrer">
+                  {actions.map((a) =>
+                    a.href ? (
+                      <Button
+                        key={a.label}
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 px-2 text-[11px]"
+                      >
+                        <a href={a.href} target="_blank" rel="noreferrer">
+                          {a.label}
+                        </a>
+                      </Button>
+                    ) : (
+                      <Button
+                        key={a.label}
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 px-2 text-[11px]"
+                        onClick={a.onClick}
+                      >
                         {a.label}
-                      </a>
-                    </Button>
-                  ))}
+                      </Button>
+                    ),
+                  )}
                 </div>
               </div>
             </Card>
@@ -895,6 +943,13 @@ function CalendarPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <UseTemplateDialog
+        template={mailing?.template ?? null}
+        initialEmployeeIds={mailing?.employeeIds}
+        pickTemplate
+        onClose={() => setMailing(null)}
+      />
     </div>
   );
 }

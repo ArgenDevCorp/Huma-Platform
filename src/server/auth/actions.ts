@@ -2,32 +2,134 @@
  * Server-side auth flows. Called only from server function handlers in
  * src/lib/auth.functions.ts.
  *
- * Email delivery: Supabase's default SMTP only delivers to members of the
- * project team (and is heavily rate limited). Password-reset and invitation
- * emails to real users need a custom SMTP provider configured in the Supabase
- * dashboard; that comes in a later phase.
+ * Email delivery (B4): invitations go through HUMA's own outbox
+ * (src/server/invitations). Password-reset mails are sent by Supabase Auth,
+ * which must use the provider's SMTP in staging/production (configured in the
+ * Supabase dashboard, see docs/plan/PENDIENTES-USUARIO.md); locally they land
+ * in the stack's Mailpit.
  */
 import { getRequestUrl } from "@tanstack/react-start/server";
+import { permissionRows } from "@/lib/admin/mapping";
+import { serverEnv } from "../env";
 import { createAdminClient } from "../supabase";
 import { writeAudit } from "./audit";
 import { createAuthClient } from "./clients";
 import { clearAuthCookies, readActiveOrg, writeActiveOrg, writeTokens } from "./cookies";
 import { sha256Hex } from "./crypto";
 import { getSession, type MemberRole } from "./session";
+import { clientIp } from "../request-ip";
+import {
+  authSubjects,
+  captchaRequired,
+  checkCaptcha,
+  consumeAuthLimit,
+  edgeBurstAllowed,
+  INVITE_PREVIEW_LIMITS,
+  recordAuthFailure,
+  type AuthScope,
+  type AuthSubjects,
+} from "../security/auth-limits";
+import { consumeRateLimit } from "../security/rate-limit";
+import { resolveTurnstileConfig } from "../security/turnstile";
 
-export type LoginError = "invalid_credentials" | "rate_limited" | "no_access";
+/** Errors of the shared limits (B10 A3). `failed` = the counters could not be read. */
+export type LimitError = "rate_limited" | "captcha_required" | "captcha_invalid" | "failed";
+export type LoginError = "invalid_credentials" | "no_access" | LimitError;
 export type Result<E extends string> = { ok: true } | { ok: false; error: E };
+/** Failures also say whether the next attempt needs the Turnstile widget. */
+export type GuardedResult<E extends string> =
+  | { ok: true }
+  | { ok: false; error: E; captcha: boolean };
+
+export function authTurnstileConfig() {
+  return resolveTurnstileConfig({
+    appEnv: serverEnv.appEnv,
+    secretKey: serverEnv.turnstileSecretKey,
+    siteKey: serverEnv.turnstileSiteKey,
+  });
+}
+
+/** Public site key for the auth widgets (null = Turnstile not configured here). */
+export function authCaptchaSiteKey(): string | null {
+  const config = authTurnstileConfig();
+  return config.status === "enabled" ? config.siteKey : null;
+}
+
+function hashKey(): string | undefined {
+  try {
+    return serverEnv.linkSigningSecret;
+  } catch {
+    return undefined;
+  }
+}
+
+type Guard =
+  | { ok: true; subjects: AuthSubjects }
+  | { ok: false; error: LimitError; captcha: boolean };
+
+/**
+ * Runs the three layers of decision 2 before an auth attempt: edge burst barrier, strict
+ * counters, and Turnstile when required. Fails closed when the counters cannot be read.
+ */
+async function guardAttempt(
+  scope: AuthScope,
+  email: string | null,
+  captchaToken: string | undefined,
+): Promise<Guard> {
+  const ip = clientIp();
+  const subjects = await authSubjects(ip, email, hashKey());
+  if (!(await edgeBurstAllowed(`${scope}:${subjects.ip}`))) {
+    return { ok: false, error: "rate_limited", captcha: false };
+  }
+  const admin = createAdminClient();
+  let needsCaptcha: boolean;
+  try {
+    if (!(await consumeAuthLimit(admin, scope, subjects))) {
+      return { ok: false, error: "rate_limited", captcha: false };
+    }
+    needsCaptcha = await captchaRequired(admin, scope, subjects);
+  } catch {
+    console.error(`auth.${scope}.rate_limit_error`);
+    return { ok: false, error: "failed", captcha: false };
+  }
+  if (needsCaptcha) {
+    const check = await checkCaptcha(authTurnstileConfig(), captchaToken, ip);
+    if (!check.ok) return { ok: false, error: check.code, captcha: true };
+  }
+  return { ok: true, subjects };
+}
+
+/** Counts a failure and tells whether the next attempt needs the widget. */
+async function failAttempt(scope: AuthScope, subjects: AuthSubjects): Promise<boolean> {
+  const admin = createAdminClient();
+  try {
+    await recordAuthFailure(admin, scope, subjects);
+    return await captchaRequired(admin, scope, subjects);
+  } catch {
+    console.error(`auth.${scope}.rate_limit_error`);
+    return true;
+  }
+}
 
 function isRateLimited(error: { status?: number; code?: string } | null): boolean {
   return !!error && (error.status === 429 || error.code === "over_request_rate_limit");
 }
 
-export async function login(email: string, password: string): Promise<Result<LoginError>> {
+export async function login(
+  email: string,
+  password: string,
+  captchaToken?: string,
+): Promise<GuardedResult<LoginError>> {
+  const guard = await guardAttempt("login", email, captchaToken);
+  if (!guard.ok) return guard;
   const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
-  if (isRateLimited(error)) return { ok: false, error: "rate_limited" };
+  if (isRateLimited(error)) return { ok: false, error: "rate_limited", captcha: false };
   // One generic error for unknown email, wrong password or unconfirmed account,
   // so the response never reveals whether an account exists.
-  if (error || !data.session) return { ok: false, error: "invalid_credentials" };
+  if (error || !data.session) {
+    const captcha = await failAttempt("login", guard.subjects);
+    return { ok: false, error: "invalid_credentials", captcha };
+  }
 
   writeTokens(data.session);
   const session = await getSession({
@@ -38,7 +140,7 @@ export async function login(email: string, password: string): Promise<Result<Log
     // Authenticated but not an active member of any organization: nothing to show.
     if (session) await createAdminClient().auth.admin.signOut(session.accessToken, "local");
     clearAuthCookies();
-    return { ok: false, error: "no_access" };
+    return { ok: false, error: "no_access", captcha: false };
   }
   await writeAudit({
     organizationId: session.activeOrganizationId,
@@ -67,8 +169,26 @@ export async function logout(): Promise<void> {
   clearAuthCookies();
 }
 
-export async function requestPasswordReset(email: string): Promise<void> {
-  const origin = getRequestUrl().origin;
+export type ForgotError = LimitError;
+
+/**
+ * Turnstile is always required here (decision 2). The answer never depends on whether the
+ * account exists: limits are counted per email hash for every address.
+ */
+export async function requestPasswordReset(
+  email: string,
+  captchaToken?: string,
+): Promise<GuardedResult<ForgotError>> {
+  const guard = await guardAttempt("forgot", email, captchaToken);
+  if (!guard.ok) return guard;
+  await sendPasswordReset(email);
+  return { ok: true };
+}
+
+async function sendPasswordReset(email: string): Promise<void> {
+  // Per-environment base (APP_URL set by the deploy); the request origin only locally. The
+  // redirect must be in Supabase Auth's allow-list, otherwise Auth falls back to `site_url`.
+  const origin = serverEnv.appUrl ?? getRequestUrl().origin;
   const { error } = await createAuthClient().auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/reset-password`,
   });
@@ -76,7 +196,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
   if (error && !isRateLimited(error)) console.error("password reset request failed", error.code);
 }
 
-export type ResetError = "invalid_link" | "weak_password" | "rate_limited";
+export type ResetError = "invalid_link" | "weak_password" | "rate_limited" | "failed";
 
 /**
  * Completes a recovery: obtains a session from the recovery link (token_hash
@@ -89,6 +209,9 @@ export async function resetPassword(input: {
   accessToken?: string;
   refreshToken?: string;
 }): Promise<Result<ResetError>> {
+  // Strict per-IP limit only: the recovery token itself is the secret (no captcha here).
+  const guard = await guardAttempt("reset", null, undefined);
+  if (!guard.ok) return { ok: false, error: guard.error === "failed" ? "failed" : "rate_limited" };
   const auth = createAuthClient();
   if (input.tokenHash) {
     const { error } = await auth.auth.verifyOtp({ token_hash: input.tokenHash, type: "recovery" });
@@ -140,6 +263,8 @@ type InvitationRow = {
   expires_at: string;
   accepted_at: string | null;
   revoked_at: string | null;
+  /** Initial matrix chosen when inviting (B9); applied only to leader/member. */
+  module_permissions?: unknown;
   organizations: { name: string } | null;
 };
 
@@ -148,7 +273,7 @@ async function findPendingInvitation(token: string): Promise<InvitationRow | nul
   const { data, error } = await createAdminClient()
     .from("invitations")
     .select(
-      "id, organization_id, email, role, expires_at, accepted_at, revoked_at, organizations(name)",
+      "id, organization_id, email, role, expires_at, accepted_at, revoked_at, module_permissions, organizations(name)",
     )
     .eq("token_hash", await sha256Hex(token))
     .maybeSingle();
@@ -165,6 +290,20 @@ async function findPendingInvitation(token: string): Promise<InvitationRow | nul
 export type InvitationPreview = { email: string; organizationName: string; role: MemberRole };
 
 export async function previewInvitation(token: string): Promise<InvitationPreview | null> {
+  // Token lookups per IP: an over-limit answer looks like an invalid link.
+  try {
+    const subjects = await authSubjects(clientIp(), null, hashKey());
+    const allowed = await consumeRateLimit(
+      createAdminClient(),
+      "auth-invite-preview",
+      subjects.ip,
+      INVITE_PREVIEW_LIMITS,
+    );
+    if (!allowed) return null;
+  } catch {
+    console.error("auth.invite_preview.rate_limit_error");
+    return null;
+  }
   const row = await findPendingInvitation(token);
   return row
     ? { email: row.email, organizationName: row.organizations?.name ?? "", role: row.role }
@@ -177,9 +316,27 @@ export type AcceptError =
   | "existing_account_password"
   | "already_member"
   | "weak_password"
-  | "failed";
+  | LimitError;
 
 export async function acceptInvitation(input: {
+  token: string;
+  firstName: string;
+  lastName: string;
+  password: string;
+  captchaToken?: string;
+}): Promise<GuardedResult<AcceptError>> {
+  const guard = await guardAttempt("accept", null, input.captchaToken);
+  if (!guard.ok) return guard;
+  const result = await acceptInvitationUnguarded(input);
+  if (result.ok) return result;
+  // A wrong token or a wrong password of an existing account count as failures.
+  const counts =
+    result.error === "invalid_invitation" || result.error === "existing_account_password";
+  const captcha = counts ? await failAttempt("accept", guard.subjects) : false;
+  return { ok: false, error: result.error, captcha };
+}
+
+async function acceptInvitationUnguarded(input: {
   token: string;
   firstName: string;
   lastName: string;
@@ -263,13 +420,32 @@ export async function acceptInvitation(input: {
     return { ok: false, error: "failed" };
   }
 
+  // Initial module permissions chosen in the invitation (leader/member only), inside the
+  // same compensation block: if they cannot be written, nothing of the acceptance remains.
+  const rows = permissionRows(membership.data.id, invitation.role, invitation.module_permissions);
+  if (rows.length) {
+    const granted = await admin.from("module_permissions").insert(rows);
+    if (granted.error) {
+      await admin.from("memberships").delete().eq("id", membership.data.id);
+      await unclaim();
+      await rollbackUser();
+      console.error("accept invitation: permissions insert failed", granted.error.code);
+      return { ok: false, error: "failed" };
+    }
+  }
+
   await writeAudit({
     organizationId: invitation.organization_id,
     actorUserId: userId,
     action: "invitation.accepted",
     targetType: "invitation",
     targetId: invitation.id,
-    metadata: { role: invitation.role, membership_id: membership.data.id, new_user: createdUser },
+    metadata: {
+      role: invitation.role,
+      membership_id: membership.data.id,
+      new_user: createdUser,
+      permissions: Object.fromEntries(rows.map((r) => [r.module, r.access])),
+    },
   });
 
   const signIn = await createAuthClient().auth.signInWithPassword({

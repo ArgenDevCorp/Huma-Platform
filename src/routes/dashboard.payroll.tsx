@@ -100,6 +100,15 @@ const serverSort: Partial<Record<SortKey, ServerSortKey>> = {
   joined: "hireDate",
   exitDate: "exitDate",
   tenure: "tenure",
+  modality: "modality",
+  birthday: "birthday",
+  lead: "lead",
+  email: "workEmail",
+  personalEmail: "personalEmail",
+  exitType: "exitType",
+  reason: "reason",
+  rehireable: "rehireable",
+  lifecycle: "lifecycle",
 };
 const opt = (v: string) => (v === "all" ? undefined : v);
 /** Screen filters (Spanish values) → server query (DB vocabulary). */
@@ -544,7 +553,7 @@ function PayrollPage() {
       </div>
       <div className="flex flex-wrap items-end gap-3 border-y border-border py-4">
         <div className="min-w-52 flex-1">
-          <Label htmlFor="payroll-search">{t("payroll.searchLabel")}</Label>
+          <Label htmlFor="payroll-search">{t("payroll.searchLabelFields")}</Label>
           <div className="relative mt-1">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -740,7 +749,7 @@ function PayrollPage() {
             total,
           })}
           {tab === "current" && (
-            <p className="text-xs">{t("payroll.sampleNote", { count: model.counts.active })}</p>
+            <p className="text-xs">{t("payroll.totalNote", { count: model.counts.active })}</p>
           )}
         </div>
         <div className="flex items-center gap-2">

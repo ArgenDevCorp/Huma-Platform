@@ -3,10 +3,13 @@ import {
   DEFAULT_GOALS,
   analyticsModel,
   buildAlerts,
+  climateSummaryOf,
   correlation,
   goalStatus,
+  goalsWithClimate,
   turnoverCost,
 } from "@/lib/analytics-model";
+import { translate } from "@/lib/i18n";
 import { activeOn, buildPayrollModel } from "@/lib/people/model";
 import { demoRoster } from "@/lib/people/test-fixtures";
 import { demoEmployees, demoExits } from "@/lib/demo-roster";
@@ -114,5 +117,66 @@ describe("goals, cost and alerts", () => {
   it("computes correlation", () => {
     expect(correlation([1, 2, 3, 4], [8, 6, 4, 2])).toBe(-1);
     expect(correlation([1, 2], [1, 2])).toBeNull();
+  });
+});
+
+describe("first-month survey stage (B5)", () => {
+  const filters = { from: "2026-01-01", to: TODAY, area: "all", today: TODAY };
+  const label = "analytics.funnel.firstMonthSurvey";
+  const stageOf = (a: ReturnType<typeof analyticsModel>) =>
+    a.onbFunnel.find((s) => s.name === translate(label));
+  it("is omitted when the real participation is unknown", () => {
+    expect(stageOf(analyticsModel(model.all, filters))).toBeUndefined();
+    expect(
+      stageOf(analyticsModel(model.all, { ...filters, firstMonthSurveyRate: null })),
+    ).toBeUndefined();
+  });
+  it("uses the real participation rate instead of a fixed 85 %", () => {
+    const full = analyticsModel(model.all, { ...filters, firstMonthSurveyRate: 1 });
+    const half = analyticsModel(model.all, { ...filters, firstMonthSurveyRate: 0.5 });
+    const base = stageOf(full)!.value;
+    expect(base).toBeGreaterThan(0);
+    expect(stageOf(half)!.value).toBe(Math.round(base * 0.5));
+    expect(stageOf(analyticsModel(model.all, { ...filters, firstMonthSurveyRate: 7 }))!.value).toBe(
+      base,
+    );
+  });
+});
+
+describe("climate from the server (B5)", () => {
+  const goals = { favorabilityTarget: 80, enpsTarget: 10 };
+  it("has no summary without a closed campaign or without surveys:view", () => {
+    expect(climateSummaryOf(undefined)).toBeNull();
+    expect(climateSummaryOf({ status: "none", goals })).toBeNull();
+    expect(climateSummaryOf({ status: "forbidden_surveys", goals })).toBeNull();
+  });
+  it("maps the campaign and its visible departments", () => {
+    const s = climateSummaryOf({
+      status: "ok",
+      goals,
+      campaign: { id: "c1", name: "Clima 2026", closedAt: "2026-10-01T00:00:00Z" },
+      summary: {
+        responses: 20,
+        favorability: 64,
+        enps: -5,
+        dimensions: [],
+        departments: [{ key: "d1", label: "Ventas", responses: 8, fav: 55, dims: {} }],
+        hiddenGroups: 1,
+      },
+    });
+    expect(s).toEqual({
+      name: "Clima 2026",
+      fav: 64,
+      enps: -5,
+      areas: [{ name: "Ventas", fav: 55 }],
+    });
+  });
+  it("takes favorability and eNPS goals from the organization and keeps the rest", () => {
+    expect(goalsWithClimate(undefined)).toEqual(DEFAULT_GOALS);
+    expect(goalsWithClimate({ status: "forbidden_surveys", goals })).toEqual({
+      ...DEFAULT_GOALS,
+      fav: 80,
+      enps: 10,
+    });
   });
 });

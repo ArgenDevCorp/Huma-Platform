@@ -5,6 +5,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- Per-run suffix for slugs and mails, so the file does not depend on an empty database.
+do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   reset role;
@@ -24,13 +27,13 @@ create or replace function pg_temp.stage(emp uuid) returns text language sql sec
 $$;
 
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner1@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000a7', 'payedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000aa', 'onbedit@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000ac', 'onboffedit@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-0000000000a1', ('owner1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a7', ('payedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000aa', ('onbedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000ac', ('onboffedit-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated');
 
 insert into public.organizations (id, name, slug) values
-  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one');
+  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one-' || current_setting('test.run'));
 
 insert into public.memberships (id, organization_id, user_id, role) values
   ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'owner'),

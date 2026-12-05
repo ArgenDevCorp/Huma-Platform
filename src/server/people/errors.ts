@@ -26,7 +26,13 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
       return "invalid";
     case "23505":
       if (text.includes("employees_org_work_email_key")) return "duplicate_email";
-      if (text.includes("employee_sensitive_org_document_key")) return "duplicate_document";
+      // Old (B2) and new (B10 blind index) names, while the transition lasts.
+      if (
+        text.includes("employee_sensitive_org_document_hmac_key") ||
+        text.includes("employee_sensitive_org_document_key")
+      ) {
+        return "duplicate_document";
+      }
       return "invalid";
     // Foreign key (e.g. a manager or draft of another org), not null, check.
     case "23503":

@@ -31,3 +31,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Private Supabase stacks (bun run stack)
+.stacks/

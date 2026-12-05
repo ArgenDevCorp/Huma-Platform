@@ -85,6 +85,9 @@ export default {
     draftSavedDesc: "Podés retomarlo desde Nómina o Legajos.",
     reviewRequired: "Revisá los datos obligatorios antes de dar de alta.",
     preboardingCopied: "Link de pre-boarding copiado",
+    preboardingMailed: "Link de pre-boarding enviado por mail a {email}",
+    preboardingMailFailed:
+      "El link de pre-boarding se generó y se copió, pero no se pudo enviar por mail.",
     hireCreated: "Alta de {name} creada · Legajo {fileNumber}",
     viewRecord: "Ver legajo",
     draftDeleted: "Borrador eliminado",
@@ -117,6 +120,8 @@ export default {
     selfCompleteHint:
       "Al confirmar se envía el link de preboarding para que complete el resto de los datos.",
     addLanguage: "Agregar otro idioma",
+    sendPreboardingMail: "Enviar el link por mail a {email}",
+    sendPreboardingMailHint: "Si no lo marcás, el link se copia para que lo compartas vos.",
     emergencyHint: "Opcional. Podés cargar uno o más contactos.",
     removeContact: "Quitar contacto",
     addContact: "Agregar otro contacto",

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { acceptInvitationFn, getInvitationFn } from "@/lib/auth.functions";
+import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
 import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
 
@@ -32,6 +33,11 @@ function AcceptInvite() {
   const [lastName, setLastName] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Turnstile appears once the server says so (third failed attempt, B10 A3).
+  const [captchaNeeded, setCaptchaNeeded] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const siteKey = useAuthCaptchaSiteKey(captchaNeeded);
 
   if (!invitation || !token) {
     return (
@@ -55,9 +61,17 @@ function AcceptInvite() {
     setSubmitting(true);
     try {
       const result = await acceptInvitationFn({
-        data: { token, firstName: firstName.trim(), lastName: lastName.trim(), password },
+        data: {
+          token,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          password,
+          captchaToken: captchaToken || undefined,
+        },
       });
       if (!result.ok) {
+        if (result.captcha) setCaptchaNeeded(true);
+        setCaptchaReset((n) => n + 1);
         toast.error(t(`auth.acceptInvite.errors.${result.error}`));
         return;
       }
@@ -114,7 +128,17 @@ function AcceptInvite() {
           />
           <p className="text-xs text-muted-foreground">{t("auth.acceptInvite.passwordHint")}</p>
         </div>
-        <Button type="submit" className="w-full" disabled={submitting}>
+        {captchaNeeded && siteKey ? (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">{t("auth.captcha.hint")}</p>
+            <AuthTurnstile siteKey={siteKey} resetKey={captchaReset} onToken={setCaptchaToken} />
+          </div>
+        ) : null}
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={submitting || (captchaNeeded && !!siteKey && !captchaToken)}
+        >
           {t("auth.acceptInvite.submit")}
         </Button>
       </form>

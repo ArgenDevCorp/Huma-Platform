@@ -2,6 +2,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- Per-run suffix for slugs and mails, so the file does not depend on an empty database.
+do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   reset role;
@@ -16,16 +19,16 @@ begin
 end $$;
 
 insert into auth.users (id, email, aud, role, raw_user_meta_data) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner1@test.local', 'authenticated', 'authenticated', '{"first_name":"Olga"}'),
-  ('00000000-0000-0000-0000-0000000000a2', 'admin1@test.local', 'authenticated', 'authenticated', '{}'),
-  ('00000000-0000-0000-0000-0000000000a3', 'member1@test.local', 'authenticated', 'authenticated', '{}'),
-  ('00000000-0000-0000-0000-0000000000b1', 'owner2@test.local', 'authenticated', 'authenticated', '{}'),
-  ('00000000-0000-0000-0000-0000000000b2', 'member2@test.local', 'authenticated', 'authenticated', '{}'),
-  ('00000000-0000-0000-0000-0000000000c1', 'loner@test.local', 'authenticated', 'authenticated', '{}');
+  ('00000000-0000-0000-0000-0000000000a1', ('owner1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{"first_name":"Olga"}'),
+  ('00000000-0000-0000-0000-0000000000a2', ('admin1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-0000-0000-0000000000a3', ('member1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-0000-0000-0000000000b1', ('owner2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-0000-0000-0000000000b2', ('member2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-0000-0000-0000000000c1', ('loner-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated', '{}');
 
 insert into public.organizations (id, name, slug) values
-  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one'),
-  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two');
+  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one-' || current_setting('test.run')),
+  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two-' || current_setting('test.run'));
 
 insert into public.memberships (id, organization_id, user_id, role) values
   ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'owner'),
@@ -40,9 +43,9 @@ insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-0000-0000-0000000000b2', 'payroll', 'edit');
 
 insert into public.invitations (id, organization_id, email, role, invited_by, token_hash, expires_at) values
-  ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'new1@test.local', 'member',
+  ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', ('new1-' || current_setting('test.run') || '@test.local'), 'member',
    '00000000-0000-0000-0000-0000000000a1', repeat('a', 64), now() + interval '7 days'),
-  ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'new2@test.local', 'member',
+  ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', ('new2-' || current_setting('test.run') || '@test.local'), 'member',
    '00000000-0000-0000-0000-0000000000b1', repeat('b', 64), now() + interval '7 days');
 
 select private.write_audit('10000000-0000-0000-0000-000000000001', 'seed.org1');
@@ -80,20 +83,20 @@ select throws_ok($$insert into public.module_permissions (membership_id, module,
   ('20000000-0000-0000-0000-0000000000b2', 'records', 'edit')$$,
   '42501', null, 'cannot insert permission into org 2');
 select throws_ok($$insert into public.invitations (organization_id, email, role, token_hash, expires_at) values
-  ('10000000-0000-0000-0000-000000000002', 'x@test.local', 'member', repeat('c', 64), now() + interval '1 day')$$,
+  ('10000000-0000-0000-0000-000000000002', ('x-' || current_setting('test.run') || '@test.local'), 'member', repeat('c', 64), now() + interval '1 day')$$,
   '42501', null, 'cannot insert invitation into org 2');
 select throws_ok($$insert into public.audit_log (organization_id, action) values ('10000000-0000-0000-0000-000000000001', 'x')$$,
   '42501', null, 'cannot insert into audit_log directly');
 select throws_ok($$select private.write_audit('10000000-0000-0000-0000-000000000002', 'forged')$$,
   '42501', null, 'cannot write audit entries for org 2');
 
-update public.organizations set name = 'hacked' where id = '10000000-0000-0000-0000-000000000002';
+do $$ begin update public.organizations set name = 'hacked' where id = '10000000-0000-0000-0000-000000000002'; exception when insufficient_privilege then null; end $$; -- B9: direct write revoked
 update public.memberships set role = 'admin' where id = '20000000-0000-0000-0000-0000000000b2';
-update public.module_permissions set access = 'none' where membership_id = '20000000-0000-0000-0000-0000000000b2';
+do $$ begin update public.module_permissions set access = 'none' where membership_id = '20000000-0000-0000-0000-0000000000b2'; exception when insufficient_privilege then null; end $$; -- B9: direct write revoked
 update public.invitations set revoked_at = now() where id = '30000000-0000-0000-0000-000000000002';
 update public.profiles set first_name = 'hacked' where user_id = '00000000-0000-0000-0000-0000000000b1';
 delete from public.memberships where organization_id = '10000000-0000-0000-0000-000000000002';
-delete from public.module_permissions where membership_id = '20000000-0000-0000-0000-0000000000b2';
+do $$ begin delete from public.module_permissions where membership_id = '20000000-0000-0000-0000-0000000000b2'; exception when insufficient_privilege then null; end $$; -- B9: direct write revoked
 delete from public.invitations where organization_id = '10000000-0000-0000-0000-000000000002';
 -- co-member profile is readable but not writable.
 update public.profiles set first_name = 'hacked' where user_id = '00000000-0000-0000-0000-0000000000a3';

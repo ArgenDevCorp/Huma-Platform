@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { toCsv } from "@/lib/csv";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState } from "react";
@@ -9,18 +10,18 @@ import {
   DEFAULT_GOALS,
   analyticsModel,
   buildAlerts,
+  climateSummaryOf,
   climateVsTurnover,
   goalStatus,
+  goalsWithClimate,
   turnoverCost,
-  type ClimateSummary,
   type Direction,
   type Goals,
   type KpiKey,
 } from "@/lib/analytics-model";
-
-const GOALS_KEY = "huma-analytics-goals";
+import { clearLegacyAnalyticsStorage } from "@/lib/legacy-storage";
+import { useAnalyticsClimate, useSetAnalyticsGoals, useSurveyCampaigns } from "@/lib/surveys/hooks";
 import { downloadBlob } from "@/lib/file-store";
-import { ALL_AREAS, DEMO_RUNS, analyzeRun, type SurveyRun } from "@/lib/survey-results";
 import { format } from "date-fns";
 import { enUS, es } from "date-fns/locale";
 import { translate, useT } from "@/lib/i18n";
@@ -306,8 +307,19 @@ function Analytics() {
   const model = usePayrollModel();
   const today = model.today;
   const people = model.all;
-  const access = useModuleAccess().analytics;
+  const moduleAccess = useModuleAccess();
+  const access = moduleAccess.analytics;
   const canEdit = access === "edit";
+  // Climate (B5): aggregated results from the server; the cards also need `surveys:view`.
+  const climateQuery = useAnalyticsClimate(access !== "none");
+  const climate = climateQuery.data;
+  const canSeeClimate = moduleAccess.surveys !== "none" && climate?.status !== "forbidden_surveys";
+  const campaignsQuery = useSurveyCampaigns(access !== "none" && moduleAccess.surveys !== "none");
+  const campaigns = campaignsQuery.data;
+  // Real participation of the continuous first-month campaign (null below 5 answers).
+  const firstMonthSurveyRate =
+    campaigns?.find((c) => c.kind === "lifecycle_onboarding" && c.status === "open")?.participation
+      ?.rate ?? null;
   const [from, setFrom] = useState<Date | undefined>(
     () => new Date(`${today.slice(0, 4)}-01-01T12:00:00`),
   );
@@ -334,10 +346,11 @@ function Analytics() {
         to: to ? isoOf(to) : today,
         area,
         today,
+        firstMonthSurveyRate,
       }),
     // lang: the model's labels are translated when it is computed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [people, from, to, area, today, year, lang],
+    [people, from, to, area, today, year, lang, firstMonthSurveyRate],
   );
   const {
     kpis,
@@ -366,46 +379,36 @@ function Analytics() {
     smartInsights,
   } = a;
 
-  // Climate and surveys: the latest finished climate survey and the evolution of climate and pulses.
-  const climateReport = useMemo(() => {
-    let finished: SurveyRun[] = [];
-    try {
-      finished = JSON.parse(localStorage.getItem("huma-surveys-finished") ?? "[]") as SurveyRun[];
-    } catch {
-      /* no storage */
-    }
-    const runs = [...finished, ...DEMO_RUNS]
-      .filter((r) => r.area === ALL_AREAS)
-      .sort((x, y) => x.date.localeCompare(y.date));
-    const latest = [...runs].reverse().find((r) => r.categoryId === "clima");
-    if (!latest) return null;
-    const rep = analyzeRun(latest, runs, people);
-    const evolution = runs
-      .filter((r) => (r.categoryId === "clima" || r.categoryId === "pulse") && r.date <= today)
-      .map((r) => {
-        const x = r.id === latest.id ? rep : analyzeRun(r, runs, people);
-        return {
-          q: r.name.replace(/^Pulso mensual · /, "Pulso ").replace(/^Clima laboral /, "Clima "),
-          value: x.overall.fav,
-          enps: x.nps[0]?.score ?? null,
-        };
-      });
-    return { rep, evolution };
-  }, [people, today]);
+  // Climate: the latest closed company-wide climate campaign, aggregated on the server with
+  // the minimum of 5 applied there (B5). Nothing is computed from individual answers here.
+  const climateOk = canSeeClimate && climate?.status === "ok" ? climate : null;
+  const climateCampaign = climateOk
+    ? campaigns?.find((c) => c.id === climateOk.campaign.id)
+    : undefined;
+  const climateParticipation =
+    climateOk && climateCampaign && climateCampaign.invitedCount > 0
+      ? Math.min(
+          100,
+          Math.round((climateOk.summary.responses / climateCampaign.invitedCount) * 100),
+        )
+      : null;
   // Future months: no data (null) instead of 0, so the line does not drop.
   const monthlyChart = monthly.map((m) =>
     m.payroll ? m : { ...m, hires: null, exits: null, payroll: null },
   );
-  const favByArea = (climateReport?.rep.areas ?? [])
-    .filter((x) => x.fav !== null)
-    .map((x) => ({ area: x.name, value: x.fav as number }))
+  const favByArea = (climateOk?.summary.departments ?? [])
+    .map((x) => ({ area: x.label, value: x.fav }))
     .sort((x, y) => y.value - x.value);
-  const favEvolution = climateReport?.evolution ?? [];
-  const dimensions = (climateReport?.rep.dims ?? []).map((d) => ({ dim: d.name, value: d.fav }));
-  const heatmapDims = dimensions.map((d) => d.dim);
-  const heatmap = (climateReport?.rep.areas ?? [])
-    .filter((x) => x.fav !== null)
-    .map((x) => ({ area: x.name, scores: heatmapDims.map((d) => x.dims[d] ?? null) }));
+  const dimensions = (climateOk?.summary.dimensions ?? []).map((d) => ({
+    key: d.key,
+    dim: t(`surveys.dimension.${d.key}`),
+    value: d.fav,
+  }));
+  const heatmapDims = dimensions;
+  const heatmap = (climateOk?.summary.departments ?? []).map((x) => ({
+    area: x.label,
+    scores: heatmapDims.map((d) => x.dims[d.key] ?? null),
+  }));
   const yearOptions = Array.from(
     { length: Number(today.slice(0, 4)) - 2019 + 1 },
     (_, i) => 2019 + i,
@@ -439,34 +442,25 @@ function Analytics() {
   const show = (id: string) => section === "all" || TAB_OF[id] === section;
 
   // ---------- Goals, alerts and cost ----------
-  const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
+  // Favorability and eNPS goals live in `analytics_goals`; the rest use the suggested values.
+  const goals = goalsWithClimate(climate);
   const [goalsOpen, setGoalsOpen] = useState(false);
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(GOALS_KEY);
-      if (raw) setGoals({ ...DEFAULT_GOALS, ...(JSON.parse(raw) as Partial<Goals>) });
-    } catch {
-      /* no storage */
-    }
-  }, []);
-  const saveGoals = (g: Goals) => {
-    setGoals(g);
-    try {
-      localStorage.setItem(GOALS_KEY, JSON.stringify(g));
-    } catch {
-      /* no storage */
-    }
-    setGoalsOpen(false);
-    toast.success(t("analytics.goals.updated"));
+  // The old browser copy of the goals is no longer read: drop it.
+  useEffect(() => clearLegacyAnalyticsStorage(), []);
+  const setGoalsMutation = useSetAnalyticsGoals();
+  const saveGoals = (g: { fav: number; enps: number }) => {
+    setGoalsMutation.mutate(
+      { favorabilityTarget: g.fav, enpsTarget: g.enps },
+      {
+        onSuccess: () => {
+          setGoalsOpen(false);
+          toast.success(t("analytics.climateLive.goalsSaved"));
+        },
+        onError: () => toast.error(t("analytics.climateLive.goalsError")),
+      },
+    );
   };
-  const climateSummary: ClimateSummary = climateReport
-    ? {
-        name: climateReport.rep.run.name,
-        fav: climateReport.rep.overall.fav,
-        enps: climateReport.rep.nps[0]?.score ?? null,
-        areas: climateReport.rep.areas.map((x) => ({ name: x.name, fav: x.fav })),
-      }
-    : null;
+  const climateSummary = canSeeClimate ? climateSummaryOf(climate) : null;
   const goalRows = goalStatus(a, climateSummary, goals);
   const alerts = buildAlerts(a, climateSummary, goals);
   const cost = turnoverCost(a, goals);
@@ -535,30 +529,34 @@ function Analytics() {
       }),
       tab: "turnover",
     },
-    {
-      q: t("analytics.questions.climate"),
-      value: climateReport ? `${climateReport.rep.overall.fav}%` : "—",
-      answer: climateReport
-        ? t("analytics.questions.climateAnswer", {
-            survey: climateReport.rep.run.name,
-            enps: climateReport.rep.nps[0]
-              ? t("analytics.questions.climateEnps", {
-                  value: signed(climateReport.rep.nps[0].score),
+    // Without `surveys:view` the climate question is not shown at all.
+    ...(canSeeClimate
+      ? [
+          {
+            q: t("analytics.questions.climate"),
+            value: climateSummary ? `${climateSummary.fav}%` : "—",
+            answer: climateSummary
+              ? t("analytics.questions.climateAnswer", {
+                  survey: climateSummary.name,
+                  enps:
+                    climateSummary.enps !== null
+                      ? t("analytics.questions.climateEnps", { value: signed(climateSummary.enps) })
+                      : "",
                 })
-              : "",
-          })
-        : t("analytics.questions.noClimate"),
-      status: climateReport
-        ? {
-            ok: climateReport.rep.overall.fav >= goals.fav,
-            label:
-              climateReport.rep.overall.fav >= goals.fav
-                ? t("analytics.questions.withinGoalMin", { goal: goals.fav })
-                : t("analytics.questions.belowGoal", { goal: goals.fav }),
-          }
-        : undefined,
-      tab: "climate",
-    },
+              : t("analytics.climateLive.noData"),
+            status: climateSummary
+              ? {
+                  ok: climateSummary.fav >= goals.fav,
+                  label:
+                    climateSummary.fav >= goals.fav
+                      ? t("analytics.questions.withinGoalMin", { goal: goals.fav })
+                      : t("analytics.questions.belowGoal", { goal: goals.fav }),
+                }
+              : undefined,
+            tab: "climate" as const,
+          },
+        ]
+      : []),
   ];
 
   if (access === "none") return <PeopleNotice messageKey="people.noAccess" />;
@@ -932,19 +930,10 @@ function Analytics() {
             <div>
               <p className="text-xs text-muted-foreground">{t("analytics.cost.total")}</p>
               <p className="mt-1 font-display text-4xl font-extrabold">{usd(cost.total)}</p>
-              {canEdit ? (
-                <button
-                  type="button"
-                  onClick={() => setGoalsOpen(true)}
-                  className="mt-1 text-xs font-medium text-primary hover:underline"
-                >
-                  {t("analytics.cost.assumption", { cost: usd(goals.costPerExit) })}
-                </button>
-              ) : (
-                <p className="mt-1 text-xs font-medium text-muted-foreground">
-                  {t("analytics.cost.assumptionReadOnly", { cost: usd(goals.costPerExit) })}
-                </p>
-              )}
+              {/* Cost per exit is a suggested value until it is stored per organization. */}
+              <p className="mt-1 text-xs font-medium text-muted-foreground">
+                {t("analytics.cost.assumptionReadOnly", { cost: usd(goals.costPerExit) })}
+              </p>
             </div>
             {[
               {
@@ -1557,220 +1546,193 @@ function Analytics() {
         <section className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <SectionTitle id="climate">{t("analytics.climate.title")}</SectionTitle>
-            {climateReport && (
+            {climateOk && (
               <Link
                 to="/dashboard/surveys"
                 className="rounded-full border border-ciruela/30 px-2.5 py-0.5 text-xs font-medium hover:bg-celeste/30"
               >
                 {t("analytics.climate.source", {
-                  survey: climateReport.rep.run.name,
-                  responses: climateReport.rep.responses,
+                  survey: climateOk.campaign.name,
+                  responses: climateOk.summary.responses,
                 })}
               </Link>
             )}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {climateReport &&
-              [
-                {
-                  label: t("analytics.climate.participation"),
-                  value: `${climateReport.rep.participation}%`,
-                  hint: t("analytics.climate.participationHint", {
-                    responses: climateReport.rep.responses,
-                    invited: climateReport.rep.invited,
-                  }),
-                },
-                {
-                  label: t("analytics.climate.overallFav"),
-                  value: `${climateReport.rep.overall.fav}%`,
-                  hint: t("analytics.climate.unfavorableHint", {
-                    pct: climateReport.rep.overall.unf,
-                  }),
-                },
-                {
-                  label: t("analytics.climate.enps"),
-                  value: climateReport.rep.nps[0]
-                    ? `${climateReport.rep.nps[0].score > 0 ? "+" : ""}${climateReport.rep.nps[0].score}`
-                    : "—",
-                  hint: climateReport.rep.nps[0]
-                    ? t("analytics.climate.enpsHint", {
-                        promoters: climateReport.rep.nps[0].promoters,
-                        detractors: climateReport.rep.nps[0].detractors,
-                      })
-                    : "",
-                },
-                {
-                  label: t("analytics.climate.vsPrevious"),
-                  value: climateReport.rep.comparison
-                    ? `${climateReport.rep.comparison.delta > 0 ? "+" : ""}${climateReport.rep.comparison.delta} pp`
-                    : "—",
-                  hint: climateReport.rep.comparison
-                    ? climateReport.rep.comparison.name
-                    : t("analytics.climate.noPrevious"),
-                },
-              ].map((k) => (
-                <Card key={k.label} className="p-5">
-                  <p className="text-xs text-muted-foreground">{k.label}</p>
-                  <p className="mt-1 text-2xl font-bold tracking-tight">{k.value}</p>
-                  <p className="mt-2 text-xs text-muted-foreground">{k.hint}</p>
-                </Card>
-              ))}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-            <ChartCard
-              title={t("analytics.climate.favByArea")}
-              subtitle={t("analytics.climate.favByAreaSubtitle")}
-              data={favByArea}
-              filename="favorabilidad-area"
-            >
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={favByArea} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis
-                      type="number"
-                      stroke="var(--muted-foreground)"
-                      fontSize={12}
-                      domain={[0, 100]}
-                      unit="%"
-                    />
-                    <YAxis
-                      dataKey="area"
-                      type="category"
-                      stroke="var(--muted-foreground)"
-                      fontSize={11}
-                      width={100}
-                    />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Bar dataKey="value" fill={VIOLET} radius={[0, 6, 6, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
-
-            <ChartCard
-              title={t("analytics.climate.favEvolution")}
-              subtitle={t("analytics.climate.favEvolutionSubtitle")}
-              data={favEvolution}
-              filename="favorabilidad-evolucion"
-            >
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={favEvolution}>
-                    <defs>
-                      <linearGradient id="fav" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={TURQ} stopOpacity={0.4} />
-                        <stop offset="100%" stopColor={TURQ} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="q" stroke="var(--muted-foreground)" fontSize={12} />
-                    <YAxis
-                      stroke="var(--muted-foreground)"
-                      fontSize={12}
-                      domain={[0, 100]}
-                      unit="%"
-                    />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Area
-                      type="linear"
-                      dataKey="value"
-                      name={t("analytics.climate.fav")}
-                      stroke={TURQ}
-                      fill="url(#fav)"
-                      strokeWidth={2.5}
-                      dot={{ r: 3 }}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
-
-            <ChartCard
-              title={t("analytics.climate.favByDimension")}
-              subtitle={climateReport?.rep.run.name}
-              data={dimensions}
-              filename="dimensiones"
-              className="lg:col-span-2"
-            >
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dimensions}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis
-                      dataKey="dim"
-                      stroke="var(--muted-foreground)"
-                      fontSize={11}
-                      interval={0}
-                      angle={-20}
-                      textAnchor="end"
-                      height={60}
-                    />
-                    <YAxis
-                      stroke="var(--muted-foreground)"
-                      fontSize={12}
-                      domain={[0, 100]}
-                      unit="%"
-                    />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Bar
-                      dataKey="value"
-                      name={t("analytics.climate.favorable")}
-                      radius={[6, 6, 0, 0]}
-                    >
-                      {dimensions.map((d) => (
-                        <Cell
-                          key={d.dim}
-                          fill={d.value >= 75 ? VIOLET : d.value >= 60 ? VIOLET_SOFT : ROSE}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
-
-            <Card className="p-5 lg:col-span-2">
-              <h3 className="font-semibold">{t("analytics.climate.heatmapTitle")}</h3>
-              <p className="text-xs text-muted-foreground">
-                {t("analytics.climate.heatmapLegend")}
-              </p>
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="text-left text-muted-foreground">
-                      <th className="py-2 pr-3 font-medium">{t("analytics.climate.area")}</th>
-                      {heatmapDims.map((d) => (
-                        <th key={d} className="py-2 px-2 font-medium">
-                          {d}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {heatmap.map((row) => (
-                      <tr key={row.area} className="border-t border-border">
-                        <td className="py-2 pr-3 font-medium">{row.area}</td>
-                        {row.scores.map((s, i) => (
-                          <td key={i} className="py-2 px-2">
-                            <div
-                              className={cn(
-                                "flex h-9 items-center justify-center rounded-md font-semibold",
-                                heatClass(s),
-                              )}
-                            >
-                              {s === null ? "—" : `${s}%`}
-                            </div>
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+          {!climateOk ? (
+            <Card className="p-5 text-sm text-muted-foreground">
+              {!canSeeClimate
+                ? t("analytics.climateLive.forbidden")
+                : climateQuery.isPending
+                  ? t("analytics.climateLive.loading")
+                  : climateQuery.isError
+                    ? t("analytics.climateLive.error")
+                    : t("analytics.climateLive.noData")}
             </Card>
-          </div>
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  climateParticipation !== null && climateCampaign
+                    ? {
+                        label: t("analytics.climate.participation"),
+                        value: `${climateParticipation}%`,
+                        hint: t("analytics.climate.participationHint", {
+                          responses: climateOk.summary.responses,
+                          invited: climateCampaign.invitedCount,
+                        }),
+                      }
+                    : {
+                        label: t("analytics.climateLive.responses"),
+                        value: String(climateOk.summary.responses),
+                        hint: t("analytics.climateLive.responsesHint"),
+                      },
+                  {
+                    label: t("analytics.climate.overallFav"),
+                    value: `${climateOk.summary.favorability}%`,
+                    hint: t("analytics.climateLive.favHint"),
+                  },
+                  {
+                    label: t("analytics.climate.enps"),
+                    value: climateOk.summary.enps !== null ? signed(climateOk.summary.enps) : "—",
+                    hint:
+                      climateOk.summary.enps !== null
+                        ? t("analytics.climateLive.enpsHint")
+                        : t("analytics.climateLive.enpsMissing"),
+                  },
+                ].map((k) => (
+                  <Card key={k.label} className="p-5">
+                    <p className="text-xs text-muted-foreground">{k.label}</p>
+                    <p className="mt-1 text-2xl font-bold tracking-tight">{k.value}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{k.hint}</p>
+                  </Card>
+                ))}
+              </div>
+              {climateOk.summary.hiddenGroups > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t("analytics.climateLive.hiddenGroups", {
+                    count: climateOk.summary.hiddenGroups,
+                  })}
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+                <ChartCard
+                  title={t("analytics.climate.favByArea")}
+                  subtitle={t("analytics.climate.favByAreaSubtitle")}
+                  data={favByArea}
+                  filename="favorabilidad-area"
+                >
+                  <div className="h-72">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={favByArea} layout="vertical">
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                        <XAxis
+                          type="number"
+                          stroke="var(--muted-foreground)"
+                          fontSize={12}
+                          domain={[0, 100]}
+                          unit="%"
+                        />
+                        <YAxis
+                          dataKey="area"
+                          type="category"
+                          stroke="var(--muted-foreground)"
+                          fontSize={11}
+                          width={100}
+                        />
+                        <Tooltip contentStyle={tooltipStyle} />
+                        <Bar dataKey="value" fill={VIOLET} radius={[0, 6, 6, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartCard>
+
+                <ChartCard
+                  title={t("analytics.climate.favByDimension")}
+                  subtitle={climateOk.campaign.name}
+                  data={dimensions}
+                  filename="dimensiones"
+                  className="lg:col-span-2"
+                >
+                  <div className="h-72">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={dimensions}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                        <XAxis
+                          dataKey="dim"
+                          stroke="var(--muted-foreground)"
+                          fontSize={11}
+                          interval={0}
+                          angle={-20}
+                          textAnchor="end"
+                          height={60}
+                        />
+                        <YAxis
+                          stroke="var(--muted-foreground)"
+                          fontSize={12}
+                          domain={[0, 100]}
+                          unit="%"
+                        />
+                        <Tooltip contentStyle={tooltipStyle} />
+                        <Bar
+                          dataKey="value"
+                          name={t("analytics.climate.favorable")}
+                          radius={[6, 6, 0, 0]}
+                        >
+                          {dimensions.map((d) => (
+                            <Cell
+                              key={d.key}
+                              fill={d.value >= 75 ? VIOLET : d.value >= 60 ? VIOLET_SOFT : ROSE}
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartCard>
+
+                <Card className="p-5 lg:col-span-2">
+                  <h3 className="font-semibold">{t("analytics.climate.heatmapTitle")}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {t("analytics.climate.heatmapLegend")}
+                  </p>
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-left text-muted-foreground">
+                          <th className="py-2 pr-3 font-medium">{t("analytics.climate.area")}</th>
+                          {heatmapDims.map((d) => (
+                            <th key={d.key} className="py-2 px-2 font-medium">
+                              {d.dim}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {heatmap.map((row) => (
+                          <tr key={row.area} className="border-t border-border">
+                            <td className="py-2 pr-3 font-medium">{row.area}</td>
+                            {row.scores.map((s, i) => (
+                              <td key={i} className="py-2 px-2">
+                                <div
+                                  className={cn(
+                                    "flex h-9 items-center justify-center rounded-md font-semibold",
+                                    heatClass(s),
+                                  )}
+                                >
+                                  {s === null ? "—" : `${s}%`}
+                                </div>
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              </div>
+            </>
+          )}
         </section>
       )}
 
@@ -1779,6 +1741,7 @@ function Analytics() {
         onOpenChange={setGoalsOpen}
         goals={goals}
         onSave={saveGoals}
+        saving={setGoalsMutation.isPending}
       />
       <DownloadDialog
         open={downloadOpen}
@@ -1807,7 +1770,6 @@ function DownloadDialog({
   const fmt = (d: string) => d.split("-").reverse().join("/");
 
   const downloadCsv = () => {
-    const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
     const rows: (string | number)[][] = [
       [t("analytics.download.csv.heading")],
       [t("analytics.download.csv.period"), `${fmt(period.from)} – ${fmt(period.to)}`],
@@ -1855,7 +1817,7 @@ function DownloadDialog({
       [t("analytics.download.csv.insights")],
       ...data.smartInsights.map((insight) => [insight]),
     ];
-    const csv = rows.map((r) => r.map(q).join(",")).join("\r\n");
+    const csv = toCsv(rows);
     downloadBlob(
       new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
       `huma-analytics-${period.from}-a-${period.to}.csv`,
@@ -1941,52 +1903,52 @@ function DownloadDialog({
 }
 
 // ---------- Goals ----------
+type ClimateGoals = { fav: number; enps: number };
+/** Climate goals of the organization (`analytics_goals`); validated again on the server. */
 function GoalsDialog({
   open,
   onOpenChange,
   goals,
   onSave,
+  saving,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   goals: Goals;
-  onSave: (g: Goals) => void;
+  onSave: (g: ClimateGoals) => void;
+  saving: boolean;
 }) {
   const { t } = useT();
-  const [draft, setDraft] = useState<Goals>(goals);
+  const [draft, setDraft] = useState<{ fav: string; enps: string }>({
+    fav: String(goals.fav),
+    enps: String(goals.enps),
+  });
   useEffect(() => {
-    if (open) setDraft(goals);
-  }, [open, goals]);
-  const fields: { key: keyof Goals; label: string; hint: string }[] = [
-    {
-      key: "turnover",
-      label: t("analytics.goalsDialog.turnover"),
-      hint: t("analytics.goalsDialog.turnoverHint"),
-    },
-    {
-      key: "early",
-      label: t("analytics.goalsDialog.early"),
-      hint: t("analytics.goalsDialog.earlyHint"),
-    },
-    {
-      key: "onb",
-      label: t("analytics.goalsDialog.onb"),
-      hint: t("analytics.goalsDialog.onbHint"),
-    },
+    if (open) setDraft({ fav: String(goals.fav), enps: String(goals.enps) });
+  }, [open, goals.fav, goals.enps]);
+  const fav = Number(draft.fav);
+  const enps = Number(draft.enps);
+  const valid =
+    draft.fav.trim() !== "" &&
+    draft.enps.trim() !== "" &&
+    Number.isInteger(fav) &&
+    Number.isInteger(enps) &&
+    fav >= 0 &&
+    fav <= 100 &&
+    enps >= -100 &&
+    enps <= 100;
+  const fields: { key: keyof ClimateGoals; label: string; hint: string; min: number }[] = [
     {
       key: "fav",
       label: t("analytics.goalsDialog.fav"),
       hint: t("analytics.goalsDialog.favHint"),
+      min: 0,
     },
     {
       key: "enps",
       label: t("analytics.goalsDialog.enps"),
       hint: t("analytics.goalsDialog.enpsHint"),
-    },
-    {
-      key: "costPerExit",
-      label: t("analytics.goalsDialog.cost"),
-      hint: t("analytics.goalsDialog.costHint"),
+      min: -100,
     },
   ];
   return (
@@ -1994,7 +1956,7 @@ function GoalsDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("analytics.goalsDialog.title")}</DialogTitle>
-          <DialogDescription>{t("analytics.goalsDialog.description")}</DialogDescription>
+          <DialogDescription>{t("analytics.climateLive.goalsDialogDescription")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           {fields.map((fl) => (
@@ -2008,21 +1970,36 @@ function GoalsDialog({
               <Input
                 id={`goal-${fl.key}`}
                 type="number"
+                step={1}
+                min={fl.min}
+                max={100}
                 value={draft[fl.key]}
-                onChange={(e) => setDraft({ ...draft, [fl.key]: Number(e.target.value) })}
+                onChange={(e) => setDraft({ ...draft, [fl.key]: e.target.value })}
               />
             </div>
           ))}
+          {!valid && (
+            <p role="alert" className="text-xs text-destructive">
+              {t("analytics.climateLive.goalsInvalid")}
+            </p>
+          )}
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
-          <Button variant="ghost" onClick={() => setDraft(DEFAULT_GOALS)}>
+          <Button
+            variant="ghost"
+            onClick={() =>
+              setDraft({ fav: String(DEFAULT_GOALS.fav), enps: String(DEFAULT_GOALS.enps) })
+            }
+          >
             {t("analytics.goalsDialog.reset")}
           </Button>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("common.cancel")}
             </Button>
-            <Button onClick={() => onSave(draft)}>{t("common.save")}</Button>
+            <Button disabled={!valid || saving} onClick={() => onSave({ fav, enps })}>
+              {t("common.save")}
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>

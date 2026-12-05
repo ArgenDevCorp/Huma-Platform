@@ -4,6 +4,9 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
+-- Per-run suffix for slugs and mails, so the file does not depend on an empty database.
+do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   reset role;
@@ -18,12 +21,12 @@ begin
 end $$;
 
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-0000-0000-0000000000a1', 'owner1@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000b1', 'owner2@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-0000000000a1', ('owner1-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000b1', ('owner2-' || current_setting('test.run') || '@test.local'), 'authenticated', 'authenticated');
 
 insert into public.organizations (id, name, slug) values
-  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one'),
-  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two');
+  ('10000000-0000-0000-0000-000000000001', 'Org One', 'org-one-' || current_setting('test.run')),
+  ('10000000-0000-0000-0000-000000000002', 'Org Two', 'org-two-' || current_setting('test.run'));
 
 insert into public.memberships (id, organization_id, user_id, role) values
   ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'owner'),
@@ -55,7 +58,7 @@ insert into public.employees (id, organization_id, first_name, department_id, hi
    '40000000-0000-0000-0000-0000000000b1', '2024-01-01', 'active');
 
 insert into public.employment_lifecycle_events (organization_id, employee_id, event_type, effective_date, to_stage)
-select e.organization_id, e.id, 'hired', e.hire_date, e.stage from public.employees e;
+select e.organization_id, e.id, 'hired', e.hire_date, e.stage from public.employees e where e.organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002');
 insert into public.employee_personal (employee_id, organization_id) values
   ('50000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000002');
 
@@ -86,7 +89,7 @@ select throws_ok($$truncate public.employment_lifecycle_events$$, '42501', 'empl
   'postgres cannot truncate lifecycle events');
 select throws_ok($$delete from public.employees where id = '50000000-0000-0000-0000-000000000005'$$, '42501',
   'employment_lifecycle_events is append-only', 'deleting an employee with history is blocked');
-select is((select count(*)::int from public.employment_lifecycle_events), 9, 'no lifecycle event was removed');
+select is((select count(*)::int from public.employment_lifecycle_events where organization_id in ('10000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002')), 9, 'no lifecycle event was removed');
 
 -- ---------------------------------------------------------------------------
 -- Roster lifecycle (rule 1.6) at the boundaries

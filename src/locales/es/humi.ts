@@ -338,6 +338,8 @@ export default {
           title: "Mandar un saludo",
           steps: {
             s1: "Tocá un cumpleaños, aniversario, ingreso o egreso en el calendario.",
+            s1List:
+              'Buscá el cumpleaños, aniversario, ingreso o egreso en "Próximos eventos" o "Eventos del mes", a la derecha del calendario.',
             s2: 'Usá "Enviar saludo", "Enviar bienvenida" o "Enviar despedida": se abre Gmail con el mail escrito.',
           },
         },
@@ -384,6 +386,10 @@ export default {
             s2: 'Tocá "Utilizar".',
             s3: "Poné el nombre de esta edición, elegí destinatarios (toda la empresa o un área) y la fecha de cierre.",
             s4: 'Tocá "Lanzar encuesta". Queda en "En curso".',
+            s3Real:
+              "Poné el nombre de esta edición, elegí destinatarios (toda la empresa, áreas, sedes o ingresos recientes), la fecha de cierre y los recordatorios. Vas a ver cuántas personas quedan afuera por no tener mail laboral.",
+            s4Real:
+              'Tocá "Lanzar campaña". Cada persona recibe por mail su link personal para responder sin iniciar sesión.',
           },
         },
         create: {
@@ -399,6 +405,8 @@ export default {
           steps: {
             s1: 'En Encuestas mirá la lista "En curso".',
             s2: 'Tocá "Cerrar encuesta" para terminarla antes de la fecha. Pasa a "Finalizadas".',
+            s2Real:
+              'En "Campañas" ves cuántas personas respondieron. Tocá "Cerrar ahora" para terminarla antes de la fecha (también cierra sola al vencer).',
           },
         },
         results: {
@@ -406,8 +414,12 @@ export default {
           steps: {
             s1: 'En Encuestas tocá "Ver" en una encuesta, o mirá la sección de resultados.',
             s2: "Ves participación por área, indicadores, evolución y un plan de acción sugerido.",
+            s2Real:
+              "Los resultados aparecen cuando la campaña cierra: indicadores, cortes por área, sede o antigüedad, comentarios y un plan de acción sugerido. Grupos de menos de 5 respuestas no se muestran.",
           },
           tip: "Por ahora los resultados de clima son datos de ejemplo.",
+          tipReal:
+            "Las respuestas son anónimas: nadie de la empresa puede ver quién respondió qué.",
         },
       },
     },

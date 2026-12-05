@@ -2,6 +2,7 @@
 // Everything depends on the period (from/to) and the area chosen in the filters.
 import { activeOn, type PayrollPerson } from "@/lib/people/model";
 import { translate } from "@/lib/i18n";
+import type { AnalyticsClimate } from "@/lib/surveys/types";
 
 export type Direction = "higherGood" | "lowerGood" | "neutral";
 export type KpiKey =
@@ -22,7 +23,17 @@ export type Kpi = {
   yearly: number;
   dir: Direction;
 };
-export type AnalyticsFilters = { from: string; to: string; area: string; today: string };
+export type AnalyticsFilters = {
+  from: string;
+  to: string;
+  area: string;
+  today: string;
+  /**
+   * Real participation (0 to 1) of the continuous first-month survey campaign, or null when it
+   * is unknown (no campaign, fewer than 5 answers or no `surveys:view`): the stage is omitted.
+   */
+  firstMonthSurveyRate?: number | null;
+};
 
 const DAY = 86400000;
 // Short month labels, translated each time the model is computed.
@@ -404,8 +415,13 @@ export function analyticsModel(allPeople: PayrollPerson[], f: AnalyticsFilters) 
     { name: translate("analytics.funnel.kitSent"), value: stage(5) },
     { name: translate("analytics.funnel.contractSigned"), value: stage(7) },
     { name: translate("analytics.funnel.onboardingDone"), value: stage(30) },
-    { name: translate("analytics.funnel.firstMonthSurvey"), value: Math.round(stage(35) * 0.85) },
   ];
+  const surveyRate = f.firstMonthSurveyRate;
+  if (typeof surveyRate === "number" && Number.isFinite(surveyRate))
+    onbFunnel.push({
+      name: translate("analytics.funnel.firstMonthSurvey"),
+      value: Math.round(stage(35) * Math.min(1, Math.max(0, surveyRate))),
+    });
   const inOnb = hires.filter((p) => sinceJoin(p) < 30).length;
   const onbKpis = [
     { label: translate("analytics.onbKpis.inOnboarding"), value: String(inOnb) },
@@ -657,6 +673,30 @@ export function correlation(xs: number[], ys: number[]) {
   const sx = Math.sqrt(xs.reduce((s, v) => s + (v - mx) ** 2, 0)),
     sy = Math.sqrt(ys.reduce((s, v) => s + (v - my) ** 2, 0));
   return sx && sy ? Math.round((cov / (sx * sy)) * 100) / 100 : null;
+}
+
+/**
+ * Maps the server climate block (`getAnalyticsClimateFn`) to the summary the goals, alerts and
+ * climate-vs-turnover use. Groups hidden by the minimum of 5 never reach the client.
+ */
+export function climateSummaryOf(climate: AnalyticsClimate | undefined): ClimateSummary {
+  if (!climate || climate.status !== "ok") return null;
+  return {
+    name: climate.campaign.name,
+    fav: climate.summary.favorability,
+    enps: climate.summary.enps,
+    areas: climate.summary.departments.map((d) => ({ name: d.label, fav: d.fav })),
+  };
+}
+
+/** Goals with the climate targets stored per organization (`analytics_goals`). */
+export function goalsWithClimate(climate: AnalyticsClimate | undefined): Goals {
+  if (!climate) return DEFAULT_GOALS;
+  return {
+    ...DEFAULT_GOALS,
+    fav: climate.goals.favorabilityTarget,
+    enps: climate.goals.enpsTarget,
+  };
 }
 
 /** Climate vs. turnover by area: favorability from the latest survey and turnover over the last 12 months. */

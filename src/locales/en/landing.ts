@@ -81,6 +81,10 @@ export default {
       solution:
         "Create surveys, analyze results and get smart insights by area, dimension and period.",
       highlight: "AI-generated summary and insights",
+      // B5 (T7): no AI in the product; the summary is rule-based.
+      solutionAuto:
+        "Create anonymous surveys, send them by email and see the results by area, location, tenure and dimension.",
+      highlightAuto: "Automatic summary and rule-based insights",
     },
     templates: {
       name: "Templates",
@@ -234,6 +238,26 @@ export default {
     errors: {
       required: "Please complete all required fields before submitting.",
       sendFailed: "We couldn't send your request. Please try again in a few minutes.",
+    },
+    consentStart: "I agree that HUMA may use this data to contact me, as described in the",
+    consentLink: "privacy policy",
+    consentEnd: ".",
+    honeypotLabel: "Leave this field empty",
+    captchaLoading: "Loading verification…",
+    demoRequest: {
+      description:
+        "Choose the day and time range you prefer. We'll write to confirm the exact time.",
+      pickSlot: "Time range",
+      save: "Save preference",
+      selected: "Demo requested for {date} ({slot}). We'll write to confirm the time.",
+      change: "Change",
+      remove: "Remove",
+    },
+    errorsV2: {
+      consent: "To send the form you need to accept the privacy policy.",
+      rateLimited: "We received too many requests from your connection. Please try again later.",
+      captcha: "We couldn't verify that you're not a robot. Please try again.",
+      captchaUnavailable: "The form is not available right now. Please write to us later.",
     },
     sending: "Sending...",
     submitHire: "Send request",

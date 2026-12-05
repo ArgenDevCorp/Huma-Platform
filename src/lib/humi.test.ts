@@ -3,6 +3,7 @@ import {
   GUIDE,
   humiGreeting,
   SUPPORT_EMAIL,
+  mailtoHref,
   humiReply,
   otherReply,
   sectionReply,
@@ -71,5 +72,14 @@ describe("humiReply (free text)", () => {
     expect(r.intent).toBe("fallback");
     expect(r.support).toBe(true);
     expect(r.text).toContain(SUPPORT_EMAIL);
+  });
+});
+
+describe("mailtoHref", () => {
+  it("builds a mailto link with encoded subject and body", () => {
+    expect(mailtoHref("a@b.com")).toBe("mailto:a@b.com");
+    expect(mailtoHref("a@b.com", "Plan Empresas", "Hola & 250 + más")).toBe(
+      "mailto:a@b.com?subject=Plan%20Empresas&body=Hola%20%26%20250%20%2B%20m%C3%A1s",
+    );
   });
 });

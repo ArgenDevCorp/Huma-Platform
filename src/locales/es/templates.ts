@@ -50,6 +50,8 @@ export default {
     title: "¿Estás seguro de que querés eliminar esta plantilla?",
     description: "Esta acción no se puede deshacer.",
     confirm: "Sí, eliminar",
+    archiveDescription:
+      "Deja de aparecer en la lista. Los mails que ya se enviaron siguen en el historial.",
   },
   toast: {
     saved: "Plantilla guardada.",
@@ -83,6 +85,78 @@ export default {
       ready: "Mail listo para {name} en Gmail",
       copied: "Asunto y texto copiados",
       copyFailed: "No se pudo copiar al portapapeles.",
+    },
+  },
+  // B4 T5: templates in the database, sends through the mail queue, history.
+  tabs: {
+    templates: "Plantillas",
+    history: "Historial de envíos",
+  },
+  list: {
+    ownTemplate: "Plantilla de la empresa",
+    variablesNote:
+      "Al enviar por mail se completan solas {{nombre}}, {{apellido}}, {{empresa}}, {{puesto}}, {{area}} y {{ubicacion}}. Las demás solo sirven para copiar el texto.",
+    loading: "Cargando…",
+    loadError: "No pudimos cargar las plantillas.",
+    retry: "Reintentar",
+    humaEmpty: "Ya agregaste todos los modelos de HUMA.",
+  },
+  send: {
+    description:
+      "Elegí personas de tu empresa. El mail sale desde HUMA con los datos de cada una; también podés copiar el texto.",
+    template: "Plantilla",
+    recipients: "Destinatarios ({count})",
+    search: "Buscar por nombre, mail o área",
+    members: "Usuarios de HUMA",
+    clear: "Quitar todos",
+    onlyCompany: "Solo se puede enviar a colaboradores y usuarios de tu empresa.",
+    viewOnly: "Con permiso de solo lectura podés copiar el texto, pero no enviarlo.",
+    tooMany: "Podés elegir hasta {max} destinatarios por envío.",
+    blocked:
+      "Esta plantilla usa {vars}, que no se completan al enviar por mail. Editala para sacarlas o usá «Copiar texto».",
+    submit: "Enviar por mail",
+    toast: {
+      queued: "{count} mail(s) en la cola de envío",
+      queuedHint: "Salen en el próximo minuto. El estado se ve en el historial de envíos.",
+    },
+    errors: {
+      unauthenticated: "Tu sesión venció. Volvé a ingresar.",
+      forbidden: "No tenés permiso para hacer esto.",
+      not_found: "La plantilla ya no existe.",
+      invalid: "Revisá los datos: algo no es válido.",
+      quota_exceeded: "Se alcanzó el límite diario de mails de la empresa. Probá mañana.",
+      failed: "No pudimos completar la acción. Probá de nuevo.",
+    },
+  },
+  history: {
+    subtitle: "Los últimos mails que envió la empresa. No se guarda el contenido.",
+    refresh: "Actualizar",
+    empty: "Todavía no se envió ningún mail.",
+    loadError: "No pudimos cargar el historial.",
+    suppressedAddress: "Dirección bloqueada por rebote o queja",
+    columns: {
+      date: "Fecha",
+      mail: "Mail",
+      recipient: "Destinatario",
+      status: "Estado",
+    },
+    kinds: {
+      invitation: "Invitación",
+      preboarding_link: "Link de preboarding",
+      document_reminder: "Recordatorio de firma",
+      preboarding_submitted: "Aviso de preboarding",
+      template: "Plantilla",
+      automation: "Automatización",
+      lead_notification: "Aviso de contacto",
+      other: "Mail",
+    },
+    status: {
+      queued: "En cola",
+      sending: "Enviando",
+      sent: "Enviado",
+      failed: "Falló",
+      suppressed: "No enviado (bloqueado)",
+      suppressed_env: "No enviado (ambiente de prueba)",
     },
   },
 };

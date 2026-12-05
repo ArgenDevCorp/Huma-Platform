@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import { getGlobalStartContext } from "@tanstack/react-start";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 import { isFinalPeopleError } from "@/lib/people/types";
 import { routeTree } from "./routeTree.gen";
@@ -22,6 +23,8 @@ export const getRouter = () => {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
+    // Per-request CSP nonce from securityHeadersMiddleware; undefined in the browser.
+    ssr: { nonce: (getGlobalStartContext() as { cspNonce?: string } | undefined)?.cspNonce },
   });
 
   // Dehydrates queries loaded during SSR into the client cache. The provider is already

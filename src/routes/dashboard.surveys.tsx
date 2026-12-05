@@ -3,34 +3,46 @@ import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { SurveyTemplateDialog, LaunchSurveyDialog } from "@/components/survey-dialogs";
+import {
+  LaunchSurveyDialog,
+  SurveyTemplateDialog,
+  type LaunchRequest,
+} from "@/components/survey-dialogs";
 import { SurveyReport } from "@/components/survey-report";
+import { useActiveOrg, useModuleAccess, useOrgToday } from "@/lib/people/hooks";
+import { clearLegacySurveyStorage } from "@/lib/legacy-storage";
 import {
-  DEFAULT_CATEGORIES,
-  categoryLabel,
-  categoryTypeLabel,
-  findTemplate,
-  readCategories,
-  readLaunched,
-  upsertTemplate,
-  writeCategories,
-  writeLaunched,
-  type LaunchedSurvey,
-  type SurveyCategory,
-  type SurveyTemplate,
-} from "@/lib/survey-model";
+  useSaveSurveySettings,
+  useSurveyCampaignMutations,
+  useSurveyCampaigns,
+  useSurveySettings,
+  useSurveyTemplateMutations,
+  useSurveyTemplates,
+} from "@/lib/surveys/hooks";
+import { CATEGORY_KEYS, categoryLabelKey } from "@/lib/surveys/dimensions";
+import { MIN_GROUP } from "@/lib/surveys/analysis";
 import {
-  ALL_AREAS,
-  DEMO_RUNS,
-  analyzeRun,
-  runFromLaunched,
-  type SurveyRun,
-} from "@/lib/survey-results";
-import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
+  surveyErrorCode,
+  type CategoryKey,
+  type SurveyCampaignItem,
+  type SurveyQuestion,
+  type SurveyTemplateItem,
+} from "@/lib/surveys/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -48,6 +60,7 @@ import {
   FileText,
   TrendingUp,
   Pencil,
+  Archive,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { translate, useT } from "@/lib/i18n";
@@ -70,44 +83,38 @@ function PeopleNotice({ messageKey }: { messageKey: string }) {
   );
 }
 
-const FINISHED_KEY = "huma-surveys-finished";
-const readFinished = (): SurveyRun[] => {
-  try {
-    return JSON.parse(localStorage.getItem(FINISHED_KEY) ?? "[]") as SurveyRun[];
-  } catch {
-    return [];
-  }
-};
-const writeFinished = (runs: SurveyRun[]) => {
-  try {
-    localStorage.setItem(FINISHED_KEY, JSON.stringify(runs));
-  } catch {
-    /* storage unavailable */
-  }
-};
-/** Formats a "YYYY-MM-DD" date as dd/mm/yyyy (es-AR) or mm/dd/yyyy (en-US). */
-const fmtDate = (d: string, locale: string) =>
-  new Date(`${d}T00:00:00`).toLocaleDateString(locale, {
+const fmtDate = (iso: string, lang: string) =>
+  new Date(iso).toLocaleDateString(lang === "en" ? "en-US" : "es-AR", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   });
 
+const errorText = (e: unknown) => translate(`surveyReport.screen.errors.${surveyErrorCode(e)}`);
+
+type Confirm =
+  | { kind: "archive"; template: SurveyTemplateItem }
+  | { kind: "close" | "cancel"; campaign: SurveyCampaignItem };
+
 function CategoryAccordion({
-  cat,
+  category,
+  templates,
   open,
   onToggle,
   onView,
   onEdit,
   onUse,
+  onArchive,
   canEdit,
 }: {
-  cat: SurveyCategory;
+  category: CategoryKey;
+  templates: SurveyTemplateItem[];
   open: boolean;
   onToggle: () => void;
-  onView: (t: SurveyTemplate) => void;
-  onEdit: (t: SurveyTemplate) => void;
-  onUse: (t: SurveyTemplate) => void;
+  onView: (t: SurveyTemplateItem) => void;
+  onEdit: (t: SurveyTemplateItem) => void;
+  onUse: (t: SurveyTemplateItem) => void;
+  onArchive: (t: SurveyTemplateItem) => void;
   /** View-only users can open templates but not edit or launch them. */
   canEdit: boolean;
 }) {
@@ -117,6 +124,7 @@ function CategoryAccordion({
       <button
         type="button"
         onClick={onToggle}
+        aria-expanded={open}
         className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-muted/40"
       >
         <div className="flex items-center gap-3">
@@ -124,9 +132,9 @@ function CategoryAccordion({
             <FileText className="h-4 w-4" />
           </div>
           <div>
-            <p className="text-base font-semibold">{categoryLabel(cat, tr)}</p>
+            <p className="text-base font-semibold">{tr(categoryLabelKey(category))}</p>
             <p className="text-xs text-muted-foreground">
-              {tr("surveys.templatesAvailable", { count: String(cat.templates.length) })}
+              {tr("surveys.templatesAvailable", { count: String(templates.length) })}
             </p>
           </div>
         </div>
@@ -138,13 +146,30 @@ function CategoryAccordion({
       </button>
       {open && (
         <ul className="divide-y divide-border border-t border-border">
-          {cat.templates.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          {templates.length === 0 && (
+            <li className="px-5 py-3 text-sm text-muted-foreground">
+              {tr("surveyReport.screen.templates.empty")}
+            </li>
+          )}
+          {templates.map((t) => (
+            <li
+              key={t.id ?? `huma:${t.humaKey}`}
+              className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+            >
               <div>
-                <p className="text-sm font-medium">{t.name}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-medium">{t.name}</p>
+                  <Badge variant="outline" className="text-[10px]">
+                    {t.source === "custom"
+                      ? tr("surveyReport.screen.templates.customBadge")
+                      : t.id
+                        ? tr("surveyReport.screen.templates.copyBadge")
+                        : tr("surveyReport.screen.templates.humaBadge")}
+                  </Badge>
+                </div>
                 <p className="text-xs text-muted-foreground">
-                  {t.desc}
-                  {t.desc ? " · " : ""}
+                  {t.description}
+                  {t.description ? " · " : ""}
                   {tr("surveys.questionsCount", { count: String(t.questions.length) })}
                 </p>
               </div>
@@ -162,9 +187,22 @@ function CategoryAccordion({
                     >
                       <Pencil className="h-3.5 w-3.5" /> {tr("surveys.actions.edit")}
                     </Button>
-                    <Button size="sm" className="gap-1.5" onClick={() => onUse(t)}>
-                      <Sparkles className="h-3.5 w-3.5" /> {tr("surveys.actions.use")}
-                    </Button>
+                    {t.id && t.categoryKey !== "lifecycle" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="gap-1.5"
+                        onClick={() => onArchive(t)}
+                      >
+                        <Archive className="h-3.5 w-3.5" />{" "}
+                        {tr("surveyReport.screen.templates.archive")}
+                      </Button>
+                    )}
+                    {t.categoryKey !== "lifecycle" && (
+                      <Button size="sm" className="gap-1.5" onClick={() => onUse(t)}>
+                        <Sparkles className="h-3.5 w-3.5" /> {tr("surveys.actions.use")}
+                      </Button>
+                    )}
                   </>
                 )}
               </div>
@@ -176,142 +214,358 @@ function CategoryAccordion({
   );
 }
 
+function LifecycleSettings({ canEdit }: { canEdit: boolean }) {
+  const { t } = useT();
+  const settings = useSurveySettings();
+  const save = useSaveSurveySettings();
+  if (!settings.data) return null;
+  const rows = [
+    {
+      key: "lifecycleOnboardingEnabled" as const,
+      label: "surveyReport.screen.lifecycle.onboarding",
+    },
+    { key: "lifecycleExitEnabled" as const, label: "surveyReport.screen.lifecycle.exit" },
+  ];
+  return (
+    <Card className="space-y-3 p-4">
+      <div>
+        <p className="text-sm font-semibold">{t("surveyReport.screen.lifecycle.title")}</p>
+        <p className="text-xs text-muted-foreground">{t("surveyReport.screen.lifecycle.hint")}</p>
+      </div>
+      <div className="flex flex-wrap gap-6">
+        {rows.map((r) => (
+          <label key={r.key} className="flex items-center gap-2 text-sm">
+            <Switch
+              checked={settings.data[r.key]}
+              disabled={!canEdit || save.isPending}
+              onCheckedChange={(v) =>
+                save.mutate(
+                  { [r.key]: v },
+                  {
+                    onSuccess: () => toast.success(t("surveyReport.screen.lifecycle.saved")),
+                    onError: (e) => toast.error(errorText(e)),
+                  },
+                )
+              }
+            />
+            {t(r.label)}
+          </label>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function CampaignRow({
+  campaign: c,
+  canEdit,
+  open,
+  onToggle,
+  onClose,
+  onCancel,
+}: {
+  campaign: SurveyCampaignItem;
+  canEdit: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onCancel: () => void;
+}) {
+  const { t: tr, lang } = useT();
+  const isLifecycle = c.kind !== "one_off";
+  const scheduled = c.status === "open" && Date.parse(c.opensAt) > Date.now();
+  // `rate` is a fraction (0..1) from `survey_participation`.
+  const p = c.participation;
+  const hasReport = c.status === "closed" || (isLifecycle && c.status !== "cancelled");
+  const statusLabel =
+    c.status === "open"
+      ? scheduled
+        ? tr("surveyReport.screen.campaigns.scheduled")
+        : tr("surveyReport.screen.campaigns.statusOpen")
+      : c.status === "closed"
+        ? tr("surveyReport.screen.campaigns.statusClosed")
+        : tr("surveyReport.screen.campaigns.statusCancelled");
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold">{c.name}</p>
+            <Badge
+              className={cn(
+                c.status === "open" && "bg-lima text-ciruela hover:bg-lima",
+                c.status === "cancelled" && "bg-muted text-muted-foreground hover:bg-muted",
+              )}
+              variant={c.status === "closed" ? "secondary" : "default"}
+            >
+              {statusLabel}
+            </Badge>
+            <Badge variant="outline">{tr(categoryLabelKey(c.categoryKey))}</Badge>
+            {isLifecycle && (
+              <Badge variant="outline">
+                {c.kind === "lifecycle_onboarding"
+                  ? tr("surveyReport.screen.campaigns.lifecycleOnboarding")
+                  : tr("surveyReport.screen.campaigns.lifecycleExit")}
+              </Badge>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {isLifecycle
+              ? tr("surveyReport.screen.campaigns.lifecycleSummary", {
+                  invited: c.invitedCount,
+                  opens: fmtDate(c.opensAt, lang),
+                })
+              : c.status === "open"
+                ? tr("surveyReport.screen.campaigns.openSummary", {
+                    invited: c.invitedCount,
+                    opens: fmtDate(c.opensAt, lang),
+                    closes: c.closesAt ? fmtDate(c.closesAt, lang) : "—",
+                  })
+                : tr("surveyReport.screen.campaigns.closedSummary", {
+                    invited: c.invitedCount,
+                    date: fmtDate(c.closedAt ?? c.closesAt ?? c.createdAt, lang),
+                  })}
+            {c.excludedNoEmail > 0 &&
+              ` · ${tr("surveyReport.screen.campaigns.noEmail", { count: c.excludedNoEmail })}`}
+          </p>
+          {c.status === "open" && p && (
+            <>
+              <p className="mt-1 text-xs">
+                {p.responded === null
+                  ? tr("surveyReport.screen.campaigns.respondedFew", { min: MIN_GROUP })
+                  : tr("surveyReport.screen.campaigns.responded", {
+                      responded: p.responded,
+                      invited: p.invited,
+                      rate: Math.round((p.rate ?? 0) * 100),
+                    })}
+              </p>
+              {p.responded !== null && (
+                <div className="mt-2 h-1.5 max-w-sm overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-ciruela"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, Math.round((p.rate ?? 0) * 100)))}%`,
+                    }}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit && c.status === "open" && !isLifecycle && (
+            <>
+              <Button size="sm" variant="outline" onClick={onClose}>
+                {tr("surveyReport.screen.campaigns.close")}
+              </Button>
+              <Button size="sm" variant="ghost" className="text-destructive" onClick={onCancel}>
+                {tr("surveyReport.screen.campaigns.cancel")}
+              </Button>
+            </>
+          )}
+          {hasReport && (
+            <Button size="sm" className="gap-1.5" onClick={onToggle} aria-expanded={open}>
+              <BarChart3 className="h-3.5 w-3.5" />{" "}
+              {open
+                ? tr("surveyReport.screen.campaigns.hideResults")
+                : tr("surveyReport.screen.campaigns.viewResults")}
+            </Button>
+          )}
+        </div>
+      </div>
+      {open && hasReport && (
+        <div className="border-t border-border bg-background/60 p-4">
+          <SurveyReport campaign={c} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function Surveys() {
   const { t: tr, lang } = useT();
-  const locale = lang === "en" ? "en-US" : "es-AR";
-  const typeLabel = (id: string) => categoryTypeLabel(id, tr);
-  const areaLabel = (a: string) => (a === ALL_AREAS ? tr("surveys.allCompany") : a);
-  const [tab, setTab] = useState<"templates" | "results">("templates");
-  const [cats, setCats] = useState<SurveyCategory[]>(DEFAULT_CATEGORIES);
-  const [launched, setLaunched] = useState<LaunchedSurvey[]>([]);
-  const [finished, setFinished] = useState<SurveyRun[]>([]);
-  useEffect(() => {
-    setCats(readCategories());
-    setLaunched(readLaunched());
-    setFinished(readFinished());
-  }, []);
-  const [openCat, setOpenCat] = useState<string>(DEFAULT_CATEGORIES[0].id);
-  const [dialog, setDialog] = useState<{
-    mode: "view" | "edit" | "create";
-    template?: SurveyTemplate;
-    categoryId?: string;
-  } | null>(null);
-  const [launching, setLaunching] = useState<SurveyTemplate | null>(null);
-  const [query, setQuery] = useState("");
-
-  // Recipients come from the server roster; "today" is the organization's date.
-  const model = usePayrollModel();
-  const today = model.today;
-  const people = model.active;
   const access = useModuleAccess().surveys;
   const canEdit = access === "edit";
-  const peopleAreas = useMemo(
-    () => Array.from(new Set(people.map((p) => p.dept))).sort(),
-    [people],
-  );
-  const countFor = (area: string) =>
-    area === ALL_AREAS ? people.length : people.filter((p) => p.dept === area).length;
-  const categoryOf = (templateId: string) =>
-    findTemplate(templateId, cats)?.category.id ?? cats[0]?.id ?? "";
+  const enabled = access !== "none";
+  const today = useOrgToday();
+  const { timezone } = useActiveOrg();
+  useEffect(() => clearLegacySurveyStorage(), []);
 
-  const saveTemplate = (categoryId: string, t: SurveyTemplate) => {
-    const next = upsertTemplate(cats, categoryId, t);
-    setCats(next);
-    writeCategories(next);
-    setOpenCat(categoryId);
-    toast.success(
-      dialog?.mode === "create"
-        ? tr("surveys.toasts.created", { name: t.name })
-        : tr("surveys.toasts.saved"),
-    );
-    setDialog(null);
-  };
-  const launch = (area: string, closesAt: string, name: string) => {
-    if (!launching) return;
-    // Questions are stored exactly as they were sent.
-    const item: LaunchedSurvey = {
-      id: `L-${Date.now()}`,
-      templateId: launching.id,
-      name,
-      categoryId: categoryOf(launching.id),
-      area,
-      recipients: countFor(area),
-      launchedAt: new Date().toISOString(),
-      closesAt,
-      questions: launching.questions,
-    };
-    const next = [item, ...launched];
-    setLaunched(next);
-    writeLaunched(next);
-    setLaunching(null);
-    setTab("results");
-    toast.success(tr("surveys.toasts.sent", { count: String(item.recipients) }), {
-      description: tr("surveys.toasts.sentDescription", { date: fmtDate(closesAt, locale) }),
-    });
-  };
-  /** When closed, it moves to finished with its answers and the analysis opens. */
-  const closeSurvey = (l: LaunchedSurvey) => {
-    const run = runFromLaunched(l, today, cats);
-    const nextFinished = [run, ...finished];
-    setFinished(nextFinished);
-    writeFinished(nextFinished);
-    const nextLaunched = launched.filter((x) => x.id !== l.id);
-    setLaunched(nextLaunched);
-    writeLaunched(nextLaunched);
-    setAnalyzed(run.id);
-    toast.success(tr("surveys.toasts.closed"), {
-      description: tr("surveys.toasts.closedDescription"),
-    });
-  };
-  // Estimated response progress while open (more arrive in the first days).
-  const progressOf = (l: LaunchedSurvey) => {
-    const total = Math.max(1, Date.parse(l.closesAt) - Date.parse(l.launchedAt));
-    const elapsed = Math.min(1, Math.max(0, (Date.now() - Date.parse(l.launchedAt)) / total));
-    return Math.round(l.recipients * 0.78 * Math.sqrt(elapsed));
-  };
+  const templatesQ = useSurveyTemplates(enabled);
+  const campaignsQ = useSurveyCampaigns(enabled);
+  const tplMut = useSurveyTemplateMutations();
+  const campMut = useSurveyCampaignMutations();
 
-  // Results
+  const [tab, setTab] = useState<"templates" | "results">("templates");
+  const [openCat, setOpenCat] = useState<string>(CATEGORY_KEYS[0]);
+  const [dialog, setDialog] = useState<{
+    mode: "view" | "edit" | "create";
+    template?: SurveyTemplateItem;
+    categoryKey?: CategoryKey;
+  } | null>(null);
+  const [launching, setLaunching] = useState<SurveyTemplateItem | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [analyzed, setAnalyzed] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const [fYear, setFYear] = useState("all");
   const [fType, setFType] = useState("all");
-  const [fArea, setFArea] = useState("all");
-  const [analyzed, setAnalyzed] = useState<string | null>(null);
 
-  const runs = useMemo(
-    () => [...finished, ...DEMO_RUNS].sort((a, b) => b.date.localeCompare(a.date)),
-    [finished],
-  );
-  const reports = useMemo(
-    () => new Map(runs.map((r) => [r.id, analyzeRun(r, runs, model.all)])),
-    [runs, model.all],
+  const templates = useMemo(() => templatesQ.data ?? [], [templatesQ.data]);
+  const byCategory = useMemo(() => {
+    const map = new Map<CategoryKey, SurveyTemplateItem[]>();
+    for (const c of CATEGORY_KEYS) map.set(c, []);
+    for (const t of templates) map.get(t.categoryKey)?.push(t);
+    return map;
+  }, [templates]);
+  const categories = CATEGORY_KEYS.filter(
+    (c) => c !== "lifecycle" || (byCategory.get(c)?.length ?? 0) > 0,
   );
 
+  const campaigns = useMemo(() => campaignsQ.data ?? [], [campaignsQ.data]);
   const years = useMemo(
     () =>
-      Array.from(new Set(runs.map((r) => r.date.slice(0, 4))))
+      Array.from(new Set(campaigns.map((c) => c.createdAt.slice(0, 4))))
         .sort()
         .reverse(),
-    [runs],
+    [campaigns],
   );
-  const types = useMemo(() => Array.from(new Set(runs.map((r) => r.categoryId))), [runs]);
-  const areas = useMemo(() => Array.from(new Set(runs.map((r) => r.area))).sort(), [runs]);
-  const filteredResults = useMemo(
-    () =>
-      runs.filter(
-        (r) =>
-          (fYear === "all" || r.date.startsWith(fYear)) &&
-          (fType === "all" || r.categoryId === fType) &&
-          (fArea === "all" || r.area === fArea) &&
-          (!query.trim() ||
-            [r.name, typeLabel(r.categoryId), areaLabel(r.area)]
-              .join(" ")
-              .toLowerCase()
-              .includes(query.trim().toLowerCase())),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- labels depend only on lang
-    [runs, fYear, fType, fArea, query, lang],
+  const types = useMemo(
+    () => Array.from(new Set(campaigns.map((c) => c.categoryKey))),
+    [campaigns],
   );
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return campaigns.filter(
+      (c) =>
+        (fYear === "all" || c.createdAt.startsWith(fYear)) &&
+        (fType === "all" || c.categoryKey === fType) &&
+        (!q ||
+          [c.name, translate(categoryLabelKey(c.categoryKey), undefined, lang)]
+            .join(" ")
+            .toLowerCase()
+            .includes(q)),
+    );
+  }, [campaigns, fYear, fType, query, lang]);
+  const open = filtered.filter((c) => c.status === "open");
+  const finished = filtered.filter((c) => c.status !== "open");
+
+  /** Company copy of a HUMA catalog template (needed to edit or launch it). */
+  const ensureCopy = async (t: SurveyTemplateItem): Promise<string> => {
+    if (t.id) return t.id;
+    if (!t.humaKey) throw new Error("not_found");
+    const r = await tplMut.copyHuma.mutateAsync(t.humaKey);
+    return r.id;
+  };
+
+  const saveTemplate = async (payload: {
+    name: string;
+    description: string | null;
+    categoryKey: CategoryKey;
+    questions: SurveyQuestion[];
+  }) => {
+    try {
+      const current = dialog?.template;
+      const id = current ? await ensureCopy(current) : null;
+      await tplMut.upsert.mutateAsync({ id, payload });
+      setOpenCat(payload.categoryKey);
+      toast.success(
+        dialog?.mode === "create"
+          ? tr("surveyReport.screen.templates.created", { name: payload.name })
+          : tr("surveyReport.screen.templates.saved"),
+      );
+      setDialog(null);
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
+
+  const launch = async (req: LaunchRequest) => {
+    if (!launching || launching.categoryKey === "lifecycle") return;
+    try {
+      const templateId = await ensureCopy(launching);
+      const r = await campMut.launch.mutateAsync({
+        templateId,
+        name: req.name,
+        categoryKey: launching.categoryKey,
+        questions: launching.questions,
+        audience: req.audience,
+        opensAt: req.opensAt,
+        closesAt: req.closesAt,
+        reminderOffsetsDays: req.reminderOffsetsDays,
+      });
+      setLaunching(null);
+      setTab("results");
+      toast.success(tr("surveyReport.screen.launch.launched", { count: r.invited }), {
+        description: tr("surveyReport.screen.launch.launchedDescription", {
+          date: fmtDate(req.closesAt, lang),
+        }),
+      });
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
+
+  const runConfirm = async () => {
+    if (!confirm) return;
+    const c = confirm;
+    setConfirm(null);
+    try {
+      if (c.kind === "archive") {
+        if (c.template.id) await tplMut.archive.mutateAsync(c.template.id);
+        toast.success(tr("surveyReport.screen.templates.archived"));
+      } else if (c.kind === "close") {
+        await campMut.close.mutateAsync(c.campaign.id);
+        setAnalyzed(c.campaign.id);
+        toast.success(tr("surveyReport.screen.campaigns.closed"));
+      } else {
+        await campMut.cancel.mutateAsync(c.campaign.id);
+        toast.success(tr("surveyReport.screen.campaigns.cancelled"));
+      }
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  };
 
   if (access === "none") return <PeopleNotice messageKey="people.noAccess" />;
+
+  const confirmText =
+    confirm?.kind === "archive"
+      ? {
+          title: tr("surveyReport.screen.templates.archiveConfirmTitle", {
+            name: confirm.template.name,
+          }),
+          body: tr("surveyReport.screen.templates.archiveConfirmBody"),
+          action: tr("surveyReport.screen.templates.archive"),
+        }
+      : confirm?.kind === "close"
+        ? {
+            title: tr("surveyReport.screen.campaigns.closeConfirmTitle", {
+              name: confirm.campaign.name,
+            }),
+            body: tr("surveyReport.screen.campaigns.closeConfirmBody"),
+            action: tr("surveyReport.screen.campaigns.close"),
+          }
+        : confirm?.kind === "cancel"
+          ? {
+              title: tr("surveyReport.screen.campaigns.cancelConfirmTitle", {
+                name: confirm.campaign.name,
+              }),
+              body: tr("surveyReport.screen.campaigns.cancelConfirmBody"),
+              action: tr("surveyReport.screen.campaigns.cancel"),
+            }
+          : null;
+
+  const renderCampaign = (c: SurveyCampaignItem) => (
+    <CampaignRow
+      key={c.id}
+      campaign={c}
+      canEdit={canEdit}
+      open={analyzed === c.id}
+      onToggle={() => setAnalyzed(analyzed === c.id ? null : c.id)}
+      onClose={() => setConfirm({ kind: "close", campaign: c })}
+      onCancel={() => setConfirm({ kind: "cancel", campaign: c })}
+    />
+  );
 
   return (
     <div className="space-y-6">
@@ -320,7 +574,13 @@ function Surveys() {
         {canEdit && (
           <Button
             className="gap-1.5"
-            onClick={() => setDialog({ mode: "create", categoryId: openCat || cats[0]?.id })}
+            onClick={() =>
+              setDialog({
+                mode: "create",
+                categoryKey:
+                  openCat && openCat !== "lifecycle" ? (openCat as CategoryKey) : "pulse",
+              })
+            }
           >
             <Plus className="h-4 w-4" /> {tr("surveys.createSurvey")}
           </Button>
@@ -340,6 +600,7 @@ function Surveys() {
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
+              aria-pressed={active}
               className={cn(
                 "inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all",
                 active
@@ -356,18 +617,31 @@ function Surveys() {
 
       {tab === "templates" && (
         <div className="space-y-3">
-          {cats.map((c) => (
-            <CategoryAccordion
-              key={c.id}
-              cat={c}
-              open={openCat === c.id}
-              onToggle={() => setOpenCat(openCat === c.id ? "" : c.id)}
-              onView={(t) => setDialog({ mode: "view", template: t, categoryId: c.id })}
-              onEdit={(t) => setDialog({ mode: "edit", template: t, categoryId: c.id })}
-              onUse={setLaunching}
-              canEdit={canEdit}
-            />
-          ))}
+          {templatesQ.isPending && (
+            <Card className="p-6 text-center text-sm text-muted-foreground">
+              {tr("surveyReport.screen.loading")}
+            </Card>
+          )}
+          {templatesQ.isError && (
+            <Card className="p-6 text-center text-sm text-destructive">
+              {tr("surveyReport.screen.loadFailed")}
+            </Card>
+          )}
+          {templatesQ.data &&
+            categories.map((c) => (
+              <CategoryAccordion
+                key={c}
+                category={c}
+                templates={byCategory.get(c) ?? []}
+                open={openCat === c}
+                onToggle={() => setOpenCat(openCat === c ? "" : c)}
+                onView={(t) => setDialog({ mode: "view", template: t })}
+                onEdit={(t) => setDialog({ mode: "edit", template: t })}
+                onUse={setLaunching}
+                onArchive={(t) => setConfirm({ kind: "archive", template: t })}
+                canEdit={canEdit}
+              />
+            ))}
         </div>
       )}
 
@@ -375,7 +649,7 @@ function Surveys() {
         <div className="space-y-4">
           <Card className="flex flex-wrap items-center gap-3 p-4">
             <Select value={fYear} onValueChange={setFYear}>
-              <SelectTrigger className="w-[140px]">
+              <SelectTrigger className="w-[140px]" aria-label={tr("surveys.filters.year")}>
                 <SelectValue placeholder={tr("surveys.filters.year")} />
               </SelectTrigger>
               <SelectContent>
@@ -388,27 +662,14 @@ function Surveys() {
               </SelectContent>
             </Select>
             <Select value={fType} onValueChange={setFType}>
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger className="w-[180px]" aria-label={tr("surveys.filters.type")}>
                 <SelectValue placeholder={tr("surveys.filters.type")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{tr("surveys.filters.allTypes")}</SelectItem>
                 {types.map((t) => (
                   <SelectItem key={t} value={t}>
-                    {typeLabel(t)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={fArea} onValueChange={setFArea}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder={tr("surveys.filters.area")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{tr("surveys.filters.allAreas")}</SelectItem>
-                {areas.map((a) => (
-                  <SelectItem key={a} value={a}>
-                    {areaLabel(a)}
+                    {tr(categoryLabelKey(t))}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -424,135 +685,82 @@ function Surveys() {
             </div>
           </Card>
 
-          {launched.length > 0 && (
+          <LifecycleSettings canEdit={canEdit} />
+
+          {campaignsQ.isPending && (
+            <Card className="p-6 text-center text-sm text-muted-foreground">
+              {tr("surveyReport.screen.loading")}
+            </Card>
+          )}
+          {campaignsQ.isError && (
+            <Card className="p-6 text-center text-sm text-destructive">
+              {tr("surveyReport.screen.loadFailed")}
+            </Card>
+          )}
+          {campaignsQ.data && campaigns.length === 0 && (
+            <Card className="p-6 text-center text-sm text-muted-foreground">
+              {tr("surveyReport.screen.campaigns.empty")}
+            </Card>
+          )}
+          {campaigns.length > 0 && filtered.length === 0 && (
+            <Card className="p-6 text-center text-sm text-muted-foreground">
+              {tr("surveyReport.screen.campaigns.emptyFiltered")}
+            </Card>
+          )}
+          {open.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {tr("surveys.results.inProgress")}
               </p>
-              {launched.map((l) => {
-                const so = progressOf(l);
-                return (
-                  <Card
-                    key={l.id}
-                    className="flex flex-wrap items-center justify-between gap-3 p-4"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold">{l.name}</p>
-                        <Badge className="bg-lima text-ciruela hover:bg-lima">
-                          {tr("surveys.results.inProgress")}
-                        </Badge>
-                        <Badge variant="outline">{areaLabel(l.area)}</Badge>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {tr("surveys.results.launchedProgress", {
-                          answered: String(so),
-                          recipients: String(l.recipients),
-                          launched: new Date(l.launchedAt).toLocaleDateString(locale),
-                          closes: fmtDate(l.closesAt, locale),
-                        })}
-                      </p>
-                      <div className="mt-2 h-1.5 max-w-sm overflow-hidden rounded-full bg-muted">
-                        <div
-                          className="h-full rounded-full bg-ciruela"
-                          style={{
-                            width: `${Math.round((so / Math.max(1, l.recipients)) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                    {canEdit && (
-                      <Button size="sm" variant="outline" onClick={() => closeSurvey(l)}>
-                        {tr("surveys.actions.closeSurvey")}
-                      </Button>
-                    )}
-                  </Card>
-                );
-              })}
-              <p className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {tr("surveys.results.finished")}
-              </p>
+              {open.map(renderCampaign)}
             </div>
           )}
-          <div className="space-y-3">
-            {/* Results are computed over the roster: with nobody on it there is nothing to show. */}
-            {model.all.length === 0 && (
-              <Card className="p-6 text-center text-sm text-muted-foreground">
-                {tr("people.empty")}
-              </Card>
-            )}
-            {model.all.length > 0 &&
-              filteredResults.map((r) => {
-                const rep = reports.get(r.id)!;
-                const isOpen = analyzed === r.id;
-                return (
-                  <Card key={r.id} className="overflow-hidden p-0">
-                    <div className="flex flex-wrap items-center justify-between gap-4 p-4">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-semibold">{r.name}</p>
-                          <Badge variant="secondary">{typeLabel(r.categoryId)}</Badge>
-                          <Badge variant="outline">{areaLabel(r.area)}</Badge>
-                        </div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {tr("surveys.results.finishedSummary", {
-                            responses: String(rep.responses),
-                            invited: String(rep.invited),
-                            participation: String(rep.participation),
-                            date: fmtDate(r.date, locale),
-                          })}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <div className="text-right">
-                          <p className="font-display text-2xl font-extrabold leading-none">
-                            {rep.score}%
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {tr("surveys.results.favorable", { status: rep.status.label })}
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          className="gap-1.5"
-                          onClick={() => setAnalyzed(isOpen ? null : r.id)}
-                        >
-                          <BarChart3 className="h-3.5 w-3.5" />{" "}
-                          {isOpen ? tr("surveys.actions.close") : tr("surveys.actions.viewResults")}
-                        </Button>
-                      </div>
-                    </div>
-                    {isOpen && (
-                      <div className="border-t border-border bg-background/60 p-4">
-                        <SurveyReport report={rep} />
-                      </div>
-                    )}
-                  </Card>
-                );
-              })}
-            {model.all.length > 0 && filteredResults.length === 0 && (
-              <Card className="p-6 text-center text-sm text-muted-foreground">
-                {tr("surveys.results.empty")}
-              </Card>
-            )}
-          </div>
+          {finished.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {tr("surveys.results.finished")}
+              </p>
+              {finished.map(renderCampaign)}
+            </div>
+          )}
         </div>
       )}
+
       <SurveyTemplateDialog
         mode={canEdit || dialog?.mode === "view" ? (dialog?.mode ?? null) : null}
         template={dialog?.template}
-        categoryId={dialog?.categoryId}
-        categories={cats}
+        categoryKey={dialog?.categoryKey}
+        saving={tplMut.upsert.isPending || tplMut.copyHuma.isPending}
         onClose={() => setDialog(null)}
-        onSave={saveTemplate}
+        onSave={(p) => void saveTemplate(p)}
       />
       <LaunchSurveyDialog
         template={canEdit ? launching : null}
-        areas={peopleAreas}
-        countFor={countFor}
+        today={today}
+        timeZone={timezone}
+        launching={campMut.launch.isPending || tplMut.copyHuma.isPending}
         onClose={() => setLaunching(null)}
-        onLaunch={launch}
+        onLaunch={(r) => void launch(r)}
       />
+      <AlertDialog open={!!confirm} onOpenChange={(v) => !v && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirmText?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{confirmText?.body}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("surveyReport.screen.campaigns.keep")}</AlertDialogCancel>
+            <AlertDialogAction
+              className={cn(
+                confirm?.kind === "cancel" && "bg-destructive text-white hover:bg-destructive/90",
+              )}
+              onClick={() => void runConfirm()}
+            >
+              {confirmText?.action}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
