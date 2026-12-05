@@ -22,6 +22,7 @@ export default {
   },
   filtersBadge: "Filters",
   searchLabel: "Search all fields",
+  searchLabelFields: "Search by name, position, area, country, city, work email or file number",
   searchPlaceholder: "Search employees…",
   allOf: "All · {label}",
   clearFilters: "Clear filters",
@@ -31,6 +32,7 @@ export default {
   noResults: "No results",
   showing: "Showing {from}–{to} of {total} available records",
   sampleNote: "Sample payroll: {count} people in the aggregate total.",
+  totalNote: "{count} active people on the payroll.",
   prevPage: "Previous page",
   nextPage: "Next page",
   fields: {

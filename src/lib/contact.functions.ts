@@ -40,7 +40,7 @@ async function gw(url: string, key: string, body: unknown) {
 }
 
 export const submitContactForm = createServerFn({ method: "POST" })
-  .inputValidator((d) => schema.parse(d))
+  .validator((d) => schema.parse(d))
   .handler(async ({ data }) => {
     const mailKey = process.env.GOOGLE_MAIL_API_KEY;
     const sheetKey = process.env.GOOGLE_SHEETS_API_KEY;

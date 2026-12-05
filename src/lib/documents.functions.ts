@@ -43,7 +43,7 @@ const createDocumentFields = z.object({
 /** FormData: `name`, `category`, `message?`, `dueDate?`, `recipientIds` (JSON), `file?` (PDF). */
 export const createDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(formDataValidator(createDocumentFields, "optional"))
+  .validator(formDataValidator(createDocumentFields, "optional"))
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["documents"], "edit", async (ctx) =>
       (await documentService()).createDocument(ctx, data),
@@ -54,7 +54,7 @@ const recipientInput = validateFiles(z.object({ recipientId: uuid }));
 
 export const remindDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(recipientInput)
+  .validator(recipientInput)
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["documents"], "edit", async (ctx) =>
       (await documentService()).remindDocument(ctx, data.recipientId),
@@ -63,7 +63,7 @@ export const remindDocumentFn = createServerFn({ method: "POST" })
 
 export const cancelDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(recipientInput)
+  .validator(recipientInput)
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["documents"], "edit", async (ctx) =>
       (await documentService()).cancelDocument(ctx, data.recipientId),
@@ -72,7 +72,7 @@ export const cancelDocumentFn = createServerFn({ method: "POST" })
 
 export const markDocumentSignedFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(recipientInput)
+  .validator(recipientInput)
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["documents"], "edit", async (ctx) =>
       (await documentService()).markDocumentSigned(ctx, data.recipientId),

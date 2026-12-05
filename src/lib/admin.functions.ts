@@ -68,7 +68,7 @@ export const listOrgMembersFn = createServerFn({ method: "GET" })
 
 export const setMemberPermissionsFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(setMemberPermissionsInput))
+  .validator(validate(setMemberPermissionsInput))
   .handler(({ data, context }) =>
     withOrgAdmin(context.session, (s, c) => s.setMemberPermissions(c, data)),
   );
@@ -86,7 +86,7 @@ export const getOrganizationSettingsFn = createServerFn({ method: "GET" })
 
 export const updateOrganizationSettingsFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(organizationSettingsPatch))
+  .validator(validate(organizationSettingsPatch))
   .handler(({ data, context }) =>
     withOrgAdmin(context.session, (s, c) => s.updateOrganizationSettings(c, data)),
   );
@@ -94,7 +94,7 @@ export const updateOrganizationSettingsFn = createServerFn({ method: "POST" })
 /** FormData with the image under `file` (PNG, JPEG or WEBP, max 512 KB). */
 export const uploadOrganizationLogoFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(formDataValidator(z.object({}), "required"))
+  .validator(formDataValidator(z.object({}), "required"))
   .handler(({ data, context }) =>
     withOrgAdmin(context.session, (s, c) => s.uploadOrganizationLogo(c, data.file)),
   );
@@ -111,14 +111,14 @@ export const listCatalogFn = createServerFn({ method: "GET" })
 
 export const upsertDepartmentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(departmentInput))
+  .validator(validate(departmentInput))
   .handler(({ data, context }) =>
     withModule(context.session, CATALOG_EDIT, "edit", (s, c) => s.upsertDepartment(c, data)),
   );
 
 export const setDepartmentArchivedFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(archiveInput))
+  .validator(validate(archiveInput))
   .handler(({ data, context }) =>
     withModule(context.session, CATALOG_EDIT, "edit", (s, c) =>
       s.setCatalogArchived(c, "department", data),
@@ -127,14 +127,14 @@ export const setDepartmentArchivedFn = createServerFn({ method: "POST" })
 
 export const upsertLocationFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(locationInput))
+  .validator(validate(locationInput))
   .handler(({ data, context }) =>
     withModule(context.session, CATALOG_EDIT, "edit", (s, c) => s.upsertLocation(c, data)),
   );
 
 export const setLocationArchivedFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(archiveInput))
+  .validator(validate(archiveInput))
   .handler(({ data, context }) =>
     withModule(context.session, CATALOG_EDIT, "edit", (s, c) =>
       s.setCatalogArchived(c, "location", data),

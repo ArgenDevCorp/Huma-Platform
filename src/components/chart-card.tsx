@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Download } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { toCsv } from "@/lib/csv";
 
 type Props = {
   title: string;
@@ -34,19 +35,7 @@ function download(name: string, blob: Blob) {
 function toCSV(rows: Array<Record<string, unknown>>): string {
   if (!rows.length) return "";
   const cols = Object.keys(rows[0]);
-  const head = cols.join(",");
-  const body = rows
-    .map((r) =>
-      cols
-        .map((c) => {
-          const v = r[c];
-          const s = v == null ? "" : String(v);
-          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-        })
-        .join(","),
-    )
-    .join("\n");
-  return head + "\n" + body;
+  return toCsv([cols, ...rows.map((r) => cols.map((c) => r[c]))]);
 }
 
 export function ChartCard({

@@ -337,6 +337,8 @@ export default {
           title: "Send a greeting",
           steps: {
             s1: "Click a birthday, anniversary, hire or exit on the calendar.",
+            s1List:
+              'Find the birthday, anniversary, hire or exit in "Upcoming events" or "Events this month", next to the calendar.',
             s2: 'Use "Send greeting", "Send welcome" or "Send farewell": Gmail opens with the email already written.',
           },
         },

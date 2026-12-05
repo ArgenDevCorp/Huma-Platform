@@ -10,6 +10,7 @@ import {
 import { useEffect } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { useLocalizedDocumentTitle } from "@/lib/document-title";
 import { translate, useT } from "@/lib/i18n";
 
 import appCss from "../styles.css?url";
@@ -121,6 +122,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useLocalizedDocumentTitle();
   useEffect(() => {
     // Applies the theme saved in Settings (light / dark).
     try {

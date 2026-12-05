@@ -8,7 +8,6 @@ import { z } from "zod";
 
 import { authMiddleware } from "@/lib/auth.functions";
 import {
-  checklistInput,
   checklistsInput,
   draftIdInput,
   employeeIdInput,
@@ -68,14 +67,14 @@ export const listRosterFn = createServerFn({ method: "GET" })
 
 export const listPayrollPageFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .inputValidator(validate(payrollPageInput))
+  .validator(validate(payrollPageInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["payroll"], "view", (s, c) => s.listPayrollPage(c, data)),
   );
 
 export const exportPayrollFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .inputValidator(validate(exportPayrollInput))
+  .validator(validate(exportPayrollInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["payroll"], "view", (s, c) => s.exportPayroll(c, data)),
   );
@@ -94,7 +93,7 @@ export const getOrgCatalogFn = createServerFn({ method: "GET" })
 
 export const getEmployeeDetailFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .inputValidator(validate(employeeIdInput))
+  .validator(validate(employeeIdInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["records", "payroll"], "view", (s, c) =>
       s.getEmployeeDetail(c, data.employeeId),
@@ -113,14 +112,14 @@ export const previewNextFileNumberFn = createServerFn({ method: "GET" })
 
 export const hireEmployeeFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(hireInput))
+  .validator(validate(hireInput))
   .handler(({ data, context }) =>
     withPeople(context.session, EDIT_PEOPLE, "edit", (s, c) => s.hireEmployee(c, data)),
   );
 
 export const startOnboardingFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(employeeIdInput))
+  .validator(validate(employeeIdInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["payroll", "onboarding"], "edit", (s, c) =>
       s.transition(c, "start_onboarding", data.employeeId),
@@ -129,7 +128,7 @@ export const startOnboardingFn = createServerFn({ method: "POST" })
 
 export const completeOnboardingFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(employeeIdInput))
+  .validator(validate(employeeIdInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["onboarding"], "edit", (s, c) =>
       s.transition(c, "complete_onboarding", data.employeeId),
@@ -138,7 +137,7 @@ export const completeOnboardingFn = createServerFn({ method: "POST" })
 
 export const startOffboardingFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(startOffboardingInput))
+  .validator(validate(startOffboardingInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["payroll", "offboarding"], "edit", (s, c) =>
       s.startOffboarding(c, data),
@@ -147,7 +146,7 @@ export const startOffboardingFn = createServerFn({ method: "POST" })
 
 export const cancelExitFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(employeeIdInput))
+  .validator(validate(employeeIdInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["payroll", "offboarding"], "edit", (s, c) =>
       s.transition(c, "cancel_exit", data.employeeId),
@@ -156,7 +155,7 @@ export const cancelExitFn = createServerFn({ method: "POST" })
 
 export const completeOffboardingFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(employeeIdInput))
+  .validator(validate(employeeIdInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["offboarding"], "edit", (s, c) =>
       s.transition(c, "complete_offboarding", data.employeeId),
@@ -165,7 +164,7 @@ export const completeOffboardingFn = createServerFn({ method: "POST" })
 
 export const reactivateEmployeeFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(employeeIdInput))
+  .validator(validate(employeeIdInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["payroll"], "edit", (s, c) =>
       s.transition(c, "reactivate_employee", data.employeeId),
@@ -174,7 +173,7 @@ export const reactivateEmployeeFn = createServerFn({ method: "POST" })
 
 export const updateEmployeeFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(z.object({ employeeId: uuid, patch: employeePatch })))
+  .validator(validate(z.object({ employeeId: uuid, patch: employeePatch })))
   .handler(({ data, context }) =>
     withPeople(context.session, ["records", "payroll"], "edit", (s, c) =>
       s.updateEmployee(c, "update_employee", data.employeeId, data.patch),
@@ -183,7 +182,7 @@ export const updateEmployeeFn = createServerFn({ method: "POST" })
 
 export const updateEmployeePersonalFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(z.object({ employeeId: uuid, patch: personalPatch })))
+  .validator(validate(z.object({ employeeId: uuid, patch: personalPatch })))
   .handler(({ data, context }) =>
     withPeople(context.session, ["records"], "edit", (s, c) =>
       s.updateEmployee(c, "update_employee_personal", data.employeeId, data.patch),
@@ -192,7 +191,7 @@ export const updateEmployeePersonalFn = createServerFn({ method: "POST" })
 
 export const updateEmployeeSensitiveFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(z.object({ employeeId: uuid, patch: sensitivePatch })))
+  .validator(validate(z.object({ employeeId: uuid, patch: sensitivePatch })))
   .handler(({ data, context }) =>
     withPeople(context.session, ["records"], "edit", (s, c) =>
       s.updateEmployee(c, "update_employee_sensitive", data.employeeId, data.patch),
@@ -211,14 +210,14 @@ export const listDraftsFn = createServerFn({ method: "GET" })
 
 export const saveDraftFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(saveDraftInput))
+  .validator(validate(saveDraftInput))
   .handler(({ data, context }) =>
     withPeople(context.session, EDIT_PEOPLE, "edit", (s, c) => s.saveDraft(c, data)),
   );
 
 export const deleteDraftFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(draftIdInput))
+  .validator(validate(draftIdInput))
   .handler(({ data, context }) =>
     withPeople(context.session, EDIT_PEOPLE, "edit", (s, c) => s.deleteDraft(c, data.id)),
   );
@@ -227,25 +226,16 @@ export const deleteDraftFn = createServerFn({ method: "POST" })
 // Checklists
 // ---------------------------------------------------------------------------
 
-export const getChecklistFn = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .inputValidator(validate(checklistInput))
-  .handler(({ data, context }) =>
-    withPeople(context.session, [data.kind], "view", (s, c) =>
-      s.getChecklist(c, data.employeeId, data.kind),
-    ),
-  );
-
 export const listChecklistsFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .inputValidator(validate(checklistsInput))
+  .validator(validate(checklistsInput))
   .handler(({ data, context }) =>
     withPeople(context.session, [data.kind], "view", (s, c) => s.listChecklists(c, data.kind)),
   );
 
 export const saveChecklistFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(saveChecklistInput))
+  .validator(validate(saveChecklistInput))
   .handler(({ data, context }) =>
     withPeople(context.session, [data.kind], "edit", (s, c) => s.saveChecklist(c, data)),
   );
@@ -256,7 +246,7 @@ export const saveChecklistFn = createServerFn({ method: "POST" })
 
 export const issuePreboardingLinkFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(validate(issuePreboardingLinkInput))
+  .validator(validate(issuePreboardingLinkInput))
   .handler(({ data, context }) =>
     withPeople(context.session, ["onboarding", "payroll"], "edit", (s, c) =>
       s.issuePreboardingLink(c, data.employeeId, data.collectSensitive),

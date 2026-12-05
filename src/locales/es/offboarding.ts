@@ -39,6 +39,7 @@ export default {
     cancelled: "Baja cancelada",
     cancelExit: "Cancelar baja",
     checklistComplete: "Checklist completado",
+    completeExit: "Cerrar baja",
   },
   stats: {
     inProgress: "Bajas en curso",
@@ -99,6 +100,7 @@ export default {
     phaseCreated: "Fase creada",
     exitAlreadyDone: "La baja ya se concretó. Reactivá al colaborador desde Nómina.",
     exitCancelled: "Baja cancelada",
+    exitCompleted: "Baja cerrada",
   },
   retry: "Reintentar",
 };

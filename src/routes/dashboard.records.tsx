@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { toCsv } from "@/lib/csv";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState, Fragment } from "react";
@@ -1125,12 +1126,8 @@ function RecordsList({
       r.role,
       r.joinedYear ?? "",
     ]);
-    // Names and areas are user-entered: neutralize spreadsheet formulas (= + - @).
-    const cell = (v: string | number) => {
-      const text = String(v);
-      return `"${(/^[=+\-@]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
-    };
-    const csv = [header, ...body].map((r) => r.map(cell).join(",")).join("\n");
+    // Names and areas are user-entered: toCsv neutralizes spreadsheet formulas.
+    const csv = toCsv([header, ...body]);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

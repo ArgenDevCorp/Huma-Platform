@@ -541,7 +541,7 @@ export const GUIDE: GuideSection[] = [
         titleKey: "humi.guide.calendar.tasks.greet.title",
         keys: ["saludo", "felicitar", "saludar", "bienvenida", "despedida"],
         stepKeys: [
-          "humi.guide.calendar.tasks.greet.steps.s1",
+          "humi.guide.calendar.tasks.greet.steps.s1List",
           "humi.guide.calendar.tasks.greet.steps.s2",
         ],
       },

@@ -83,7 +83,7 @@ bun run admin:bootstrap -- --org "Nombre de la empresa" --slug nombre-empresa --
 
 ## Cómo funcionan las invitaciones
 
-1. Un owner o admin abre **Administración → Usuarios e invitaciones**, ingresa email y
+1. Un owner o admin abre **Administración → Usuarios e invitaciones e invitaciones**, ingresa email y
    rol y obtiene un enlace para copiar. Un admin puede invitar cualquier rol excepto
    owner; un owner puede invitar cualquiera.
 2. El token es aleatorio (32 bytes, base64url). En la base solo se guarda su hash
@@ -178,10 +178,10 @@ cuenta. El contrato técnico está en [`B3-DESIGN.md`](./B3-DESIGN.md) (sección
   el navegador.** Nómina, legajos, onboarding, offboarding, checklists, borradores, links
   de preboarding, archivos y carpetas de legajos, documentos enviados a firmar y
   notificaciones de preboarding viven en Postgres + Storage, aislados por organización (ver
-  [`DATA.md`](./DATA.md)). Siguen en `localStorage` hasta B5: encuestas, plantillas de
-  email, eventos propios del calendario, metas de Analytics, personas del panel de
-  administración, facturación, configuración y las notificaciones locales (por
-  organización).
+  [`DATA.md`](./DATA.md)). Los miembros, sus permisos por módulo y la
+  configuración de la organización (Administración) también están en la base. Siguen en
+  `localStorage` hasta B5: encuestas, plantillas de email, eventos propios del calendario,
+  metas de Analytics, facturación y las notificaciones locales (por organización).
 - **Antivirus: brecha conocida.** Los Workers no pueden correr ClamAV y todavía no hay
   escáner: todos los archivos quedan como `not_scanned`. Mitigaciones: lista cerrada de
   tipos verificada por _magic bytes_ (sin HTML, SVG, XML, scripts ni Office con macros),
@@ -217,9 +217,8 @@ cuenta. El contrato técnico está en [`B3-DESIGN.md`](./B3-DESIGN.md) (sección
 - **Datos sensibles sin cifrar a nivel de columna.** Documento, CUIL, banco y contactos
   de emergencia están protegidos por RLS y requieren `records:edit`, pero no están
   cifrados; queda para una fase posterior.
-- No hay UI para cambiar de organización activa (existe `switchOrganizationFn`).
+- Cambiar de organización activa: selector en la barra del panel
+  (`src/components/organization-switcher.tsx`, usa `switchOrganizationFn`).
 - `module_permissions` se aplica en los módulos de personas (lectura y edición por
-  módulo, en la base y en la UI), pero todavía no hay pantalla para administrarlo: se
-  carga a mano en la base.
-- El listado de miembros hace un request a Supabase Auth por miembro para obtener el
-  email; en organizaciones grandes conviene mover el email a `profiles` o a una vista.
+  módulo, en la base y en la UI) y se administra desde Administración → Usuarios e invitaciones
+  (`setMemberPermissionsFn`).

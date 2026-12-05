@@ -25,8 +25,6 @@ import { submitContactForm } from "@/lib/contact.functions";
 import { INTEREST_OPTIONS } from "@/lib/pricing";
 import { useT } from "@/lib/i18n";
 
-export const HUMA_INBOX = "opsbyhuma@gmail.com";
-
 // Values are sent as-is to the contact inbox/sheet; only the labels are translated.
 const COUNTRIES = [
   { value: "Argentina 🇦🇷", labelKey: "landing.contact.countries.argentina" },

@@ -67,7 +67,12 @@ export function getMyAccess(ctx: PeopleContext): { access: ModuleAccess } {
 
 type PayrollQuery = z.output<typeof exportPayrollInput>;
 
-const SORT_COLUMN: Record<Exclude<PayrollQuery["sort"]["key"], "tenure">, string> = {
+/** Keys PostgREST cannot order by (expressions): sorted in memory over the filtered set. */
+type MemorySortKey = "tenure" | "birthday";
+const isMemorySort = (key: PayrollQuery["sort"]["key"]): key is MemorySortKey =>
+  key === "tenure" || key === "birthday";
+
+const SORT_COLUMN: Record<Exclude<PayrollQuery["sort"]["key"], MemorySortKey>, string> = {
   name: "full_name",
   position: "position",
   department: "department_name",
@@ -75,6 +80,15 @@ const SORT_COLUMN: Record<Exclude<PayrollQuery["sort"]["key"], "tenure">, string
   hireDate: "hire_date",
   exitDate: "exit_date",
   fileNumber: "file_number",
+  modality: "modality",
+  lead: "manager_name",
+  workEmail: "work_email",
+  personalEmail: "personal_email",
+  exitType: "exit_type",
+  reason: "exit_reason",
+  rehireable: "rehire_eligible",
+  // Same rule as deriveLifecycle (src/lib/people/model.ts), computed by the view.
+  lifecycle: "lifecycle",
 };
 
 /** Escapes LIKE wildcards so the search is a plain substring match. */
@@ -120,11 +134,33 @@ function tenureDays(r: RosterRow, today: string): number {
   return (Date.parse(r.exitDate ?? today) - Date.parse(r.hireDate)) / 86_400_000;
 }
 
-/** PostgREST cannot order by an expression: tenure is sorted here, file number second. */
-function sortByTenure(rows: RosterRow[], asc: boolean, today: string): RosterRow[] {
+/** "MM-DD" of the birth date (year ignored); people without one sort last. */
+function birthdayKey(r: RosterRow): string | null {
+  return r.birthDate ? r.birthDate.slice(5, 10) : null;
+}
+
+function compareBirthday(a: RosterRow, b: RosterRow, dir: number): number {
+  const ka = birthdayKey(a);
+  const kb = birthdayKey(b);
+  if (ka === kb) return 0;
+  if (ka === null) return 1;
+  if (kb === null) return -1;
+  return dir * (ka < kb ? -1 : 1);
+}
+
+/** PostgREST cannot order by an expression: tenure and birthday are sorted here, file number second. */
+export function sortInMemory(
+  rows: RosterRow[],
+  key: MemorySortKey,
+  asc: boolean,
+  today: string,
+): RosterRow[] {
   const dir = asc ? 1 : -1;
   return rows.sort(
-    (a, b) => dir * (tenureDays(a, today) - tenureDays(b, today)) || a.fileNumber - b.fileNumber,
+    (a, b) =>
+      (key === "tenure"
+        ? dir * (tenureDays(a, today) - tenureDays(b, today))
+        : compareBirthday(a, b, dir)) || a.fileNumber - b.fileNumber,
   );
 }
 
@@ -132,11 +168,11 @@ async function readSorted(ctx: PeopleContext, input: PayrollQuery, cap: number) 
   const { key, asc } = input.sort;
   const raw = await fetchAllPages<Raw>((from, to) => {
     let q = payrollFilter(ctx, input, false);
-    if (key !== "tenure") q = q.order(SORT_COLUMN[key], { ascending: asc });
+    if (!isMemorySort(key)) q = q.order(SORT_COLUMN[key], { ascending: asc });
     return q.order("file_number").range(from, to).returns<Raw[]>();
   }, cap);
   const rows = raw.map(toRosterRow);
-  return key === "tenure" ? sortByTenure(rows, asc, orgToday(ctx.timezone)) : rows;
+  return isMemorySort(key) ? sortInMemory(rows, key, asc, orgToday(ctx.timezone)) : rows;
 }
 
 export async function listPayrollPage(
@@ -145,12 +181,13 @@ export async function listPayrollPage(
 ) {
   const { page, pageSize } = input;
   const from = (page - 1) * pageSize;
-  if (input.sort.key === "tenure") {
+  const { key, asc } = input.sort;
+  if (isMemorySort(key)) {
     const all = await readSorted(ctx, input, EXPORT_CAP);
     return { rows: all.slice(from, from + pageSize), total: all.length, page, pageSize };
   }
   const { data, error, count } = await payrollFilter(ctx, input, true)
-    .order(SORT_COLUMN[input.sort.key], { ascending: input.sort.asc })
+    .order(SORT_COLUMN[key], { ascending: asc })
     .order("file_number")
     .range(from, from + pageSize - 1)
     .returns<Raw[]>();

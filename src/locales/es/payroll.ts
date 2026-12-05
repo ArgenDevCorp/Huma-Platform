@@ -22,6 +22,7 @@ export default {
   },
   filtersBadge: "Filtros",
   searchLabel: "Buscar en todos los campos",
+  searchLabelFields: "Buscar por nombre, puesto, área, país, ciudad, mail laboral o legajo",
   searchPlaceholder: "Buscar colaboradores…",
   allOf: "Todos · {label}",
   clearFilters: "Limpiar filtros",
@@ -31,6 +32,7 @@ export default {
   noResults: "Sin resultados",
   showing: "Mostrando {from}–{to} de {total} legajos disponibles",
   sampleNote: "Nómina de ejemplo: {count} personas en el total agregado.",
+  totalNote: "{count} personas activas en la nómina.",
   prevPage: "Página anterior",
   nextPage: "Página siguiente",
   fields: {

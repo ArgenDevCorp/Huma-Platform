@@ -338,6 +338,8 @@ export default {
           title: "Mandar un saludo",
           steps: {
             s1: "Tocá un cumpleaños, aniversario, ingreso o egreso en el calendario.",
+            s1List:
+              'Buscá el cumpleaños, aniversario, ingreso o egreso en "Próximos eventos" o "Eventos del mes", a la derecha del calendario.',
             s2: 'Usá "Enviar saludo", "Enviar bienvenida" o "Enviar despedida": se abre Gmail con el mail escrito.',
           },
         },

@@ -16,7 +16,7 @@ const fileService = () => import("@/server/files/service");
 
 export const listEmployeeFilesFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .inputValidator(validateFiles(z.object({ employeeId: uuid })))
+  .validator(validateFiles(z.object({ employeeId: uuid })))
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["records"], "view", async (ctx) =>
       (await fileService()).listEmployeeFiles(ctx, data.employeeId),
@@ -37,7 +37,7 @@ const uploadEmployeeFileFields = z
 /** FormData: `employeeId`, `name`, `category` (slug) or `folderId`, `file`. */
 export const uploadEmployeeFileFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(formDataValidator(uploadEmployeeFileFields, "required"))
+  .validator(formDataValidator(uploadEmployeeFileFields, "required"))
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["records", "payroll"], "edit", async (ctx) =>
       (await fileService()).uploadEmployeeFile(ctx, data),
@@ -46,9 +46,7 @@ export const uploadEmployeeFileFn = createServerFn({ method: "POST" })
 
 export const createEmployeeFolderFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(
-    validateFiles(z.object({ employeeId: uuid, name: z.string().trim().min(1).max(60) })),
-  )
+  .validator(validateFiles(z.object({ employeeId: uuid, name: z.string().trim().min(1).max(60) })))
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["records"], "edit", async (ctx) =>
       (await fileService()).createEmployeeFolder(ctx, data),
@@ -61,7 +59,7 @@ export const createEmployeeFolderFn = createServerFn({ method: "POST" })
  */
 export const getFileDownloadUrlFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .inputValidator(
+  .validator(
     validateFiles(z.object({ kind: z.enum(["employee_file", "document_recipient"]), id: uuid })),
   )
   .handler(({ data, context }) =>

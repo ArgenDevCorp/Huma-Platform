@@ -17,11 +17,11 @@ const service = () => import("@/server/preboarding/service");
 const ip = async () => (await import("@/server/request-ip")).clientIp();
 
 export const resolvePreboardingFn = createServerFn({ method: "GET" })
-  .inputValidator(validateFiles(resolvePreboardingInput))
+  .validator(validateFiles(resolvePreboardingInput))
   .handler(async ({ data }) => (await service()).resolvePreboarding(data.token, await ip()));
 
 export const consentPreboardingFn = createServerFn({ method: "POST" })
-  .inputValidator(validateFiles(consentPreboardingInput))
+  .validator(validateFiles(consentPreboardingInput))
   .handler(async ({ data }) => {
     const { getRequestHeader } = await import("@tanstack/react-start/server");
     let userAgent: string | null = null;
@@ -35,9 +35,9 @@ export const consentPreboardingFn = createServerFn({ method: "POST" })
 
 /** FormData: `token`, `name`, `category` (slug, default personal), `file`. */
 export const uploadPreboardingFileFn = createServerFn({ method: "POST" })
-  .inputValidator(formDataValidator(uploadPreboardingFields, "required"))
+  .validator(formDataValidator(uploadPreboardingFields, "required"))
   .handler(async ({ data }) => (await service()).uploadPreboardingFile(data, await ip()));
 
 export const submitPreboardingFn = createServerFn({ method: "POST" })
-  .inputValidator(validateFiles(submitPreboardingInput))
+  .validator(validateFiles(submitPreboardingInput))
   .handler(async ({ data }) => (await service()).submitPreboarding(data, await ip()));
