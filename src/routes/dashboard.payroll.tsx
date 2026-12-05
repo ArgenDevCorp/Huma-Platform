@@ -47,6 +47,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Pencil,
 } from "lucide-react";
 import { exportPayrollFn } from "@/lib/people.functions";
 import { PeopleActionError, usePeopleActions } from "@/lib/people/actions";
@@ -57,6 +58,7 @@ import { accessQueryOptions, payrollPageQueryOptions, peopleKeys } from "@/lib/p
 import type { ExportPayrollInput, PayrollPageInput } from "@/lib/people/schemas";
 import { peopleErrorCode } from "@/lib/people/types";
 import { toast } from "sonner";
+import { EmployeeEditDialog } from "@/components/employee-edit-dialog";
 import { translate, useT } from "@/lib/i18n";
 
 type Tab = "current" | "upcoming" | "exits" | "history";
@@ -271,7 +273,9 @@ function PayrollPage() {
     react: canEdit("payroll"),
   };
   const canHire = canEdit("payroll") || canEdit("records");
-  const showActions = allowed.onb || allowed.off || allowed.react;
+  const canEditPerson = canHire;
+  const showActions = allowed.onb || allowed.off || allowed.react || canEditPerson;
+  const [editId, setEditId] = useState<string | null>(null);
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("current");
   const [filters, setFilters] = useState<Record<Tab, Filter>>({
@@ -484,6 +488,15 @@ function PayrollPage() {
   };
   return (
     <div className="space-y-6">
+      {editId && (
+        <EmployeeEditDialog
+          employeeId={editId}
+          open
+          onOpenChange={(o) => {
+            if (!o) setEditId(null);
+          }}
+        />
+      )}
       {canHire && <NewHireWizard open={wizard} onOpenChange={setWizard} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>{t("payroll.pageTitle")}</PageTitle>
@@ -678,6 +691,12 @@ function PayrollPage() {
                   {showActions && (
                     <TableCell>
                       <div className="flex flex-nowrap gap-1">
+                        {canEditPerson && (
+                          <Button variant="ghost" size="sm" onClick={() => setEditId(p.id)}>
+                            <Pencil />
+                            {t("employeeEdit.action")}
+                          </Button>
+                        )}
                         {tab === "upcoming"
                           ? allowed.onb && (
                               <Button variant="ghost" size="sm" onClick={() => open(p, "onb")}>

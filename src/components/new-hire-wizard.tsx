@@ -41,6 +41,7 @@ import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
+import { resolveWorkEmail } from "@/lib/people/work-email";
 
 const STEPS = [
   "newHire.steps.jobInfo",
@@ -146,15 +147,6 @@ function wizardAccess(access: ModuleAccess) {
 }
 
 const STEP1_ERRORS = ["email", "lead", "modality", "contractType", "workSchedule"];
-
-/** Lowercase ASCII for the suggested address ("José Pérez" → "jose.perez"). */
-function emailPart(v: string) {
-  return v
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9.-]+/g, "");
-}
 
 const emptyForm = (today: string): Form => ({
   role: "",
@@ -316,11 +308,6 @@ export function NewHireWizard({
       setForm((f) => ({ ...f, lead: leadByLabel.get(f.leadName) ?? "" }));
   }, [form.lead, leadOptions, leadByLabel]);
 
-  const suggestedEmail =
-    form.firstName && form.lastName
-      ? `${emailPart(form.firstName)}.${emailPart(form.lastName)}@huma.app`
-      : "";
-
   const existingEmails = useMemo(
     () => new Set(all.map((p) => p.email.toLowerCase()).filter(Boolean)),
     [all],
@@ -328,7 +315,8 @@ export function NewHireWizard({
 
   // ---- per-field validations ----
   const errors: Record<string, string> = {};
-  const corpEmail = form.email || suggestedEmail;
+  // Only what the user typed: never a generated address on a guessed domain.
+  const corpEmail = resolveWorkEmail(form.email) ?? "";
   if (form.email && !EMAIL_RE.test(form.email)) errors.email = t("newHire.errors.invalidEmail");
   else if (
     corpEmail &&
@@ -503,7 +491,7 @@ export function NewHireWizard({
       employee: {
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
-        workEmail: corpEmail.trim(),
+        workEmail: corpEmail || undefined,
         position: form.role.trim(),
         departmentName: form.dept.trim(),
         country: opt(form.country),
@@ -882,11 +870,11 @@ export function NewHireWizard({
                   value={form.email}
                   onChange={(e) => set("email", e.target.value)}
                   onBlur={() => touch("email")}
-                  placeholder={suggestedEmail || t("newHire.placeholders.corpEmail")}
+                  placeholder={t("newHire.placeholders.corpEmailOptional")}
                 />
-                {!form.email && suggestedEmail && (
+                {!form.email.trim() && (
                   <p className="text-[11px] text-muted-foreground">
-                    {t("newHire.wizard.suggested", { email: suggestedEmail })}
+                    {t("newHire.wizard.noWorkEmail")}
                   </p>
                 )}
               </Field>
