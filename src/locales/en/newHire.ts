@@ -85,6 +85,9 @@ export default {
     draftSavedDesc: "You can resume it from Payroll or Records.",
     reviewRequired: "Check the required fields before completing the hire.",
     preboardingCopied: "Pre-boarding link copied",
+    preboardingMailed: "Pre-boarding link emailed to {email}",
+    preboardingMailFailed:
+      "The pre-boarding link was generated and copied, but could not be emailed.",
     hireCreated: "{name} hired · Employee ID {fileNumber}",
     viewRecord: "View record",
     draftDeleted: "Draft deleted",
@@ -118,6 +121,8 @@ export default {
     selfCompleteHint:
       "On confirmation, a pre-boarding link is sent so they can complete the remaining details.",
     addLanguage: "Add another language",
+    sendPreboardingMail: "Email the link to {email}",
+    sendPreboardingMailHint: "If unchecked, the link is copied so you can share it yourself.",
     emergencyHint: "Optional. You can add one or more contacts.",
     removeContact: "Remove contact",
     addContact: "Add another contact",

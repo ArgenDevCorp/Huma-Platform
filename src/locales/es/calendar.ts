@@ -88,4 +88,7 @@ export default {
     teamLabel: "Equipo (opcional)",
     teamPlaceholder: "Ej: Comercial",
   },
+  mail: {
+    noTemplates: "No hay plantillas disponibles para enviar.",
+  },
 };

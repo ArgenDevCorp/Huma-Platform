@@ -12,7 +12,15 @@ export type AdminContext = {
   role: MemberRole;
 };
 
-const STATUS = { unauthenticated: 401, forbidden: 403, notFound: 404, failed: 500 } as const;
+const STATUS = {
+  unauthenticated: 401,
+  forbidden: 403,
+  notFound: 404,
+  invalid: 400,
+  notDerivable: 409,
+  rateLimited: 429,
+  failed: 500,
+} as const;
 
 export class InvitationError extends Error {
   constructor(public readonly code: keyof typeof STATUS) {

@@ -63,6 +63,9 @@ export default {
       "Datos de la empresa que ven todos los miembros. Solo owners y administradores pueden cambiarlos.",
     structure: "Estructura",
     structureDescription: "Áreas y sedes que se usan en las altas y en los legajos.",
+    automations: "Mails automáticos",
+    automationsDescription:
+      "Saludos, recordatorios y avisos que HUMA envía solo. Todo empieza desactivado.",
   },
   companyData: {
     identityTitle: "Identidad",
@@ -117,5 +120,57 @@ export default {
     archivedToast: "Archivada. Ya no aparece en los selectores.",
     unarchivedToast: "Desarchivada.",
     loadError: "No pudimos cargar las áreas y sedes.",
+  },
+  automations: {
+    loading: "Cargando…",
+    loadError: "No pudimos cargar los mails automáticos.",
+    saved: "Cambios guardados.",
+    template: "Plantilla",
+    templateNone: "Elegí una plantilla",
+    templateRequired: "Elegí una plantilla antes de activarlo.",
+    catalogOption: "{name} (catálogo HUMA)",
+    hour: "Hora de envío ({timezone})",
+    days: "Días después del envío",
+    daysInvalid: "Ingresá un número entre {min} y {max}.",
+    types: {
+      birthday: {
+        title: "Saludo de cumpleaños",
+        description: "Se envía a la persona el día de su cumpleaños, a la hora elegida.",
+      },
+      anniversary: {
+        title: "Aniversario en la empresa",
+        description: "Se envía cada año en la fecha de ingreso, desde el primer aniversario.",
+      },
+      first_month: {
+        title: "Primer mes",
+        description: "Se envía cuando la persona cumple un mes desde su ingreso.",
+      },
+      document_reminder: {
+        title: "Recordatorio de firma",
+        description:
+          "Recuerda por mail los documentos pendientes de firma después de los días elegidos.",
+      },
+      preboarding_submitted_hr: {
+        title: "Aviso de preboarding a RR.HH.",
+        description:
+          "Cuando un ingresante completa su preboarding, avisa por mail a los miembros con acceso a Onboarding que activen el aviso más abajo.",
+      },
+    },
+    subscription: {
+      title: "Avisarme cuando llega un preboarding",
+      description:
+        "Te mandamos un mail cuando un ingresante completa su preboarding. Solo llega si un administrador activó el aviso para la empresa.",
+    },
+    errors: {
+      unauthenticated: "Tu sesión venció. Volvé a ingresar.",
+      forbidden: "No tenés permiso para cambiar esto.",
+      not_found: "La plantilla ya no existe.",
+      invalid: "Revisá los datos e intentá de nuevo.",
+      invalid_transition: "No se pudo guardar. Intentá de nuevo.",
+      stale_version: "No se pudo guardar. Intentá de nuevo.",
+      duplicate_email: "No se pudo guardar. Intentá de nuevo.",
+      duplicate_document: "No se pudo guardar. Intentá de nuevo.",
+      failed: "No se pudo guardar. Intentá de nuevo.",
+    },
   },
 };

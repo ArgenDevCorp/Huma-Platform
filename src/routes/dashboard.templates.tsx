@@ -1,13 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { useEffect, useMemo, useState } from "react";
-import { UseTemplateDialog } from "@/components/use-template-dialog";
+import { UseTemplateDialog, type MailTemplate } from "@/components/use-template-dialog";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -41,9 +42,23 @@ import {
   History,
   LayoutTemplate,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
+import { useModuleAccess } from "@/lib/people/hooks";
+import { clearLegacyTemplateStorage } from "@/lib/legacy-storage";
+import {
+  useEmailHistory,
+  useEmailTemplateActions,
+  useEmailTemplates,
+} from "@/lib/email-templates/hooks";
+import {
+  emailTemplateErrorCode,
+  type EmailHistoryRow,
+  type TemplateRef,
+} from "@/lib/email-templates/types";
+import { TEMPLATE_VARIABLES } from "@/lib/email-templates/variables";
 
 export const Route = createFileRoute("/dashboard/templates")({
   head: () => humaHead(translate("templates.head.title"), translate("templates.head.description")),
@@ -51,32 +66,15 @@ export const Route = createFileRoute("/dashboard/templates")({
 });
 
 const VIOLET = "#3A1747";
-const TEMPLATES_KEY = "huma-email-templates";
 
-type Template = {
-  id: string;
-  name: string;
+/** One row of the list: a template of the company or a catalog entry not copied yet. */
+type Template = MailTemplate & {
+  key: string;
   desc: string;
-  subject: string;
-  body: string;
   kind: "original" | "copy" | "huma";
+  catalog: boolean;
+  huma: boolean;
 };
-
-const VARIABLES = [
-  "nombre",
-  "apellido",
-  "empresa",
-  "puesto",
-  "area",
-  "fecha",
-  "hora",
-  "ubicacion",
-  "nombre_evento",
-  "enlace_encuesta",
-  "enlace_evento",
-  "logo_empresa",
-  "firma_rrhh",
-];
 
 const SAMPLE = {
   nombre: "Sofía",
@@ -94,148 +92,6 @@ const SAMPLE = {
   firma_rrhh: "Equipo de RRHH · HUMA",
 };
 
-const DEFAULT_TEMPLATES: Template[] = [
-  {
-    id: "doc-request",
-    name: "MAIL DE DOCUMENTACIÓN",
-    desc: "Pedido de documentación personal",
-    subject: "Necesitamos tu documentación para completar tu legajo, {{nombre}}",
-    body: "Hola {{nombre}},\n\nPara completar tu legajo en {{empresa}} necesitamos que nos envíes la siguiente documentación:\n\n- DNI (frente y dorso)\n- CUIL\n- Foto tipo carnet\n- Título / constancia de estudios (si aplica)\n- CBU para acreditación de haberes\n\nPodés cargar los archivos respondiendo este correo o a través del portal de {{empresa}}.\n\nAgradecemos que puedas enviarlos a la brevedad para no demorar el proceso.\n\nAnte cualquier duda, quedamos a disposición.\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "welcome",
-    name: "Mail de bienvenida",
-    desc: "Da la bienvenida a un nuevo colaborador.",
-    subject: "¡Bienvenido/a a {{empresa}}, {{nombre}}!",
-    body: "Hola {{nombre}},\n\nTe damos la bienvenida a {{empresa}}. Nos alegra que te sumes al equipo de {{area}} como {{puesto}}.\n\nTu primer día será el {{fecha}} a las {{hora}} en {{ubicacion}}.\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "offboarding",
-    name: "Offboarding",
-    desc: "Comunicación de baja de colaborador.",
-    subject: "Despedida de {{nombre}} {{apellido}}",
-    body: "Hola equipo,\n\nQueremos comunicarles que el {{fecha}} será el último día de {{nombre}} {{apellido}} en {{empresa}}.\n\nAgradecemos el compromiso y les deseamos lo mejor en esta nueva etapa.\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "birthday",
-    name: "Cumpleaños",
-    desc: "Saludo de cumpleaños automático.",
-    subject: "¡Feliz cumple, {{nombre}}!",
-    body: "Hola {{nombre}},\n\nTodo el equipo de {{empresa}} te desea un muy feliz cumpleaños. ¡Que tengas un gran día!\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "anniversary",
-    name: "Aniversario",
-    desc: "Aniversario laboral del colaborador.",
-    subject: "¡Feliz aniversario en {{empresa}}!",
-    body: "Hola {{nombre}},\n\nHoy celebramos un año más de tu recorrido en {{empresa}}. Gracias por tu compromiso con el equipo de {{area}}.\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "first-month",
-    name: "Primer mes",
-    desc: "Feedback y check-in del primer mes.",
-    subject: "¿Cómo fue tu primer mes en {{empresa}}?",
-    body: "Hola {{nombre}},\n\nSe cumplió tu primer mes en {{empresa}}. Nos encantaría conocer tu experiencia: {{enlace_encuesta}}\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "event",
-    name: "Aviso de evento",
-    desc: "Invitación a evento de la empresa.",
-    subject: "Te invitamos: {{nombre_evento}}",
-    body: "Hola {{nombre}},\n\nTe invitamos a {{nombre_evento}} el {{fecha}} a las {{hora}} en {{ubicacion}}.\n\nSumate acá: {{enlace_evento}}\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "doc-reminder",
-    name: "Recordatorio documentación",
-    desc: "Recuerda cargar documentación pendiente.",
-    subject: "Documentación pendiente",
-    body: "Hola {{nombre}},\n\nAún tenemos pendientes algunos documentos para completar tu legajo en {{empresa}}. ¿Podrías cargarlos en los próximos días?\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "onb-confirm",
-    name: "Confirmación onboarding",
-    desc: "Confirma el inicio del proceso de onboarding.",
-    subject: "Confirmación de onboarding · {{empresa}}",
-    body: "Hola {{nombre}},\n\nConfirmamos el inicio de tu proceso de onboarding en {{empresa}} el {{fecha}}.\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "survey-reminder",
-    name: "Recordatorio encuesta",
-    desc: "Invita a responder una encuesta activa.",
-    subject: "Tu opinión importa",
-    body: "Hola {{nombre}},\n\nTe recordamos que la encuesta de {{empresa}} sigue abierta. Podés responderla acá: {{enlace_encuesta}}\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "promo",
-    name: "Felicitación ascenso",
-    desc: "Anuncia un ascenso o promoción.",
-    subject: "¡Felicitaciones, {{nombre}}!",
-    body: "Hola {{nombre}},\n\nQueremos felicitarte por tu nuevo rol como {{puesto}} en {{empresa}}. Éxitos en esta nueva etapa.\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "training",
-    name: "Capacitación obligatoria",
-    desc: "Aviso de capacitación mandatoria.",
-    subject: "Capacitación obligatoria: {{nombre_evento}}",
-    body: "Hola {{nombre}},\n\nTe recordamos que la capacitación {{nombre_evento}} es obligatoria y se realizará el {{fecha}} a las {{hora}}.\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "perf-eval",
-    name: "Evaluación de desempeño",
-    desc: "Convocatoria a evaluación de desempeño.",
-    subject: "Evaluación de desempeño · {{empresa}}",
-    body: "Hola {{nombre}},\n\nSe abrió el ciclo de evaluación de desempeño. Podés completarla hasta el {{fecha}}.\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-  {
-    id: "benefits",
-    name: "Comunicación de beneficios",
-    desc: "Informa nuevos beneficios corporativos.",
-    subject: "Nuevos beneficios en {{empresa}}",
-    body: "Hola {{nombre}},\n\nQueremos contarte sobre los nuevos beneficios disponibles para el equipo de {{area}} en {{empresa}}.\n\n{{firma_rrhh}}",
-    kind: "original",
-  },
-];
-
-const HUMA_MODELS: Template[] = [
-  {
-    id: "huma-onboarding-full",
-    name: "Onboarding completo HUMA",
-    desc: "Modelo de HUMA para dar la bienvenida con checklist inicial.",
-    subject: "¡Bienvenido/a a {{empresa}}, {{nombre}}! 🎉",
-    body: "Hola {{nombre}},\n\n¡Bienvenido/a a {{empresa}}! Este es tu recorrido de onboarding sugerido por HUMA.\n\n1. Completá tus datos personales\n2. Subí tu documentación\n3. Conocé a tu equipo de {{area}}\n\n{{firma_rrhh}}",
-    kind: "huma",
-  },
-  {
-    id: "huma-doc-request",
-    name: "Solicitud de documentación HUMA",
-    desc: "Modelo estándar de HUMA para pedir documentación.",
-    subject: "Documentación necesaria para tu legajo",
-    body: "Hola {{nombre}},\n\nDesde {{empresa}} te solicitamos que completes la carga de tu documentación personal para avanzar con tu legajo.\n\nGracias por tu colaboración.\n\n{{firma_rrhh}}",
-    kind: "huma",
-  },
-  {
-    id: "huma-exit",
-    name: "Encuesta de salida HUMA",
-    desc: "Modelo de HUMA para procesos de offboarding.",
-    subject: "Tu opinión nos ayuda a mejorar",
-    body: "Hola {{nombre}},\n\nAntes de tu salida de {{empresa}}, nos gustaría conocer tu experiencia: {{enlace_encuesta}}\n\nGracias por tu tiempo.\n\n{{firma_rrhh}}",
-    kind: "huma",
-  },
-];
-
 function renderPreview(text: string) {
   return text.replace(
     /\{\{(\w+)\}\}/g,
@@ -245,67 +101,94 @@ function renderPreview(text: string) {
 
 type NewTemplateStep = "menu" | "from-existing" | "from-huma";
 
+/** Editor state: `ref` null = a new template (saved with create). */
+type Draft = { ref: TemplateRef | null; name: string; subject: string; body: string };
+
 function Templates() {
   const { t: tr } = useT();
-  const [items, setItems] = useState<Template[]>(DEFAULT_TEMPLATES);
-  const [using, setUsing] = useState<Template | null>(null);
-  // Templates (edited, copied or new) are stored locally.
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(TEMPLATES_KEY);
-      if (raw) setItems(JSON.parse(raw) as Template[]);
-    } catch {
-      /* unreadable data: the sample ones are used */
-    }
-    setLoaded(true);
-  }, []);
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem(TEMPLATES_KEY, JSON.stringify(items));
-    } catch {
-      /* storage unavailable */
-    }
-  }, [items, loaded]);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const access = useModuleAccess();
+  const canEdit = access.templates === "edit";
+  const { session } = useRouteContext({ from: "/dashboard" });
+  const role = session.memberships.find(
+    (m) => m.organizationId === session.activeOrganizationId,
+  )?.role;
+  const isAdmin = role === "owner" || role === "admin";
+
+  useEffect(() => clearLegacyTemplateStorage(), []);
+
+  const { data, isLoading, error, refetch } = useEmailTemplates();
+  const actions = useEmailTemplateActions();
+  const items = useMemo<Template[]>(
+    () => [
+      ...data.templates.map((x) => ({
+        key: `t:${x.id}`,
+        ref: { templateId: x.id },
+        name: x.name,
+        desc: x.catalogDesc ?? (x.category || tr("templates.list.ownTemplate")),
+        subject: x.subject,
+        body: x.body,
+        kind: x.kind,
+        catalog: false,
+        huma: x.kind === "huma",
+      })),
+      ...data.catalog
+        .filter((c) => !c.huma)
+        .map((c) => ({
+          key: `c:${c.key}`,
+          ref: { sourceKey: c.key },
+          name: c.name,
+          desc: c.desc,
+          subject: c.subject,
+          body: c.body,
+          kind: "original" as const,
+          catalog: true,
+          huma: false,
+        })),
+    ],
+    [data, tr],
+  );
+  const humaModels = useMemo(() => data.catalog.filter((c) => c.huma), [data]);
+
+  const [using, setUsing] = useState<MailTemplate | null>(null);
   const [mode, setMode] = useState<"view" | "edit">("view");
-  const [draft, setDraft] = useState<Template | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const [newOpen, setNewOpen] = useState(false);
   const [newStep, setNewStep] = useState<NewTemplateStep>("menu");
 
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteRef, setDeleteRef] = useState<TemplateRef | null>(null);
 
-  const openTemplate = (id: string, m: "view" | "edit") => {
-    const t = items.find((x) => x.id === id);
-    if (!t) return;
-    setDraft({ ...t });
-    setOpenId(id);
+  const fail = (err: unknown) =>
+    toast.error(tr(`templates.send.errors.${emailTemplateErrorCode(err)}`));
+
+  const openTemplate = (item: Template, m: "view" | "edit") => {
+    setDraft({ ref: item.ref, name: item.name, subject: item.subject, body: item.body });
     setMode(m);
   };
-  const closeModal = () => {
-    setOpenId(null);
-    setDraft(null);
-  };
+  const closeModal = () => setDraft(null);
 
-  const saveDraft = () => {
-    if (!draft) return;
-    setItems((prev) => prev.map((t) => (t.id === draft.id ? draft : t)));
-    toast.success(tr("templates.toast.saved"));
-    closeModal();
+  const saveDraft = async () => {
+    if (!draft || saving) return;
+    const fields = { name: draft.name, subject: draft.subject, body: draft.body };
+    setSaving(true);
+    try {
+      if (draft.ref) await actions.update(draft.ref, fields);
+      else await actions.create(fields);
+      toast.success(tr("templates.toast.saved"));
+      closeModal();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setSaving(false);
+    }
   };
+  /** Duplicate = editor with a new (unsaved) copy. */
   const duplicateDraft = () => {
     if (!draft) return;
-    const copy: Template = {
-      ...draft,
-      id: `${draft.id}-copy-${Date.now()}`,
-      name: tr("templates.copyOf", { name: draft.name }),
-      kind: "copy",
-    };
-    setItems((prev) => [copy, ...prev]);
-    toast.success(tr("templates.toast.copied"));
-    closeModal();
+    setDraft({ ...draft, ref: null, name: tr("templates.copyOf", { name: draft.name }) });
+    setMode("edit");
+    toast.success(tr("templates.toast.duplicated"));
   };
 
   const openNewMenu = () => {
@@ -317,111 +200,95 @@ function Templates() {
     setNewStep("menu");
   };
 
-  const createFromScratch = () => {
-    const t: Template = {
-      id: `nueva-${Date.now()}`,
+  const startNew = (d: Omit<Draft, "ref">) => {
+    closeNewMenu();
+    setDraft({ ref: null, ...d });
+    setMode("edit");
+  };
+
+  const createFromScratch = () =>
+    startNew({
       name: tr("templates.newDefaults.name"),
-      desc: tr("templates.newDefaults.desc"),
       subject: tr("templates.newDefaults.subject"),
       body: tr("templates.newDefaults.body"),
-      kind: "original",
-    };
-    setItems((prev) => [t, ...prev]);
-    closeNewMenu();
-    setDraft(t);
-    setOpenId(t.id);
-    setMode("edit");
-  };
+    });
 
-  const createFromExisting = (id: string) => {
-    const source = items.find((x) => x.id === id);
-    if (!source) return;
-    const copy: Template = {
-      ...source,
-      id: `${source.id}-copy-${Date.now()}`,
+  const createFrom = (source: { name: string; subject: string; body: string }) =>
+    startNew({
       name: tr("templates.copyOf", { name: source.name }),
-      kind: "copy",
-    };
-    setItems((prev) => [copy, ...prev]);
-    closeNewMenu();
-    setDraft(copy);
-    setOpenId(copy.id);
-    setMode("edit");
-    toast.success(tr("templates.toast.duplicated"));
-  };
+      subject: source.subject,
+      body: source.body,
+    });
 
-  const createFromHuma = (id: string) => {
-    const source = HUMA_MODELS.find((x) => x.id === id);
-    if (!source) return;
-    const copy: Template = {
-      ...source,
-      id: `${source.id}-use-${Date.now()}`,
-      name: tr("templates.copyOf", { name: source.name }),
-      kind: "copy",
-    };
-    setItems((prev) => [copy, ...prev]);
-    closeNewMenu();
-    setDraft(copy);
-    setOpenId(copy.id);
-    setMode("edit");
-    toast.success(tr("templates.toast.humaAdded"));
-  };
-
-  const confirmDelete = () => {
-    if (!deleteId) return;
-    setItems((prev) => prev.filter((t) => t.id !== deleteId));
-    toast.success(tr("templates.toast.deleted"));
-    setDeleteId(null);
+  const confirmDelete = async () => {
+    if (!deleteRef) return;
+    const ref = deleteRef;
+    setDeleteRef(null);
+    try {
+      await actions.archive(ref);
+      toast.success(tr("templates.toast.deleted"));
+    } catch (err) {
+      fail(err);
+    }
   };
 
   const previewSubject = useMemo(() => (draft ? renderPreview(draft.subject) : ""), [draft]);
   const previewBody = useMemo(() => (draft ? renderPreview(draft.body) : ""), [draft]);
+  const failed = !isLoading && !!error;
 
-  return (
+  const list = (
     <div className="space-y-6">
-      <div>
-        <PageTitle>{tr("templates.title")}</PageTitle>
-        <p className="text-sm text-muted-foreground">{tr("templates.subtitle")}</p>
-      </div>
-
-      {/* Main action first */}
-      <button
-        type="button"
-        onClick={openNewMenu}
-        className="flex w-full items-center gap-4 rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 px-5 py-5 text-left transition-all hover:border-primary hover:bg-primary/10"
-      >
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
-          <Plus className="h-5 w-5" />
-        </span>
-        <span>
-          <span className="block text-base font-bold uppercase tracking-tight">
-            {tr("templates.newTemplateCta")}
+      {canEdit && (
+        <button
+          type="button"
+          onClick={openNewMenu}
+          className="flex w-full items-center gap-4 rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 px-5 py-5 text-left transition-all hover:border-primary hover:bg-primary/10"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+            <Plus className="h-5 w-5" />
           </span>
-          <span className="block text-xs text-muted-foreground">
-            {tr("templates.newTemplateCtaHint")}
+          <span>
+            <span className="block text-base font-bold uppercase tracking-tight">
+              {tr("templates.newTemplateCta")}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {tr("templates.newTemplateCtaHint")}
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
+      )}
 
       <Card className="p-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {tr("templates.availableVariables")}
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {VARIABLES.map((v) => (
+          {TEMPLATE_VARIABLES.map((v) => (
             <code
               key={v}
               className="rounded-md bg-muted px-2 py-0.5 text-[11px]"
             >{`{{${v}}}`}</code>
           ))}
         </div>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {tr("templates.list.variablesNote")}
+        </p>
       </Card>
 
-      {/* Horizontal list (rows) */}
+      {isLoading && <p className="text-sm text-muted-foreground">{tr("templates.list.loading")}</p>}
+      {failed && (
+        <Card className="flex items-center justify-between gap-3 p-4 text-sm">
+          <span>{tr("templates.list.loadError")}</span>
+          <Button size="sm" variant="outline" onClick={() => void refetch()}>
+            {tr("templates.list.retry")}
+          </Button>
+        </Card>
+      )}
+
       <div className="space-y-2">
         {items.map((t) => (
           <Card
-            key={t.id}
+            key={t.key}
             className="flex flex-wrap items-center gap-4 p-4 transition-shadow hover:shadow-sm"
           >
             <div
@@ -450,36 +317,66 @@ function Templates() {
                 size="sm"
                 variant="outline"
                 className="gap-1.5"
-                onClick={() => openTemplate(t.id, "view")}
+                onClick={() => openTemplate(t, "view")}
               >
                 <Eye className="h-3.5 w-3.5" /> {tr("templates.actions.view")}
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-1.5"
-                onClick={() => openTemplate(t.id, "edit")}
-              >
-                <Pencil className="h-3.5 w-3.5" /> {tr("templates.actions.edit")}
-              </Button>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  onClick={() => openTemplate(t, "edit")}
+                >
+                  <Pencil className="h-3.5 w-3.5" /> {tr("templates.actions.edit")}
+                </Button>
+              )}
               <Button size="sm" className="gap-1.5" onClick={() => setUsing(t)}>
                 <Rocket className="h-3.5 w-3.5" /> {tr("templates.actions.use")}
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-1.5 text-destructive hover:text-destructive"
-                onClick={() => setDeleteId(t.id)}
-              >
-                <Trash2 className="h-3.5 w-3.5" /> {tr("templates.actions.delete")}
-              </Button>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 text-destructive hover:text-destructive"
+                  onClick={() => setDeleteRef(t.ref)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> {tr("templates.actions.delete")}
+                </Button>
+              )}
             </div>
           </Card>
         ))}
       </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <PageTitle>{tr("templates.title")}</PageTitle>
+        <p className="text-sm text-muted-foreground">{tr("templates.subtitle")}</p>
+      </div>
+
+      {isAdmin ? (
+        <Tabs defaultValue="templates">
+          <TabsList>
+            <TabsTrigger value="templates">{tr("templates.tabs.templates")}</TabsTrigger>
+            <TabsTrigger value="history">{tr("templates.tabs.history")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="templates" className="mt-4">
+            {list}
+          </TabsContent>
+          <TabsContent value="history" className="mt-4">
+            <SendHistory />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        list
+      )}
 
       {/* Modal: view/edit template */}
-      <Dialog open={openId !== null} onOpenChange={(v) => !v && closeModal()}>
+      <Dialog open={draft !== null} onOpenChange={(v) => !v && closeModal()}>
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="uppercase tracking-tight flex items-center gap-2">
@@ -498,6 +395,7 @@ function Templates() {
                   </label>
                   <Input
                     value={draft.name}
+                    maxLength={120}
                     disabled={mode === "view"}
                     onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   />
@@ -508,6 +406,7 @@ function Templates() {
                   </label>
                   <Input
                     value={draft.subject}
+                    maxLength={200}
                     disabled={mode === "view"}
                     onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
                   />
@@ -518,6 +417,7 @@ function Templates() {
                   </label>
                   <Textarea
                     rows={12}
+                    maxLength={20000}
                     value={draft.body}
                     disabled={mode === "view"}
                     onChange={(e) => setDraft({ ...draft, body: e.target.value })}
@@ -547,11 +447,13 @@ function Templates() {
             <Button variant="ghost" onClick={closeModal} className="gap-1.5">
               <X className="h-4 w-4" /> {tr("templates.actions.cancel")}
             </Button>
-            <Button variant="outline" onClick={duplicateDraft} className="gap-1.5">
-              <Copy className="h-4 w-4" /> {tr("templates.actions.duplicate")}
-            </Button>
-            {mode === "edit" && (
-              <Button onClick={saveDraft} className="gap-1.5">
+            {canEdit && (
+              <Button variant="outline" onClick={duplicateDraft} className="gap-1.5">
+                <Copy className="h-4 w-4" /> {tr("templates.actions.duplicate")}
+              </Button>
+            )}
+            {mode === "edit" && canEdit && (
+              <Button onClick={saveDraft} disabled={saving} className="gap-1.5">
                 <Save className="h-4 w-4" /> {tr("templates.actions.saveChanges")}
               </Button>
             )}
@@ -635,9 +537,9 @@ function Templates() {
               <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
                 {items.map((t) => (
                   <button
-                    key={t.id}
+                    key={t.key}
                     type="button"
-                    onClick={() => createFromExisting(t.id)}
+                    onClick={() => createFrom(t)}
                     className="flex w-full items-center gap-3 rounded-lg border border-border p-3 text-left transition-colors hover:border-primary hover:bg-primary/5"
                   >
                     <Mail className="h-4 w-4 shrink-0 text-primary" />
@@ -657,11 +559,25 @@ function Templates() {
           {newStep === "from-huma" && (
             <div className="space-y-2">
               <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
-                {HUMA_MODELS.map((t) => (
+                {humaModels.length === 0 && (
+                  <p className="text-xs text-muted-foreground">{tr("templates.list.humaEmpty")}</p>
+                )}
+                {humaModels.map((t) => (
                   <button
-                    key={t.id}
+                    key={t.key}
                     type="button"
-                    onClick={() => createFromHuma(t.id)}
+                    onClick={() => {
+                      // A HUMA model is copied into the company when it is saved (update by key).
+                      closeNewMenu();
+                      setDraft({
+                        ref: { sourceKey: t.key },
+                        name: t.name,
+                        subject: t.subject,
+                        body: t.body,
+                      });
+                      setMode("edit");
+                      toast.success(tr("templates.toast.humaAdded"));
+                    }}
                     className="flex w-full items-center gap-3 rounded-lg border border-border p-3 text-left transition-colors hover:border-primary hover:bg-primary/5"
                   >
                     <LayoutTemplate className="h-4 w-4 shrink-0 text-primary" />
@@ -680,21 +596,21 @@ function Templates() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete confirmation */}
       <UseTemplateDialog template={using} onClose={() => setUsing(null)} />
 
-      <AlertDialog open={deleteId !== null} onOpenChange={(v) => !v && setDeleteId(null)}>
+      {/* Delete (archive) confirmation */}
+      <AlertDialog open={deleteRef !== null} onOpenChange={(v) => !v && setDeleteRef(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{tr("templates.deleteDialog.title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {tr("templates.deleteDialog.description")}
+              {tr("templates.deleteDialog.archiveDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("templates.actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={confirmDelete}
+              onClick={() => void confirmDelete()}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {tr("templates.deleteDialog.confirm")}
@@ -702,6 +618,115 @@ function Templates() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+const STATUS_STYLE: Record<EmailHistoryRow["status"], string> = {
+  queued: "bg-muted text-foreground",
+  sending: "bg-muted text-foreground",
+  sent: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100",
+  failed: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100",
+  suppressed: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100",
+  suppressed_env: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100",
+};
+
+const KNOWN_KINDS = new Set([
+  "invitation",
+  "preboarding_link",
+  "document_reminder",
+  "preboarding_submitted",
+  "template",
+  "automation",
+  "lead_notification",
+]);
+
+/** Send history of the company (owner/admin): no body, no params. */
+function SendHistory() {
+  const { t, lang } = useT();
+  const q = useEmailHistory(true);
+  const rows = q.data?.rows ?? [];
+  const fmt = (iso: string | null) =>
+    iso
+      ? new Date(iso).toLocaleString(lang === "en" ? "en-US" : "es-AR", {
+          dateStyle: "short",
+          timeStyle: "short",
+        })
+      : "";
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{t("templates.history.subtitle")}</p>
+        <Button
+          size="sm"
+          variant="outline"
+          className="gap-1.5"
+          onClick={() => void q.refetch()}
+          disabled={q.isFetching}
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> {t("templates.history.refresh")}
+        </Button>
+      </div>
+      {q.isLoading && (
+        <p className="text-sm text-muted-foreground">{t("templates.list.loading")}</p>
+      )}
+      {q.error && !q.isLoading && (
+        <p className="text-sm text-muted-foreground">{t("templates.history.loadError")}</p>
+      )}
+      {!q.isLoading && !q.error && rows.length === 0 && (
+        <Card className="p-6 text-center text-sm text-muted-foreground">
+          {t("templates.history.empty")}
+        </Card>
+      )}
+      {rows.length > 0 && (
+        <Card className="overflow-x-auto p-0">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2">{t("templates.history.columns.date")}</th>
+                <th className="px-3 py-2">{t("templates.history.columns.mail")}</th>
+                <th className="px-3 py-2">{t("templates.history.columns.recipient")}</th>
+                <th className="px-3 py-2">{t("templates.history.columns.status")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-b border-border last:border-0">
+                  <td className="whitespace-nowrap px-3 py-2 text-xs">{fmt(r.createdAt)}</td>
+                  <td className="px-3 py-2">
+                    {r.templateName ??
+                      t(`templates.history.kinds.${KNOWN_KINDS.has(r.kind) ? r.kind : "other"}`)}
+                  </td>
+                  <td className="px-3 py-2">
+                    <span className="block">{r.recipientName ?? "—"}</span>
+                    {r.toAddress && (
+                      <span className="block text-xs text-muted-foreground">{r.toAddress}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">
+                    <span
+                      className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[r.status]}`}
+                    >
+                      {t(`templates.history.status.${r.status}`)}
+                    </span>
+                    {r.suppressed && (
+                      <span className="mt-1 block text-[11px] text-amber-700 dark:text-amber-300">
+                        {t("templates.history.suppressedAddress")}
+                      </span>
+                    )}
+                    {r.status === "sent" && r.sentAt && (
+                      <span className="mt-1 block text-[11px] text-muted-foreground">
+                        {fmt(r.sentAt)}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
     </div>
   );
 }

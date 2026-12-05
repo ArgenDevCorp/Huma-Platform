@@ -190,7 +190,14 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["https://127.0.0.1:3000"],
+    // B4: the password-reset redirect is `<origin>/auth/reset-password`; locally the dev server
+    // runs on any port and on `*.localhost` hostnames (one per test user).
+    "additional_redirect_urls": [
+      "https://127.0.0.1:3000",
+      "http://127.0.0.1:*/auth/reset-password",
+      "http://localhost:*/auth/reset-password",
+      "http://*.localhost:*/auth/reset-password",
+    ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -289,6 +296,23 @@
       //     "content_path": "./supabase/templates/invite.html"
       //   }
       // },
+      // B4: Spanish recovery mail. The link goes to /auth/reset-password with `token_hash`
+      // (verified server-side). Invitations do not use Auth's "invite": HUMA sends them.
+      // Locally Auth delivers to the stack's Mailpit (local_smtp); staging/production use the
+      // provider's SMTP configured in the Supabase dashboard (docs/plan/PENDIENTES-USUARIO.md).
+      "template": {
+        "recovery": {
+          "subject": "Restablecé tu contraseña de HUMA",
+          "content_path": "./supabase/templates/recovery.html",
+        },
+      },
+      "notification": {
+        "password_changed": {
+          "enabled": true,
+          "subject": "Tu contraseña de HUMA cambió",
+          "content_path": "./supabase/templates/password_changed_notification.html",
+        },
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

@@ -5,6 +5,7 @@ import { translate, useT } from "@/lib/i18n";
 import { useActiveOrg, useModuleAccess } from "@/lib/people/hooks";
 import { AccountSection } from "@/components/settings/account-section";
 import { CompanySection } from "@/components/settings/company-section";
+import { EmailAutomationsSection } from "@/components/settings/email-automations";
 import { StructureSection } from "@/components/settings/structure-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
@@ -45,6 +46,8 @@ function Settings() {
   const isOrgAdmin = role === "owner" || role === "admin";
   const seesCatalog = CATALOG_VIEW.some((m) => access[m] !== "none");
   const editsCatalog = access.payroll === "edit";
+  // Automations: owner/admin; the preboarding notice opt-in: anyone with onboarding:view.
+  const seesAutomations = isOrgAdmin || access.onboarding !== "none";
 
   return (
     <div className="space-y-10">
@@ -63,6 +66,15 @@ function Settings() {
           description={t("settings.sections.companyDescription")}
         >
           <CompanySection />
+        </Section>
+      )}
+
+      {seesAutomations && (
+        <Section
+          title={t("settings.sections.automations")}
+          description={t("settings.sections.automationsDescription")}
+        >
+          <EmailAutomationsSection />
         </Section>
       )}
 

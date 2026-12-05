@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -21,11 +23,15 @@ import { CalendarDays, CheckCircle2 } from "lucide-react";
 import { HumaIsotype } from "@/components/huma-logo";
 import { HumiAvatar } from "@/components/humi-avatar";
 import { HandArrow, HandUnderline } from "@/components/brand";
-import { submitContactForm } from "@/lib/contact.functions";
+import {
+  getContactFormConfig,
+  submitContactForm,
+  type ContactErrorCode,
+} from "@/lib/contact.functions";
 import { INTEREST_OPTIONS } from "@/lib/pricing";
 import { useT } from "@/lib/i18n";
 
-// Values are sent as-is to the contact inbox/sheet; only the labels are translated.
+// Values are sent as-is to the internal lead inbox; only the labels are translated.
 const COUNTRIES = [
   { value: "Argentina 🇦🇷", labelKey: "landing.contact.countries.argentina" },
   { value: "Chile 🇨🇱", labelKey: "landing.contact.countries.chile" },
@@ -108,20 +114,40 @@ function ThanksDialog({
   );
 }
 
-/* ---------- Demo scheduling modal ---------- */
+/* ---------- Demo request modal ---------- */
 
+type DemoRequest = { day: string; slot: "morning" | "afternoon" };
+
+/** Local calendar date as yyyy-mm-dd (never `toISOString()`, which shifts to UTC). */
+function localDay(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function dayFromKey(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+const DEMO_SLOT_OPTIONS = [
+  { value: "morning", labelKey: "landing.contact.timeSlots.morning" },
+  { value: "afternoon", labelKey: "landing.contact.timeSlots.afternoon" },
+] as const;
+
+/** Picks a preferred day and range; it is sent inside the lead, nothing is booked. */
 function DemoScheduler({
   open,
   onOpenChange,
+  onSave,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  onSave: (value: DemoRequest) => void;
 }) {
   const { t, lang } = useT();
   const locale = lang === "en" ? "en-US" : "es-AR";
-  const [day, setDay] = useState<Date | null>(null);
-  const [slot, setSlot] = useState<string | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
+  const [day, setDay] = useState<string | null>(null);
+  const [slot, setSlot] = useState<DemoRequest["slot"] | null>(null);
 
   const days = useMemo(() => {
     const out: Date[] = [];
@@ -134,12 +160,9 @@ function DemoScheduler({
     return out;
   }, []);
 
-  const slots = ["09:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00"];
-
   const reset = () => {
     setDay(null);
     setSlot(null);
-    setConfirmed(false);
   };
 
   return (
@@ -155,97 +178,318 @@ function DemoScheduler({
           <DialogTitle className="text-2xl tracking-tight">
             {t("landing.contact.demo.title")}
           </DialogTitle>
-          <DialogDescription>{t("landing.contact.demo.description")}</DialogDescription>
+          <DialogDescription>{t("landing.contact.demoRequest.description")}</DialogDescription>
         </DialogHeader>
 
-        {confirmed ? (
-          <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <CheckCircle2 className="h-12 w-12 text-success" />
-            <p className="text-lg font-semibold">{t("landing.contact.demo.confirmed")}</p>
-            <p className="text-sm text-muted-foreground">
-              {day?.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}{" "}
-              · {t("landing.contact.demo.slotTime", { slot: slot ?? "" })}
+        <div className="grid gap-6 md:grid-cols-2">
+          <div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("landing.contact.demo.pickDay")}
             </p>
-            <Button className="mt-3" onClick={() => onOpenChange(false)}>
-              {t("landing.contact.demo.done")}
+            <div className="grid grid-cols-3 gap-2">
+              {days.map((d) => {
+                const key = localDay(d);
+                const active = day === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setDay(key)}
+                    className={`rounded-xl border p-2 text-center transition-colors ${
+                      active
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-border hover:border-primary/50 hover:bg-secondary"
+                    }`}
+                  >
+                    <span className="block text-[10px] uppercase text-muted-foreground">
+                      {d.toLocaleDateString(locale, { weekday: "short" })}
+                    </span>
+                    <span className="block text-lg font-bold">{d.getDate()}</span>
+                    <span className="block text-[10px] text-muted-foreground">
+                      {d.toLocaleDateString(locale, { month: "short" })}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("landing.contact.demoRequest.pickSlot")}
+            </p>
+            {day ? (
+              <div className="grid grid-cols-2 gap-2">
+                {DEMO_SLOT_OPTIONS.map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    onClick={() => setSlot(s.value)}
+                    className={`rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
+                      slot === s.value
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-border hover:border-primary/50 hover:bg-secondary"
+                    }`}
+                  >
+                    {t(s.labelKey)}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                {t("landing.contact.demo.pickDayFirst")}
+              </p>
+            )}
+
+            <Button
+              className="mt-6 w-full"
+              disabled={!day || !slot}
+              onClick={() => {
+                if (!day || !slot) return;
+                onSave({ day, slot });
+                onOpenChange(false);
+                reset();
+              }}
+            >
+              {t("landing.contact.demoRequest.save")}
             </Button>
           </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2">
-            <div>
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {t("landing.contact.demo.pickDay")}
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {days.map((d) => {
-                  const active = day?.toDateString() === d.toDateString();
-                  return (
-                    <button
-                      key={d.toISOString()}
-                      type="button"
-                      onClick={() => {
-                        setDay(d);
-                        setSlot(null);
-                      }}
-                      className={`rounded-xl border p-2 text-center transition-colors ${
-                        active
-                          ? "border-primary bg-primary/15 text-primary"
-                          : "border-border hover:border-primary/50 hover:bg-secondary"
-                      }`}
-                    >
-                      <span className="block text-[10px] uppercase text-muted-foreground">
-                        {d.toLocaleDateString(locale, { weekday: "short" })}
-                      </span>
-                      <span className="block text-lg font-bold">{d.getDate()}</span>
-                      <span className="block text-[10px] text-muted-foreground">
-                        {d.toLocaleDateString(locale, { month: "short" })}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {t("landing.contact.demo.availableSlots")}
-              </p>
-              {day ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {slots.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setSlot(s)}
-                      className={`rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
-                        slot === s
-                          ? "border-primary bg-primary/15 text-primary"
-                          : "border-border hover:border-primary/50 hover:bg-secondary"
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                  {t("landing.contact.demo.pickDayFirst")}
-                </p>
-              )}
-
-              <Button
-                className="mt-6 w-full"
-                disabled={!day || !slot}
-                onClick={() => setConfirmed(true)}
-              >
-                {t("landing.contact.demo.confirm")}
-              </Button>
-            </div>
-          </div>
-        )}
+        </div>
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Summary of the saved demo preference inside the hire form. */
+function DemoSummary({
+  value,
+  onChange,
+  onRemove,
+}: {
+  value: DemoRequest;
+  onChange: () => void;
+  onRemove: () => void;
+}) {
+  const { t, lang } = useT();
+  const locale = lang === "en" ? "en-US" : "es-AR";
+  const date = dayFromKey(value.day).toLocaleDateString(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  const slot = t(
+    value.slot === "morning"
+      ? "landing.contact.timeSlots.morning"
+      : "landing.contact.timeSlots.afternoon",
+  );
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4">
+      <p className="text-sm font-medium">
+        {t("landing.contact.demoRequest.selected", { date, slot })}
+      </p>
+      <div className="flex gap-2">
+        <Button type="button" variant="secondary" size="sm" onClick={onChange}>
+          {t("landing.contact.demoRequest.change")}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
+          {t("landing.contact.demoRequest.remove")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Turnstile ---------- */
+
+type TurnstileApi = {
+  render: (
+    el: HTMLElement,
+    options: {
+      sitekey: string;
+      callback: (token: string) => void;
+      "expired-callback": () => void;
+      "error-callback": () => void;
+      language?: string;
+    },
+  ) => string;
+  reset: (id: string) => void;
+  remove: (id: string) => void;
+};
+
+const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+let turnstileLoading: Promise<TurnstileApi> | null = null;
+
+/** Injected with createElement so the CSP `strict-dynamic` trusts it. */
+function loadTurnstile(): Promise<TurnstileApi> {
+  const w = window as unknown as { turnstile?: TurnstileApi };
+  if (w.turnstile) return Promise.resolve(w.turnstile);
+  if (!turnstileLoading) {
+    turnstileLoading = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = TURNSTILE_SCRIPT;
+      script.async = true;
+      script.onload = () => (w.turnstile ? resolve(w.turnstile) : reject(new Error("turnstile")));
+      script.onerror = () => {
+        turnstileLoading = null;
+        reject(new Error("turnstile"));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return turnstileLoading;
+}
+
+/** Site key from the server (undefined = loading, null = not configured here). */
+function useContactConfig() {
+  const [siteKey, setSiteKey] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    getContactFormConfig()
+      .then((c) => {
+        if (alive) setSiteKey(c.turnstileSiteKey);
+      })
+      .catch(() => {
+        if (alive) setSiteKey(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return siteKey;
+}
+
+/** Renders the widget and reports the token; a `resetKey` change forces a fresh token. */
+function TurnstileWidget({
+  siteKey,
+  resetKey,
+  onToken,
+}: {
+  siteKey: string;
+  resetKey: number;
+  onToken: (token: string) => void;
+}) {
+  const { lang } = useT();
+  const ref = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string | null>(null);
+  const apiRef = useRef<TurnstileApi | null>(null);
+  const tokenCb = useRef(onToken);
+  useEffect(() => {
+    tokenCb.current = onToken;
+  }, [onToken]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadTurnstile()
+      .then((api) => {
+        if (cancelled || !ref.current) return;
+        apiRef.current = api;
+        widgetId.current = api.render(ref.current, {
+          sitekey: siteKey,
+          language: lang === "en" ? "en" : "es",
+          callback: (token) => tokenCb.current(token),
+          "expired-callback": () => tokenCb.current(""),
+          "error-callback": () => tokenCb.current(""),
+        });
+      })
+      .catch(() => tokenCb.current(""));
+    return () => {
+      cancelled = true;
+      if (widgetId.current && apiRef.current) apiRef.current.remove(widgetId.current);
+      widgetId.current = null;
+      tokenCb.current("");
+    };
+  }, [siteKey, lang]);
+
+  useEffect(() => {
+    if (resetKey === 0 || !widgetId.current || !apiRef.current) return;
+    tokenCb.current("");
+    apiRef.current.reset(widgetId.current);
+  }, [resetKey]);
+
+  return <div ref={ref} className="min-h-[65px]" />;
+}
+
+/* ---------- Shared form protections ---------- */
+
+const ERROR_KEYS: Record<ContactErrorCode, string> = {
+  rate_limited: "landing.contact.errorsV2.rateLimited",
+  captcha_missing: "landing.contact.errorsV2.captcha",
+  captcha_invalid: "landing.contact.errorsV2.captcha",
+  captcha_unavailable: "landing.contact.errorsV2.captchaUnavailable",
+  failed: "landing.contact.errors.sendFailed",
+};
+
+/** Consent, honeypot and Turnstile state; the token is single use, so every attempt resets it. */
+function useFormProtections() {
+  const siteKey = useContactConfig();
+  const [consent, setConsent] = useState(false);
+  const [token, setToken] = useState("");
+  const [resetKey, setResetKey] = useState(0);
+  return {
+    siteKey,
+    consent,
+    setConsent,
+    token,
+    resetKey,
+    setToken,
+    afterAttempt: () => setResetKey((k) => k + 1),
+  };
+}
+
+type Protections = ReturnType<typeof useFormProtections>;
+
+/** Client-side check before sending; returns the i18n key of the error, if any. */
+function protectionError(p: Protections): string | null {
+  if (!p.consent) return "landing.contact.errorsV2.consent";
+  if (p.siteKey === null) return "landing.contact.errorsV2.captchaUnavailable";
+  if (!p.token) return "landing.contact.errorsV2.captcha";
+  return null;
+}
+
+function ProtectionFields({ p }: { p: Protections }) {
+  const { t } = useT();
+  const id = useId();
+  return (
+    <div className="space-y-3">
+      {/* Honeypot: off-screen and not focusable; people never fill it. */}
+      <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        <label htmlFor={`${id}-website`}>{t("landing.contact.honeypotLabel")}</label>
+        <input
+          id={`${id}-website`}
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          defaultValue=""
+        />
+      </div>
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={`${id}-consent`}
+          checked={p.consent}
+          onCheckedChange={(v) => p.setConsent(v === true)}
+          className="mt-0.5"
+        />
+        <label htmlFor={`${id}-consent`} className="text-sm leading-snug text-muted-foreground">
+          {t("landing.contact.consentStart")}{" "}
+          <Link to="/privacy" target="_blank" className="font-medium text-foreground underline">
+            {t("landing.contact.consentLink")}
+          </Link>
+          {t("landing.contact.consentEnd")}
+        </label>
+      </div>
+      {p.siteKey === undefined ? (
+        <p className="text-xs text-muted-foreground">{t("landing.contact.captchaLoading")}</p>
+      ) : p.siteKey ? (
+        <TurnstileWidget siteKey={p.siteKey} resetKey={p.resetKey} onToken={p.setToken} />
+      ) : null}
+    </div>
+  );
+}
+
+/** Country as sent (max 80 chars, the DB limit). */
+function countryValue(country: string, other: string): string {
+  return (country === "Otro" ? `Otro: ${other.trim()}` : country).slice(0, 80);
 }
 
 /* ---------- Forms ---------- */
@@ -263,6 +507,8 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
   const [error, setError] = useState("");
   const needsDemo = contactMethod === "Llamada" || contactMethod === "Videollamada";
   const [sending, setSending] = useState(false);
+  const [demo, setDemo] = useState<DemoRequest | null>(null);
+  const protections = useFormProtections();
 
   useEffect(() => {
     // "Empresas" is for more than 200 employees.
@@ -283,30 +529,41 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
       setError(t("landing.contact.errors.required"));
       return;
     }
+    const blocked = protectionError(protections);
+    if (blocked) {
+      setError(t(blocked));
+      return;
+    }
     setError("");
     const form = e.currentTarget;
     const d = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
     setSending(true);
     try {
-      await submitContactForm({
+      const result = await submitContactForm({
         data: {
-          form: "Contratar HUMA",
+          form: "hire",
           firstName: d.firstName,
           lastName: d.lastName,
           email: d.email,
           company: d.company ?? "",
-          country: country === "Otro" ? `Otro: ${otherCountry}` : country,
-          phone: `${d.phoneCode ?? ""} ${d.phone ?? ""}`.trim(),
+          country: countryValue(country, otherCountry),
+          phone: `${d.phoneCode ?? ""} ${d.phone ?? ""}`.trim().slice(0, 40),
           plan,
           employees: companySize,
-          extra: {
-            "¿Cómo nos conociste?": source,
-            "¿Cómo preferís que te contactemos?": contactMethod,
-            "¿En qué horario?": timeSlot,
-            Comentario: d.comment ?? "",
-          },
+          source,
+          contactMethod,
+          timeSlot,
+          comment: d.comment ?? "",
+          demo: needsDemo ? demo : null,
+          consent: true,
+          website: d.website ?? "",
+          turnstileToken: protections.token,
         },
       });
+      if (!result.ok) {
+        setError(t(ERROR_KEYS[result.code]));
+        return;
+      }
       setThanks(true);
       form.reset();
       setCountry("");
@@ -316,9 +573,12 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
       setTimeSlot("");
       setCompanySize("");
       setPlan("");
+      setDemo(null);
+      protections.setConsent(false);
     } catch {
       setError(t("landing.contact.errors.sendFailed"));
     } finally {
+      protections.afterAttempt();
       setSending(false);
     }
   };
@@ -456,7 +716,15 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
         </Field>
       </div>
 
-      {needsDemo && (
+      {needsDemo && demo && (
+        <DemoSummary
+          value={demo}
+          onChange={() => setDemoOpen(true)}
+          onRemove={() => setDemo(null)}
+        />
+      )}
+
+      {needsDemo && !demo && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4">
           <p className="text-sm font-medium">{t("landing.contact.demo.bookNow")}</p>
           <Button
@@ -478,6 +746,8 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
         />
       </Field>
 
+      <ProtectionFields p={protections} />
+
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 
       <Button
@@ -488,7 +758,7 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
         {sending ? t("landing.contact.sending") : t("landing.contact.submitHire")}
       </Button>
 
-      <DemoScheduler open={demoOpen} onOpenChange={setDemoOpen} />
+      <DemoScheduler open={demoOpen} onOpenChange={setDemoOpen} onSave={setDemo} />
       <ThanksDialog open={thanks} onOpenChange={setThanks} />
     </form>
   );
@@ -503,10 +773,16 @@ function PartnerForm() {
   const [error, setError] = useState("");
 
   const [sending, setSending] = useState(false);
+  const protections = useFormProtections();
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!country || !source || (country === "Otro" && !otherCountry.trim())) {
       setError(t("landing.contact.errors.required"));
+      return;
+    }
+    const blocked = protectionError(protections);
+    if (blocked) {
+      setError(t(blocked));
       return;
     }
     setError("");
@@ -514,30 +790,37 @@ function PartnerForm() {
     const d = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
     setSending(true);
     try {
-      await submitContactForm({
+      const result = await submitContactForm({
         data: {
-          form: "Convertirte en Partner",
+          form: "partner",
           firstName: d.firstName,
           lastName: d.lastName,
           email: d.email,
           company: d.company ?? "",
-          country: country === "Otro" ? `Otro: ${otherCountry}` : country,
-          phone: `${d.phoneCode ?? ""} ${d.phone ?? ""}`.trim(),
-          extra: {
-            "¿Cómo nos conociste?": source,
-            Aporte: d.contribution ?? "",
-            Comentario: d.comment ?? "",
-          },
+          country: countryValue(country, otherCountry),
+          phone: `${d.phoneCode ?? ""} ${d.phone ?? ""}`.trim().slice(0, 40),
+          source,
+          contribution: d.contribution ?? "",
+          comment: d.comment ?? "",
+          consent: true,
+          website: d.website ?? "",
+          turnstileToken: protections.token,
         },
       });
+      if (!result.ok) {
+        setError(t(ERROR_KEYS[result.code]));
+        return;
+      }
       setThanks(true);
       form.reset();
       setCountry("");
       setOtherCountry("");
       setSource("");
+      protections.setConsent(false);
     } catch {
       setError(t("landing.contact.errors.sendFailed"));
     } finally {
+      protections.afterAttempt();
       setSending(false);
     }
   };
@@ -644,6 +927,8 @@ function PartnerForm() {
           />
         </Field>
       </div>
+
+      <ProtectionFields p={protections} />
 
       {error && <p className="text-sm font-medium text-destructive">{error}</p>}
 

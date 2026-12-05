@@ -1,0 +1,153 @@
+import { describe, expect, it, vi } from "vitest";
+import { deriveLinkToken } from "../links";
+import type { OutboxRow } from "./context";
+import type { OutboxQueue } from "./queue";
+import type { Transport } from "./transport";
+import { drainOutbox, processRow, type WorkerDeps } from "./worker";
+
+const SECRET = "huma-test-link-signing-secret-0123456789";
+const NONCE = "AAECAwQFBgcICQoLDA0ODw";
+
+const row = (over: Partial<OutboxRow> = {}): OutboxRow => ({
+  id: "o1",
+  organization_id: "org",
+  kind: "invitation",
+  to_address: "ana@sekai.com.ar",
+  link_table: "invitations",
+  link_id: "inv1",
+  link_purpose: "invitation",
+  attempts: 1,
+  idempotency_key: "invitation:inv1:1",
+  ...over,
+});
+
+const inviteCtx = {
+  kind: "invitation",
+  org: { displayName: "Acme", replyTo: "rrhh@acme.com" },
+  recipient: { firstName: "Ana" },
+  link: { purpose: "invitation", nonce: NONCE, expiresAt: "2026-12-12T00:00:00Z" },
+};
+
+function fakeQueue(context: unknown = inviteCtx, batches: OutboxRow[][] = []) {
+  const q = {
+    claimBatch: vi.fn(async () => batches.shift() ?? []),
+    claim: vi.fn(async () => null),
+    renderContext: vi.fn(async () => context),
+    markSent: vi.fn(async () => undefined),
+    markFailed: vi.fn(async () => undefined),
+    markSuppressed: vi.fn(async () => undefined),
+    recordEvent: vi.fn(async () => true),
+    purge: vi.fn(async () => ({})),
+  };
+  return q satisfies OutboxQueue;
+}
+
+function deps(
+  queue: OutboxQueue,
+  transport?: Transport,
+  over: Partial<WorkerDeps> = {},
+): WorkerDeps {
+  return {
+    queue,
+    transport: transport ?? {
+      name: "log",
+      send: vi.fn(async () => ({ ok: true as const, messageId: "m1" })),
+    },
+    appEnv: "staging",
+    allowlist: ["*@sekai.com.ar"],
+    fromDomain: "mail.sekai.com.ar",
+    appUrl: "https://huma-staging.sekai.com.ar",
+    linkSecret: () => SECRET,
+    ...over,
+  };
+}
+
+describe("processRow", () => {
+  it("derives the link, renders and marks sent", async () => {
+    const q = fakeQueue();
+    const send = vi.fn(async () => ({ ok: true as const, messageId: "re_1" }));
+    expect(await processRow(deps(q, { name: "resend", send }), row())).toBe("sent");
+    expect(q.markSent).toHaveBeenCalledWith("o1", "re_1");
+    const mail = (send.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+    const token = await deriveLinkToken(SECRET, "invitation", NONCE);
+    expect(mail.html).toContain(`/auth/accept-invite?token=${token}`);
+    expect(mail).toMatchObject({
+      to: "ana@sekai.com.ar",
+      replyTo: "rrhh@acme.com",
+      idempotencyKey: "invitation:inv1:1",
+      from: { name: "Acme vía HUMA", address: "no-reply@mail.sekai.com.ar" },
+    });
+  });
+
+  it("suppresses outside the allowlist, demo and reserved addresses", async () => {
+    for (const [to, code] of [
+      ["x@real.io", "not_allowlisted"],
+      ["x@huma.com", "demo_address"],
+      ["x@foo.test", "reserved_domain"],
+    ]) {
+      const q = fakeQueue();
+      expect(await processRow(deps(q), row({ to_address: to }))).toBe("suppressed");
+      expect(q.markSuppressed).toHaveBeenCalledWith("o1", "suppressed_env", code);
+    }
+  });
+
+  it("fails permanently without address or with an invalid link", async () => {
+    let q = fakeQueue();
+    expect(await processRow(deps(q), row({ to_address: null }))).toBe("failed");
+    expect(q.markFailed).toHaveBeenCalledWith("o1", "no_address", true);
+    q = fakeQueue({ ...inviteCtx, link: null });
+    expect(await processRow(deps(q), row())).toBe("failed");
+    expect(q.markFailed).toHaveBeenCalledWith("o1", "link_invalid", true);
+    q = fakeQueue({ ...inviteCtx, link: { ...inviteCtx.link, purpose: "preboarding" } });
+    expect(await processRow(deps(q), row())).toBe("failed");
+  });
+
+  it("retries when the link secret is missing or the transport is down", async () => {
+    let q = fakeQueue();
+    const noSecret = () => {
+      throw new Error("Missing environment variable LINK_SIGNING_SECRET");
+    };
+    expect(await processRow(deps(q, undefined, { linkSecret: noSecret }), row())).toBe("retry");
+    expect(q.markFailed).toHaveBeenCalledWith("o1", "link_secret_missing", false);
+    q = fakeQueue();
+    const down = vi.fn(async () => ({
+      ok: false as const,
+      permanent: false,
+      code: "provider_unavailable",
+    }));
+    expect(await processRow(deps(q, { name: "resend", send: down }), row())).toBe("retry");
+    expect(q.markFailed).toHaveBeenCalledWith("o1", "provider_unavailable", false);
+  });
+
+  it("sends template mails without a link", async () => {
+    const q = fakeQueue({
+      kind: "template",
+      template: { subject: "Hola {{nombre}}", body: "b" },
+      variables: { nombre: "Ana" },
+    });
+    expect(
+      await processRow(
+        deps(q),
+        row({ kind: "template", link_id: null, link_table: null, link_purpose: null }),
+      ),
+    ).toBe("sent");
+  });
+});
+
+describe("drainOutbox", () => {
+  it("drains batches until empty and survives marking errors", async () => {
+    const q = fakeQueue(inviteCtx, [[row({ id: "a" }), row({ id: "b" })], [row({ id: "c" })]]);
+    q.markSent.mockImplementationOnce(async () => {
+      throw new Error("db down");
+    });
+    const report = await drainOutbox(deps(q));
+    expect(report).toEqual({ processed: 3, error: 1, sent: 2 });
+    expect(q.claimBatch).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops at maxEmails", async () => {
+    const q = fakeQueue(inviteCtx, [[row({ id: "a" })], [row({ id: "b" })], [row({ id: "c" })]]);
+    const report = await drainOutbox(deps(q), { maxEmails: 2, batchSize: 1 });
+    expect(report.processed).toBe(2);
+  });
+});

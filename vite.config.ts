@@ -43,6 +43,17 @@ export default defineConfig(({ command }) => {
             nitro({
               preset: "cloudflare-module",
               cloudflare: { nodeCompat: true, deployConfig: true },
+              // B4 cron (design §7.2): one per-minute trigger that runs the dispatcher. The
+              // handler must be an absolute path (Rollup cannot resolve "./src/..." here).
+              experimental: { tasks: true },
+              tasks: {
+                "cron:tick": {
+                  handler: fileURLToPath(
+                    new URL("./src/server/cron/nitro-task.ts", import.meta.url),
+                  ),
+                },
+              },
+              scheduledTasks: { "* * * * *": ["cron:tick"] },
             }),
           ]
         : []),

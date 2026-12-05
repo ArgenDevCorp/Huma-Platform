@@ -274,6 +274,8 @@ export function NewHireWizard({
   // Values the server rejected as duplicates; the error shows while the field still holds them.
   const [dupEmail, setDupEmail] = useState("");
   const [dupDoc, setDupDoc] = useState("");
+  // Self-complete hires: mail the preboarding link to the personal address (B4 T4).
+  const [mailPreboarding, setMailPreboarding] = useState(true);
 
   // Display only: the real number is assigned by the database when hiring.
   const fileNumber = useNextFileNumber(open && canEdit) ?? "—";
@@ -451,6 +453,7 @@ export function NewHireWizard({
   const reset = () => {
     setStep(1);
     setForm(draft ? formFromDraft(draft) : emptyForm(today));
+    setMailPreboarding(true);
     setTouched({});
     setDupEmail("");
     setDupDoc("");
@@ -619,12 +622,23 @@ export function NewHireWizard({
     }
     if (form.selfComplete) {
       try {
-        const { url } = await actions.preboardingLink(
+        const { url, mail } = await actions.preboardingLink(
           { id: hired.id },
-          { collectSensitive: canSensitive },
+          { collectSensitive: canSensitive, send: mailPreboarding },
         );
-        navigator.clipboard?.writeText(url).catch(() => {});
-        toast.info(t("newHire.toasts.preboardingCopied"), { description: url });
+        if (mail === "queued") {
+          toast.info(t("newHire.toasts.preboardingMailed", { email: form.personalEmail }));
+        } else {
+          navigator.clipboard?.writeText(url).catch(() => {});
+          toast.info(
+            t(
+              mailPreboarding
+                ? "newHire.toasts.preboardingMailFailed"
+                : "newHire.toasts.preboardingCopied",
+            ),
+            { description: url },
+          );
+        }
       } catch {
         toast.error(t("newHire.toasts.preboardingFailed"));
       }
@@ -894,6 +908,21 @@ export function NewHireWizard({
                 <p className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
                   {t("newHire.wizard.selfCompleteHint")}
                 </p>
+              )}
+              {form.selfComplete && (
+                <label className="flex items-start justify-between gap-3 rounded-xl border border-border px-4 py-3">
+                  <span className="space-y-0.5">
+                    <span className="block text-sm font-medium">
+                      {t("newHire.wizard.sendPreboardingMail", {
+                        email: form.personalEmail || "—",
+                      })}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t("newHire.wizard.sendPreboardingMailHint")}
+                    </span>
+                  </span>
+                  <Switch checked={mailPreboarding} onCheckedChange={setMailPreboarding} />
+                </label>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={t("newHire.fields.firstName")} required>

@@ -1,3 +1,4 @@
+import { mailtoHref, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/humi";
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
@@ -62,7 +63,9 @@ import {
 import {
   changeMemberRole as changeMemberRoleFn,
   createInvitation as createInvitationFn,
+  getInvitationLink as getInvitationLinkFn,
   listInvitations as fetchInvitations,
+  resendInvitation as resendInvitationFn,
   revokeInvitation as revokeInvitationFn,
   suspendMember as suspendMemberFn,
   type MemberRole,
@@ -398,7 +401,7 @@ function Admin() {
                     {country.flag} {country.name} · {country.currency}
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {t("admin.billing.changeMethod")}
+                    {t("admin.billing.changeMethodTo", { email: SUPPORT_EMAIL })}
                   </p>
                 </Card>
               </div>
@@ -407,9 +410,11 @@ function Admin() {
                   <p className="text-sm">{rich(t("admin.billing.enterprise", { seats }))}</p>
                   <Button size="sm" variant="outline" asChild>
                     <a
-                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=opsbyhuma@gmail.com&su=${encodeURIComponent(t("admin.billing.enterpriseMailSubject"))}&body=${encodeURIComponent(t("admin.billing.enterpriseMailBody", { seats }))}`}
-                      target="_blank"
-                      rel="noreferrer"
+                      href={mailtoHref(
+                        SALES_EMAIL,
+                        t("admin.billing.enterpriseMailSubject"),
+                        t("admin.billing.enterpriseMailBody", { seats }),
+                      )}
                     >
                       {t("admin.billing.talkToSales")}
                     </a>
@@ -464,7 +469,7 @@ function Admin() {
         <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
           <div>
             <p className="font-bold">HUMA</p>
-            <p className="text-sm text-muted-foreground">opsbyhuma@gmail.com</p>
+            <p className="text-sm text-muted-foreground">{SUPPORT_EMAIL}</p>
             <p className="mt-2 max-w-xl text-xs text-muted-foreground">
               {t("admin.external.description")}
             </p>
@@ -488,11 +493,7 @@ function Admin() {
               <p className="text-sm text-muted-foreground">{t("admin.help.subtitle")}</p>
             </div>
             <Button asChild variant="outline" className="gap-1.5">
-              <a
-                href="https://mail.google.com/mail/?view=cm&fs=1&to=opsbyhuma@gmail.com"
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a href={mailtoHref(SUPPORT_EMAIL)}>
                 <Mail className="h-4 w-4" /> {t("admin.help.email")}
               </a>
             </Button>
@@ -748,7 +749,7 @@ function UsersAndInvitations({
     presetMatrix("read_only"),
   );
   const [busy, setBusy] = useState(false);
-  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
+  const [link, setLink] = useState<{ email: string; url: string; sent: boolean } | null>(null);
   const [editing, setEditing] = useState<OrgMemberRow | null>(null);
   const [draft, setDraft] = useState<FullPermissionMatrix>(() => presetMatrix("custom"));
   const savePermissions = useMemberPermissionsMutation();
@@ -794,16 +795,46 @@ function UsersAndInvitations({
             ...(hasMatrix(role) ? { permissions: compactMatrix(inviteMatrix) } : {}),
           },
         });
-        setLink({ email: value, url: res.link });
+        setLink({ email: value, url: res.link, sent: res.emailQueued });
         setEmail("");
       },
-      t("admin.members.toasts.created", { email: value }),
+      t("admin.members.toasts.createdSent", { email: value }),
     );
   };
   const copy = async () => {
     if (!link) return;
     await navigator.clipboard.writeText(link.url);
     toast.success(t("admin.members.copied"));
+  };
+  /** Invitation errors that have their own message; the rest use the generic admin ones. */
+  const inviteError = (e: unknown) => {
+    const code = e instanceof Error ? e.message : "";
+    if (code === "rateLimited") return t("admin.members.toasts.resendLimited");
+    if (code === "notDerivable") return t("admin.members.toasts.linkUnavailable");
+    return errorMessage(e);
+  };
+  const resend = async (id: string) => {
+    setBusy(true);
+    try {
+      await resendInvitationFn({ data: { id } });
+      toast.success(t("admin.members.toasts.resent"));
+    } catch (e) {
+      toast.error(inviteError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copyPending = async (id: string) => {
+    setBusy(true);
+    try {
+      const res = await getInvitationLinkFn({ data: { id } });
+      await navigator.clipboard.writeText(res.link);
+      toast.success(t("admin.members.copied"));
+    } catch (e) {
+      toast.error(inviteError(e));
+    } finally {
+      setBusy(false);
+    }
   };
   const openPermissions = (m: OrgMemberRow) => {
     if (!m.permissions) return;
@@ -965,7 +996,7 @@ function UsersAndInvitations({
             <Card className="space-y-3 p-5">
               <div>
                 <h3 className="font-semibold">{t("admin.members.inviteTitle")}</h3>
-                <p className="text-xs text-muted-foreground">{t("admin.members.inviteHint")}</p>
+                <p className="text-xs text-muted-foreground">{t("admin.members.inviteHintMail")}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                 <div className="space-y-1.5">
@@ -1012,12 +1043,14 @@ function UsersAndInvitations({
                 <p className="text-xs text-muted-foreground">{t("admin.members.fullAccessHint")}</p>
               )}
               <Button className="gap-1.5" disabled={busy} onClick={submit}>
-                <Mail className="h-4 w-4" /> {t("admin.members.invite")}
+                <Mail className="h-4 w-4" /> {t("admin.members.inviteSend")}
               </Button>
               {link ? (
                 <div className="space-y-1.5 rounded-md border border-dashed p-3">
                   <p className="text-xs text-muted-foreground">
-                    {t("admin.members.linkReady", { email: link.email })}
+                    {link.sent
+                      ? t("admin.members.linkReadySent", { email: link.email })
+                      : t("admin.members.linkReady", { email: link.email })}
                   </p>
                   <div className="flex gap-2">
                     <Input readOnly value={link.url} onFocus={(e) => e.target.select()} />
@@ -1043,20 +1076,47 @@ function UsersAndInvitations({
                           {roleLabel(i.role)} ·{" "}
                           {t("admin.members.expires", { date: fmtDate(i.expiresAt.slice(0, 10)) })}
                         </p>
+                        {i.derivable ? null : (
+                          <p className="text-xs text-muted-foreground">
+                            {t("admin.members.legacyLink")}
+                          </p>
+                        )}
                       </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                          run(
-                            () => revokeInvitationFn({ data: { id: i.id } }),
-                            t("admin.members.toasts.revoked"),
-                          )
-                        }
-                      >
-                        {t("admin.members.revoke")}
-                      </Button>
+                      <div className="flex shrink-0 gap-1.5">
+                        {i.derivable ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => void copyPending(i.id)}
+                            >
+                              {t("admin.members.copyLink")}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => void resend(i.id)}
+                            >
+                              {t("admin.members.resend")}
+                            </Button>
+                          </>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() =>
+                            run(
+                              () => revokeInvitationFn({ data: { id: i.id } }),
+                              t("admin.members.toasts.revoked"),
+                            )
+                          }
+                        >
+                          {t("admin.members.revoke")}
+                        </Button>
+                      </div>
                     </li>
                   ))}
                 </ul>

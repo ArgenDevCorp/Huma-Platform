@@ -2,13 +2,15 @@
  * Server-side auth flows. Called only from server function handlers in
  * src/lib/auth.functions.ts.
  *
- * Email delivery: Supabase's default SMTP only delivers to members of the
- * project team (and is heavily rate limited). Password-reset and invitation
- * emails to real users need a custom SMTP provider configured in the Supabase
- * dashboard; that comes in a later phase.
+ * Email delivery (B4): invitations go through HUMA's own outbox
+ * (src/server/invitations). Password-reset mails are sent by Supabase Auth,
+ * which must use the provider's SMTP in staging/production (configured in the
+ * Supabase dashboard, see docs/plan/PENDIENTES-USUARIO.md); locally they land
+ * in the stack's Mailpit.
  */
 import { getRequestUrl } from "@tanstack/react-start/server";
 import { permissionRows } from "@/lib/admin/mapping";
+import { serverEnv } from "../env";
 import { createAdminClient } from "../supabase";
 import { writeAudit } from "./audit";
 import { createAuthClient } from "./clients";
@@ -69,7 +71,9 @@ export async function logout(): Promise<void> {
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
-  const origin = getRequestUrl().origin;
+  // Per-environment base (APP_URL set by the deploy); the request origin only locally. The
+  // redirect must be in Supabase Auth's allow-list, otherwise Auth falls back to `site_url`.
+  const origin = serverEnv.appUrl ?? getRequestUrl().origin;
   const { error } = await createAuthClient().auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/reset-password`,
   });

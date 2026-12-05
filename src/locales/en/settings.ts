@@ -63,6 +63,9 @@ export default {
       "Company details every member sees. Only owners and admins can change them.",
     structure: "Structure",
     structureDescription: "Departments and locations used when hiring and in employee records.",
+    automations: "Automatic emails",
+    automationsDescription:
+      "Greetings, reminders and notices that HUMA sends on its own. Everything starts off.",
   },
   companyData: {
     identityTitle: "Identity",
@@ -117,5 +120,56 @@ export default {
     archivedToast: "Archived. It no longer appears in selectors.",
     unarchivedToast: "Unarchived.",
     loadError: "We couldn't load departments and locations.",
+  },
+  automations: {
+    loading: "Loading…",
+    loadError: "We couldn't load the automatic emails.",
+    saved: "Changes saved.",
+    template: "Template",
+    templateNone: "Choose a template",
+    templateRequired: "Choose a template before turning it on.",
+    catalogOption: "{name} (HUMA catalog)",
+    hour: "Send time ({timezone})",
+    days: "Days after sending",
+    daysInvalid: "Enter a number between {min} and {max}.",
+    types: {
+      birthday: {
+        title: "Birthday greeting",
+        description: "Sent to the person on their birthday, at the chosen time.",
+      },
+      anniversary: {
+        title: "Work anniversary",
+        description: "Sent every year on the hire date, from the first anniversary.",
+      },
+      first_month: {
+        title: "First month",
+        description: "Sent when the person completes one month since their hire date.",
+      },
+      document_reminder: {
+        title: "Signature reminder",
+        description: "Emails a reminder for documents pending signature after the chosen days.",
+      },
+      preboarding_submitted_hr: {
+        title: "Preboarding notice to HR",
+        description:
+          "When a new hire completes their preboarding, emails the members with Onboarding access who turn on the notice below.",
+      },
+    },
+    subscription: {
+      title: "Notify me when a preboarding arrives",
+      description:
+        "We email you when a new hire completes their preboarding. It only arrives if an admin turned on the notice for the company.",
+    },
+    errors: {
+      unauthenticated: "Your session expired. Sign in again.",
+      forbidden: "You don't have permission to change this.",
+      not_found: "The template no longer exists.",
+      invalid: "Check the data and try again.",
+      invalid_transition: "We couldn't save. Try again.",
+      stale_version: "We couldn't save. Try again.",
+      duplicate_email: "We couldn't save. Try again.",
+      duplicate_document: "We couldn't save. Try again.",
+      failed: "We couldn't save. Try again.",
+    },
   },
 };

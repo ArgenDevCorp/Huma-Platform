@@ -87,4 +87,7 @@ export default {
     teamLabel: "Team (optional)",
     teamPlaceholder: "E.g. Sales",
   },
+  mail: {
+    noTemplates: "There are no templates available to send.",
+  },
 };

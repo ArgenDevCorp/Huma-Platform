@@ -4,8 +4,22 @@
 
 import { translate } from "@/lib/i18n";
 
-// It is the same contact shown in Administration ("¿Tenés alguna duda?").
+// HUMA's own contact addresses, the single place to change them (B4 T8). Administration
+// ("¿Tenés alguna duda?", "Hablar con ventas", medio de pago) and Humi read them from here.
+// They stay on the old shared mailbox until the own-domain mailboxes exist
+// (docs/plan/PENDIENTES-USUARIO.md, B4 T8): then only these two values change.
 export const SUPPORT_EMAIL = "opsbyhuma@gmail.com";
+export const SALES_EMAIL = "opsbyhuma@gmail.com";
+
+/** `mailto:` link (the user's own mail client, no Gmail compose window). */
+export function mailtoHref(to: string, subject?: string, body?: string): string {
+  const params = new URLSearchParams();
+  if (subject) params.set("subject", subject);
+  if (body) params.set("body", body);
+  // mailto expects %20, not the "+" URLSearchParams uses for spaces.
+  const query = params.toString().replace(/\+/g, "%20");
+  return `mailto:${to}${query ? `?${query}` : ""}`;
+}
 
 export type HumiLink = { label: string; to: string };
 export type HumiChoice =

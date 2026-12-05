@@ -236,6 +236,27 @@ export default {
       required: "Completá todos los campos obligatorios antes de enviar.",
       sendFailed: "No pudimos enviar tu solicitud. Probá de nuevo en unos minutos.",
     },
+    consentStart: "Acepto que HUMA use estos datos para contactarme, según la",
+    consentLink: "política de privacidad",
+    consentEnd: ".",
+    honeypotLabel: "Dejá este campo vacío",
+    captchaLoading: "Cargando verificación…",
+    demoRequest: {
+      description:
+        "Elegí el día y la franja que prefieras. Te escribimos para confirmar el horario exacto.",
+      pickSlot: "Franja horaria",
+      save: "Guardar preferencia",
+      selected: "Demo pedida para el {date} ({slot}). Te escribimos para confirmar el horario.",
+      change: "Cambiar",
+      remove: "Quitar",
+    },
+    errorsV2: {
+      consent: "Para enviar tenés que aceptar la política de privacidad.",
+      rateLimited: "Recibimos demasiadas solicitudes desde tu conexión. Probá de nuevo más tarde.",
+      captcha: "No pudimos verificar que no seas un robot. Probá de nuevo.",
+      captchaUnavailable:
+        "El formulario no está disponible en este momento. Escribinos más tarde, por favor.",
+    },
     sending: "Enviando...",
     submitHire: "Enviar solicitud",
     submitPartner: "Quiero ser partner",

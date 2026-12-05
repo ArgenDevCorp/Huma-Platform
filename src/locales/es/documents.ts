@@ -58,6 +58,10 @@ export default {
     toastTitle: "Recordatorio listo en Gmail para {name}",
     toastTo: "Para: {email}",
     toastNoEmail: "No encontramos su mail: completalo en Gmail.",
+    queuedTitle: "Recordatorio enviado a {name}",
+    queuedTo: "Le llega por mail a {email} en el próximo minuto.",
+    queuedNoEmail:
+      "No tiene mail laboral: si tiene uno personal, le llega ahí; si no, el recordatorio queda solo registrado.",
   },
   toast: {
     noStoredFile: "Este documento no tiene un archivo guardado en este navegador.",
