@@ -46,6 +46,14 @@ Ningún agente corre hasta terminar esto.
      nuevas distintas; el test de paridad lo confirma).
    - `src/components/dashboard-shell.tsx`: mantener el `OrganizationSwitcher` de #9.
 5. `bun install --frozen-lockfile`, `bun run check`, `bun run build`. Commit del merge y push.
+6. **Riesgo para el CI (verificar antes del PR):** el job "Database tests" de
+   `.github/workflows/ci.yml` arranca Supabase **sin** `storage-api`
+   (`supabase start -x studio,imgproxy,realtime,storage-api,...`). La migración de B3 inserta
+   en `storage.buckets` con `file_size_limit` y `allowed_mime_types`, crea políticas sobre
+   `storage.objects`, y los tests 12 a 17 usan Storage. Es probable que esas columnas las cree
+   `storage-api` con sus propias migraciones. Si es así, el job falla y bloquea el merge,
+   porque es un check obligatorio. Probarlo en un stack privado con el mismo `-x` del CI. Si
+   falla, sacar `storage-api` de esa lista en `ci.yml` y dejar el resto igual.
 
 ### T1. Verificar y completar Documentos — en paralelo con T2, esfuerzo medio
 
@@ -145,7 +153,11 @@ releen el archivo antes de editarlo y hacen cambios chicos.
   límites de uso de los tokens; evasión del rate limit (headers falsos, distribuido); qué puede
   alcanzar `anon` directo por PostgREST/RPC con la clave publicable; integridad del
   consentimiento; asignación masiva de campos; ids de otra organización; huecos de permisos en
-  las RPCs nuevas; cobertura de auditoría; fugas en el HTML del SSR; headers de caché.
+  las RPCs nuevas; cobertura de auditoría; fugas en el HTML del SSR; headers de caché. Además:
+  el token viaja en la URL de la página y también en la query de `resolvePreboardingFn`, que es
+  `GET` (`src/lib/preboarding.functions.ts`). Evaluar pasarla a `POST` y que la página no
+  cargue nada de terceros (el token se filtraría por `Referer`). El header `Referrer-Policy`
+  global queda para B10.
 
 ### T6. Cierre — coordinador
 

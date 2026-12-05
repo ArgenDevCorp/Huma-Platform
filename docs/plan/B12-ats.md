@@ -1,0 +1,139 @@
+# B12. ATS (reclutamiento): esquema y preguntas abiertas
+
+**Objetivo:** sumar un módulo de reclutamiento: vacantes, postulaciones con CV, un pipeline por
+etapas, evaluaciones de entrevistadores, entrevistas y mails a candidatos. Contratar a alguien
+lo convierte en empleado con el alta que ya existe (`hire_employee` de B2) y puede disparar el
+preboarding (B3).
+
+**Depende de:** B4 (mails a candidatos), B10 (antivirus para CVs, salida de Cloudflare Access,
+rate limit y Turnstile en lo público), B9 (permisos del módulo nuevo) y B8 (agendar
+entrevistas con calendarios; sin B8 alcanza con un `.ics`). B7 si el ATS es un add-on pago.
+
+Este documento es un **esquema**: el alcance depende de respuestas tuyas (al final). Antes de
+construir, la tarea T0 cierra esas preguntas y escribe el contrato (`docs/B12-DESIGN.md`) contra
+el código del momento.
+
+## Principios (no cambian con el alcance)
+
+1. **Los candidatos son de cada empresa.** HUMA es encargado del tratamiento y la empresa es la
+   responsable. No hay un banco de candidatos compartido entre empresas, ni se cruzan datos.
+2. **Retención con vencimiento.** Cada candidato tiene un `retention_until`. Pasada esa fecha se
+   borra (datos y archivos) con un cron de B4, salvo que haya consentido quedar en el banco de
+   talento de esa empresa, con su propio plazo. Para el plazo por defecto proponemos 12 meses, a
+   decidir con tu abogado.
+3. **No se piden datos sensibles** en formularios ni en el CV estructurado: salud, religión,
+   afiliación sindical o política, origen racial, vida sexual (son datos sensibles en la Ley
+   25.326). Tampoco foto, edad ni estado civil como campos. Las preguntas personalizadas por
+   vacante llevan un aviso que lo recuerda.
+4. **Los CVs van por la capa de archivos de B3** (bucket privado, URLs firmadas, descarga como
+   adjunto). **Ninguna persona abre un CV hasta que el antivirus de B10 lo marcó limpio.** Por
+   eso el portal público espera a B10.
+5. **La IA es opcional y no decide.** Si se activa, la IA solo extrae datos del CV y escribe un
+   resumen para quien recluta. Nunca da un puntaje de aptitud, nunca ordena candidatos y nunca
+   rechaza sola. Siempre revisa una persona, y el candidato lo sabe por el aviso de privacidad.
+   El Convenio 108+, que Argentina aprobó, reconoce el derecho a no ser objeto de decisiones
+   basadas solo en tratamiento automatizado. **Verificar con tu abogado.**
+6. **Lo público es la superficie de mayor riesgo del producto.** El portal y el formulario de
+   postulación se abren solo después de B10 y de un pentest externo.
+
+## Fases propuestas
+
+| Fase  | Qué incluye                                                                                                                                                      | Requisitos                 |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| B12.1 | **Interno:** vacantes, carga manual de candidatos y CVs, pipeline por etapas, evaluaciones, entrevistas, notas, historial, contratar → alta, mails a candidatos. | B4, B9, antivirus          |
+| B12.2 | **Portal público** por empresa con las vacantes abiertas y formulario de postulación con CV, consentimiento y aviso de privacidad de la empresa.                 | B10 completo + pentest     |
+| B12.3 | **IA opcional:** extracción del CV a campos estructurados y resumen, con revisión humana.                                                                        | Decisión de proveedor, DPA |
+| B12.4 | **Difusión:** publicar vacantes en portales externos (verificar qué ofrecen LinkedIn, Bumeran/ZonaJobs y Computrabajo: feeds XML o APIs para partners).          | A investigar               |
+
+## Modelo de datos preliminar
+
+Todas las tablas con `organization_id`, FKs compuestas, RLS forzado y escritura por RPC (patrón
+de B2). Módulo nuevo `recruiting` en el enum `app_module`: suma una columna a la matriz de
+permisos de B9 y una línea en los planes de B7.
+
+```text
+job_openings        título, área, sede, modalidad, tipo de contrato, descripción (markdown
+                    sanitizado), estado (draft | open | paused | closed), published_at,
+                    closes_at, hiring_manager (membership), rango salarial opcional + si se
+                    publica, preguntas personalizadas (jsonb), slug público
+pipeline_stages     etapas por empresa (plantilla) y copia por vacante; orden; tipo
+                    (applied | screening | interview | offer | hired | rejected)
+candidates          nombres, mail, teléfono, origen (portal, carga manual, referido),
+                    consentimientos (aviso aceptado, banco de talento), retention_until
+applications        candidato × vacante, etapa actual, estado, motivo de rechazo (lista fija),
+                    respuestas a las preguntas, fecha de postulación
+application_files   CV y adjuntos (referencia a la tabla de archivos de B3)
+evaluations         postulación × evaluador, criterios (jsonb), calificación, notas;
+                    cada evaluador ve las demás recién después de cargar la suya
+interviews          postulación, fecha, duración, entrevistadores, lugar o link
+application_events  historial (cambios de etapa, mails enviados, notas)
+ai_extractions      (B12.3) archivo, modelo, campos extraídos, resumen, revisado_por
+```
+
+## Integraciones con lo que ya existe
+
+- **Contratar:** una RPC `hire_candidate` que llama a la lógica de `hire_employee` (B2) con los
+  datos del candidato, marca la postulación como `hired`, cierra la vacante si se llenó y
+  opcionalmente emite el link de preboarding (B3). El CV pasa al legajo (B3) solo si la persona
+  lo acepta en el preboarding.
+- **Mails:** acuse de recibo, invitación a entrevista, rechazo y oferta por la cola de B4, con
+  plantillas por empresa.
+- **Entrevistas:** con B8, invitación de calendario a entrevistadores y candidato; sin B8, un
+  `.ics` adjunto.
+- **Analytics:** tiempo a contratar, fuentes, embudo por etapa y vacante.
+
+## IA (B12.3), si la activás
+
+Precios de la [página de precios de Anthropic](https://platform.claude.com/docs/en/about-claude/pricing)
+según la referencia del 2026-11-03 (verificarlos antes de decidir):
+
+| Modelo            | ID                  | Entrada / salida por millón de tokens                 |
+| ----------------- | ------------------- | ----------------------------------------------------- |
+| Claude Opus 5.5   | `claude-opus-5-5`   | USD 4 / USD 20 (lectura de caché USD 0,20)            |
+| Claude Sonnet 5.5 | `claude-sonnet-5-5` | USD 2 / USD 10 (lectura de caché USD 0,10)            |
+| Claude Haiku 5.5  | `claude-haiku-5-5`  | USD 0,10 / USD 0,50 (prompts de hasta 100 mil tokens) |
+
+- **Modelo por defecto: `claude-opus-5-5`.** Usar uno más barato es decisión tuya, después de
+  medir la calidad con un set de CVs de prueba.
+- **Extracción con salida estructurada** (`output_config.format` con un JSON Schema de los
+  campos permitidos, sin datos sensibles), con el PDF enviado como documento
+  ([límites](https://platform.claude.com/docs/en/build-with-claude/pdf-support): 32 MB y 600
+  páginas por request). Esfuerzo `low`. Las cargas masivas se pueden mandar por
+  [Message Batches](https://platform.claude.com/docs/en/build-with-claude/batch-processing), que
+  cuesta la mitad y responde de forma asíncrona.
+- **Rechazos del modelo:** revisar siempre `stop_reason` antes de leer la respuesta y activar el
+  fallback del servidor (`fallbacks: "default"` con la beta `server-side-fallback-2026-07-01`).
+- **Privacidad:** Anthropic pasa a ser subencargado (Estados Unidos). Hay que sumarlo a la lista
+  de subencargados (B10), firmar su DPA y pedir retención cero si se puede. Verificar la
+  elegibilidad de cada modelo y el parámetro `inference_geo`. La IA se activa **por empresa**,
+  apagada por defecto, y el aviso al candidato lo menciona.
+- **Inyección de instrucciones:** un CV puede traer texto que intente manipular al modelo. La
+  salida es solo el JSON validado contra el esquema, el modelo no tiene herramientas, y la
+  pantalla muestra el resultado como texto, sin links ni imágenes.
+
+## Tareas (cuando arranque el bloque)
+
+| Tarea                                                                                                                       | Esfuerzo        |
+| --------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| T0. Cerrar las preguntas de abajo con vos y escribir `docs/B12-DESIGN.md` (contrato de B12.1)                               | alto            |
+| T1. Migración y pgTAP de B12.1 (en paralelo con T2)                                                                         | alto (no bajar) |
+| T2. Server functions y hooks de B12.1 (en paralelo con T1)                                                                  | alto            |
+| T3. Pantallas: vacantes, pipeline tipo tablero, ficha del candidato, evaluaciones                                           | medio           |
+| T4. Contratar → alta y preboarding; mails por B4; retención con cron                                                        | alto            |
+| T5. Prueba de punta a punta y revisión de seguridad con dos enfoques (permisos y datos de candidatos; archivos y retención) | alto            |
+| B12.2 y B12.3 se planifican aparte, con su propio contrato, revisión de seguridad y pentest                                 | alto            |
+
+## Preguntas abiertas para vos
+
+1. ¿Portal en el dominio de HUMA (`.../careers/<empresa>`) o en un subdominio o dominio del
+   cliente? (Lo segundo suma certificados y verificación de dominio.)
+2. ¿Hace falta publicar en portales externos desde el día uno? ¿En cuáles?
+3. ¿Preguntas personalizadas por vacante? ¿Pruebas técnicas o cuestionarios?
+4. ¿Referidos internos (un empleado recomienda a alguien)?
+5. ¿Aprobación de vacantes antes de publicarlas (requisición con presupuesto)?
+6. ¿Quién ve qué? ¿Los hiring managers ven solo sus vacantes? ¿Los entrevistadores ven solo
+   las postulaciones donde entrevistan?
+7. ¿Plazo de retención por defecto y banco de talento? (Con tu abogado.)
+8. ¿IA sí o no? ¿Con qué proveedor?
+9. ¿El ATS está incluido en algún plan o es un add-on?
+10. ¿El portal tiene que estar en inglés además de español?
