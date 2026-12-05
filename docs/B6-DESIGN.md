@@ -563,3 +563,14 @@ paralelo con T2 una vez que T1 está mergeado en la rama, tocando solo sus archi
 ## 15. Variables de entorno
 
 Ninguna nueva: `LINK_SIGNING_SECRET`, `APP_URL`, `APP_ENV` y la configuración de mail de B4.
+
+## 16. Desvíos de la implementación (T1/T2)
+
+- `documents_file_immutable` permite pasar `signature_required` de false a true cuando el documento ya tiene archivo: lo necesita `send_document_for_signature` al reutilizar la fila del documento.
+- `document_rows` expone además `link_viewed_at` (vía `private.sig_link_info`) para que la UI muestre "abierto" sin otra consulta.
+- RPC extra `public.signature_evidence_file(p_token_hash, p_ip)` (service_role, con rate limit): la página pública descarga la constancia con el mismo token, sin sesión.
+- Destinatarios ya firmados antes de B6 quedan con `signed_at` (backfill) y sin constancia: no hay evidencia que reconstruir.
+- `src/lib/documents/hooks.ts` (archivo de T3): `markSigned` queda rechazando siempre hasta que T3 reemplace el botón, porque `mark_document_signed` se eliminó.
+- El escaneo en papel (`mark_document_signed_offline`) acepta los mismos tipos que el preboarding (PDF o imagen).
+- El código OTP no aparece en el asunto del mail (notificaciones en pantalla bloqueada).
+- Pendiente fuera de T1/T2: manifiesto `signatures: {signed, evidence}` de export-org.

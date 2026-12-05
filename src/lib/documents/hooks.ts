@@ -5,12 +5,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { DocCategorySlug } from "@/lib/doc-categories";
-import {
-  cancelDocumentFn,
-  createDocumentFn,
-  markDocumentSignedFn,
-  remindDocumentFn,
-} from "@/lib/documents.functions";
+import { cancelDocumentFn, createDocumentFn, remindDocumentFn } from "@/lib/documents.functions";
 import { toFormData } from "@/lib/files/to-form-data";
 import { downloadStoredFile, runFileAction } from "@/lib/files/hooks";
 import { documentsKeys, documentsQueryOptions, filesKeys } from "@/lib/files/queries";
@@ -93,12 +88,12 @@ export function useDocumentActions() {
         await invalidate();
         return result;
       },
-      /** Also files the signed document in the employee record (server, same transaction). */
-      markSigned: async (recipientId: string) => {
-        const result = await runFileAction(() => markDocumentSignedFn({ data: { recipientId } }));
-        await invalidate();
-        await queryClient.invalidateQueries({ queryKey: filesKeys.all(orgId) });
-        return result;
+      /**
+       * B6: the manual mark without proof no longer exists (only `signed_offline` with a scan,
+       * markDocumentSignedOfflineFn). Kept until B6 T3 replaces the button; always rejects.
+       */
+      markSigned: async (_recipientId: string): Promise<never> => {
+        throw new Error("invalid_transition");
       },
       download: (recipientId: string) => downloadStoredFile("document_recipient", recipientId),
     };

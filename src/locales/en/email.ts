@@ -68,4 +68,28 @@ export default {
     body: "You have not answered the survey “{campaign}” from {company} yet. If you already did, ignore this email.",
     cta: "Answer the survey",
   },
+  // B6: electronic acknowledgement (docs/B6-DESIGN.md §6). The code goes only in the body.
+  signatureRequest: {
+    subject: "{company} sent you a document to acknowledge",
+    body: '{company} sent you "{document}". Open it, read it and, if you agree, confirm your acknowledgement. The link is personal: do not forward it.',
+    message: "Message from {company}:",
+    cta: "View document",
+    expires: "The link expires on {date}.",
+  },
+  signatureReminder: {
+    subject: 'Reminder: "{document}" is waiting for your acknowledgement',
+    body: 'You have not acknowledged "{document}" from {company} yet. The link is personal: do not forward it.',
+    cta: "View document",
+  },
+  signatureOtp: {
+    subject: "Your {company} signing code",
+    body: "Your code is {code}. It expires in 10 minutes.",
+    ignore: "If you did not request it, ignore this email: nobody can sign without the code.",
+  },
+  signatureReceipt: {
+    subject: 'We recorded your acknowledgement of "{document}"',
+    body: "We recorded your acknowledgement on {date}. Document fingerprint (SHA-256): {sha}",
+    download: "You can download the document and the record from the link for 30 days.",
+    cta: "View record",
+  },
 };

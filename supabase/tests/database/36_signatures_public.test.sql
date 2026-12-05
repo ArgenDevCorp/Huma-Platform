@@ -122,7 +122,7 @@ create or replace function pg_temp.events(r uuid) returns text[] language sql se
   select coalesce(array_agg(type::text order by id), '{}') from public.signature_events where recipient_id = r;
 $$;
 
-select plan(48);
+select plan(50);
 
 -- ---------------------------------------------------------------------------
 -- Access
@@ -242,6 +242,11 @@ select is((select public.signature_attach_evidence(r1, jsonb_build_object('id', 
 select is((select public.signature_attach_evidence(r1, jsonb_build_object('id', gen_random_uuid())) from t),
   '73000000-0000-0000-0000-0000000000e1'::uuid, 'attach is idempotent');
 select is((select count(*)::int from public.signature_pending_evidence(100)), 0, 'nothing pending once attached');
+select is((select public.signature_evidence_file(h1, '10.1.0.2') ->> 'object_path' from t),
+  '10000000-0000-0000-0000-000000000001/employees/50000000-0000-0000-0000-000000000001/73000000-0000-0000-0000-0000000000e1',
+  'the signer downloads the constancia with the link');
+select is((select public.signature_evidence_file(h2, '10.1.0.3') ->> 'status' from t), 'not_ready',
+  'no constancia for an unsigned recipient');
 
 -- ---------------------------------------------------------------------------
 -- decline

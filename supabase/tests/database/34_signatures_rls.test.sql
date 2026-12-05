@@ -130,7 +130,7 @@ select is((select array_agg(p.proname::text order by p.proname) from pg_proc p j
         'signature_send_preview'], 'authenticated executes exactly the company RPCs');
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname like 'signature\_%' and has_function_privilege('service_role', p.oid, 'execute')),
-  array['signature_attach_evidence', 'signature_decline', 'signature_evidence_context', 'signature_pending_evidence',
+  array['signature_attach_evidence', 'signature_decline', 'signature_evidence_context', 'signature_evidence_file', 'signature_pending_evidence',
         'signature_request_otp', 'signature_resolve', 'signature_sign', 'signature_verify_otp', 'signature_view_document'],
   'service_role executes exactly the public flow RPCs');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace

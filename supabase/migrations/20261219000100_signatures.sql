@@ -919,6 +919,43 @@ begin
 end;
 $$;
 
+-- The signer's own constancia (signed, within the 30-day window). [B6 deviation: not in the
+-- design table; downloadSignatureEvidenceFn needs it.]
+create or replace function public.signature_evidence_file(p_token_hash text, p_ip inet)
+returns jsonb
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  l public.signature_links;
+  r public.document_recipients;
+  sf public.stored_files;
+  v_state text;
+begin
+  if not private.sig_invalid_ok(p_ip) then
+    return jsonb_build_object('status', 'rate_limited');
+  end if;
+  if p_token_hash ~ '^[0-9a-f]{64}$' then
+    select * into l from public.signature_links x where x.token_hash = p_token_hash;
+  end if;
+  if l.id is not null then
+    if not private.rate_limit_hit('sig:view:tok:' || l.token_hash, 30, 3600) then
+      return jsonb_build_object('status', 'rate_limited');
+    end if;
+    select * into r from public.document_recipients x where x.organization_id = l.organization_id and x.id = l.recipient_id;
+  end if;
+  v_state := private.sig_state(l, r);
+  if v_state = 'invalid' then
+    perform private.sig_count_invalid(p_ip);
+    return jsonb_build_object('status', 'invalid');
+  end if;
+  if v_state <> 'signed' or r.evidence_file_id is null then
+    return jsonb_build_object('status', 'not_ready');
+  end if;
+  select * into sf from public.stored_files x where x.organization_id = r.organization_id and x.id = r.evidence_file_id;
+  return jsonb_build_object('status', 'ok', 'object_path', sf.object_path, 'download_name', sf.original_name);
+end;
+$$;
+
 -- Replaces the live code (nonce + hash computed in the Worker) and queues the code mail.
 create or replace function public.signature_request_otp(
   p_token_hash text,
@@ -1606,6 +1643,7 @@ grant execute on function
 revoke all on function
   public.signature_resolve(text, inet),
   public.signature_view_document(text, inet, text),
+  public.signature_evidence_file(text, inet),
   public.signature_request_otp(text, text, text, inet, text),
   public.signature_verify_otp(text, text, inet, text),
   public.signature_sign(text, text, text, jsonb, inet, text),
@@ -1619,6 +1657,7 @@ revoke all on function
 grant execute on function
   public.signature_resolve(text, inet),
   public.signature_view_document(text, inet, text),
+  public.signature_evidence_file(text, inet),
   public.signature_request_otp(text, text, text, inet, text),
   public.signature_verify_otp(text, text, inet, text),
   public.signature_sign(text, text, text, jsonb, inet, text),

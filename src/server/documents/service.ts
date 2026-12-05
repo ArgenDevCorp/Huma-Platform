@@ -1,6 +1,6 @@
 /**
- * Documents sent for signature (design 3.2). E-signature stays manual: HR marks a recipient as
- * signed and the RPC files the record entry in the same transaction.
+ * Documents (B3 design 3.2). Electronic acknowledgement (B6) lives in
+ * `src/server/signatures/service.ts`; `create_document` stays for informative documents.
  */
 import type { DocCategorySlug } from "@/lib/doc-categories";
 import { DOCUMENT_COLUMNS, toDocumentRow } from "@/lib/files/mapping";
@@ -87,7 +87,13 @@ export async function remindDocument(
     p_recipient: recipientId,
     p_ip: ctx.ip,
   });
-  if (error) failFileDb(error, "remind_document");
+  if (error) {
+    // B6: 1 reminder per hour and 3 per day per recipient.
+    if (error.code === "P0001" && /rate_limited/.test(error.message ?? "")) {
+      throw new FileError("rate_limited");
+    }
+    failFileDb(error, "remind_document");
+  }
   return { remindedAt: String(data) };
 }
 
@@ -102,17 +108,4 @@ export async function cancelDocument(
   });
   if (error) failFileDb(error, "cancel_document");
   return { ok: true };
-}
-
-export async function markDocumentSigned(
-  ctx: PeopleContext,
-  recipientId: string,
-): Promise<{ signedOn: string }> {
-  const { data, error } = await ctx.db.rpc("mark_document_signed", {
-    p_org: ctx.orgId,
-    p_recipient: recipientId,
-    p_ip: ctx.ip,
-  });
-  if (error) failFileDb(error, "mark_document_signed");
-  return { signedOn: String(data) };
 }
