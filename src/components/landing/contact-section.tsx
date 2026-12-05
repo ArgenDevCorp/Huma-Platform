@@ -30,6 +30,7 @@ import {
 } from "@/lib/contact.functions";
 import { INTEREST_OPTIONS } from "@/lib/pricing";
 import { useT } from "@/lib/i18n";
+import { loadTurnstile, type TurnstileApi } from "@/lib/turnstile-loader";
 
 // Values are sent as-is to the internal lead inbox; only the labels are translated.
 const COUNTRIES = [
@@ -300,44 +301,6 @@ function DemoSummary({
 }
 
 /* ---------- Turnstile ---------- */
-
-type TurnstileApi = {
-  render: (
-    el: HTMLElement,
-    options: {
-      sitekey: string;
-      callback: (token: string) => void;
-      "expired-callback": () => void;
-      "error-callback": () => void;
-      language?: string;
-    },
-  ) => string;
-  reset: (id: string) => void;
-  remove: (id: string) => void;
-};
-
-const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-let turnstileLoading: Promise<TurnstileApi> | null = null;
-
-/** Injected with createElement so the CSP `strict-dynamic` trusts it. */
-function loadTurnstile(): Promise<TurnstileApi> {
-  const w = window as unknown as { turnstile?: TurnstileApi };
-  if (w.turnstile) return Promise.resolve(w.turnstile);
-  if (!turnstileLoading) {
-    turnstileLoading = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = TURNSTILE_SCRIPT;
-      script.async = true;
-      script.onload = () => (w.turnstile ? resolve(w.turnstile) : reject(new Error("turnstile")));
-      script.onerror = () => {
-        turnstileLoading = null;
-        reject(new Error("turnstile"));
-      };
-      document.head.appendChild(script);
-    });
-  }
-  return turnstileLoading;
-}
 
 /** Site key from the server (undefined = loading, null = not configured here). */
 function useContactConfig() {
