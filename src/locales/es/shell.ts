@@ -109,4 +109,6 @@ export default {
     anniversary: "Aniversario",
     firstMonth: "Primer mes",
   },
+  switchOrganization: "Cambiar de empresa",
+  switchOrganizationError: "No se pudo cambiar de empresa. Probá de nuevo.",
 };
