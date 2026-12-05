@@ -199,9 +199,10 @@ function HomeNews() {
   const { t, lang } = useT();
   const access = useModuleAccess();
   const orgDay = useOrgToday();
-  const { data } = useHomeNews();
+  const { data, isError } = useHomeNews();
   const today = data?.today ?? orgDay;
-  const news: NewsItem[] | null = data?.items ?? null;
+  // A failed fetch shows the empty state instead of loading placeholders forever.
+  const news: NewsItem[] | null = data?.items ?? (isError ? [] : null);
   // The greeting name lives in the browser: it is read on mount.
   const [name, setName] = useState("");
   useEffect(() => {
