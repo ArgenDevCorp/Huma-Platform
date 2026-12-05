@@ -25,7 +25,7 @@ export function AbsentPanel() {
   const [period, setPeriod] = useState<AbsentPeriod>("today");
   const [department, setDepartment] = useState<string>("");
   const { data, isError } = useAbsentPanel(period, department || null);
-  const items = data?.items ?? (isError ? [] : null);
+  const items = data?.items ?? null;
 
   return (
     <Card className="p-5" id="absences">
@@ -82,14 +82,21 @@ export function AbsentPanel() {
           ))}
         </NativeSelect>
       </div>
-      {items === null ? (
+      {isError && !data ? (
+        <p
+          role="alert"
+          className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-destructive"
+        >
+          {t("absences.home.loadError")}
+        </p>
+      ) : items === null ? (
         <div className="h-16 animate-pulse rounded-2xl bg-muted/60" />
       ) : items.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
           {t("absences.home.empty")}
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="max-h-96 space-y-2 overflow-y-auto">
           {items.map((a) => (
             <li
               key={a.id}

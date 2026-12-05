@@ -153,5 +153,6 @@ export default {
     all: "Ver ausencias",
     allDepartments: "Todas las áreas",
     until: "hasta el {date}",
+    loadError: "No pudimos cargar las ausencias. Probá de nuevo.",
   },
 };

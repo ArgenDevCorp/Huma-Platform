@@ -84,6 +84,17 @@ export function toAbsenceSlot(r: Raw): AbsenceSlot {
   };
 }
 
+function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const row of rows) {
+    const k = key(row);
+    const list = out.get(k);
+    if (list) list.push(row);
+    else out.set(k, [row]);
+  }
+  return out;
+}
+
 function rosterIndex(rows: RosterRow[]) {
   return new Map(rows.map((r) => [r.id, r]));
 }
@@ -294,8 +305,11 @@ export async function getVacationBalances(
       p.hireDate <= yearEnd &&
       (!p.exitDate || p.exitDate >= yearStart),
   );
+  // Grouped once per employee: large organizations would otherwise scan every row per person.
+  const absencesByEmployee = groupBy(absences, (a) => String(a.employee_id));
+  const adjustmentsByEmployee = groupBy(adjustmentRows, (a) => a.employeeId);
   const balances = people.map((p) => {
-    const own = absences.filter((a) => String(a.employee_id) === p.id);
+    const own = absencesByEmployee.get(p.id) ?? [];
     const b = vacationBalance({
       year: input.year,
       hireDate: p.hireDate,
@@ -306,7 +320,7 @@ export async function getVacationBalances(
         halfDay: halfDay(a.half_day),
         countsAgainstBalance: counting.has(String(a.type_id)),
       })),
-      adjustments: adjustmentRows.filter((a) => a.employeeId === p.id).map((a) => a.days),
+      adjustments: (adjustmentsByEmployee.get(p.id) ?? []).map((a) => a.days),
     });
     return {
       ...b,
