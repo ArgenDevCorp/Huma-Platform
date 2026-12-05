@@ -12,6 +12,7 @@ export default {
     templates: "Plantillas",
     absences: "Ausencias",
     admin: "Administración",
+    orgChart: "Organigrama",
     settings: "Ajustes",
   },
   openMenu: "Abrir menú",
