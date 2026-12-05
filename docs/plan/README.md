@@ -5,13 +5,13 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 
 ## Dónde estamos
 
-| Bloque                              | Estado                                                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| B0. Pipeline propio y CI            | Hecho. GitHub Actions, `main` protegida, staging automático, producción manual.                               |
-| B1. Auth, organizaciones y permisos | Hecho. Falta MFA (pasa a B10) y la pantalla de permisos por módulo (pasa a B9).                               |
-| B2. Personas y ciclo de vida en DB  | Hecho y en staging. Falta el cifrado de datos sensibles (pasa a B10).                                         |
-| B3. Archivos y preboarding real     | **En curso**: código casi completo en la rama `feat/b3-files-preboarding`, sin commitear. Ver `B3-cierre.md`. |
-| Extras ya en `main`                 | #8 (tolera `SUPABASE_URL` con `/rest/v1/`) y #9 (selector de empresa).                                        |
+| Bloque                              | Estado                                                                                                                                                                                               |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B0. Pipeline propio y CI            | Hecho. GitHub Actions, `main` protegida, staging automático, producción manual.                                                                                                                      |
+| B1. Auth, organizaciones y permisos | Hecho. Falta MFA (pasa a B10) y la pantalla de permisos por módulo (pasa a B9).                                                                                                                      |
+| B2. Personas y ciclo de vida en DB  | Hecho y en staging. Falta el cifrado de datos sensibles (pasa a B10).                                                                                                                                |
+| B3. Archivos y preboarding real     | **En curso.** El código está casi completo en la rama `feat/b3-files-preboarding`, sin commitear. El workflow que lo verificaba se cortó con la sesión anterior y no se relanzó. Ver `B3-cierre.md`. |
+| Extras ya en `main`                 | #8 (tolera `SUPABASE_URL` con `/rest/v1/`) y #9 (selector de empresa).                                                                                                                               |
 
 ## Cómo usar este plan
 
@@ -25,60 +25,66 @@ el proyecto antes de tener backend y quedan como referencia histórica.
    exclusivos. El resto va en orden.
 5. Los bloques lejanos (B5 en adelante) empiezan con una tarea de **contrato** que fija los
    archivos y nombres exactos, porque el código va a cambiar antes. Lo que nunca se probó en
-   este repo (cron en Workers, rate limiting de Cloudflare, nonces de CSP, Sentry con Nitro)
-   entra como **prueba de concepto** con resultado sí/no antes de construir encima.
-6. Los datos de proveedores (precios, APIs, límites) llevan la fuente. Lo que dice "verificar"
-   hay que confirmarlo antes de usarlo. Los temas legales son decisiones tuyas con tu abogado,
-   no tareas para agentes.
+   este repo (cron en Workers, nonces de CSP, Sentry con Nitro, antivirus, cambio de monto en
+   Mercado Pago) entra como **prueba de concepto** con resultado sí/no antes de construir encima.
+6. Los datos de proveedores (precios, APIs, límites) están con su link en
+   **[`fuentes-externas.md`](./fuentes-externas.md)**. Lo que dice "verificar" hay que
+   confirmarlo antes de usarlo. Los temas legales son decisiones tuyas con tu abogado o
+   contador, no tareas para agentes.
 
 ## Bloques
 
-| Bloque | Archivo                                                              | Qué resuelve                                                                                        | Depende de              |
-| ------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------- |
-| B3     | [`B3-cierre.md`](./B3-cierre.md)                                     | Terminar, verificar y mergear archivos, documentos y preboarding.                                   | —                       |
-| B9     | [`B9-administracion.md`](./B9-administracion.md)                     | Pantalla real de permisos por módulo, áreas y sedes, datos de la empresa en la base.                | B3                      |
-| B4     | [`B4-mail.md`](./B4-mail.md)                                         | Mail transaccional con dominio propio, cron, invitaciones y "olvidé mi contraseña" por mail.        | B3 (B9 recomendado)     |
-| B10    | [`B10-seguridad-y-lanzamiento.md`](./B10-seguridad-y-lanzamiento.md) | MFA, cifrado de datos sensibles, headers, rate limit, backups, observabilidad, producción, legales. | B4 (parte en paralelo)  |
-| B5     | [`B5-encuestas.md`](./B5-encuestas.md)                               | Encuestas reales con link público, anonimato y resultados en el servidor.                           | B4                      |
-| B6     | [`B6-firma.md`](./B6-firma.md)                                       | Firma electrónica con proveedor y webhook.                                                          | B3, B4, decisión legal  |
-| B7     | [`B7-cobros.md`](./B7-cobros.md)                                     | Planes aplicados en el servidor, cobro recurrente, facturación.                                     | B9, decisiones fiscales |
-| B8     | [`B8-integraciones.md`](./B8-integraciones.md)                       | Calendarios, feriados, revocación de accesos, Humi con IA.                                          | B4, B9                  |
-| B11    | [`B11-calidad.md`](./B11-calidad.md)                                 | Deuda técnica, herramientas para agentes, E2E en CI.                                                | Continuo                |
-| B12    | [`B12-ats.md`](./B12-ats.md)                                         | Módulo de reclutamiento: esquema y preguntas abiertas.                                              | B4, B10, B8             |
+| Bloque | Archivo                                                              | Qué resuelve                                                                                               | Depende de               |
+| ------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------ |
+| B3     | [`B3-cierre.md`](./B3-cierre.md)                                     | Terminar, verificar y mergear archivos, documentos y preboarding.                                          | —                        |
+| B11    | [`B11-calidad.md`](./B11-calidad.md)                                 | Herramientas para agentes, test de seguridad de la base, deuda técnica, prueba de humo en el CI.           | Continuo                 |
+| B9     | [`B9-administracion.md`](./B9-administracion.md)                     | Pantalla real de permisos por módulo, áreas y sedes, datos e imagen de la empresa en la base.              | B3                       |
+| B4     | [`B4-mail.md`](./B4-mail.md)                                         | Mail con dominio propio, cola de envíos, cron, invitaciones y "olvidé mi contraseña" por mail, contacto.   | B3 (B9 recomendado)      |
+| B10    | [`B10-seguridad-y-lanzamiento.md`](./B10-seguridad-y-lanzamiento.md) | MFA, cifrado, headers, límites, backups, antivirus, observabilidad, producción, salida de Access, legales. | B4 (parte A en paralelo) |
+| B5     | [`B5-encuestas.md`](./B5-encuestas.md)                               | Encuestas reales con link personal, anonimato y resultados calculados en el servidor.                      | B4                       |
+| B6     | [`B6-firma.md`](./B6-firma.md)                                       | Firma electrónica con proveedor y webhook verificado.                                                      | B3, B4, decisión legal   |
+| B7     | [`B7-cobros.md`](./B7-cobros.md)                                     | Planes aplicados en el servidor, cobro recurrente con Mercado Pago, factura de ARCA.                       | B9, decisiones fiscales  |
+| B8     | [`B8-integraciones.md`](./B8-integraciones.md)                       | Calendario en la base, feriados, feed ICS, revocación de accesos, Humi con IA.                             | B4, B9 (C: B10)          |
+| B12    | [`B12-ats.md`](./B12-ats.md)                                         | Módulo de reclutamiento: esquema, fases y preguntas abiertas.                                              | B4, B9, B10 (B8)         |
 
 ## Orden recomendado
 
-1. **B3 cierre** (ahora).
-2. **B9 Administración**: sin la pantalla de permisos, cada miembro nuevo que no sea admin
+1. **B3 cierre** (ahora). Ojo con el riesgo del CI que describe su T0, paso 6.
+2. **B11, tareas T1 a T3** (stack privado para agentes, guarda del bootstrap, test de
+   seguridad de la base y pgTAP sin base vacía): son chicas y hacen más seguro todo lo que
+   sigue.
+3. **B9 Administración:** sin la pantalla de permisos, cada miembro nuevo que no sea admin
    necesita que alguien edite la base a mano. Además, el nombre y el logo de la empresa se
    necesitan en los mails (B4) y en las facturas (B7).
-3. **B4 Mail**: destraba invitaciones por mail, "olvidé mi contraseña", recordatorios,
-   encuestas (B5), avisos de firma (B6) y el ATS.
-4. **B10 Seguridad y lanzamiento**: las partes independientes (headers, MFA, Sentry,
-   Dependabot) pueden ir en paralelo con B4. El resto (proyecto de producción, backups,
-   textos legales, sacar Access) va justo antes del primer cliente.
-5. **Primer cliente piloto** posible acá: B3 + B9 + B4 + B10. El cobro puede ser manual
+4. **B4 Mail**, y en paralelo **B10 parte A** (headers, límites, MFA, cadena de suministro).
+5. **B10 partes B y C** (cifrado **antes** de tener datos reales, backups, antivirus,
+   observabilidad), y después la **parte D** (producción, legales, salida de Access).
+6. **Primer cliente piloto** posible acá: B3 + B9 + B4 + B10. El cobro puede ser manual
    (factura de ARCA hecha a mano) hasta B7.
-6. **B5 Encuestas**, **B6 Firma**, **B7 Cobros**, **B8 Integraciones**, en ese orden o según
+7. **B5 Encuestas**, **B6 Firma**, **B7 Cobros** y **B8 Integraciones**, en ese orden o según
    lo que pidan los pilotos.
-7. **B12 ATS** cuando el núcleo esté estable.
-8. **B11** se intercala: su primera tarea (script de stack privado y guard del bootstrap)
-   conviene hacerla antes de B9.
+8. **B12 ATS** cuando el núcleo esté estable. Su portal público espera a B10 y a un pentest.
+9. El resto de **B11** se intercala cuando haya lugar (T4 antes de abrir a clientes).
 
 ## Decisiones que tenés que tomar (y para cuándo)
 
-Se completan en cada bloque; este es el resumen.
+Cada bloque las detalla; este es el resumen.
 
-| Decisión                                                                                | Para    |
-| --------------------------------------------------------------------------------------- | ------- |
-| Proveedor de mail (Resend o Postmark) y dominio desde el que salen los mails            | B4      |
-| ¿Comprar un dominio de marca para HUMA antes de B4/B10, o seguir con `sekai.com.ar`?    | B4      |
-| Pasar Supabase a Pro y contratar PITR (backups a un punto en el tiempo)                 | B10     |
-| Proveedor de KMS para cifrar datos sensibles (AWS o GCP)                                | B10     |
-| Sentry sí o no (es un subencargado con datos fuera de la región)                        | B10     |
-| Textos legales, DPA y lista de subencargados, con tu abogado                            | B10     |
-| Proveedor de firma y qué documentos se firman con qué tipo de firma (abogado)           | B6      |
-| Entidad que cobra, condición fiscal, Mercado Pago y facturación ARCA                    | B7      |
-| Fuente de feriados y apps de Google/Microsoft (la verificación de Google tarda semanas) | B8      |
-| Proveedor de IA para Humi y el ATS                                                      | B8, B12 |
-| Alcance del ATS (portal público, banco de candidatos por empresa, IA)                   | B12     |
+| Decisión                                                                                                  | Para      |
+| --------------------------------------------------------------------------------------------------------- | --------- |
+| Renombrar tu `.dev.vars` de staging a `.dev.vars.staging` (protege contra agentes que lo lean sin querer) | Ya        |
+| Proveedor de mail: **recomendado Resend** (webhooks firmados, idempotencia, gratis hasta 3.000/mes)       | B4        |
+| ¿Dominio de marca para HUMA o seguir con `sekai.com.ar`? (cambiarlo después cuesta reputación de mail)    | B4        |
+| Casillas propias para soporte, ventas, legales y seguridad (reemplazan `opsbyhuma@gmail.com`)             | B4 / B10  |
+| Workers Paid en Cloudflare (cron con más CPU, Logpush)                                                    | B4        |
+| Supabase Pro + PITR de 7 días en producción (desde USD 25 + unos USD 100 por mes)                         | B10       |
+| Clave maestra del cifrado: secret del Worker (recomendado para el piloto) o KMS externo                   | B10       |
+| Sentry sí o no; servicio de monitoreo externo                                                             | B10       |
+| Textos legales, DPA, subencargados, transferencias internacionales y AAIP, con tu abogado                 | B10       |
+| Pentest externo: cuándo y con quién                                                                       | B10 / B12 |
+| Texto de anonimato de encuestas (con tu abogado) y la palabra "IA" en landing y precios                   | B5        |
+| Tipos de firma por documento y recibos de sueldo firmados (con tu abogado); proveedor de firma            | B6        |
+| Quién factura, condición frente al IVA, moneda de cobro, qué es "empleado activo", mora (con tu contador) | B7        |
+| Revocación de accesos de Google y Microsoft (trámite de publisher verification de Microsoft)              | B8        |
+| IA en Humi y en el ATS: sí o no, modelo y arquitectura                                                    | B8 / B12  |
+| Alcance del ATS (10 preguntas en su archivo)                                                              | B12       |
