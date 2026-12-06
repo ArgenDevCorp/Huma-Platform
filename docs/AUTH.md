@@ -76,6 +76,23 @@ Nómina y Legajos (las rutas viejas redirigen con 307). Se entra con `payroll:vi
   `onboarding` y `offboarding` view (la vista `employee_roster` la usa para el mail personal), y
   con `records:view` el `exitType` del evento `offboarding_started` sigue legible por la API.
 
+### Feriados y convenios (B17)
+
+La UI solo oculta; cada server function y cada RPC vuelve a chequear el permiso.
+
+- Regiones, ajustes de la empresa y provincia de las sedes: cualquier miembro puede leerlos.
+  Para cambiar la provincia de una sede hace falta `payroll:edit` o `absences:edit`.
+- Catálogo de feriados en Ajustes: `calendar:view` o `absences:view`. Feriados del Calendario e
+  Inicio: además `home:view`.
+- Días propios, excepciones y ajustes de la empresa: `calendar:edit` o `absences:edit`.
+  `ledger_start_year` solo con `absences:edit`.
+- Convenios: leer con `absences`, `payroll` o `records` view. Crear, editar, archivar, días del
+  gremio y predeterminados con `absences:edit`. Asignar a personas con `absences`, `records` o
+  `payroll` edit.
+- Saldos de vacaciones: `absences:view`. La vista previa de días (`previewAbsenceDaysFn`) pide
+  `absences:view` o la edición de quien carga; el saldo solo vuelve con `absences:view`.
+- Afiliación sindical: nunca se guarda. La categoría del convenio es texto libre con aviso.
+
 ## Cómo crear la primera organización en staging
 
 El registro público está deshabilitado: la primera persona entra con una invitación de

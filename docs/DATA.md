@@ -108,8 +108,28 @@ Reglas principales:
   `absences:view` (si no, "Ausente") y nunca notas ni comprobante. El comprobante es un
   `employee_files` con `source = 'absence'` en la carpeta Licencias (solo `records:view`).
   Sin campo de diagnóstico; las notas no van al `audit_log`.
-- **Saldo de vacaciones (supuestos v1, revisarlos con el contador).** Se calcula en el
-  servidor (`src/lib/absences/vacation-balance.ts`) por año calendario: antigüedad al 31/12 →
+- **Feriados y convenios (B17).**
+  - Tablas: `holidays` y `holiday_regions` (catálogo **global**, sin `organization_id`, de solo
+    lectura para todos; es la única excepción a la regla de tablas por empresa),
+    `org_time_off_settings`, `org_holidays`, `org_holiday_overrides`, la región de `locations`
+    (`country_code`, `subdivision_code`), `labor_agreements`, `labor_agreement_days`,
+    `labor_agreement_defaults` y `employee_labor_agreements`. Todo se escribe por RPC security
+    definer con auditoría.
+  - Días libres de una persona: `private.employee_days_off` y su espejo en TS
+    (`applicableDaysOff`). Cuentan los feriados de su región, los días propios de la empresa, los
+    no laborables según la empresa, el convenio o la excepción por fecha, y los días del gremio.
+  - Período vacacional (supuestos a revisar con el contador): del 1/10 al 30/4, vence el 31/5 del
+    año siguiente, arrastre automático de hasta 1/3 del derecho y medio día como unidad de
+    redondeo. El saldo es un ledger por período desde `ledger_start_year`
+    (`src/lib/absences/period-balance.ts`). Cada ajuste tiene un tipo: corrección, arrastre o
+    apertura.
+  - Art. 151: los días hábiles trabajados **descuentan feriados**, y los tipos con
+    `counts_as_worked` cuentan como trabajados. Esto corrige el texto anterior de este documento.
+  - Proceso anual de feriados: editar `supabase/holidays/AR.json`, correr
+    `bun run holidays:check -- --country AR --years <años>` contra ArgentinaDatos, y después
+    `bun run holidays:sql` para generar una migración nueva de siembra.
+- **Saldo de vacaciones (supuestos v1, reemplazado por B17: ver arriba).** Se calculaba en el
+  servidor por año calendario: antigüedad al 31/12 →
   14 / 21 / 28 / 35 días corridos (con 5, 10 y 20 años exactos ya corresponde el tramo
   superior; la letra del art. 150 "no exceda de 5 años" dejaría 14 días con 5 años justos).
   Art. 151: si los días hábiles trabajados (lunes a viernes, **sin feriados** porque no están

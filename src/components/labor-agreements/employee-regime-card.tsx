@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useCountryName } from "@/components/settings/location-region-select";
 import { useT } from "@/lib/i18n";
 import {
   useAgreementAccess,
@@ -25,6 +26,7 @@ const selectClass =
 export function EmployeeRegimeCard({ employeeId }: { employeeId: string }) {
   const { t } = useT();
   const access = useAgreementAccess();
+  const countryName = useCountryName();
   const regime = useEmployeeRegime(employeeId, access.canView);
   const list = useLaborAgreements(access.canAssign);
   const { assign, deleteAssignment } = useAgreementMutations();
@@ -34,7 +36,8 @@ export function EmployeeRegimeCard({ employeeId }: { employeeId: string }) {
   if (!access.canView || !regime.data) return null;
   const r = regime.data;
   const onError = (err: unknown) => toast.error(t(`people.errors.${peopleErrorCode(err)}`));
-  const region = r.region.subdivisionName ?? r.region.subdivisionCode ?? r.region.countryCode;
+  const country = countryName(r.region.countryCode);
+  const region = r.region.subdivisionName ? `${r.region.subdivisionName}, ${country}` : country;
 
   return (
     <Card className="space-y-3 p-4">
@@ -71,13 +74,10 @@ export function EmployeeRegimeCard({ employeeId }: { employeeId: string }) {
           <dt className="text-xs text-muted-foreground">{t("laborAgreements.regime.region")}</dt>
           <dd>{region}</dd>
         </div>
-        <div>
-          <dt className="sr-only">
-            {t("laborAgreements.regime.seniority", { count: r.seniorityYears })}
-          </dt>
-          <dd>{t("laborAgreements.regime.seniority", { count: r.seniorityYears })}</dd>
-        </div>
       </dl>
+      <p className="text-sm">
+        {t("laborAgreements.regime.seniority", { count: r.seniorityYears })}
+      </p>
       <div className="space-y-1">
         <p className="text-sm font-medium">{t("laborAgreements.regime.history")}</p>
         {r.history.length === 0 ? (

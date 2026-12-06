@@ -698,9 +698,7 @@ bloquea **ofrecer encuestas a clientes**.
   en v1. Detalle en el PR "B13 D: vacaciones y licencias".
 - **Antigüedad justa de 5/10/20 años:** se aplica el tramo superior como pediste; la letra del
   art. 150 LCT daría el tramo inferior. Confirmalo con tu contador o abogado.
-- **Feriados:** no están en la base; el requisito de días trabajados del art. 151 cuenta lunes a
-  viernes sin descontar feriados. Decidir si se agrega una tabla de feriados. **Planificado en
-  B17** (`B17-feriados-convenios.md`): ver la sección B17 al final.
+- **Feriados:** **resuelto en B17.** El art. 151 ya descuenta feriados (ver la sección B17).
 
 ### B13 C — Alertas para líderes
 
@@ -751,6 +749,13 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
 - **(revisión)** No guardar afiliación sindical (dato sensible); contratistas y pasantes con el
   saldo de hoy y la marca "revisar".
 - ¿Asignar convenio con `records:edit` (cambia saldo y nómina) o solo con `payroll:edit`?
+  **Por defecto:** con `absences`, `records` o `payroll` edit.
+- **(B17, a revisar)** Las plantillas tienen datos sin verificar y la app las marca "A revisar".
+  Ejemplo: el Día del Empleado de Comercio 2026 se propone el 26/9, y una fuente dice que se
+  pasó al lunes 28/9. Corregilo en "Días del gremio" o confirmalo con tu contador.
+- **(B17, pendiente)** Medir `getVacationBalancesFn` y `previewAbsenceDaysFn` en el Worker con
+  una empresa de unas 2.000 personas. Si no entran en Workers Free (50 subrequests, 10 ms de
+  CPU), hay que pasar a **Workers Paid**. Los saldos ya se piden de a 50 personas por página.
 
 ### B14 — Autoservicio de ausencias y portal del colaborador
 

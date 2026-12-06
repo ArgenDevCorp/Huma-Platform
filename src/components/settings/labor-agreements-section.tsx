@@ -114,7 +114,7 @@ export function LaborAgreementsSection() {
                     </span>
                   </div>
                   {a.needsReview && (
-                    <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                    <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 [overflow-wrap:anywhere]">
                       {t("laborAgreements.needsReviewBand")} {a.sources.join(", ")}
                     </p>
                   )}
