@@ -8,7 +8,7 @@
  */
 import {
   consentText,
-  CONSENT_VERSION,
+  consentVersion,
   sha256Text,
   type ConsentLocale,
 } from "@/lib/signatures/consent";
@@ -110,6 +110,7 @@ export async function resolveSignature(
     },
     document: {
       name: str(doc.name),
+      kind: str(doc.kind) === "payslip" ? "payslip" : "document",
       message: str(doc.message) || null,
       sha256: sha,
       sizeBytes: typeof doc.sizeBytes === "number" ? doc.sizeBytes : null,
@@ -278,11 +279,17 @@ export async function signDocument(
   // stored is exactly what was shown, never a text the client made up.
   const resolved = await resolveSignature(input.token, client.ip, deps);
   if (resolved.status !== "pending") return { status: resolved.status };
-  const expected = consentText(input.consentLocale, {
-    orgName: resolved.org.displayName,
-    documentName: resolved.document.name,
-    sha256: resolved.document.sha256,
-  });
+  // B15: text and version follow the kind read from the database (decision 29).
+  const kind = resolved.document.kind;
+  const expected = consentText(
+    input.consentLocale,
+    {
+      orgName: resolved.org.displayName,
+      documentName: resolved.document.name,
+      sha256: resolved.document.sha256,
+    },
+    kind,
+  );
   if (expected !== input.consentText) return { status: "consent_mismatch" };
 
   const r = await call(deps, "signature_sign", {
@@ -290,7 +297,7 @@ export async function signDocument(
     p_document_sha256: input.documentSha256,
     p_signed_name: input.signedName,
     p_consent: {
-      version: CONSENT_VERSION,
+      version: consentVersion(kind),
       locale: input.consentLocale,
       text: expected,
       textSha256: await sha256Text(expected),

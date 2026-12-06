@@ -32,6 +32,8 @@ export const evidenceContextSchema = z.object({
   }),
   document: z.object({
     name: text,
+    /** B15: `payslip` for payslip batches (signature_evidence_context). */
+    kind: z.enum(["payslip", "document"]).nullish(),
     category: text,
     sizeBytes: z.number().nullish(),
     sentAt: text,
@@ -151,7 +153,9 @@ export async function buildEvidencePdf(
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const mono = await pdf.embedFont(StandardFonts.Courier);
-  const title = winAnsiSafe(`${t.title} – ${ctx.document.name}`).slice(0, 250);
+  const payslip = ctx.document.kind === "payslip";
+  const heading = payslip ? t.payslipTitle : t.title;
+  const title = winAnsiSafe(`${heading} – ${ctx.document.name}`).slice(0, 250);
   pdf.setTitle(title);
   pdf.setProducer("HUMA");
   pdf.setCreator("HUMA");
@@ -215,12 +219,12 @@ export async function buildEvidencePdf(
     write(value || "-", { font, size: 10, indent: 10 });
   };
 
-  write(t.title, { font: bold, size: 16 });
+  write(heading, { font: bold, size: 16 });
   write(ctx.org.displayName || ctx.org.name, { font: bold, size: 12 });
   const legal = [ctx.org.legalName, ctx.org.taxId].filter(Boolean).join(" · ");
   if (legal) write(legal, { size: 9, color: gray });
 
-  section(t.documentSection);
+  section(payslip ? t.payslipSection : t.documentSection);
   field(t.documentName, ctx.document.name);
   field(t.category, ctx.document.category);
   field(t.size, size(ctx.document.sizeBytes));

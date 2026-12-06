@@ -58,11 +58,16 @@ export function SigningFlow({
   const step = currentStep(signature, { viewed, codeSent, verified });
   const email = signature.signer.emailMasked;
   const consentLocale = lang === "en" ? "en" : "es";
-  const consent = consentText(consentLocale, {
-    orgName: signature.org.displayName,
-    documentName: signature.document.name,
-    sha256: signature.document.sha256,
-  });
+  const payslip = signature.document.kind === "payslip";
+  const consent = consentText(
+    consentLocale,
+    {
+      orgName: signature.org.displayName,
+      documentName: signature.document.name,
+      sha256: signature.document.sha256,
+    },
+    signature.document.kind,
+  );
 
   const terminal = (status: string) => {
     if (!TERMINAL.has(status)) return false;
@@ -171,7 +176,9 @@ export function SigningFlow({
   return (
     <div className="space-y-4">
       <Card className="space-y-3 p-6">
-        <h2 className="text-lg font-bold">{t("signaturePublic.document.title")}</h2>
+        <h2 className="text-lg font-bold">
+          {payslip ? t("signaturePublic.payslipKind") : t("signaturePublic.document.title")}
+        </h2>
         <p className="font-semibold">{signature.document.name}</p>
         {signature.document.message && (
           <div className="rounded-md bg-muted/50 p-3 text-sm">
@@ -277,7 +284,9 @@ export function SigningFlow({
                 : t("signaturePublic.consent.sign")}
             </Button>
             <Button variant="ghost" onClick={() => setDeclining(true)} disabled={busy !== null}>
-              {t("signaturePublic.decline.open")}
+              {payslip
+                ? t("signaturePublic.decline.openPayslip")
+                : t("signaturePublic.decline.open")}
             </Button>
           </div>
         </Card>

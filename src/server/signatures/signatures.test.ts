@@ -126,3 +126,75 @@ describe("signDocument", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("payslips (B15 T9)", () => {
+  const payslipResolve = {
+    status: "pending",
+    org: { displayName: "Acme", locale: "es" },
+    document: { name: "Recibo", sha256: SHA, kind: "payslip" },
+    signer: {},
+    otp: { verified: true },
+  };
+  const deps = () => {
+    const rpc = vi.fn(async (fn: string) => ({
+      data:
+        fn === "signature_resolve"
+          ? payslipResolve
+          : { status: "signed", recipientId: UUID, signedAt: "2026-12-02T10:00:00Z" },
+      error: null,
+    }));
+    const d: PublicDeps = {
+      rpc,
+      logoUrl: () => null,
+      sign: async () => ({ url: "u" }),
+      linkSecret: () => "s",
+      sendSoon: async () => {},
+      afterSign: vi.fn(async () => {}),
+    };
+    return { d, rpc };
+  };
+  const input = {
+    token: TOKEN,
+    documentSha256: SHA,
+    signedName: "Ana",
+    consentLocale: "es" as const,
+  };
+  const client = { ip: null, userAgent: null };
+  const vars = { orgName: "Acme", documentName: "Recibo", sha256: SHA };
+
+  it("rejects the document text for a payslip (consent_mismatch)", async () => {
+    const { d } = deps();
+    const r = await signDocument(
+      { ...input, consentText: consentText("es", vars, "document") },
+      client,
+      d,
+    );
+    expect(r).toEqual({ status: "consent_mismatch" });
+  });
+
+  it("signs a payslip with the payslip text and the p version", async () => {
+    const { d, rpc } = deps();
+    const text = consentText("es", vars, "payslip");
+    const r = await signDocument({ ...input, consentText: text }, client, d);
+    expect(r.status).toBe("done");
+    const call = rpc.mock.calls.find((c) => c[0] === "signature_sign") as unknown as [
+      string,
+      { p_consent: { version: string; text: string } },
+    ];
+    expect(call[1].p_consent.version).toBe("2027-01-p1");
+    expect(call[1].p_consent.text).toBe(text);
+  });
+
+  it("prints a payslip receipt record", async () => {
+    const payslipCtx = evidenceContextSchema.parse({
+      ...ctx,
+      document: { ...ctx.document, kind: "payslip" },
+    });
+    const bytes = await buildEvidencePdf(payslipCtx, {
+      generatedAt: new Date("2026-12-03T00:00:00Z"),
+    });
+    const { PDFDocument } = await import("pdf-lib");
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getTitle()).toContain("recibo de haberes");
+  });
+});
