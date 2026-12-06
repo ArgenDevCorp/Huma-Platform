@@ -46,6 +46,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
+import { DocTemplateList } from "@/components/doc-templates/doc-template-list";
+import { TemplateBlocksPanel } from "@/components/doc-templates/template-blocks-panel";
 import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { clearLegacyTemplateStorage } from "@/lib/legacy-storage";
@@ -377,22 +379,28 @@ function Templates() {
         <p className="text-sm text-muted-foreground">{tr("templates.subtitle")}</p>
       </div>
 
-      {isAdmin ? (
-        <Tabs defaultValue="templates">
-          <TabsList>
-            <TabsTrigger value="templates">{tr("templates.tabs.templates")}</TabsTrigger>
-            <TabsTrigger value="history">{tr("templates.tabs.history")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="templates" className="mt-4">
-            {list}
-          </TabsContent>
+      <Tabs defaultValue="templates">
+        <TabsList>
+          <TabsTrigger value="templates">{tr("templates.tabs.templates")}</TabsTrigger>
+          <TabsTrigger value="documents">{tr("docTemplates.list.tab")}</TabsTrigger>
+          <TabsTrigger value="blocks">{tr("docTemplates.list.blocksTab")}</TabsTrigger>
+          {isAdmin && <TabsTrigger value="history">{tr("templates.tabs.history")}</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="templates" className="mt-4">
+          {list}
+        </TabsContent>
+        <TabsContent value="documents" className="mt-4">
+          <DocTemplateList />
+        </TabsContent>
+        <TabsContent value="blocks" className="mt-4">
+          <TemplateBlocksPanel />
+        </TabsContent>
+        {isAdmin && (
           <TabsContent value="history" className="mt-4">
             <SendHistory />
           </TabsContent>
-        </Tabs>
-      ) : (
-        list
-      )}
+        )}
+      </Tabs>
 
       {/* Modal: view/edit template */}
       <Dialog open={draft !== null} onOpenChange={(v) => !v && closeModal()}>

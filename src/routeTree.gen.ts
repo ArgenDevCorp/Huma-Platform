@@ -45,6 +45,7 @@ import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
+import { Route as DashboardDocumentTemplatesTemplateIdRouteImport } from './routes/dashboard.document-templates.$templateId'
 import { Route as DashboardPeopleIndexRouteImport } from './routes/dashboard.people.index'
 import { Route as DashboardPeopleEmployeeIdRouteImport } from './routes/dashboard.people.$employeeId'
 
@@ -228,6 +229,12 @@ const ApiWebhooksEmailRoute = ApiWebhooksEmailRouteImport.update({
   path: '/api/webhooks/email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardDocumentTemplatesTemplateIdRoute =
+  DashboardDocumentTemplatesTemplateIdRouteImport.update({
+    id: '/document-templates/$templateId',
+    path: '/document-templates/$templateId',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const DashboardPeopleIndexRoute = DashboardPeopleIndexRouteImport.update({
   id: '/people/',
   path: '/people/',
@@ -277,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
 }
@@ -315,6 +323,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardIndexRoute
   '/portal': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
   '/dashboard/people': typeof DashboardPeopleIndexRoute
 }
@@ -356,6 +365,7 @@ export interface FileRoutesById {
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
 }
@@ -398,6 +408,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/portal/'
     | '/api/webhooks/email'
+    | '/dashboard/document-templates/$templateId'
     | '/dashboard/people/$employeeId'
     | '/dashboard/people/'
   fileRoutesByTo: FileRoutesByTo
@@ -436,6 +447,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/portal'
     | '/api/webhooks/email'
+    | '/dashboard/document-templates/$templateId'
     | '/dashboard/people/$employeeId'
     | '/dashboard/people'
   id:
@@ -476,6 +488,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/portal/'
     | '/api/webhooks/email'
+    | '/dashboard/document-templates/$templateId'
     | '/dashboard/people/$employeeId'
     | '/dashboard/people/'
   fileRoutesById: FileRoutesById
@@ -755,6 +768,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/document-templates/$templateId': {
+      id: '/dashboard/document-templates/$templateId'
+      path: '/document-templates/$templateId'
+      fullPath: '/dashboard/document-templates/$templateId'
+      preLoaderRoute: typeof DashboardDocumentTemplatesTemplateIdRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/people/': {
       id: '/dashboard/people/'
       path: '/people'
@@ -788,6 +808,7 @@ interface DashboardRouteChildren {
   DashboardSurveysRoute: typeof DashboardSurveysRoute
   DashboardTemplatesRoute: typeof DashboardTemplatesRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardDocumentTemplatesTemplateIdRoute: typeof DashboardDocumentTemplatesTemplateIdRoute
   DashboardPeopleEmployeeIdRoute: typeof DashboardPeopleEmployeeIdRoute
   DashboardPeopleIndexRoute: typeof DashboardPeopleIndexRoute
 }
@@ -808,6 +829,8 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardSurveysRoute: DashboardSurveysRoute,
   DashboardTemplatesRoute: DashboardTemplatesRoute,
   DashboardIndexRoute: DashboardIndexRoute,
+  DashboardDocumentTemplatesTemplateIdRoute:
+    DashboardDocumentTemplatesTemplateIdRoute,
   DashboardPeopleEmployeeIdRoute: DashboardPeopleEmployeeIdRoute,
   DashboardPeopleIndexRoute: DashboardPeopleIndexRoute,
 }
