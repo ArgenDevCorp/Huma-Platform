@@ -52,4 +52,50 @@ export default {
     invalid_transition: "Ese check-in ya fue respondido o revocado.",
     failed: "No pudimos completar la acción. Intentá de nuevo.",
   },
+  settings: {
+    title: "Check-ins de onboarding",
+    description:
+      "Check-ins breves e identificados a quien ingresa, a su buddy y, si querés, a su líder, para acompañar los primeros 90 días.",
+    loading: "Cargando la configuración de check-ins…",
+    loadError: "No pudimos cargar la configuración de check-ins.",
+    retry: "Reintentar",
+    saved: "Configuración guardada",
+    save: "Guardar",
+    saving: "Guardando…",
+    readOnly: "Solo lectura: para cambiar la configuración hace falta edición de Onboarding.",
+    invalidOffsets:
+      "Revisá los días: de 1 a 180 (el líder desde 15), en orden, sin repetir, dentro de la ventana y como mucho uno por etapa.",
+    identifiedTitle: "Los check-ins no son anónimos",
+    identifiedBody:
+      "Cada respuesta queda asociada a quien respondió. Las respuestas y los comentarios se ven solo con edición de Onboarding, y cada lectura queda registrada. Al líder y al buddy nunca se les manda una respuesta. Con solo ver Onboarding se ven estados y agregados, nunca respuestas.",
+    editLimit:
+      "Quien tenga edición de Onboarding ve las respuestas, incluidas las que hablan de su líder o de su buddy. No se la des a líderes de equipo.",
+    helpByMail:
+      "Los pedidos de ayuda llegan por mail solo a quienes se suscriban desde el panel de salud del onboarding.",
+    enabledHint: "Al encender, solo salen check-ins con fecha desde hoy (sin envíos atrasados).",
+    offsetsPlaceholder: "Ej.: 7, 30, 90",
+    offsetsHint:
+      "Días desde el ingreso. Etapas: hasta el día 14 primera semana, del 15 al 60 primer mes y después tercer mes. Vacío apaga a ese destinatario.",
+    fields: {
+      enabled: "Enviar check-ins de onboarding",
+      newHireOffsets: "Días para quien ingresa",
+      buddyOffsets: "Días para el buddy",
+      managerOffsets: "Días para el líder",
+      sendHourLocal: "Hora de envío",
+      reminderAfterDays: "Recordatorio (días, 0 = sin recordatorio)",
+      windowDays: "Ventana de seguimiento (días)",
+      overdueEscalationDays: "Escalar tareas vencidas tras (días, 0 = no)",
+      digestEnabled: "Resumen diario por mail a RR.HH.",
+      digestHourLocal: "Hora del resumen",
+    },
+    surveyOverlap:
+      "Las personas recibirían dos encuestas en la misma semana; una anónima y otra identificada.",
+    surveyRecommendation:
+      "Recomendación: mantené la encuesta anónima del primer mes solo si tenés unos 20 ingresos por trimestre o más.",
+    turnOffSurvey: "Apagar la encuesta anónima del primer mes",
+    surveyOff: "Encuesta anónima del primer mes apagada",
+    surveyNoPermission: "Para apagar la encuesta anónima hace falta edición de Encuestas.",
+    quotaNote:
+      "Con el plan gratis de Resend hay un cupo de 100 mails por día: con muchos ingresos el mismo día, algunos check-ins pueden salir más tarde.",
+  },
 };

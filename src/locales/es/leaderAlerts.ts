@@ -18,6 +18,7 @@ export default {
     work_anniversary: "Aniversario laboral",
     birthday: "Cumpleaños",
     probation_end: "Fin del período de prueba",
+    onboarding_check_in: "Check-in de onboarding para conversar",
   },
   milestoneHints: {
     first_month: "Al cumplirse un mes desde la fecha de ingreso.",
@@ -26,6 +27,8 @@ export default {
     birthday: "En la fecha de cumpleaños (sin mostrar la edad).",
     probation_end:
       "Solo relación de dependencia. Usa la fecha de fin de prueba del legajo o, si no hay, la fecha de ingreso más los meses de prueba de la empresa.",
+    onboarding_check_in:
+      "Cuando el check-in de onboarding de una persona de su equipo muestra temas que conviene conversar. Ojo: cada aviso sale porque alguien respondió algo que conviene conversar. El mail no incluye respuestas ni motivos, y no sale si el tema puede ser el propio líder. Como mucho uno cada 30 días por persona.",
   },
   fields: {
     enabled: "Activa",
@@ -78,6 +81,10 @@ export default {
     probation_end: {
       subject: "Termina el período de prueba de {{colaborador}}",
       body: 'Hola {{nombre}},\n\nEl {{fecha_hito}} termina el período de prueba de {{colaborador}} {{apellido_colaborador}}. Si todavía no lo hiciste, es un buen momento para darle feedback y confirmar con RRHH cómo sigue.\n\nMensaje sugerido:\n"{{colaborador}}, se cumple tu período de prueba. Quiero contarte cómo vemos tu trabajo y escuchar cómo te sentiste en estos meses."',
+    },
+    onboarding_check_in: {
+      subject: "Una conversación con {{colaborador}} esta semana",
+      body: 'Hola {{nombre}},\n\nTe sugerimos una conversación 1 a 1 esta semana con {{colaborador}} {{apellido_colaborador}} para ver cómo va su incorporación. RR.HH. tiene el detalle si necesitás más contexto.\n\nMensaje sugerido:\n"{{colaborador}}, ¿tenés un rato esta semana para charlar sobre cómo te estás sintiendo en el equipo?"',
     },
   },
 };

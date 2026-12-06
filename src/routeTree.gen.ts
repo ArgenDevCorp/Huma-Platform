@@ -37,6 +37,7 @@ import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settin
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
 import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
 import { Route as KTokenRouteImport } from './routes/k.$token'
+import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalRequestsRouteImport } from './routes/portal.requests'
 import { Route as PortalTeamRouteImport } from './routes/portal.team'
@@ -192,6 +193,11 @@ const KTokenRoute = KTokenRouteImport.update({
   path: '/k/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PTokenRoute = PTokenRouteImport.update({
+  id: '/p/$token',
+  path: '/p/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -294,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/p/$token': typeof PTokenRoute
   '/portal/requests': typeof PortalRequestsRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
@@ -336,6 +343,7 @@ export interface FileRoutesByTo {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/p/$token': typeof PTokenRoute
   '/portal/requests': typeof PortalRequestsRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
@@ -381,6 +389,7 @@ export interface FileRoutesById {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/p/$token': typeof PTokenRoute
   '/portal/requests': typeof PortalRequestsRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
@@ -427,6 +436,7 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/p/$token'
     | '/portal/requests'
     | '/portal/team'
     | '/preboarding/$token'
@@ -469,6 +479,7 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/p/$token'
     | '/portal/requests'
     | '/portal/team'
     | '/preboarding/$token'
@@ -513,6 +524,7 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/p/$token'
     | '/portal/requests'
     | '/portal/team'
     | '/preboarding/$token'
@@ -544,6 +556,7 @@ export interface RootRouteChildren {
   AuthAcceptPortalRoute: typeof AuthAcceptPortalRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   KTokenRoute: typeof KTokenRoute
+  PTokenRoute: typeof PTokenRoute
   PreboardingTokenRoute: typeof PreboardingTokenRoute
   RTokenRoute: typeof RTokenRoute
   STokenRoute: typeof STokenRoute
@@ -749,6 +762,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$token': {
+      id: '/p/$token'
+      path: '/p/$token'
+      fullPath: '/p/$token'
+      preLoaderRoute: typeof PTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/': {
       id: '/portal/'
       path: '/'
@@ -932,6 +952,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthAcceptPortalRoute: AuthAcceptPortalRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   KTokenRoute: KTokenRoute,
+  PTokenRoute: PTokenRoute,
   PreboardingTokenRoute: PreboardingTokenRoute,
   RTokenRoute: RTokenRoute,
   STokenRoute: STokenRoute,

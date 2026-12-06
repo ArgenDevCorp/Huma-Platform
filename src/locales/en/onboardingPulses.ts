@@ -52,4 +52,50 @@ export default {
     invalid_transition: "That check-in was already answered or revoked.",
     failed: "We couldn't complete the action. Try again.",
   },
+  settings: {
+    title: "Onboarding check-ins",
+    description:
+      "Short, identified check-ins to the new hire, their buddy and, optionally, their leader, to support the first 90 days.",
+    loading: "Loading check-in settings…",
+    loadError: "We couldn't load the check-in settings.",
+    retry: "Retry",
+    saved: "Settings saved",
+    save: "Save",
+    saving: "Saving…",
+    readOnly: "Read only: changing the settings requires Onboarding edit access.",
+    invalidOffsets:
+      "Check the days: 1 to 180 (leader from 15), increasing, no repeats, within the window and at most one per stage.",
+    identifiedTitle: "Check-ins are not anonymous",
+    identifiedBody:
+      "Each answer is linked to whoever answered. Answers and comments are visible only with Onboarding edit access, and every read is logged. Answers are never sent to the leader or the buddy. With Onboarding view access you see statuses and aggregates, never answers.",
+    editLimit:
+      "Anyone with Onboarding edit access sees the answers, including those about their own leader or buddy. Do not give it to team leaders.",
+    helpByMail:
+      "Help requests arrive by mail only to people who subscribe from the onboarding health panel.",
+    enabledHint: "When turned on, only check-ins due from today are sent (no catch-up).",
+    offsetsPlaceholder: "E.g.: 7, 30, 90",
+    offsetsHint:
+      "Days since hire. Stages: up to day 14 first week, 15 to 60 first month, then third month. Empty turns that audience off.",
+    fields: {
+      enabled: "Send onboarding check-ins",
+      newHireOffsets: "Days for the new hire",
+      buddyOffsets: "Days for the buddy",
+      managerOffsets: "Days for the leader",
+      sendHourLocal: "Send time",
+      reminderAfterDays: "Reminder (days, 0 = none)",
+      windowDays: "Follow-up window (days)",
+      overdueEscalationDays: "Escalate overdue tasks after (days, 0 = no)",
+      digestEnabled: "Daily digest by mail to HR",
+      digestHourLocal: "Digest time",
+    },
+    surveyOverlap:
+      "People would receive two surveys in the same week; one anonymous and one identified.",
+    surveyRecommendation:
+      "Recommendation: keep the anonymous first-month survey only if you have around 20 hires per quarter or more.",
+    turnOffSurvey: "Turn off the anonymous first-month survey",
+    surveyOff: "Anonymous first-month survey turned off",
+    surveyNoPermission: "Turning off the anonymous survey requires Surveys edit access.",
+    quotaNote:
+      "Resend's free plan allows 100 mails per day: with many hires on the same day, some check-ins may go out later.",
+  },
 };
