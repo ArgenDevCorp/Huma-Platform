@@ -99,6 +99,23 @@ export default {
     download: "Podés descargar el documento y la constancia desde el link durante 30 días.",
     cta: "Ver constancia",
   },
+  // B15: payslips (params.payslip on signature_request / signature_reminder).
+  payslipRequest: {
+    subject: "{company} te envió tu recibo de sueldo: «{document}»",
+    body: "{company} te envió «{document}». Abrilo, revisalo y confirmá que lo recibiste. Si hay un error (por ejemplo, no es tu recibo), avisá desde el mismo link. El link es personal: no lo reenvíes.",
+    cta: "Ver recibo",
+  },
+  payslipReminder: {
+    subject: "Recordatorio: confirmá la recepción de «{document}»",
+    body: "Todavía no confirmaste la recepción de «{document}» de {company}. El link es personal: no lo reenvíes.",
+    cta: "Ver recibo",
+  },
+  payslipEscalation: {
+    subject: "Recibos de sueldo pendientes en tu equipo: {label}",
+    body: "Estas personas de tu equipo todavía no confirmaron la recepción de «{document}»:",
+    more: "y {count} más.",
+    note: "Si podés, recordales que revisen el mail de {company}.",
+  },
   buddy: {
     newHireFallback: "la persona que ingresa",
     due: "para el {date}",

@@ -4,6 +4,7 @@
  */
 import { emailAutomationsJob } from "../email/automations/job";
 import { leaderAlertsJob } from "../leader-alerts/job";
+import { payslipJobs } from "../payslips/jobs";
 import { supabaseQueue } from "../email/queue";
 import { defaultWorkerDeps } from "../email/runtime";
 import { drainOutbox } from "../email/worker";
@@ -34,6 +35,8 @@ export const cronJobs: CronJob[] = [
     budgetMs: 20_000,
     run: (now) => runSurveyTick(defaultSurveyTickDeps(), now),
   },
+  // B15: payslip dispatch, reminders and draft purge (before the drain).
+  ...payslipJobs,
   {
     name: "email.drain",
     shouldRun: () => true,
