@@ -7,6 +7,9 @@ import type { Lang } from "@/lib/i18n";
 import type { companyEventInput } from "@/lib/calendar/schemas";
 import { kindFromDb, kindToDb, type CompanyEvent } from "@/lib/calendar/types";
 import { allowedNewsCategories, homeNews, type HomeNews } from "@/lib/home-news";
+import { orgToday } from "@/lib/org-today";
+import { weekOf, type HolidayLite } from "@/lib/weekly-news";
+import { listCalendarHolidays } from "../holidays/service";
 import type { RosterRow } from "@/lib/people/types";
 import { failDb, type PeopleContext } from "../people/context";
 import { fetchAllPages, fetchAllRoster } from "../people/roster";
@@ -96,10 +99,36 @@ export async function importCompanyEvents(ctx: Ctx, events: EventInput[]) {
 /** Week of Inicio, honoring module access and the organization's timezone. */
 export async function getHomeNews(ctx: PeopleContext, lang?: Lang): Promise<HomeNews> {
   const allowed = allowedNewsCategories(ctx.access);
-  const needsPeople = [...allowed].some((c) => c !== "events");
-  const [rows, events] = await Promise.all([
+  const needsPeople = [...allowed].some((c) => c !== "events" && c !== "holidays");
+  const [rows, events, holidays] = await Promise.all([
     needsPeople ? fetchAllRoster(ctx.db, ctx.orgId) : Promise.resolve<RosterRow[]>([]),
     allowed.has("events") ? listCompanyEvents(ctx).then((r) => r.events) : Promise.resolve([]),
+    allowed.has("holidays") ? weekHolidays(ctx, lang) : Promise.resolve([]),
   ]);
-  return homeNews({ rows, events, access: ctx.access, timezone: ctx.timezone, lang });
+  return homeNews({ rows, events, holidays, access: ctx.access, timezone: ctx.timezone, lang });
+}
+
+/** Days off of this week (organization timezone) with the names of their locations (B17). */
+async function weekHolidays(ctx: PeopleContext, lang?: Lang): Promise<HolidayLite[]> {
+  const { start, end } = weekOf(orgToday(ctx.timezone));
+  const [{ holidays }, locs] = await Promise.all([
+    listCalendarHolidays(ctx, { from: start, to: end, lang }),
+    ctx.db
+      .from("locations")
+      .select("id, country, city")
+      .eq("organization_id", ctx.orgId)
+      .limit(2000)
+      .returns<{ id: string; country: string | null; city: string | null }[]>(),
+  ]);
+  const names = new Map((locs.data ?? []).map((l) => [l.id, l.city || l.country || ""]));
+  return holidays.map((h) => ({
+    date: h.date,
+    name: h.name,
+    kind: h.kind,
+    places:
+      h.locationIds === null
+        ? null
+        : h.locationIds.map((id) => names.get(id) ?? "").filter(Boolean),
+    provisional: h.status === "provisional",
+  }));
 }

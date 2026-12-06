@@ -13,6 +13,12 @@ export default {
   showLess: "Ver menos",
   showMore: "Ver {count} más",
   categories: {
+    holidays: {
+      title: "Feriados",
+      hint: "y días no laborables de esta semana",
+      empty: "No hay feriados esta semana.",
+      all: "Ver calendario",
+    },
     hires: {
       title: "Próximos ingresos",
       hint: "por arrancar su onboarding · próximas {weeks} semanas",
@@ -55,6 +61,9 @@ export default {
     weekday: "{weekday} {day}",
   },
   news: {
+    holiday: "Feriado",
+    nonWorking: "Día no laborable",
+    provisional: "provisorio",
     birthday: "Cumple años · {team}",
     anniversary_one: "Cumple {count} año en la empresa · {team}",
     anniversary_other: "Cumple {count} años en la empresa · {team}",

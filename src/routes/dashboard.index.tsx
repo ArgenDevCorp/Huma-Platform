@@ -8,6 +8,7 @@ import {
   UserPlus,
   LogOut,
   ChevronRight,
+  CalendarOff,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -126,6 +127,18 @@ const CATEGORIES: {
     mark: "circle",
     column: 1,
     all: { labelKey: "home.categories.events.all", to: "/dashboard/calendar" },
+  },
+  {
+    id: "holidays",
+    titleKey: "home.categories.holidays.title",
+    hintKey: "home.categories.holidays.hint",
+    emptyKey: "home.categories.holidays.empty",
+    icon: CalendarOff,
+    tint: "bg-celeste text-ciruela",
+    tile: "bg-celeste text-ciruela",
+    mark: "underline",
+    column: 1,
+    all: { labelKey: "home.categories.holidays.all", to: "/dashboard/calendar" },
   },
 ];
 /** Visible rows per block before "Ver más". */
