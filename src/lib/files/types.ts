@@ -100,7 +100,12 @@ export const ORG_NOTIFICATION_KINDS = [
   // B15 (decision 31): payslip rejections (module payslips) and plain B6 rejections too.
   "document_declined",
   "payslip_batch_sent",
+  // B20: onboarding attention (check_in without a name; overdue_tasks / no_buddy with it).
+  "onboarding_attention",
 ] as const;
+
+export const ONBOARDING_ATTENTION_REASONS = ["check_in", "overdue_tasks", "no_buddy"] as const;
+export type OnboardingAttentionReason = (typeof ONBOARDING_ATTENTION_REASONS)[number];
 export type OrgNotificationKind = (typeof ORG_NOTIFICATION_KINDS)[number];
 
 export type OrgNotificationRow = {
@@ -121,6 +126,8 @@ export type OrgNotificationRow = {
     label?: string;
     dispatched?: number;
     failed?: number;
+    /** B20: reason of an `onboarding_attention` notice. */
+    reason?: OnboardingAttentionReason;
   };
   createdAt: string;
   read: boolean;

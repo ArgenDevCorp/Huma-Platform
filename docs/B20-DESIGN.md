@@ -15,9 +15,33 @@ implementado en la primera entrega y los desvíos respecto del contrato del plan
 - pgTAP: `b20_pulses_cron`, `b20_pulses_public`, `b20_pulses_rpcs`, `b20_health`,
   `b20_escalations`, `b20_buddy_matching`.
 
-Pendiente (parte 2): T4 servidor/cron/mails, T5 página `/p/$token`, T6 configuración, T7 panel,
-T9 demo, T10 embudo, T11 E2E, T14 campana. Mientras T4 no esté, el cron de la app no llama a las
-RPCs de B20: **no se encola ningún mail de pulsos** (tampoco en organizaciones demo/HUMA Test).
+## Alcance de la parte 2
+
+- T4: `src/server/onboarding-pulses/` (servicio, página pública, tick y job `onboarding.tick`
+  en el minuto 9 de cada cuarto de hora, antes de `email.drain`, lotes de 50, purga solo a las
+  3 UTC), catálogo versionado `src/lib/onboarding-pulses/catalog.ts` (`2027-01`), server
+  functions de configuración/estado/respuestas (auditadas)/revocación, mails
+  `onboarding_pulse`, `onboarding_pulse_reminder`, `onboarding_help_requested` y
+  `onboarding_digest` (contexto vía `onboarding_pulse_mail_context` y
+  `onboarding_hr_mail_context`), propósito de link `pulse` y ruta corta `/p/<token>`.
+- T5: página pública `src/routes/p.$token.tsx` con aviso "no es anónimo" y advertencia en el
+  comentario; `p` en las rutas con token de `security-headers` (sin referrer, no-store).
+- T6: sección "Check-ins de onboarding" en Ajustes (si el módulo onboarding no es `none`) y
+  alerta al líder `onboarding_check_in` (hito por evento, sin días de anticipación).
+- T7: `/dashboard/onboarding-health` (KPIs, tabla de personas, detalle de check-ins auditado,
+  CSV, suscripción al digest) y bloque de check-ins en la pestaña Onboarding del legajo.
+- T9: `20270107000400_onboarding_pulses_demo_seed.sql` (`onboarding_pulse_seed`, solo
+  service_role y solo la empresa demo; invitaciones sin token) + `scripts/pulse-demo.ts` desde
+  `seed-demo` (paso 9b). La señal aparece tras el próximo `cron:tick`.
+- T10: Analytics usa la tasa de respuesta del pulso del día 30 cuando no hay encuesta del primer
+  mes.
+- T14: entrada `onboarding_attention` en la campana (sin nombre ni legajo para el motivo
+  `check_in`; motivos desconocidos se descartan).
+- `checklistFor` se movió a `src/lib/onboarding-checklist.ts` (sin i18n) para que el cron no
+  cargue `import.meta.glob`.
+
+Pendiente: textos `DRAFT_LEGAL` sin aprobar, secciones de privacidad/seguridad de las páginas
+legales (no se tocaron en esta entrega), T11 E2E en staging y T12 revisión de seguridad.
 
 ## Desvíos respecto del contrato
 
@@ -29,6 +53,10 @@ RPCs de B20: **no se encola ningún mail de pulsos** (tampoco en organizaciones 
 6. `private.onboarding_escalate` recibe `p_at` (hora del proceso) para que `created_at` y el
    digest usen la misma referencia temporal.
 7. Días hábiles: se usa `private.employee_days_off` de B17 además de lunes a viernes.
+8. (Parte 2) Valores por defecto del plan: alerta al líder apagada, sin pulso al líder, se mantiene
+   la encuesta anónima del primer mes, comentarios sin cifrar, buddy siempre confirmado por RR.HH.
+9. (Parte 2) La participación (T10) se puede leer con `onboarding:view` o `analytics:view`; la
+   suscripción al digest exige ser miembro con `onboarding:view`.
 
 ## Envíos y sandbox
 

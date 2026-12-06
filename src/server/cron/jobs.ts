@@ -15,6 +15,7 @@ import { runEvidenceJob } from "../signatures/evidence";
 import { defaultSurveyTickDeps, runSurveyTick } from "../surveys/tick";
 import { defaultPurgeDeps, purgeOrphanPortalUsers } from "../portal/purge";
 import { defaultAbsenceJobDeps, runAbsenceRequestsJob } from "../absence-requests/job";
+import { onboardingTickJob } from "../onboarding-pulses/job";
 
 export type CronJob = {
   name: string;
@@ -45,6 +46,8 @@ export const cronJobs: CronJob[] = [
     budgetMs: 15_000,
     run: (now) => runAbsenceRequestsJob(defaultAbsenceJobDeps(), now),
   },
+  // B20: pulses, checklist materialization, onboarding signal and digest (minute % 15 === 9).
+  onboardingTickJob,
   {
     name: "email.drain",
     shouldRun: () => true,

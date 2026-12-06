@@ -30,6 +30,7 @@ import { Route as DashboardCalendarRouteImport } from './routes/dashboard.calend
 import { Route as DashboardDocumentsRouteImport } from './routes/dashboard.documents'
 import { Route as DashboardOffboardingRouteImport } from './routes/dashboard.offboarding'
 import { Route as DashboardOnboardingRouteImport } from './routes/dashboard.onboarding'
+import { Route as DashboardOnboardingHealthRouteImport } from './routes/dashboard.onboarding-health'
 import { Route as DashboardOrgChartRouteImport } from './routes/dashboard.org-chart'
 import { Route as DashboardPayrollRouteImport } from './routes/dashboard.payroll'
 import { Route as DashboardRecordsRouteImport } from './routes/dashboard.records'
@@ -37,6 +38,7 @@ import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settin
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
 import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
 import { Route as KTokenRouteImport } from './routes/k.$token'
+import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalRequestsRouteImport } from './routes/portal.requests'
 import { Route as PortalTeamRouteImport } from './routes/portal.team'
@@ -157,6 +159,12 @@ const DashboardOnboardingRoute = DashboardOnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardOnboardingHealthRoute =
+  DashboardOnboardingHealthRouteImport.update({
+    id: '/onboarding-health',
+    path: '/onboarding-health',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const DashboardOrgChartRoute = DashboardOrgChartRouteImport.update({
   id: '/org-chart',
   path: '/org-chart',
@@ -190,6 +198,11 @@ const DashboardTemplatesRoute = DashboardTemplatesRouteImport.update({
 const KTokenRoute = KTokenRouteImport.update({
   id: '/k/$token',
   path: '/k/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PTokenRoute = PTokenRouteImport.update({
+  id: '/p/$token',
+  path: '/p/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
@@ -287,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
+  '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
@@ -294,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/p/$token': typeof PTokenRoute
   '/portal/requests': typeof PortalRequestsRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
@@ -329,6 +344,7 @@ export interface FileRoutesByTo {
   '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
+  '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
@@ -336,6 +352,7 @@ export interface FileRoutesByTo {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/p/$token': typeof PTokenRoute
   '/portal/requests': typeof PortalRequestsRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
@@ -374,6 +391,7 @@ export interface FileRoutesById {
   '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
+  '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
@@ -381,6 +399,7 @@ export interface FileRoutesById {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/p/$token': typeof PTokenRoute
   '/portal/requests': typeof PortalRequestsRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
@@ -420,6 +439,7 @@ export interface FileRouteTypes {
     | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
+    | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
     | '/dashboard/records'
@@ -427,6 +447,7 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/p/$token'
     | '/portal/requests'
     | '/portal/team'
     | '/preboarding/$token'
@@ -462,6 +483,7 @@ export interface FileRouteTypes {
     | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
+    | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
     | '/dashboard/records'
@@ -469,6 +491,7 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/p/$token'
     | '/portal/requests'
     | '/portal/team'
     | '/preboarding/$token'
@@ -506,6 +529,7 @@ export interface FileRouteTypes {
     | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
+    | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
     | '/dashboard/records'
@@ -513,6 +537,7 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/p/$token'
     | '/portal/requests'
     | '/portal/team'
     | '/preboarding/$token'
@@ -544,6 +569,7 @@ export interface RootRouteChildren {
   AuthAcceptPortalRoute: typeof AuthAcceptPortalRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   KTokenRoute: typeof KTokenRoute
+  PTokenRoute: typeof PTokenRoute
   PreboardingTokenRoute: typeof PreboardingTokenRoute
   RTokenRoute: typeof RTokenRoute
   STokenRoute: typeof STokenRoute
@@ -700,6 +726,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardOnboardingRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/onboarding-health': {
+      id: '/dashboard/onboarding-health'
+      path: '/onboarding-health'
+      fullPath: '/dashboard/onboarding-health'
+      preLoaderRoute: typeof DashboardOnboardingHealthRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/org-chart': {
       id: '/dashboard/org-chart'
       path: '/org-chart'
@@ -747,6 +780,13 @@ declare module '@tanstack/react-router' {
       path: '/k/$token'
       fullPath: '/k/$token'
       preLoaderRoute: typeof KTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p/$token': {
+      id: '/p/$token'
+      path: '/p/$token'
+      fullPath: '/p/$token'
+      preLoaderRoute: typeof PTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portal/': {
@@ -859,6 +899,7 @@ interface DashboardRouteChildren {
   DashboardDocumentsRoute: typeof DashboardDocumentsRoute
   DashboardOffboardingRoute: typeof DashboardOffboardingRoute
   DashboardOnboardingRoute: typeof DashboardOnboardingRoute
+  DashboardOnboardingHealthRoute: typeof DashboardOnboardingHealthRoute
   DashboardOrgChartRoute: typeof DashboardOrgChartRoute
   DashboardPayrollRoute: typeof DashboardPayrollRoute
   DashboardRecordsRoute: typeof DashboardRecordsRoute
@@ -883,6 +924,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardDocumentsRoute: DashboardDocumentsRoute,
   DashboardOffboardingRoute: DashboardOffboardingRoute,
   DashboardOnboardingRoute: DashboardOnboardingRoute,
+  DashboardOnboardingHealthRoute: DashboardOnboardingHealthRoute,
   DashboardOrgChartRoute: DashboardOrgChartRoute,
   DashboardPayrollRoute: DashboardPayrollRoute,
   DashboardRecordsRoute: DashboardRecordsRoute,
@@ -932,6 +974,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthAcceptPortalRoute: AuthAcceptPortalRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   KTokenRoute: KTokenRoute,
+  PTokenRoute: PTokenRoute,
   PreboardingTokenRoute: PreboardingTokenRoute,
   RTokenRoute: RTokenRoute,
   STokenRoute: STokenRoute,

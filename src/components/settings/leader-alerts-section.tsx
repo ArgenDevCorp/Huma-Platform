@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
 import { useLeaderAlertMutations, useLeaderAlerts } from "@/lib/leader-alerts/hooks";
 import {
+  LEADER_EVENT_MILESTONES,
   LEADER_MILESTONES,
   LEADER_CATALOG_KEY,
   MAX_LEAD_DAYS,
@@ -85,24 +86,29 @@ function MilestoneRow({
         />
       </div>
       <div className="grid gap-3 sm:col-span-2 sm:grid-cols-[8rem_8rem_1fr]">
-        <div className="space-y-1">
-          <Label htmlFor={`${id}-days`} className="text-xs">
-            {t("leaderAlerts.fields.leadDays")}
-          </Label>
-          <Input
-            id={`${id}-days`}
-            type="number"
-            min={0}
-            max={MAX_LEAD_DAYS}
-            value={days}
-            disabled={busy}
-            onChange={(e) => setDays(e.target.value)}
-            onBlur={commitDays}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-            }}
-          />
-        </div>
+        {/* B20: event milestones (onboarding check-in) have no days in advance. */}
+        {LEADER_EVENT_MILESTONES.includes(setting.milestone) ? (
+          <div aria-hidden="true" />
+        ) : (
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-days`} className="text-xs">
+              {t("leaderAlerts.fields.leadDays")}
+            </Label>
+            <Input
+              id={`${id}-days`}
+              type="number"
+              min={0}
+              max={MAX_LEAD_DAYS}
+              value={days}
+              disabled={busy}
+              onChange={(e) => setDays(e.target.value)}
+              onBlur={commitDays}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+            />
+          </div>
+        )}
         <div className="space-y-1">
           <Label htmlFor={`${id}-hour`} className="text-xs">
             {t("leaderAlerts.fields.sendHour")}

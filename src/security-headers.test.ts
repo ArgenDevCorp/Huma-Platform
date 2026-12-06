@@ -44,6 +44,7 @@ describe("security headers", () => {
       "/s/tok",
       "/k/tok",
       "/r/tok",
+      "/p/tok",
       "/auth/accept-invite",
       "/auth",
     ]) {

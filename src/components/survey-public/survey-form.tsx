@@ -17,9 +17,12 @@ import { buildPayload, groupByDimension, type SurveyAnswer, type SurveyAnswers }
 export function SurveyForm({
   questions,
   onSubmit,
+  textWarning,
 }: {
   questions: SurveyQuestion[];
   onSubmit: (answers: SurveyAnswers) => Promise<SubmitSurveyResult["status"] | "error">;
+  /** B20: replaces `surveyPublic.form.textWarning` under text answers (B5 does not pass it). */
+  textWarning?: string;
 }) {
   const { t } = useT();
   const groups = useMemo(() => groupByDimension(questions), [questions]);
@@ -79,6 +82,7 @@ export function SurveyForm({
                 value={answers[q.id]}
                 invalid={missing.has(q.id)}
                 onChange={(v) => setAnswer(q.id, v)}
+                textWarning={textWarning}
               />
             ))}
           </div>
@@ -102,11 +106,13 @@ function QuestionField({
   value,
   invalid,
   onChange,
+  textWarning,
 }: {
   question: SurveyQuestion;
   value: SurveyAnswer | undefined;
   invalid: boolean;
   onChange: (v: SurveyAnswer) => void;
+  textWarning?: string;
 }) {
   const { t } = useT();
   const uid = useId();
@@ -146,7 +152,7 @@ function QuestionField({
           id={`${uid}-hint`}
           className="mt-1 flex justify-between gap-4 text-xs text-muted-foreground"
         >
-          <span>{t("surveyPublic.form.textWarning")}</span>
+          <span>{textWarning ?? t("surveyPublic.form.textWarning")}</span>
           <span className="shrink-0">
             {t("surveyPublic.form.charCount", { count: text.length, max: MAX_TEXT_ANSWER })}
           </span>

@@ -25,6 +25,12 @@ export default {
     documentDeclinedBody: "{name} rejected “{document}”.",
     payslipBatchSentTitle: "Payslips sent",
     payslipBatchSentBody: "{label}: {dispatched} sent, {failed} failed.",
+    onboardingAttention: {
+      title: "Onboarding: needs attention",
+      checkIn: "Some onboarding check-ins need attention",
+      overdueTasks: "{name} has overdue onboarding tasks",
+      noBuddy: "{name} doesn't have a buddy yet",
+    },
     title: "Notifications",
     unread: "{count} unread",
     upToDate: "You're all caught up",

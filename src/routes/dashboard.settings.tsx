@@ -10,6 +10,7 @@ import { StructureSection } from "@/components/settings/structure-section";
 import { AbsenceTypesSection } from "@/components/settings/absence-types-section";
 import { AbsenceRequestsSection } from "@/components/settings/absence-requests-section";
 import { BuddyKitSection } from "@/components/settings/buddy-kit-section";
+import { OnboardingPulsesSection } from "@/components/settings/onboarding-pulses-section";
 import { LeaderAlertsSection } from "@/components/settings/leader-alerts-section";
 import { EmailSandboxSection } from "@/components/settings/email-sandbox-section";
 import { CoverageSection } from "@/components/settings/coverage-section";
@@ -137,6 +138,15 @@ function Settings() {
           description={t("onboarding.buddyKit.sectionDescription")}
         >
           <BuddyKitSection canEdit={access.onboarding === "edit"} />
+        </Section>
+      )}
+
+      {access.onboarding !== "none" && (
+        <Section
+          title={t("onboardingPulses.settings.title")}
+          description={t("onboardingPulses.settings.description")}
+        >
+          <OnboardingPulsesSection />
         </Section>
       )}
 

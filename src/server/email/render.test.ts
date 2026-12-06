@@ -311,3 +311,64 @@ describe("B16 template extras", () => {
     expect(out.text).toContain("[puesto] en Acme <b>SA</b>");
   });
 });
+
+describe("B20 onboarding mails", () => {
+  const link = "https://huma-staging.sekai.com.ar/p/tok";
+  it("pulse: check-in, identified notice, link, never answers", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "onboarding_pulse",
+        params: {
+          audience: "buddy",
+          stage: "first_week",
+          subjectFirstName: "<script>x</script>",
+          expiresAt: "2027-01-20T13:00:00Z",
+          answers: { bd_comment: "secreto" },
+        },
+      }),
+      { appUrl: APP, linkUrl: link },
+    );
+    expect(out.subject).not.toMatch(/[\r\n]/);
+    expect(out.html).not.toContain("<script>");
+    expect(out.html).toContain("&lt;script&gt;");
+    expect(out.text).toContain("no es anónimo");
+    expect(out.text).not.toMatch(/encuesta anónima/i);
+    expect(out.text).not.toContain("secreto");
+    expect(out.html).toContain(link);
+  });
+  it("pulse without a link fails (the worker suppresses nothing silently)", () => {
+    expect(() =>
+      renderEmail(ctx({ kind: "onboarding_pulse_reminder", params: {} }), { appUrl: APP }),
+    ).toThrow(RenderError);
+  });
+  it("help request: name only, header-safe subject", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "onboarding_help_requested",
+        params: { employeeFirstName: "Ana\nBcc: x", employeeLastName: "Pérez" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).not.toMatch(/[\r\n]/);
+    expect(out.subject).toContain("Ana");
+    expect(out.html).toContain("/dashboard/onboarding-health");
+  });
+  it("digest: counts and reasons in words", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "onboarding_digest",
+        params: {
+          counts: { checkIn: 1, overdue: 2, noBuddy: 0 },
+          items: [
+            { name: "Bruno", reason: "no_buddy" },
+            { name: "X", reason: "low_overall" },
+          ],
+        },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.text).toContain("Bruno: todavía no tiene buddy");
+    expect(out.text).not.toContain("low_overall");
+    expect(out.text).toContain("tareas vencidas: 2");
+  });
+});

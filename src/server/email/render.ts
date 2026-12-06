@@ -483,6 +483,86 @@ ${message}`,
         cta: { ...portal, url: new URL("/portal/team", opts.appUrl).toString() },
       };
     }
+    case "onboarding_pulse":
+    case "onboarding_pulse_reminder": {
+      // B20: identified check-in. Never answers; names were cleaned by the database and are
+      // escaped by the layout (subjects go through headerSafe).
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      const t = c.onboardingPulse;
+      const p = ctx.params;
+      const stageKey = str(p.stage) as keyof typeof t.stages;
+      const stage = t.stages[stageKey] ?? t.stages.first_week;
+      const about = str(p.audience) !== "new_hire";
+      const name = headerSafe(str(p.subjectFirstName), 60) || t.nameFallback;
+      const vars = { company, stage, name };
+      const pulseExpires = formatDate(str(p.expiresAt) || ctx.link?.expiresAt || null, lang, tz);
+      const reminder = ctx.kind === "onboarding_pulse_reminder";
+      const r = c.onboardingPulseReminder;
+      return {
+        subject: interpolate(
+          reminder
+            ? about
+              ? r.subjectAbout
+              : r.subjectNewHire
+            : about
+              ? t.subjectAbout
+              : t.subjectNewHire,
+          vars,
+        ),
+        greeting: true,
+        paragraphs: [
+          ...(reminder ? [r.body] : []),
+          interpolate(about ? t.bodyAbout : t.bodyNewHire, vars),
+          interpolate(about ? t.noticeAbout : t.noticeNewHire, vars),
+        ],
+        cta: { label: t.cta, url: opts.linkUrl },
+        note: pulseExpires ? interpolate(t.expires, { date: pulseExpires }) : undefined,
+      };
+    }
+    case "onboarding_help_requested": {
+      // B20: names only (never answers, reasons or comments).
+      const t = c.onboardingHelp;
+      const name = headerSafe(
+        [str(ctx.params.employeeFirstName), str(ctx.params.employeeLastName)].join(" "),
+        160,
+      );
+      return {
+        subject: name ? interpolate(t.subject, { name }) : t.bodyNoName,
+        greeting: true,
+        paragraphs: [name ? interpolate(t.body, { name }) : t.bodyNoName],
+        cta: { label: t.cta, url: new URL("/dashboard/onboarding-health", opts.appUrl).toString() },
+        note: interpolate(t.note, { company }),
+      };
+    }
+    case "onboarding_digest": {
+      // B20: counts and up to 10 names with the escalation reason in words.
+      const t = c.onboardingDigest;
+      const counts = obj(ctx.params.counts);
+      const num = (v: unknown) => String(Math.max(0, Math.floor(Number(v) || 0)));
+      const items = Array.isArray(ctx.params.items)
+        ? ctx.params.items.slice(0, 10).flatMap((i) => {
+            const o = obj(i);
+            const name = headerSafe(str(o.name), 160);
+            const reason = t.reasons[str(o.reason) as keyof typeof t.reasons];
+            return name && reason ? [`• ${name}: ${reason}`] : [];
+          })
+        : [];
+      return {
+        subject: interpolate(t.subject, { company }),
+        greeting: true,
+        paragraphs: [
+          interpolate(t.intro, { company }),
+          [
+            interpolate(t.countCheckIn, { count: num(counts.checkIn) }),
+            interpolate(t.countOverdue, { count: num(counts.overdue) }),
+            interpolate(t.countNoBuddy, { count: num(counts.noBuddy) }),
+          ].join("\n"),
+          ...(items.length ? [[t.itemsTitle, ...items].join("\n")] : []),
+        ],
+        cta: { label: t.cta, url: new URL("/dashboard/onboarding-health", opts.appUrl).toString() },
+        note: t.note,
+      };
+    }
     case "document_reminder": {
       const document = headerSafe(str(vars.documento ?? ctx.params.documentTitle), 200);
       return {

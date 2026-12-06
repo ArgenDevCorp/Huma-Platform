@@ -10,6 +10,8 @@ export const LEADER_MILESTONES = [
   "work_anniversary",
   "birthday",
   "probation_end",
+  // B20 decision 8: a new hire's onboarding signal turned at_risk (no answers, no reasons).
+  "onboarding_check_in",
 ] as const;
 export type LeaderMilestone = (typeof LEADER_MILESTONES)[number];
 
@@ -20,7 +22,11 @@ export const LEADER_CATALOG_KEY: Record<LeaderMilestone, string> = {
   work_anniversary: "leader_work_anniversary",
   birthday: "leader_birthday",
   probation_end: "leader_probation_end",
+  onboarding_check_in: "leader_onboarding_check_in",
 };
+
+/** Milestones sent on an event (not on a date): days in advance do not apply. */
+export const LEADER_EVENT_MILESTONES: readonly LeaderMilestone[] = ["onboarding_check_in"];
 
 export const DEFAULT_LEADER_SEND_HOUR = 9;
 export const MAX_LEAD_DAYS = 30;

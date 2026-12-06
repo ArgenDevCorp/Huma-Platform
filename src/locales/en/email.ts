@@ -166,4 +166,54 @@ export default {
     subject: "Reminder: buddy tasks with {newHire}",
     body: "You have pending buddy tasks with {newHire} at {company}:",
   },
+  // B20: onboarding check-ins (identified, never "anonymous survey") and HR mails.
+  onboardingPulse: {
+    subjectNewHire: "How is your onboarding at {company} going? {stage} check-in",
+    subjectAbout: "Check-in about {name}'s onboarding at {company}",
+    bodyNewHire:
+      "{company} asks for a few minutes for a short check-in about your {stage}. Just a few questions that help us support you.",
+    bodyAbout:
+      "{company} asks for a few minutes for a short check-in about how {name}'s onboarding is going ({stage}).",
+    // DRAFT_LEGAL: under legal review (B20 decision 1).
+    noticeNewHire:
+      "This check-in is not anonymous: your answers are seen by the people at {company} allowed to manage onboarding (usually HR), to support you. They are not sent to your leader or your buddy. Answering is voluntary. Do not write health data or data about other people.",
+    // DRAFT_LEGAL: under legal review (B20 decision 1).
+    noticeAbout:
+      "This check-in is not anonymous: your answers about {name} are seen by the people at {company} allowed to manage onboarding (usually HR). They are not sent to {name}. Answering is voluntary. Do not write health data.",
+    cta: "Answer the check-in",
+    expires: "The link is personal and expires on {date}.",
+    nameFallback: "the new hire",
+    stages: {
+      first_week: "first week",
+      first_month: "first month",
+      third_month: "third month",
+    },
+  },
+  onboardingPulseReminder: {
+    subjectNewHire: "Reminder: your {stage} check-in at {company}",
+    subjectAbout: "Reminder: check-in about {name} at {company}",
+    body: "You can still answer the check-in. It is voluntary and takes a couple of minutes.",
+  },
+  onboardingHelp: {
+    subject: "{name} asked HR to get in touch",
+    body: "{name} asked in their onboarding check-in for someone from HR to get in touch. We suggest reaching out today.",
+    bodyNoName: "Someone asked in their onboarding check-in for someone from HR to get in touch.",
+    note: "You get this notice because you subscribed to the onboarding digest at {company}.",
+    cta: "Open onboarding health",
+  },
+  onboardingDigest: {
+    subject: "Daily onboarding digest at {company}",
+    intro: "This happened in {company}'s onboarding over the last 24 hours:",
+    countCheckIn: "Check-ins that need attention: {count}",
+    countOverdue: "People with overdue tasks: {count}",
+    countNoBuddy: "People without a buddy: {count}",
+    itemsTitle: "People:",
+    reasons: {
+      check_in: "check-in to review",
+      overdue_tasks: "overdue tasks",
+      no_buddy: "no buddy yet",
+    },
+    cta: "Open onboarding health",
+    note: "You can unsubscribe from the onboarding health panel.",
+  },
 };

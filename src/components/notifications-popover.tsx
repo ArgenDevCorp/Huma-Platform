@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, FileSignature, FileX, Receipt } from "lucide-react";
+import { CalendarClock, FileSignature, FileX, HeartPulse, Receipt } from "lucide-react";
 import { clear, markAllRead, markRead, useNotifications } from "@/lib/notification-store";
 import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -109,6 +109,18 @@ const SERVER_KINDS: Record<
       failed: n.params.failed ?? 0,
     }),
     to: n.params.batchId ? `/dashboard/payslips/${n.params.batchId}` : "/dashboard/payslips",
+  }),
+  // B20: check_in never shows a name (even if params carried one by mistake).
+  onboarding_attention: (n, name, t) => ({
+    icon: HeartPulse,
+    title: t("shell.notifications.onboardingAttention.title"),
+    body:
+      n.params.reason === "overdue_tasks"
+        ? t("shell.notifications.onboardingAttention.overdueTasks", { name })
+        : n.params.reason === "no_buddy"
+          ? t("shell.notifications.onboardingAttention.noBuddy", { name })
+          : t("shell.notifications.onboardingAttention.checkIn"),
+    to: "/dashboard/onboarding-health",
   }),
 };
 
