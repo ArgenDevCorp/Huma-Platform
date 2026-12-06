@@ -32,7 +32,9 @@ export type RenderErrorCode =
   | "render_missing_code"
   | "render_unknown_kind"
   | "render_missing_link"
-  | "render_missing_template";
+  | "render_missing_template"
+  /** B15: an escalation whose reports already answered; the worker suppresses it. */
+  | "nothing_pending";
 
 export class RenderError extends Error {
   constructor(public code: RenderErrorCode) {
@@ -247,6 +249,18 @@ function systemParts(
       const note = expiresAt
         ? interpolate(c.signatureRequest.expires, { date: expiresAt })
         : undefined;
+      // B15: payslips have their own texts (constancia de recepción).
+      const payslip = ctx.params.payslip === true;
+      if (payslip) {
+        const t = ctx.kind === "signature_reminder" ? c.payslipReminder : c.payslipRequest;
+        return {
+          subject: interpolate(t.subject, { company, document }),
+          greeting: true,
+          paragraphs: [interpolate(t.body, { company, document })],
+          cta: { label: t.cta, url: opts.linkUrl },
+          note,
+        };
+      }
       if (ctx.kind === "signature_reminder") {
         return {
           subject: interpolate(c.signatureReminder.subject, { company, document }),
@@ -367,6 +381,29 @@ ${message}`,
         ],
         cta: { label: c.buddyAssigned.cta, url: opts.linkUrl },
         note: expires ? interpolate(c.buddyAssigned.expires, { date: expires }) : undefined,
+      };
+    }
+    case "payslip_escalation": {
+      // B15: names of the leader's pending direct reports (merged by the queue). Names only.
+      const names = Array.isArray(ctx.params.names)
+        ? ctx.params.names.slice(0, 30).flatMap((n) => {
+            const name = headerSafe(str(n), 200);
+            return name ? [name] : [];
+          })
+        : [];
+      if (names.length === 0) throw new RenderError("nothing_pending");
+      const document = headerSafe(str(ctx.params.documentName), 200);
+      const label = headerSafe(str(ctx.params.label), 80);
+      const more = Number(ctx.params.more) > 0 ? Math.floor(Number(ctx.params.more)) : 0;
+      return {
+        subject: interpolate(c.payslipEscalation.subject, { company, label }),
+        greeting: true,
+        paragraphs: [
+          interpolate(c.payslipEscalation.body, { company, document }),
+          names.map((n) => `• ${n}`).join("\n"),
+          ...(more ? [interpolate(c.payslipEscalation.more, { count: String(more) })] : []),
+          interpolate(c.payslipEscalation.note, { company }),
+        ],
       };
     }
     case "document_reminder": {

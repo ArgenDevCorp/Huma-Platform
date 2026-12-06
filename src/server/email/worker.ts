@@ -89,6 +89,11 @@ async function simulate(
       otpCode: row.kind === "signature_otp" ? SANDBOX_OTP : null,
     });
   } catch (err) {
+    if (err instanceof RenderError && err.code === "nothing_pending") {
+      log("suppressed", row, "nothing_pending");
+      await deps.queue.markSuppressed(row.id, "suppressed", "nothing_pending");
+      return "suppressed";
+    }
     return fail(deps, row, err instanceof RenderError ? err.code : "render_error", true);
   }
   log("suppressed", row, "org_sandbox");
@@ -170,6 +175,11 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
     const logoUrl = ctx.org?.logoPath && deps.logoUrl ? deps.logoUrl(ctx.org.logoPath) : null;
     rendered = renderEmail(ctx, { appUrl: deps.appUrl, linkUrl, logoUrl, otpCode });
   } catch (err) {
+    if (err instanceof RenderError && err.code === "nothing_pending") {
+      log("suppressed", row, "nothing_pending");
+      await deps.queue.markSuppressed(row.id, "suppressed", "nothing_pending");
+      return "suppressed";
+    }
     return fail(deps, row, err instanceof RenderError ? err.code : "render_error", true);
   }
 

@@ -1,4 +1,7 @@
-/** Invitation presets (B9, decision 4): each fills the full 11-module matrix. */
+/**
+ * Invitation presets (B9, decision 4): each fills the full module matrix. B15 decision 36:
+ * `read_only` does not see payslips (they carry salaries); `hr` edits them.
+ */
 import type { AccessLevel } from "@/lib/people/types";
 import { MATRIX_MODULES, type FullPermissionMatrix, type MatrixModule } from "./types";
 
@@ -15,6 +18,7 @@ const HR_EDIT: readonly MatrixModule[] = [
   "payroll",
   "records",
   "documents",
+  "payslips",
   "offboarding",
   "calendar",
   "absences",
@@ -31,7 +35,7 @@ export function presetMatrix(
 ): FullPermissionMatrix {
   switch (preset) {
     case "read_only":
-      return fill("view");
+      return fill("view", { payslips: "none" });
     case "hr":
       return fill("view", Object.fromEntries(HR_EDIT.map((m) => [m, "edit" as const])));
     case "leader":

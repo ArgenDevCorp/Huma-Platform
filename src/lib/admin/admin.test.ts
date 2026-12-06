@@ -17,10 +17,11 @@ import {
 import { MATRIX_MODULES, adminErrorCode } from "./types";
 
 describe("permission presets", () => {
-  it("read only is view on the 10 modules", () => {
+  it("read only is view on every module except payslips (B15 decision 36)", () => {
     const m = presetMatrix("read_only");
     expect(Object.keys(m)).toEqual([...MATRIX_MODULES]);
-    expect(Object.values(m).every((v) => v === "view")).toBe(true);
+    expect(m.payslips).toBe("none");
+    expect(MATRIX_MODULES.filter((k) => k !== "payslips").every((k) => m[k] === "view")).toBe(true);
   });
   it("hr edits the people modules and views the rest", () => {
     expect(presetMatrix("hr")).toEqual({
@@ -29,6 +30,7 @@ describe("permission presets", () => {
       payroll: "edit",
       records: "edit",
       documents: "edit",
+      payslips: "edit",
       offboarding: "edit",
       calendar: "edit",
       analytics: "view",
@@ -54,6 +56,9 @@ describe("permission presets", () => {
     expect(detectPreset(presetMatrix("hr"))).toBe("hr");
     expect(detectPreset(presetMatrix("leader"))).toBe("leader");
     expect(detectPreset({ ...presetMatrix("leader"), surveys: "view" })).toBe("custom");
+    expect(presetMatrix("leader").payslips).toBe("none");
+    // A member saved with the old hr preset (no payslips) now shows as custom.
+    expect(detectPreset({ ...presetMatrix("hr"), payslips: "none" })).toBe("custom");
   });
 });
 

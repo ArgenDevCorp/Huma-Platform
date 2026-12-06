@@ -26,6 +26,7 @@ export default {
     surveys: "Surveys",
     templates: "Templates",
     absences: "Absences",
+    payslips: "Payslips",
     admin: "Administration",
     settings: "Settings",
   },
@@ -198,6 +199,8 @@ export default {
     initialPerms: "Initial permissions",
     initialPermsHint: "Applied when the person accepts the invitation.",
     preset: "Permission profile",
+    payslipsPresetHint:
+      "Payslips show salaries: Read only and Leader do not include them. Existing members do not get this permission until you grant it (former HR members now show as Custom).",
     presets: {
       read_only: "Read only",
       hr: "HR",

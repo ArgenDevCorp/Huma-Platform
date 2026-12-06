@@ -36,6 +36,17 @@ export function parseAppEnv(raw: string | undefined): AppEnv {
 
 export const MIN_LINK_SECRET_LENGTH = 32;
 
+/**
+ * B15 decision 56: payslips switch. `PAYSLIPS_ENABLED` ("true"/"false", a plain var in
+ * wrangler.jsonc) wins; when it is missing, only the local dev server has payslips on.
+ */
+export function parsePayslipsEnabled(raw: string | undefined, appEnv: AppEnv): boolean {
+  const value = raw?.trim().toLowerCase();
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return appEnv === "local";
+}
+
 /** Comma separated list of exact addresses or `*@domain` (B4 design §4/§5), lower-cased. */
 export function parseEmailAllowlist(raw: string | undefined): string[] {
   if (!raw) return [];
@@ -76,6 +87,10 @@ export const serverEnv = {
   /** local (default) / staging / production. */
   get appEnv(): AppEnv {
     return parseAppEnv(process.env.APP_ENV);
+  },
+  /** B15: payslips on (local, staging) or off (production until the legal answer). */
+  get payslipsEnabled(): boolean {
+    return parsePayslipsEnabled(process.env.PAYSLIPS_ENABLED, parseAppEnv(process.env.APP_ENV));
   },
   /** Base URL of links in mails sent without a request (cron). */
   get appUrl(): string | undefined {

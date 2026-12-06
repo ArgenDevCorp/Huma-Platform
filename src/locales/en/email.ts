@@ -98,6 +98,23 @@ export default {
     download: "You can download the document and the record from the link for 30 days.",
     cta: "View record",
   },
+  // B15: payslips (params.payslip on signature_request / signature_reminder).
+  payslipRequest: {
+    subject: '{company} sent you your payslip: "{document}"',
+    body: '{company} sent you "{document}". Open it, check it and confirm you received it. If something is wrong (for example, it is not your payslip), say so from the same link. The link is personal: do not forward it.',
+    cta: "View payslip",
+  },
+  payslipReminder: {
+    subject: 'Reminder: confirm you received "{document}"',
+    body: 'You have not confirmed you received "{document}" from {company} yet. The link is personal: do not forward it.',
+    cta: "View payslip",
+  },
+  payslipEscalation: {
+    subject: "Pending payslips in your team: {label}",
+    body: 'These people in your team have not confirmed they received "{document}" yet:',
+    more: "and {count} more.",
+    note: "If you can, remind them to check the email from {company}.",
+  },
   buddy: {
     newHireFallback: "the new hire",
     due: "due {date}",

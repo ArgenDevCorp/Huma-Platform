@@ -64,6 +64,10 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "document_recipients", scope: "org", orderBy: ["id"] },
   { table: "signature_events", scope: "org", orderBy: ["id"] },
   { table: "signature_consents", scope: "org", orderBy: ["recipient_id"] },
+  { table: "document_batches", scope: "org", orderBy: ["id"] },
+  { table: "payslip_settings", scope: "org", orderBy: ["organization_id"] },
+  { table: "payslip_batches", scope: "org", orderBy: ["id"] },
+  { table: "payslip_batch_items", scope: "org", orderBy: ["id"] },
   {
     table: "preboarding_links",
     scope: "org",
@@ -222,9 +226,10 @@ export function storedFileEntry(file: {
   original_name: string;
 }): string {
   const name = `${file.id}-${safeFileName(file.original_name)}`;
-  return file.area === "employees" && file.employee_id
-    ? `files/employees/${file.employee_id}/${name}`
-    : `files/documents/${name}`;
+  if (file.area === "employees" && file.employee_id) {
+    return `files/employees/${file.employee_id}/${name}`;
+  }
+  return file.area === "payslips" ? `files/payslips/${name}` : `files/documents/${name}`;
 }
 
 // ---------------------------------------------------------------------------

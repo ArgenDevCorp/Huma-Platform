@@ -7,6 +7,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "../supabase";
 import type { OutboxRow } from "./context";
 import { isLeaderAlertContext, mergeLeaderAlertVars } from "./leader-alert-render";
+import {
+  isPayslipEscalationContext,
+  mergePayslipEscalationVars,
+} from "./payslip-escalation-render";
 
 export type EventType =
   | "sent"
@@ -77,6 +81,13 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
     },
     async renderContext(id) {
       const ctx = await call<unknown>("email_render_context", { p_id: id });
+      // B15: escalation names are read at render time (same pattern as leader alerts).
+      if (isPayslipEscalationContext(ctx)) {
+        return mergePayslipEscalationVars(
+          ctx,
+          await call<unknown>("payslip_escalation_render_vars", { p_id: id }),
+        );
+      }
       // B13 part C: leader alerts add the collaborator's variables (separate RPC so the shared
       // email_render_context is not redefined).
       if (!isLeaderAlertContext(ctx)) return ctx;

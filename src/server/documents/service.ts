@@ -25,6 +25,8 @@ export async function listDocuments(ctx: PeopleContext): Promise<{ rows: Documen
         .from("document_rows")
         .select(DOCUMENT_COLUMNS)
         .eq("organization_id", ctx.orgId)
+        // B15: payslip (batch) documents live in their own module, not in Documents.
+        .is("batch_id", null)
         .order("created_at", { ascending: false })
         .order("id")
         .range(from, to)

@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { normalizeSupabaseUrl, parseAppEnv, parseEmailAllowlist, serverEnv } from "./env";
+import {
+  normalizeSupabaseUrl,
+  parseAppEnv,
+  parseEmailAllowlist,
+  parsePayslipsEnabled,
+  serverEnv,
+} from "./env";
 
 describe("normalizeSupabaseUrl", () => {
   it.each([
@@ -83,5 +89,18 @@ describe("serverEnv mail getters", () => {
     expect(serverEnv.leadsNotifyEmail).toBe("ventas@sekai.com.ar");
     delete process.env.LEADS_NOTIFY_EMAIL;
     expect(serverEnv.leadsNotifyEmail).toBeUndefined();
+  });
+});
+
+describe("parsePayslipsEnabled (B15 decision 56)", () => {
+  it("an explicit value wins", () => {
+    expect(parsePayslipsEnabled("true", "production")).toBe(true);
+    expect(parsePayslipsEnabled(" FALSE ", "local")).toBe(false);
+  });
+  it("a missing value is on only in the local dev server", () => {
+    expect(parsePayslipsEnabled(undefined, "local")).toBe(true);
+    expect(parsePayslipsEnabled(undefined, "staging")).toBe(false);
+    expect(parsePayslipsEnabled("", "production")).toBe(false);
+    expect(parsePayslipsEnabled("yes", "production")).toBe(false);
   });
 });

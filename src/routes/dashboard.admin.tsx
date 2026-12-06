@@ -92,6 +92,7 @@ const MODULE_LABEL_KEYS: Record<MatrixModule, string> = {
   payroll: "admin.modulesPeople.payroll",
   records: "admin.modulesPeople.records",
   documents: "admin.modules.documents",
+  payslips: "admin.modules.payslips",
   offboarding: "admin.modules.offboarding",
   calendar: "admin.modules.calendars",
   analytics: "admin.modules.analytics",
@@ -183,18 +184,21 @@ function PresetSelect({
 }) {
   const { t } = useT();
   return (
-    <Select value={preset} onValueChange={(v) => onChange(v as PermissionPreset)}>
-      <SelectTrigger className="w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {PERMISSION_PRESETS.map((p) => (
-          <SelectItem key={p} value={p}>
-            {t(`admin.members.presets.${p}`)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <>
+      <Select value={preset} onValueChange={(v) => onChange(v as PermissionPreset)}>
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {PERMISSION_PRESETS.map((p) => (
+            <SelectItem key={p} value={p}>
+              {t(`admin.members.presets.${p}`)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p className="mt-1 text-xs text-muted-foreground">{t("admin.members.payslipsPresetHint")}</p>
+    </>
   );
 }
 

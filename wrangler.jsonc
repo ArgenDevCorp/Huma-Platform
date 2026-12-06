@@ -10,6 +10,11 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "huma.sekai.com.ar", "custom_domain": true }],
+  // B15 decision 56: payslips stay off in production until the legal answer. `vars` is not
+  // inherited by environments, so staging repeats it. keep_vars: variables set in the dashboard
+  // (for example APP_ENV) survive the deploy.
+  "keep_vars": true,
+  "vars": { "PAYSLIPS_ENABLED": "false" },
   "env": {
     "staging": {
       "name": "huma-web-staging",
@@ -18,6 +23,8 @@
       "preview_urls": false,
       // Un solo nivel bajo sekai.com.ar: lo cubre el certificado universal (*.sekai.com.ar).
       "routes": [{ "pattern": "huma-staging.sekai.com.ar", "custom_domain": true }],
+      "keep_vars": true,
+      "vars": { "PAYSLIPS_ENABLED": "true" },
     },
   },
 }

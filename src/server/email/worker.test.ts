@@ -196,6 +196,59 @@ describe("org mail sandbox", () => {
     expect(q.markSuppressed).toHaveBeenCalledWith("o1", "suppressed_env", "not_allowlisted");
   });
 
+  // B15: every payslip mail is an outbox row, so a sandboxed company (e.g. "HUMA Test") never
+  // reaches the provider with payslip requests, reminders or escalations.
+  it("simulates payslip requests and reminders without calling the provider", async () => {
+    for (const kind of ["signature_request", "signature_reminder"]) {
+      const q = fakeQueue(
+        {
+          kind,
+          params: { payslip: true, documentName: "Recibo Nov" },
+          org: { displayName: "Acme", locale: "es" },
+          link: { purpose: "signature", nonce: NONCE, expiresAt: "2026-12-12T00:00:00Z" },
+        },
+        [],
+        sandbox,
+      );
+      const send = vi.fn(async () => ({ ok: true as const, messageId: "re_1" }));
+      const r = row({
+        kind,
+        link_table: "signature_links",
+        link_id: "l1",
+        link_purpose: "signature",
+      });
+      expect(await processRow(deps(q, { name: "resend", send }), r)).toBe("suppressed");
+      expect(send).not.toHaveBeenCalled();
+      expect(q.markSandboxed).toHaveBeenCalledTimes(1);
+      const token = await deriveLinkToken(SECRET, "signature", NONCE);
+      expect(q.markSandboxed.mock.calls[0][2]).not.toContain(token);
+    }
+  });
+
+  it("simulates payslip escalations, and suppresses them when nothing is pending", async () => {
+    const ctx = {
+      kind: "payslip_escalation",
+      params: { batchId: "b", managerEmployeeId: "m", names: ["Eva Uno"], documentName: "Recibo" },
+      org: { displayName: "Acme", locale: "es" },
+      recipient: { firstName: "Marta" },
+    };
+    const r = row({
+      kind: "payslip_escalation",
+      link_table: null,
+      link_id: null,
+      link_purpose: null,
+    });
+    let q = fakeQueue(ctx, [], sandbox);
+    const send = vi.fn(async () => ({ ok: true as const, messageId: "re_1" }));
+    expect(await processRow(deps(q, { name: "resend", send }), r)).toBe("suppressed");
+    expect(q.markSandboxed).toHaveBeenCalledTimes(1);
+    q = fakeQueue({ ...ctx, params: { ...ctx.params, names: [] } }, [], sandbox);
+    expect(await processRow(deps(q, { name: "resend", send }), r)).toBe("suppressed");
+    expect(q.markSandboxed).not.toHaveBeenCalled();
+    expect(q.markSuppressed).toHaveBeenCalledWith("o1", "suppressed", "nothing_pending");
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("retries (never sends) when the policy cannot be read", async () => {
     const q = fakeQueue();
     q.sandboxPolicy.mockRejectedValueOnce(new Error("db down"));

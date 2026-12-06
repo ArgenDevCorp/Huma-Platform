@@ -104,6 +104,14 @@ describe("zip entry names", () => {
     expect(
       storedFileEntry({ id: "f2", area: "documents", employee_id: null, original_name: "a/b.pdf" }),
     ).toBe("files/documents/f2-a_b.pdf");
+    expect(
+      storedFileEntry({
+        id: "f3",
+        area: "payslips",
+        employee_id: null,
+        original_name: "recibo.pdf",
+      }),
+    ).toBe("files/payslips/f3-recibo.pdf");
   });
 });
 
