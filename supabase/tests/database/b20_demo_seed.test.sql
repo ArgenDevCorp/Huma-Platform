@@ -14,14 +14,20 @@ insert into public.organizations (id, name, slug, timezone) values
   ('10000000-0000-0000-0000-0000000000d2', 'Real', 'b20real-' || current_setting('test.run'), 'America/Argentina/Buenos_Aires'),
   ('10000000-0000-0000-0000-0000000000d3', 'Demo2', 'b20demo2-' || current_setting('test.run'), 'America/Argentina/Buenos_Aires');
 
+insert into public.departments (id, organization_id, name) values
+  ('40000000-0000-0000-0000-0000000000d1', '10000000-0000-0000-0000-0000000000d1', 'Eng'),
+  ('40000000-0000-0000-0000-0000000000d2', '10000000-0000-0000-0000-0000000000d2', 'Eng'),
+  ('40000000-0000-0000-0000-0000000000d3', '10000000-0000-0000-0000-0000000000d3', 'Eng');
+
 -- 100 demo employees (external_ref E-0000) in the two demo orgs, a few in the real one.
-insert into public.employees (organization_id, file_number, first_name, last_name, hire_date, stage, external_ref)
-select o, g, 'Demo', 'P' || g, '2020-01-01', 'active', 'E-' || lpad(g::text, 4, '0')
+insert into public.employees (organization_id, file_number, first_name, last_name, hire_date, stage, external_ref, department_id)
+select o, g, 'Demo', 'P' || g, '2020-01-01', 'active', 'E-' || lpad(g::text, 4, '0'),
+  ('40000000-0000-0000-0000-0000000000' || right(o::text, 2))::uuid
 from generate_series(1, 100) g,
      unnest(array['10000000-0000-0000-0000-0000000000d1', '10000000-0000-0000-0000-0000000000d3']::uuid[]) o;
-insert into public.employees (id, organization_id, file_number, first_name, last_name, work_email, hire_date, stage) values
-  ('50000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000d1', 500, 'Ana', 'Nueva', 'ana@demo.test', current_date - 40, 'onboarding'),
-  ('50000000-0000-0000-0000-0000000000e2', '10000000-0000-0000-0000-0000000000d2', 1, 'Rita', 'Real', 'rita@real.test', current_date - 40, 'onboarding');
+insert into public.employees (id, organization_id, file_number, first_name, last_name, work_email, hire_date, stage, department_id) values
+  ('50000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000d1', 500, 'Ana', 'Nueva', 'ana@demo.test', current_date - 40, 'onboarding', '40000000-0000-0000-0000-0000000000d1'),
+  ('50000000-0000-0000-0000-0000000000e2', '10000000-0000-0000-0000-0000000000d2', 1, 'Rita', 'Real', 'rita@real.test', current_date - 40, 'onboarding', '40000000-0000-0000-0000-0000000000d2');
 
 -- The second demo org already has its own settings (pulses off): the seed must keep them.
 insert into public.onboarding_pulse_settings (organization_id, enabled, send_hour_local) values
