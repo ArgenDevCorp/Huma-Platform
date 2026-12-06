@@ -52,3 +52,17 @@ select count(*) from onboarding_buddies b
 join employees e on e.organization_id = b.organization_id and e.id = b.employee_id
 where b.ended_at is null and b.buddy_employee_id = e.manager_id;
 ```
+
+## Revisión de seguridad y correctitud (parte 1)
+
+- Un buddy que ya salió (`exited`) no recibe pulsos ni cuenta como buddy (la salida no cierra la
+  fila de `onboarding_buddies`); `onboarding_pulse_expire` revoca sus links pendientes.
+- `onboarding_pulse_due_reminders` corre `onboarding_pulse_expire` con el mismo `p_now` y saltea a
+  quien no tiene mail laboral: no depende de que el Worker haya corrido antes el paso de expirar.
+- `onboarding_pulse_status` no proyecta pulsos que el cron no va a mandar: con pulsos apagados,
+  con `due_on` anterior a la fecha local de `enabled_at` o pasada la ventana de 4 días.
+- `onboarding_health.buddies[].compliancePct` con solo `onboarding:view` se calcula sin el
+  indicador de contacto (sale de respuestas, decisión 5).
+- La alerta al líder sale solo cuando la señal **pasa** a `at_risk`: un cambio de motivos estando
+  ya en `at_risk` queda registrado como atendido.
+- pgTAP: `b20_review.test.sql`.

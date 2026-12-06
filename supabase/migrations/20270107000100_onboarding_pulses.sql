@@ -281,7 +281,8 @@ alter table public.email_outbox add constraint email_outbox_link_purpose_check
 -- ---------------------------------------------------------------------------
 -- Eligibility helpers
 -- ---------------------------------------------------------------------------
--- The hire has a live buddy that counts (not their own leader, decision 3).
+-- The hire has a live buddy that counts (not their own leader, decision 3, and not someone who
+-- already left: an exit does not close the onboarding_buddies row).
 create or replace function private.pulse_has_buddy(p_org uuid, p_employee uuid)
 returns boolean
 language sql stable security definer set search_path = ''
@@ -289,12 +290,14 @@ as $$
   select exists (
     select 1 from public.onboarding_buddies b
     join public.employees e on e.organization_id = b.organization_id and e.id = b.employee_id
+    join public.employees be on be.organization_id = b.organization_id and be.id = b.buddy_employee_id
     where b.organization_id = p_org and b.employee_id = p_employee and b.ended_at is null
-      and b.buddy_employee_id is distinct from e.manager_id);
+      and b.buddy_employee_id is distinct from e.manager_id and be.stage <> 'exited');
 $$;
 
 -- Who answers a pulse due on p_due: the hire; the live buddy assigned at least 3 days before
--- (local date) and different from the leader; or the leader if not exited. Null if none.
+-- (local date), different from the leader and not exited; or the leader if not exited. Null if
+-- none.
 create or replace function private.pulse_respondent(p_org uuid, p_employee uuid,
   p_audience public.onboarding_pulse_audience, p_due date)
 returns uuid
@@ -314,9 +317,10 @@ begin
   elsif p_audience = 'buddy' then
     select o.timezone into v_tz from public.organizations o where o.id = p_org;
     select b.buddy_employee_id into v_id from public.onboarding_buddies b
+    join public.employees be on be.organization_id = b.organization_id and be.id = b.buddy_employee_id
     where b.organization_id = p_org and b.employee_id = p_employee and b.ended_at is null
       and (b.assigned_at at time zone v_tz)::date <= p_due - 3
-      and b.buddy_employee_id is distinct from v_emp.manager_id;
+      and b.buddy_employee_id is distinct from v_emp.manager_id and be.stage <> 'exited';
     return v_id;
   elsif p_audience = 'manager' then
     select m.id into v_id from public.employees m
@@ -492,10 +496,10 @@ declare
   v_aud public.onboarding_pulse_audience;
   v_off smallint;
   v_due date;
-  v_inv public.onboarding_pulse_invitations;
   v_resp uuid;
   v_status text;
   v_in_window boolean;
+  v_enabled_on date;
 begin
   perform private.require_access(p_org, array['onboarding']::public.app_module[], 'view');
   select * into s from public.onboarding_pulse_settings x where x.organization_id = p_org;
@@ -504,6 +508,12 @@ begin
     s.enabled := false;
   end if;
   v_today := private.org_today(p_org);
+  -- Projected entries (scheduled / skipped) only while pulses are on, and never for a due date
+  -- the cron will not send: before the local date of enabled_at (no retroactive pulses) or past
+  -- the 4-day catch-up window.
+  if s.enabled and s.enabled_at is not null then
+    select (s.enabled_at at time zone o.timezone)::date into v_enabled_on from public.organizations o where o.id = p_org;
+  end if;
   for e in
     select x.id, x.hire_date, x.stage,
       (x.hire_date between v_today - s.window_days and v_today + 14 and x.stage <> 'exited') as in_window
@@ -526,7 +536,7 @@ begin
       into v_pulses
     from public.onboarding_pulse_invitations i
     where i.organization_id = p_org and i.employee_id = e.id;
-    if v_in_window then
+    if v_in_window and v_enabled_on is not null then
       foreach v_aud in array array['new_hire', 'buddy', 'manager']::public.onboarding_pulse_audience[] loop
         foreach v_off in array (case v_aud when 'new_hire' then s.new_hire_offsets
                                            when 'buddy' then s.buddy_offsets else s.manager_offsets end) loop
@@ -535,6 +545,7 @@ begin
                                   and i.stage = private.pulse_stage_for(v_off));
           continue when e.hire_date + v_off > e.hire_date + s.window_days;
           v_due := e.hire_date + v_off;
+          continue when v_due < v_enabled_on;
           v_resp := private.pulse_respondent(p_org, e.id, v_aud, v_due);
           if v_resp is null then
             v_status := case v_aud when 'buddy' then 'skipped_no_buddy' when 'manager' then 'skipped_no_manager'
@@ -549,6 +560,8 @@ begin
           if v_status = 'skipped_no_buddy' and v_due > v_today then
             v_status := 'scheduled';
           end if;
+          -- Past the catch-up window without an invitation: it will never be sent.
+          continue when v_status = 'scheduled' and v_today > v_due + 4;
           v_pulses := v_pulses || jsonb_build_object('invitationId', null, 'audience', v_aud, 'offsetDays', v_off,
             'stage', private.pulse_stage_for(v_off), 'dueOn', v_due, 'status', v_status,
             'sentAt', null, 'respondedAt', null);
@@ -858,11 +871,18 @@ begin
   if p_limit is null or p_limit not between 1 and 1000 then
     raise exception 'invalid limit' using errcode = '22023';
   end if;
+  -- Self-sufficient: a replaced buddy, a changed leader or someone who left never gets a reminder,
+  -- even if the Worker skipped the expire step of the tick. Respondents without a work mail are
+  -- skipped (no failed outbox rows).
+  perform public.onboarding_pulse_expire(v_now);
   for r in
-    select i.id, i.organization_id, i.respondent_employee_id, (v_now at time zone o.timezone)::date as today
+    select i.id, i.organization_id, i.respondent_employee_id, (v_now at time zone o.timezone)::date as today,
+      re.work_email::text as work_email
     from public.onboarding_pulse_invitations i
     join public.onboarding_pulse_settings s on s.organization_id = i.organization_id
     join public.organizations o on o.id = i.organization_id
+    join public.employees re on re.organization_id = i.organization_id and re.id = i.respondent_employee_id
+      and re.work_email is not null
     where s.enabled and s.reminder_after_days > 0
       and i.responded_at is null and i.revoked_at is null and i.reminded_at is null
       and i.token_hash is not null and i.expires_at > v_now
@@ -874,9 +894,7 @@ begin
   loop
     continue when not private.pulse_business_day(r.organization_id, r.respondent_employee_id, r.today);
     perform private.email_enqueue(r.organization_id, 'onboarding_pulse_reminder', 'onboarding_pulse_reminder', null,
-      'employee', r.respondent_employee_id,
-      (select e.work_email::text from public.employees e
-       where e.organization_id = r.organization_id and e.id = r.respondent_employee_id),
+      'employee', r.respondent_employee_id, r.work_email,
       jsonb_build_object('invitationId', r.id), 'onboarding_pulse_invitations', r.id, 'pulse',
       'pulse:' || r.id || ':reminder', false);
     update public.onboarding_pulse_invitations i set reminded_at = v_now where i.id = r.id;
@@ -886,8 +904,9 @@ begin
 end;
 $$;
 
--- Revokes pending links whose hire left (offboarding/exited), whose buddy is no longer the live
--- one (or is the leader now) or whose leader is no longer the manager.
+-- Revokes pending links whose hire left (offboarding/exited), whose buddy or leader left
+-- (exited), whose buddy is no longer the live one (or is the leader now) or whose leader is no
+-- longer the manager.
 create or replace function public.onboarding_pulse_expire(p_now timestamptz default now())
 returns integer
 language plpgsql volatile security definer set search_path = ''
@@ -900,6 +919,9 @@ begin
   where e.organization_id = i.organization_id and e.id = i.employee_id
     and i.responded_at is null and i.revoked_at is null and i.expires_at > coalesce(p_now, now())
     and (e.stage in ('offboarding', 'exited')
+         or (i.audience <> 'new_hire' and exists (select 1 from public.employees r
+               where r.organization_id = i.organization_id and r.id = i.respondent_employee_id
+                 and r.stage = 'exited'))
          or (i.audience = 'buddy' and (i.respondent_employee_id is not distinct from e.manager_id
               or not exists (select 1 from public.onboarding_buddies b
                              where b.organization_id = i.organization_id and b.employee_id = i.employee_id

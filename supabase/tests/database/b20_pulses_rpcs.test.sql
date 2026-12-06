@@ -123,8 +123,9 @@ select ok(not exists (select 1 from st, jsonb_array_elements(st.s) x where x ->>
   'an old hire is not in the window');
 select is((select jsonb_array_length(public.onboarding_pulse_status('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000a2') -> 0 -> 'pulses')),
   1, 'with p_employee, invitations outside the window are included');
-select ok((select x -> 'pulses' @> '[{"audience":"buddy","status":"scheduled"}]' or x -> 'pulses' @> '[{"audience":"buddy","status":"skipped_no_buddy"}]'
-  from st, jsonb_array_elements(st.s) x where x ->> 'employeeId' = '50000000-0000-0000-0000-0000000000a1'), 'computed entries for the buddy');
+select ok((select not exists (select 1 from jsonb_array_elements(x -> 'pulses') p where p ->> 'invitationId' is null)
+  from st, jsonb_array_elements(st.s) x where x ->> 'employeeId' = '50000000-0000-0000-0000-0000000000a1'),
+  'with pulses off there are no projected (scheduled / skipped) entries');
 
 -- Responses (audited)
 select throws_ok($$ select public.onboarding_pulse_responses_for('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000a1') $$,

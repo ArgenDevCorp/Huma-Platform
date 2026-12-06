@@ -85,7 +85,7 @@ create trigger onboarding_escalations_same_org before update on public.onboardin
 -- client's own doneOn is always ignored. Malformed jsonb passes through untouched.
 create or replace function private.checklist_stamp_done(p_old jsonb, p_new jsonb, p_today date)
 returns jsonb
-language plpgsql immutable set search_path = ''
+language plpgsql stable set search_path = ''
 as $$
 declare
   v_old jsonb;
@@ -486,8 +486,12 @@ begin
       (select case when count(*) = 0 then null else (count(*) filter (where i.responded_at is not null) = count(*))::int end
        from public.onboarding_pulse_invitations i
        where i.organization_id = p_org and i.employee_id = p.id and i.audience = 'buddy' and i.revoked_at is null) as pulses_ok,
-      (exists (select 1 from resp r where r.employee_id = p.id
-                 and (r.answers -> 'bd_contact' = 'true'::jsonb or r.answers -> 'nh_buddy_contact' = 'true'::jsonb)))::int as contact
+      -- Comes from answers: only with onboarding:edit (decision 5). Without it the percentage uses
+      -- the process indicators only, so a buddy with one hire cannot reveal an answer.
+      case when v_edit then
+        (exists (select 1 from resp r where r.employee_id = p.id
+                   and (r.answers -> 'bd_contact' = 'true'::jsonb or r.answers -> 'nh_buddy_contact' = 'true'::jsonb)))::int
+      end as contact
     from live_buddy lb join pop p on p.id = lb.employee_id
     left join first_buddy fb on fb.employee_id = p.id
   ),
@@ -555,8 +559,8 @@ begin
                'compliancePct', t.pct) order by t.name)
       from (
         select bi.buddy_employee_id, be.full_name as name, count(*)::int as load,
-          round(avg(100.0 * (bi.on_time + coalesce(bi.steps_ok, 0) + coalesce(bi.pulses_ok, 0) + bi.contact)
-                / (2 + (bi.steps_ok is not null)::int + (bi.pulses_ok is not null)::int))) as pct
+          round(avg(100.0 * (bi.on_time + coalesce(bi.steps_ok, 0) + coalesce(bi.pulses_ok, 0) + coalesce(bi.contact, 0))
+                / (1 + (bi.contact is not null)::int + (bi.steps_ok is not null)::int + (bi.pulses_ok is not null)::int))) as pct
         from buddy_ind bi
         join public.employees be on be.organization_id = p_org and be.id = bi.buddy_employee_id
         group by 1, 2) t), '[]'::jsonb),
@@ -841,8 +845,12 @@ begin
       where x.organization_id = r.organization_id and x.employee_id = r.employee_id;
     end if;
     if v_changed and not (v_state.employee_id is null and v_risk.level = 'ok') then
-      insert into public.onboarding_risk_events (organization_id, employee_id, level, reasons, evaluated_on, created_at)
-      values (r.organization_id, r.employee_id, v_risk.level, v_risk.reasons, r.today, v_now);
+      -- Only a move INTO at_risk can alert the leader (decision 8): a reasons-only change while
+      -- already at_risk is recorded as already handled.
+      insert into public.onboarding_risk_events (organization_id, employee_id, level, reasons, evaluated_on, created_at,
+        leader_alerted_at)
+      values (r.organization_id, r.employee_id, v_risk.level, v_risk.reasons, r.today, v_now,
+        case when v_risk.level = 'at_risk' and v_state.level is distinct from 'at_risk' then null else v_now end);
     end if;
     if v_risk.level = 'at_risk' and v_state.level is distinct from 'at_risk'
        and private.onboarding_escalate(r.organization_id, r.employee_id, 'at_risk', r.today::text, v_now) then
