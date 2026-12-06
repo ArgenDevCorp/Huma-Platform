@@ -26,6 +26,9 @@ const fileRow = {
 };
 
 describe("toEmployeeFileRow", () => {
+  it("keeps the generated source (B16)", () => {
+    expect(toEmployeeFileRow({ ...fileRow, source: "generated" }).source).toBe("generated");
+  });
   it("maps a stored file", () => {
     expect(toEmployeeFileRow(fileRow)).toEqual({
       id: "f1",

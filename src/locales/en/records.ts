@@ -134,6 +134,7 @@ export default {
     uploadedAt: "Uploaded",
     source: "Source",
     sourcePreboarding: "Pre-boarding",
+    sourceGenerated: "Generated from template",
     sourceSignature: "Signed document",
     sourceManual: "Manual upload",
     close: "Close",
