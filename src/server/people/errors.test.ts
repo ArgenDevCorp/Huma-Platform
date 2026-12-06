@@ -9,6 +9,8 @@ describe("mapDbError (design 1.1)", () => {
     [{ code: "P0002", message: "not_found" }, "not_found"],
     [{ code: "P0001", message: "invalid_transition" }, "invalid_transition"],
     [{ code: "P0001", message: "stale_version" }, "stale_version"],
+    [{ code: "P0001", message: "holiday_exists" }, "holiday_exists"],
+    [{ code: "P0001", message: "agreement_in_use" }, "agreement_in_use"],
     [{ code: "P0001", message: "something else" }, "invalid"],
     [
       {

@@ -245,6 +245,8 @@ export const PEOPLE_ERROR_STATUS = {
   buddy_inactive: 409,
   buddy_no_work_email: 409,
   kit_files_limit: 409,
+  holiday_exists: 409,
+  agreement_in_use: 409,
   failed: 500,
   encryption_unavailable: 503,
 } as const;

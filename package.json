@@ -23,6 +23,8 @@
     "admin:delete-org": "bun scripts/delete-org.ts",
     "admin:backup-files": "bun scripts/backup-files.ts",
     "stack": "bun scripts/private-stack.ts",
+    "holidays:sql": "bun scripts/holidays-sql.ts",
+    "holidays:check": "bun scripts/holidays-check.ts",
     "cron:tick": "bun scripts/cron-tick.ts",
     "deploy:staging": "bun run build && wrangler deploy --config .output/server/wrangler.json --env staging",
     "deploy:production": "bun run build && wrangler deploy --config .output/server/wrangler.json"

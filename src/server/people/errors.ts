@@ -27,6 +27,8 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
       if (/\bbuddy_inactive\b/.test(text)) return "buddy_inactive";
       if (/\bbuddy_no_work_email\b/.test(text)) return "buddy_no_work_email";
       if (/\bkit_files_limit\b/.test(text)) return "kit_files_limit";
+      if (/\bholiday_exists\b/.test(text)) return "holiday_exists";
+      if (/\bagreement_in_use\b/.test(text)) return "agreement_in_use";
       if (/\bnot_onboarding\b/.test(text)) return "invalid_transition";
       return "invalid";
     case "23505":
