@@ -58,6 +58,21 @@ secrets o firma legal.
 17. Plan pago de Resend si querés campañas de encuestas de más de ~90 personas por día (B5).
 18. Dependabot alerts en GitHub (gratis) y, cuando quieras, `bun audit fix` (B10 A5).
 
+**P4: mejoras grandes B14 a B22 (antes de lanzar cada bloque; detalle en la sección del final)**
+
+19. Confirmar el orden recomendado de `docs/plan/README.md` (B22 → B17 → B14 → B18 → B16 → B15 →
+    B19 → B20 → B21) y las decisiones de producto de cada plan (tabla "Decisiones tuyas"),
+    incluidas las que cambió la revisión.
+20. Abogado: Ley 27.802 (vigencia y cautelar), comunicación del art. 154 y comprobantes médicos
+    (B14), conformidad electrónica de recibos (B15, bloquea ofrecerlos), textos modelo (B16),
+    pulsos identificados (B20), redacción de eventos de identidad y sueldos (B19), textos
+    legales del ingreso con Google, Microsoft y passkeys (B21).
+21. Contador: modelo de vacaciones por período y plantillas de convenios (B17).
+22. B21: pasos U1 a U4 (apps de Google y Microsoft, cuentas de prueba, passkeys en staging) y el
+    dominio definitivo (U6).
+23. Workers Paid y Resend Pro (ya en P3, puntos 14 y 17): B15 y B16 los necesitan casi seguro;
+    B14 y B20 según volumen.
+
 **Resuelto en la integración nocturna:** el bug del login local (`PGRST201`, "más de una
 relación entre `memberships` y `organizations`", reportado en B10 A4 punto 5 y B5 T8) se
 corrigió en `src/server/auth/session.ts` con
@@ -670,7 +685,8 @@ bloquea **ofrecer encuestas a clientes**.
   límite de CPU de Workers Free (10 ms); si lo supera, el cron la reintenta pero conviene pasar
   a plan pago o mover la generación.
 - **Cloudflare Access:** agregar `/sign/*` a la política de Access hasta el lanzamiento, igual que
-  `/s` y `/preboarding`.
+  `/s` y `/preboarding`. Lo mismo para las rutas de los bloques nuevos cuando entren: `/portal/*`
+  y `/r/*` (B14) y `/p/*` (B20); al sacar Access (B10 D, paso 7) se suman a la lista pública.
 - **Riesgo residual a conocer:** alguien de RRHH con permiso de edición en legajos puede cambiar el
   mail del empleado y reemitir el link; queda auditado y el mail figura en la constancia.
 
@@ -683,7 +699,8 @@ bloquea **ofrecer encuestas a clientes**.
 - **Antigüedad justa de 5/10/20 años:** se aplica el tramo superior como pediste; la letra del
   art. 150 LCT daría el tramo inferior. Confirmalo con tu contador o abogado.
 - **Feriados:** no están en la base; el requisito de días trabajados del art. 151 cuenta lunes a
-  viernes sin descontar feriados. Decidir si se agrega una tabla de feriados.
+  viernes sin descontar feriados. Decidir si se agrega una tabla de feriados. **Planificado en
+  B17** (`B17-feriados-convenios.md`): ver la sección B17 al final.
 
 ### B13 C — Alertas para líderes
 
@@ -701,3 +718,127 @@ bloquea **ofrecer encuestas a clientes**.
 - **Confirmar los desvíos del plan:** mails de sistema con textos es/en (no plantillas editables),
   un link por asignación a una página con el kit, y RR.HH. sin descarga de archivos del kit dentro
   de la app.
+
+## Planes B14 a B22 — decisiones y pasos tuyos
+
+Planes escritos y revisados el 2026-12-05. Nada de esto bloquea el desarrollo salvo donde se
+indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las marcadas
+**(revisión)** las cambió el revisor del plan respecto del borrador: confirmalas.
+
+### B22 — Personas (unificación de Legajos y Nómina)
+
+- ¿Aprobás una sola pantalla "Personas" con ficha por pestañas (opción A) y ese nombre?
+- ¿Siguen dos permisos (Nómina y Legajos) con las etiquetas nuevas "Personas: lista y ciclo de
+  vida" y "Personas: legajo y documentos"?
+- ¿Quien tiene solo Nómina (perfil Líder) deja de recibir datos personales, y se le oculta la
+  pestaña Personales del diálogo de edición a `payroll:edit` sin Legajos?
+- ¿Aplicamos la migración que impide a quien tiene solo Legajos leer tipo y motivo de baja (T4)?
+  Si no, B22 queda sin migraciones.
+- ¿Aceptás lo que cada perfil pasa a ver en pantalla (tabla "Nuevo en pantalla por perfil") y
+  perder la búsqueda sin acentos en la v1?
+- Vista por defecto "Actuales", CSV con columnas nuevas y auditado, redirecciones temporales.
+
+### B17 — Feriados y convenios
+
+- Con tu contador: período 1/10 a 30/4, vencimiento al 31/5 del año siguiente y arrastre
+  automático de hasta 1/3 (el art. 164 pide acuerdo de partes); **(revisión)** el arrastre se
+  imputa desde el 1/1 y `ledger_start_year` = 2026 fijo para las empresas existentes; redondeo
+  del tope a medio día.
+- Con tu contador: plantillas de Comercio 130/75, Bancarios 18/75 y UOM 260/75 ("a revisar").
+- Qué feriados provinciales cargar (solo con fuente oficial); verificar el DNU 1103/2026 y las
+  fechas provisorias de 2027 en el Boletín Oficial.
+- ¿Workflow semanal que abre un issue cuando cambian los feriados (septiembre a marzo)?
+- **(revisión)** No guardar afiliación sindical (dato sensible); contratistas y pasantes con el
+  saldo de hoy y la marca "revisar".
+- ¿Asignar convenio con `records:edit` (cambia saldo y nómina) o solo con `payroll:edit`?
+
+### B14 — Autoservicio de ausencias y portal del colaborador
+
+- ¿Cuenta de portal sin membresía en lugar de un rol nuevo de miembro?
+- ¿Aprobar desde el mail sin iniciar sesión (link de un solo uso, 7 días, apagable por empresa)?
+- Escalación: ¿3 días hábiles, después el jefe del jefe y después RRHH?
+- ¿El colaborador puede cancelar vacaciones aprobadas que no empezaron? ¿Puede pedir más días que
+  su saldo?
+- ¿Casilla única de RRHH para la cola o solo aviso en la app? ¿MFA obligatorio para el portal?
+- **(revisión)** Invitación solo a un mail cargado en el legajo; `/r/$token` sin notas ni equipo
+  completo; aviso sin link al mail de la cuenta del aprobador sin mail laboral; pendiente que
+  pasa a "anulada" por RRHH o el sistema; borrar usuarios solo de portal a los 90 días; reserva
+  de 100 mails al invitar en masa.
+- Con tu abogado: ¿la aprobación en HUMA sirve como la comunicación escrita del art. 154 (30
+  días)? Texto sobre certificados médicos con diagnóstico (habilita subir comprobantes).
+- Uso real: el portal, `/auth/accept-portal` y `/r/*` necesitan la salida de Access (B10 D).
+
+### B18 — Cobertura del equipo
+
+- ¿Los ingresos que todavía no empezaron bajan el porcentaje de cobertura (por defecto sí)?
+- ¿Una fecha clave puede bloquear pedidos de autoservicio (solo tipos que descuentan saldo)? Con
+  tu abogado (arts. 154 y 157).
+- ¿Qué ve el empleado al pedir (nombre de la fecha clave y aviso genérico; `belowMinimum` con
+  rate limit)? ¿Quién configura reglas y fechas clave (`absences:edit` u owner/admin)?
+- ¿Auditar que alguien cargó o aprobó rompiendo la cobertura (por defecto no en v1)?
+
+### B16 — Plantillas de documentos con PDF y firma
+
+- Workers Paid: casi seguro necesario incluso para generar de a uno (la PoC y la T13 lo miden).
+- ¿Fuente Unicode embebida (dependencia nueva) o solo WinAnsi con bloqueo de caracteres?
+- Variables DNI y CUIL en el cuerpo (el PDF queda con esos datos en Storage), solo con
+  `records:edit`.
+- ¿Quién firma por la empresa un contrato? ¿Firma escaneada? Textos de los modelos HUMA y aviso
+  de conformidad, con tu abogado (`DRAFT_LEGAL`).
+- **(revisión)** Tope de 300 firmas por día (era 1.000); bloques solo con datos de empresa; sin
+  vista previa HTML con datos reales; título solo con variables básicas; sin `sendSoon` en el
+  lote; el lote vence a los 7 días y fija la versión; vencimiento mínimo de 2 días.
+- Documentos generados por error: no se pueden anular en v1 (B3 no deja borrar del legajo).
+
+### B15 — Recibos con firma masiva
+
+- Con tu abogado: ¿la conformidad electrónica de HUMA alcanza para recibos (Res. 346/2019 frente
+  a Ley 27.802, art. 38)? **Bloquea ofrecer recibos**: `PAYSLIPS_ENABLED` queda apagado en
+  producción. Texto de consentimiento y pie de la constancia; firma en disconformidad (parte D).
+- Carpeta Recibos del legajo: ¿`records:view` **y** `payslips:view` (por defecto) o alcanza con
+  `records:view`? Ojo: sin backfill, quien tenga solo `records:view` deja de ver los recibos.
+- ¿Quién anula un recibo firmado por la persona equivocada (`payslips:edit` + `records:edit` u
+  owner/admin)?
+- Conseguir 2 o 3 recibos reales anonimizados y saber qué sistema de liquidación usan los
+  pilotos (Tango, Bejerman, Holistor, SAP); ¿el legajo de HUMA coincide con el de liquidación?
+- Resend Pro (USD 20/mes) y Workers Paid antes de ofrecer recibos a empresas de más de ~50
+  personas.
+
+### B19 — Legajo 360 con línea de tiempo
+
+- ¿HUMA guarda sueldos? Si no, se elimina la parte B. Si sí: ¿alcanza `payroll:edit` para
+  verlos? ¿Monto cifrado (recomendado)?
+- ¿Redactar los eventos de identidad viejos de `employment_lifecycle_events` (irreversible,
+  rompe la inmutabilidad de esa tabla; Ley 26.743)?
+- ¿Mostrar las invitaciones a encuestas por persona en el legajo (cambia la postura de B5)?
+- ¿Cambios laborales con fecha futura en v1? ¿Reconstruir la historia previa o baseline con
+  aviso de vista aproximada?
+- **(revisión)** Cambios de nombre y género sin nombres de campo en la historia (marcador
+  "identity"); `profile_updated` nunca retrofechado; lecturas de sueldo auditadas; la pestaña de
+  sueldo necesita B22.
+- Con tu abogado y contador: retención después de la baja, supresión a pedido (Ley 25.326, art.
+  16), art. 80 y libro del art. 52 LCT.
+
+### B20 — Pulsos de onboarding y buddy
+
+- Con tu abogado: pulsos **identificados** como excepción a "sin encuestas no anónimas" de B5
+  (los textos `DRAFT_LEGAL` frenan activarlos en clientes); retención de 24 meses; art. 92 bis
+  LCT vigente.
+- ¿Alerta al líder "check-in con temas para conversar" (por defecto apagada)? ¿Pulso al líder?
+- ¿Mantener la encuesta anónima del primer mes junto al pulso del día 30?
+- ¿Cifrar los comentarios? ¿Bloquear que un miembro con rol `leader` lea respuestas?
+- ¿Asignación automática de buddy sin confirmación de RRHH (por defecto no)?
+
+### B21 — Passkeys y SSO
+
+- Pasos U1 a U9 de `B21-passkeys-sso.md` ("Pasos tuyos"). Los primeros que bloquean: U1 (app de
+  Google), U2 (app de Microsoft Entra con publisher verification, compartido con B8 parte B), U3
+  (Workspace y tenant de prueba) y U4 (passkeys en Supabase staging); U5 (`AUTH_METHODS`) al
+  mergear cada parte; U6 (dominio definitivo) antes de prender passkeys en producción.
+- ¿Una passkey o un ingreso con Google/Microsoft cuentan como segundo factor para owner y admin?
+  Por defecto no.
+- ¿Cuentas personales de Microsoft? ¿Código por mail (parte E)? ¿Add-on de dominio propio de
+  Supabase (USD 10/mes)? ¿12 h de edad máxima y 7 días de gracia para el SSO obligatorio?
+- Seguridad (21 bis): ¿al vincular Google o Microsoft por primera vez a una cuenta existente se
+  invalidan contraseña y passkeys? ¿"Olvidé mi contraseña" borra las passkeys? Por defecto sí.
+- JIT y SAML esperan a que un cliente los pida (SAML necesita Supabase Pro).
