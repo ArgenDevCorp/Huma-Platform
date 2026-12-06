@@ -27,6 +27,7 @@ export function groupOf(kind: TimelineKind): TimelineGroup {
     case "compensation_changed":
       return "salary";
     case "absence":
+    case "absence_request":
       return "absences";
     case "document_sent":
     case "document_signed":
@@ -35,11 +36,13 @@ export function groupOf(kind: TimelineKind): TimelineGroup {
     case "document_generated":
       return "documents";
     case "survey_invited":
+    case "onboarding_pulse":
       return "surveys";
     case "probation_end":
     case "work_anniversary":
     case "leader_alert_sent":
     case "buddy_changed":
+    case "onboarding_step_done":
       return "milestones";
     default:
       return "stages";
@@ -51,10 +54,10 @@ const GROUP_SOURCES: Record<TimelineGroup, TimelineSource[]> = {
   job: ["job", "labor_agreement"],
   data: ["lifecycle", "preboarding"],
   salary: ["compensation"],
-  absences: ["absence"],
+  absences: ["absence", "absence_request"],
   documents: ["document", "file", "generated"],
-  surveys: ["survey"],
-  milestones: ["milestone", "leader_alert"],
+  surveys: ["survey", "onboarding_pulse"],
+  milestones: ["milestone", "leader_alert", "onboarding_step"],
 };
 
 export function availableGroups(sources: readonly TimelineSource[]): TimelineGroup[] {

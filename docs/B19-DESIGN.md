@@ -38,9 +38,21 @@ valores "por defecto si no decidís": sueldos **sí**, cifrados (sobre B10) y vi
 - La línea de exportación de `employee_compensations` se agregó junto con T1.
 - `fields_submitted` del preboarding y `proof_file_id` de ausencias solo se cuentan o se
   convierten en booleano; nunca salen del servidor.
-- Fuentes de B20 y B14 parte B (pedidos de ausencia) no existen todavía en `develop`: quedan
-  para cuando se mergeen.
-- La T9 (revisión de seguridad) no se corrió en esta tanda.
+- Fuentes de B14 parte B y B20 (sumadas después del merge de esos bloques, sin migración):
+  - `absence_request` (`absences:view`): tipo, fechas, estado y fecha de decisión de
+    `absence_requests`; nunca `notes`, `decision_comment` ni comprobante. Sin "por ...": solo
+    la persona envía (`submit_absence_request` desde su cuenta de portal, que no tiene
+    membresía ni perfil legible). Un aviso (`kind = 'notice'`) se muestra como "Aviso, sin
+    aprobación". Una solicitud aprobada también aparece como ausencia (fila de `absences` con
+    `request_id`): son dos hechos distintos (el pedido y la ausencia).
+  - `onboarding_pulse` (`onboarding:view`): solo invitaciones reales de
+    `onboarding_pulse_status` (audiencia, día, enviado/respondido/vencido/revocado); nunca
+    respuestas ni señal de atención; las proyectadas no son historia.
+  - `onboarding_step` (`onboarding:view`): pasos visibles hechos con `doneOn` sellado por el
+    servidor (`employee_checklists`, RLS por tipo).
+- T9 (revisión de seguridad) del segundo PR: permisos por fuente con test, sin notas,
+  comentarios, respuestas ni pasos ocultos en la respuesta del servidor (probado como owner,
+  miembro con `records:view`, con `absences:view`, con `onboarding:view` y sin acceso: 403).
 
 ## Pendientes que dependen de vos o de un proveedor
 

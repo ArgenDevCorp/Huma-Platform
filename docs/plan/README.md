@@ -128,9 +128,9 @@ la regla de "Migraciones entre bloques" de abajo.
     todas sus fuentes (B14, B15, B16, B17) y las suma en una sola T6. La parte B (sueldos)
     espera tu decisión. Se puede adelantar justo después de B22 si lo piden los pilotos: en ese
     caso cada bloque posterior suma su fuente. Estado: T0 a T8 y T10 implementados con los
-    valores por defecto (sueldos cifrados, `payroll:edit`); la T9 (revisión de seguridad) queda
-    pendiente y las fuentes de B20 y B14 parte B se suman cuando se mergeen
-    ([`B19-DESIGN.md`](../B19-DESIGN.md)).
+    valores por defecto (sueldos cifrados, `payroll:edit`) y fuentes de B20 y B14 parte B
+    sumadas y revisadas (PR #82); la T9 (revisión de seguridad) del núcleo del primer PR queda
+    pendiente ([`B19-DESIGN.md`](../B19-DESIGN.md)).
 18. **B20 Pulsos de onboarding y buddy:** usa los días libres de B17 y suma sus fuentes a la
     línea de tiempo de B19. Los pulsos identificados esperan la aprobación de tu abogado; la
     parte D (ranking de buddy) se puede adelantar sola.

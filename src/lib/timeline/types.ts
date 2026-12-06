@@ -10,12 +10,15 @@ export const TIMELINE_SOURCES = [
   "preboarding",
   "compensation",
   "absence",
+  "absence_request",
   "document",
   "file",
   "generated",
   "survey",
   "leader_alert",
   "labor_agreement",
+  "onboarding_pulse",
+  "onboarding_step",
   "milestone",
 ] as const;
 export type TimelineSource = (typeof TIMELINE_SOURCES)[number];
@@ -62,6 +65,16 @@ export type TimelineData =
       withProof: boolean;
     }
   | {
+      kind: "absence_request";
+      requestKind: "request" | "notice";
+      typeName: string | null;
+      typeKey: string | null;
+      startOn: string;
+      endOn: string;
+      status: "pending" | "approved" | "rejected" | "withdrawn" | "cancelled";
+      decidedOn: string | null;
+    }
+  | {
       kind: "document_sent" | "document_signed" | "document_declined";
       name: string;
       category: string | null;
@@ -72,6 +85,13 @@ export type TimelineData =
   | { kind: "survey_invited"; campaignName: string; surveyKind: string; campaignStatus: string }
   | { kind: "leader_alert_sent"; milestone: string; milestoneOn: string; done: boolean }
   | { kind: "labor_agreement_changed"; agreementName: string | null; category: string | null }
+  | {
+      kind: "onboarding_pulse";
+      audience: "new_hire" | "buddy" | "manager";
+      offsetDays: number;
+      status: "sent" | "responded" | "expired" | "revoked";
+    }
+  | { kind: "onboarding_step_done"; title: string }
   | { kind: "probation_end" }
   | { kind: "work_anniversary"; years: number };
 
