@@ -79,4 +79,20 @@ Los del plan ("Archivos exclusivos por tarea"), más `src/server/env.ts` (+ test
 
 ## 7. Estado de implementación
 
-Se completa al cerrar cada tarea (ver el PR).
+| Tarea                                  | Estado en este PR                                                                        |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| T0 contrato                            | hecho (este documento)                                                                   |
+| T1 modelo, RPCs de carga               | hecho + pgTAP (`b15_payslips_rpcs`)                                                      |
+| T2 B6 por módulo, despacho, masivas    | hecho + pgTAP (`b15_payslips_b6`)                                                        |
+| T3 recordatorios, escalamiento, cron   | hecho + pgTAP (`b15_payslips_reminders`, incluye sandbox) + render/worker/jobs con tests |
+| T8 permisos, presets, export, flag     | hecho                                                                                    |
+| `listDocuments` sin documentos de lote | hecho (`.is("batch_id", null)`)                                                          |
+| T4 server functions / servicio         | pendiente                                                                                |
+| T5 PDF/ZIP en el cliente, CSP          | pendiente (P0 sin medir)                                                                 |
+| T9 consentimiento por tipo, constancia | pendiente; la base ya devuelve `kind` y exige la leyenda `[vp]`                          |
+| T6/T7/T10 pantallas, avisos, ficha     | pendiente                                                                                |
+| T12 E2E, T14 docs                      | pendiente                                                                                |
+| T11, T13                               | fuera de alcance (v1 / revisión de seguridad aparte)                                     |
+
+Con `PAYSLIPS_ENABLED` apagado (producción) los jobs de despacho y recordatorios no hacen nada;
+la purga de borradores corre igual. Sin T4 no hay forma de crear lotes desde la app.
