@@ -53,7 +53,9 @@ export async function runPayslipDispatch(deps: PayslipJobDeps, limit = 40): Prom
       console.warn("[payslips.dispatch] batch failed", res.error.code ?? "error");
       continue;
     }
-    sent += items.length;
+    // Only what the database actually dispatched (paused or skipped items do not count).
+    const dispatched = (res.data as { dispatched?: unknown } | null)?.dispatched;
+    sent += typeof dispatched === "number" ? dispatched : 0;
   }
   return sent;
 }

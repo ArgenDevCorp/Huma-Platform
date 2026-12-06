@@ -38,12 +38,21 @@ describe("payslip jobs (B15 T3)", () => {
               { organization_id: "o", batch_id: "b1", item_id: "i3" },
             ],
           }
-        : {},
+        : { data: { dispatched: 1 } },
     );
-    expect(await runPayslipDispatch(d)).toBe(3);
+    expect(await runPayslipDispatch(d)).toBe(2);
     const svc = calls.filter(([n]) => n === "payslip_dispatch_items_service");
     expect(svc).toHaveLength(2);
     expect((svc[0][1] as { p_links: unknown[] }).p_links).toHaveLength(2);
+  });
+
+  it("counts only what the database dispatched (paused batches count zero)", async () => {
+    const { d } = deps((name) =>
+      name === "payslip_dispatch_queue"
+        ? { data: [{ organization_id: "o", batch_id: "b1", item_id: "i1" }] }
+        : { data: { paused: true } },
+    );
+    expect(await runPayslipDispatch(d)).toBe(0);
   });
 
   it("does nothing with the flag off", async () => {

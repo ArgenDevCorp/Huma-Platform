@@ -684,6 +684,53 @@ begin
 end;
 $$;
 
+-- Same body as 20261219000100_signatures.sql, except that a constancia arriving after the
+-- payslip was voided (decision 55) is stored on the recipient but never filed in the record of
+-- the person who signed by mistake (void_payslip_item already removed the other copies).
+create or replace function public.signature_attach_evidence(p_recipient uuid, p_file jsonb)
+returns uuid
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  r public.document_recipients;
+  d public.documents;
+  v_file uuid;
+  v_sha text;
+  v_locale text;
+  v_doc_name text;
+begin
+  select * into r from public.document_recipients x where x.id = p_recipient for update;
+  if r.id is null or r.status <> 'signed'
+     or not exists (select 1 from public.signature_consents c where c.recipient_id = r.id) then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  if r.evidence_file_id is not null then
+    return r.evidence_file_id;
+  end if;
+  select * into d from public.documents x where x.organization_id = r.organization_id and x.id = r.document_id;
+  select g.default_locale into v_locale from public.organizations g where g.id = r.organization_id;
+  v_doc_name := coalesce(nullif(trim(regexp_replace(d.name, '\.pdf$', '', 'i')), ''), d.name);
+  v_file := private.register_stored_file(r.organization_id, 'employees', r.employee_id, p_file, 'signature',
+    array['application/pdf']);
+  select sf.sha256 into v_sha from public.stored_files sf where sf.id = v_file;
+
+  update public.document_recipients set evidence_file_id = v_file where id = r.id;
+  if not exists (select 1 from public.payslip_batch_items i
+                 where i.organization_id = r.organization_id and i.recipient_id = r.id and i.status = 'voided') then
+    insert into public.employee_files
+      (organization_id, employee_id, file_id, name, category, source, document_recipient_id)
+    values (r.organization_id, r.employee_id, v_file,
+      left(case when v_locale = 'en' then 'Acknowledgement record – ' else 'Constancia de conformidad – ' end || v_doc_name, 200),
+      d.category, 'signature_evidence', r.id);
+  end if;
+  perform private.sig_event(r.organization_id, r.id, null, 'evidence_stored', null, null, null,
+    jsonb_build_object('fileId', v_file, 'sha256', v_sha));
+  perform private.write_audit(r.organization_id, 'document.evidence_stored', 'document_recipient', r.id::text,
+    jsonb_build_object('fileId', v_file, 'sha256', v_sha), null, null);
+  return v_file;
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- Mail: generic reminder excludes payslips (decision 40); signature mails off the daily cap
 -- (decision 52). Latest: 20261222000100_buddy.sql / 20261211000000_email.sql.
@@ -993,8 +1040,8 @@ begin
 end;
 $$;
 
--- Next items to dispatch, round robin between batches (decision 26). Also fails items whose
--- file stayed `pending` 24 h after the send started (decision 27).
+-- Next items to dispatch, round robin between batches (decision 26), skipping paused batches.
+-- Also fails items whose file stayed `pending` 24 h after the send started (decision 27).
 create or replace function public.payslip_dispatch_queue(p_limit integer default 40)
 returns table (organization_id uuid, batch_id uuid, item_id uuid)
 language plpgsql volatile security definer set search_path = ''
@@ -1016,6 +1063,9 @@ begin
            count(*) over () as n
     from public.payslip_batches b
     where b.status = 'sending'
+      -- Paused batches (send_started_by lost payslips:edit) wait for resume_payslip_batch_send
+      -- instead of taking their share of the tick.
+      and private.user_can_edit_payslips(b.organization_id, b.send_started_by)
   ), items as (
     select i.organization_id, i.batch_id, i.id,
            row_number() over (partition by i.batch_id order by i.created_at, i.id) as k

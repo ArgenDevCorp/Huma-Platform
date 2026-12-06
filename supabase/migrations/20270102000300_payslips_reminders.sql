@@ -49,24 +49,28 @@ begin
       select max(x.i) into v_step from unnest(b.reminder_days) with ordinality as x (d, i) where x.d <= r.days;
       continue when v_step is null;
       v_key := 'payslip_remind:' || r.id || ':' || v_step;
-      continue when exists (select 1 from public.email_outbox o where o.idempotency_key = v_key)
-        -- a later step already went out (only the last due step is sent)
-        or exists (select 1 from public.email_outbox o
-                   where o.idempotency_key like 'payslip_remind:' || r.id || ':%'
-                     and (o.params ->> 'step')::integer > v_step);
+      -- This step or a later one already went out (only the last due step is sent). Exact keys
+      -- (at most 5 steps) so the unique index on idempotency_key is used.
+      continue when exists (
+        select 1 from public.email_outbox o
+        where o.idempotency_key = any (array(select 'payslip_remind:' || r.id || ':' || g
+                                             from generate_series(v_step, 5) g)));
       v_params := jsonb_build_object('documentId', r.document_id, 'recipientId', r.id, 'payslip', true,
         'automatic', true, 'step', v_step);
+      v_outbox := null;
       begin
         v_outbox := private.email_enqueue(b.organization_id, 'signature_reminder', 'signature_reminder', null,
           'employee', r.employee_id, r.signer_email::text, v_params, 'signature_links', r.link_id, 'signature',
           v_key, true);
       exception when sqlstate 'P0001' then
+        -- Over the daily cap: record the step as suppressed so it is not retried every run.
         insert into public.email_outbox (organization_id, kind, template_key, recipient_type, recipient_id,
           to_address, params, status, last_error_code, idempotency_key)
         values (b.organization_id, 'signature_reminder', 'signature_reminder', 'employee', r.employee_id,
           r.signer_email, v_params, 'suppressed', 'quota', v_key)
-        on conflict (idempotency_key) do nothing
-        returning id into v_outbox;
+        on conflict (idempotency_key) do nothing;
+        v_count := v_count + 1;
+        continue;
       end;
       update public.document_recipients set reminded_at = v_now where id = r.id;
       perform private.sig_event(b.organization_id, r.id, r.link_id, 'reminded', null, null, null,

@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(61);
+select plan(64);
 
 do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
 
@@ -287,6 +287,27 @@ select is(pg_temp.su($q$select count(*) from public.document_recipients r join p
   where r.id = '$q$ || pg_temp.id('r1') || $q$' and r.status = 'signed'$q$), 1::bigint,
   'the recipient and its consent stay as evidence');
 
+-- a constancia that arrives after the void is stored but not filed in the wrong record
+reset role;
+create or replace function pg_temp.epdf(rid uuid, fid uuid) returns jsonb language plpgsql security definer as $$
+declare v_org uuid; v_emp uuid;
+begin
+  select r.organization_id, r.employee_id into v_org, v_emp from public.document_recipients r where r.id = rid;
+  insert into storage.objects (bucket_id, name, metadata)
+  values ('org-files', v_org::text || '/employees/' || v_emp::text || '/' || fid::text,
+          jsonb_build_object('size', 1000, 'mimetype', 'application/pdf'));
+  return jsonb_build_object('id', fid, 'originalName', 'constancia.pdf', 'mimeType', 'application/pdf',
+    'sizeBytes', 1000, 'sha256', encode(extensions.digest(fid::text, 'sha256'), 'hex'));
+end $$;
+create temporary table ev as select pg_temp.epdf(pg_temp.id('r1'), gen_random_uuid()) as f;
+grant select on ev to service_role;
+select pg_temp.as_service();
+select ok((select public.signature_attach_evidence(pg_temp.id('r1'), f) from ev) is not null,
+  'the constancia of a voided payslip is still stored');
+select is(pg_temp.su($q$select count(*) from public.employee_files where document_recipient_id = '$q$ || pg_temp.id('r1') || $q$'$q$),
+  0::bigint, 'but it is never filed in the record of the wrong person');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
+
 reset role;
 update public.payslip_batch_items set error_code = 'file_infected' where id = pg_temp.id('i6');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
@@ -316,6 +337,8 @@ delete from public.module_permissions where membership_id = '20000000-0000-0000-
 select pg_temp.as_service();
 select is(public.payslip_dispatch_items_service(pg_temp.id('b1'), pg_temp.links(array[pg_temp.id('i4')])) ->> 'paused',
   'true', 'a sender that lost the permission pauses the cron dispatch');
+select is((select count(*)::int from public.payslip_dispatch_queue(40) where batch_id = pg_temp.id('b1')), 0,
+  'a paused batch takes no share of the queue');
 select is((public.payslip_dispatch_items_service(pg_temp.id('b2'), pg_temp.links(array[pg_temp.id('x1')])) ->> 'dispatched')::int,
   1, 'the cron dispatches on behalf of send_started_by');
 select is((select status::text from public.payslip_batches where id = pg_temp.id('b2')), 'sent',
