@@ -133,7 +133,7 @@ export function horizonDifference(file: CatalogFile, today: Date): Difference | 
 
 /** Escapes text from the API for a markdown table cell (no HTML, links nor mentions). */
 export function escapeCell(s: string): string {
-  const ZWSP = "200b";
+  const ZWSP = String.fromCharCode(0x200b);
   return [...s]
     .map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c))
     .join("")
