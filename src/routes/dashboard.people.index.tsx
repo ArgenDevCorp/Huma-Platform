@@ -51,9 +51,10 @@ export const Route = createFileRoute("/dashboard/people/")({
     const orgId = context.session.activeOrganizationId;
     if (!orgId) return;
     const { access } = await context.queryClient.ensureQueryData(accessQueryOptions(orgId));
-    if (peopleVisibility(access).list)
+    const v = peopleVisibility(access);
+    if (v.list)
       await context.queryClient.prefetchQuery(
-        peoplePageQueryOptions(orgId, toPeoplePageInput(deps)),
+        peoplePageQueryOptions(orgId, toPeoplePageInput(deps, v.exitDetails)),
       );
   },
   head: () =>
@@ -86,7 +87,7 @@ function PeopleList() {
   const model = usePayrollModel();
   const today = model.today;
   const rosterRows = model.rows;
-  const pageQuery = usePeoplePage(toPeoplePageInput(search));
+  const pageQuery = usePeoplePage(toPeoplePageInput(search, v.exitDetails));
   const columns = peopleColumns(search.view, v);
   const sort = search.sort
     ? { key: search.sort, asc: search.dir !== "desc" }
@@ -129,7 +130,7 @@ function PeopleList() {
   const exportCsv = async () => {
     setExporting(true);
     try {
-      const { rows } = await exportPeopleFn({ data: toPeopleQuery(search) });
+      const { rows } = await exportPeopleFn({ data: toPeopleQuery(search, v.exitDetails) });
       const ctx = { t, locale: t("payroll.locale"), today };
       const text = toCsv([
         columns.map((c) => t(c.labelKey)),

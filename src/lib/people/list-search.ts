@@ -108,7 +108,14 @@ export function defaultSort(view: PeopleView): { key: PeopleSortKey; asc: boolea
   return { key: view === "all" ? "fileNumber" : "name", asc: true };
 }
 
-export function toPeopleQuery(search: PeopleSearch): ExportPeopleInput {
+/** Sort keys that reveal exit details (the server answers 403 without them, decision 13). */
+const EXIT_SORT_KEYS: ReadonlySet<PeopleSortKey> = new Set(["exitType", "reason", "rehireable"]);
+
+/**
+ * Server input for the list. Without `exitDetails` (e.g. a shared link opened by someone with
+ * only records:view) the exit filters and sorts are dropped instead of failing with 403.
+ */
+export function toPeopleQuery(search: PeopleSearch, exitDetails = true): ExportPeopleInput {
   const allowed = new Set(VIEW_FILTERS[search.view]);
   const pick = <K extends keyof PeopleSearch>(k: K) => (allowed.has(k) ? search[k] : undefined);
   const filters: NonNullable<ExportPeopleInput["filters"]> = {};
@@ -124,19 +131,20 @@ export function toPeopleQuery(search: PeopleSearch): ExportPeopleInput {
   if (joinedYear) filters.joinedYear = joinedYear as number;
   const lifecycle = pick("lifecycle");
   if (lifecycle) filters.lifecycle = lifecycle as Lifecycle;
-  if (search.view === "exits") {
+  if (search.view === "exits" && exitDetails) {
     const exitType = pick("exitType");
     if (exitType) filters.exitType = exitType as ExitType;
     const reason = pick("reason");
     if (reason) filters.reason = reason as string;
   }
-  const sort = search.sort
-    ? { key: search.sort, asc: search.dir !== "desc" }
-    : defaultSort(search.view);
+  const sort =
+    search.sort && (exitDetails || !EXIT_SORT_KEYS.has(search.sort))
+      ? { key: search.sort, asc: search.dir !== "desc" }
+      : defaultSort(search.view);
   return { view: search.view, q: search.q.trim(), filters, sort };
 }
 
 /** Same function in the loader and the component, so SSR and client share the query key. */
-export function toPeoplePageInput(search: PeopleSearch): PeoplePageInput {
-  return { ...toPeopleQuery(search), page: search.page, pageSize: PEOPLE_PAGE_SIZE };
+export function toPeoplePageInput(search: PeopleSearch, exitDetails = true): PeoplePageInput {
+  return { ...toPeopleQuery(search, exitDetails), page: search.page, pageSize: PEOPLE_PAGE_SIZE };
 }

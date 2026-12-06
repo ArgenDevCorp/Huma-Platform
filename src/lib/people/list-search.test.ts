@@ -52,6 +52,23 @@ describe("toPeopleQuery", () => {
     });
     expect(q.filters).toEqual({});
   });
+  it("drops exit filters and sorts without exit details (no 403 on shared links)", () => {
+    const search = parsePeopleSearch({
+      view: "exits",
+      sort: "exitType",
+      exitType: "resignation",
+      reason: "x",
+      dept: "Ventas",
+    });
+    expect(toPeopleQuery(search, false)).toMatchObject({
+      filters: { departmentName: "Ventas" },
+      sort: { key: "name", asc: true },
+    });
+    expect(toPeopleQuery(search, true)).toMatchObject({
+      filters: { departmentName: "Ventas", exitType: "resignation", reason: "x" },
+      sort: { key: "exitType", asc: true },
+    });
+  });
   it("builds the page input with 25 rows", () => {
     expect(toPeoplePageInput(parsePeopleSearch({ page: "3" }))).toMatchObject({
       page: 3,
