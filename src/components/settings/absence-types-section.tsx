@@ -24,6 +24,7 @@ type Draft = {
   paid: boolean;
   countsAgainstBalance: boolean;
   requiresProof: boolean;
+  countsAsWorked: boolean;
   sortOrder: number;
 };
 
@@ -51,6 +52,7 @@ function TypeForm({ draft, onDone }: { draft: Draft; onDone: () => void }) {
               paid: d.paid,
               countsAgainstBalance: d.countsAgainstBalance,
               requiresProof: d.requiresProof,
+              countsAsWorked: d.countsAsWorked,
               sortOrder: d.sortOrder,
             },
           },
@@ -116,6 +118,19 @@ function TypeForm({ draft, onDone }: { draft: Draft; onDone: () => void }) {
           <Label htmlFor={`type-${field}-${id}`}>{t(key)}</Label>
         </div>
       ))}
+      <div className="space-y-1 sm:col-span-2">
+        <div className="flex items-center gap-2">
+          <Switch
+            id={`type-worked-${id}`}
+            checked={d.countsAsWorked}
+            onCheckedChange={(v) => setD({ ...d, countsAsWorked: v })}
+          />
+          <Label htmlFor={`type-worked-${id}`}>{t("absences.typesExtra.countsAsWorked")}</Label>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("absences.typesExtra.countsAsWorkedHelp")}
+        </p>
+      </div>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button type="button" variant="ghost" onClick={onDone}>
           {t("absences.form.cancel")}
@@ -136,6 +151,7 @@ function toDraft(type: AbsenceType, label: string): Draft {
     paid: type.paid,
     countsAgainstBalance: type.countsAgainstBalance,
     requiresProof: type.requiresProof,
+    countsAsWorked: type.countsAsWorked,
     sortOrder: type.sortOrder,
   };
 }
@@ -178,6 +194,9 @@ export function AbsenceTypesSection({ canEdit }: { canEdit: boolean }) {
               )}
               {type.requiresProof && (
                 <Badge variant="secondary">{t("absences.types.requiresProof")}</Badge>
+              )}
+              {!type.countsAsWorked && (
+                <Badge variant="outline">{t("absences.typesExtra.notWorked")}</Badge>
               )}
               {type.archived && <Badge variant="outline">{t("absences.types.archived")}</Badge>}
               {canEdit && (
@@ -234,6 +253,7 @@ export function AbsenceTypesSection({ canEdit }: { canEdit: boolean }) {
               paid: true,
               countsAgainstBalance: false,
               requiresProof: false,
+              countsAsWorked: true,
               sortOrder: 100,
             }}
             onDone={() => setEditing(null)}

@@ -1,4 +1,4 @@
-/** Vacation balances (decision 23) and the manual adjustment dialog. */
+/** Vacation balances by period (B17 T7) and the manual adjustment dialog. */
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SlidersHorizontal } from "lucide-react";
@@ -16,33 +16,92 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n";
 import { useAbsenceAccess, useAbsenceMutations } from "@/lib/absences/hooks";
-import type { BalanceAdjustment, EmployeeVacationBalance } from "@/lib/absences/types";
+import type {
+  BalanceAdjustment,
+  BalancePeriod,
+  EmployeeVacationBalance,
+} from "@/lib/absences/types";
+import type { AdjustmentKind } from "@/lib/labor-agreements/types";
 import { peopleErrorCode } from "@/lib/people/types";
 import { cn } from "@/lib/utils";
-import { formatDays } from "./shared";
+import { formatDay, formatDays, NativeSelect } from "./shared";
+
+/** One row of the table: a person and one of their periods. */
+export type BalanceRow = { person: EmployeeVacationBalance; period: BalancePeriod | null };
+
+const ADJUST_KINDS: readonly AdjustmentKind[] = ["correction", "carryover", "opening"];
+
+function PeriodMarks({ row }: { row: BalanceRow }) {
+  const { t, lang } = useT();
+  const p = row.period;
+  const marks: { key: string; text: string; tone?: "warn" }[] = [];
+  if (p?.proportional) marks.push({ key: "prop", text: t("absences.ledger.proportional") });
+  if (p && p.usedInAdvance > 0) marks.push({ key: "adv", text: t("absences.ledger.advance") });
+  if (p?.agreementNeedsReview)
+    marks.push({ key: "rev", text: t("absences.ledger.agreementReview"), tone: "warn" });
+  if (p?.autoCarryoverSuppressed)
+    marks.push({ key: "carry", text: t("absences.ledger.noAutoCarry") });
+  if (p && p.expiring > 0 && p.expiresOn)
+    marks.push({
+      key: "exp",
+      text: t("absences.ledger.expiring", {
+        days: formatDays(p.expiring, lang),
+        date: formatDay(p.expiresOn, lang),
+      }),
+      tone: "warn",
+    });
+  if (p?.holidaysMissing)
+    marks.push({ key: "hol", text: t("absences.ledger.holidaysMissing"), tone: "warn" });
+  if (row.person.contractWarning)
+    marks.push({ key: "ct", text: t("absences.ledger.contractReview"), tone: "warn" });
+  if (marks.length === 0) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {marks.map((m) => (
+        <Badge
+          key={m.key}
+          variant="outline"
+          className={cn("font-normal", m.tone === "warn" && "border-amber-500 text-amber-700")}
+        >
+          {m.text}
+        </Badge>
+      ))}
+    </div>
+  );
+}
 
 export function BalanceTable({
-  balances,
+  rows,
   adjustments,
   showEmployee = true,
+  ledgerStartYear,
+  ledgerSpan,
 }: {
-  balances: EmployeeVacationBalance[];
+  rows: BalanceRow[];
   adjustments: BalanceAdjustment[];
   showEmployee?: boolean;
+  ledgerStartYear?: number;
+  ledgerSpan?: number;
 }) {
   const { t, lang } = useT();
   const { canAdjust } = useAbsenceAccess();
-  const [adjusting, setAdjusting] = useState<EmployeeVacationBalance | null>(null);
+  const [adjusting, setAdjusting] = useState<BalanceRow | null>(null);
 
-  if (balances.length === 0) {
+  if (rows.length === 0) {
     return (
       <p className="py-6 text-center text-sm text-muted-foreground">
         {t("absences.balances.empty")}
       </p>
     );
   }
+  const unit = (u: BalancePeriod["unit"]) => t(`absences.ledger.units.${u}`);
   return (
     <>
+      {ledgerSpan !== undefined && ledgerSpan > 8 && ledgerStartYear !== undefined && (
+        <p className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+          {t("absences.ledger.longSpan", { year: ledgerStartYear, count: ledgerSpan })}
+        </p>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -52,75 +111,114 @@ export function BalanceTable({
                   {t("absences.balances.employee")}
                 </th>
               )}
-              <th className="py-2 pr-3 font-semibold">{t("absences.balances.seniority")}</th>
-              <th className="py-2 pr-3 text-right font-semibold">
-                {t("absences.balances.entitlement")}
+              <th className="py-2 pr-3 font-semibold">{t("absences.ledger.period")}</th>
+              <th className="py-2 pr-3 text-right font-semibold">{t("absences.ledger.balance")}</th>
+              <th className="py-2 pr-3 font-semibold whitespace-nowrap">
+                {t("absences.ledger.expiresOn")}
               </th>
+              <th className="py-2 pr-3 font-semibold">{t("absences.ledger.agreement")}</th>
+              <th className="py-2 pr-3 font-semibold">{t("absences.ledger.unit")}</th>
               <th className="py-2 pr-3 text-right font-semibold">
-                {t("absences.balances.adjustments")}
+                {t("absences.ledger.entitlement")}
               </th>
-              <th className="py-2 pr-3 text-right font-semibold">{t("absences.balances.used")}</th>
+              <th className="py-2 pr-3 text-right font-semibold">{t("absences.ledger.carry")}</th>
               <th className="py-2 pr-3 text-right font-semibold">
-                {t("absences.balances.balance")}
+                {t("absences.ledger.adjustments")}
               </th>
+              <th className="py-2 pr-3 text-right font-semibold">{t("absences.ledger.used")}</th>
+              <th className="py-2 pr-3 text-right font-semibold">{t("absences.ledger.expired")}</th>
               <th className="py-2" />
             </tr>
           </thead>
           <tbody>
-            {balances.map((b) => (
-              <tr key={b.employeeId} className="border-b">
-                {showEmployee && (
-                  <td className="sticky left-0 bg-card py-2 pr-3">
-                    <div className="font-medium">{b.employeeName}</div>
-                    <div className="text-xs text-muted-foreground">{b.departmentName}</div>
+            {rows.map((row) => {
+              const p = row.period;
+              return (
+                <tr key={`${row.person.employeeId}-${p?.year ?? "none"}`} className="border-b">
+                  {showEmployee && (
+                    <td className="sticky left-0 bg-card py-2 pr-3 align-top">
+                      <div className="font-medium">{row.person.employeeName}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {row.person.departmentName}
+                      </div>
+                    </td>
+                  )}
+                  {!p ? (
+                    <td colSpan={10} className="py-2 pr-3 text-muted-foreground">
+                      {t("absences.ledger.noPeriod")}
+                      <PeriodMarks row={row} />
+                    </td>
+                  ) : (
+                    <>
+                      <td className="py-2 pr-3 align-top whitespace-nowrap">
+                        <div className="font-medium">{p.year}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {t("absences.balances.years", { count: p.seniorityYears })} ·{" "}
+                          {t(`absences.ledger.status.${p.status}`)}
+                        </div>
+                        <PeriodMarks row={row} />
+                      </td>
+                      <td
+                        className={cn(
+                          "py-2 pr-3 text-right align-top font-semibold tabular-nums",
+                          p.balance < 0 && "text-destructive",
+                        )}
+                      >
+                        {formatDays(p.balance, lang)}
+                      </td>
+                      <td className="py-2 pr-3 align-top whitespace-nowrap">
+                        {p.expiresOn ? formatDay(p.expiresOn, lang) : "—"}
+                      </td>
+                      <td className="py-2 pr-3 align-top">
+                        {p.agreementName ?? t("absences.ledger.noAgreement")}
+                      </td>
+                      <td className="py-2 pr-3 align-top">{unit(p.unit)}</td>
+                      <td className="py-2 pr-3 text-right align-top tabular-nums">
+                        {formatDays(p.entitlement, lang)}
+                      </td>
+                      <td className="py-2 pr-3 text-right align-top tabular-nums whitespace-nowrap">
+                        {p.carriedIn
+                          ? `${formatDays(p.carriedIn.days, lang)} ${unit(p.carriedIn.unit)}`
+                          : "—"}
+                      </td>
+                      <td className="py-2 pr-3 text-right align-top tabular-nums">
+                        {formatDays(p.adjustments, lang, true)}
+                      </td>
+                      <td className="py-2 pr-3 text-right align-top tabular-nums">
+                        {formatDays(p.used + p.usedFromCarry, lang)}
+                      </td>
+                      <td className="py-2 pr-3 text-right align-top tabular-nums">
+                        {formatDays(p.expired, lang)}
+                      </td>
+                    </>
+                  )}
+                  <td className="py-2 text-right align-top">
+                    {canAdjust && p && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`${t("absences.balances.adjust")} · ${row.person.employeeName} · ${p.year}`}
+                        onClick={() => setAdjusting(row)}
+                      >
+                        <SlidersHorizontal className="mr-1 h-4 w-4" aria-hidden />
+                        {t("absences.balances.adjust")}
+                      </Button>
+                    )}
                   </td>
-                )}
-                <td className="py-2 pr-3 whitespace-nowrap">
-                  {t("absences.balances.years", { count: b.seniorityYears })}
-                  {b.proportional && (
-                    <Badge variant="outline" className="ml-2">
-                      {t("absences.balances.proportional")}
-                    </Badge>
-                  )}
-                </td>
-                <td className="py-2 pr-3 text-right tabular-nums">
-                  {formatDays(b.entitlement, lang)}
-                </td>
-                <td className="py-2 pr-3 text-right tabular-nums">
-                  {formatDays(b.adjustments, lang, true)}
-                </td>
-                <td className="py-2 pr-3 text-right tabular-nums">{formatDays(b.used, lang)}</td>
-                <td
-                  className={cn(
-                    "py-2 pr-3 text-right font-semibold tabular-nums",
-                    b.balance < 0 && "text-destructive",
-                  )}
-                >
-                  {formatDays(b.balance, lang)}
-                </td>
-                <td className="py-2 text-right">
-                  {canAdjust && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`${t("absences.balances.adjust")} · ${b.employeeName}`}
-                      onClick={() => setAdjusting(b)}
-                    >
-                      <SlidersHorizontal className="mr-1 h-4 w-4" aria-hidden />
-                      {t("absences.balances.adjust")}
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">{t("absences.balances.assumptions")}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{t("absences.assumptionsByAgreement")}</p>
       <AdjustDialog
-        balance={adjusting}
-        adjustments={adjustments.filter((a) => a.employeeId === adjusting?.employeeId)}
+        row={adjusting}
+        adjustments={adjustments.filter(
+          (a) =>
+            a.employeeId === adjusting?.person.employeeId && a.year === adjusting?.period?.year,
+        )}
         onClose={() => setAdjusting(null)}
       />
     </>
@@ -128,11 +226,11 @@ export function BalanceTable({
 }
 
 function AdjustDialog({
-  balance,
+  row,
   adjustments,
   onClose,
 }: {
-  balance: EmployeeVacationBalance | null;
+  row: BalanceRow | null;
   adjustments: BalanceAdjustment[];
   onClose: () => void;
 }) {
@@ -140,19 +238,22 @@ function AdjustDialog({
   const { adjust } = useAbsenceMutations();
   const [days, setDays] = useState("");
   const [reason, setReason] = useState("");
+  const [kind, setKind] = useState<AdjustmentKind>("correction");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setDays("");
     setReason("");
+    setKind("correction");
     setError(null);
-  }, [balance]);
+  }, [row]);
 
+  const period = row?.period ?? null;
   const parsed = Number(days.trim().replace(",", "."));
   const validDays = days.trim() !== "" && Number.isFinite(parsed) && parsed !== 0;
 
   const submit = () => {
-    if (!balance || adjust.isPending) return;
+    if (!row || !period || adjust.isPending) return;
     const n = parsed;
     if (
       !Number.isFinite(n) ||
@@ -165,7 +266,13 @@ function AdjustDialog({
       return;
     }
     adjust.mutate(
-      { employeeId: balance.employeeId, year: balance.year, days: n, reason: reason.trim() },
+      {
+        employeeId: row.person.employeeId,
+        year: period.year,
+        days: n,
+        reason: reason.trim(),
+        kind,
+      },
       {
         onSuccess: () => {
           toast.success(t("absences.adjust.saved"));
@@ -177,12 +284,12 @@ function AdjustDialog({
   };
 
   return (
-    <Dialog open={balance !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={row !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{t("absences.adjust.title")}</DialogTitle>
           <DialogDescription>
-            {balance ? `${balance.employeeName} · ${balance.year}` : ""}
+            {row && period ? `${row.person.employeeName} · ${period.year}` : ""}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -192,6 +299,21 @@ function AdjustDialog({
             submit();
           }}
         >
+          <div className="space-y-1.5">
+            <Label htmlFor="adjust-kind">{t("absences.adjustKind.label")}</Label>
+            <NativeSelect
+              id="adjust-kind"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as AdjustmentKind)}
+            >
+              {ADJUST_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {t(`absences.adjustKind.${k}`)}
+                </option>
+              ))}
+            </NativeSelect>
+            <p className="text-xs text-muted-foreground">{t(`absences.adjustKind.${kind}Help`)}</p>
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="adjust-days">{t("absences.adjust.days")}</Label>
             <Input
@@ -204,14 +326,14 @@ function AdjustDialog({
                 setError(null);
               }}
             />
-            {balance && (
+            {period && (
               <p className="text-xs text-muted-foreground" aria-live="polite">
                 {validDays
                   ? t("absences.adjust.preview", {
-                      balance: formatDays(balance.balance, lang),
-                      result: formatDays(Math.round((balance.balance + parsed) * 10) / 10, lang),
+                      balance: formatDays(period.balance, lang),
+                      result: formatDays(Math.round((period.balance + parsed) * 10) / 10, lang),
                     })
-                  : t("absences.adjust.current", { balance: formatDays(balance.balance, lang) })}
+                  : t("absences.adjust.current", { balance: formatDays(period.balance, lang) })}
               </p>
             )}
           </div>
@@ -238,7 +360,12 @@ function AdjustDialog({
               <ul className="mt-1 space-y-1 text-sm">
                 {adjustments.map((a) => (
                   <li key={a.id} className="flex justify-between gap-3">
-                    <span className="truncate">{a.reason}</span>
+                    <span className="truncate">
+                      {a.reason}{" "}
+                      <span className="text-xs text-muted-foreground">
+                        ({t(`absences.adjustKind.${a.kind}`)})
+                      </span>
+                    </span>
                     <span className="tabular-nums">{formatDays(a.days, lang, true)}</span>
                   </li>
                 ))}

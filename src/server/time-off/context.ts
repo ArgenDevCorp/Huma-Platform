@@ -17,7 +17,7 @@ import type {
   AgreementDefault,
   LaborAgreement,
 } from "@/lib/labor-agreements/types";
-import type { ContractType } from "@/lib/people/types";
+import type { ContractType, RosterRow } from "@/lib/people/types";
 import { failDb } from "../people/context";
 import { fetchAllPages, fetchAllRoster } from "../people/roster";
 
@@ -287,7 +287,14 @@ export type LoadedTimeOff = TimeOffContext & { rows: TimeOffRows };
  */
 export async function loadTimeOffContext(
   ctx: { db: SupabaseClient; orgId: string },
-  input: { employeeIds?: readonly string[]; from: string; to: string; lang?: "es" | "en" },
+  input: {
+    employeeIds?: readonly string[];
+    from: string;
+    to: string;
+    lang?: "es" | "en";
+    /** Roster already read by the caller (saves its pages of subrequests). */
+    roster?: readonly RosterRow[];
+  },
 ): Promise<LoadedTimeOff> {
   const { db, orgId } = ctx;
   const one = <T>(p: PromiseLike<{ data: T | null; error: unknown }>, where: string) =>
@@ -306,7 +313,7 @@ export async function loadTimeOffContext(
     agreementDays,
     overrides,
   ] = await Promise.all([
-    fetchAllRoster(db, orgId),
+    input.roster ? Promise.resolve(input.roster) : fetchAllRoster(db, orgId),
     one(
       db
         .from("locations")
