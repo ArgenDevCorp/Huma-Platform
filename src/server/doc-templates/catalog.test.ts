@@ -18,7 +18,10 @@ describe("document template catalog", () => {
       for (const loc of ["es", "en"] as const) {
         const c = entry.locales[loc];
         expect(sanitizeTemplateHtml(c.body)).toBe(c.body);
-        const cls = classifyTemplate([{ locale: loc, title: c.title, body: c.body }], entry.customFields);
+        const cls = classifyTemplate(
+          [{ locale: loc, title: c.title, body: c.body }],
+          entry.customFields,
+        );
         expect(cls.unknown).toEqual([]);
         expect(cls.undeclared).toEqual([]);
         expect(cls.restrictedInTitle).toEqual([]);

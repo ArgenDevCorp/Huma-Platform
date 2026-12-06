@@ -16,12 +16,19 @@ const h2 = (text: string) => `<h2>${text}</h2>`;
 const v = (key: string) => `<span data-variable="${key}">{{${key}}}</span>`;
 const sign = (es: boolean) =>
   `<p></p><p></p>${p(es ? "Firma de la persona trabajadora: ____________________" : "Employee signature: ____________________", "left")}${p(
-    es ? `Por ${v("razon_social")}: ____________________` : `For ${v("razon_social")}: ____________________`,
+    es
+      ? `Por ${v("razon_social")}: ____________________`
+      : `For ${v("razon_social")}: ____________________`,
     "left",
   )}`;
 
-const field = (key: string, label: string, type: CustomField["type"], required = true, currency?: string) =>
-  ({ key, label, type, required, ...(currency ? { currency } : {}) }) satisfies CustomField;
+const field = (
+  key: string,
+  label: string,
+  type: CustomField["type"],
+  required = true,
+  currency?: string,
+) => ({ key, label, type, required, ...(currency ? { currency } : {}) }) satisfies CustomField;
 
 // DRAFT_LEGAL: pendiente de revisión legal (B16)
 export const DOC_TEMPLATE_CATALOG: readonly DocTemplateCatalogEntry[] = [
@@ -92,7 +99,9 @@ export const DOC_TEMPLATE_CATALOG: readonly DocTemplateCatalogEntry[] = [
             `La empresa proveerá el equipamiento necesario y compensará los gastos de conectividad y servicios con ${v("campo_compensacion_gastos")} por mes.`,
           ) +
           h2("4. Protección de datos") +
-          p("La persona trabajadora resguardará la información de la empresa según sus políticas internas.") +
+          p(
+            "La persona trabajadora resguardará la información de la empresa según sus políticas internas.",
+          ) +
           p(`Lugar y fecha: ${v("fecha_hoy")}.`, "left") +
           sign(true),
       },
@@ -110,7 +119,9 @@ export const DOC_TEMPLATE_CATALOG: readonly DocTemplateCatalogEntry[] = [
             `The employee will work remotely ${v("campo_dias_remotos")} days per week. The change is voluntary and reversible.`,
           ) +
           h2("2. Working hours and right to disconnect") +
-          p("Agreed working hours apply to remote work. The employee may not be contacted outside them.") +
+          p(
+            "Agreed working hours apply to remote work. The employee may not be contacted outside them.",
+          ) +
           h2("3. Equipment and expenses") +
           p(
             `The company provides the necessary equipment and pays ${v("campo_compensacion_gastos")} per month for connectivity and utilities.`,
@@ -138,7 +149,9 @@ export const DOC_TEMPLATE_CATALOG: readonly DocTemplateCatalogEntry[] = [
             `${v("nombre_completo")}, legajo ${v("legajo")}, se compromete frente a ${v("razon_social")} a mantener la confidencialidad de toda información a la que acceda con motivo de su trabajo.`,
           ) +
           `<ol><li><p>No divulgar información de clientes, proveedores, precios, procesos ni datos personales.</p></li><li><p>Usar la información solo para sus tareas.</p></li><li><p>Devolver o destruir la información al terminar la relación laboral.</p></li></ol>` +
-          p("La obligación de confidencialidad subsiste después de terminada la relación laboral.") +
+          p(
+            "La obligación de confidencialidad subsiste después de terminada la relación laboral.",
+          ) +
           p(`Fecha: ${v("fecha_hoy")}.`, "left") +
           sign(true),
       },
@@ -177,7 +190,9 @@ export const DOC_TEMPLATE_CATALOG: readonly DocTemplateCatalogEntry[] = [
             `${v("nombre_completo")}, legajo ${v("legajo")}, recibe de ${v("razon_social")} el ${v("campo_fecha_entrega")} el siguiente equipamiento de trabajo:`,
           ) +
           `<blockquote><p>${v("campo_equipamiento")}</p></blockquote>` +
-          p("Se compromete a usarlo para sus tareas, cuidarlo y devolverlo cuando la empresa lo pida o al terminar la relación laboral.") +
+          p(
+            "Se compromete a usarlo para sus tareas, cuidarlo y devolverlo cuando la empresa lo pida o al terminar la relación laboral.",
+          ) +
           sign(true),
       },
       en: {
@@ -190,7 +205,9 @@ export const DOC_TEMPLATE_CATALOG: readonly DocTemplateCatalogEntry[] = [
             `${v("nombre_completo")}, employee number ${v("legajo")}, receives from ${v("razon_social")} on ${v("campo_fecha_entrega")} the following work equipment:`,
           ) +
           `<blockquote><p>${v("campo_equipamiento")}</p></blockquote>` +
-          p("The employee agrees to use it for work, take care of it and return it when requested or when the employment ends.") +
+          p(
+            "The employee agrees to use it for work, take care of it and return it when requested or when the employment ends.",
+          ) +
           sign(false),
       },
     },
@@ -282,15 +299,21 @@ export const DOC_TEMPLATE_CATALOG: readonly DocTemplateCatalogEntry[] = [
             `Entre ${v("razon_social")} (CUIT ${v("cuit_empresa")}), en adelante “el empleador”, y ${v("nombre_completo")}, ${v("tipo_documento")} ${v("numero_documento")}, CUIL ${v("cuil")}, en adelante “la persona trabajadora”, se celebra el presente contrato de trabajo.`,
           ) +
           h2("1. Objeto y puesto") +
-          p(`La persona trabajadora se desempeñará como ${v("puesto")} en el área ${v("area")}, desde el ${v("fecha_ingreso")}.`) +
+          p(
+            `La persona trabajadora se desempeñará como ${v("puesto")} en el área ${v("area")}, desde el ${v("fecha_ingreso")}.`,
+          ) +
           h2("2. Jornada y modalidad") +
-          p(`Jornada ${v("jornada")}, modalidad ${v("modalidad")}. Convenio aplicable: ${v("campo_convenio")}.`) +
+          p(
+            `Jornada ${v("jornada")}, modalidad ${v("modalidad")}. Convenio aplicable: ${v("campo_convenio")}.`,
+          ) +
           h2("3. Remuneración") +
           p(`Remuneración bruta mensual: ${v("campo_remuneracion")}.`) +
           h2("4. Período de prueba") +
           p("El contrato se rige por el período de prueba que establece la legislación vigente.") +
           h2("5. Legislación aplicable") +
-          p("Para todo lo no previsto rige la Ley de Contrato de Trabajo y el convenio colectivo aplicable.") +
+          p(
+            "Para todo lo no previsto rige la Ley de Contrato de Trabajo y el convenio colectivo aplicable.",
+          ) +
           p(`Fecha: ${v("fecha_hoy")}.`, "left") +
           sign(true),
       },
@@ -304,15 +327,21 @@ export const DOC_TEMPLATE_CATALOG: readonly DocTemplateCatalogEntry[] = [
             `This employment contract is entered into between ${v("razon_social")} (tax id ${v("cuit_empresa")}), “the employer”, and ${v("nombre_completo")}, ${v("tipo_documento")} ${v("numero_documento")}, CUIL ${v("cuil")}, “the employee”.`,
           ) +
           h2("1. Role") +
-          p(`The employee will work as ${v("puesto")} in ${v("area")}, starting on ${v("fecha_ingreso")}.`) +
+          p(
+            `The employee will work as ${v("puesto")} in ${v("area")}, starting on ${v("fecha_ingreso")}.`,
+          ) +
           h2("2. Schedule and arrangement") +
-          p(`${v("jornada")} schedule, ${v("modalidad")} arrangement. Collective agreement: ${v("campo_convenio")}.`) +
+          p(
+            `${v("jornada")} schedule, ${v("modalidad")} arrangement. Collective agreement: ${v("campo_convenio")}.`,
+          ) +
           h2("3. Pay") +
           p(`Gross monthly pay: ${v("campo_remuneracion")}.`) +
           h2("4. Probation period") +
           p("The probation period set by current law applies.") +
           h2("5. Governing law") +
-          p("Anything not covered here is governed by the Employment Contract Law and the applicable collective agreement.") +
+          p(
+            "Anything not covered here is governed by the Employment Contract Law and the applicable collective agreement.",
+          ) +
           p(`Date: ${v("fecha_hoy")}.`, "left") +
           sign(false),
       },
