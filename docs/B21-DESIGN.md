@@ -183,3 +183,44 @@ startedAt`). Todo falla cerrado (sin `tid`/`oid`/`xms_edov` no entra).
 
 - `email-code.ts`: OTP de Supabase con `create_user: false`, sin esperar la respuesta (`waitUntil`). La plantilla `magic_link.html` muestra solo el código.
 - `scripts/auth-support.ts` (`admin:auth-support`): `--list-identities`, `--revoke-sessions` (RPC `auth_support_revoke_sessions`, migración `20270111020000_auth_support.sql`) y `--delete-passkeys`.
+
+## Revisión de seguridad y correctitud (T16, 2026-12-06)
+
+Revisión sobre #84 a #88 con stack privado, `seed-demo` y navegador (owner con TOTP y miembro
+con solo lectura; la prueba SSO se cargó por SQL porque los proveedores no están en local).
+Arreglos hechos en cada rama (y mergeados hacia arriba):
+
+- **Pre-toma por precreado con identidad** (#85): `auth_placeholder_for_email` solo devuelve
+  precreados sin ingreso (`last_sign_in_at` nulo) y sin identidad que no sea `email`. Antes, si el
+  dueño del mail completaba Google y el callback fallaba antes de reclamar
+  (`sso_tenant_mismatch`, invitación vencida), quien tenía el link podía aceptar con contraseña y
+  dejarle una contraseña propia a una cuenta con la identidad de Google del otro (21 bis no se
+  disparaba después). `dropPlaceholder` vuelve a mirar la marca antes de borrar. pgTAP: dos casos.
+- **21 bis falla cerrado** (#85): el reset corre antes de escribir cookies. Marca
+  `app_metadata.huma_credentials_reset_pending`, cierra las otras sesiones, cambia la contraseña,
+  borra las passkeys (`clearUserPasskeysChecked`) y recién ahí audita y saca la marca. Si algo
+  falla, revoca la sesión nueva (`sso_failed`) y el próximo callback de ese usuario repite el reset
+  (en el reintento la identidad ya no es "creada en este flujo").
+- **Paso SSO antes que MFA** (#86, decisión 29): antes un admin de una empresa con SSO
+  obligatorio hacía el TOTP dos veces (sobre la sesión de contraseña y sobre la SSO).
+- **`resolveEntraTenantFn`** (#86, decisión 23): suma `aal2` y 20 por hora por usuario.
+- **Re-chequeo de acceso en el dashboard** (#86, decisión 29): `SsoAccessWatcher`, al recuperar el
+  foco y cada 5 minutos, solo si la empresa activa tiene fecha de SSO y el rol no es owner. El caso
+  "ante un 403" queda cubierto por el siguiente foco o intervalo.
+- **Hidratación** (#84): `<div>` en vez de `<p>` alrededor del badge de "Esta sesión".
+
+Visibles sin SSO además de la lista de la decisión 29 (aceptado, sin datos personales): las
+políticas `is_member` de `org_time_off_settings`, `org_holidays`, `org_holiday_overrides` y
+`labor_agreement_days` (configuración de calendario de la empresa, de B17) y la RPC
+`portal_accounts()` (las cuentas de portal propias, como las membresías). Si se quieren cerrar,
+va una migración posterior a todas las de `develop` que las redefina con la compuerta.
+
+Riesgos que quedan:
+
+- Nada probado con Google ni Microsoft reales: claves de claims y condición de 21 bis
+  provisorias hasta T1b (P3d, P4, P5).
+- El aviso de passkey nueva solo cubre altas hechas desde HUMA (decisión 7).
+- `sso_satisfied` se apoya en `auth.sessions`: si Supabase alojado cambia ese esquema, la compuerta
+  falla cerrada (nadie no owner entra a una empresa con SSO exigido).
+- Aceptar el portal (B14) con contraseña sobre un precreado sigue pidiendo la contraseña de la
+  cuenta existente (pendiente de la parte B).
