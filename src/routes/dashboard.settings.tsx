@@ -13,6 +13,7 @@ import { LeaderAlertsSection } from "@/components/settings/leader-alerts-section
 import { EmailSandboxSection } from "@/components/settings/email-sandbox-section";
 import { CoverageSection } from "@/components/settings/coverage-section";
 import { HolidaysSection } from "@/components/settings/holidays-section";
+import { LaborAgreementsSection } from "@/components/settings/labor-agreements-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => humaHead(translate("settings.meta.title"), translate("settings.meta.description")),
@@ -56,6 +57,8 @@ function Settings() {
   const editsRegion = access.payroll === "edit" || access.absences === "edit";
   const seesHolidays = access.calendar !== "none" || access.absences !== "none";
   const editsHolidays = access.calendar === "edit" || access.absences === "edit";
+  const seesAgreements =
+    access.absences !== "none" || access.payroll !== "none" || access.records !== "none";
   // Automations: owner/admin; the preboarding notice opt-in: anyone with onboarding:view.
   const seesAutomations = isOrgAdmin || access.onboarding !== "none";
 
@@ -115,6 +118,15 @@ function Settings() {
       {seesHolidays && (
         <Section title={t("holidays.sectionTitle")} description={t("holidays.sectionDescription")}>
           <HolidaysSection canEdit={editsHolidays} />
+        </Section>
+      )}
+
+      {seesAgreements && (
+        <Section
+          title={t("laborAgreements.sectionTitle")}
+          description={t("laborAgreements.sectionDescription")}
+        >
+          <LaborAgreementsSection />
         </Section>
       )}
 
