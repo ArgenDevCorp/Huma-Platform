@@ -19,6 +19,11 @@ as $$
   limit least(greatest(coalesce(p_limit, 50), 1), 200);
 $$;
 
+-- Only a placeholder nobody has signed in to: once the mailbox owner completed a provider
+-- sign-in (identity linked, last_sign_in_at set) and the callback failed before the claim, the
+-- account carries that person's identity and the password acceptance must not give it a password
+-- chosen by whoever holds the invitation link (pre-takeover, decision 21 bis). That person accepts
+-- with the provider button instead (existing_account_password says so).
 create or replace function public.auth_placeholder_for_email(p_email extensions.citext)
 returns uuid
 language sql stable security definer set search_path = ''
@@ -28,6 +33,8 @@ as $$
   where p_email is not null
     and lower(u.email) = lower(p_email::text)
     and u.raw_app_meta_data ->> 'huma_placeholder' = 'true'
+    and u.last_sign_in_at is null
+    and not exists (select 1 from auth.identities i where i.user_id = u.id and i.provider <> 'email')
     and not exists (select 1 from public.memberships m where m.user_id = u.id)
     and not exists (select 1 from public.employee_accounts a where a.user_id = u.id)
   limit 1;

@@ -36,6 +36,7 @@ import { HandTick, HandUnderline } from "@/components/brand";
 import { HumaLogo } from "@/components/huma-logo";
 import { HumiChat } from "@/components/humi-chat";
 import { SsoGraceBanner } from "@/components/sso-grace-banner";
+import { SsoAccessWatcher } from "@/components/sso-access-watcher";
 import { NotificationsPopover } from "@/components/notifications-popover";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { OrganizationSwitcher } from "@/components/organization-switcher";
@@ -441,6 +442,12 @@ export function DashboardShell() {
           ) : (
             <>
               <SsoGraceBanner
+                requiredAt={activeSsoMembership?.ssoRequiredAt ?? null}
+                role={activeSsoMembership?.role}
+              />
+              <SsoAccessWatcher
+                userId={session.user.id}
+                organizationId={session.activeOrganizationId}
                 requiredAt={activeSsoMembership?.ssoRequiredAt ?? null}
                 role={activeSsoMembership?.role}
               />

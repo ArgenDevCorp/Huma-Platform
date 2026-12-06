@@ -14,7 +14,7 @@ const s = vi.hoisted(() => ({
   finish: vi.fn(),
   claim: vi.fn(),
   invitation: null as Record<string, unknown> | null,
-  reset: vi.fn(async () => {}),
+  reset: vi.fn(async () => true),
   writeTokens: vi.fn(),
   clearAuth: vi.fn(),
   writeActiveOrg: vi.fn(),
@@ -59,7 +59,10 @@ vi.mock("../supabase", () => ({
   createAdminClient: () => ({
     auth: {
       admin: {
-        getUserById: async () => ({ data: { user: s.user }, error: null }),
+        getUserById: async (id: string) =>
+          id === "ph1"
+            ? { data: { user: { id, app_metadata: { huma_placeholder: true } } }, error: null }
+            : { data: { user: s.user }, error: null },
         signOut: s.signOut,
         deleteUser: s.deleteUser,
         createUser: s.createUser,
@@ -84,7 +87,11 @@ vi.mock("./cookies", () => ({
   writeTokens: s.writeTokens,
   clearAuthCookies: s.clearAuth,
 }));
-vi.mock("./credential-reset", () => ({ resetCredentialsAfterLink: s.reset }));
+vi.mock("./credential-reset", () => ({
+  resetCredentialsAfterLink: s.reset,
+  resetPending: (m: Record<string, unknown> | undefined) =>
+    m?.huma_credentials_reset_pending === true,
+}));
 vi.mock("./mfa", () => ({ getMfaState: async () => ({ step: "ok" }) }));
 vi.mock("./sign-in", () => ({ finishSignIn: s.finish }));
 vi.mock("./portal-accept", () => ({ PORTAL_TOKEN: /^[A-Za-z0-9_-]{43}$/ }));
@@ -211,7 +218,8 @@ describe("handleOAuthCallback", () => {
     });
     s.signOut.mockClear();
     s.deleteUser.mockClear();
-    s.reset.mockClear();
+    s.reset.mockReset();
+    s.reset.mockResolvedValue(true);
     s.claim.mockReset();
     s.writeTokens.mockClear();
     s.clearAuth.mockClear();
@@ -262,6 +270,22 @@ describe("handleOAuthCallback", () => {
     expect(s.reset).toHaveBeenCalledWith(
       expect.objectContaining({ userId: "u1", accessToken: "new-at", provider: "google" }),
     );
+  });
+  it("decision 21 bis: a failed reset revokes the new session and writes no cookies", async () => {
+    s.user = { ...s.user, identities: [identity(new Date(NOW + 500).toISOString())] };
+    s.reset.mockResolvedValue(false);
+    expect(await cb("code=abc")).toBe("/login?error=sso_failed");
+    expect(s.finish).not.toHaveBeenCalled();
+    expect(s.signOut).toHaveBeenCalledWith("new-at", "local");
+  });
+  it("decision 21 bis: a reset left pending by an earlier callback runs again", async () => {
+    s.user = {
+      ...s.user,
+      app_metadata: { huma_credentials_reset_pending: true },
+      identities: [identity(new Date(NOW - 60_000).toISOString())],
+    };
+    expect(await cb("code=abc")).toBe("/dashboard/account?notice=credentials_reset");
+    expect(s.reset).toHaveBeenCalledWith(expect.objectContaining({ alreadyPending: true }));
   });
   it("decision 21 bis: not when the same user started the flow", async () => {
     s.state = baseState({ initiatorUserId: "u1" });

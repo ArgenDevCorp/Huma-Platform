@@ -8,6 +8,9 @@ import { authMiddleware } from "@/lib/auth.functions";
 import { failAuth, type Session } from "@/server/auth/session";
 import * as sso from "@/server/auth/sso-connections";
 import { resolveEntraTenant } from "@/server/auth/entra-tenant";
+import { tokenAal } from "@/server/auth/mfa";
+import { consumeRateLimit } from "@/server/security/rate-limit";
+import { createAdminClient } from "@/server/supabase";
 
 const provider = z.enum(["google", "microsoft"]);
 
@@ -71,11 +74,28 @@ export const resetSsoIdentityFn = createServerFn({ method: "POST" })
     sso.resetIdentity(context.session, activeOrg(context.session, true), data.userId),
   );
 
-/** Owner only (outbound request to Microsoft), so it cannot be used as an open resolver. */
+/**
+ * Owner only, from an aal2 session and 20 per hour per user (decision 23): it makes an outbound
+ * request to Microsoft and has no RPC behind it, so it cannot be used as an open resolver.
+ */
 export const resolveEntraTenantFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((d: unknown) => z.object({ domain: z.string().max(253) }).parse(d))
   .handler(async ({ data, context }) => {
     activeOrg(context.session, true);
+    if (tokenAal(context.session.accessToken) !== "aal2") failAuth("FORBIDDEN");
+    let allowed = false;
+    try {
+      allowed = await consumeRateLimit(
+        createAdminClient(),
+        "sso-entra-resolve",
+        context.session.user.id,
+        [{ max: 20, windowSeconds: 3600 }],
+      );
+    } catch {
+      console.error("auth.sso.resolve_rate_limit_error");
+      return { ok: false as const, error: "not_found" as const };
+    }
+    if (!allowed) return { ok: false as const, error: "rate_limited" as const };
     return resolveEntraTenant(data.domain);
   });

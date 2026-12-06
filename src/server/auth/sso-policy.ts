@@ -24,11 +24,19 @@ export type SsoRequirement = {
   sessionMaxHours: number | null;
 };
 
-/** Pure decision, unit tested: MFA goes first (decision 25), then SSO. */
+/**
+ * Pure decision, unit tested: SSO goes first and then the MFA (decision 29), so an admin of an
+ * organization that requires SSO enters the TOTP once, on the SSO session (the TOTP done on a
+ * password session would be lost when the IdP sign-in creates a new session).
+ */
 export function accessStep(mfa: MfaStep, sso: SsoRequirement | null): AccessStep {
-  if (mfa !== "ok") return mfa;
   if (sso && sso.inForce && !sso.satisfied) return "sso";
-  return "ok";
+  return mfa;
+}
+
+/** True when the SSO step is pending (no MFA lookup needed). */
+function ssoPending(sso: SsoRequirement | null): boolean {
+  return !!sso && sso.inForce && !sso.satisfied;
 }
 
 /** `session_id` claim of an access token already validated by Supabase Auth. */
@@ -104,9 +112,9 @@ export async function getSsoRequirement(session: Session): Promise<SsoRequiremen
 }
 
 async function computeStep(session: Session): Promise<AccessStep> {
-  const mfa = (await getMfaState(session)).step;
-  if (mfa !== "ok") return mfa;
-  return accessStep(mfa, await getSsoRequirement(session));
+  const sso = await getSsoRequirement(session);
+  if (ssoPending(sso)) return "sso";
+  return accessStep((await getMfaState(session)).step, sso);
 }
 
 const stepByRequest = new WeakMap<Request, Promise<AccessStep>>();
