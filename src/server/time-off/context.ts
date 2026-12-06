@@ -226,7 +226,8 @@ export const AGREEMENT_COLUMNS =
   "start_rule, notice_days, window_start, window_end, min_fraction_days, expires, expiry_month_day, " +
   "carryover_max_ratio, business_weekdays, non_working_days_off, notes, version, archived_at";
 
-const kindOf = (v: unknown): "nonWorking" | "holiday" => (v === "non_working" ? "nonWorking" : "holiday");
+const kindOf = (v: unknown): "nonWorking" | "holiday" =>
+  v === "non_working" ? "nonWorking" : "holiday";
 
 export function catalogEntry(
   r: Raw,
