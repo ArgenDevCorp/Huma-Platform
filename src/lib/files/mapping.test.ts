@@ -230,3 +230,41 @@ describe("toOrgNotificationRow", () => {
     ).toEqual({ employeeName: undefined, files: undefined, fields: undefined });
   });
 });
+
+describe("toOrgNotificationRow (B20 onboarding_attention)", () => {
+  const base = { id: "n1", created_at: "2027-01-11T12:00:00Z" };
+  it("never keeps a name on check_in notices", () => {
+    const row = toOrgNotificationRow(
+      {
+        ...base,
+        kind: "onboarding_attention",
+        employee_id: "e1",
+        params: { reason: "check_in", employeeName: "Ana" },
+      },
+      undefined,
+    );
+    expect(row?.params.reason).toBe("check_in");
+    expect(row?.params.employeeName).toBeUndefined();
+    expect(row?.employeeId).toBeNull();
+  });
+  it("keeps the name on overdue_tasks and no_buddy", () => {
+    for (const reason of ["overdue_tasks", "no_buddy"]) {
+      const row = toOrgNotificationRow(
+        { ...base, kind: "onboarding_attention", params: { reason, employeeName: "Ana" } },
+        undefined,
+      );
+      expect(row?.params).toMatchObject({ reason, employeeName: "Ana" });
+    }
+  });
+  it("drops unknown reasons and unknown kinds", () => {
+    expect(
+      toOrgNotificationRow(
+        { ...base, kind: "onboarding_attention", params: { reason: "low_leader_support" } },
+        undefined,
+      ),
+    ).toBeNull();
+    expect(
+      toOrgNotificationRow({ ...base, kind: "something_new", params: {} }, undefined),
+    ).toBeNull();
+  });
+});

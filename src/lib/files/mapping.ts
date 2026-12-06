@@ -6,7 +6,9 @@ import { isDocCategorySlug, type DocCategorySlug } from "@/lib/doc-categories";
 import {
   EMPLOYEE_FILE_SOURCES,
   FILE_SCAN_STATUSES,
+  ONBOARDING_ATTENTION_REASONS,
   ORG_NOTIFICATION_KINDS,
+  type OnboardingAttentionReason,
   type DocumentRow,
   type EmployeeFileRow,
   type EmployeeFileSource,
@@ -129,13 +131,21 @@ export function toOrgNotificationRow(
   const kind = oneOf<OrgNotificationKind | "">(["", ...ORG_NOTIFICATION_KINDS], r.kind, "");
   if (!kind) return null;
   const p = (r.params && typeof r.params === "object" ? r.params : {}) as Raw;
+  // B20: only known reasons; a check_in notice never carries a name (decision 12).
+  const reason = oneOf<OnboardingAttentionReason | "">(
+    ["", ...ONBOARDING_ATTENTION_REASONS],
+    p.reason,
+    "",
+  );
+  if (kind === "onboarding_attention" && !reason) return null;
+  const hideName = kind === "onboarding_attention" && reason === "check_in";
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
   return {
     id: String(r.id),
     kind,
-    employeeId: str(r.employee_id),
+    employeeId: hideName ? null : str(r.employee_id),
     params: {
-      employeeName: typeof p.employeeName === "string" ? p.employeeName : undefined,
+      employeeName: !hideName && typeof p.employeeName === "string" ? p.employeeName : undefined,
       files: num(p.files),
       fields: num(p.fields),
       startOn: typeof p.startOn === "string" ? p.startOn : undefined,
@@ -146,6 +156,7 @@ export function toOrgNotificationRow(
       label: typeof p.label === "string" ? p.label : undefined,
       dispatched: num(p.dispatched),
       failed: num(p.failed),
+      reason: kind === "onboarding_attention" && reason ? reason : undefined,
     },
     createdAt: String(r.created_at),
     read: state?.read_at != null,
