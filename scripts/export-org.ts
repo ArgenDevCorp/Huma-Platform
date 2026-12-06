@@ -187,7 +187,8 @@ async function main() {
     compensations.some((c) => isEnvelope(c.amount)) ||
     sensitive.some((r) =>
       ENCRYPTED_SENSITIVE_FIELDS.some((f) => isEnvelope(r[SENSITIVE_COLUMN[f]])),
-    ) || drafts.some((d) => d.payload && draftHasEnvelopes(d.payload as Row));
+    ) ||
+    drafts.some((d) => d.payload && draftHasEnvelopes(d.payload as Row));
   let sensitiveMode: "decrypted" | "excluded" | "none" = hasEnvelopes ? "decrypted" : "none";
   const decryptErrors: { table: string; id: string; column: string }[] = [];
 
