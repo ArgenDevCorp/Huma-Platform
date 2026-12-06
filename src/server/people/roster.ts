@@ -1,10 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type {
-  EmployeePersonal,
-  EmployeeSensitive,
-  LifecycleEvent,
-  RosterRow,
-} from "@/lib/people/types";
+import type { EmployeePersonal, EmployeeSensitive, RosterRow } from "@/lib/people/types";
 import { PeopleError, failDb } from "./context";
 
 /** Columns of `public.employee_roster` the app reads (lifecycle/search_text stay server-side). */
@@ -84,19 +79,6 @@ export function toSensitive(r: Raw): EmployeeSensitive {
     emergencyContacts: (Array.isArray(r.emergency_contacts)
       ? r.emergency_contacts
       : []) as EmployeeSensitive["emergencyContacts"],
-  };
-}
-
-export function toEvent(r: Raw): LifecycleEvent {
-  return {
-    id: Number(r.id),
-    eventType: r.event_type as LifecycleEvent["eventType"],
-    effectiveDate: String(r.effective_date),
-    fromStage: (r.from_stage ?? null) as LifecycleEvent["fromStage"],
-    toStage: (r.to_stage ?? null) as LifecycleEvent["toStage"],
-    changes: (r.changes ?? {}) as LifecycleEvent["changes"],
-    actorUserId: s(r.actor_user_id),
-    createdAt: String(r.created_at),
   };
 }
 

@@ -69,7 +69,6 @@ const detail = {
     emergencyContacts: [],
   },
   canEditSensitive: true,
-  events: [],
 } satisfies EmployeeDetail;
 
 const TODAY = "2026-12-05";
