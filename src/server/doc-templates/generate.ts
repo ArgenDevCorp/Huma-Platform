@@ -141,20 +141,20 @@ const ENUMS = {
 } as const;
 
 export function fillLabels(locale: DocLocale): FillLabels {
-  const t = (k: string) => translate(`docTemplates.${k}`, undefined, locale);
+  const label = (k: string) => translate(`docTemplates.${k}`, undefined, locale);
   const values = Object.fromEntries(
     Object.entries(ENUMS).map(([group, list]) => [
       group,
-      Object.fromEntries(list.map((v) => [v, t(`values.${group}.${v}`)])),
+      Object.fromEntries(list.map((v) => [v, label(`values.${group}.${v}`)])),
     ]),
   ) as FillLabels["values"];
   return {
     values,
     seniority: {
-      yearOne: t("values.seniority.yearOne"),
-      yearOther: t("values.seniority.yearOther"),
-      monthOne: t("values.seniority.monthOne"),
-      monthOther: t("values.seniority.monthOther"),
+      yearOne: translate("docTemplates.values.seniority.yearOne", undefined, locale),
+      yearOther: translate("docTemplates.values.seniority.yearOther", undefined, locale),
+      monthOne: translate("docTemplates.values.seniority.monthOne", undefined, locale),
+      monthOther: translate("docTemplates.values.seniority.monthOther", undefined, locale),
     },
   };
 }
@@ -289,8 +289,6 @@ function renderInput(
   blank: ReadonlySet<string>,
   mode: GenerationMode | null,
 ): TemplatePdfInput {
-  const t = (k: string, vars?: Record<string, string | number>) =>
-    translate(`docTemplates.pdf.${k}`, vars, locale);
   const content = contentFor(g.version, locale);
   const s = g.version.settings;
   const versionLabel = g.version.versionNo ? ` v${g.version.versionNo}` : "";
@@ -307,11 +305,14 @@ function renderInput(
       lang: locale,
       createdAt: new Date(),
     },
-    labels: { page: t("page") },
+    labels: { page: translate("docTemplates.pdf.page", undefined, locale) },
     reference: s.footer.reference
-      ? `${t("reference")} ${docId.slice(0, 8)} · ${g.template.name}${versionLabel}`
+      ? `${translate("docTemplates.pdf.reference", undefined, locale)} ${docId.slice(0, 8)} · ${g.template.name}${versionLabel}`
       : null,
-    notice: mode === "sign" && s.acknowledgementNotice ? t("notice") : null,
+    notice:
+      mode === "sign" && s.acknowledgementNotice
+        ? translate("docTemplates.pdf.notice", undefined, locale)
+        : null,
   };
 }
 
