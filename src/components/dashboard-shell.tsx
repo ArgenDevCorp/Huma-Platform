@@ -35,6 +35,7 @@ import {
 import { HandTick, HandUnderline } from "@/components/brand";
 import { HumaLogo } from "@/components/huma-logo";
 import { HumiChat } from "@/components/humi-chat";
+import { SsoGraceBanner } from "@/components/sso-grace-banner";
 import { NotificationsPopover } from "@/components/notifications-popover";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { OrganizationSwitcher } from "@/components/organization-switcher";
@@ -188,6 +189,9 @@ export function DashboardShell() {
   const [nav, setNav] = useState(NAV_DEFAULT);
   const navigate = useNavigate();
   const { session } = useRouteContext({ from: "/dashboard" });
+  const activeSsoMembership = session.memberships.find(
+    (m) => m.organizationId === session.activeOrganizationId,
+  );
   const user = currentUserFromSession(session);
   // Registered during render so child effects (which run first) already see it.
   if (typeof window !== "undefined") setSessionUser(user);
@@ -435,7 +439,13 @@ export function DashboardShell() {
               </Link>
             </div>
           ) : (
-            <Outlet />
+            <>
+              <SsoGraceBanner
+                requiredAt={activeSsoMembership?.ssoRequiredAt ?? null}
+                role={activeSsoMembership?.role}
+              />
+              <Outlet />
+            </>
           )}
         </main>
         <HumiChat />

@@ -339,7 +339,7 @@ export async function unenroll(session: Session, factorId: string): Promise<Unen
 
 export type EnforcementResult =
   | { ok: true; enforcedAt: string | null }
-  | { ok: false; error: "forbidden" | "failed" };
+  | { ok: false; error: "forbidden" | "sso_enforced" | "failed" };
 
 /** Owner only, from an aal2 session (checked again by `set_mfa_enforcement`). */
 export async function setEnforcement(
@@ -353,6 +353,10 @@ export async function setEnforcement(
   });
   if (error) {
     if (error.code === "42501") return { ok: false, error: "forbidden" };
+    // B21 decision 25: MFA cannot be turned off while the organization requires SSO.
+    if (error.code === "P0001" && error.message === "sso_enforced") {
+      return { ok: false, error: "sso_enforced" };
+    }
     console.error("auth.mfa.enforcement_error", error.code);
     return { ok: false, error: "failed" };
   }

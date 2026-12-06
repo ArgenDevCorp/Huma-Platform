@@ -6,6 +6,12 @@ import { createMiddleware, createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import * as actions from "@/server/auth/actions";
 import * as mfa from "@/server/auth/mfa";
+import {
+  getAccessStep,
+  getSsoRequirement,
+  accessStep,
+  type AccessStep,
+} from "@/server/auth/sso-policy";
 import { safeRedirect } from "@/server/auth/redirect";
 import { failAuth, getSession, type MemberRole, type Session } from "@/server/auth/session";
 
@@ -18,6 +24,8 @@ export type ClientSession = {
     organizationSlug: string;
     organizationTimezone: string;
     role: MemberRole;
+    /** B21 part C: SSO required from this date (null = not required). */
+    ssoRequiredAt: string | null;
   }[];
   /** Employee portal accounts (B14): organization and record, never tokens. */
   employeeAccounts: {
@@ -39,6 +47,7 @@ export function toClient(session: Session): ClientSession {
       organizationSlug: m.organizationSlug,
       organizationTimezone: m.organizationTimezone,
       role: m.role,
+      ssoRequiredAt: m.ssoRequiredAt,
     })),
     employeeAccounts: session.employeeAccounts.map((a) => ({
       organizationId: a.organizationId,
@@ -67,9 +76,9 @@ export const sessionMiddleware = createMiddleware({ type: "function" }).server(a
 export const authMiddleware = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const session = await getSession();
   if (!session) failAuth("UNAUTHENTICATED");
-  let step: mfa.MfaStep;
+  let step: AccessStep;
   try {
-    step = (await mfa.getMfaState(session)).step;
+    step = await getAccessStep(session);
   } catch {
     console.error("auth.mfa.state_error");
     failAuth("FORBIDDEN");
@@ -133,10 +142,7 @@ export const requireSessionFn = createServerFn({ method: "GET" })
     const session = await getSession();
     if (session && (session.memberships.length > 0 || session.employeeAccounts.length > 0)) {
       // A pending MFA step goes back to /login, which shows the challenge or the enrollment.
-      const step = await mfa
-        .getMfaState(session)
-        .then((s) => s.step)
-        .catch(() => "challenge" as const);
+      const step = await getAccessStep(session).catch(() => "challenge" as const);
       if (step === "ok") {
         // B14: a user with portal accounts only belongs in /portal, not in the dashboard.
         const portal = session.memberships.length === 0;
@@ -156,10 +162,7 @@ export const requirePortalSessionFn = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const session = await getSession();
     if (session) {
-      const step = await mfa
-        .getMfaState(session)
-        .then((s) => s.step)
-        .catch(() => "challenge" as const);
+      const step = await getAccessStep(session).catch(() => "challenge" as const);
       if (
         step === "ok" &&
         (session.memberships.length > 0 || session.employeeAccounts.length > 0)
@@ -240,8 +243,12 @@ export type ClientMfaStatus =
   | { signedIn: false }
   | {
       signedIn: true;
-      step: mfa.MfaStep;
+      step: AccessStep;
       aal: mfa.Aal;
+      /** B21 part C: providers that satisfy the organization's SSO requirement. */
+      ssoProviders: ("google" | "microsoft")[];
+      /** B21 part C: SSO required from this date (grace period when in the future). */
+      ssoRequiredAt: string | null;
       factorId: string | null;
       role: MemberRole | null;
       /** ISO date from which MFA is mandatory for owners/admins of the active org. */
@@ -257,9 +264,12 @@ export const getMfaStatusFn = createServerFn({ method: "GET" }).handler(
     const session = await getSession();
     if (!session) return { signedIn: false };
     const state = await mfa.getMfaState(session, true);
+    const sso = state.step === "ok" ? await getSsoRequirement(session).catch(() => null) : null;
     return {
       signedIn: true,
-      step: state.step,
+      step: accessStep(state.step, sso),
+      ssoProviders: sso?.providers ?? [],
+      ssoRequiredAt: sso?.requiredAt ?? null,
       aal: state.aal,
       factorId: state.factorId,
       role: state.requirement?.role ?? null,

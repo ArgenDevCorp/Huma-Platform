@@ -86,6 +86,9 @@ function AcceptInvite() {
     }
   };
 
+  // B21 decision 30: an organization that requires SSO accepts only with its provider.
+  const ssoOnly = invitation.ssoProviders !== null;
+
   return (
     <AuthLayout
       title={t("auth.acceptInvite.title", { org: invitation.organizationName })}
@@ -118,41 +121,52 @@ function AcceptInvite() {
           <Label htmlFor="email">{t("auth.fields.corporateEmail")}</Label>
           <Input id="email" type="email" value={invitation.email} readOnly disabled />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">{t("auth.fields.password")}</Label>
-          <Input
-            id="password"
-            type="password"
-            required
-            minLength={MIN_PASSWORD}
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">{t("auth.acceptInvite.passwordHint")}</p>
-        </div>
-        {captchaNeeded && siteKey ? (
-          <div className="space-y-2">
-            <p className="text-xs text-muted-foreground">{t("auth.captcha.hint")}</p>
-            <AuthTurnstile siteKey={siteKey} resetKey={captchaReset} onToken={setCaptchaToken} />
-          </div>
-        ) : null}
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={submitting || (captchaNeeded && !!siteKey && !captchaToken)}
-        >
-          {t("auth.acceptInvite.submit")}
-        </Button>
-        {existingAccount ? (
-          <p className="text-xs text-muted-foreground">{t("sso.existingAccountHint")}</p>
-        ) : null}
+        {ssoOnly ? (
+          <p className="text-sm text-muted-foreground">{t("sso.policy.acceptOnly")}</p>
+        ) : (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="password">{t("auth.fields.password")}</Label>
+              <Input
+                id="password"
+                type="password"
+                required
+                minLength={MIN_PASSWORD}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">{t("auth.acceptInvite.passwordHint")}</p>
+            </div>
+            {captchaNeeded && siteKey ? (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">{t("auth.captcha.hint")}</p>
+                <AuthTurnstile
+                  siteKey={siteKey}
+                  resetKey={captchaReset}
+                  onToken={setCaptchaToken}
+                />
+              </div>
+            ) : null}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={submitting || (captchaNeeded && !!siteKey && !captchaToken)}
+            >
+              {t("auth.acceptInvite.submit")}
+            </Button>
+            {existingAccount ? (
+              <p className="text-xs text-muted-foreground">{t("sso.existingAccountHint")}</p>
+            ) : null}
+          </>
+        )}
       </form>
       <div className="mt-4">
         <SsoButtons
           intent="accept"
           inviteToken={token}
-          showDivider
+          showDivider={!ssoOnly}
+          only={invitation.ssoProviders ?? undefined}
           names={() =>
             firstName.trim() && lastName.trim()
               ? { firstName: firstName.trim(), lastName: lastName.trim() }
