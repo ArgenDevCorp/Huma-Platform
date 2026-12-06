@@ -144,6 +144,20 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "document_generation_jobs", scope: "org", orderBy: ["id"] },
   { table: "document_generation_items", scope: "org", orderBy: ["id"] },
   { table: "generated_documents", scope: "org", orderBy: ["id"] },
+  // B20: onboarding pulses (identified answers are the company's data: access and portability),
+  // the attention signal, escalations and digest subscriptions. Tokens never exported.
+  { table: "onboarding_pulse_settings", scope: "org", orderBy: ["organization_id"] },
+  {
+    table: "onboarding_pulse_invitations",
+    scope: "org",
+    omit: ["token_hash", "token_nonce"],
+    orderBy: ["id"],
+  },
+  { table: "onboarding_pulse_responses", scope: "org", orderBy: ["id"] },
+  { table: "onboarding_risk_state", scope: "org", orderBy: ["employee_id"] },
+  { table: "onboarding_risk_events", scope: "org", orderBy: ["id"] },
+  { table: "onboarding_escalations", scope: "org", orderBy: ["id"] },
+  { table: "onboarding_digest_subscriptions", scope: "org", orderBy: ["user_id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 
