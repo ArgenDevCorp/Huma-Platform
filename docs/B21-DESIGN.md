@@ -5,20 +5,20 @@ B20 y B22 parte 1 ya mergeados). Si algo de acá contradice el plan, gana este a
 
 ## Estado
 
-| Parte                                         | Estado                                         | PR / rama       |
-| --------------------------------------------- | ---------------------------------------------- | --------------- |
-| T1a (pruebas locales P1, P6 parcial)          | Hecha (resultados abajo)                       | —               |
-| T2 base común                                 | Hecha                                          | `feat/b21-impl` |
-| T4 / T5 passkeys                              | Hechas (falta la ceremonia completa a mano)    | `feat/b21-impl` |
-| 21 bis: "olvidé mi contraseña" borra passkeys | Hecha (por defecto "sí")                       | `feat/b21-impl` |
-| T2b avisos de seguridad por mail              | Hecha (passkey por la cola; resto por Supabase) | `feat/b21-rest` |
-| T3 sesiones propias                           | Hecha (sin `auth_session_meta`, ver P6)        | `feat/b21-rest` |
+| Parte                                         | Estado                                          | PR / rama        |
+| --------------------------------------------- | ----------------------------------------------- | ---------------- |
+| T1a (pruebas locales P1, P6 parcial)          | Hecha (resultados abajo)                        | —                |
+| T2 base común                                 | Hecha                                           | `feat/b21-impl`  |
+| T4 / T5 passkeys                              | Hechas (falta la ceremonia completa a mano)     | `feat/b21-impl`  |
+| 21 bis: "olvidé mi contraseña" borra passkeys | Hecha (por defecto "sí")                        | `feat/b21-impl`  |
+| T2b avisos de seguridad por mail              | Hecha (passkey por la cola; resto por Supabase) | `feat/b21-rest`  |
+| T3 sesiones propias                           | Hecha (sin `auth_session_meta`, ver P6)         | `feat/b21-rest`  |
 | T6, T7 (Google y Microsoft)                   | Hechas con mocks; claves de claims provisorias  | `feat/b21-oauth` |
-| T1b (pruebas en staging P3, P4, P5, P6b)      | **Pendiente** (necesita U1 a U4)               | —               |
-| T8 a T10 (política SSO por empresa)           | **Postergadas** (dependen de B)                | —               |
-| T13 código por mail                           | **Postergada** (opcional, queda apagada)       | —               |
-| D / T12 SAML                                  | Solo diseño (como dice el plan)                | —               |
-| T16 revisión de seguridad                     | La hace otro revisor                           | —               |
+| T1b (pruebas en staging P3, P4, P5, P6b)      | **Pendiente** (necesita U1 a U4)                | —                |
+| T8 a T10 (política SSO por empresa)           | **Postergadas** (dependen de B)                 | —                |
+| T13 código por mail                           | **Postergada** (opcional, queda apagada)        | —                |
+| D / T12 SAML                                  | Solo diseño (como dice el plan)                 | —                |
+| T16 revisión de seguridad                     | La hace otro revisor                            | —                |
 
 ## Resultados de T1a (stack local, CLI de `package.json`)
 
@@ -154,7 +154,7 @@ de merge: `000000_auth_mail_enums`, `000010_auth_mail` (renombra el check sin no
   `ssoAllowsInvitation`) se cablean en `src/server/auth/oauth-deps.ts`.
 - **PROVISORIO hasta T1b (P3d, P4, P5):** las claves `identity_data.custom_claims.hd|tid|oid|xms_edov`
   y la condición de 21 bis (`identity.created_at >= startedAt - 1 s` y `user.created_at <
-  startedAt`). Todo falla cerrado (sin `tid`/`oid`/`xms_edov` no entra).
+startedAt`). Todo falla cerrado (sin `tid`/`oid`/`xms_edov` no entra).
 - **Aviso de 21 bis:** la notificación `identity_linked` de Supabase (P7), con texto que explica
   "Olvidé mi contraseña". "Mi cuenta" muestra el aviso con "Crear contraseña"
   (`sendOwnPasswordSetupFn`: mail de recuperación al propio usuario, 3 por hora).
