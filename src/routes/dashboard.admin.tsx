@@ -1,4 +1,5 @@
 import { mailtoHref, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/humi";
+import { MemberEmployeeLinks } from "@/components/portal/member-employee-link";
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
@@ -776,6 +777,8 @@ function UsersAndInvitations({
               </tbody>
             </table>
           </Card>
+          {/* B14: members who are also employees use the portal with their own record. */}
+          <MemberEmployeeLinks orgId={orgId} members={members} />
 
           <div className="grid gap-3 lg:grid-cols-2">
             <Card className="space-y-3 p-5">

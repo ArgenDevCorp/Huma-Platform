@@ -185,6 +185,15 @@ function systemParts(
         cta: { label: c.invitation.cta, url: opts.linkUrl },
         note: interpolate(c.invitation.expires, { date: expires }),
       };
+    case "portal_invitation":
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      return {
+        subject: interpolate(c.portalInvitation.subject, { company }),
+        greeting: true,
+        paragraphs: [interpolate(c.portalInvitation.body, { company })],
+        cta: { label: c.portalInvitation.cta, url: opts.linkUrl },
+        note: interpolate(c.portalInvitation.expires, { date: expires }),
+      };
     case "preboarding_link":
       if (!opts.linkUrl) throw new RenderError("render_missing_link");
       return {

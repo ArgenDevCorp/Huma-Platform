@@ -12,6 +12,12 @@ export default {
     holiday_exists: "There is already a day on that date for that location.",
     agreement_in_use:
       "The agreement is in use (a default or assigned to active people): reassign them before archiving it.",
+    employee_exited: "The person is no longer with the company.",
+    account_exists:
+      "That person already has portal access (or the user is linked to another record).",
+    email_not_in_record: "The email must be the work or personal address of the record.",
+    too_many_sends: "This invitation was already sent 5 times: create a new one.",
+    email_quota_exceeded: "The daily email limit was reached. Try tomorrow.",
     failed: "We couldn't complete the operation. Please try again.",
     encryption_unavailable:
       "Sensitive data is not available right now. The rest of the record works normally.",

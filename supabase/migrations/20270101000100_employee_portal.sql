@@ -428,6 +428,53 @@ begin
 end;
 $$;
 
+-- records:edit: the two addresses of a record the invitation may use (decision 2).
+create or replace function public.portal_invite_addresses(p_org uuid, p_employee uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v jsonb;
+begin
+  perform private.require_access(p_org, array['records']::public.app_module[], 'edit');
+  select jsonb_build_object('work', e.work_email, 'personal', p.personal_email, 'stage', e.stage)
+    into v
+  from public.employees e
+  left join public.employee_personal p on p.organization_id = e.organization_id and p.employee_id = e.id
+  where e.organization_id = p_org and e.id = p_employee;
+  if v is null then
+    raise exception 'not_found' using errcode = 'P0002';
+  end if;
+  return v;
+end;
+$$;
+
+-- records:edit: candidates of the bulk invitation (not exited, no live account, with an address;
+-- default address: work, else personal) and how many invitations fit in today's quota.
+create or replace function public.portal_invite_candidates(p_org uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  perform private.require_access(p_org, array['records']::public.app_module[], 'edit');
+  return jsonb_build_object(
+    'available', private.portal_invite_capacity(p_org),
+    'items', coalesce((
+      select jsonb_agg(jsonb_build_object('employeeId', e.id, 'name', e.full_name,
+               'email', coalesce(e.work_email::text, p.personal_email::text),
+               'pending', exists (select 1 from public.portal_invitations i where i.organization_id = e.organization_id
+                                   and i.employee_id = e.id and i.accepted_at is null and i.revoked_at is null
+                                   and i.expires_at > now()))
+             order by e.full_name)
+      from public.employees e
+      left join public.employee_personal p on p.organization_id = e.organization_id and p.employee_id = e.id
+      where e.organization_id = p_org and e.stage <> 'exited'
+        and coalesce(e.work_email::text, p.personal_email::text) is not null
+        and not exists (select 1 from public.employee_accounts a where a.organization_id = e.organization_id
+                        and a.employee_id = e.id and a.revoked_at is null)), '[]'::jsonb));
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- Admin: members who are also employees (decision 3; owner/admin)
 -- ---------------------------------------------------------------------------
@@ -818,7 +865,9 @@ revoke all on function
   public.revoke_employee_account(uuid, uuid, inet),
   public.link_member_employee(uuid, uuid, uuid, inet),
   public.unlink_member_employee(uuid, uuid, inet),
-  public.list_member_employee_links(uuid)
+  public.list_member_employee_links(uuid),
+  public.portal_invite_addresses(uuid, uuid),
+  public.portal_invite_candidates(uuid)
   from public, anon, service_role;
 grant execute on function
   public.portal_accounts(),
@@ -830,7 +879,9 @@ grant execute on function
   public.revoke_employee_account(uuid, uuid, inet),
   public.link_member_employee(uuid, uuid, uuid, inet),
   public.unlink_member_employee(uuid, uuid, inet),
-  public.list_member_employee_links(uuid)
+  public.list_member_employee_links(uuid),
+  public.portal_invite_addresses(uuid, uuid),
+  public.portal_invite_candidates(uuid)
   to authenticated;
 
 revoke all on function

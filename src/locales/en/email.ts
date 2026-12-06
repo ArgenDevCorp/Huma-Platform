@@ -15,6 +15,12 @@ export default {
     cta: "Accept invitation",
     expires: "The link expires on {date}. If you were not expecting this email, ignore it.",
   },
+  portalInvitation: {
+    subject: "{company} gives you access to your HUMA portal",
+    body: "{company} invited you to the HUMA employee portal, where you can see your details and request time off. To activate your access and create your password, open the link below.",
+    cta: "Activate my access",
+    expires: "The link expires on {date}. If you did not expect this email, ignore it.",
+  },
   preboardingLink: {
     subject: "{company}: complete your onboarding details",
     body: "Welcome! {company} asks you to fill in your personal details and upload your onboarding documents.",

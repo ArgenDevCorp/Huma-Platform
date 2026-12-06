@@ -3,7 +3,7 @@ import { deriveLinkToken } from "../links";
 import type { OutboxRow } from "./context";
 import type { OutboxQueue } from "./queue";
 import type { Transport } from "./transport";
-import { drainOutbox, processRow, type WorkerDeps } from "./worker";
+import { drainOutbox, linkUrlFor, processRow, type WorkerDeps } from "./worker";
 
 const SECRET = "huma-test-link-signing-secret-0123456789";
 const NONCE = "AAECAwQFBgcICQoLDA0ODw";
@@ -67,6 +67,14 @@ function deps(
     ...over,
   };
 }
+
+describe("linkUrlFor", () => {
+  it("builds the portal invitation URL under /auth (B14)", () => {
+    expect(linkUrlFor("portal_invite", "https://app.test", "tok_-1")).toBe(
+      "https://app.test/auth/accept-portal?token=tok_-1",
+    );
+  });
+});
 
 describe("processRow", () => {
   it("derives the link, renders and marks sent", async () => {

@@ -13,7 +13,8 @@ export function usePortalMe(orgId: string) {
 export function useSwitchPortalOrganization() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (organizationId: string) => switchPortalOrganizationFn({ data: { organizationId } }),
+    mutationFn: (organizationId: string) =>
+      switchPortalOrganizationFn({ data: { organizationId } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: portalKeys.all }),
   });
 }
