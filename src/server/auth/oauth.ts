@@ -22,7 +22,7 @@ import {
 import { authRest } from "./auth-rest";
 import { sessionOriginHeaders } from "./clients";
 import { readTokens, writeActiveOrg, writePortalOrg } from "./cookies";
-import { resetCredentialsAfterLink } from "./credential-reset";
+import { resetCredentialsAfterLink, resetPending } from "./credential-reset";
 import { failAttempt, guardAttempt, type LimitError } from "./guard";
 import {
   linkedToExistingUser,
@@ -261,6 +261,9 @@ async function dropPlaceholder(state: OAuthState): Promise<void> {
       .eq("user_id", state.placeholderUserId),
   ]);
   if ((members ?? 1) === 0 && (accounts ?? 1) === 0) {
+    // Still a placeholder (a password acceptance may have turned it into a real account).
+    const { data: current } = await admin.auth.admin.getUserById(state.placeholderUserId);
+    if (current?.user?.app_metadata?.huma_placeholder !== true) return;
     const { error } = await admin.auth.admin.deleteUser(state.placeholderUserId);
     if (error) console.error("auth.oauth.placeholder_delete_failed");
   }
@@ -356,14 +359,17 @@ export async function handleOAuthCallback(url: URL, deps: CallbackDeps = {}): Pr
     return loginError("email_mismatch", "test");
   }
 
-  // Decision 21 bis: identity created in this flow on a user that existed before it.
+  // Decision 21 bis: identity created in this flow on a user that existed before it, or a
+  // reset that an earlier callback started and could not finish (the mark survives the retry).
+  const pendingReset = resetPending(full.user.app_metadata);
   const reset =
     state.initiatorUserId !== userId &&
-    linkedToExistingUser({
-      identityCreatedAt: claims.identityCreatedAt,
-      userCreatedAt: full.user.created_at,
-      startedAt: state.startedAt,
-    });
+    (pendingReset ||
+      linkedToExistingUser({
+        identityCreatedAt: claims.identityCreatedAt,
+        userCreatedAt: full.user.created_at,
+        startedAt: state.startedAt,
+      }));
 
   let target = state.redirect;
   let activeOrg: string | null = null;
@@ -436,20 +442,26 @@ export async function handleOAuthCallback(url: URL, deps: CallbackDeps = {}): Pr
     if (old && old !== tokens.access_token) await revoke(old);
   }
 
+  if (reset) {
+    // Before any cookie: if the old password or a planted passkey could survive, nobody signs in.
+    const done = await resetCredentialsAfterLink({
+      userId,
+      accessToken: tokens.access_token,
+      provider: state.provider,
+      organizationId: activeOrg ?? portalOrg ?? session.activeOrganizationId,
+      alreadyPending: pendingReset,
+    });
+    if (!done) {
+      await revoke(tokens.access_token);
+      return fail("sso_failed");
+    }
+    target = "/dashboard/account?notice=credentials_reset";
+  }
+
   const finished = await finishSignIn(tokens, { method: state.provider });
   if (!finished.ok) return fail("no_access");
   if (activeOrg) writeActiveOrg(activeOrg);
   if (portalOrg) writePortalOrg(portalOrg);
-
-  if (reset) {
-    await resetCredentialsAfterLink({
-      userId,
-      accessToken: tokens.access_token,
-      provider: state.provider,
-      organizationId: activeOrg ?? finished.session.activeOrganizationId,
-    });
-    target = "/dashboard/account?notice=credentials_reset";
-  }
   if (target === "/dashboard" && finished.home === "/portal") target = "/portal";
 
   const step = await nextStep(finished.session, deps).catch(() => "challenge");
