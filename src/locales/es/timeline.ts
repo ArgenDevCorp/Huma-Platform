@@ -138,6 +138,7 @@ export default {
     status: "Situación",
     seniority: "Antigüedad",
     seniorityValue: "{years} años y {days} días",
+    seniorityValueOne: "1 año y {days} días",
     rehiredNote:
       "Hubo una reincorporación: la antigüedad se cuenta desde el ingreso actual sin descontar el período de baja (consultalo con tu contador).",
     job: "Puesto y equipo",

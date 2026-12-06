@@ -14,7 +14,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useCompensationMutations, useCompensations } from "@/lib/compensation/hooks";
-import { formatMoney, percentChange } from "@/lib/compensation/money";
+import { formatMoney, formatPercent, percentChange } from "@/lib/compensation/money";
 import type { Compensation } from "@/lib/compensation/types";
 import { formatDate } from "@/lib/people/display";
 import { peopleErrorCode } from "@/lib/people/types";
@@ -100,7 +100,9 @@ export function CompensationPanel({ employeeId }: { employeeId: string }) {
                     <td className="p-2">{t(`compensation.periods.${r.period}`)}</td>
                     <td className="p-2">{t(`compensation.reasons.${r.reason}`)}</td>
                     <td className="p-2">
-                      {pct == null ? "—" : t("compensation.percent", { value: pct })}
+                      {pct == null
+                        ? "—"
+                        : t("compensation.percent", { value: formatPercent(pct, lang) })}
                     </td>
                     <td className="p-2 text-right">
                       <Button

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { absenceTypeLabel } from "@/components/absences/shared";
-import { formatMoney } from "@/lib/compensation/money";
+import { formatMoney, formatPercent } from "@/lib/compensation/money";
 import { formatDate } from "@/lib/people/display";
 import { useT } from "@/lib/i18n";
 import type { TimelineItem as Item } from "@/lib/timeline/types";
@@ -116,7 +116,8 @@ export function TimelineEntry({
       lines.push(
         `${formatMoney(data.amount, data.currency, lang)} · ${t(`compensation.periods.${data.period}`)} · ${t(`compensation.reasons.${data.reason}`)}`,
       );
-      if (percent != null) lines.push(t("timeline.detail.percent", { value: percent }));
+      if (percent != null)
+        lines.push(t("timeline.detail.percent", { value: formatPercent(percent, lang) }));
       break;
     case "absence":
       lines.push(

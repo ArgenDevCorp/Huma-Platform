@@ -138,6 +138,7 @@ export default {
     status: "Status",
     seniority: "Seniority",
     seniorityValue: "{years} years and {days} days",
+    seniorityValueOne: "1 year and {days} days",
     rehiredNote:
       "There was a rehire: seniority counts from the current start date without discounting the gap (check with your accountant).",
     job: "Job and team",

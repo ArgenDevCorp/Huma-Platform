@@ -59,10 +59,15 @@ export function SnapshotCard({
                   {t("timeline.snapshot.seniority")}
                 </dt>
                 <dd>
-                  {t("timeline.snapshot.seniorityValue", {
-                    years: Math.floor(s.seniorityDays / 365),
-                    days: s.seniorityDays % 365,
-                  })}
+                  {t(
+                    Math.floor(s.seniorityDays / 365) === 1
+                      ? "timeline.snapshot.seniorityValueOne"
+                      : "timeline.snapshot.seniorityValue",
+                    {
+                      years: Math.floor(s.seniorityDays / 365),
+                      days: s.seniorityDays % 365,
+                    },
+                  )}
                 </dd>
               </div>
             )}

@@ -117,7 +117,7 @@ create or replace function pg_temp.event_date(emp text, t text) returns date lan
   order by id desc limit 1;
 $$;
 
-select plan(72);
+select plan(73);
 
 -- ---------------------------------------------------------------------------
 -- Inserts and RLS
@@ -292,6 +292,8 @@ select lives_ok(format($$select public.void_job_history_entry('10000000-0000-000
 select throws_like(format($$select public.void_job_history_entry('10000000-0000-0000-0000-000000000001', '%s', 'Again')$$,
   (select id from public.employee_job_history where employee_id = '50000000-0000-0000-0000-0000000000e2'
    and position = 'Analyst Sr')), '%already_voided%', 'voiding twice: already_voided');
+select throws_ok(format($$select public.void_job_history_entry('10000000-0000-0000-0000-000000000001', '%s', 'x')$$,
+  (pg_temp.baseline('b1')).id), 'P0002', null, 'entry of another org: P0002');
 select pg_temp.logout();
 
 -- ---------------------------------------------------------------------------

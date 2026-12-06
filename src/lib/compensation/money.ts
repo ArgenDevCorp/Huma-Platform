@@ -9,6 +9,11 @@ export function formatMoney(amount: string, currency: string, lang: string): str
   }
 }
 
+/** A % change for display in the UI language ("38,9" in es, "38.9" in en). */
+export function formatPercent(value: number, lang: string): string {
+  return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(value);
+}
+
 type Comparable = { amount: string; currency: string; period: string };
 
 /** % from prev to next rounded to 1 decimal; null when currency or period differ. */
