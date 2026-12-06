@@ -47,7 +47,9 @@ export function variableClass(key: string): VariableClass | "custom" | "unknown"
   return CUSTOM_FIELD_KEY.test(key) ? "custom" : "unknown";
 }
 
-const VAR = /\{\{\s*([a-z_]+)\s*\}\}/g;
+// ASCII whitespace only: the database's `\s` matches at least these, so every key found here is
+// also seen by `private.doc_template_vars` (never the other way around).
+const VAR = /\{\{[ \t\n\r\f]*([a-z_]+)[ \t\n\r\f]*\}\}/g;
 
 /** Keys written literally as `{{key}}` (entities never count, like the database). */
 export function variablesIn(text: string): string[] {

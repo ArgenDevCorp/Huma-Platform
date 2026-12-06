@@ -272,3 +272,40 @@ describe("render", () => {
     expect(texts(tree)).toBe("aFirma ACME");
   });
 });
+
+describe("variables the database never saw (security review)", () => {
+  const values = { ...SAMPLE_VALUES, cuil: "20-12345678-3", nombre: "Ana" };
+  const hostile = [
+    "<p>{{<!-- x -->cuil}}</p>",
+    "<p>{{<span>cuil</span>}}</p>",
+    "<p>{{<font>cuil</font>}}</p>",
+    "<p>{{<!doctype x>cuil}}</p>",
+    "<p>{{\u00a0cuil}}</p>",
+    "<p>{{\u2003cuil\u2003}}</p>",
+  ];
+  for (const body of hostile) {
+    it(`never fills a variable that is not literal in the stored HTML: ${JSON.stringify(body)}`, () => {
+      const tree = templateTree(body, {}, { values });
+      expect(texts(tree)).not.toContain("20-12345678-3");
+      expect(usedVariables(templateTree(body, {}))).not.toContain("cuil");
+    });
+  }
+
+  it("company blocks only get company variables, inline and in header/footer", async () => {
+    const blocks = { firma: "<p>{{nombre}} {{<span>cuil</span>}} {{empresa}}</p>" };
+    const tree = templateTree('<p>{{nombre}}</p><div data-block="firma"></div>', blocks, {
+      values: { ...values, empresa: "ACME" },
+    });
+    const t = texts(tree);
+    expect(t).toContain("Ana");
+    expect(t).toContain("ACME");
+    expect(t).not.toContain("20-12345678-3");
+    expect(t.match(/Ana/g)?.length).toBe(1);
+  });
+
+  it("titles only fill literal ASCII-spaced keys", () => {
+    const title = fillTitle("Doc {{\u00a0cuil}} {{ nombre }}", values);
+    expect(title).not.toContain("20-12345678-3");
+    expect(title).toContain("Ana");
+  });
+});

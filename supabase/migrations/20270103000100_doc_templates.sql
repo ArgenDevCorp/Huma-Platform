@@ -1018,6 +1018,17 @@ as $$
          or (jsonb_typeof(p -> 'message') = 'string' and length(p ->> 'message') <= 2000));
 $$;
 
+-- generated_documents.variables is readable and immutable: only catalog keys or field keys,
+-- never free text from the caller.
+create or replace function private.doc_variable_keys_valid(p text[])
+returns boolean
+language sql immutable set search_path = ''
+as $$
+  select coalesce(cardinality(p), 0) <= 60
+    and not exists (select 1 from unnest(coalesce(p, '{}'::text[])) x
+                    where x is null or private.doc_template_variable_class(x) = 'unknown');
+$$;
+
 create or replace function public.create_generation_job(
   p_org uuid,
   p_version uuid,
@@ -1188,6 +1199,9 @@ begin
   if p_id is null or p_title is null or p_locale is null then
     raise exception 'invalid' using errcode = '22023';
   end if;
+  if not private.doc_variable_keys_valid(p_variables) then
+    raise exception 'invalid variables' using errcode = '22023';
+  end if;
   if exists (select 1 from public.generated_documents g where g.id = p_id) then
     raise exception 'already_done' using errcode = 'P0001';
   end if;
@@ -1258,6 +1272,9 @@ begin
   v := private.require_doc_generation(p_org, p_version, 'sign', p_job_item is not null);
   if p_id is null or p_title is null or p_locale is null then
     raise exception 'invalid' using errcode = '22023';
+  end if;
+  if not private.doc_variable_keys_valid(p_variables) then
+    raise exception 'invalid variables' using errcode = '22023';
   end if;
   if not private.doc_sign_options_valid(v_sign) then
     raise exception 'invalid sign options' using errcode = '22023';
@@ -1342,7 +1359,8 @@ revoke all on function
   private.doc_lock_item(uuid, uuid, uuid, text, uuid, public.doc_generation_mode),
   private.doc_item_done(uuid, uuid, public.doc_generation_item_status),
   private.doc_open_job(uuid, uuid),
-  private.doc_sign_options_valid(jsonb)
+  private.doc_sign_options_valid(jsonb),
+  private.doc_variable_keys_valid(text[])
   from public, anon, authenticated, service_role;
 -- The check constraints run as the writer (the definer RPCs) and as pgTAP: keep the pure
 -- validators executable for authenticated / service_role.

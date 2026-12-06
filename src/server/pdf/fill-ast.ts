@@ -33,21 +33,26 @@ function fillInlines(inlines: Inline[], opts: FillOptions): Inline[] {
 }
 
 export function fillBlocks(blocks: DocBlock[], opts: FillOptions): DocBlock[] {
+  return mapInlines(blocks, (inlines) => fillInlines(inlines, opts));
+}
+
+/** Applies `fn` to every inline list of the tree (paragraphs and headings, at any depth). */
+function mapInlines(blocks: DocBlock[], fn: (inlines: Inline[]) => Inline[]): DocBlock[] {
   return blocks.map((b): DocBlock => {
     switch (b.type) {
       case "paragraph":
       case "heading":
-        return { ...b, inlines: fillInlines(b.inlines, opts) };
+        return { ...b, inlines: fn(b.inlines) };
       case "list":
-        return { ...b, items: b.items.map((item) => fillBlocks(item, opts)) };
+        return { ...b, items: b.items.map((item) => mapInlines(item, fn)) };
       case "quote":
-        return { ...b, blocks: fillBlocks(b.blocks, opts) };
+        return { ...b, blocks: mapInlines(b.blocks, fn) };
       case "table":
         return {
           ...b,
           rows: b.rows.map((r) => ({
             ...r,
-            cells: r.cells.map((c) => ({ ...c, blocks: fillBlocks(c.blocks, opts) })),
+            cells: r.cells.map((c) => ({ ...c, blocks: mapInlines(c.blocks, fn) })),
           })),
         };
       default:
@@ -56,10 +61,24 @@ export function fillBlocks(blocks: DocBlock[], opts: FillOptions): DocBlock[] {
   });
 }
 
-/** Fills a plain-text title (one pass, values literal). */
+/**
+ * Drops every `var` whose key is not in `allowed`. The sanitizer can join `{{` and `key}}`
+ * (comments, unwrapped spans, unknown tags), so the tree may show variables the database never
+ * saw when it computed `uses_sensitive` and checked the block allowlist: those never render.
+ */
+export function keepVariables(blocks: DocBlock[], allowed: ReadonlySet<string>): DocBlock[] {
+  return mapInlines(blocks, (inlines) =>
+    inlines.filter((i) => i.type !== "var" || allowed.has(i.key)),
+  );
+}
+
+/**
+ * Fills a plain-text title (one pass, values literal). ASCII spaces only inside the braces, so
+ * every key filled here is one `private.doc_template_check_text` saw (decision 7).
+ */
 export function fillTitle(title: string, values: Readonly<Record<string, string>>): string {
   return title
-    .replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k: string) =>
+    .replace(/\{\{[ \t]*([a-z_]+)[ \t]*\}\}/g, (_, k: string) =>
       Object.prototype.hasOwnProperty.call(values, k) ? values[k].replace(/[\r\n]+/g, " ") : "",
     )
     .replace(/\s+/g, " ")
