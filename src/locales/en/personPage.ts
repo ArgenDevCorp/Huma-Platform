@@ -13,6 +13,7 @@ export default {
     onboarding: "Onboarding",
     history: "History",
     compensation: "Compensation",
+    payslips: "Payslips",
   },
   summary: {
     fileNumber: "File no.",

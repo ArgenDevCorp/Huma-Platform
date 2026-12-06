@@ -20,6 +20,11 @@ export default {
   openMenu: "Abrir menú",
   logOut: "Salir",
   notifications: {
+    payslipDeclinedTitle: "Rechazo de un recibo",
+    documentDeclinedTitle: "Rechazo de un documento",
+    documentDeclinedBody: "{name} rechazó «{document}».",
+    payslipBatchSentTitle: "Recibos enviados",
+    payslipBatchSentBody: "{label}: {dispatched} enviados, {failed} con error.",
     title: "Notificaciones",
     unread: "{count} sin leer",
     upToDate: "Estás al día",

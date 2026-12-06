@@ -6,6 +6,7 @@ import { PageTitle } from "@/components/page-title";
 import { PersonHeader } from "@/components/person/person-header";
 import { HistoryTab } from "@/components/person/tabs/history-tab";
 import { CompensationTab } from "@/components/person/tabs/compensation-tab";
+import { PayslipsTab } from "@/components/person/tabs/payslips-tab";
 import { AbsencesTab } from "@/components/person/tabs/absences-tab";
 import { DocumentsTab } from "@/components/person/tabs/documents-tab";
 import { OnboardingTab } from "@/components/person/tabs/onboarding-tab";
@@ -49,6 +50,7 @@ const TAB_COMPONENT: Record<PersonTabId, (p: { overview: EmployeeOverview }) => 
   onboarding: OnboardingTab,
   history: HistoryTab,
   compensation: CompensationTab,
+  payslips: PayslipsTab,
 };
 
 function NotFound() {

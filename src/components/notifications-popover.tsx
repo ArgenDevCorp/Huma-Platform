@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, FileSignature } from "lucide-react";
+import { CalendarClock, FileSignature, FileX, Receipt } from "lucide-react";
 import { clear, markAllRead, markRead, useNotifications } from "@/lib/notification-store";
 import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -87,6 +87,28 @@ const SERVER_KINDS: Record<
     title: t("absenceRequests.notice"),
     body: t("absenceRequestsHr.notifications.absence_notice", { employee: name }),
     to: "/dashboard/absences",
+  }),
+  // B15: a payslip rejection links to its batch; a plain B6 rejection to Documents.
+  document_declined: (n, name, t) => ({
+    icon: FileX,
+    title: n.params.batchId
+      ? t("shell.notifications.payslipDeclinedTitle")
+      : t("shell.notifications.documentDeclinedTitle"),
+    body: t("shell.notifications.documentDeclinedBody", {
+      name,
+      document: n.params.documentName ?? "",
+    }),
+    to: n.params.batchId ? `/dashboard/payslips/${n.params.batchId}` : "/dashboard/documents",
+  }),
+  payslip_batch_sent: (n, _name, t) => ({
+    icon: Receipt,
+    title: t("shell.notifications.payslipBatchSentTitle"),
+    body: t("shell.notifications.payslipBatchSentBody", {
+      label: n.params.label ?? "",
+      dispatched: n.params.dispatched ?? 0,
+      failed: n.params.failed ?? 0,
+    }),
+    to: n.params.batchId ? `/dashboard/payslips/${n.params.batchId}` : "/dashboard/payslips",
   }),
 };
 

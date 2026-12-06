@@ -13,6 +13,7 @@ export default {
     onboarding: "Onboarding",
     history: "Historia",
     compensation: "Sueldo",
+    payslips: "Recibos",
   },
   summary: {
     fileNumber: "N° legajo",
