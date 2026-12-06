@@ -61,7 +61,8 @@ Medición local (stack privado, `vite dev`, 298 personas, no es un Worker):
   - El diálogo de carga usa la vista previa del servidor.
   - Los tipos de ausencia tienen el interruptor "cuenta como trabajado".
 - Calendario: feriados como un tipo de solo lectura, con filtro por sede.
-- Inicio: categoría "Feriados" en las novedades de la semana.
+- Inicio: categoría "Feriados" en las novedades de la semana (nacionales, provinciales y días de
+  la empresa; los días del gremio solo van al Calendario, porque no rigen para toda la empresa).
 
 ## Desvíos respecto del plan
 
@@ -140,6 +141,22 @@ perfil.
 ### No verificado
 
 - Inicio con un feriado en vivo: la semana actual no tenía. Lo cubren los tests de `home-news`.
+  (Verificado en la revisión de seguridad con un día propio de la empresa en la semana.)
 - Bancarios con 16 años: el seed no tiene a nadie con esa antigüedad. Lo cubre el test de
   `period-balance` (25 → 17 días hábiles).
 - Owner con MFA aal2.
+
+## Revisión de seguridad (T12, segundo revisor)
+
+- Matriz de permisos en vivo (owner, `calendar:view`, `calendar:edit`, `records:edit`,
+  `absences:edit`, sin módulos): todas las server functions sin permiso dan 403; las tres de
+  "miembro" solo devuelven el catálogo global, la configuración y las sedes que deja ver la RLS.
+  `ledgerStartYear` con `calendar:edit` da 403 (lo frena la RPC).
+- Ids de otra empresa (persona, convenio, sede) en régimen, vista previa, asignación, días del
+  gremio, archivo, edición, predeterminado, provincia y día propio: todos `not_found` o `invalid`,
+  sin escrituras parciales.
+- Corregido: la vista previa aceptaba cualquier año (con 9999 el ledger armaba unos 8.000
+  períodos dos veces); ahora 2000–2100. Inicio mostraba los días del gremio como "Toda la
+  empresa"; ahora no los lista. El selector de provincia de la sede desbordaba a 360 px.
+- Queda: `absenceInput` (alta y edición) acepta cualquier año, como antes de B17. El ledger los
+  ignora (lee hasta `year + 1`), así que no rompe los saldos.
