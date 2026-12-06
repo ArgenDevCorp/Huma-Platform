@@ -231,13 +231,24 @@ function RequestDetail({
 
   const r = ctx.data?.request;
   const pending = r?.status === "pending";
-  // B18 T6b: coverage of the pending request (never blocks: a failed check only shows a note).
-  const coverage = useRequestCoverage(orgId, pending ? id : null, "hr");
+  // B18 T6b: coverage of a pending request (kind "request" only, like the portal; never blocks:
+  // a failed check only shows a note).
+  const asksCoverage = pending && r?.kind === "request";
+  const coverage = useRequestCoverage(orgId, asksCoverage ? id : null, "hr");
   const approve = (req: { id: string; version: number }) =>
     act(
       () => decide.mutateAsync({ id: req.id, decision: "approve", version: req.version }),
       "absenceRequestsHr.detail.approved",
     );
+  // Wait for a check still in flight so a fast click does not skip the confirmation.
+  const onApprove = async (req: { id: string; version: number }) => {
+    let impact = coverage.data;
+    if (asksCoverage && impact === undefined && !coverage.isError) {
+      impact = (await coverage.refetch()).data;
+    }
+    if (needsApprovalConfirmation(impact)) setMode("confirm");
+    else await approve(req);
+  };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -280,7 +291,7 @@ function RequestDetail({
                 <p>{t("absenceRequests.list.decidedComment", { comment: r.decisionComment })}</p>
               )}
               <PreviewBlock preview={ctx.data?.preview ?? null} />
-              {pending && (
+              {asksCoverage && (
                 <CoverageImpact
                   variant="compact"
                   impact={coverage.data}
@@ -363,14 +374,7 @@ function RequestDetail({
                   <>
                     {pending && (
                       <>
-                        <Button
-                          disabled={busy}
-                          onClick={() =>
-                            needsApprovalConfirmation(coverage.data)
-                              ? setMode("confirm")
-                              : void approve(r)
-                          }
-                        >
+                        <Button disabled={busy} onClick={() => void onApprove(r)}>
                           {t("absenceRequestsHr.detail.approve")}
                         </Button>
                         <Button variant="outline" disabled={busy} onClick={() => setMode("reject")}>

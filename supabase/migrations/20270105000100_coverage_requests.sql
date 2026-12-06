@@ -480,6 +480,11 @@ begin
   if p_start is null or p_end is null or p_end < p_start or p_end - p_start > 366 then
     raise exception 'invalid range' using errcode = '22023';
   end if;
+  -- Only the window B14 accepts for a self-service request or notice (T9: belowMinimum is a
+  -- boolean oracle; past dates would reveal colleagues' past absences without any use here).
+  if p_start < private.org_today(p_org) - 7 or p_start > private.org_today(p_org) + 366 then
+    raise exception 'invalid range' using errcode = '22023';
+  end if;
   v_impact := private.coverage_absence_impact(p_org, v_emp, p_start, p_end, coalesce(p_half_day, 'none'), p_type,
     null);
   return jsonb_build_object(

@@ -47,7 +47,8 @@ Migraciones: `20270105000000_coverage.sql` (T1) y `20270105000200_coverage_holid
   vigente, `absences:view` o escritores; `42501` antes de leer el pedido; `P0002` solo para staff;
   no pendiente → `22023`) y `coverage_request_notice` (`volatile`, empleado de
   `private.current_employee`, rate limit `cov:notice:<uid>` 60/600 s, tipos de autoservicio sin
-  archivar). El caso 3 no aplica: B14 ya llama a `private.coverage_blocking_blackouts` en
+  archivar, inicio entre hoy − 7 y hoy + 366 como acepta B14: la T9 cerró el oráculo de
+  `belowMinimum` sobre fechas pasadas). El caso 3 no aplica: B14 ya llama a `private.coverage_blocking_blackouts` en
   `private.absence_request_validate` (pedido y edición), así que `submit_absence_request` y
   `update_absence_request` no se redefinen. Sin excepción en `00_security_lint` (el chequeo 6 ya
   acepta `current_employee`).

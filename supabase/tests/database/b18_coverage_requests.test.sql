@@ -201,6 +201,18 @@ select throws_ok(format($$select public.coverage_request_notice('10000000-0000-0
   pg_temp.type_id('old'), pg_temp.wd(2), pg_temp.wd(2)), '22023', null, 'archived type: 22023');
 select throws_ok(format($$select public.coverage_request_notice('10000000-0000-0000-0000-000000000001', %L, %L, %L)$$,
   pg_temp.type_id('vacation'), pg_temp.wd(2), pg_temp.wd(1)), '22023', null, 'reversed range: 22023');
+select throws_ok(format($$select public.coverage_request_notice('10000000-0000-0000-0000-000000000001', %L, %L, %L)$$,
+  pg_temp.type_id('vacation'), current_date - 30, current_date - 30), '22023', null,
+  'past dates outside the request window: 22023 (no history oracle)');
+select throws_ok(format($$select public.coverage_request_notice('10000000-0000-0000-0000-000000000001', %L, %L, %L)$$,
+  pg_temp.type_id('vacation'), current_date + 400, current_date + 400), '22023', null,
+  'start beyond a year: 22023');
+select throws_ok(format($$select public.coverage_request_notice('10000000-0000-0000-0000-000000000002', %L, %L, %L)$$,
+  pg_temp.type_id('vacation'), pg_temp.wd(2), pg_temp.wd(2)), '42501', null,
+  'portal account of org one asking with another org id: forbidden');
+select throws_ok(format($$select public.coverage_for_request('10000000-0000-0000-0000-000000000002', %L)$$,
+  pg_temp.req_id('50000000-0000-0000-0000-0000000000e1', pg_temp.wd(1))), '42501', null,
+  'requester with another org id: forbidden');
 
 -- ---------------------------------------------------------------------------------------------
 -- block_requests (B14 wiring)
