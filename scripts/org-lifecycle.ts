@@ -130,6 +130,14 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     omit: ["token_hash", "token_nonce"],
     orderBy: ["id"],
   },
+  // B16: document templates, company blocks, generated documents and generation jobs.
+  { table: "template_blocks", scope: "org", orderBy: ["id"] },
+  { table: "document_templates", scope: "org", orderBy: ["id"] },
+  { table: "document_template_versions", scope: "org", orderBy: ["id"] },
+  { table: "document_template_contents", scope: "org", orderBy: ["version_id", "locale"] },
+  { table: "document_generation_jobs", scope: "org", orderBy: ["id"] },
+  { table: "document_generation_items", scope: "org", orderBy: ["id"] },
+  { table: "generated_documents", scope: "org", orderBy: ["id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 
