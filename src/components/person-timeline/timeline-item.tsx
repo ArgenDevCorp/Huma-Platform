@@ -129,10 +129,12 @@ export function TimelineEntry({
         `${absenceTypeLabel(t, data.typeKey || data.typeName ? { key: data.typeKey, name: data.typeName ?? "" } : null)} · ${t("timeline.detail.requestRange", { from: d(data.startOn), to: d(data.endOn) })}`,
       );
       lines.push(
-        t(`timeline.requestStatus.${data.status}`) +
-          (data.decidedOn
-            ? ` · ${t("timeline.detail.decidedOn", { date: d(data.decidedOn) })}`
-            : ""),
+        data.requestKind === "notice" && data.status === "approved"
+          ? t("timeline.detail.requestNotice")
+          : t(`timeline.requestStatus.${data.status}`) +
+              (data.decidedOn
+                ? ` · ${t("timeline.detail.decidedOn", { date: d(data.decidedOn) })}`
+                : ""),
       );
       break;
     case "onboarding_pulse":

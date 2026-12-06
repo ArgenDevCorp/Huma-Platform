@@ -56,10 +56,10 @@ type Q<T> = PromiseLike<{ data: T[] | null; error: { code?: string; message: str
 type RawAbsenceRequest = {
   id: string;
   type_id: string;
+  kind: "request" | "notice";
   status: "pending" | "approved" | "rejected" | "withdrawn" | "cancelled";
   start_on: string;
   end_on: string;
-  submitted_by: string | null;
   submitted_at: string;
   decided_at: string | null;
 };
@@ -113,6 +113,7 @@ export function checklistSteps(state: unknown): { id: string; title: string; don
   const hiddenSteps = new Set(Array.isArray(st.hiddenStepIds) ? st.hiddenStepIds : []);
   const hiddenPhases = new Set(Array.isArray(st.hiddenPhaseIds) ? st.hiddenPhaseIds : []);
   const out: { id: string; title: string; doneOn: string }[] = [];
+  const seen = new Set<number>();
   if (!Array.isArray(st.phases)) return out;
   for (const ph of st.phases as Record<string, unknown>[]) {
     if (!ph || typeof ph !== "object" || hiddenPhases.has(ph.id)) continue;
@@ -120,7 +121,8 @@ export function checklistSteps(state: unknown): { id: string; title: string; don
     for (const s of ph.steps as Record<string, unknown>[]) {
       if (!s || typeof s !== "object" || typeof s.id !== "number") continue;
       if (hiddenSteps.has(s.id) || s.done !== true) continue;
-      if (typeof s.doneOn !== "string" || !ISO_DATE.test(s.doneOn)) continue;
+      if (typeof s.doneOn !== "string" || !ISO_DATE.test(s.doneOn) || seen.has(s.id)) continue;
+      seen.add(s.id);
       const title = typeof s.title === "string" && s.title.trim() ? s.title.trim() : "-";
       out.push({ id: String(s.id), title: title.slice(0, 200), doneOn: s.doneOn });
     }
@@ -469,7 +471,7 @@ export async function getEmployeeTimeline(
       ? rows<RawAbsenceRequest>(
           db
             .from("absence_requests")
-            .select("id, type_id, status, start_on, end_on, submitted_by, submitted_at, decided_at")
+            .select("id, type_id, kind, status, start_on, end_on, submitted_at, decided_at")
             .eq("organization_id", org)
             .eq("employee_id", employeeId)
             .order("submitted_at", { ascending: false })
@@ -573,7 +575,6 @@ export async function getEmployeeTimeline(
     ...files.map((f) => f.created_by),
     ...generated.map((g) => g.created_by),
     ...agreements.map((a) => a.created_by),
-    ...requests.map((r) => r.submitted_by),
   ]);
 
   const items: TimelineItem[] = [];
@@ -810,9 +811,13 @@ export async function getEmployeeTimeline(
       on: toDate(r.submitted_at),
       at: r.submitted_at,
       upcoming: false,
-      ...actorOf(r.submitted_by),
+      // Only the person submits (submit_absence_request via the portal account, which has no
+      // membership and so no readable profile): no actor line instead of "former user".
+      actorName: null,
+      actor: null,
       data: {
         kind: "absence_request",
+        requestKind: r.kind,
         typeName: type?.name ?? null,
         typeKey: type?.key ?? null,
         startOn: r.start_on,

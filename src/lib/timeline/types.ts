@@ -66,6 +66,7 @@ export type TimelineData =
     }
   | {
       kind: "absence_request";
+      requestKind: "request" | "notice";
       typeName: string | null;
       typeKey: string | null;
       startOn: string;

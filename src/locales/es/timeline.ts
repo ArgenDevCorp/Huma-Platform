@@ -136,6 +136,7 @@ export default {
     anniversary: "{years} años en la empresa",
     anniversaryOne: "1 año en la empresa",
     requestRange: "{from} al {to}",
+    requestNotice: "Aviso, sin aprobación",
     decidedOn: "resuelta el {date}",
     pulse: "{audience} · día {days} · {status}",
     voidEntry: "Anular",

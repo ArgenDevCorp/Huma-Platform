@@ -62,6 +62,15 @@ describe("checklistSteps", () => {
     });
     expect(steps.map((s) => s.title)).toEqual(["Notebook", "Alta AFIP"]);
   });
+  it("does not repeat a step id found in two phases", () => {
+    const steps = checklistSteps({
+      phases: [
+        { id: "a", steps: [{ id: 1, title: "Uno", done: true, doneOn: "2026-01-02" }] },
+        { id: "b", steps: [{ id: 1, title: "Copia", done: true, doneOn: "2026-01-03" }] },
+      ],
+    });
+    expect(steps.map((s) => s.id)).toEqual(["1"]);
+  });
   it("tolerates garbage", () => {
     expect(checklistSteps(null)).toEqual([]);
     expect(checklistSteps({ phases: [null, { steps: "x" }] })).toEqual([]);
