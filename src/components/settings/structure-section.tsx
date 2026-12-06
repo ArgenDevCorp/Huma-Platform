@@ -14,6 +14,12 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n";
 import { useCatalog } from "@/lib/admin/hooks";
 import { adminErrorCode, type CatalogDepartment, type CatalogLocation } from "@/lib/admin/types";
+import type { LocationRegionRow } from "@/lib/holidays/types";
+import {
+  LocationRegionSelect,
+  MissingRegionCount,
+  useLocationRegionMap,
+} from "./location-region-select";
 
 type Catalog = ReturnType<typeof useCatalog>;
 
@@ -149,10 +155,14 @@ function DepartmentRow({
 function LocationRow({
   loc,
   canEdit,
+  canEditRegion,
+  region,
   catalog,
 }: {
   loc: CatalogLocation;
   canEdit: boolean;
+  canEditRegion: boolean;
+  region: LocationRegionRow | undefined;
   catalog: Catalog;
 }) {
   const { t } = useT();
@@ -182,7 +192,7 @@ function LocationRow({
       },
     );
   return (
-    <li className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
+    <li className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
       {editing ? (
         <form
           className="flex flex-1 flex-wrap items-center gap-2"
@@ -253,6 +263,13 @@ function LocationRow({
             </>
           )}
         </>
+      )}
+      {region && !editing && (
+        <LocationRegionSelect
+          location={region}
+          canEdit={canEditRegion}
+          className="w-full basis-full"
+        />
       )}
     </li>
   );
@@ -352,9 +369,17 @@ function NewLocation({ catalog }: { catalog: Catalog }) {
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
-export function StructureSection({ canEdit }: { canEdit: boolean }) {
+export function StructureSection({
+  canEdit,
+  canEditRegion = false,
+}: {
+  canEdit: boolean;
+  /** B17: payroll:edit or absences:edit may set the province of a location. */
+  canEditRegion?: boolean;
+}) {
   const { t } = useT();
   const catalog = useCatalog();
+  const regions = useLocationRegionMap();
   const [showArchived, setShowArchived] = useState(false);
   if (catalog.isPending) return <div className="h-40 animate-pulse rounded-2xl bg-muted/50" />;
   if (catalog.isError || !catalog.data)
@@ -399,6 +424,7 @@ export function StructureSection({ canEdit }: { canEdit: boolean }) {
         <Card className="space-y-3 p-5">
           <h3 className="text-base font-semibold">{t("settings.structure.locations")}</h3>
           {canEdit && <NewLocation catalog={catalog} />}
+          <MissingRegionCount locations={regions.rows} />
           {locations.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t("settings.structure.emptyLocations")}
@@ -406,7 +432,14 @@ export function StructureSection({ canEdit }: { canEdit: boolean }) {
           ) : (
             <ul className="space-y-1.5">
               {locations.map((l) => (
-                <LocationRow key={l.id} loc={l} canEdit={canEdit} catalog={catalog} />
+                <LocationRow
+                  key={l.id}
+                  loc={l}
+                  canEdit={canEdit}
+                  canEditRegion={canEditRegion}
+                  region={regions.byId.get(l.id)}
+                  catalog={catalog}
+                />
               ))}
             </ul>
           )}
