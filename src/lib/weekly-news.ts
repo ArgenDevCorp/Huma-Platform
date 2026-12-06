@@ -4,7 +4,13 @@ import type { PayrollPerson } from "@/lib/people/model";
 import { peopleEvents } from "@/lib/people-events";
 import { translate, type Lang } from "@/lib/i18n";
 
-export type NewsCategory = "hires" | "exits" | "birthdays" | "anniversaries" | "events";
+export type NewsCategory =
+  | "hires"
+  | "exits"
+  | "birthdays"
+  | "anniversaries"
+  | "events"
+  | "holidays";
 /** How many weeks ahead upcoming hires are shown. */
 export const UPCOMING_WEEKS = 3;
 export type NewsLink =
@@ -21,6 +27,14 @@ export type NewsItem = {
   link: NewsLink;
 };
 export type CustomEventLite = { id?: string; date: string; title: string; team?: string };
+/** B17: a day off of the week and where it applies (null = everyone). */
+export type HolidayLite = {
+  date: string;
+  name: string;
+  kind: "holiday" | "nonWorking";
+  places: string[] | null;
+  provisional: boolean;
+};
 
 const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -90,6 +104,7 @@ export function weeklyNews(
   onboardingIds: Set<string>,
   today: string,
   lang?: Lang,
+  holidays: readonly HolidayLite[] = [],
 ): NewsItem[] {
   const { start, end } = weekOf(today);
   const inWeek = (d: string) => !!d && d >= start && d <= end;
@@ -140,6 +155,32 @@ export function weeklyNews(
         detail: e.team || translate("home.news.wholeCompany", undefined, lang),
         date: e.date,
         link: { to: "/dashboard/calendar", search: { date: e.date } },
+      });
+    });
+
+  // Holidays and non-working days of the week (B17), with the locations where they apply.
+  holidays
+    .filter((h) => inWeek(h.date))
+    .forEach((h, i) => {
+      const where = h.places?.length
+        ? h.places.join(", ")
+        : translate("home.news.wholeCompany", undefined, lang);
+      const kind = translate(
+        h.kind === "holiday" ? "home.news.holiday" : "home.news.nonWorking",
+        undefined,
+        lang,
+      );
+      const provisional = h.provisional
+        ? ` · ${translate("home.news.provisional", undefined, lang)}`
+        : "";
+      items.push({
+        id: `holiday-${i}-${h.date}`,
+        category: "holidays",
+        kind: h.kind,
+        title: h.name,
+        detail: `${kind} · ${where}${provisional}`,
+        date: h.date,
+        link: { to: "/dashboard/calendar", search: { date: h.date } },
       });
     });
 

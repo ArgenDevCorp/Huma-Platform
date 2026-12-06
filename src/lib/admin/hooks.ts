@@ -15,6 +15,8 @@ import {
   upsertLocationFn,
 } from "@/lib/admin.functions";
 import { toFormData } from "@/lib/files/to-form-data";
+import { holidayKeys } from "@/lib/holidays/queries";
+import { agreementKeys } from "@/lib/labor-agreements/queries";
 import { useActiveOrg } from "@/lib/people/hooks";
 import { peopleKeys } from "@/lib/people/queries";
 import {
@@ -95,6 +97,9 @@ export function useCatalog(enabled = true) {
       qc.invalidateQueries({ queryKey: adminKeys.catalog(orgId) }),
       // Selectors of the hire wizard read the people catalog.
       qc.invalidateQueries({ queryKey: peopleKeys.catalog(orgId) }),
+      // B17: the region of each location (holidays) and the agreement defaults list them too.
+      qc.invalidateQueries({ queryKey: holidayKeys.all(orgId) }),
+      qc.invalidateQueries({ queryKey: agreementKeys.all(orgId) }),
     ]);
   const upsertDepartment = useMutation({
     mutationFn: (input: { id?: string | null; name: string }) =>

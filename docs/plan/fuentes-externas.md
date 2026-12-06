@@ -183,6 +183,9 @@ Supuestos que la investigación corrigió:
     [Doc](https://argentinadatos.com/docs/operations/get-feriados.html)
   - Nager, ahora en `nagerholidays.com` (`/api/v4/Holidays/{CC}/{Year}`, "sin rate limits"),
     cubre AR y 9 países más de LatAm. [Doc](https://nagerholidays.com/api)
+  - **Uso en B17:** la fuente de verdad es `supabase/holidays/AR.json`, cargado a mano con fuente
+    oficial. ArgentinaDatos solo sirve para controlar (`bun run holidays:check`). Nager no se
+    usa en v1: no trae las fechas provinciales ni los no laborables.
 - **Verificación OAuth de Google:**
   - Scopes sensibles: unos 3 a 5 días hábiles, con video demo y política de privacidad en un
     dominio verificado.

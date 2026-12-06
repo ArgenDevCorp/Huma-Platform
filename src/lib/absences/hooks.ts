@@ -1,5 +1,6 @@
 /** Absences hooks. Must be used under the `/dashboard` route. */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActiveOrg, useModuleAccess, useOrgToday } from "@/lib/people/hooks";
 import {
   addBalanceAdjustmentFn,
@@ -19,6 +20,9 @@ import {
   absentPanelQueryOptions,
   calendarAbsencesQueryOptions,
   vacationBalancesQueryOptions,
+  absencePreviewQueryOptions,
+  type BalanceFilter,
+  type PreviewInput,
 } from "./queries";
 import type { AbsenceInput, AbsenceTypeInput } from "./schemas";
 import type { AbsentPeriod } from "./types";
@@ -52,11 +56,31 @@ export function useAbsences(from: string, to: string, employeeId?: string, enabl
   });
 }
 
-export function useVacationBalances(year: number, employeeId?: string, enabled = true) {
+export function useVacationBalances(
+  year: number,
+  employeeId?: string,
+  enabled = true,
+  filter: BalanceFilter = {},
+) {
   const { orgId } = useActiveOrg();
   return useQuery({
-    ...vacationBalancesQueryOptions(orgId, year, employeeId),
+    ...vacationBalancesQueryOptions(orgId, year, employeeId, filter),
     enabled: enabled && !!orgId,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Server preview of an absence (decision 20); `input` null disables it. */
+export function usePreviewAbsenceDays(input: PreviewInput | null) {
+  const { orgId } = useActiveOrg();
+  return useQuery({
+    ...absencePreviewQueryOptions(
+      orgId,
+      input ?? { employeeId: "", startOn: "", endOn: "", halfDay: "none" },
+    ),
+    enabled: !!orgId && input !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
   });
 }
 
@@ -116,8 +140,13 @@ export function useAbsenceMutations() {
     },
   });
   const adjust = useMutation({
-    mutationFn: (input: { employeeId: string; year: number; days: number; reason: string }) =>
-      addBalanceAdjustmentFn({ data: input }),
+    mutationFn: (input: {
+      employeeId: string;
+      year: number;
+      days: number;
+      reason: string;
+      kind: "correction" | "carryover" | "opening";
+    }) => addBalanceAdjustmentFn({ data: input }),
     onSuccess: invalidate,
   });
   return { create, update, cancel, attachProof, adjust };
@@ -135,4 +164,14 @@ export function useAbsenceTypeMutations() {
     onSuccess: invalidate,
   });
   return { upsert, archive };
+}
+
+/** `value` after it stopped changing for `ms` (search boxes, the absence preview). */
+export function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return v;
 }

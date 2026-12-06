@@ -28,8 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n";
-import { useAbsenceMutations, useVacationBalances } from "@/lib/absences/hooks";
-import { checkAgainstBalance } from "@/lib/absences/vacation-balance";
+import { useAbsenceMutations, useDebounced, usePreviewAbsenceDays } from "@/lib/absences/hooks";
 import { HALF_DAYS, type Absence, type AbsenceType, type HalfDay } from "@/lib/absences/types";
 import { peopleErrorCode } from "@/lib/people/types";
 import { ALLOWED_FILE_TYPES } from "@/lib/files/limits";
@@ -37,7 +36,7 @@ import { useCoverageCheck } from "@/lib/coverage/hooks";
 import { needsCoverageConfirmation } from "@/lib/coverage/impact";
 import type { CoverageCheckInput } from "@/lib/coverage/types";
 import { CoverageImpact } from "@/components/coverage/coverage-impact";
-import { absenceTypeLabel, NativeSelect } from "./shared";
+import { absenceTypeLabel, formatDay, formatDays, NativeSelect } from "./shared";
 
 type ConfirmReason = "balance" | "coverage";
 
@@ -69,7 +68,7 @@ export function AbsenceDialog({
   fixedEmployeeId?: string;
   defaultDate: string;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { create, update, attachProof } = useAbsenceMutations();
   const [employeeId, setEmployeeId] = useState("");
   const [typeId, setTypeId] = useState("");
@@ -101,30 +100,39 @@ export function AbsenceDialog({
   const halfDayOptions = HALF_DAYS.filter((h) => !(singleDay && h === "both"));
   const effectiveHalfDay: HalfDay = singleDay && halfDay === "both" ? "none" : halfDay;
   const validRange = Boolean(startOn && endOn && endOn >= startOn);
-  const balanceYear = Number((startOn || defaultDate).slice(0, 4));
   const countsBalance = Boolean(selectedType?.countsAgainstBalance);
-  const balances = useVacationBalances(
-    balanceYear,
-    employeeId || undefined,
-    open && countsBalance && Boolean(employeeId),
+  // Server preview (B17 decision 20), debounced 300 ms: days with unit, days off and warnings.
+  const previewInput = useDebounced(
+    open && employeeId && validRange
+      ? {
+          employeeId,
+          typeId: typeId || undefined,
+          startOn,
+          endOn,
+          halfDay: effectiveHalfDay,
+          absenceId: absence?.id,
+        }
+      : null,
+    300,
   );
-  const personBalance = balances.data?.balances.find((b) => b.employeeId === employeeId);
-  // The edited absence gives back its days only if it already counted against the same year.
-  const previousType = absence ? types.find((ty) => ty.id === absence.typeId) : undefined;
-  const previous =
-    absence &&
-    previousType?.countsAgainstBalance &&
-    absence.employeeId === employeeId &&
-    absence.startOn.slice(0, 4) === String(balanceYear)
-      ? absence
-      : null;
+  const preview = usePreviewAbsenceDays(previewInput);
+  const previewCurrent =
+    previewInput &&
+    previewInput.employeeId === employeeId &&
+    previewInput.startOn === startOn &&
+    previewInput.endOn === endOn &&
+    previewInput.halfDay === effectiveHalfDay &&
+    previewInput.typeId === (typeId || undefined)
+      ? preview.data
+      : undefined;
+  const requested = (previewCurrent?.deducted ?? []).reduce((sum, d) => sum + d.days, 0);
   const check =
-    countsBalance && personBalance && validRange
-      ? checkAgainstBalance({
-          balance: personBalance.balance,
-          request: { startOn, endOn, halfDay: effectiveHalfDay },
-          previous,
-        })
+    countsBalance && previewCurrent?.balance
+      ? {
+          requested: formatDays(requested, lang),
+          available: formatDays(previewCurrent.balance.before, lang),
+          exceeds: previewCurrent.warnings.includes("exceeds_balance"),
+        }
       : null;
   const pending = create.isPending || update.isPending || attachProof.isPending;
 
@@ -290,7 +298,7 @@ export function AbsenceDialog({
               ))}
             </NativeSelect>
           </div>
-          {countsBalance && employeeId && (
+          {employeeId && validRange && (
             <div
               aria-live="polite"
               className={
@@ -299,27 +307,68 @@ export function AbsenceDialog({
                   : "space-y-1 rounded-md border bg-muted/40 p-3 text-sm"
               }
             >
-              {balances.isLoading || !personBalance ? (
-                <p className="text-muted-foreground">{t("absences.form.balanceLoading")}</p>
+              {preview.isError ? (
+                <p className="text-destructive">
+                  {t("absences.preview.error", {
+                    error: t(`people.errors.${peopleErrorCode(preview.error)}`),
+                  })}
+                </p>
+              ) : !preview.data ? (
+                <p className="text-muted-foreground">{t("absences.preview.loading")}</p>
               ) : (
-                <>
+                <div className={preview.isFetching ? "opacity-60" : undefined}>
                   <p>
-                    {t("absences.form.balanceInfo", {
-                      year: balanceYear,
-                      available: check?.available ?? personBalance.balance,
+                    {t("absences.preview.days", {
+                      calendar: formatDays(preview.data.calendarDays, lang),
+                      business: formatDays(preview.data.businessDays, lang),
                     })}
                   </p>
-                  {check && <p>{t("absences.form.requestInfo", { requested: check.requested })}</p>}
-                  {check?.exceeds && (
-                    <p className="flex items-start gap-1.5 font-medium">
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                      {t("absences.form.exceedsInline", {
-                        requested: check.requested,
-                        available: check.available,
+                  {(preview.data.deducted ?? []).map((d) => (
+                    <p key={`${d.year}-${d.unit}`} className="font-medium">
+                      {t("absences.preview.deducts", {
+                        days: formatDays(d.days, lang),
+                        unit: t(`absences.ledger.unitDays.${d.unit}`),
+                        year: d.year,
+                      })}
+                    </p>
+                  ))}
+                  {preview.data.balance && (
+                    <p>
+                      {t("absences.preview.balance", {
+                        year: preview.data.balance.year,
+                        before: formatDays(preview.data.balance.before, lang),
+                        after: formatDays(preview.data.balance.after, lang),
+                        unit: t(`absences.ledger.unitDays.${preview.data.balance.unit}`),
                       })}
                     </p>
                   )}
-                </>
+                  <p className="mt-1 text-xs font-semibold uppercase text-muted-foreground">
+                    {t("absences.preview.holidays")}
+                  </p>
+                  {preview.data.holidays.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("absences.preview.noHolidays")}
+                    </p>
+                  ) : (
+                    <ul className="text-xs">
+                      {preview.data.holidays.map((h) => (
+                        <li key={h.date}>
+                          {formatDay(h.date, lang)} · {h.name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {preview.data.warnings.length > 0 && (
+                    <ul className="mt-1 space-y-0.5">
+                      {preview.data.warnings.map((w) => (
+                        <li key={w} className="flex items-start gap-1.5 text-xs font-medium">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                          {t(`absences.warnings.${w}`)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
           )}

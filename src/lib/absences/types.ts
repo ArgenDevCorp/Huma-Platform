@@ -2,7 +2,10 @@
  * Absences DTOs (B13 part D) shared by the server functions and the client hooks. Seeded type
  * keys are the database values; their labels come from i18n (`absences.typeKeys.<key>`).
  */
-import type { HalfDay, VacationBalance } from "./vacation-balance";
+import type { LedgerPeriod } from "../labor-agreements/ledger";
+import type { AdjustmentKind, DayUnit } from "../labor-agreements/types";
+import type { ContractType } from "../people/types";
+import type { HalfDay } from "./vacation-balance";
 
 export type { HalfDay };
 
@@ -25,6 +28,8 @@ export type AbsenceType = {
   paid: boolean;
   countsAgainstBalance: boolean;
   requiresProof: boolean;
+  /** Art. 152 (B17 decision 16): false for unjustified absences or suspensions. */
+  countsAsWorked: boolean;
   sortOrder: number;
   archived: boolean;
 };
@@ -70,14 +75,55 @@ export type BalanceAdjustment = {
   year: number;
   days: number;
   reason: string;
+  kind: AdjustmentKind;
   createdAt: string;
 };
 
-export type EmployeeVacationBalance = VacationBalance & {
+/** One ledger period of a person (B17 T7) with its agreement. */
+export type BalancePeriod = LedgerPeriod & {
+  agreementName: string | null;
+  agreementNeedsReview: boolean;
+  seniorityYears: number;
+  /** Business-day period with a year without holiday catalog (decision 2). */
+  holidaysMissing: boolean;
+};
+
+export type EmployeeVacationBalance = {
   employeeId: string;
   employeeName: string;
   departmentName: string;
   hireDate: string;
+  contractType: ContractType | null;
+  /** contractor / internship: the LCT may not apply (decision 27). */
+  contractWarning: boolean;
+  /** The requested period, or null when the person has no period that year. */
+  period: BalancePeriod | null;
+  /** Every period of the ledger (ledger_start_year to year + 1). */
+  periods: BalancePeriod[];
+};
+
+export type VacationBalancesPage = {
+  year: number;
+  ledgerStartYear: number;
+  /** Periods the ledger walks (decision 19: suggest moving the start year when > 8). */
+  ledgerSpan: number;
+  balances: EmployeeVacationBalance[];
+  adjustments: BalanceAdjustment[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type AbsencePreview = {
+  calendarDays: number;
+  businessDays: number;
+  /** Unit of the agreement on the start date (business days use its weekdays). */
+  unit: DayUnit;
+  holidays: { date: string; name: string; kind: "holiday" | "nonWorking" }[];
+  warnings: string[];
+  /** Null without absences:view (decision 20) or when the type does not count. */
+  deducted: { year: number; days: number; unit: DayUnit }[] | null;
+  balance: { year: number; before: number; after: number; unit: DayUnit } | null;
 };
 
 export const ABSENT_PERIODS = ["today", "week", "next_week"] as const;

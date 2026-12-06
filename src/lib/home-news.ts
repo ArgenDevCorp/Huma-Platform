@@ -7,7 +7,7 @@ import { orgToday } from "@/lib/org-today";
 import { buildPayrollModel } from "@/lib/people/model";
 import type { AccessLevel, AppModule, ModuleAccess, RosterRow } from "@/lib/people/types";
 import type { CompanyEvent } from "@/lib/calendar/types";
-import { weeklyNews, type NewsCategory, type NewsItem } from "@/lib/weekly-news";
+import { weeklyNews, type HolidayLite, type NewsCategory, type NewsItem } from "@/lib/weekly-news";
 
 export type HomeNews = { today: string; items: NewsItem[] };
 
@@ -18,6 +18,7 @@ export const NEWS_CATEGORY_MODULES: Record<NewsCategory, readonly AppModule[]> =
   birthdays: ["payroll", "calendar"],
   anniversaries: ["payroll", "calendar"],
   events: ["calendar", "home"],
+  holidays: ["home", "calendar", "absences"],
 };
 
 const canView = (level: AccessLevel | undefined) => level === "view" || level === "edit";
@@ -37,6 +38,8 @@ export function homeNews(input: {
   timezone: string;
   now?: Date;
   lang?: Lang;
+  /** B17: days off of the week (only read when the category is allowed). */
+  holidays?: readonly HolidayLite[];
 }): HomeNews {
   const today = orgToday(input.timezone, input.now);
   const allowed = allowedNewsCategories(input.access);
@@ -55,8 +58,13 @@ export function homeNews(input: {
         team: e.audience ?? undefined,
       }))
     : [];
-  const items = weeklyNews(model.all, custom, onboardingIds, today, input.lang).filter((n) =>
-    allowed.has(n.category),
-  );
+  const items = weeklyNews(
+    model.all,
+    custom,
+    onboardingIds,
+    today,
+    input.lang,
+    allowed.has("holidays") ? (input.holidays ?? []) : [],
+  ).filter((n) => allowed.has(n.category));
   return { today, items };
 }

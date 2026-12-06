@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -20,6 +20,7 @@ import {
   useAbsenceAccess,
   useAbsenceTypes,
   useAbsences,
+  useDebounced,
   useVacationBalances,
 } from "@/lib/absences/hooks";
 import {
@@ -88,7 +89,14 @@ function AbsencesPage() {
   const types = useAbsenceTypes(canView);
   const validRange = from <= to;
   const absences = useAbsences(from, to, undefined, canView && validRange);
-  const balances = useVacationBalances(year, undefined, canView);
+  const [balancePage, setBalancePage] = useState(0);
+  const balanceSearch = useDebounced(search.trim(), 300);
+  const balances = useVacationBalances(year, undefined, canView, {
+    page: balancePage,
+    departmentId: department || null,
+    search: balanceSearch,
+  });
+  useEffect(() => setBalancePage(0), [year, department, balanceSearch]);
 
   const employees = useMemo(
     () =>
@@ -110,15 +118,15 @@ function AbsencesPage() {
     );
   }, [absences.data, search, showCancelled, department, typeFilter]);
 
-  const balanceRows = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase();
-    const deptName = catalog.departments.find((d) => d.id === department)?.name;
-    return (balances.data?.balances ?? []).filter(
-      (b) =>
-        (!deptName || b.departmentName === deptName) &&
-        (!q || b.employeeName.toLocaleLowerCase().includes(q)),
-    );
-  }, [balances.data, search, department, catalog.departments]);
+  // Filtered and paged by the server (50 people per page, Workers subrequest budget).
+  const balanceRows = useMemo(
+    () => (balances.data?.balances ?? []).map((b) => ({ person: b, period: b.period })),
+    [balances.data],
+  );
+  const balancePages = Math.max(
+    1,
+    Math.ceil((balances.data?.total ?? 0) / (balances.data?.pageSize ?? 50)),
+  );
 
   if (!canView) {
     return (
@@ -277,7 +285,44 @@ function AbsencesPage() {
                 {t("absences.balances.loadError")}
               </p>
             ) : (
-              <BalanceTable balances={balanceRows} adjustments={balances.data?.adjustments ?? []} />
+              <>
+                <BalanceTable
+                  rows={balanceRows}
+                  adjustments={balances.data?.adjustments ?? []}
+                  ledgerStartYear={balances.data?.ledgerStartYear}
+                  ledgerSpan={balances.data?.ledgerSpan}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">
+                    {t("absences.ledger.total", { count: balances.data?.total ?? 0 })}
+                  </span>
+                  {balancePages > 1 && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={balancePage === 0 || balances.isFetching}
+                        onClick={() => setBalancePage((p) => Math.max(0, p - 1))}
+                      >
+                        {t("absences.ledger.prev")}
+                      </Button>
+                      <span>
+                        {t("absences.ledger.page", { page: balancePage + 1, pages: balancePages })}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={balancePage + 1 >= balancePages || balances.isFetching}
+                        onClick={() => setBalancePage((p) => p + 1)}
+                      >
+                        {t("absences.ledger.next")}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </Card>
         </TabsContent>

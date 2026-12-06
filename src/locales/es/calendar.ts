@@ -124,4 +124,12 @@ export default {
     done_other: "Se importaron {count} eventos",
     error: "No se pudieron importar los eventos. Probá de nuevo.",
   },
+  holidays: {
+    filter: "Feriados",
+    location: "Sede de los feriados",
+    allLocations: "Todas las sedes",
+    provisional: "provisorio",
+    agreement: "gremio",
+    withoutLocation: "sin sede",
+  },
 };

@@ -64,3 +64,73 @@ export type AgreementDefault = {
 export type AgreementOrigin = "employee" | "department" | "location" | "organization" | "fallback";
 
 export type AdjustmentKind = "correction" | "carryover" | "opening";
+
+// ---------------------------------------------------------------------------
+// Server responses (B17 T6)
+// ---------------------------------------------------------------------------
+export type AgreementCounts = Record<AgreementOrigin, number>;
+
+export type AgreementListItem = LaborAgreement & {
+  /** People resolved to this agreement today, by origin. */
+  counts: AgreementCounts;
+  needsReview: boolean;
+  sources: string[];
+};
+
+export type NamedRef = { id: string; name: string };
+
+export type AgreementsOverview = {
+  agreements: AgreementListItem[];
+  defaults: AgreementDefault[];
+  departments: NamedRef[];
+  locations: NamedRef[];
+  /** Active people (for the bulk assignment): id, name, department and location. */
+  people: {
+    id: string;
+    name: string;
+    departmentId: string | null;
+    locationId: string | null;
+    agreementId: string | null;
+  }[];
+  today: string;
+};
+
+export type AgreementTemplateSummary = {
+  key: string;
+  kind: LaborAgreementKind;
+  name: string;
+  code: string | null;
+  needsReview: boolean;
+  sources: string[];
+  notes: string;
+};
+
+export type AgreementDayRow = { onDate: string; name: string; kind: "holiday" | "non_working" };
+
+export type AgreementDays = {
+  agreementId: string;
+  year: number;
+  days: AgreementDayRow[];
+  /** True when nothing is saved for the year and `days` comes from the template. */
+  proposed: boolean;
+};
+
+export type EmployeeRegime = {
+  employeeId: string;
+  today: string;
+  agreement: { id: string; name: string; kind: LaborAgreementKind; needsReview: boolean } | null;
+  origin: AgreementOrigin;
+  /** Department or location name when the origin is a default. */
+  originName: string | null;
+  category: string | null;
+  unit: DayUnit | null;
+  seniorityYears: number;
+  region: { countryCode: string; subdivisionCode: string | null; subdivisionName: string | null };
+  history: {
+    id: string;
+    agreementId: string | null;
+    agreementName: string | null;
+    effectiveFrom: string;
+    category: string | null;
+  }[];
+};

@@ -13,6 +13,12 @@ export default {
   showLess: "Show less",
   showMore: "Show {count} more",
   categories: {
+    holidays: {
+      title: "Holidays",
+      hint: "and non-working days this week",
+      empty: "No holidays this week.",
+      all: "See calendar",
+    },
     hires: {
       title: "Upcoming hires",
       hint: "about to start onboarding · next {weeks} weeks",
@@ -55,6 +61,9 @@ export default {
     weekday: "{weekday} {day}",
   },
   news: {
+    holiday: "Holiday",
+    nonWorking: "Non-working day",
+    provisional: "provisional",
     birthday: "Birthday · {team}",
     anniversary_one: "{count} year at the company · {team}",
     anniversary_other: "{count} years at the company · {team}",
