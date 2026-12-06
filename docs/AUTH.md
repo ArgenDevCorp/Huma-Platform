@@ -69,6 +69,9 @@ Nómina y Legajos (las rutas viejas redirigen con 307). Se entra con `payroll:vi
   solo a pedido ("Mostrar datos sensibles") y auditados (`employee_sensitive.viewed`).
 - El CSV escribe `people.exported` en `audit_log` (vista, cantidad de filas y nombres de los
   filtros; nunca valores ni datos personales).
+- Historia del legajo (B19): pestaña con `records:view` o `payroll:view`; cada fuente se filtra
+  en el servidor con el permiso de su módulo. Sueldos y su pestaña: solo `payroll:edit`. Alta
+  y anulación de cambios históricos: `records:edit` o `payroll:edit`.
 - Riesgos residuales conocidos: la RLS de `employee_personal` sigue admitiendo `payroll`,
   `onboarding` y `offboarding` view (la vista `employee_roster` la usa para el mail personal), y
   con `records:view` el `exitType` del evento `offboarding_started` sigue legible por la API.
