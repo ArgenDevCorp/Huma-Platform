@@ -17,6 +17,7 @@ import { defaultPurgeDeps, purgeOrphanPortalUsers } from "../portal/purge";
 import { defaultAbsenceJobDeps, runAbsenceRequestsJob } from "../absence-requests/job";
 import { onboardingTickJob } from "../onboarding-pulses/job";
 import { defaultJanitorDeps, purgeStalePlaceholders } from "../auth/placeholder-janitor";
+import { purgeStaleSsoSessions } from "../auth/sso-policy";
 
 export type CronJob = {
   name: string;
@@ -99,5 +100,12 @@ export const cronJobs: CronJob[] = [
     shouldRun: (now) => now.getUTCMinutes() === 20,
     budgetMs: 15_000,
     run: () => purgeStalePlaceholders(defaultJanitorDeps()),
+  },
+  // B21 part C: SSO proofs of revoked or expired sessions, hourly.
+  {
+    name: "sso.purge",
+    shouldRun: (now) => now.getUTCMinutes() === 25,
+    budgetMs: 10_000,
+    run: () => purgeStaleSsoSessions(),
   },
 ];

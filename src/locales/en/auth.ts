@@ -93,6 +93,8 @@ export default {
       existing_account_password:
         "An account with this email already exists. Enter your current password to join.",
       already_member: "You are already part of this company. Sign in.",
+      sso_required:
+        "This company requires its corporate sign-in. Accept the invitation with your provider button.",
       weak_password: "The password is too weak. Choose a longer one.",
       failed: "We could not accept the invitation. Try again in a few minutes.",
       rate_limited: "Too many attempts. Wait a few minutes and try again.",
@@ -135,6 +137,7 @@ export default {
     useOtherAccount: "Sign in with another account",
     enrolled: "Two-step verification is on.",
     errors: {
+      sso_enforced: "You cannot turn it off while the company requires corporate sign-in (SSO).",
       invalid_code: "The code is wrong or expired. Try the next one.",
       rate_limited: "Too many attempts. Wait a few minutes and try again.",
       already_enrolled: "You already have a factor set up.",

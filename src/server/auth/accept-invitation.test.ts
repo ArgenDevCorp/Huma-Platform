@@ -120,6 +120,7 @@ vi.mock("./cookies", () => ({
   writeTokens: vi.fn(),
 }));
 vi.mock("./audit", () => ({ writeAudit: vi.fn(async () => {}) }));
+vi.mock("./sso-policy", () => ({ orgSsoProviders: async () => null }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequestUrl: () => new URL("http://x") }));
 
 const { acceptInvitation } = await import("./actions");

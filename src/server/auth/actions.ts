@@ -254,7 +254,13 @@ async function findPendingInvitation(token: string): Promise<InvitationRow | nul
   return row;
 }
 
-export type InvitationPreview = { email: string; organizationName: string; role: MemberRole };
+export type InvitationPreview = {
+  email: string;
+  organizationName: string;
+  role: MemberRole;
+  /** B21 part C: the organization requires SSO; accept only with these providers. */
+  ssoProviders: ("google" | "microsoft")[] | null;
+};
 
 export async function previewInvitation(token: string): Promise<InvitationPreview | null> {
   // Token lookups per IP: an over-limit answer looks like an invalid link.
@@ -272,9 +278,16 @@ export async function previewInvitation(token: string): Promise<InvitationPrevie
     return null;
   }
   const row = await findPendingInvitation(token);
-  return row
-    ? { email: row.email, organizationName: row.organizations?.name ?? "", role: row.role }
-    : null;
+  if (!row) return null;
+  const { orgSsoProviders } = await import("./sso-policy");
+  const ssoProviders =
+    row.role === "owner" ? null : await orgSsoProviders(row.organization_id).catch(() => null);
+  return {
+    email: row.email,
+    organizationName: row.organizations?.name ?? "",
+    role: row.role,
+    ssoProviders,
+  };
 }
 
 export type AcceptError =
@@ -283,6 +296,7 @@ export type AcceptError =
   | "existing_account_password"
   | "already_member"
   | "weak_password"
+  | "sso_required"
   | LimitError;
 
 export async function acceptInvitation(input: {
@@ -312,6 +326,12 @@ async function acceptInvitationUnguarded(input: {
   const invitation = await findPendingInvitation(input.token);
   if (!invitation) return { ok: false, error: "invalid_invitation" };
   const email = invitation.email.toLowerCase();
+  // B21 decision 30: an organization that requires SSO only accepts with its provider.
+  if (invitation.role !== "owner") {
+    const { orgSsoProviders } = await import("./sso-policy");
+    const sso = await orgSsoProviders(invitation.organization_id).catch(() => [] as const);
+    if (sso !== null) return { ok: false, error: "sso_required" };
+  }
 
   // Someone already signed in as a different person must not consume this invite.
   const current = await getSession().catch(() => null);

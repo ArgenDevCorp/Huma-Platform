@@ -164,11 +164,15 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "onboarding_risk_events", scope: "org", orderBy: ["id"] },
   { table: "onboarding_escalations", scope: "org", orderBy: ["id"] },
   { table: "onboarding_digest_subscriptions", scope: "org", orderBy: ["user_id"] },
+  // B21 part C: per-organization SSO connections (identifiers only, no secrets).
+  { table: "org_sso_connections", scope: "org", orderBy: ["id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 
 /** Public tables that are deliberately not exported, with the reason. */
 export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
+  user_sso_identities: "technical link with the IdP (B21); rebuilt on the first SSO sign-in",
+  auth_session_sso: "ephemeral SSO session registry (B21), purged within 30 days",
   org_keys: "wrapped encryption keys: never leave the platform (the export is decrypted)",
   email_suppressions: "global bounce/complaint list, not per organization",
   public_leads: "marketing contact form, not organization data",
