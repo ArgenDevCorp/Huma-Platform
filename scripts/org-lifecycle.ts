@@ -106,6 +106,14 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   // B13 part C: leader alert settings and the log of sent alerts.
   { table: "leader_alert_settings", scope: "org", orderBy: ["milestone"] },
   { table: "leader_alert_log", scope: "org", orderBy: ["id"] },
+  // B17: holidays (company settings, own days, exceptions) and labor agreements.
+  { table: "org_time_off_settings", scope: "org", orderBy: ["organization_id"] },
+  { table: "org_holidays", scope: "org", orderBy: ["id"] },
+  { table: "org_holiday_overrides", scope: "org", orderBy: ["holiday_id"] },
+  { table: "labor_agreements", scope: "org", orderBy: ["id"] },
+  { table: "labor_agreement_days", scope: "org", orderBy: ["id"] },
+  { table: "employee_labor_agreements", scope: "org", orderBy: ["id"] },
+  { table: "labor_agreement_defaults", scope: "org", orderBy: ["id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 
@@ -116,6 +124,8 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   public_leads: "marketing contact form, not organization data",
   signature_links: "signing link hashes and code nonces: credentials, never exported",
   onboarding_buddy_links: "buddy kit link hashes and nonces: credentials, never exported",
+  holidays: "global reference catalog (B17), identical for every organization",
+  holiday_regions: "global reference catalog (B17), identical for every organization",
   survey_invitations: "links people with survey campaigns; tokens are never exported",
 };
 
