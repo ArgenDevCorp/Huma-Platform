@@ -11,8 +11,8 @@ B20 y B22 parte 1 ya mergeados). Si algo de acá contradice el plan, gana este a
 | T2 base común                                 | Hecha                                          | `feat/b21-impl` |
 | T4 / T5 passkeys                              | Hechas (falta la ceremonia completa a mano)    | `feat/b21-impl` |
 | 21 bis: "olvidé mi contraseña" borra passkeys | Hecha (por defecto "sí")                       | `feat/b21-impl` |
-| T2b avisos de seguridad por mail              | **Postergada**                                 | —               |
-| T3 sesiones propias                           | **Postergada**                                 | —               |
+| T2b avisos de seguridad por mail              | Hecha (passkey por la cola; resto por Supabase) | `feat/b21-rest` |
+| T3 sesiones propias                           | Hecha (sin `auth_session_meta`, ver P6)        | `feat/b21-rest` |
 | T1b, T6, T7 (Google y Microsoft)              | **Postergadas** (necesitan U1 a U4 y P3/P4/P5) | —               |
 | T8 a T10 (política SSO por empresa)           | **Postergadas** (dependen de B)                | —               |
 | T13 código por mail                           | **Postergada** (opcional, queda apagada)       | —               |
@@ -98,3 +98,38 @@ refresh_token_hmac_key, refresh_token_counter, scopes`. Qué IP/UA guarda cuando
   `email_render_context`, que redefinen varios bloques: va en su propia migración posterior a
   las de `main`. Sumaría tráfico de mail; postergado.
 - T3, parte B, parte C y parte E: ver la tabla de arriba.
+
+## Resto del bloque (rama `feat/b21-rest` y siguientes, 2026-12-06)
+
+### Pruebas de concepto locales hechas antes de T2b/T3
+
+- **P6 (local): sí, sin tabla propia.** `auth.sessions` guarda el `User-Agent` y el
+  `X-Forwarded-For` de la llamada que crea la sesión. `src/server/auth/clients.ts`
+  (`sessionOriginHeaders`) reenvía el navegador y la IP confiable (`cf-connecting-ip` o socket)
+  en `createAuthClient` y en el verify de passkeys. Borrar la fila mata en el acto `getUser`
+  (`session_not_found`) y el refresh (`refresh_token_not_found`). **P6b (hosted) sigue sin
+  verificar**: si el proxy de Supabase reescribe la IP, la lista muestra la del Worker.
+- **P2 (contraseña y refresh):** el `session_id` no cambia con el refresh; `auth.mfa_amr_claims`
+  tiene `authentication_method = password` para el `session_id`. Con OAuth: sin verificar (T1b).
+- **P7: sí.** La CLI 3.5 acepta `auth.email.notification.identity_linked` y
+  `mfa_factor_enrolled` (prendidas en `config.jsonc` con plantillas en español). No hay aviso de
+  passkeys: `security_passkey_added` va por la cola de B4. `security_identity_linked` se descarta.
+
+### Migraciones (desvío de numeración)
+
+`develop` ya tiene `20270109…` y `20270110000000_b14_outbox_checks.sql`, posteriores al rango de
+B21. Todas las migraciones nuevas de B21 van en `20270111…` (después de todo `develop`), en orden
+de merge: `000000_auth_mail_enums`, `000010_auth_mail` (renombra el check sin nombre
+`email_outbox_check2` a `email_outbox_org_required_check`, que deja sin empresa a
+`lead_notification` y `security_passkey_added`), `000100_auth_sessions`.
+
+### API agregada
+
+- `public.auth_enqueue_security_mail(kind, user_id, params, idempotency_key)` (solo
+  `service_role`; solo `security_passkey_added`; `recipient_type = 'member'`, sin empresa; params
+  solo `passkeyName`). Helper `enqueuePasskeyAdded(userId, passkeyId, name)` en
+  `src/server/auth/security-mail.ts`, llamado al final de `registerVerify`.
+- `public.list_my_sessions()` y `public.revoke_my_session(p_session_id, p_ip)` (con TOTP
+  verificado exigen `aal2`; auditan `auth.session_revoked` sin empresa).
+  `src/lib/sessions.functions.ts`: `listMySessionsFn`, `revokeMySessionFn`,
+  `revokeOtherSessionsFn` (`signOut(token, "others")`, audita `auth.sessions_revoked_others`).

@@ -14,11 +14,13 @@ import { serverEnv } from "../env";
 import { createAdminClient } from "../supabase";
 import { writeAudit } from "./audit";
 import { authRest } from "./auth-rest";
+import { sessionOriginHeaders } from "./clients";
 import { clearCookie, readSignedCookie, writeSignedCookie } from "./cookies";
 import { failAttempt, guardAttempt, type LimitError } from "./guard";
 import { isMethodEnabled } from "./login-methods";
 import { getMfaState, tokenAal } from "./mfa";
 import type { Session } from "./session";
+import { enqueuePasskeyAdded } from "./security-mail";
 import { finishSignIn, type HomePath } from "./sign-in";
 
 export const PASSKEY_COOKIE = "huma-pk";
@@ -189,6 +191,7 @@ export async function loginVerify(
     return { ok: false, error: "invalid", captcha: false };
   }
   const res = await authRest<SessionResponse>("POST", "/passkeys/authentication/verify", {
+    headers: sessionOriginHeaders(),
     body: { challenge_id: challengeId, credential },
   });
   if (!res.ok || !res.data?.access_token || !res.data.refresh_token) {
@@ -305,7 +308,7 @@ export async function registerVerify(
     targetId: session.user.id,
     metadata: { passkey_id: item.id },
   });
-  // The "new passkey" security mail (T2b) is deferred: see docs/B21-DESIGN.md.
+  await enqueuePasskeyAdded(session.user.id, item.id, item.friendlyName);
   return { ok: true, passkey: item };
 }
 

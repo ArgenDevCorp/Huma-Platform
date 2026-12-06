@@ -326,6 +326,18 @@
           "subject": "Tu contraseña de HUMA cambió",
           "content_path": "./supabase/templates/password_changed_notification.html",
         },
+        // B21 decision 7 (P7): Supabase sends these itself; the passkey notice goes through the
+        // B4 queue (security_passkey_added). Staging and production: same texts in the dashboard.
+        "identity_linked": {
+          "enabled": true,
+          "subject": "Vinculaste una cuenta nueva a HUMA",
+          "content_path": "./supabase/templates/identity_linked_notification.html",
+        },
+        "mfa_factor_enrolled": {
+          "enabled": true,
+          "subject": "Activaste la verificación en dos pasos en HUMA",
+          "content_path": "./supabase/templates/mfa_factor_enrolled_notification.html",
+        },
       },
 
       // Uncomment to customize notification email template

@@ -35,6 +35,8 @@ vi.mock("./mfa", () => ({
   tokenAal: (token: string) => (token.includes("aal2") ? "aal2" : "aal1"),
 }));
 vi.mock("./sign-in", () => ({ finishSignIn: state.finish }));
+vi.mock("./security-mail", () => ({ enqueuePasskeyAdded: vi.fn(async () => undefined) }));
+vi.mock("./clients", () => ({ sessionOriginHeaders: () => ({}) }));
 
 import {
   isRecentEnough,

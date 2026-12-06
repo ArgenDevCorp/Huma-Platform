@@ -595,6 +595,24 @@ ${message}`,
         },
       };
     }
+    case "security_passkey_added": {
+      // B21 T2b: the passkey name is user text; the layout escapes every paragraph.
+      const name = headerSafe(str(ctx.params.passkeyName), 120);
+      return {
+        subject: c.securityPasskeyAdded.subject,
+        greeting: true,
+        paragraphs: [
+          name
+            ? interpolate(c.securityPasskeyAdded.body, { name })
+            : c.securityPasskeyAdded.bodyNoName,
+          c.securityPasskeyAdded.warning,
+        ],
+        cta: {
+          label: c.securityPasskeyAdded.cta,
+          url: new URL("/dashboard/account", opts.appUrl).toString(),
+        },
+      };
+    }
     case "lead_notification": {
       const lead = ctx.lead ?? {};
       const extra = (lead.extra && typeof lead.extra === "object" ? lead.extra : {}) as Record<

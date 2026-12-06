@@ -217,4 +217,12 @@ export default {
     cta: "Ver salud del onboarding",
     note: "Podés darte de baja desde el panel de salud del onboarding.",
   },
+  securityPasskeyAdded: {
+    subject: "Registraste una passkey nueva en HUMA",
+    body: "Se registró una passkey nueva en tu cuenta de HUMA: {name}.",
+    bodyNoName: "Se registró una passkey nueva en tu cuenta de HUMA.",
+    warning:
+      'Si no fuiste vos, entrá a HUMA, borrala desde Mi cuenta y cambiá tu contraseña con "Olvidé mi contraseña", que también borra todas las passkeys.',
+    cta: "Ir a Mi cuenta",
+  },
 };
