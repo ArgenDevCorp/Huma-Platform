@@ -180,4 +180,24 @@ export default {
       encryption_unavailable: "We couldn't save. Try again.",
     },
   },
+  emailSandbox: {
+    title: "Mail test mode",
+    description:
+      "For test companies with fictitious people: mails are not sent and do not use the daily quota.",
+    enabled: "Simulate this company's mails",
+    explanation:
+      'With test mode on, HUMA builds every mail (invitations, preboarding, signatures, buddy, alerts, surveys and templates) but does not send it: it stays in the send history as "Simulated" so you can review it, and it does not count toward the daily limit. Links and codes are replaced by a sample. Only the addresses or domains listed below get mail. Password recovery mails do not go through here.',
+    allowlist: "Addresses or domains that still get mail",
+    allowlistHint:
+      "One per line. A domain (e.g. staging-mail.sekai.com.ar) covers all its mailboxes.",
+    saveAllowlist: "Save list",
+    saved: "Test mode updated.",
+    saveError: "We couldn't save. Try again.",
+    loadError: "We couldn't load the setting.",
+    invalidAllowlist: "Check the list: each line must be an email or a domain (20 at most).",
+    simulated: "Simulated",
+    viewCopy: "View",
+    copyDescription: "Copy of the mail that would have been sent (sample links and codes).",
+    copyMissing: "The copy is no longer available.",
+  },
 };

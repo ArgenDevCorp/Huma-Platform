@@ -28,7 +28,11 @@ const inviteCtx = {
   link: { purpose: "invitation", nonce: NONCE, expiresAt: "2026-12-12T00:00:00Z" },
 };
 
-function fakeQueue(context: unknown = inviteCtx, batches: OutboxRow[][] = []) {
+function fakeQueue(
+  context: unknown = inviteCtx,
+  batches: OutboxRow[][] = [],
+  sandbox: { enabled: boolean; allowlist: string[] } = { enabled: false, allowlist: [] },
+) {
   const q = {
     claimBatch: vi.fn(async () => batches.shift() ?? []),
     claim: vi.fn(async () => null),
@@ -36,6 +40,8 @@ function fakeQueue(context: unknown = inviteCtx, batches: OutboxRow[][] = []) {
     markSent: vi.fn(async () => undefined),
     markFailed: vi.fn(async () => undefined),
     markSuppressed: vi.fn(async () => undefined),
+    sandboxPolicy: vi.fn(async () => sandbox),
+    markSandboxed: vi.fn(async (_id: string, _subject: string, _text: string) => undefined),
     recordEvent: vi.fn(async () => true),
     purge: vi.fn(async () => ({})),
   };
@@ -131,6 +137,64 @@ describe("processRow", () => {
         row({ kind: "template", link_id: null, link_table: null, link_purpose: null }),
       ),
     ).toBe("sent");
+  });
+});
+
+describe("org mail sandbox", () => {
+  const sandbox = { enabled: true, allowlist: ["*@staging-mail.sekai.com.ar", "owner@real.io"] };
+
+  it("simulates non-allowlisted mails: no transport, rendered copy without the token", async () => {
+    const q = fakeQueue(inviteCtx, [], sandbox);
+    const send = vi.fn(async () => ({ ok: true as const, messageId: "re_1" }));
+    expect(await processRow(deps(q, { name: "resend", send }), row())).toBe("suppressed");
+    expect(send).not.toHaveBeenCalled();
+    expect(q.markSent).not.toHaveBeenCalled();
+    expect(q.markSandboxed).toHaveBeenCalledTimes(1);
+    const [id, subject, text] = q.markSandboxed.mock.calls[0];
+    expect(id).toBe("o1");
+    expect(subject.length).toBeGreaterThan(0);
+    const token = await deriveLinkToken(SECRET, "invitation", NONCE);
+    expect(text).not.toContain(token);
+    expect(text).toContain("/enlace-simulado");
+  });
+
+  it("keeps a copy even for demo addresses (sandbox wins over the env guard)", async () => {
+    const q = fakeQueue(inviteCtx, [], sandbox);
+    expect(await processRow(deps(q), row({ to_address: "x@huma.com" }))).toBe("suppressed");
+    expect(q.markSandboxed).toHaveBeenCalled();
+    expect(q.markSuppressed).not.toHaveBeenCalled();
+  });
+
+  it("masks the signing code", async () => {
+    const q = fakeQueue(
+      { kind: "signature_otp", org: { displayName: "Acme" }, otp: { nonce: NONCE } },
+      [],
+      sandbox,
+    );
+    const r = row({ kind: "signature_otp", link_id: null, link_table: null, link_purpose: null });
+    expect(await processRow(deps(q), r)).toBe("suppressed");
+    const text = q.markSandboxed.mock.calls[0][2];
+    expect(text).toContain("000000");
+  });
+
+  it("delivers allowlisted recipients, still subject to the env guards", async () => {
+    let q = fakeQueue(inviteCtx, [], sandbox);
+    const d = deps(q, undefined, { allowlist: ["*@staging-mail.sekai.com.ar"] });
+    expect(await processRow(d, row({ to_address: "a@staging-mail.sekai.com.ar" }))).toBe("sent");
+    expect(q.markSandboxed).not.toHaveBeenCalled();
+    q = fakeQueue(inviteCtx, [], sandbox);
+    // owner@real.io is in the org allowlist but not in the environment one: env guard wins.
+    expect(await processRow(deps(q), row({ to_address: "owner@real.io" }))).toBe("suppressed");
+    expect(q.markSuppressed).toHaveBeenCalledWith("o1", "suppressed_env", "not_allowlisted");
+  });
+
+  it("retries (never sends) when the policy cannot be read", async () => {
+    const q = fakeQueue();
+    q.sandboxPolicy.mockRejectedValueOnce(new Error("db down"));
+    const send = vi.fn(async () => ({ ok: true as const, messageId: "re_1" }));
+    expect(await processRow(deps(q, { name: "resend", send }), row())).toBe("retry");
+    expect(send).not.toHaveBeenCalled();
+    expect(q.markFailed).toHaveBeenCalledWith("o1", "sandbox_policy_error", false);
   });
 });
 

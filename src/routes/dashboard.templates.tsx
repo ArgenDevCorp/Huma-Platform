@@ -6,6 +6,8 @@ import { UseTemplateDialog, type MailTemplate } from "@/components/use-template-
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { SimulatedBadge } from "@/components/email-sandbox/sandbox-copy";
+import { SANDBOX_REASON } from "@/lib/email-sandbox/model";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -742,11 +744,15 @@ function SendHistory() {
                     )}
                   </td>
                   <td className="px-3 py-2">
-                    <span
-                      className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[r.status]}`}
-                    >
-                      {t(`templates.history.status.${r.status}`)}
-                    </span>
+                    {r.lastErrorCode === SANDBOX_REASON ? (
+                      <SimulatedBadge outboxId={r.id} />
+                    ) : (
+                      <span
+                        className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[r.status]}`}
+                      >
+                        {t(`templates.history.status.${r.status}`)}
+                      </span>
+                    )}
                     {r.suppressed && (
                       <span className="mt-1 block text-[11px] text-amber-700 dark:text-amber-300">
                         {t("templates.history.suppressedAddress")}

@@ -17,6 +17,8 @@ export type EventType =
   | "failed"
   | "other";
 
+export type SandboxPolicy = { enabled: boolean; allowlist: string[] };
+
 export type OutboxQueue = {
   claimBatch(limit: number, leaseSeconds?: number): Promise<OutboxRow[]>;
   claim(id: string, leaseSeconds?: number): Promise<OutboxRow | null>;
@@ -28,6 +30,10 @@ export type OutboxQueue = {
     status: "suppressed" | "suppressed_env",
     reason: string,
   ): Promise<void>;
+  /** Org mail sandbox of the row's organization (enabled + delivery allowlist). */
+  sandboxPolicy(id: string): Promise<SandboxPolicy>;
+  /** Final mark of a sandboxed row (`suppressed` / `org_sandbox`) with its rendered copy. */
+  markSandboxed(id: string, subject: string, text: string): Promise<void>;
   recordEvent(input: {
     providerEventId: string;
     providerMessageId: string | null;
@@ -87,6 +93,21 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
     },
     async markSuppressed(id, status, reason) {
       await call("email_mark_suppressed", { p_id: id, p_status: status, p_reason: reason });
+    },
+    async sandboxPolicy(id) {
+      const data = await call<{ enabled?: unknown; allowlist?: unknown } | null>(
+        "email_sandbox_policy",
+        { p_id: id },
+      );
+      return {
+        enabled: data?.enabled === true,
+        allowlist: Array.isArray(data?.allowlist)
+          ? data.allowlist.filter((x): x is string => typeof x === "string")
+          : [],
+      };
+    },
+    async markSandboxed(id, subject, text) {
+      await call("email_mark_sandboxed", { p_id: id, p_subject: subject, p_text: text });
     },
     async recordEvent(e) {
       const inserted = await call<boolean | null>("email_record_event", {
