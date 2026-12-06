@@ -66,3 +66,42 @@ Ninguno de B14 a B20 está mergeado: `dashboard.records.tsx`, `dashboard.payroll
   `src/lib/people/{list-columns,list-search,legacy-redirect}.ts`, `src/lib/menu-order.ts`,
   stubs de las rutas viejas, menú, ajustes, organigrama, alta, Humi, noticias, administración,
   locales y documentación.
+
+## 6. Prueba de punta a punta (T10) sobre `develop` con B14 a B21 mergeados
+
+Relevado el 2026-12-06 (`e42cfd5`), stack privado + `seed-demo` en dos empresas, clave maestra
+local y un hostname `*.localhost` por usuario. Llamadas directas a `listPeoplePageFn`,
+`exportPeopleFn` y `getEmployeeOverviewFn` con el payload real (GET) desde la sesión de cada perfil.
+
+| Perfil                        | Menú "Personas" | Pestañas de la ficha                                                                             | Cabecera                                                                   | 3 server functions |
+| ----------------------------- | --------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------ |
+| Owner                         | sí              | Resumen, Datos personales, Documentos, Ausencias, Onboarding, Historia, Sueldo                   | Editar, Descargar ficha, Dar de baja; "Invitar al portal" (B14) en Resumen | 200                |
+| Preset Solo lectura           | sí              | Resumen, Datos personales, Documentos, Ausencias, Onboarding, Historia (sin "Mostrar" sensibles) | Descargar ficha                                                            | 200                |
+| Preset Líder (`payroll:view`) | sí              | Resumen, Historia                                                                                | —                                                                          | 200                |
+| `records:view` solo           | sí              | Resumen, Datos personales, Documentos, Historia                                                  | Descargar ficha                                                            | 200                |
+| `payroll:edit` solo           | sí              | Resumen, Historia, Sueldo                                                                        | Editar, Dar de baja                                                        | 200                |
+| `absences:view` solo          | no              | "No tenés acceso a Personas"                                                                     | —                                                                          | 403, 403, 403      |
+| Usuario de dos empresas       | sí              | con A activa, la ficha de B da "No encontramos a esa persona" y viceversa                        | —                                                                          | —                  |
+
+- Auditoría: abrir la ficha no escribe `employee_sensitive.viewed`; "Mostrar datos sensibles" escribe
+  uno; volver a la ventana no escribe otro. El CSV escribe `people.exported` con
+  `{rows, sort, view, search: false, filters: []}`, sin datos personales. Guardar el diálogo de
+  edición con los sensibles a la vista escribe dos `viewed` (refetch del diálogo y de la revelación,
+  cada uno con su descifrado real): coherente con la decisión 14 (un registro por descifrado).
+- Redirecciones: `/dashboard/payroll` → lista; `/dashboard/records?person=LG-0001` → ficha.
+- 375 px: lista y ficha sin desborde horizontal, acciones de cabecera en el menú "⋯". Inglés: lista
+  y ficha traducidas (incluidas las pestañas de B19).
+- No verificado: owner con MFA aal2, preset RRHH y miembro sin ningún módulo de personas (mismo
+  guard que `absences:view` solo), links del organigrama y del toast del alta (cubiertos en el PR 2).
+
+## 7. Costuras con otros bloques (estado al cierre)
+
+| Pieza                                     | Estado                                                                                                                                                                  |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B14 tarjeta de portal / invitación masiva | Montadas (Resumen y lista).                                                                                                                                             |
+| B18 "Abrir legajo"                        | Apunta a `/dashboard/people/$employeeId`.                                                                                                                               |
+| B19 `history` y `compensation`            | Montadas en `tabs.ts`.                                                                                                                                                  |
+| B15 pestaña `payslips`                    | Pendiente: el panel (T10 de B15) y `listEmployeePayslipsFn` no existen todavía. La entrada en `tabs.ts` (visible con `payslips:view`) se suma junto con ese componente. |
+| B16 "Generar documento"                   | Pendiente: B16 parte 1 no trae el diálogo; va en `person-actions.tsx` cuando exista.                                                                                    |
+| B17 tarjeta de régimen                    | Pendiente: B17 parte 1 no trae `employee-regime-card.tsx`; va en `summary-tab.tsx` (T9 de B17).                                                                         |
+| B20 buddy y pulsos en `onboarding-tab`    | Pendiente de B20 parte 2 (la parte 1 es base de datos).                                                                                                                 |
