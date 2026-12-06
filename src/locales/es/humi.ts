@@ -19,6 +19,7 @@ export default {
     headcountLeaving: " ({leaving} en proceso de baja)",
     headcountNoData: "Podés ver el total de personas en Nómina.",
     goToPayroll: "Ir a Nómina",
+    goToPeople: "Ir a Personas",
     goToAnalytics: "Ir a Analytics",
     support:
       "Te paso con el equipo de HUMA: escribinos a {email} contando qué pasó y te respondemos a la brevedad.",
@@ -135,6 +136,9 @@ export default {
       },
     },
     payroll: {
+      peopleLabel: "Personas: lista",
+      peopleIntro:
+        "En Personas está la lista de todas las personas: actuales, próximos ingresos, bajas, historial y todos.",
       label: "Nómina",
       intro:
         "En Nómina está la lista de todas las personas: actuales, próximos ingresos, bajas e historial.",
@@ -186,6 +190,8 @@ export default {
       },
     },
     records: {
+      peopleLabel: "Personas: legajo",
+      peopleIntro: "En Personas abrís la ficha de cada persona, con su legajo y documentación.",
       label: "Legajos",
       intro: "En Legajos está la ficha y la documentación de cada persona.",
       tasks: {

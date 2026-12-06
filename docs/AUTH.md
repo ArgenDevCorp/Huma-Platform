@@ -57,6 +57,22 @@ B2, y cómo sembrar la demo, están en [`DATA.md`](./DATA.md).
   `records:edit` (o de que la base devolvió la fila sensible por RLS) o, en el preboarding,
   después de que la base validó el token (`docs/B10-ENCRYPTION.md` §4.2).
 
+### Personas (B22)
+
+La pantalla "Personas" (`/dashboard/people` y la ficha `/dashboard/people/<id>`) reemplaza a
+Nómina y Legajos (las rutas viejas redirigen con 307). Se entra con `payroll:view` o
+`records:view`. La matriz la aplica el servidor (`src/server/people/visibility.ts`):
+
+- Tipo, motivo y recontratable de una baja: `payroll`, `offboarding` o `analytics` view (también
+  en la RLS de `exit_details`). Filtrar u ordenar por esos campos sin permiso da 403.
+- Datos personales (`employee_personal`) y documentos: `records:view`. Sensibles: `records:edit`,
+  solo a pedido ("Mostrar datos sensibles") y auditados (`employee_sensitive.viewed`).
+- El CSV escribe `people.exported` en `audit_log` (vista, cantidad de filas y nombres de los
+  filtros; nunca valores ni datos personales).
+- Riesgos residuales conocidos: la RLS de `employee_personal` sigue admitiendo `payroll`,
+  `onboarding` y `offboarding` view (la vista `employee_roster` la usa para el mail personal), y
+  con `records:view` el `exitType` del evento `offboarding_started` sigue legible por la API.
+
 ## Cómo crear la primera organización en staging
 
 El registro público está deshabilitado: la primera persona entra con una invitación de

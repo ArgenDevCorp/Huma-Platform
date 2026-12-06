@@ -5,6 +5,7 @@ export default {
   },
   title: "AJUSTES",
   menuItems: {
+    people: "Personas",
     overview: "Inicio",
     onboarding: "Onboarding",
     payroll: "Nómina",

@@ -88,8 +88,8 @@ const VIOLET = "#3A1747";
 const MODULE_LABEL_KEYS: Record<MatrixModule, string> = {
   home: "admin.modules.home",
   onboarding: "admin.modules.onboarding",
-  payroll: "admin.modules.payroll",
-  records: "admin.modules.records",
+  payroll: "admin.modulesPeople.payroll",
+  records: "admin.modulesPeople.records",
   documents: "admin.modules.documents",
   offboarding: "admin.modules.offboarding",
   calendar: "admin.modules.calendars",
@@ -138,7 +138,14 @@ function PermissionMatrixEditor({
           key={m}
           className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5"
         >
-          <span className="text-sm font-medium">{t(MODULE_LABEL_KEYS[m])}</span>
+          <span className="text-sm font-medium">
+            {t(MODULE_LABEL_KEYS[m])}
+            {(m === "payroll" || m === "records") && (
+              <span className="block text-xs font-normal text-muted-foreground">
+                {t(`admin.moduleHelp.${m}`)}
+              </span>
+            )}
+          </span>
           <div className="flex gap-1" role="radiogroup" aria-label={t(MODULE_LABEL_KEYS[m])}>
             {LEVEL_ORDER.filter((l) => ACCESS_LEVELS.includes(l)).map((lvl) => (
               <button

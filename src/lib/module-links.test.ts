@@ -36,3 +36,14 @@ describe("canFollowLink for the org chart", () => {
     expect(canFollowLink(payroll, "/dashboard/org-chart?focus=1")).toBe(true);
   });
 });
+
+describe("people (B22)", () => {
+  const none = { payroll: "none", records: "none" } as unknown as ModuleAccess;
+  it("needs payroll or records view", () => {
+    for (const path of ["/dashboard/people", "/dashboard/people/abc"]) {
+      expect(canFollowLink({ ...none, payroll: "view" }, path)).toBe(true);
+      expect(canFollowLink({ ...none, records: "view" }, path)).toBe(true);
+      expect(canFollowLink(none, path)).toBe(false);
+    }
+  });
+});

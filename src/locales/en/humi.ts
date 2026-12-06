@@ -20,6 +20,7 @@ export default {
     headcountLeaving: " ({leaving} being offboarded)",
     headcountNoData: "You can see the total number of people in Payroll.",
     goToPayroll: "Go to Payroll",
+    goToPeople: "Go to People",
     goToAnalytics: "Go to Analytics",
     support:
       "Let me connect you with the HUMA team: write to us at {email} explaining what happened and we'll get back to you shortly.",
@@ -136,6 +137,9 @@ export default {
       },
     },
     payroll: {
+      peopleLabel: "People: list",
+      peopleIntro:
+        "People has the list of everyone: current, upcoming hires, exits, history and all.",
       label: "Payroll",
       intro: "Payroll lists everyone: current employees, upcoming hires, exits and history.",
       tasks: {
@@ -186,6 +190,8 @@ export default {
       },
     },
     records: {
+      peopleLabel: "People: records",
+      peopleIntro: "In People you open each person profile, with their records and documents.",
       label: "Records",
       intro: "Records holds each person's profile and documents.",
       tasks: {

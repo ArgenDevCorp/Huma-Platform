@@ -10,13 +10,19 @@ import { Sun, Moon, Globe, GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
-type MenuItem = { id: string; label: string; enabled: boolean };
+import { migrateMenuOrder, type MenuItem as SavedMenuItem } from "@/lib/menu-order";
+
+type MenuItem = SavedMenuItem & { enabled: boolean };
+
+/** B22 decision 23: old payroll/records ids become `people` (also here, or saving re-adds them). */
+function migrateSavedOrder(order: SavedMenuItem[]): MenuItem[] {
+  return migrateMenuOrder(order).map((o) => ({ ...o, enabled: o.enabled !== false }));
+}
 
 const DEFAULT_ORDER: MenuItem[] = [
   { id: "overview", label: "Inicio", enabled: true },
   { id: "onboarding", label: "Onboarding", enabled: true },
-  { id: "payroll", label: "Nómina", enabled: true },
-  { id: "records", label: "Legajos", enabled: true },
+  { id: "people", label: "Personas", enabled: true },
   { id: "documents", label: "Documentos", enabled: true },
   { id: "offboarding", label: "Offboarding", enabled: true },
   { id: "calendar", label: "Calendarios", enabled: true },
@@ -31,8 +37,7 @@ const DEFAULT_ORDER: MenuItem[] = [
 const MENU_LABEL_KEYS = {
   overview: "settings.menuItems.overview",
   onboarding: "settings.menuItems.onboarding",
-  payroll: "settings.menuItems.payroll",
-  records: "settings.menuItems.records",
+  people: "settings.menuItems.people",
   documents: "settings.menuItems.documents",
   offboarding: "settings.menuItems.offboarding",
   calendar: "settings.menuItems.calendar",
@@ -47,12 +52,15 @@ const MENU_LABEL_KEYS = {
 const THEME_KEY = "huma-theme";
 const ORDER_KEY = "huma-menu-order";
 
-function useLocal<T>(key: string, initial: T): [T, (v: T) => void] {
+function useLocal<T>(key: string, initial: T, migrate?: (v: T) => T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(initial);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(key);
-      if (raw !== null) setV(JSON.parse(raw) as T);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw) as T;
+        setV(migrate ? migrate(parsed) : parsed);
+      }
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -70,7 +78,9 @@ function useLocal<T>(key: string, initial: T): [T, (v: T) => void] {
 export function AccountSection() {
   const { lang, setLanguage, t } = useT();
   const [theme, setTheme] = useLocal<"light" | "dark">(THEME_KEY, "light");
-  const [order, setOrder] = useLocal<MenuItem[]>(ORDER_KEY, DEFAULT_ORDER);
+  const [order, setOrder] = useLocal<MenuItem[]>(ORDER_KEY, DEFAULT_ORDER, (saved) =>
+    Array.isArray(saved) ? migrateSavedOrder(saved) : DEFAULT_ORDER,
+  );
 
   useEffect(() => {
     const root = document.documentElement;

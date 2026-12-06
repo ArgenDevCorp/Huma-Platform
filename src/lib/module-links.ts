@@ -6,6 +6,8 @@ import { APP_MODULES, type AppModule, type ModuleAccess } from "@/lib/people/typ
  */
 export const PATH_MODULES: Record<string, readonly AppModule[]> = {
   "org-chart": ["payroll", "records"],
+  // B22: "Personas" (list and profile) with payroll or records view.
+  people: ["payroll", "records"],
 };
 
 /** Module a dashboard path belongs to (`/dashboard/<module>...`), or null for other paths. */
