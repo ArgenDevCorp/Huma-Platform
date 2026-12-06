@@ -319,6 +319,12 @@
           "subject": "Restablecé tu contraseña de HUMA",
           "content_path": "./supabase/templates/recovery.html",
         },
+        // B21 T13: email code sign-in (off unless AUTH_METHODS includes email_code). Shows the
+        // 6-digit {{ .Token }} only, never a link. Staging/production: same text in the dashboard.
+        "magic_link": {
+          "subject": "Tu código para ingresar a HUMA",
+          "content_path": "./supabase/templates/magic_link.html",
+        },
       },
       "notification": {
         "password_changed": {

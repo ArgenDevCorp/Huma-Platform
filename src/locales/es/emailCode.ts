@@ -1,0 +1,20 @@
+export default {
+  useCode: "Ingresar con un código por mail",
+  usePassword: "Ingresar con contraseña",
+  title: "Te mandamos un código",
+  emailHint: "Si el mail corresponde a una cuenta de HUMA, te va a llegar un código de 6 dígitos.",
+  send: "Enviar código",
+  sent: "Si el mail tiene cuenta, el código ya está en camino. Revisá tu bandeja de entrada.",
+  codeLabel: "Código de 6 dígitos",
+  verify: "Ingresar",
+  resend: "Enviar otro código",
+  errors: {
+    invalid_code: "El código no es correcto o venció.",
+    no_access: "Tu cuenta no tiene acceso a ninguna empresa.",
+    method_disabled: "Ese método de ingreso no está habilitado.",
+    rate_limited: "Demasiados intentos. Esperá unos minutos.",
+    captcha_required: "Completá la verificación para seguir.",
+    captcha_invalid: "La verificación falló. Probá de nuevo.",
+    failed: "No pudimos completar el ingreso. Probá de nuevo.",
+  },
+};
