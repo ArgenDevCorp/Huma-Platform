@@ -142,9 +142,11 @@ update public.locations l
        end;
 
 -- New or edited locations (resolve_location creates them when people are hired or edited).
+-- Security definer: the helpers it calls have no grant, and service_role writes locations too
+-- (scripts/seed-demo.ts upserts them), like the organizations_seed_* triggers.
 create or replace function private.locations_fill_region()
 returns trigger
-language plpgsql set search_path = ''
+language plpgsql security definer set search_path = ''
 as $$
 declare
   v_alias text := private.country_alias(new.country);
@@ -153,9 +155,12 @@ begin
     if new.country_code is null then
       new.country_code := v_alias;
     end if;
-  elsif new.country is distinct from old.country and v_alias is not null
-        and v_alias is distinct from old.country_code then
-    new.country_code := v_alias;
+  elsif new.country is distinct from old.country and v_alias is distinct from old.country_code then
+    -- The country changed: the old subdivision no longer applies. An unrecognized country keeps
+    -- the old country_code (the settings screen asks to complete it) but never the subdivision.
+    if v_alias is not null then
+      new.country_code := v_alias;
+    end if;
     new.subdivision_code := null;
   end if;
   if new.subdivision_code is null and new.country_code = 'AR' and private.city_is_caba(new.city) then

@@ -111,7 +111,7 @@ create or replace function pg_temp.emp_off(p_org uuid, p_emp uuid) returns text 
   from private.employee_days_off(p_org, p_emp, '2099-03-01', '2099-03-31');
 $$;
 
-select plan(76);
+select plan(79);
 
 -- ---------------------------------------------------------------- structure
 select ok((select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
@@ -183,6 +183,23 @@ update public.locations set country = 'Chile' where id = current_setting('test.r
 select is(pg_temp.loc(current_setting('test.rosario')::uuid), 'CL/-', 'changing the country text to Chile sets CL and clears the subdivision');
 select throws_ok($$update public.locations set subdivision_code = 'AR-B' where id = current_setting('test.rosario')::uuid$$,
   '23514', null, 'a subdivision of another country is rejected by the check');
+update public.locations set country = 'Argentina' where id = current_setting('test.rosario')::uuid;
+update public.locations set subdivision_code = 'AR-S' where id = current_setting('test.rosario')::uuid;
+update public.locations set country = 'Venezuela' where id = current_setting('test.rosario')::uuid;
+select is(pg_temp.loc(current_setting('test.rosario')::uuid), 'AR/-',
+  'an unrecognized country keeps the old country code but clears the subdivision');
+update public.locations set subdivision_code = 'AR-S' where id = current_setting('test.rosario')::uuid;
+update public.locations set country = 'argentina ' where id = current_setting('test.rosario')::uuid;
+select is(pg_temp.loc(current_setting('test.rosario')::uuid), 'AR/AR-S',
+  'retyping the same country keeps the subdivision');
+-- service_role writes locations directly (scripts/seed-demo.ts): the trigger must not need grants.
+set local role service_role;
+insert into public.locations (organization_id, country, city)
+values ('10000000-0000-0000-0000-000000000001', 'Argentina', 'Capital Federal (service)');
+reset role;
+select is((select country_code || '/' || coalesce(subdivision_code, '-') from public.locations
+  where organization_id = '10000000-0000-0000-0000-000000000001' and city = 'Capital Federal (service)'),
+  'AR/-', 'service_role can insert locations (the trigger fills the country)');
 
 -- ---------------------------------------------------------------- set_location_region
 select pg_temp.login('00000000-0000-0000-0000-0000000000a6');
