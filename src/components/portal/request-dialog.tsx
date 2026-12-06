@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { previewMyRequestFn } from "@/lib/absence-requests.functions";
+import { getRequestCoverageNoticeFn } from "@/lib/coverage.functions";
+import type { CoverageNotice } from "@/lib/coverage/types";
 import { useErrorToast, useSubmitRequest, useUpdateRequest } from "@/lib/absence-requests/hooks";
 import type {
   MyRequest,
@@ -104,6 +106,28 @@ export function RequestDialog({
       clearTimeout(timer);
     };
   }, [open, valid, typeId, startOn, endOn, halfDay, editing?.id]);
+
+  // B18 T6b: generic coverage notice (key-date names and flags, no numbers nor names). Longer
+  // debounce than the preview because the RPC is rate limited (60 per 10 minutes); any error,
+  // rate_limited included, just hides the notice.
+  const [notice, setNotice] = useState<CoverageNotice | null>(null);
+  const asksRequest = type?.selfService === "request";
+  useEffect(() => {
+    if (!open || !valid || !asksRequest) {
+      setNotice(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      getRequestCoverageNoticeFn({ data: { typeId, startOn, endOn, halfDay } })
+        .then((n) => !cancelled && setNotice(n))
+        .catch(() => !cancelled && setNotice(null));
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, valid, asksRequest, typeId, startOn, endOn, halfDay]);
 
   const min = type?.minRequestDays ?? 0;
   const belowMin = min > 0 && preview !== null && preview.days < min;
@@ -247,6 +271,23 @@ export function RequestDialog({
               </p>
             ) : (
               <PreviewBlock preview={preview} />
+            )}
+            {notice && notice.blackouts.length > 0 && (
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                {t("coverageCheck.selfNotice", {
+                  names: notice.blackouts.map((b) => b.name).join(", "),
+                })}
+              </p>
+            )}
+            {notice?.belowMinimum && (
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                {t("coverageCheck.selfBelowMinimum")}
+              </p>
+            )}
+            {notice?.blocked && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("coverageCheck.selfBlocked")}
+              </p>
             )}
             {belowMin && (
               <p role="alert" className="text-sm text-destructive">

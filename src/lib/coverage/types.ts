@@ -167,3 +167,10 @@ export type CoverageCheckInput = {
   typeId: string | null;
   excludeAbsenceId: string | null;
 };
+
+/** Self-service notice (B14 portal, T6b). */
+export type CoverageNotice = {
+  blackouts: { name: string; startOn: string; endOn: string; mode: CoverageBlackoutMode }[];
+  belowMinimum: boolean;
+  blocked: boolean;
+};

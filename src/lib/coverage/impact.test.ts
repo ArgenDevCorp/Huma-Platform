@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsCoverageConfirmation, summarizeImpact } from "./impact";
+import { needsApprovalConfirmation, needsCoverageConfirmation, summarizeImpact } from "./impact";
 import type { CoverageImpact, CoverageImpactDay } from "./types";
 
 const day = (d: string, breach: CoverageImpactDay["breach"] = null): CoverageImpactDay => ({
@@ -77,5 +77,33 @@ describe("needsCoverageConfirmation", () => {
       needsCoverageConfirmation(impact([day("2027-01-12")]), { countsAgainstBalance: true }),
     ).toBe(false);
     expect(needsCoverageConfirmation(null, { countsAgainstBalance: true })).toBe(false);
+  });
+});
+
+describe("needsApprovalConfirmation", () => {
+  it("asks with caused or worsened days or a key date", () => {
+    expect(needsApprovalConfirmation(impact([day("2027-01-12", "caused")]))).toBe(true);
+    expect(needsApprovalConfirmation(impact([day("2027-01-12", "worsened")]))).toBe(true);
+    expect(
+      needsApprovalConfirmation(
+        impact(
+          [day("2027-01-12")],
+          [
+            {
+              id: "b",
+              name: "Cierre",
+              startOn: "2027-01-12",
+              endOn: "2027-01-12",
+              mode: "warn",
+              blocksThisType: false,
+            },
+          ],
+        ),
+      ),
+    ).toBe(true);
+  });
+  it("does not ask without breaches nor key dates, or without data", () => {
+    expect(needsApprovalConfirmation(impact([day("2027-01-12")]))).toBe(false);
+    expect(needsApprovalConfirmation(null)).toBe(false);
   });
 });

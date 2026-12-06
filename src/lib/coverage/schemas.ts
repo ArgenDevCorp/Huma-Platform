@@ -160,3 +160,30 @@ export const coverageImpactPayload = z.object({
   ),
   blocked: z.boolean(),
 });
+
+/** Coverage of one pending B14 request (T6b): everything else comes from the request. */
+export const requestCoverageInput = z.object({ id: uuid });
+
+/** Self-service notice while asking (T6b); the employee comes from the portal session. */
+export const coverageNoticeInput = z
+  .object({
+    typeId: uuid,
+    startOn: isoDate,
+    endOn: isoDate,
+    halfDay: z.enum(HALF_DAYS).default("none"),
+  })
+  .refine((v) => v.endOn >= v.startOn && dayDiff(v.startOn, v.endOn) <= 366);
+
+/** Notice payload: key-date names and two flags, never numbers nor names (decision 23). */
+export const coverageNoticePayload = z.object({
+  blackouts: z.array(
+    z.object({
+      name: z.string(),
+      startOn: isoDate,
+      endOn: isoDate,
+      mode: z.enum(COVERAGE_BLACKOUT_MODES),
+    }),
+  ),
+  belowMinimum: z.boolean(),
+  blocked: z.boolean(),
+});

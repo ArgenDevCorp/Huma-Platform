@@ -8,6 +8,8 @@ import {
   checkAbsenceCoverageFn,
   getCoverageDayDetailFn,
   getCoverageGridFn,
+  getRequestCoverageFn,
+  hrGetRequestCoverageFn,
   listCoverageBlackoutsFn,
   listCoverageRulesFn,
 } from "@/lib/coverage.functions";
@@ -105,4 +107,21 @@ export const coverageBlackoutsQueryOptions = (orgId: string) =>
   queryOptions({
     queryKey: coverageKeys.blackouts(orgId),
     queryFn: () => listCoverageBlackoutsFn({ data: {} }),
+  });
+
+/**
+ * Coverage of a pending B14 request (T6b). The portal key lives under the portal request root
+ * (refreshed after every portal decision); the HR key under the HR root.
+ */
+export const requestCoverageQueryOptions = (orgId: string, id: string, scope: "portal" | "hr") =>
+  queryOptions({
+    queryKey:
+      scope === "portal"
+        ? (["portal", orgId, "absence-requests", "coverage", id] as const)
+        : (["absence-requests-hr", orgId, "coverage", id] as const),
+    queryFn: () =>
+      scope === "portal"
+        ? getRequestCoverageFn({ data: { id } })
+        : hrGetRequestCoverageFn({ data: { id } }),
+    retry: false,
   });
