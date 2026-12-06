@@ -33,7 +33,13 @@ import { checkAgainstBalance } from "@/lib/absences/vacation-balance";
 import { HALF_DAYS, type Absence, type AbsenceType, type HalfDay } from "@/lib/absences/types";
 import { peopleErrorCode } from "@/lib/people/types";
 import { ALLOWED_FILE_TYPES } from "@/lib/files/limits";
+import { useCoverageCheck } from "@/lib/coverage/hooks";
+import { needsCoverageConfirmation } from "@/lib/coverage/impact";
+import type { CoverageCheckInput } from "@/lib/coverage/types";
+import { CoverageImpact } from "@/components/coverage/coverage-impact";
 import { absenceTypeLabel, NativeSelect } from "./shared";
+
+type ConfirmReason = "balance" | "coverage";
 
 const PROOF_ACCEPT = (["pdf", "png", "jpeg", "webp"] as const)
   .flatMap((t) => [
@@ -73,7 +79,8 @@ export function AbsenceDialog({
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirmExceed, setConfirmExceed] = useState(false);
+  const [confirmReasons, setConfirmReasons] = useState<ConfirmReason[]>([]);
+  const [coverageInput, setCoverageInput] = useState<CoverageCheckInput | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -85,7 +92,7 @@ export function AbsenceDialog({
     setNotes(absence?.notes ?? "");
     setFile(null);
     setError(null);
-    setConfirmExceed(false);
+    setConfirmReasons([]);
   }, [open, absence, fixedEmployeeId, defaultDate]);
 
   const selectable = types.filter((ty) => !ty.archived || ty.id === absence?.typeId);
@@ -121,11 +128,45 @@ export function AbsenceDialog({
       : null;
   const pending = create.isPending || update.isPending || attachProof.isPending;
 
-  const submit = async (overBalanceConfirmed = false) => {
+  // Coverage what-if (B18, decision 22): debounced 300 ms, only with a person and a valid range.
+  useEffect(() => {
+    if (!open || !employeeId || !validRange) {
+      setCoverageInput(null);
+      return;
+    }
+    const next: CoverageCheckInput = {
+      employeeId,
+      startOn,
+      endOn,
+      halfDay: effectiveHalfDay,
+      typeId: typeId || null,
+      excludeAbsenceId: absence?.id ?? null,
+    };
+    const timer = setTimeout(() => setCoverageInput(next), 300);
+    return () => clearTimeout(timer);
+  }, [open, employeeId, startOn, endOn, effectiveHalfDay, typeId, absence?.id, validRange]);
+  const coverage = useCoverageCheck(coverageInput);
+  // The last result for these same inputs decides; while loading without one, no coverage reason.
+  const coverageCurrent =
+    coverageInput &&
+    coverageInput.employeeId === employeeId &&
+    coverageInput.startOn === startOn &&
+    coverageInput.endOn === endOn &&
+    coverageInput.halfDay === effectiveHalfDay &&
+    coverageInput.typeId === (typeId || null)
+      ? coverage.data
+      : undefined;
+
+  const submit = async (confirmed = false) => {
     setError(null);
     if (!employeeId || !typeId || !startOn || !endOn) return setError(t("absences.form.required"));
     if (endOn < startOn) return setError(t("absences.form.invalidRange"));
-    if (check?.exceeds && !overBalanceConfirmed) return setConfirmExceed(true);
+    if (!confirmed) {
+      const reasons: ConfirmReason[] = [];
+      if (check?.exceeds) reasons.push("balance");
+      if (needsCoverageConfirmation(coverageCurrent, selectedType)) reasons.push("coverage");
+      if (reasons.length) return setConfirmReasons(reasons);
+    }
     const payload = {
       employeeId,
       typeId,
@@ -282,6 +323,13 @@ export function AbsenceDialog({
               )}
             </div>
           )}
+          {coverageInput && (
+            <CoverageImpact
+              impact={coverage.data}
+              isLoading={coverage.isLoading}
+              isError={coverage.isError}
+            />
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="absence-notes">{t("absences.form.notes")}</Label>
             <Textarea
@@ -328,26 +376,46 @@ export function AbsenceDialog({
           </DialogFooter>
         </form>
       </DialogContent>
-      <AlertDialog open={confirmExceed} onOpenChange={setConfirmExceed}>
+      <AlertDialog
+        open={confirmReasons.length > 0}
+        onOpenChange={(o) => !o && setConfirmReasons([])}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("absences.form.exceedsTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("absences.form.exceedsBody", {
-                requested: check?.requested ?? 0,
-                available: check?.available ?? 0,
-              })}
+            <AlertDialogTitle>
+              {confirmReasons.includes("coverage")
+                ? t("coverageCheck.confirmTitle")
+                : t("absences.form.exceedsTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                {confirmReasons.includes("balance") && (
+                  <p>
+                    {t("absences.form.exceedsBody", {
+                      requested: check?.requested ?? 0,
+                      available: check?.available ?? 0,
+                    })}
+                  </p>
+                )}
+                {confirmReasons.includes("coverage") && <p>{t("coverageCheck.confirmCoverage")}</p>}
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("absences.form.exceedsBack")}</AlertDialogCancel>
+            <AlertDialogCancel>
+              {confirmReasons.includes("coverage")
+                ? t("coverageCheck.confirmBack")
+                : t("absences.form.exceedsBack")}
+            </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                setConfirmExceed(false);
+                setConfirmReasons([]);
                 void submit(true);
               }}
             >
-              {t("absences.form.exceedsConfirm")}
+              {confirmReasons.includes("coverage")
+                ? t("coverageCheck.confirmProceed")
+                : t("absences.form.exceedsConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

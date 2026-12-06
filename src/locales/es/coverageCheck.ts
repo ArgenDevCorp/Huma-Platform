@@ -1,0 +1,27 @@
+export default {
+  title: "Cobertura del área",
+  loading: "Calculando cobertura…",
+  ok: "{department} mantiene la cobertura mínima esos días.",
+  noRule: "{department} no tiene un mínimo configurado.",
+  caused_one: "Deja a {department} por debajo del mínimo: {ranges}.",
+  caused_other: "Deja a {department} por debajo del mínimo: {ranges}.",
+  worsened_one: "{department} ya estaba por debajo del mínimo y baja más: {ranges}.",
+  worsened_other: "{department} ya estaba por debajo del mínimo y baja más: {ranges}.",
+  blackout: "Se pisa con la fecha clave «{name}» ({range}).",
+  blackoutBlocks:
+    "Se pisa con la fecha clave «{name}» ({range}), que bloquea pedidos de este tipo.",
+  team: "Equipo de {manager}: {available} de {scheduled} disponibles el día más bajo.",
+  ownOff: "Algunos días no son laborables para esta persona y no restan.",
+  alreadyAbsent: "Se superpone con otra ausencia de la misma persona.",
+  unavailable: "No pudimos calcular la cobertura. Podés guardar igual.",
+  strip: "Disponibles por día en {department}",
+  confirmTitle: "Antes de guardar",
+  confirmCoverage: "Esta ausencia afecta la cobertura del área o se pisa con una fecha clave.",
+  confirmBalance: "La ausencia supera el saldo de vacaciones disponible.",
+  confirmBack: "Volver",
+  confirmProceed: "Guardar igual",
+  selfNotice: "Fechas clave en ese período: {names}.",
+  selfBelowMinimum: "Tu área quedaría por debajo de la cobertura mínima en algunos días.",
+  selfBlocked:
+    "No se pueden pedir vacaciones en una fecha clave. Hablá con RR.HH. o elegí otras fechas.",
+};
