@@ -372,3 +372,29 @@ describe("B20 onboarding mails", () => {
     expect(out.text).toContain("tareas vencidas: 2");
   });
 });
+
+describe("security mails (B21 T2b)", () => {
+  it("renders the new-passkey notice with the name escaped, without company", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "security_passkey_added",
+        org: null,
+        recipient: { firstName: "Ana", locale: "en" },
+        params: { passkeyName: "<img src=x>\r\nBcc: y" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).toBe("You registered a new passkey in HUMA");
+    expect(out.html).not.toContain("<img src=x>");
+    expect(out.html).toContain("&lt;img src=x&gt;");
+    expect(out.text).not.toContain("\r");
+    expect(out.html).toContain(`${APP}/dashboard/account`);
+  });
+  it("falls back to the text without name", () => {
+    const out = renderEmail(ctx({ kind: "security_passkey_added", org: null, params: {} }), {
+      appUrl: APP,
+    });
+    expect(out.subject).toBe("Registraste una passkey nueva en HUMA");
+    expect(out.text).toContain("Se registró una passkey nueva en tu cuenta de HUMA.");
+  });
+});

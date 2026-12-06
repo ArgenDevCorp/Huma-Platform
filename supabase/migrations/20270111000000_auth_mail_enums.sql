@@ -1,0 +1,11 @@
+-- B21 T2b: system security mail kinds (separate migration: a new enum value cannot be used in the
+-- same transaction that adds it).
+--
+-- Only `security_passkey_added`: P7 showed that Supabase Auth already has the `identity_linked`
+-- and `mfa_factor_enrolled` notifications (enabled in config.jsonc), so `security_identity_linked`
+-- is not needed (docs/B21-DESIGN.md).
+--
+-- Timestamp: B21's own range (20270108…) is older than migrations already in develop
+-- (20270109…, 20270110…); the rest of B21 goes after all of them (README, "Migraciones entre
+-- bloques").
+alter type public.email_kind add value if not exists 'security_passkey_added';

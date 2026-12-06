@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MfaEnrollForm } from "@/components/mfa-setup";
 import { PasskeysSection } from "@/components/account/passkeys-section";
+import { SessionsSection } from "@/components/account/sessions-section";
 import { getMfaStatusFn, mfaUnenrollFn, setMfaEnforcementFn } from "@/lib/auth.functions";
 
 export const Route = createFileRoute("/dashboard/account")({
@@ -143,6 +144,8 @@ function Account() {
       </section>
 
       <PasskeysSection userId={session.user.id} />
+
+      <SessionsSection userId={session.user.id} />
 
       {isOwner && signedIn ? (
         <section className="space-y-4 rounded-lg border p-5">

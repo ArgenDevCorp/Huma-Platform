@@ -216,4 +216,12 @@ export default {
     cta: "Open onboarding health",
     note: "You can unsubscribe from the onboarding health panel.",
   },
+  securityPasskeyAdded: {
+    subject: "You registered a new passkey in HUMA",
+    body: "A new passkey was registered on your HUMA account: {name}.",
+    bodyNoName: "A new passkey was registered on your HUMA account.",
+    warning:
+      'If it wasn\'t you, sign in to HUMA, delete it from My account and change your password with "Forgot password", which also deletes every passkey.',
+    cta: "Go to My account",
+  },
 };
