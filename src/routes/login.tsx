@@ -61,13 +61,16 @@ function Login() {
       if (saved) setEmail(saved);
     } catch {}
     // A signed-in session sent back here by the guard still owes the MFA step; one that owes
-    // nothing goes straight on (B21 decision 2).
+    // nothing and has somewhere to go goes straight on (B21 decision 2). A session without
+    // access (suspended membership) stays here: forwarding it would bounce back from the guard.
     getMfaStatusFn()
       .then((status) => {
         if (!status.signedIn) return;
         const pending = pendingMfa(status.step, status.factorId);
         if (pending) setMfa(pending);
-        else void navigate({ href: localPath(redirect), replace: true });
+        else if (status.home) {
+          void navigate({ href: localPath(redirect, status.home), replace: true });
+        }
       })
       .catch(() => {});
     // Runs once on mount, like the rest of this effect.
@@ -244,10 +247,25 @@ function pendingMfa(
   return null;
 }
 
-/** Client-side guard of the return path (the server functions re-validate their own). */
-function localPath(target: string | undefined): string {
-  if (!target || !target.startsWith("/") || target.startsWith("//") || target.includes("\\")) {
-    return "/dashboard";
+/**
+ * Client-side guard of the return path, same rules as `safeRedirect` on the server (the server
+ * functions re-validate their own): same-origin absolute paths only, no "//host", no
+ * backslashes and no control characters (browsers strip tabs and newlines, so "/<TAB>/host"
+ * would become "//host").
+ */
+function localPath(target: string | undefined, fallback: string): string {
+  if (!target || target.length > 2048 || !target.startsWith("/") || target.startsWith("//")) {
+    return fallback;
   }
-  return target;
+  for (let i = 0; i < target.length; i++) {
+    const code = target.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f || code === 0x5c) return fallback;
+  }
+  try {
+    const url = new URL(target, window.location.origin);
+    if (url.origin !== window.location.origin) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
 }

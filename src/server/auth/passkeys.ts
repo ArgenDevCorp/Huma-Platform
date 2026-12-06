@@ -366,11 +366,20 @@ export async function deletePasskey(
 export async function clearUserPasskeys(userId: string): Promise<number> {
   const admin = createAdminClient().auth.admin;
   const { data, error } = await admin.passkey.listPasskeys({ userId });
-  if (error || !data) return 0;
+  if (error || !data) {
+    // Passkeys off in Supabase means there is nothing to clear; anything else must be visible.
+    if (error && error.code !== "passkey_disabled") {
+      console.error("auth.passkey.clear_list_failed", error.code ?? String(error.status ?? ""));
+    }
+    return 0;
+  }
   let removed = 0;
+  let failed = 0;
   for (const p of data) {
     const res = await admin.passkey.deletePasskey({ userId, passkeyId: p.id });
-    if (!res.error) removed++;
+    if (res.error) failed++;
+    else removed++;
   }
+  if (failed > 0) console.error("auth.passkey.clear_delete_failed", failed);
   return removed;
 }

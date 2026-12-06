@@ -248,6 +248,8 @@ export type ClientMfaStatus =
       enforcedAt: string | null;
       required: boolean;
       inForce: boolean;
+      /** Where this session lands; null = neither an active member nor a portal account. */
+      home: "/dashboard" | "/portal" | null;
     };
 
 export const getMfaStatusFn = createServerFn({ method: "GET" }).handler(
@@ -264,6 +266,10 @@ export const getMfaStatusFn = createServerFn({ method: "GET" }).handler(
       enforcedAt: state.requirement?.enforcedAt ?? null,
       required: state.requirement?.required ?? false,
       inForce: state.requirement?.inForce ?? false,
+      home:
+        session.memberships.length > 0 || session.employeeAccounts.length > 0
+          ? actions.homeFor(session)
+          : null,
     };
   },
 );
