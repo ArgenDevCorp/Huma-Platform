@@ -36,6 +36,7 @@ decisiones 1 a 3; esquema en `docs/B17-DESIGN.md` §4). Un archivo por país: `A
    Sin `--out`, el nombre es `<ts>_holidays_ar_<años>.sql` con el mayor entre la hora UTC y la
    última migración del repo más un segundo. La migración sincroniza ese país y esos años:
    actualiza por clave y borra las claves que ya no estén en el JSON.
+
 5. `bunx vitest run scripts/holidays.test.ts` y abrí el PR. Al mergear, staging aplica la
    migración; producción con el deploy manual.
 

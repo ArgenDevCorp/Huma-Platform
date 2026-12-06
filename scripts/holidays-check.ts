@@ -87,10 +87,19 @@ export async function fetchSource(
   }
 }
 
-export type Difference = { year: number; date: string; issue: "missing_in_json" | "missing_in_source" | "horizon"; name: string };
+export type Difference = {
+  year: number;
+  date: string;
+  issue: "missing_in_json" | "missing_in_source" | "horizon";
+  name: string;
+};
 
 /** Differences between the JSON and the source for one year, ignoring the known ones. */
-export function compareYear(file: CatalogFile, year: number, source: readonly SourceDay[]): Difference[] {
+export function compareYear(
+  file: CatalogFile,
+  year: number,
+  source: readonly SourceDay[],
+): Difference[] {
   const national = file.holidays.filter(
     (h) => h.date.startsWith(`${year}-`) && !h.subdivisionCode && !h.checkIgnore,
   );
@@ -102,11 +111,13 @@ export function compareYear(file: CatalogFile, year: number, source: readonly So
   const sourceDates = new Set(source.map((s) => s.date));
   const diffs: Difference[] = [];
   for (const s of source) {
-    if (!jsonDates.has(s.date)) diffs.push({ year, date: s.date, issue: "missing_in_json", name: s.name });
+    if (!jsonDates.has(s.date))
+      diffs.push({ year, date: s.date, issue: "missing_in_json", name: s.name });
   }
   for (const h of national) {
     const ok =
-      sourceDates.has(h.date) || (h.status === "provisional" && h.originalDate && sourceDates.has(h.originalDate));
+      sourceDates.has(h.date) ||
+      (h.status === "provisional" && h.originalDate && sourceDates.has(h.originalDate));
     if (!ok) diffs.push({ year, date: h.date, issue: "missing_in_source", name: h.nameEs });
   }
   return diffs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -122,11 +133,13 @@ export function horizonDifference(file: CatalogFile, today: Date): Difference | 
 
 /** Escapes text from the API for a markdown table cell (no HTML, links nor mentions). */
 export function escapeCell(s: string): string {
-  return s
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
+  const ZWSP = "​";
+  return [...s]
+    .map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c))
+    .join("")
     .replace(/[\\`*_{}[\]()#+!|<>~]/g, (c) => `\\${c}`)
-    .replace(/@/g, "@​")
-    .replace(/https?:\/\//gi, (m) => m.replace("://", ":​//"))
+    .replace(/@/g, `@${ZWSP}`)
+    .replace(/https?:\/\//gi, (m) => m.replace("://", `:${ZWSP}//`))
     .slice(0, 200);
 }
 
@@ -137,7 +150,9 @@ export function toMarkdown(country: string, diffs: readonly Difference[]): strin
     missing_in_source: "Está en el JSON y no en la fuente",
     horizon: "Falta el año siguiente en el JSON",
   };
-  const rows = diffs.map((d) => `| ${d.year} | ${d.date} | ${label[d.issue]} | ${escapeCell(d.name)} |`);
+  const rows = diffs.map(
+    (d) => `| ${d.year} | ${d.date} | ${label[d.issue]} | ${escapeCell(d.name)} |`,
+  );
   return [
     `### Diferencias de feriados (${country})`,
     "",
@@ -164,7 +179,10 @@ export async function runCheck(opts: {
       diffs.push(...compareYear(file, year, await fetchSource(opts.country, year, opts.fetcher)));
     }
   } catch (e) {
-    return { code: 1, markdown: `La consulta falló: ${escapeCell(String((e as Error).message))}\n` };
+    return {
+      code: 1,
+      markdown: `La consulta falló: ${escapeCell(String((e as Error).message))}\n`,
+    };
   }
   const horizon = horizonDifference(file, opts.today ?? new Date());
   if (horizon) diffs.push(horizon);

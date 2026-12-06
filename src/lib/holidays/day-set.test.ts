@@ -51,10 +51,10 @@ const CATALOG: HolidayEntry[] = [
 ];
 const SETTINGS = { defaultCountryCode: "AR", defaultSubdivisionCode: "AR-B" };
 
-const summary = (m: Map<string, { kind: string }>) =>
+const summary = (m: Map<string, { date: string; kind: string }>) =>
   [...m.values()]
-    .sort((a, b) => ((a as { date: string }).date < (b as { date: string }).date ? -1 : 1))
-    .map((d) => `${(d as { date: string }).date.slice(5)}:${d.kind}`)
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .map((d) => `${d.date.slice(5)}:${d.kind}`)
     .join(",");
 
 describe("day numbers", () => {
@@ -115,7 +115,9 @@ describe("applicableDaysOff — parity cases P1 to P6", () => {
       region: { countryCode: "AR", subdivisionCode: "AR-C" },
       locationId: "loc-caba",
     });
-    expect(summary(m)).toBe("03-02:holiday,03-04:holiday,03-05:nonWorking,03-06:holiday,03-10:holiday");
+    expect(summary(m)).toBe(
+      "03-02:holiday,03-04:holiday,03-05:nonWorking,03-06:holiday,03-10:holiday",
+    );
   });
   it("P3: no location uses the company default", () => {
     const region = resolveRegion({ location: null, settings: SETTINGS });
@@ -207,15 +209,30 @@ describe("countDays", () => {
   it("business days skip weekends and days off", () => {
     // 30/11 to 11/12/2026: 10 weekdays minus 7/12 and 8/12 = 8.
     expect(
-      countDays({ startOn: "2026-11-30", endOn: "2026-12-11", halfDay: "none" }, "business", off, WEEK),
+      countDays(
+        { startOn: "2026-11-30", endOn: "2026-12-11", halfDay: "none" },
+        "business",
+        off,
+        WEEK,
+      ),
     ).toBe(8);
   });
   it("a half day on a non-business border does not subtract", () => {
     expect(
-      countDays({ startOn: "2026-12-05", endOn: "2026-12-09", halfDay: "start" }, "business", off, WEEK),
+      countDays(
+        { startOn: "2026-12-05", endOn: "2026-12-09", halfDay: "start" },
+        "business",
+        off,
+        WEEK,
+      ),
     ).toBe(1);
     expect(
-      countDays({ startOn: "2026-12-09", endOn: "2026-12-10", halfDay: "end" }, "business", off, WEEK),
+      countDays(
+        { startOn: "2026-12-09", endOn: "2026-12-10", halfDay: "end" },
+        "business",
+        off,
+        WEEK,
+      ),
     ).toBe(1.5);
   });
   it("a range of only days off is 0 business days and N calendar days", () => {

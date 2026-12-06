@@ -161,7 +161,11 @@ export function countDays(
 }
 
 /** First business day on or after `date`. */
-export function nextBusinessDay(date: string, daysOff: DaySet, weekdays: readonly number[]): string {
+export function nextBusinessDay(
+  date: string,
+  daysOff: DaySet,
+  weekdays: readonly number[],
+): string {
   if (weekdays.length === 0) return date;
   let d = dayNumber(date);
   for (let i = 0; i < 400 && !isBusinessDay(d, daysOff, weekdays); i++) d++;

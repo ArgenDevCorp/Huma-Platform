@@ -98,10 +98,7 @@ export function buildHolidaySql(
 
 /** `YYYYMMDDhhmmss` of a UTC date. */
 export function utcStamp(d: Date): string {
-  return d
-    .toISOString()
-    .replace(/[-:T]/g, "")
-    .slice(0, 14);
+  return d.toISOString().replace(/[-:T]/g, "").slice(0, 14);
 }
 
 function stampToDate(ts: string): Date {
@@ -166,7 +163,10 @@ if (import.meta.main) {
     target = out;
   } else {
     const stamp = nextMigrationStamp(new Date(), readdirSync(MIGRATIONS_DIR));
-    target = join(MIGRATIONS_DIR, `${stamp}_holidays_${country.toLowerCase()}_${years.join("_")}.sql`);
+    target = join(
+      MIGRATIONS_DIR,
+      `${stamp}_holidays_${country.toLowerCase()}_${years.join("_")}.sql`,
+    );
   }
   if (existsSync(target)) console.log(`regenerating ${target}`);
   writeFileSync(target, sql);

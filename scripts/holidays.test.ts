@@ -35,9 +35,11 @@ describe("supabase/holidays/AR.json", () => {
         .filter((h) => h.date.startsWith(`${year}-`))
         .map((h) => `${h.key}|${h.date}|${h.kind}`);
       expect(json.sort()).toEqual(rules.sort());
-      expect(AR.holidays.filter((h) => h.date.startsWith(`${year}-`)).every((h) => h.status === "provisional")).toBe(
-        true,
-      );
+      expect(
+        AR.holidays
+          .filter((h) => h.date.startsWith(`${year}-`))
+          .every((h) => h.status === "provisional"),
+      ).toBe(true);
     }
   });
 
@@ -52,7 +54,9 @@ describe("supabase/holidays/AR.json", () => {
 });
 
 describe("holidays-sql", () => {
-  const sample = AR.holidays.filter((h) => h.key === "2026-ano-nuevo" || h.key === "2026-visita-papa");
+  const sample = AR.holidays.filter(
+    (h) => h.key === "2026-ano-nuevo" || h.key === "2026-visita-papa",
+  );
 
   it("is deterministic and syncs with a delete scoped to country and years", () => {
     const sql = buildHolidaySql("AR", [2026], sample);
@@ -84,13 +88,23 @@ describe("holidays-sql", () => {
   });
 
   it("escapes quotes so a name cannot inject SQL", () => {
-    const sql = buildHolidaySql("AR", [2026], [{ ...sample[0], nameEs: "O'Higgins'); drop table x; --" }]);
+    const sql = buildHolidaySql(
+      "AR",
+      [2026],
+      [{ ...sample[0], nameEs: "O'Higgins'); drop table x; --" }],
+    );
     expect(sql).toContain("'O''Higgins''); drop table x; --'");
   });
 
   it("the committed seed migration is up to date", () => {
     const committed = readFileSync(
-      join(import.meta.dirname, "..", "supabase", "migrations", "20270104000100_holidays_seed_ar.sql"),
+      join(
+        import.meta.dirname,
+        "..",
+        "supabase",
+        "migrations",
+        "20270104000100_holidays_seed_ar.sql",
+      ),
       "utf8",
     );
     expect(committed).toBe(buildHolidaySql("AR", [2026, 2027, 2028], AR.holidays));
@@ -98,11 +112,17 @@ describe("holidays-sql", () => {
 
   it("names migrations after the last one and validates --out", () => {
     const files = ["20270104000000_holidays.sql", "20270109000000_people_visibility.sql"];
-    expect(nextMigrationStamp(new Date(Date.UTC(2026, 11, 6, 12, 0, 0)), files)).toBe("20270109000001");
-    expect(nextMigrationStamp(new Date(Date.UTC(2027, 5, 1, 10, 0, 0)), files)).toBe("20270601100000");
+    expect(nextMigrationStamp(new Date(Date.UTC(2026, 11, 6, 12, 0, 0)), files)).toBe(
+      "20270109000001",
+    );
+    expect(nextMigrationStamp(new Date(Date.UTC(2027, 5, 1, 10, 0, 0)), files)).toBe(
+      "20270601100000",
+    );
     expect(() => checkOutName("supabase/migrations/20270104000000_x.sql")).toThrow();
     expect(() => checkOutName("supabase/migrations/20261231000000_x.sql")).toThrow();
-    expect(() => checkOutName("supabase/migrations/20270104000100_holidays_seed_ar.sql")).not.toThrow();
+    expect(() =>
+      checkOutName("supabase/migrations/20270104000100_holidays_seed_ar.sql"),
+    ).not.toThrow();
   });
 });
 
@@ -112,7 +132,9 @@ describe("regions", () => {
       join(import.meta.dirname, "..", "supabase", "migrations", "20270104000000_holidays.sql"),
       "utf8",
     );
-    const seeded = [...sql.matchAll(/\('(AR-[A-Z])', 'AR', '([^']+)', \d+\)/g)].map((m) => `${m[1]}|${m[2]}`);
+    const seeded = [...sql.matchAll(/\('(AR-[A-Z])', 'AR', '([^']+)', \d+\)/g)].map(
+      (m) => `${m[1]}|${m[2]}`,
+    );
     expect(seeded).toEqual(AR_REGIONS.map((r) => `${r.code}|${r.name}`));
     expect(seeded).toHaveLength(24);
   });
@@ -125,7 +147,8 @@ describe("holidays-check", () => {
       const year = Number(/(\d{4})$/.exec(url)?.[1]);
       return new Response(JSON.stringify(byYear[year] ?? []), { status: 200 });
     };
-  const ad = (dates: string[]) => dates.map((fecha) => ({ fecha, tipo: "inamovible", nombre: "x" }));
+  const ad = (dates: string[]) =>
+    dates.map((fecha) => ({ fecha, tipo: "inamovible", nombre: "x" }));
   const nationalDates = (year: number) =>
     AR.holidays
       .filter((h) => h.date.startsWith(`${year}-`) && !h.subdivisionCode && !h.checkIgnore)
