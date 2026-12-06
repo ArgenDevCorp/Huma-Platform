@@ -25,6 +25,7 @@ export default {
     genderOther: "Gender (specify)",
     birthDate: "Birth date",
     hireDate: "Start date",
+    effectiveOn: "Effective from",
     personalEmail: "Personal email",
     phone: "Phone",
     nationality: "Nationality",
@@ -45,6 +46,8 @@ export default {
   hints: {
     noWorkEmail:
       "No work email: signature requests go to the personal email and no surveys are sent.",
+    effectiveOn:
+      "To record a change earlier than one already registered, use 'Add past change' in History.",
     hireDateLocked: "The start date can only change before the person is active.",
     sensitive:
       "Sensitive data is stored encrypted. Values are shown masked: type a new value only to replace it; empty keeps the current one.",
@@ -54,6 +57,7 @@ export default {
     email: "Enter a valid email.",
     date: "Enter a valid date.",
     futureDate: "The date can't be in the future.",
+    effectiveRange: "The date must be between the start date and today (or the exit date).",
     birthAfterHire: "The birth date must be before the hire date.",
     invalid: "Check this value.",
     cuil: "The CUIL is not valid (check digit).",

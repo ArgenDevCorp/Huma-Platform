@@ -35,6 +35,9 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
       if (/\bemail_not_in_record\b/.test(text)) return "email_not_in_record";
       if (/\btoo_many_sends\b/.test(text)) return "too_many_sends";
       if (/\bemail_quota_exceeded\b/.test(text)) return "email_quota_exceeded";
+      if (/\baffects_current\b/.test(text)) return "affects_current";
+      if (/\beffective_before_last_change\b/.test(text)) return "effective_before_last_change";
+      if (/\balready_voided\b/.test(text)) return "invalid_transition";
       return "invalid";
     case "23505":
       if (text.includes("employees_org_work_email_key")) return "duplicate_email";
@@ -45,6 +48,7 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
       ) {
         return "duplicate_document";
       }
+      if (text.includes("employee_compensations_one_per_day")) return "compensation_duplicate_day";
       return "invalid";
     // Foreign key (e.g. a manager or draft of another org), not null, check.
     case "23503":

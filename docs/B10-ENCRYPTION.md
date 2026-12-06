@@ -484,3 +484,24 @@ Desvíos y precisiones respecto de las secciones anteriores, decididos al implem
   script allí). Se promueve a migración cuando el control dio 0 en staging y en producción
   (pasos en `docs/plan/PENDIENTES-USUARIO.md`, sección B10 B3). Hasta entonces el Worker sigue
   leyendo texto plano heredado (§5.4).
+
+## 12. Compensaciones (B19)
+
+- **Columna:** `employee_compensations.amount` (texto, check con el mismo patrón de sobre `v1`).
+  La base nunca ve montos: no hay sumas ni promedios en SQL.
+- **Texto plano de ancho fijo:** 12 dígitos enteros con ceros a la izquierda, punto y 2
+  decimales (`"000001500000.00"`, siempre 15 caracteres), así el largo del sobre no delata el
+  orden de magnitud. `src/server/crypto/compensation.ts` (`normalizeAmount`, `sealAmount`,
+  `openAmount`, `resealAmount`).
+- **AAD:** `huma:v1:<org>:employee_compensations.amount:<id de la fila>`. El Worker genera el
+  `id` antes de insertar (`record_compensation` recibe `p_id`).
+- **Reseal:** `reseal_compensation_row(p_org, p_id, p_expected, p_amount, p_reason)`, solo
+  `service_role`, compare-and-swap como `reseal_sensitive_row`; la guarda de la tabla solo deja
+  cambiar `amount` con el flag de transacción `huma.compensation_reseal = 'on'` que pone esa
+  función.
+- **Rotación:** `admin:rotate-org-key --purpose data` re-cifra también los montos (incluidos
+  los anulados) y `delete_retired_org_key` da `key_in_use` mientras quede un monto con la
+  versión vieja.
+- **Export:** `admin:export-org` descifra `amount`; un error de descifrado va a
+  `decrypt_errors` y con `--without-sensitive` el monto sale nulo.
+- **Auditoría:** `employee_compensation.recorded | voided | rotated | viewed`, nunca con el monto.

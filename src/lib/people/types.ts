@@ -254,6 +254,10 @@ export const PEOPLE_ERROR_STATUS = {
   email_not_in_record: 409,
   too_many_sends: 409,
   email_quota_exceeded: 409,
+  // B19: job history and compensation.
+  affects_current: 409,
+  effective_before_last_change: 409,
+  compensation_duplicate_day: 409,
   failed: 500,
   encryption_unavailable: 503,
 } as const;

@@ -44,6 +44,8 @@ insert into sec_porg_exceptions values ('create_org_keys');
 -- B10 B3: encryption maintenance RPCs, service_role only (asserted in 27_encryption_maintenance.test.sql).
 insert into sec_porg_exceptions values ('reseal_sensitive_row'), ('reseal_draft'), ('rotate_org_key'),
   ('rewrap_org_key'), ('delete_retired_org_key');
+-- B19: service_role only (asserted in b19_compensation.test.sql).
+insert into sec_porg_exceptions values ('reseal_compensation_row');
 
 -- Check 7: argument overrides for the dynamic cross-org probe. By default every argument other
 -- than p_org is null. Functions that validate an argument before checking permissions get one

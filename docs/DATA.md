@@ -146,6 +146,22 @@ celdas por pedido, por los 10 ms de CPU de Workers Free) y `check_absence_covera
 impacto de una ausencia antes de cargarla. Costura con B14: `pending` vale 0 hasta que B14
 parte B esté mergeado; `private.coverage_blocking_blackouts` queda lista para su T4.
 
+### Historia laboral y sueldos (B19)
+
+Migraciones `20270106000000_job_history.sql`, `20270106000010_lifecycle_identity_privacy.sql`,
+`20270106000100_compensation.sql` y `20270106000200_timeline_reads.sql`. Tests pgTAP:
+`b19_job_history`, `b19_identity_privacy`, `b19_compensation` y `b19_timeline_reads`.
+
+| Tabla                    | Contenido                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `employee_job_history`   | Append-only: puesto, área, sede, líder, modalidad, contrato y jornada con la fecha en que rigen. |
+| `employee_compensations` | Sueldo con fecha efectiva; monto cifrado (B10), moneda, período y motivo. Solo `payroll:edit`.   |
+
+Se leen con `records:view` o `payroll:view` (sueldos: `payroll:edit`) y se escriben solo por
+RPC. La línea de tiempo (`src/server/timeline/`) se arma al vuelo desde cada dominio; ver
+`docs/B19-DESIGN.md`. `admin:seed-demo` carga historia para un tercio de la demo y sueldos
+solo si `DATA_MASTER_KEY` está definida.
+
 ## Cómo cargar los datos de demostración
 
 El script carga el roster de demostración (329 personas) en una organización **que ya

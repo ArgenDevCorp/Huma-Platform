@@ -17,7 +17,15 @@ import { KEY_BYTES, keyAad, type KeyPurpose, type MasterWrappers } from "../src/
 import { KEY_CACHE_TTL_MS, type OrgKeyRow } from "../src/server/crypto/org-keys";
 import { adminClient, envFileOption, fail, loadEnv } from "./env";
 import { remoteGuardError, targetHost } from "./seed-guard";
-import { draftRows, keyring, organizationIds, rpc, sensitiveRows } from "./sensitive-io";
+import { resealAmount } from "../src/server/crypto/compensation";
+import {
+  compensationRows,
+  draftRows,
+  keyring,
+  organizationIds,
+  rpc,
+  sensitiveRows,
+} from "./sensitive-io";
 import {
   documentCollisions,
   planDataRotation,
@@ -102,6 +110,7 @@ async function main() {
   const sensitive = await sensitiveRows(db, org);
   let rowsDone = 0;
   let draftsDone = 0;
+  let amountsDone = 0;
   if (purpose === "data") {
     for (const row of sensitive) {
       const plan = await planDataRotation(ring, row);
@@ -126,6 +135,20 @@ async function main() {
         p_draft: plan.draftId,
         p_expected: plan.expected,
         p_values: plan.values,
+        p_reason: "rotated",
+      });
+    }
+    // B19: salary amounts (compare-and-swap like the sensitive rows).
+    for (const comp of await compensationRows(db, org)) {
+      const next = await resealAmount(ring, org, comp.id, comp.amount);
+      if (!next) continue;
+      amountsDone += 1;
+      if (dryRun) continue;
+      await rpc(db, "reseal_compensation_row", {
+        p_org: org,
+        p_id: comp.id,
+        p_expected: comp.amount,
+        p_amount: next,
         p_reason: "rotated",
       });
     }
@@ -160,7 +183,7 @@ async function main() {
     }
   }
   console.log(
-    `org ${org}: ${rowsDone} rows and ${draftsDone} drafts ${dryRun ? "to update" : "updated"}`,
+    `org ${org}: ${rowsDone} rows, ${draftsDone} drafts and ${amountsDone} amounts ${dryRun ? "to update" : "updated"}`,
   );
   if (dryRun) return;
 
@@ -190,6 +213,8 @@ async function main() {
     for (const row of await sensitiveRows(db, org))
       if (await planDataRotation(ring, row)) pending += 1;
     for (const d of await draftRows(db, org)) if (await planDraftRotation(ring, d)) pending += 1;
+    for (const c of await compensationRows(db, org))
+      if (c.amount.split(".")[1] !== String(ring.data.version)) pending += 1;
   } else {
     for (const row of await sensitiveRows(db, org)) if (await planReindex(ring, row)) pending += 1;
   }

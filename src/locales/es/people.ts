@@ -18,6 +18,10 @@ export default {
     email_not_in_record: "El mail tiene que ser el laboral o el personal cargado en el legajo.",
     too_many_sends: "Esta invitación ya se envió 5 veces: creá una nueva.",
     email_quota_exceeded: "Se alcanzó el límite diario de mails. Probá mañana.",
+    affects_current: "Esto cambiaría el dato actual: usá Editar con fecha efectiva.",
+    effective_before_last_change:
+      "La fecha es anterior al último cambio registrado de ese dato. Usá 'Agregar cambio histórico' en Historia.",
+    compensation_duplicate_day: "Ya hay un sueldo cargado para esa fecha.",
     failed: "No pudimos completar la operación. Intentá de nuevo.",
     encryption_unavailable:
       "Los datos sensibles no están disponibles en este momento. El resto del legajo funciona normalmente.",

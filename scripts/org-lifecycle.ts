@@ -56,6 +56,8 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "employee_drafts", scope: "org", orderBy: ["id"] },
   { table: "employee_checklists", scope: "org", orderBy: ["employee_id", "kind"] },
   { table: "employment_lifecycle_events", scope: "org", orderBy: ["id"] },
+  { table: "employee_job_history", scope: "org", orderBy: ["seq"] },
+  { table: "employee_compensations", scope: "org", orderBy: ["id"] },
   { table: "exit_details", scope: "org", orderBy: ["id"] },
   { table: "employee_folders", scope: "org", orderBy: ["id"] },
   { table: "stored_files", scope: "org", orderBy: ["id"] },

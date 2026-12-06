@@ -19,7 +19,7 @@ export function isEnvelope(value: unknown): value is string {
   return typeof value === "string" && ENVELOPE_PATTERN.test(value);
 }
 
-export type EnvelopeTable = "employee_sensitive" | "employee_drafts";
+export type EnvelopeTable = "employee_sensitive" | "employee_drafts" | "employee_compensations";
 
 /** `huma:v1:<organization_id>:<table>.<column>:<row_key>` (§2.2). */
 export function valueAad(

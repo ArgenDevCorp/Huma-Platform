@@ -11,6 +11,8 @@ export default {
     documents: "Documentos",
     absences: "Ausencias",
     onboarding: "Onboarding",
+    history: "Historia",
+    compensation: "Sueldo",
   },
   summary: {
     fileNumber: "N° legajo",

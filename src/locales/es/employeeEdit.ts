@@ -25,6 +25,7 @@ export default {
     genderOther: "Género (especificar)",
     birthDate: "Fecha de nacimiento",
     hireDate: "Fecha de ingreso",
+    effectiveOn: "Desde cuándo rige",
     personalEmail: "Mail personal",
     phone: "Teléfono",
     nationality: "Nacionalidad",
@@ -44,6 +45,8 @@ export default {
   },
   hints: {
     noWorkEmail: "Sin mail laboral: las firmas van al mail personal y no recibe encuestas.",
+    effectiveOn:
+      "Para cargar un cambio anterior a otro ya registrado, usá 'Agregar cambio histórico' en Historia.",
     hireDateLocked:
       "La fecha de ingreso solo se puede cambiar antes de que la persona esté activa.",
     sensitive:
@@ -54,6 +57,7 @@ export default {
     email: "Ingresá un mail válido.",
     date: "Ingresá una fecha válida.",
     futureDate: "La fecha no puede ser futura.",
+    effectiveRange: "La fecha tiene que estar entre el ingreso y hoy (o la baja).",
     birthAfterHire: "La fecha de nacimiento debe ser anterior a la de ingreso.",
     invalid: "Revisá este valor.",
     cuil: "El CUIL no es válido (revisá el dígito verificador).",

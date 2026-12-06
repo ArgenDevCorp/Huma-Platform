@@ -84,3 +84,18 @@ export async function rpc(db: SupabaseClient, fn: string, args: Record<string, u
   if (error) fail(`${fn}: ${error.code ?? ""} ${error.message}`);
   return data as unknown;
 }
+
+export type CompensationRow = { id: string; amount: string };
+
+/** B19: salary envelopes of an organization (secret key; never printed). */
+export function compensationRows(db: SupabaseClient, org: string): Promise<CompensationRow[]> {
+  return fetchAll<CompensationRow>("employee_compensations", (a, b) =>
+    db
+      .from("employee_compensations")
+      .select("id, amount")
+      .eq("organization_id", org)
+      .order("id")
+      .range(a, b)
+      .returns<CompensationRow[]>(),
+  );
+}
