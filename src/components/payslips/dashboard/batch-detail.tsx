@@ -54,6 +54,7 @@ import {
   PAYSLIP_PAGE_SIZE,
   payslipBatchQueryOptions,
   payslipItemsQueryOptions,
+  payslipSettingsQueryOptions,
 } from "@/lib/payslips/queries";
 import { PAYSLIP_STATUS_FILTERS, type PayslipItemFilter } from "@/lib/payslips/schemas";
 import { complianceRatio, itemActions, itemDisplayStatus } from "@/lib/payslips/status";
@@ -98,6 +99,8 @@ export function BatchDetail({ batchId }: { batchId: string }) {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [dialog, setDialog] = useState<Dialogs>(null);
+  // Company CUIT: never taken for the employee's CUIL in a replacement file (decision 14).
+  const settingsQ = useQuery({ ...payslipSettingsQueryOptions(orgId), enabled: writable });
   const batchQ = useQuery(payslipBatchQueryOptions(orgId, batchId));
   const itemsQ = useQuery(payslipItemsQueryOptions(orgId, batchId, filter, page));
   const missingQ = useQuery(missingPayslipEmployeesQueryOptions(orgId, batchId));
@@ -634,6 +637,7 @@ export function BatchDetail({ batchId }: { batchId: string }) {
         lang={lang}
         run={run}
         canSeeNetwork={canEdit}
+        taxId={settingsQ.data?.taxId ?? null}
       />
     </div>
   );
@@ -646,6 +650,7 @@ function ActionDialogs({
   lang,
   run,
   canSeeNetwork,
+  taxId,
 }: {
   dialog: Dialogs;
   onClose: () => void;
@@ -653,10 +658,15 @@ function ActionDialogs({
   lang: string;
   run: (fn: () => Promise<unknown>, ok: string) => Promise<boolean>;
   canSeeNetwork: boolean;
+  taxId: string | null;
 }) {
   const { t } = useT();
   const [reason, setReason] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  // Replacement: CUILs printed in the chosen file (null while reading) and, when there is
+  // none, the reviewer's explicit confirmation of a manual assignment.
+  const [found, setFound] = useState<string[] | null>(null);
+  const [manualOk, setManualOk] = useState(false);
   const row = dialog && "row" in dialog ? dialog.row : null;
   const events = useQuery({
     queryKey: ["payslips", "events", row?.recipientId],
@@ -666,8 +676,21 @@ function ActionDialogs({
   const close = () => {
     setReason("");
     setFile(null);
+    setFound(null);
+    setManualOk(false);
     onClose();
   };
+  const pickFile = (f: File | null) => {
+    setFile(f);
+    setFound(null);
+    setManualOk(false);
+    if (f && dialog?.kind === "replace") void detectCuils(f, taxId).then(setFound);
+  };
+  // One CUIL: checked 1:1 by the server. None: manual, only after confirming. Several: blocked
+  // (it is not one person's payslip).
+  const replaceOk =
+    dialog?.kind !== "replace" ||
+    (found !== null && (found.length === 1 || (found.length === 0 && manualOk)));
   const needsReason = dialog?.kind === "void" || (dialog?.kind === "cancel" && !!row?.linkViewedAt);
   const reasonOk = !needsReason || (reason.trim().length >= 3 && reason.trim().length <= 500);
 
@@ -693,8 +716,8 @@ function ActionDialogs({
     } else if (dialog.kind === "offline" && file && dialog.row.recipientId) {
       const form = toFormData({ recipientId: dialog.row.recipientId }, file);
       ok = await run(() => markPayslipSignedOfflineFn({ data: form }), "payslips.toast.offline");
-    } else if (dialog.kind === "replace" && file) {
-      const cuil = await detectCuil(file);
+    } else if (dialog.kind === "replace" && file && replaceOk && found) {
+      const cuil = found.length === 1 ? found[0] : null;
       const form = toFormData(
         {
           itemId: dialog.row.id,
@@ -755,8 +778,23 @@ function ActionDialogs({
                 type="file"
                 accept={dialog.kind === "replace" ? ".pdf,application/pdf" : ".pdf,image/*"}
                 aria-label={t("payslips.dialogs.file")}
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
+            )}
+            {dialog.kind === "replace" && file && found !== null && found.length > 1 && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("payslips.dialogs.replace.multipleCuils")}
+              </p>
+            )}
+            {dialog.kind === "replace" && file && found !== null && found.length === 0 && (
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox
+                  checked={manualOk}
+                  onCheckedChange={(v) => setManualOk(v === true)}
+                  aria-label={t("payslips.dialogs.replace.confirmManual")}
+                />
+                <span>{t("payslips.dialogs.replace.confirmManual")}</span>
+              </label>
             )}
           </div>
         )}
@@ -770,7 +808,9 @@ function ActionDialogs({
                 dialog.kind === "cancelBatch" || dialog.kind === "void" ? "destructive" : "default"
               }
               disabled={
-                !reasonOk || ((dialog.kind === "replace" || dialog.kind === "offline") && !file)
+                !reasonOk ||
+                !replaceOk ||
+                ((dialog.kind === "replace" || dialog.kind === "offline") && !file)
               }
               onClick={submit}
             >
@@ -783,15 +823,17 @@ function ActionDialogs({
   );
 }
 
-/** CUIL printed in a replacement file (one only), to keep the 1:1 server check. */
-async function detectCuil(file: File): Promise<string | null> {
+/**
+ * Person CUILs printed in a replacement file (the company CUIT excluded), to keep the 1:1
+ * server check. An unreadable file gives none (manual, after confirming).
+ */
+async function detectCuils(file: File, taxId: string | null): Promise<string[]> {
   try {
     const { loadPdfJs, textOfPdf } = await import("@/lib/payslips/client/pdf-text");
-    const { findCuils } = await import("@/lib/payslips/cuil");
+    const { pageIdentifiers } = await import("@/lib/payslips/client/identifiers");
     const pages = await textOfPdf(await loadPdfJs(), new Uint8Array(await file.arrayBuffer()));
-    const found = [...new Set(pages.flatMap((p) => findCuils(p.spaced, null)))];
-    return found.length === 1 ? found[0] : null;
+    return [...new Set(pages.flatMap((p) => pageIdentifiers(p, taxId, null).cuils))];
   } catch {
-    return null;
+    return [];
   }
 }

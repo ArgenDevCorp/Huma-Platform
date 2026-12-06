@@ -246,6 +246,9 @@ export default {
     replace: {
       title: "Reemplazar recibo",
       hint: "Subí el PDF corregido; se envía un enlace nuevo.",
+      multipleCuils: "El PDF muestra más de un CUIL: subí solo el recibo de esta persona.",
+      confirmManual:
+        "No encontramos un CUIL en el PDF. Revisé que es el recibo de esta persona y lo asigno a mano.",
     },
     offline: { title: "Registrar firma en papel", hint: "Subí el recibo firmado escaneado." },
     cancelBatch: { title: "Cancelar lote", hint: "Se cancelan todos los recibos sin firmar." },

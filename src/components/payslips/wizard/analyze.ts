@@ -236,7 +236,7 @@ export function createSplitter() {
   };
 }
 
-export async function selfCheckBlob(blob: Blob, cuil: string, taxId: string | null) {
+export async function selfCheckBlob(blob: Blob, cuil: string | null, taxId: string | null) {
   const { mod, lib } = await pdfjs();
   return mod.selfCheck(lib, blob, cuil, taxId);
 }

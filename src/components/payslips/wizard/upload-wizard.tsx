@@ -382,7 +382,9 @@ export function UploadWizard({ resumeBatchId }: { resumeBatchId?: string }) {
   const uploadOne = async (item: ReviewItem, blob: Blob) => {
     if (!batch || !item.employee || !item.method) return;
     const method: PayslipMatchMethod = item.method;
-    if (method !== "manual" && method !== "file_number" && item.cuil) {
+    // Decision 20: only the bytes split here can carry a shifted cut; ZIP and chosen files go
+    // up untouched. A manual assignment is the reviewer's explicit, audited decision.
+    if (analysis?.sourceKind === "split_pdf" && method !== "manual") {
       if (!(await selfCheckBlob(blob, item.cuil, taxId))) throw new Error("self_check_failed");
     }
     const file = new File([blob], "recibo.pdf", { type: "application/pdf" });

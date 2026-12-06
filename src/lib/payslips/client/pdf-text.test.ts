@@ -51,4 +51,27 @@ describe("pdf-text", () => {
     expect(await selfCheck(pdfjs, good, A, null)).toBe(true);
     expect(await selfCheck(pdfjs, shifted, A, null)).toBe(false);
   });
+
+  it("selfCheck fails when the split bytes also show another person's CUIL", async () => {
+    // A payslip joined to a summary sheet (two other CUILs) or to the next payslip.
+    const bytes = await pdfWithPages([`CUIL ${A}`, `Resumen ${B} y 20-12345678-6`, `CUIL ${B}`]);
+    const [withSummary, withNext, alone] = await splitPdf(bytes, [
+      { pageFrom: 1, pageTo: 2 },
+      { pageFrom: 1, pageTo: 3 },
+      { pageFrom: 1, pageTo: 1 },
+    ]);
+    expect(await selfCheck(pdfjs, withSummary, A, null)).toBe(false);
+    expect(await selfCheck(pdfjs, withNext, A, null)).toBe(false);
+    expect(await selfCheck(pdfjs, alone, A, null)).toBe(true);
+  });
+
+  it("selfCheck without a CUIL (file number match) accepts only pages without CUILs", async () => {
+    const bytes = await pdfWithPages(["Legajo 7", `CUIL ${B}`]);
+    const [clean, other] = await splitPdf(bytes, [
+      { pageFrom: 1, pageTo: 1 },
+      { pageFrom: 1, pageTo: 2 },
+    ]);
+    expect(await selfCheck(pdfjs, clean, null, null)).toBe(true);
+    expect(await selfCheck(pdfjs, other, null, null)).toBe(false);
+  });
 });

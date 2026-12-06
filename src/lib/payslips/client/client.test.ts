@@ -64,6 +64,15 @@ describe("groupPages (decision 18)", () => {
     );
     expect(joined).toEqual({ pageFrom: 1, pageTo: 3, cuil: A, fileNumber: 7, reason: null });
   });
+
+  it("joining a page with several CUILs stays ambiguous (summary sheet)", () => {
+    const joined = joinGroups(
+      { pageFrom: 1, pageTo: 1, cuil: A, fileNumber: null, reason: null },
+      { pageFrom: 2, pageTo: 2, cuil: null, fileNumber: null, reason: "multiple_identifiers" },
+    );
+    expect(joined.reason).toBe("multiple_identifiers");
+    expect(joined.cuil).toBeNull();
+  });
 });
 
 describe("identifiers", () => {

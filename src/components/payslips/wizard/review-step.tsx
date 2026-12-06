@@ -120,17 +120,21 @@ export function ReviewStep({
           pageTo: self.pageTo ?? self.pageFrom,
           cuil: self.cuil,
           fileNumber: self.fileNumber,
-          reason: null,
+          reason: self.reason === "multiple_identifiers" ? self.reason : null,
         },
         {
           pageFrom: other.pageFrom,
           pageTo: other.pageTo ?? other.pageFrom,
           cuil: other.cuil,
           fileNumber: other.fileNumber,
-          reason: null,
+          reason: other.reason === "multiple_identifiers" ? other.reason : null,
         },
       );
       const keep = self.employee ? self : other;
+      // The assignment only survives when the joined pages carry the CUIL it was made with;
+      // otherwise (for example a file-number match joined to a page with an unknown CUIL) the
+      // reviewer has to assign it again.
+      const keepsMatch = keep.employee !== null && g.cuil === keep.cuil;
       const merged: ReviewItem = {
         ...keep,
         key: self.key,
@@ -138,8 +142,11 @@ export function ReviewStep({
         pageTo: g.pageTo,
         cuil: g.cuil,
         reason: g.reason,
-        status: g.reason ? "ambiguous" : keep.employee ? "assigned" : "unassigned",
-        why: g.reason ?? keep.why,
+        employee: keepsMatch ? keep.employee : null,
+        method: keepsMatch ? keep.method : null,
+        warnings: keepsMatch ? keep.warnings : [],
+        status: g.reason ? "ambiguous" : keepsMatch ? "assigned" : "unassigned",
+        why: g.reason ?? (keepsMatch ? keep.why : "not_found"),
       };
       const out = prev.filter((_, i) => i !== idx && i !== idx + dir);
       out.splice(Math.min(idx, idx + dir), 0, merged);

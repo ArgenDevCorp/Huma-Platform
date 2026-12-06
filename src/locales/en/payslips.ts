@@ -247,6 +247,9 @@ export default {
     replace: {
       title: "Replace payslip",
       hint: "Upload the corrected PDF; a new link is sent.",
+      multipleCuils: "The PDF shows more than one CUIL: upload only this person's payslip.",
+      confirmManual:
+        "No CUIL was found in the PDF. I checked it is this person's payslip and assign it manually.",
     },
     offline: { title: "Record paper signature", hint: "Upload the scanned signed payslip." },
     cancelBatch: { title: "Cancel batch", hint: "Every unsigned payslip is cancelled." },

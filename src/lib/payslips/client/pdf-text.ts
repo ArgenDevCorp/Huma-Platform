@@ -99,13 +99,20 @@ export async function textOfPdf(pdfjs: PdfJs, bytes: Uint8Array): Promise<PageTe
   }
 }
 
-/** True when the split bytes still show `cuil` on some page (decision 20). */
+/**
+ * True when the split bytes still show `cuil` on some page and no other person's CUIL on any
+ * page (decision 20). With `cuil` null (matched by file number without a CUIL) no CUIL at all
+ * may appear. A group made by `groupPages` never mixes two CUILs, so another CUIL here means a
+ * shifted cut or a join that pulled in someone else's page (for example a summary sheet).
+ */
 export async function selfCheck(
   pdfjs: PdfJs,
   blob: Blob,
-  cuil: string,
+  cuil: string | null,
   employerTaxId: string | null,
 ): Promise<boolean> {
   const pages = await textOfPdf(pdfjs, new Uint8Array(await blob.arrayBuffer()));
-  return pages.some((p) => pageIdentifiers(p, employerTaxId, null).cuils.includes(cuil));
+  const found = new Set(pages.flatMap((p) => pageIdentifiers(p, employerTaxId, null).cuils));
+  if (cuil !== null && !found.has(cuil)) return false;
+  return [...found].every((c) => c === cuil);
 }
