@@ -54,3 +54,32 @@ export type ResolvedBuddyKit =
       expiresAt: string | null;
     }
   | { status: "invalid" | "rate_limited" };
+
+/** B20 decision 23: reason codes of a suggested buddy (never languages, absence types or dates). */
+export const BUDDY_SUGGESTION_REASONS = [
+  "same_department",
+  "same_location",
+  "same_modality",
+  "shares_language",
+  "tenure_sweet_spot",
+  "tenure_senior",
+  "tenure_recent",
+  "same_position",
+  "experienced",
+  "available",
+  "load_1",
+  "load_2",
+  "away_first_week",
+] as const;
+export type BuddySuggestionReason = (typeof BUDDY_SUGGESTION_REASONS)[number];
+
+export type BuddySuggestion = {
+  employeeId: string;
+  name: string;
+  position: string | null;
+  departmentName: string | null;
+  locationName: string | null;
+  score: number;
+  load: number;
+  reasons: BuddySuggestionReason[];
+};

@@ -17,6 +17,7 @@ describe("mapDbError (design 1.1)", () => {
     [{ code: "P0001", message: "affects_current" }, "affects_current"],
     [{ code: "P0001", message: "effective_before_last_change" }, "effective_before_last_change"],
     [{ code: "P0001", message: "already_voided" }, "invalid_transition"],
+    [{ code: "P0001", message: "buddy_is_manager" }, "buddy_is_manager"],
     [
       { code: "23505", message: 'duplicate key "employee_compensations_one_per_day"' },
       "compensation_duplicate_day",

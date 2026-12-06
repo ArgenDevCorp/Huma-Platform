@@ -245,6 +245,8 @@ export const PEOPLE_ERROR_STATUS = {
   absence_overlap: 409,
   buddy_inactive: 409,
   buddy_no_work_email: 409,
+  // B20 decision 24: the leader cannot be the buddy.
+  buddy_is_manager: 409,
   kit_files_limit: 409,
   holiday_exists: 409,
   agreement_in_use: 409,

@@ -6,7 +6,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth.functions";
-import { assignBuddyInput, endBuddyInput, kitFileIdInput, saveKitInput } from "@/lib/buddy/schemas";
+import {
+  assignBuddyInput,
+  buddySuggestionsInput,
+  endBuddyInput,
+  kitFileIdInput,
+  saveKitInput,
+} from "@/lib/buddy/schemas";
 import { formDataValidator } from "@/lib/files/form-data";
 import type { PeopleContext } from "@/server/people/context";
 import type { Session } from "@/server/auth/session";
@@ -76,4 +82,12 @@ export const removeBuddyKitFileFn = createServerFn({ method: "POST" })
   .validator(validate(kitFileIdInput))
   .handler(({ data, context }) =>
     withBuddy(context.session, "edit", (s, c) => s.removeBuddyKitFile(c, data)),
+  );
+
+/** B20 decision 21: top 5 suggested buddies (onboarding:edit; the RPC checks again). */
+export const getBuddySuggestionsFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validate(buddySuggestionsInput))
+  .handler(({ data, context }) =>
+    withBuddy(context.session, "edit", (s, c) => s.getBuddySuggestions(c, data)),
   );

@@ -35,3 +35,5 @@ export const kitFileIdInput = z.object({ fileId: uuid });
 export const KIT_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 export const kitTokenInput = z.object({ token: z.string().regex(KIT_TOKEN) });
 export const kitFileTokenInput = z.object({ token: z.string().regex(KIT_TOKEN), fileId: uuid });
+
+export const buddySuggestionsInput = z.object({ employeeId: uuid });
