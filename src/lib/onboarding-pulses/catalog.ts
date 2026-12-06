@@ -119,7 +119,8 @@ export function buildPulseQuestions(input: {
   const name = cleanFirstName(input.subjectFirstName) || catalog.nameFallback;
   return specsFor(input.audience, input.stage, input.hasBuddy).map((s) => {
     // Plain replacement (no HTML is ever built from these texts; the page renders them as text).
-    const text = (texts[s.key ?? s.id] ?? "").replace(/\{name\}/g, name).slice(0, 300);
+    // A function replacer, so `$&`, `$'` or `` $` `` in a name are not replacement patterns.
+    const text = (texts[s.key ?? s.id] ?? "").replace(/\{name\}/g, () => name).slice(0, 300);
     return s.type === "text"
       ? { id: s.id, type: s.type, text }
       : { id: s.id, type: s.type, text, required: true };

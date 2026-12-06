@@ -29,15 +29,22 @@ export function usePulseResponses(employeeId: string | null, enabled: boolean) {
     staleTime: 0,
     gcTime: 0,
     retry: false,
+    // Each fetch writes `onboarding_pulse.responses_viewed`: only when the panel opens.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 
 export function usePulseMutations() {
   const { orgId } = useActiveOrg();
   const qc = useQueryClient();
+  // Never the responses: refetching them would write another `responses_viewed` audit row.
   const invalidate = () =>
     Promise.all([
-      qc.invalidateQueries({ queryKey: pulseKeys.all(orgId) }),
+      qc.invalidateQueries({
+        queryKey: pulseKeys.all(orgId),
+        predicate: (q) => q.queryKey[3] !== "responses",
+      }),
       qc.invalidateQueries({ queryKey: ["people", orgId, "onboarding-health"] }),
     ]);
   const save = useMutation({

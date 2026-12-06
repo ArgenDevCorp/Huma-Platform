@@ -416,7 +416,15 @@ export function HealthPanel({ canEdit }: { canEdit: boolean }) {
         <p>{t("onboardingHealth.limits.doneOn")}</p>
       </Card>
 
-      {canEdit && <PersonCheckins person={detail} onClose={() => setDetail(null)} />}
+      {canEdit && (
+        <PersonCheckins
+          // Fresh row after a refetch (e.g. a revoked link leaves the pending list).
+          person={
+            detail ? (h.people.find((p) => p.employeeId === detail.employeeId) ?? detail) : null
+          }
+          onClose={() => setDetail(null)}
+        />
+      )}
     </div>
   );
 }

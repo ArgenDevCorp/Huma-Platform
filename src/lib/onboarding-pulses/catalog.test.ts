@@ -109,6 +109,20 @@ describe("pulse catalog", () => {
     expect(qs[0].text).not.toContain("{name}");
   });
 
+  it("inserts names literally (no $& / $' replacement patterns)", () => {
+    for (const name of ["$&", "$'", "$`", "$$"]) {
+      const qs = buildPulseQuestions({
+        audience: "buddy",
+        stage: "first_week",
+        locale: "es",
+        subjectFirstName: name,
+        hasBuddy: true,
+      });
+      expect(qs[0].text).toContain(name);
+      expect(qs[0].text).not.toContain("{name}");
+    }
+  });
+
   it("cleans names", () => {
     expect(cleanFirstName("  Ana \n\t María  ")).toBe("Ana María");
     expect(cleanFirstName("x".repeat(100))).toHaveLength(60);
