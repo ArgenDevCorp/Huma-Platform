@@ -52,7 +52,11 @@ export async function notifyAssignments(
     console.error("absence_requests.notify_failed", error.code);
     return [];
   }
-  return Array.isArray(data) ? (data as NotifyResult[]) : [];
+  const out = Array.isArray(data) ? (data as NotifyResult[]) : [];
+  // A failed item is marked notified (no retry): count it so a silent miss is visible.
+  const failed = out.filter((r) => r.status === "failed").length;
+  if (failed > 0) console.error("absence_requests.notify_item_failed", failed);
+  return out;
 }
 
 /** Best effort after a portal write: a failure leaves the assignment to the cron sweep. */
@@ -79,7 +83,11 @@ export async function runAbsenceRequestsJob(
       p_now: now.toISOString(),
     });
     if (error) console.error("absence_requests.jobs_failed", error.code);
-    else maintenance = data;
+    else {
+      maintenance = data;
+      const failed = Number((data as { failed?: unknown } | null)?.failed ?? 0);
+      if (failed > 0) console.error("absence_requests.jobs_rows_failed", failed);
+    }
   }
   const { data, error } = await deps.rpc("absence_requests_pending_notifications", {
     p_limit: MAX_NOTIFY_BATCH,

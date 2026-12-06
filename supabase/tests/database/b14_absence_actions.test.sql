@@ -344,5 +344,16 @@ update public.employees set work_email = null where id = '50000000-0000-0000-000
 select pg_temp.as_service();
 select is(public.absence_action_resolve(pg_temp.h('tok71'), '10.0.0.7') ->> 'status', 'invalid', 'link dies without the work mail');
 
+-- vacation_warnings reaches the portal approver through the context (RLS hides the settings).
+select pg_temp.login('00000000-0000-0000-0000-0000000000c8');
+select is(public.absence_request_context('10000000-0000-0000-0000-000000000002', pg_temp.id('z3')) ->> 'vacationWarnings', 'true',
+  'context carries vacation_warnings on');
+select pg_temp.logout();
+update public.absence_request_settings set vacation_warnings = false where organization_id = '10000000-0000-0000-0000-000000000002';
+select pg_temp.login('00000000-0000-0000-0000-0000000000c8');
+select is(public.absence_request_context('10000000-0000-0000-0000-000000000002', pg_temp.id('z3')) ->> 'vacationWarnings', 'false',
+  'context carries vacation_warnings off');
+select pg_temp.logout();
+
 select * from finish();
 rollback;
