@@ -230,6 +230,12 @@ B6. Los valores de los campos a completar nunca se guardan: viajan en el pedido 
 el PDF. Generar pide `documents:edit` + `records:view`; guardar en el legajo, además,
 `records:edit` o `payroll:edit`; las plantillas con DNI o CUIL, `records:edit`.
 
+Pulsos de onboarding (B20): `onboarding_pulse_settings`, `onboarding_pulse_invitations` (token
+derivado HMAC, solo hash y nonce) y `onboarding_pulse_responses` (identificadas, retención de 24
+meses, purga del cron). Las respuestas se leen solo con `onboarding:edit` y cada lectura queda
+en la auditoría; la señal de atención (`onboarding_risk_state`) sale de reglas visibles, sin
+puntaje. Ver `docs/B20-DESIGN.md`.
+
 ## Cómo cargar los datos de demostración
 
 El script carga el roster de demostración (329 personas) en una organización **que ya
@@ -278,6 +284,9 @@ bun run admin:seed-demo -- --slug demo
 
 El script todavía no carga archivos ni documentos de ejemplo: en una organización recién
 sembrada, Legajos (carpetas estándar sin archivos) y Documentos empiezan vacíos.
+
+`seed-demo` también siembra check-ins de onboarding respondidos (paso 9b, `scripts/pulse-demo.ts`)
+para los ingresos recientes de la demo; la señal aparece después de `bun run cron:tick`.
 
 Ojo: los tests pgTAP (`bunx supabase test db`) asumen una base vacía. Corré
 `bunx supabase db reset` antes de correrlos si sembraste alguna organización.

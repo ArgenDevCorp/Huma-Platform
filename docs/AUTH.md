@@ -201,6 +201,14 @@ cuenta. El contrato técnico está en [`B3-DESIGN.md`](./B3-DESIGN.md) (sección
   onboarding) que ven en la campana los miembros con `onboarding:view`, junto a las
   notificaciones locales. No se manda mail (no hay SMTP).
 
+## Check-ins de onboarding públicos (B20)
+
+`/p/<token>` abre un check-in sin sesión con un link derivado (propósito `pulse`, firmado con
+`LINK_SIGNING_SECRET`); la base guarda solo hash y nonce, el link vence a los 14 días y se anula
+al responder o revocar. La página avisa que la respuesta es identificada. Las respuestas solo
+las leen miembros con `onboarding:edit` (auditado); con `onboarding:view` se ve el estado sin
+señal ni respuestas.
+
 ## Desarrollo local
 
 - Requiere Docker. En esta máquina Windows reserva los puertos 54298–54397, así que el

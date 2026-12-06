@@ -861,6 +861,12 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
 - ¿Mantener la encuesta anónima del primer mes junto al pulso del día 30?
 - ¿Cifrar los comentarios? ¿Bloquear que un miembro con rol `leader` lea respuestas?
 - ¿Asignación automática de buddy sin confirmación de RRHH (por defecto no)?
+- Parte 2 implementada con esos valores por defecto. Falta de tu lado: aprobar los textos
+  `DRAFT_LEGAL` (mails y aviso de la página `/p/`); sumar los pulsos a las secciones de
+  privacidad y seguridad de las páginas legales; confirmar la cuota de Resend (un mail por pulso
+  y recordatorio); medir el CPU del tick `onboarding.tick` en staging (si pasa el límite hace
+  falta Workers Paid); excluir `/p/*` de Cloudflare Access si staging queda detrás de Access;
+  smoke en staging (E2E T11).
 
 ### B21 — Passkeys y SSO
 

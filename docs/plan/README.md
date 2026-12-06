@@ -133,7 +133,9 @@ la regla de "Migraciones entre bloques" de abajo.
     pendiente ([`B19-DESIGN.md`](../B19-DESIGN.md)).
 18. **B20 Pulsos de onboarding y buddy:** usa los días libres de B17 y suma sus fuentes a la
     línea de tiempo de B19. Los pulsos identificados esperan la aprobación de tu abogado; la
-    parte D (ranking de buddy) se puede adelantar sola.
+    parte D (ranking de buddy) se puede adelantar sola. Estado: parte 1 (DB) en `develop`; parte 2
+    (T4 a T7, T9, T10, T14) implementada con los valores por defecto; quedan T11 en staging, T12 y
+    lo legal ([`B20-DESIGN.md`](../B20-DESIGN.md)).
 19. **B21 Passkeys y SSO:** depende de tus pasos U1 a U4 (apps de Google y Microsoft, cuentas de
     prueba) y del dominio definitivo. Va después de B14 para hacer una sola vez los cruces del
     portal (`finishSignIn`, `accept_portal`, `sso_satisfied`). La parte A (passkeys) se puede
