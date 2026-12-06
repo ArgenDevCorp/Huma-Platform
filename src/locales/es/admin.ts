@@ -26,6 +26,7 @@ export default {
     surveys: "Encuestas",
     templates: "Plantillas",
     absences: "Ausencias",
+    payslips: "Recibos de sueldo",
     admin: "Administración",
     settings: "Ajustes",
   },
@@ -200,6 +201,8 @@ export default {
     initialPerms: "Permisos iniciales",
     initialPermsHint: "Se aplican cuando la persona acepta la invitación.",
     preset: "Perfil de permisos",
+    payslipsPresetHint:
+      "Recibos de sueldo muestra sueldos: Solo lectura y Líder no lo incluyen. Los miembros que ya existían no reciben este permiso hasta que se lo des (si tenían RR.HH., ahora figuran como Personalizado).",
     presets: {
       read_only: "Solo lectura",
       hr: "RR.HH.",

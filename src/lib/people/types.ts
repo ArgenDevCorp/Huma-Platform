@@ -87,6 +87,7 @@ export const APP_MODULES = [
   "payroll",
   "records",
   "documents",
+  "payslips",
   "offboarding",
   "calendar",
   "analytics",

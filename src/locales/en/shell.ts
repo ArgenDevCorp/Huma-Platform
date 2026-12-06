@@ -11,6 +11,7 @@ export default {
     surveys: "Surveys",
     templates: "Templates",
     absences: "Absences",
+    payslips: "Payslips",
     admin: "Administration",
     people: "People",
     orgChart: "Org chart",

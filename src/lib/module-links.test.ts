@@ -11,6 +11,7 @@ const access = {
 describe("moduleForPath", () => {
   it("maps dashboard paths to modules", () => {
     expect(moduleForPath("/dashboard/calendar")).toBe("calendar");
+    expect(moduleForPath("/dashboard/payslips")).toBe("payslips");
     expect(moduleForPath("/dashboard/onboarding?person=1")).toBe("onboarding");
     expect(moduleForPath("/dashboard")).toBeNull();
     expect(moduleForPath("/dashboard/unknown")).toBeNull();
