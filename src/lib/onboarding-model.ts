@@ -7,6 +7,9 @@ import {
 } from "@/lib/sample-data";
 import { translate } from "@/lib/i18n";
 
+// B20: lives in its own module (no i18n) so the cron can import it outside Vite.
+export { checklistFor } from "@/lib/onboarding-checklist";
+
 export function validIsoDate(value: string): boolean {
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -16,30 +19,6 @@ export function validIsoDate(value: string): boolean {
 }
 export function validTask(task: { title: string; area: string; due: string }) {
   return Boolean(task.title.trim() && task.area.trim() && validIsoDate(task.due));
-}
-export function checklistFor(joined: string): OnbPhase[] {
-  const offsets: Record<number, number> = {
-    101: -3,
-    102: -2,
-    103: -1,
-    104: -1,
-    201: 0,
-    202: 0,
-    203: 0,
-    301: 4,
-    302: 7,
-    401: 30,
-    402: 60,
-  };
-  return onboardingPhases.map((phase) => ({
-    ...phase,
-    steps: phase.steps.map((step) => {
-      const d = new Date(`${joined}T12:00:00Z`);
-      d.setUTCDate(d.getUTCDate() + (offsets[step.id] ?? 0));
-      // Each employee starts their own checklist with no completed tasks.
-      return { ...step, area: step.owner, due: d.toISOString().slice(0, 10), done: false };
-    }),
-  }));
 }
 /** Each person's own offboarding checklist, with dates relative to their last day. */
 export function offboardingChecklistFor(exitDate: string): OnbPhase[] {

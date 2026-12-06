@@ -5,7 +5,7 @@
  * Runs before `email.drain`, so what it enqueues leaves in the same tick. Each step catches its
  * own errors; logs carry counts and codes only (never tokens, hashes or employee ids).
  */
-import { checklistFor } from "@/lib/onboarding-model";
+import { checklistFor } from "@/lib/onboarding-checklist";
 import {
   buildPulseQuestions,
   isPulseAudience,
