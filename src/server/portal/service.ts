@@ -20,6 +20,8 @@ export function toPortalMe(r: Raw): PortalMe {
     stage: str(r.stage),
     managerName: strOrNull(r.managerName),
     hasReports: r.hasReports === true,
+    pendingApprovals: Number(r.pendingApprovals ?? 0) || 0,
+    delegatedToMe: r.delegatedToMe === true,
     organization: {
       id: str(org.id),
       name: str(org.name),

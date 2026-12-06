@@ -54,10 +54,10 @@ type Raw = Record<string, unknown>;
 
 const TYPE_COLUMNS =
   "id, key, name, color, paid, counts_against_balance, requires_proof, counts_as_worked, " +
-  "sort_order, archived_at";
+  "sort_order, archived_at, self_service, min_notice_days, min_request_days";
 const ABSENCE_COLUMNS =
   "id, employee_id, type_id, start_on, end_on, half_day, notes, proof_file_id, version, " +
-  "cancelled_at, created_at";
+  "cancelled_at, created_at, request_id";
 
 const PROOF_TYPES = RECORD_FILE_TYPES.filter((t) => ["pdf", "png", "jpeg", "webp"].includes(t));
 
@@ -83,6 +83,10 @@ export function toAbsenceType(r: Raw): AbsenceType {
     countsAsWorked: r.counts_as_worked !== false,
     sortOrder: Number(r.sort_order ?? 100),
     archived: r.archived_at !== null && r.archived_at !== undefined,
+    selfService:
+      r.self_service === "request" || r.self_service === "notice" ? r.self_service : "hr_only",
+    minNoticeDays: Number(r.min_notice_days ?? 0),
+    minRequestDays: Number(r.min_request_days ?? 0),
   };
 }
 
@@ -198,6 +202,7 @@ export async function listAbsences(
         halfDay: halfDay(r.half_day),
         notes: str(r.notes),
         proofFileId: str(r.proof_file_id),
+        requestId: str(r.request_id),
         version: Number(r.version ?? 1),
         cancelled: r.cancelled_at !== null && r.cancelled_at !== undefined,
         createdAt: String(r.created_at),

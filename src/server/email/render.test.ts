@@ -209,3 +209,75 @@ describe("rich template bodies", () => {
     expect(out.html).toContain('<p style="margin:0 0 16px">Hola &lt;b&gt;</p>');
   });
 });
+
+describe("absence request mails (B14 part B)", () => {
+  const params = {
+    requesterName: "Eva Uno",
+    requestKind: "request",
+    typeName: "Vacaciones",
+    startOn: "2027-03-01",
+    endOn: "2027-03-07",
+    halfDay: "none",
+  };
+
+  it("pending with the approval link", () => {
+    const out = renderEmail(ctx({ kind: "absence_request_pending", params }), {
+      appUrl: APP,
+      linkUrl: `${APP}/r/${"A".repeat(43)}`,
+    });
+    expect(out.subject).toContain("Eva Uno");
+    expect(out.subject).toContain("Vacaciones");
+    expect(out.html).toContain(`${APP}/r/`);
+  });
+
+  it("pending without link points to the portal", () => {
+    const out = renderEmail(ctx({ kind: "absence_request_pending", params }), { appUrl: APP });
+    expect(out.html).toContain(`${APP}/portal/team`);
+    expect(out.html).not.toContain("/r/");
+  });
+
+  it("a notice to the manager never names the type", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "absence_notice",
+        params: { ...params, requestKind: "notice", typeName: "Enfermedad" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject + out.html + out.text).not.toContain("Enfermedad");
+  });
+
+  it("decided carries the decision and the comment", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "absence_request_decided",
+        params: { ...params, status: "rejected", deciderName: "Leo", decisionComment: "Cierre" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).toContain("no fue aprobado");
+    expect(out.text).toContain("Cierre");
+  });
+
+  it("escapes names and comments and keeps the subject on one line (T10)", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "absence_request_decided",
+        params: {
+          ...params,
+          requesterName: 'Eva <img src=x onerror="a()">\r\nBcc: x@evil.test',
+          typeName: "Vac<b>aciones</b>",
+          status: "rejected",
+          deciderName: "Leo <script>",
+          decisionComment: "No <script>alert(1)</script>\nSubject: otro",
+        },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).not.toMatch(/[\r\n]/);
+    expect(out.html).not.toContain("<script>");
+    expect(out.html).not.toContain("<img");
+    expect(out.html).not.toContain("<b>aciones");
+    expect(out.html).toContain("&lt;script&gt;");
+  });
+});

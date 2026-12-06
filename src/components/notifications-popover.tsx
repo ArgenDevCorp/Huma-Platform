@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileSignature } from "lucide-react";
+import { CalendarClock, FileSignature } from "lucide-react";
 import { clear, markAllRead, markRead, useNotifications } from "@/lib/notification-store";
 import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -51,25 +51,57 @@ function formatWhen(
   return t("shell.notifications.dateAt", { date, time });
 }
 
+/**
+ * One entry per server kind: text, icon and route (B14 generalized it; B15 and B20 add theirs).
+ * Kinds without an entry never reach here: `toOrgNotificationRow` drops unknown kinds.
+ */
+const SERVER_KINDS: Record<
+  OrgNotificationRow["kind"],
+  (
+    n: OrgNotificationRow,
+    name: string,
+    t: (key: string, vars?: Record<string, string | number>) => string,
+  ) => Pick<Notif, "icon" | "title" | "body" | "to">
+> = {
+  preboarding_submitted: (n, name, t) => {
+    const files = n.params.files ?? 0;
+    return {
+      icon: UserPlus,
+      title: t("shell.notifications.preboardingSubmittedTitle"),
+      body:
+        files > 0
+          ? t("shell.notifications.preboardingSubmittedBody", { name, count: files })
+          : t("shell.notifications.preboardingSubmittedBodyNoFiles", { name }),
+      to: "/dashboard/onboarding",
+    };
+  },
+  absence_request_hr: (_n, name, t) => ({
+    icon: CalendarClock,
+    title: t("absenceRequestsHr.tab"),
+    body: t("absenceRequestsHr.notifications.absence_request_hr", { employee: name }),
+    to: "/dashboard/absences",
+  }),
+  // Never the absence type (it may be a sick leave).
+  absence_notice: (_n, name, t) => ({
+    icon: CalendarClock,
+    title: t("absenceRequests.notice"),
+    body: t("absenceRequestsHr.notifications.absence_notice", { employee: name }),
+    to: "/dashboard/absences",
+  }),
+};
+
 function serverNotif(
   n: OrgNotificationRow,
   lang: Lang,
   t: (key: string, vars?: Record<string, string | number>) => string,
 ): Notif {
   const name = n.params.employeeName?.trim() || t("shell.notifications.someone");
-  const files = n.params.files ?? 0;
   return {
     id: n.id,
     origin: "server",
-    icon: UserPlus,
-    title: t("shell.notifications.preboardingSubmittedTitle"),
-    body:
-      files > 0
-        ? t("shell.notifications.preboardingSubmittedBody", { name, count: files })
-        : t("shell.notifications.preboardingSubmittedBodyNoFiles", { name }),
+    ...SERVER_KINDS[n.kind](n, name, t),
     time: formatWhen(n.createdAt, lang, t),
     read: n.read,
-    to: "/dashboard/onboarding",
   };
 }
 

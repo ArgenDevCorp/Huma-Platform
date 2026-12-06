@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { absenceDays, calendarDays, weekdaysBetween, wholeYears } from "./vacation-balance";
+import {
+  absenceDays,
+  calendarDays,
+  checkAgainstMinimum,
+  weekdaysBetween,
+  wholeYears,
+} from "./vacation-balance";
 
 const vac = (
   startOn: string,
@@ -33,5 +39,16 @@ describe("helpers", () => {
     expect(wholeYears("2021-12-31", "2026-12-31")).toBe(5);
     expect(wholeYears("2022-01-01", "2026-12-31")).toBe(4);
     expect(wholeYears("2024-02-29", "2026-12-31")).toBe(2);
+  });
+});
+
+describe("checkAgainstMinimum (B14 decision 8)", () => {
+  it("warns below the minimum and not at or above it", () => {
+    expect(checkAgainstMinimum(6, 7).below).toBe(true);
+    expect(checkAgainstMinimum(6.5, 7).below).toBe(true);
+    expect(checkAgainstMinimum(7, 7).below).toBe(false);
+  });
+  it("never warns without a minimum", () => {
+    expect(checkAgainstMinimum(1, 0).below).toBe(false);
   });
 });

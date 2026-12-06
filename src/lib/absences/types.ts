@@ -32,6 +32,10 @@ export type AbsenceType = {
   countsAsWorked: boolean;
   sortOrder: number;
   archived: boolean;
+  /** B14 part B: how the portal may use the type, notice in days and minimum per request. */
+  selfService: "hr_only" | "request" | "notice";
+  minNoticeDays: number;
+  minRequestDays: number;
 };
 
 /** One absence as the module (absences:view) sees it. */
@@ -51,6 +55,8 @@ export type Absence = {
   version: number;
   cancelled: boolean;
   createdAt: string;
+  /** B14 part B: the absence came from an employee request. */
+  requestId: string | null;
 };
 
 /**

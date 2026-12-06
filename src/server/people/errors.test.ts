@@ -109,3 +109,24 @@ describe("toRosterRow", () => {
     });
   });
 });
+
+describe("mapDbError (B14 part B)", () => {
+  it.each([
+    "request_overlap",
+    "notice_too_short",
+    "below_min_days",
+    "over_balance",
+    "self_approval",
+    "portal_disabled",
+    "too_many_pending",
+    "rate_limited",
+    "blackout_blocked",
+    "delegation_overlap",
+  ] as const)("maps P0001 %s", (code) => {
+    expect(mapDbError({ code: "P0001", message: code })).toBe(code);
+  });
+
+  it("keeps 22023 as invalid", () => {
+    expect(mapDbError({ code: "22023", message: "invalid type" })).toBe("invalid");
+  });
+});

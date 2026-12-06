@@ -14,6 +14,7 @@ import { useOrgToday } from "@/lib/people/hooks";
 import { useEmployeeRegime } from "@/lib/labor-agreements/hooks";
 import { AbsenceDialog } from "./absence-dialog";
 import { AbsenceList } from "./absence-list";
+import { RecordRequests } from "@/components/absence-requests/record-requests";
 import { BalanceTable, type BalanceRow } from "./balances";
 
 /** One line with the person's regime (agreement and province), decision 13. */
@@ -110,6 +111,7 @@ export function RecordAbsences({ employeeId, name }: { employeeId: string; name:
               )
             )}
           </div>
+          <RecordRequests employeeId={employeeId} />
           <div>
             <p className="text-xs font-semibold uppercase text-muted-foreground">
               {t("absences.record.history")}

@@ -14,6 +14,7 @@ import { getScanner } from "../files/scanner";
 import { runEvidenceJob } from "../signatures/evidence";
 import { defaultSurveyTickDeps, runSurveyTick } from "../surveys/tick";
 import { defaultPurgeDeps, purgeOrphanPortalUsers } from "../portal/purge";
+import { defaultAbsenceJobDeps, runAbsenceRequestsJob } from "../absence-requests/job";
 
 export type CronJob = {
   name: string;
@@ -37,6 +38,13 @@ export const cronJobs: CronJob[] = [
   },
   // B15: payslip dispatch, reminders and draft purge (before the drain).
   ...payslipJobs,
+  // B14 part B: approval mails of new assignments; escalation and reminders at minute 10.
+  {
+    name: "absence_requests.run",
+    shouldRun: () => true,
+    budgetMs: 15_000,
+    run: (now) => runAbsenceRequestsJob(defaultAbsenceJobDeps(), now),
+  },
   {
     name: "email.drain",
     shouldRun: () => true,

@@ -56,3 +56,15 @@ export function wholeYears(hireDate: string, onDate: string): number {
   if (m < hm || (m === hm && d < hd)) years--;
   return Math.max(0, years);
 }
+
+/**
+ * B14 decision 8: HR may load fewer days than the type minimum per request (it is a portal
+ * rule), but the dialog warns and asks to confirm. `min = 0` means no minimum.
+ */
+export function checkAgainstMinimum(
+  days: number,
+  minRequestDays: number,
+): { below: boolean; days: number; min: number } {
+  const min = Math.max(0, minRequestDays || 0);
+  return { below: min > 0 && days > 0 && days < min, days, min };
+}

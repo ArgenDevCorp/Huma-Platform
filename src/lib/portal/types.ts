@@ -17,6 +17,9 @@ export type PortalMe = {
   stage: string;
   managerName: string | null;
   hasReports: boolean;
+  /** B14 part B: open approvals assigned to me and an active delegation to me (decision 28). */
+  pendingApprovals: number;
+  delegatedToMe: boolean;
   organization: {
     id: string;
     name: string;

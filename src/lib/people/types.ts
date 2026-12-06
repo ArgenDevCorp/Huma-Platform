@@ -260,6 +260,17 @@ export const PEOPLE_ERROR_STATUS = {
   affects_current: 409,
   effective_before_last_change: 409,
   compensation_duplicate_day: 409,
+  // B14 part B: absence requests.
+  request_overlap: 409,
+  notice_too_short: 409,
+  below_min_days: 409,
+  over_balance: 409,
+  self_approval: 409,
+  portal_disabled: 403,
+  too_many_pending: 409,
+  rate_limited: 429,
+  blackout_blocked: 409,
+  delegation_overlap: 409,
   failed: 500,
   encryption_unavailable: 503,
 } as const;

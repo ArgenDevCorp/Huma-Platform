@@ -30,6 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n";
 import { useAbsenceMutations, useDebounced, usePreviewAbsenceDays } from "@/lib/absences/hooks";
 import { HALF_DAYS, type Absence, type AbsenceType, type HalfDay } from "@/lib/absences/types";
+import { checkAgainstMinimum } from "@/lib/absences/vacation-balance";
 import { peopleErrorCode } from "@/lib/people/types";
 import { ALLOWED_FILE_TYPES } from "@/lib/files/limits";
 import { useCoverageCheck } from "@/lib/coverage/hooks";
@@ -38,7 +39,7 @@ import type { CoverageCheckInput } from "@/lib/coverage/types";
 import { CoverageImpact } from "@/components/coverage/coverage-impact";
 import { absenceTypeLabel, formatDay, formatDays, NativeSelect } from "./shared";
 
-type ConfirmReason = "balance" | "coverage";
+type ConfirmReason = "balance" | "coverage" | "minimum";
 
 const PROOF_ACCEPT = (["pdf", "png", "jpeg", "webp"] as const)
   .flatMap((t) => [
@@ -134,6 +135,11 @@ export function AbsenceDialog({
           exceeds: previewCurrent.warnings.includes("exceeds_balance"),
         }
       : null;
+  // B14 decision 8: below the type minimum per request HR is warned (never blocked).
+  const minimum = checkAgainstMinimum(
+    requested || (previewCurrent?.calendarDays ?? 0),
+    selectedType?.minRequestDays ?? 0,
+  );
   const pending = create.isPending || update.isPending || attachProof.isPending;
 
   // Coverage what-if (B18, decision 22): debounced 300 ms, only with a person and a valid range.
@@ -172,6 +178,7 @@ export function AbsenceDialog({
     if (!confirmed) {
       const reasons: ConfirmReason[] = [];
       if (check?.exceeds) reasons.push("balance");
+      if (minimum.below) reasons.push("minimum");
       if (needsCoverageConfirmation(coverageCurrent, selectedType)) reasons.push("coverage");
       if (reasons.length) return setConfirmReasons(reasons);
     }
@@ -307,6 +314,14 @@ export function AbsenceDialog({
                   : "space-y-1 rounded-md border bg-muted/40 p-3 text-sm"
               }
             >
+              {minimum.below && (
+                <p className="font-medium text-amber-700 dark:text-amber-400">
+                  {t("absenceRequestsHr.minimum.below", {
+                    days: formatDays(minimum.days, lang),
+                    min: formatDays(minimum.min, lang),
+                  })}
+                </p>
+              )}
               {preview.isError ? (
                 <p className="text-destructive">
                   {t("absences.preview.error", {
@@ -447,6 +462,14 @@ export function AbsenceDialog({
                   </p>
                 )}
                 {confirmReasons.includes("coverage") && <p>{t("coverageCheck.confirmCoverage")}</p>}
+                {confirmReasons.includes("minimum") && (
+                  <p>
+                    {t("absenceRequestsHr.minimum.below", {
+                      days: formatDays(minimum.days, lang),
+                      min: formatDays(minimum.min, lang),
+                    })}
+                  </p>
+                )}
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

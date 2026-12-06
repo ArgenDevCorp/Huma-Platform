@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "../supabase";
 import type { OutboxRow } from "./context";
 import { isLeaderAlertContext, mergeLeaderAlertVars } from "./leader-alert-render";
+import { isAbsenceRequestContext, mergeAbsenceRequestVars } from "./absence-request-render";
 import {
   isPayslipEscalationContext,
   mergePayslipEscalationVars,
@@ -86,6 +87,13 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
         return mergePayslipEscalationVars(
           ctx,
           await call<unknown>("payslip_escalation_render_vars", { p_id: id }),
+        );
+      }
+      // B14 part B: absence request mails read names, dates and the decision at render time.
+      if (isAbsenceRequestContext(ctx)) {
+        return mergeAbsenceRequestVars(
+          ctx,
+          await call<unknown>("absence_request_render_vars", { p_outbox_id: id }),
         );
       }
       // B13 part C: leader alerts add the collaborator's variables (separate RPC so the shared

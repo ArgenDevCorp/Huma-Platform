@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { HrRequestsTab } from "@/components/absence-requests/hr-requests-tab";
 import { CoverageHeatmap } from "@/components/coverage/coverage-heatmap";
 import { AbsenceDialog } from "@/components/absences/absence-dialog";
 import { AbsenceList } from "@/components/absences/absence-list";
@@ -65,7 +66,7 @@ export const Route = createFileRoute("/dashboard/absences")({
 
 function AbsencesPage() {
   const { t } = useT();
-  const { canView, canWrite } = useAbsenceAccess();
+  const { canView, canWrite, canManageTypes } = useAbsenceAccess();
   const today = useOrgToday();
   const initial = monthRange(today);
   const [from, setFrom] = useState(initial.from);
@@ -183,6 +184,7 @@ function AbsencesPage() {
           <TabsTrigger value="list">{t("absences.tabs.list")}</TabsTrigger>
           <TabsTrigger value="balances">{t("absences.tabs.balances")}</TabsTrigger>
           <TabsTrigger value="coverage">{t("coverage.view")}</TabsTrigger>
+          <TabsTrigger value="requests">{t("absenceRequestsHr.tab")}</TabsTrigger>
         </TabsList>
         <TabsContent value="list" className="mt-4">
           <Card className="space-y-4 p-4">
@@ -332,6 +334,15 @@ function AbsencesPage() {
             locations={catalog.locations}
             initialMonth={{ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) - 1 }}
             today={today}
+          />
+        </TabsContent>
+        <TabsContent value="requests" className="mt-4">
+          <HrRequestsTab
+            orgId={orgId}
+            canEdit={canManageTypes}
+            types={typeList}
+            departments={catalog.departments}
+            employees={employees}
           />
         </TabsContent>
       </Tabs>

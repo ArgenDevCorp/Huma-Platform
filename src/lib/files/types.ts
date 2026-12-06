@@ -86,7 +86,12 @@ export type DocumentRow = {
   viewedAt?: string;
 };
 
-export const ORG_NOTIFICATION_KINDS = ["preboarding_submitted"] as const;
+/** Kinds the client renders; unknown kinds are ignored (B14 generalized the bell). */
+export const ORG_NOTIFICATION_KINDS = [
+  "preboarding_submitted",
+  "absence_request_hr",
+  "absence_notice",
+] as const;
 export type OrgNotificationKind = (typeof ORG_NOTIFICATION_KINDS)[number];
 
 export type OrgNotificationRow = {
@@ -94,7 +99,14 @@ export type OrgNotificationRow = {
   kind: OrgNotificationKind;
   employeeId: string | null;
   /** Data for the i18n message, never rendered text: `{ employeeName, files, fields }`. */
-  params: { employeeName?: string; files?: number; fields?: number };
+  params: {
+    employeeName?: string;
+    files?: number;
+    fields?: number;
+    /** B14: dates of the request or notice (never the absence type). */
+    startOn?: string;
+    endOn?: string;
+  };
   createdAt: string;
   read: boolean;
 };

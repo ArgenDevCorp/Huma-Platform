@@ -105,6 +105,11 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "absence_types", scope: "org", orderBy: ["id"] },
   { table: "absences", scope: "org", orderBy: ["id"] },
   { table: "absence_balance_adjustments", scope: "org", orderBy: ["id"] },
+  // B14 part B: absence requests, their approval steps and delegations.
+  { table: "absence_request_settings", scope: "org", orderBy: ["organization_id"] },
+  { table: "absence_requests", scope: "org", orderBy: ["id"] },
+  { table: "absence_request_assignments", scope: "org", orderBy: ["id"] },
+  { table: "absence_approval_delegations", scope: "org", orderBy: ["id"] },
   // B13 part B: onboarding buddies and the company buddy kit.
   { table: "onboarding_buddies", scope: "org", orderBy: ["id"] },
   { table: "onboarding_buddy_kits", scope: "org", orderBy: ["organization_id"] },
@@ -170,6 +175,7 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   onboarding_buddy_links: "buddy kit link hashes and nonces: credentials, never exported",
   holidays: "global reference catalog (B17), identical for every organization",
   holiday_regions: "global reference catalog (B17), identical for every organization",
+  absence_action_links: "approval link hashes and nonces: credentials, never exported",
   survey_invitations: "links people with survey campaigns; tokens are never exported",
 };
 
