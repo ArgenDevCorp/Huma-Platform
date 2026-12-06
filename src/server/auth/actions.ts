@@ -16,7 +16,7 @@ import { writeAudit } from "./audit";
 import { createAuthClient } from "./clients";
 import { clearAuthCookies, readActiveOrg, writeActiveOrg, writeTokens } from "./cookies";
 import { sha256Hex } from "./crypto";
-import { getSession, type MemberRole } from "./session";
+import { getSession, type MemberRole, type Session } from "./session";
 import { clientIp } from "../request-ip";
 import {
   authSubjects,
@@ -71,7 +71,7 @@ type Guard =
  * Runs the three layers of decision 2 before an auth attempt: edge burst barrier, strict
  * counters, and Turnstile when required. Fails closed when the counters cannot be read.
  */
-async function guardAttempt(
+export async function guardAttempt(
   scope: AuthScope,
   email: string | null,
   captchaToken: string | undefined,
@@ -100,7 +100,7 @@ async function guardAttempt(
 }
 
 /** Counts a failure and tells whether the next attempt needs the widget. */
-async function failAttempt(scope: AuthScope, subjects: AuthSubjects): Promise<boolean> {
+export async function failAttempt(scope: AuthScope, subjects: AuthSubjects): Promise<boolean> {
   const admin = createAdminClient();
   try {
     await recordAuthFailure(admin, scope, subjects);
@@ -115,11 +115,27 @@ function isRateLimited(error: { status?: number; code?: string } | null): boolea
   return !!error && (error.status === 429 || error.code === "over_request_rate_limit");
 }
 
+/** Where a signed-in user lands: the dashboard for members, the portal for portal-only users. */
+export type HomePath = "/dashboard" | "/portal";
+
+export function homeFor(session: Pick<Session, "memberships" | "employeeAccounts">): HomePath {
+  return session.memberships.length === 0 && session.employeeAccounts.length > 0
+    ? "/portal"
+    : "/dashboard";
+}
+
+/** Organization for auth audit rows: the active membership, else the first portal account. */
+export function auditOrgFor(
+  session: Pick<Session, "activeOrganizationId" | "employeeAccounts">,
+): string | null {
+  return session.activeOrganizationId ?? session.employeeAccounts[0]?.organizationId ?? null;
+}
+
 export async function login(
   email: string,
   password: string,
   captchaToken?: string,
-): Promise<GuardedResult<LoginError>> {
+): Promise<{ ok: true; home: HomePath } | { ok: false; error: LoginError; captcha: boolean }> {
   const guard = await guardAttempt("login", email, captchaToken);
   if (!guard.ok) return guard;
   const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
@@ -136,20 +152,20 @@ export async function login(
     accessToken: data.session.access_token,
     refreshToken: data.session.refresh_token,
   });
-  if (!session || session.memberships.length === 0) {
-    // Authenticated but not an active member of any organization: nothing to show.
+  if (!session || (session.memberships.length === 0 && session.employeeAccounts.length === 0)) {
+    // Authenticated but neither an active member nor a portal account (B14): nothing to show.
     if (session) await createAdminClient().auth.admin.signOut(session.accessToken, "local");
     clearAuthCookies();
     return { ok: false, error: "no_access", captcha: false };
   }
   await writeAudit({
-    organizationId: session.activeOrganizationId,
+    organizationId: auditOrgFor(session),
     actorUserId: session.user.id,
     action: "auth.login",
     targetType: "user",
     targetId: session.user.id,
   });
-  return { ok: true };
+  return { ok: true, home: homeFor(session) };
 }
 
 export async function logout(): Promise<void> {
@@ -159,7 +175,7 @@ export async function logout(): Promise<void> {
     const { error } = await createAdminClient().auth.admin.signOut(session.accessToken, "local");
     if (error) console.error("logout: revoke failed", error.message);
     await writeAudit({
-      organizationId: session.activeOrganizationId,
+      organizationId: auditOrgFor(session),
       actorUserId: session.user.id,
       action: "auth.logout",
       targetType: "user",

@@ -20,6 +20,7 @@ import {
   type LucideIcon,
   UserRound,
   Network,
+  IdCard,
 } from "lucide-react";
 import {
   Sheet,
@@ -378,6 +379,16 @@ export function DashboardShell() {
           <div className="hidden lg:block" />
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
+            {/* B14: a member linked to a record of the active org also uses the portal. */}
+            {session.employeeAccounts.some((a) => a.organizationId === activeOrgId) ? (
+              <Link
+                to="/portal"
+                className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <IdCard className="h-4 w-4" />
+                <span className="hidden sm:inline">{t("portal.shell.myPortal")}</span>
+              </Link>
+            ) : null}
             <NotificationsPopover />
             <Link
               to="/dashboard/account"

@@ -114,6 +114,14 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "labor_agreement_days", scope: "org", orderBy: ["id"] },
   { table: "employee_labor_agreements", scope: "org", orderBy: ["id"] },
   { table: "labor_agreement_defaults", scope: "org", orderBy: ["id"] },
+  // B14 part A: employee portal accounts and invitations (tokens never exported).
+  { table: "employee_accounts", scope: "org", orderBy: ["id"] },
+  {
+    table: "portal_invitations",
+    scope: "org",
+    omit: ["token_hash", "token_nonce"],
+    orderBy: ["id"],
+  },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 
@@ -406,16 +414,25 @@ export function deleteConfirmError(input: DeleteConfirmInput): string | null {
 }
 
 /**
- * Users to delete with the organization (opt-in): members of this org with no membership in
- * any other organization.
+ * Users to delete with the organization (opt-in): members of this org, or users whose only
+ * link was a portal account of this org (B14, decision 5), with no membership in any other
+ * organization and no live portal account in another one.
  */
 export function orphanUsers(
-  orgMembers: readonly string[],
+  orgUsers: readonly string[],
   memberships: readonly { user_id: string; organization_id: string }[],
   organizationId: string,
+  accounts: readonly {
+    user_id: string;
+    organization_id: string;
+    revoked_at: string | null;
+  }[] = [],
 ): string[] {
-  const elsewhere = new Set(
-    memberships.filter((m) => m.organization_id !== organizationId).map((m) => m.user_id),
-  );
-  return [...new Set(orgMembers)].filter((u) => !elsewhere.has(u)).sort();
+  const elsewhere = new Set([
+    ...memberships.filter((m) => m.organization_id !== organizationId).map((m) => m.user_id),
+    ...accounts
+      .filter((a) => a.organization_id !== organizationId && a.revoked_at === null)
+      .map((a) => a.user_id),
+  ]);
+  return [...new Set(orgUsers)].filter((u) => !elsewhere.has(u)).sort();
 }

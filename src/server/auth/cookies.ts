@@ -3,6 +3,8 @@ import { deleteCookie, getCookie, getRequestUrl, setCookie } from "@tanstack/rea
 export const ACCESS_COOKIE = "huma-at";
 export const REFRESH_COOKIE = "huma-rt";
 export const ORG_COOKIE = "huma-org";
+/** Active organization of the employee portal (B14); separate from huma-org on purpose. */
+export const PORTAL_ORG_COOKIE = "huma-portal-org";
 
 /** Refresh tokens (and so the session) live at most this long without activity. */
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -47,7 +49,17 @@ export function writeActiveOrg(orgId: string): void {
   setCookie(ORG_COOKIE, orgId, { ...baseOptions(), maxAge: SESSION_MAX_AGE });
 }
 
+export function readPortalOrg(): string | undefined {
+  return getCookie(PORTAL_ORG_COOKIE);
+}
+
+export function writePortalOrg(orgId: string): void {
+  setCookie(PORTAL_ORG_COOKIE, orgId, { ...baseOptions(), maxAge: SESSION_MAX_AGE });
+}
+
 export function clearAuthCookies(): void {
   const opts = baseOptions();
-  for (const name of [ACCESS_COOKIE, REFRESH_COOKIE, ORG_COOKIE]) deleteCookie(name, opts);
+  for (const name of [ACCESS_COOKIE, REFRESH_COOKIE, ORG_COOKIE, PORTAL_ORG_COOKIE]) {
+    deleteCookie(name, opts);
+  }
 }
