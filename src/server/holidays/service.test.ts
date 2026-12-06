@@ -66,6 +66,33 @@ describe("calendarHolidays", () => {
     ]);
   });
 
+  it("the same day in two subdivisions is one row with both locations", () => {
+    const out = calendarHolidays({
+      entries: [
+        entry({
+          id: "c",
+          date: "2026-11-10",
+          scope: "subdivision",
+          subdivisionCode: "AR-C",
+          name: "Visita",
+        }),
+        entry({
+          id: "x",
+          date: "2026-11-10",
+          scope: "subdivision",
+          subdivisionCode: "AR-X",
+          name: "Visita",
+        }),
+      ],
+      settings,
+      locations,
+      agreementDays: [],
+    });
+    expect(out.map((h) => [h.date, h.locationIds, h.appliesWithoutLocation])).toEqual([
+      ["2026-11-10", ["caba", "cba"], false],
+    ]);
+  });
+
   it("non-working days follow the company setting and the exception", () => {
     const base = { date: "2026-12-07", scope: "national" as const, kind: "nonWorking" as const };
     const off = { ...settings, observeNonWorking: false };

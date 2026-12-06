@@ -351,16 +351,31 @@ export function calendarHolidays(input: {
       appliesWithoutLocation: true,
     });
   }
-  // One row per (date, name, scope): the same agreement day may exist in several agreements.
-  const seen = new Set<string>();
-  return out
-    .filter((h) => {
-      const k = `${h.date}|${h.scope}|${h.name}`;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    })
-    .sort((a, b) => (a.date === b.date ? a.name.localeCompare(b.name) : a.date < b.date ? -1 : 1));
+  // One row per (date, name, scope), merging locations: the same day may exist in several
+  // agreements or in several subdivisions (e.g. 10/11/2026 in CABA and in Córdoba).
+  const merged = new Map<string, CalendarHoliday>();
+  for (const h of out) {
+    const k = `${h.date}|${h.scope}|${h.name}`;
+    const prev = merged.get(k);
+    if (!prev) {
+      merged.set(k, h);
+      continue;
+    }
+    const withoutLocation = prev.appliesWithoutLocation || h.appliesWithoutLocation;
+    const ids =
+      prev.locationIds === null || h.locationIds === null
+        ? null
+        : [...new Set([...prev.locationIds, ...h.locationIds])];
+    const everyone = ids === null || (withoutLocation && ids.length === input.locations.length);
+    merged.set(k, {
+      ...prev,
+      locationIds: everyone ? null : ids,
+      appliesWithoutLocation: withoutLocation,
+    });
+  }
+  return [...merged.values()].sort((a, b) =>
+    a.date === b.date ? a.name.localeCompare(b.name) : a.date < b.date ? -1 : 1,
+  );
 }
 
 // ---------------------------------------------------------------------------

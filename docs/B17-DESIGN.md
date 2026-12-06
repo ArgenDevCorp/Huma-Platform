@@ -73,40 +73,73 @@ Medición local (stack privado, `vite dev`, 298 personas, no es un Worker):
 
 ## Prueba de punta a punta (T11)
 
-Relevada el 2026-12-06 en el stack privado con `seed-demo` y tres perfiles: owner, solo lectura
-(`view` en todos los módulos salvo admin y settings) y sin módulos.
+Relevada el 2026-12-06 en el stack privado con `seed-demo`. Se usaron dos tandas de perfiles:
 
-- **Owner:**
-  - Se creó Comercio desde la plantilla, con la banda "a revisar" y las fuentes.
-  - Se editó y se guardó sin cambios (control de versión).
-  - Se confirmaron los días del gremio propuestos.
-  - Se asignó Comercio en bloque a "Ventas": los conteos pasaron a 45 y 245.
-  - La tarjeta de régimen muestra el origen "Asignado a la persona", la región "Argentina" y el
-    historial.
-  - El Calendario muestra el 8/12, Navidad y los no laborables.
-- **Bancarios** (persona en Buenos Aires):
-  - Del 30/11 al 11/12/2026 dan **8 días hábiles**. Al 7/12 lo da libre el convenio aunque la
-    empresa tenga apagado "dar libres los no laborables", y el 8/12 es feriado.
-  - Una persona en CDMX da 10: México no tiene catálogo.
-- **Interruptor de la empresa:** con un convenio no Bancarios, el 7/12 cuenta 0 días con el
-  interruptor encendido y 1 apagado.
-- **Solo lectura:**
-  - Ve convenios y feriados con el aviso "Solo lectura".
-  - Las llamadas directas a crear, archivar, predeterminado y ajustes dan **403**.
-- **Sin módulos:**
-  - No ve las secciones.
-  - Las llamadas directas a convenios, régimen, catálogo, feriados del calendario, saldos y
-    vista previa dan **403**.
-- **375 px:**
-  - Las secciones nuevas no desbordan. Se corrigió el corte de las URLs de fuentes largas.
-  - Siguen dos desbordes que no son de B17: la cabecera ("Salir") y las pestañas de Ausencias.
-- **No verificado:**
-  - Inicio con feriados: la semana actual no tenía. Lo cubren los tests de `home-news`.
-  - Una persona con 16 años en Bancarios: el seed no tiene a nadie con esa antigüedad. Lo cubre
-    el test de `period-balance` (25 → 17 días hábiles).
-  - Owner con MFA aal2.
+- owner, solo lectura (`view` en todo salvo admin y settings) y sin módulos;
+- owner, solo `calendar:view`, solo `records:edit` y solo `absences:edit`.
 
-## Fechas provisionales
+Las llamadas directas a server functions se hicieron con el payload real desde la sesión de cada
+perfil.
 
-Los puentes 2026 (Res. JGM 164/2025), la visita papal (DNU 1103/2026) y todo 2027–2028 están
-como `provisional`. Las fechas se calcularon por regla y no se verificaron en el Boletín Oficial.
+### 1. Feriados
+
+- Sedes y provincias:
+  - "Buenos Aires" pasó a CABA desde la sección Feriados.
+  - Se creó "Córdoba, Argentina" en Estructura y se le puso la provincia Córdoba.
+- El 10/11/2026 (Visita del papa) aparece en el Calendario filtrando por Buenos Aires o Córdoba, y
+  no aparece con Madrid.
+- Día propio "Aniversario sede Córdoba" (15/12, no laborable) cargado solo para Córdoba.
+- Con un convenio que no es Bancarios, el 7/12 cuenta 0 días con "dar libres los no laborables"
+  encendido y 1 apagado.
+- **Bugs encontrados y corregidos:**
+  - `calendarHolidays` descartaba la segunda subdivisión con el mismo día y nombre. Ahora une las
+    sedes; hay un test nuevo.
+  - Crear o archivar una sede no refrescaba la lista de regiones ni los convenios. `useCatalog`
+    ahora invalida esas cachés.
+
+### 2. Convenios
+
+- Comercio se creó desde la plantilla, con la banda "a revisar" y sus fuentes.
+- Se editó y se guardó (control de versión).
+- Se confirmaron los días del gremio propuestos.
+- Asignación en bloque a "Ventas": los conteos pasaron a 45 y 245.
+- Bancarios para una persona en Buenos Aires: del 30/11 al 11/12/2026 dan **8 días hábiles**. El
+  7/12 es libre por convenio aunque la empresa tenga apagado el interruptor, y el 8/12 es feriado.
+  Una persona en CDMX da 10, porque México no tiene catálogo.
+- Predeterminado por área: con Comercio en "Personas", el origen en la ficha pasa de
+  "organization" a "department · Personas".
+
+### 3. Saldo
+
+- LCT da el mismo derecho que la fórmula anterior en las 229 filas comparadas, todas las que no
+  son proporcionales.
+- Los casos de la decisión 17, enero de 2027, 1/6/2027, 15/5/2027 y `opening` están en
+  `src/lib/absences/period-balance.test.ts`. El plan los pide en el test, no en la UI.
+
+### 4. Permisos
+
+| Perfil          | Qué se comprobó                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Solo lectura    | Ve convenios y feriados con "Solo lectura". Crear, archivar, poner predeterminado y cambiar ajustes dan 403.                                                       |
+| `calendar:view` | Ve "Feriados" y no ve "Convenios". Catálogo y feriados del calendario dan 200; convenios y crear día propio dan 403.                                               |
+| `records:edit`  | Ve la tarjeta de régimen y asigna LCT desde ahí (historial actualizado). Pestañas: Resumen, Datos personales, Documentos e Historia, sin Ausencias. Saldos da 403. |
+| `absences:edit` | Cambia la provincia de Córdoba desde "Feriados" (dos `location.region_set` en la auditoría).                                                                       |
+| Sin módulos     | No ve las secciones. Convenios, régimen, catálogo, feriados del calendario, saldos y vista previa dan 403.                                                         |
+
+### 5. Móvil (375 px)
+
+- En las secciones Feriados y Convenios no desborda ningún elemento: se revisaron todos, sin tope.
+- La tabla de saldos se desplaza dentro de su propio contenedor.
+- El diálogo de ausencia no desborda y muestra "12 días corridos · 8 días hábiles" con el 7 y el
+  8/12.
+- La única entrada de error en la consola vino de una importación con `?t=` hecha por la prueba
+  misma (un id de server function inexistente), no de la app.
+- Se corrigió el corte de las URLs largas de las fuentes.
+- Siguen dos desbordes que no son de B17: la cabecera ("Salir") y las pestañas de Ausencias.
+
+### No verificado
+
+- Inicio con un feriado en vivo: la semana actual no tenía. Lo cubren los tests de `home-news`.
+- Bancarios con 16 años: el seed no tiene a nadie con esa antigüedad. Lo cubre el test de
+  `period-balance` (25 → 17 días hábiles).
+- Owner con MFA aal2.
