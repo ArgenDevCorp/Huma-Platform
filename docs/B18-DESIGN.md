@@ -36,7 +36,27 @@ aparece acá confirmada o corregida, con el motivo.
 ## Nombres y firmas finales
 
 Migraciones: `20270105000000_coverage.sql` (T1) y `20270105000200_coverage_holidays.sql` (T7).
-`20270105000100_coverage_requests.sql` queda reservada para la T6a.
+`20270105000100_coverage_requests.sql` es la T6a (hecha después de mergear B14 parte B).
+
+## T6 (hecha con B14 parte B en `develop`)
+
+- **T6a:** redefine `private.coverage_grid` (CTE `pq` con los pedidos `pending`, mismo peso de
+  medio día; `eff` sin cambios) y `private.coverage_absence_impact` (`pending` resta el pedido
+  propio del empleado); `coverage_by_day` y `check_absence_coverage` ocultan `pending` sin
+  `absences:view` (helper `private.coverage_hide_pending`). Crea `coverage_for_request` (aprobador
+  vigente, `absences:view` o escritores; `42501` antes de leer el pedido; `P0002` solo para staff;
+  no pendiente → `22023`) y `coverage_request_notice` (`volatile`, empleado de
+  `private.current_employee`, rate limit `cov:notice:<uid>` 60/600 s, tipos de autoservicio sin
+  archivar). El caso 3 no aplica: B14 ya llama a `private.coverage_blocking_blackouts` en
+  `private.absence_request_validate` (pedido y edición), así que `submit_absence_request` y
+  `update_absence_request` no se redefinen. Sin excepción en `00_security_lint` (el chequeo 6 ya
+  acepta `current_employee`).
+- **T6b:** `getRequestCoverageFn` (portal), `hrGetRequestCoverageFn` (`absences:view`) y
+  `getRequestCoverageNoticeFn` (portal). El mapeo de `blackout_blocked` y `rate_limited` ya lo
+  había sumado B14 en `src/server/people/errors.ts`. Inserciones: panel compacto y confirmación al
+  aprobar en `portal.team.tsx` y `hr-requests-tab.tsx`; aviso genérico en
+  `src/components/portal/request-dialog.tsx` (el formulario de `/portal/requests` vive ahí), con
+  debounce de 600 ms por el rate limit. Si el chequeo falla, se decide igual.
 
 Tablas `coverage_rules`, `coverage_blackouts`, `coverage_blackout_departments` y enums
 `coverage_blackout_mode`, `coverage_group_kind`: como el modelo del plan, sin cambios.

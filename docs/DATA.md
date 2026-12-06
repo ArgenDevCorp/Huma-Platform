@@ -149,8 +149,9 @@ Archivos, documentos, preboarding y notificaciones usan `src/lib/files.functions
 
 ### Cobertura del equipo (B18)
 
-Migraciones `20270105000000_coverage.sql` y `20270105000200_coverage_holidays.sql`. Tests
-pgTAP: `b18_coverage_math`, `b18_coverage_rls` y `b18_coverage_holidays`.
+Migraciones `20270105000000_coverage.sql`, `20270105000100_coverage_requests.sql` (T6a) y
+`20270105000200_coverage_holidays.sql`. Tests pgTAP: `b18_coverage_math`, `b18_coverage_rls`,
+`b18_coverage_requests` y `b18_coverage_holidays`.
 
 | Tabla                           | Contenido                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -163,8 +164,13 @@ Se leen con `absences:view` o `calendar:view` y se escriben solo por RPC con `ab
 planificados, días libres (descanso y feriados de B17 vía `employee_days_off`), personas que
 todavía no ingresaron y ausentes. `coverage_by_day` devuelve el mapa compacto (tope de 6.000
 celdas por pedido, por los 10 ms de CPU de Workers Free) y `check_absence_coverage` simula el
-impacto de una ausencia antes de cargarla. Costura con B14: con la parte B, `pending` cuenta los pedidos pendientes y
-`private.coverage_blocking_blackouts` frena los pedidos de autoservicio.
+impacto de una ausencia antes de cargarla. Costura con B14 (T6): `pending` cuenta los pedidos pendientes de `absence_requests` (informativo,
+nunca baja `available`; solo lo ve `absences:view` o el aprobador vigente);
+`coverage_for_request` da el impacto de un pedido a su aprobador (cuenta de portal) o a RRHH, con
+empleado, fechas y tipo tomados del pedido; `coverage_request_notice` le da al empleado solo los
+nombres de las fechas clave y dos banderas (`belowMinimum`, `blocked`), con rate limit de 60
+consultas cada 10 minutos. `private.coverage_blocking_blackouts` frena los pedidos de
+autoservicio (lo llama `private.absence_request_validate` de B14, al pedir y al mover).
 
 ### Solicitudes de ausencia (B14 parte B)
 

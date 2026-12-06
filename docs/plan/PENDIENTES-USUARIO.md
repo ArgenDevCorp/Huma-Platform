@@ -797,6 +797,8 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
 - ¿Qué ve el empleado al pedir (nombre de la fecha clave y aviso genérico; `belowMinimum` con
   rate limit)? ¿Quién configura reglas y fechas clave (`absences:edit` u owner/admin)?
 - ¿Auditar que alguien cargó o aprobó rompiendo la cobertura (por defecto no en v1)?
+- ¿Mostrar la cobertura en la página de aprobación por mail `/r/$token` (por defecto no en v1;
+  exige redefinir una RPC pública de B14)?
 - **(implementación)** Tope del mapa en 6.000 celdas por pedido (el plan decía 15.000) por los
   10 ms de CPU de Workers Free; con Workers Paid se puede volver a subir.
 - **(implementación)** El texto legal de "bloquear pedidos" en el formulario de fecha clave es
