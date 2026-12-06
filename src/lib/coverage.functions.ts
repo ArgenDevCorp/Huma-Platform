@@ -10,14 +10,17 @@ import {
   coverageCheckInput,
   coverageDayInput,
   coverageGridInput,
+  coverageNoticeInput,
   deleteCoverageBlackoutInput,
   deleteCoverageRuleInput,
   listCoverageBlackoutsInput,
+  requestCoverageInput,
   saveCoverageBlackoutInput,
   saveCoverageRuleInput,
 } from "@/lib/coverage/schemas";
 import type { AppModule } from "@/lib/people/types";
 import type { PeopleContext } from "@/server/people/context";
+import type { PortalContext } from "@/server/portal/context";
 import type { Session } from "@/server/auth/session";
 
 type Service = typeof import("@/server/coverage/service");
@@ -127,4 +130,44 @@ export const deleteCoverageBlackoutFn = createServerFn({ method: "POST" })
     withCoverage(context.session, ["absences"], "edit", (s, ctx) =>
       s.deleteCoverageBlackout(ctx, data.id),
     ),
+  );
+
+// ---------------------------------------------------------------------------
+// B14 requests (T6b)
+// ---------------------------------------------------------------------------
+async function withPortalCoverage<T>(
+  session: Session,
+  run: (s: Service, ctx: PortalContext) => Promise<T>,
+): Promise<T> {
+  const [{ requirePortal }, service] = await Promise.all([
+    import("@/server/portal/context"),
+    import("@/server/coverage/service"),
+  ]);
+  return run(service, requirePortal(session));
+}
+
+/** Approver (portal account): the RPC checks that it is the open assignment of the request. */
+export const getRequestCoverageFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validate(requestCoverageInput))
+  .handler(({ data, context }) =>
+    withPortalCoverage(context.session, (s, ctx) => s.getRequestCoverage(ctx, data.id)),
+  );
+
+/** HR in the "Solicitudes" tab (absences:view, same guard as the tab). */
+export const hrGetRequestCoverageFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validate(requestCoverageInput))
+  .handler(({ data, context }) =>
+    withCoverage(context.session, ["absences"], "view", (s, ctx) =>
+      s.getRequestCoverage(ctx, data.id),
+    ),
+  );
+
+/** Self-service notice while asking (portal account; no numbers nor names). */
+export const getRequestCoverageNoticeFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validate(coverageNoticeInput))
+  .handler(({ data, context }) =>
+    withPortalCoverage(context.session, (s, ctx) => s.getRequestCoverageNotice(ctx, data)),
   );

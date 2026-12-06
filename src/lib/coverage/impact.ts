@@ -41,3 +41,12 @@ export function needsCoverageConfirmation(
   if (!impact || !type?.countsAgainstBalance) return false;
   return impact.causedDays > 0 || impact.worsenedDays > 0 || impact.blackouts.length > 0;
 }
+
+/**
+ * Approval of a B14 request (decision 23): confirm when the request causes or worsens a breach
+ * or overlaps a key date. Requests are always of self-service "request" types.
+ */
+export function needsApprovalConfirmation(impact: CoverageImpact | null | undefined): boolean {
+  if (!impact) return false;
+  return impact.causedDays > 0 || impact.worsenedDays > 0 || impact.blackouts.length > 0;
+}

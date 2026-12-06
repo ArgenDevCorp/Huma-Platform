@@ -20,6 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { CoverageImpact } from "@/components/coverage/coverage-impact";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,9 @@ import {
 } from "@/lib/absence-requests/hooks";
 import { approvalContextQuery } from "@/lib/absence-requests/queries";
 import type { ApprovalItem } from "@/lib/absence-requests/types";
+import { useRequestCoverage } from "@/lib/coverage/hooks";
+import { needsApprovalConfirmation } from "@/lib/coverage/impact";
+import { requestCoverageQueryOptions } from "@/lib/coverage/queries";
 import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
 import { usePortalMe } from "@/lib/portal/hooks";
@@ -86,7 +90,11 @@ function Approvals({ orgId }: { orgId: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<ApprovalItem | null>(null);
   const [comment, setComment] = useState("");
-  const [over, setOver] = useState<{ item: ApprovalItem; days: number } | null>(null);
+  const [over, setOver] = useState<{
+    item: ApprovalItem;
+    days: number | null;
+    coverage: boolean;
+  } | null>(null);
 
   const run = async (item: ApprovalItem, decision: "approve" | "reject", text?: string) => {
     try {
@@ -109,10 +117,26 @@ function Approvals({ orgId }: { orgId: string }) {
   };
 
   const approve = async (item: ApprovalItem) => {
+    // B18 T6b: the coverage check never blocks; if it fails, approve without that reason.
+    const coverage =
+      item.kind === "request"
+        ? qc
+            .fetchQuery(requestCoverageQueryOptions(orgId, item.requestId, "portal"))
+            .catch(() => null)
+        : Promise.resolve(null);
     try {
-      const ctx = await qc.fetchQuery(approvalContextQuery(orgId, item.requestId));
-      if (ctx.preview?.exceeds) {
-        setOver({ item, days: ctx.preview.availableAfter ?? 0 });
+      const [ctx, impact] = await Promise.all([
+        qc.fetchQuery(approvalContextQuery(orgId, item.requestId)),
+        coverage,
+      ]);
+      const exceeds = !!ctx.preview?.exceeds;
+      const covers = needsApprovalConfirmation(impact);
+      if (exceeds || covers) {
+        setOver({
+          item,
+          days: exceeds ? (ctx.preview?.availableAfter ?? 0) : null,
+          coverage: covers,
+        });
         return;
       }
     } catch (e) {
@@ -223,12 +247,23 @@ function Approvals({ orgId }: { orgId: string }) {
       <AlertDialog open={!!over} onOpenChange={(o) => !o && setOver(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("absenceRequests.team.confirmOverTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("absenceRequests.team.confirmOverBody", {
-                name: over?.item.employeeName ?? "",
-                days: over?.days ?? 0,
-              })}
+            <AlertDialogTitle>
+              {over?.days !== null && over?.days !== undefined
+                ? t("absenceRequests.team.confirmOverTitle")
+                : t("coverageCheck.approveConfirmTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              {over?.days !== null && over?.days !== undefined && (
+                <span className="block">
+                  {t("absenceRequests.team.confirmOverBody", {
+                    name: over.item.employeeName,
+                    days: over.days,
+                  })}
+                </span>
+              )}
+              {over?.coverage && (
+                <span className="block">{t("coverageCheck.approveConfirmCoverage")}</span>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -261,8 +296,22 @@ function ContextPanel({ orgId, id }: { orgId: string; id: string }) {
     <div className="space-y-3 border-t border-border pt-3">
       {r.notes && <p className="whitespace-pre-line text-sm">{r.notes}</p>}
       <PreviewBlock preview={ctx.data.preview} />
+      {r.kind === "request" && r.status === "pending" && <RequestCoverage orgId={orgId} id={id} />}
       <TeamAround team={ctx.data.team} />
     </div>
+  );
+}
+
+function RequestCoverage({ orgId, id }: { orgId: string; id: string }) {
+  const coverage = useRequestCoverage(orgId, id, "portal");
+  return (
+    <CoverageImpact
+      variant="compact"
+      impact={coverage.data}
+      isLoading={coverage.isPending}
+      isError={coverage.isError}
+      unavailableKey="coverageCheck.approveUnavailable"
+    />
   );
 }
 

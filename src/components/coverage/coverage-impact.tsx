@@ -21,11 +21,14 @@ export function CoverageImpact({
   isLoading,
   isError,
   variant = "full",
+  unavailableKey = "coverageCheck.unavailable",
 }: {
   impact: Impact | null | undefined;
   isLoading: boolean;
   isError: boolean;
   variant?: "full" | "compact";
+  /** Text when the check fails (the approval screens say "decide", not "save"). */
+  unavailableKey?: string;
 }) {
   const { t, lang } = useT();
   if (isError) {
@@ -34,7 +37,7 @@ export function CoverageImpact({
         className="rounded-md border border-dashed p-3 text-sm text-muted-foreground"
         role="status"
       >
-        {t("coverageCheck.unavailable")}
+        {t(unavailableKey)}
       </div>
     );
   }

@@ -24,4 +24,9 @@ export default {
   selfBelowMinimum: "Tu área quedaría por debajo de la cobertura mínima en algunos días.",
   selfBlocked:
     "No se pueden pedir vacaciones en una fecha clave. Hablá con RR.HH. o elegí otras fechas.",
+  approveConfirmTitle: "Antes de aprobar",
+  approveConfirmCoverage:
+    "Este pedido deja al área por debajo del mínimo o se pisa con una fecha clave.",
+  approveProceed: "Aprobar igual",
+  approveUnavailable: "No pudimos calcular la cobertura. Podés decidir igual.",
 };

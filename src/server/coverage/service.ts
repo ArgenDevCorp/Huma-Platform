@@ -8,6 +8,8 @@ import type { z } from "zod";
 import {
   coverageGridPayload,
   coverageImpactPayload,
+  coverageNoticePayload,
+  type coverageNoticeInput,
   type coverageBlackoutInput,
   type coverageCheckInput,
   type coverageDayInput,
@@ -23,6 +25,7 @@ import type {
   CoverageDepartmentRow,
   CoverageGrid,
   CoverageImpact,
+  CoverageNotice,
   CoverageRule,
 } from "@/lib/coverage/types";
 import { orgToday } from "@/lib/org-today";
@@ -221,6 +224,38 @@ export async function checkAbsenceCoverage(
     p_exclude_absence: input.excludeAbsenceId,
   });
   return parseImpactPayload(raw);
+}
+
+/**
+ * Impact of a pending B14 request (T6b). The RPC takes employee, dates and type from the request
+ * and allows the open approver (portal account) or HR; pending of others only for them.
+ */
+export async function getRequestCoverage(ctx: Ctx, requestId: string): Promise<CoverageImpact> {
+  const raw = await rpc<unknown>(ctx, "coverage_for_request", {
+    p_org: ctx.orgId,
+    p_request: requestId,
+  });
+  return parseImpactPayload(raw);
+}
+
+/** Self-service notice (T6b): employee from the session, rate limited by the RPC. */
+export async function getRequestCoverageNotice(
+  ctx: Ctx,
+  input: z.output<typeof coverageNoticeInput>,
+): Promise<CoverageNotice> {
+  const raw = await rpc<unknown>(ctx, "coverage_request_notice", {
+    p_org: ctx.orgId,
+    p_type: input.typeId,
+    p_start: input.startOn,
+    p_end: input.endOn,
+    p_half_day: input.halfDay,
+  });
+  const parsed = coverageNoticePayload.safeParse(raw);
+  if (!parsed.success) {
+    console.error("coverage: unexpected notice payload");
+    throw new PeopleError("failed");
+  }
+  return parsed.data;
 }
 
 /** Every department (with archived) with its rule and current headcount (decision 10). */

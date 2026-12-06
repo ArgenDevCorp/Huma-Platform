@@ -112,8 +112,9 @@ la regla de "Migraciones entre bloques" de abajo.
     Con B17 ya mergeado, escribe la migración `20270104002000_b14_holidays_balance.sql` y usa
     el saldo por período. Para empleados reales espera a B10 D (salida de Access).
 14. **B18 Cobertura del equipo:** con B14 y B17 en `main`, su T6 (pantalla de aprobación) y su
-    T7 (feriados) corren dentro del bloque. Estado: T0 a T5 y T7 implementados; la T6 queda en
-    la rama de seguimiento `feat/b18-coverage-b14` porque B14 parte B todavía no está mergeado.
+    T7 (feriados) corren dentro del bloque. Estado: T0 a T7 implementados (la T6 en
+    `feat/b18-rest`, con B14 parte B ya en `develop`). Falta la revisión de seguridad (T9) y el
+    smoke test en staging.
 15. **B16 Plantillas de documentos con PDF:** mejora el día a día de RRHH sin bloqueo legal
     para la generación y suma las mejoras de mail. Va antes que B15 porque B15 está frenado por
     la respuesta legal, Resend Pro y las muestras reales; los dos alimentan B6 y comparten el
