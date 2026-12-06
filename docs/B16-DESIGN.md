@@ -48,7 +48,6 @@ Respuestas: (1) ¿Entra en el plan gratuito de Workers (10 ms CPU)? **No de form
 
 ## Pendiente
 
-- T12 revisión de seguridad (fuera de alcance por instrucción).
 - Externos: Workers Paid / CPU en staging, Resend Pro, revisión legal de textos `DRAFT_LEGAL`, fuente Unicode, agrupar lotes con B15, variables de convenio (B17), monto en letras, smoke en staging.
 
 ## Revisión de seguridad del PR de base (parcial)
@@ -65,3 +64,18 @@ Revisados la migración, el motor y las librerías de este PR. El servidor (T5) 
 - El mapa de valores se arma con `uses_sensitive` **leído de la versión guardada**, nunca a partir del árbol ni de lo que mande el cliente; `employee_sensitive` se lee con el token del usuario.
 - Usar siempre `templateTree`/`renderTemplatePdf` (nunca `parseTemplateHtml` directo) y `fillTitle` para el título.
 - La vista previa HTML de la plantilla (T7) debe pasar por `sanitizeTemplateHtml`: las RPCs aceptan HTML crudo si se las llama directo.
+
+## Revisión de seguridad del segundo PR (T12, #80)
+
+Revisados el servidor (T5), las pantallas (T7, T8), el mail v2 (T9, T10) y la migración `20270103000200`. Probado en stack privado con `seed-demo`, como owner y como miembro limitado (`documents:edit` + `records:view` + `templates:view`, después sin `templates:view` y después sin nada), con llamadas directas a las server functions.
+
+- **Sin hallazgos de permisos:** con el miembro limitado dan 403 generar en modo guardar; revisión previa, generación, vista previa con datos reales y lote de una plantilla con `{{cuil}}`; guardar borrador, publicar, guardar bloque y la prueba de mail; y la vista previa con datos reales de un borrador. Sin `templates:view`, el borrador da `not_found` (RLS) y el detalle llega sin borrador. Sin módulos, todo da 403. `{{cuil}}` o `{{campo_remuneracion}}` en el título → `restricted_variables_in_title`; un bloque con `{{cuil}}` → `block_variables`. Ningún valor de campo a completar quedó en `audit_log`.
+- **Arreglado — pedido duplicado concurrente:** dos pedidos simultáneos con el mismo `requestId` pasaban los dos el `exists` y el segundo chocaba con la PK (`23505`), que se informaba como `invalid` aunque el documento existía. Ahora `generated_documents_pkey` se mapea a `already_done` (probado: dos llamadas en paralelo → un documento, un objeto en Storage, la segunda contesta `alreadyDone`).
+- **Arreglado — estado HTTP:** un error manejado (un item fallido dentro de un trozo, `already_done` tomado como éxito) dejaba la respuesta con 4xx aunque devolvía datos. Vuelve a 200.
+- **Arreglado — revisión previa vs. lote:** la revisión previa usaba los valores del CSV _o_ los compartidos; el lote usa los compartidos con el CSV encima. Ahora la revisión previa mezcla igual.
+- **Arreglado — egresados (decisión 27):** `exited` bloqueaba también el modo guardar (selector del lote, revisión previa y acción de la ficha). Ahora solo bloquea el modo firma; una constancia al legajo de un ex empleado se genera (probado: guardar OK, firma `employee_exited`).
+- **Arreglado — «Continuar» (decisión 28):** no había forma de retomar un lote con items pendientes (la consulta existía sin pantalla). El diálogo de lote lista los lotes abiertos de menos de 7 días y «Continuar» retoma solo los pendientes con la versión, el idioma y el modo del lote (probado: 5 de 8 generados por API, «Continuar» completó 8 de 8 sin duplicados).
+- **Mail de prueba de punta a punta:** con un owner de dominio no reservado y `EMAIL_ALLOWLIST`, llegó a Mailpit con «[Prueba]» en el asunto, el bloque de firma expandido, `{{razon_social}}` completo y `[variable]` para lo que no tiene dato.
+- **Orden de migraciones:** con `20270103000200` renombrada a un timestamp posterior a todas las de `develop` (como la aplica `db push`), `db reset` y los 2943 pgTAP en verde.
+
+Riesgos que quedan: el descifrado de DNI/CUIL al generar no se probó en el navegador (la demo no tiene identificadores cargados; lo cubren los tests de `data.ts` y `generate.ts`); la medición de CPU en Workers sigue pendiente del smoke en staging.

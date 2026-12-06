@@ -47,10 +47,30 @@ import type {
   GenerationMode,
   PrecheckRow,
 } from "@/lib/doc-templates/types";
+import { openGenerationJobsQueryOptions } from "@/lib/doc-templates/queries";
 import { docErrorText } from "../shared";
 
 type Values = Record<string, string>;
 type Progress = { jobId: string; total: number; done: number; failed: number; running: boolean };
+/** An open job resumed with "Continuar" (decision 28): its version, locale and mode are fixed. */
+type Resume = {
+  jobId: string;
+  versionId: string;
+  total: number;
+  items: { itemId: string; employeeId: string }[];
+};
+
+const JOB_TTL_MS = 7 * 24 * 3600 * 1000;
+
+/** Precheck rows that block generation. `exited` only blocks sign mode (decision 27). */
+function blockingRows(rows: readonly PrecheckRow[], mode: GenerationMode): PrecheckRow[] {
+  return rows.filter(
+    (r) =>
+      r.missing.length > 0 ||
+      r.unsupported.length > 0 ||
+      (mode === "sign" && (r.exited || r.noEmail)),
+  );
+}
 
 const CHUNK = 5;
 const BIG_SIGN_BATCH = 80;
@@ -72,8 +92,13 @@ export function GenerateDocumentDialog({
   const published = (list.data?.templates ?? []).filter((x) => x.currentVersionId && !x.archived);
 
   const [templateId, setTemplateId] = useState("");
+  const [resume, setResume] = useState<Resume | null>(null);
   const tpl = published.find((x) => x.id === templateId) ?? null;
-  const versionId = tpl?.currentVersionId ?? null;
+  const versionId = resume?.versionId ?? tpl?.currentVersionId ?? null;
+  const openJobs = useQuery({
+    ...openGenerationJobsQueryOptions(orgId),
+    enabled: open && !employee && Boolean(orgId),
+  });
   const versionQ = useQuery({
     queryKey: ["doc-templates", orgId, "version", versionId],
     queryFn: () => getDocTemplateVersionFn({ data: { versionId: versionId! } }),
@@ -108,6 +133,7 @@ export function GenerateDocumentDialog({
     setProgress(null);
     setValues({});
     setCsvValues({});
+    setResume(null);
     requestId.current = crypto.randomUUID();
   };
   const close = () => {
@@ -147,14 +173,7 @@ export function GenerateDocumentDialog({
     setBusy(true);
     try {
       const rows = precheck ?? (await runCheck());
-      const issue = rows?.find((r) => r.missing.length || r.noEmail || r.exited);
-      if (
-        issue &&
-        !allowBlank &&
-        (issue.missing.length || issue.exited || (mode === "sign" && issue.noEmail))
-      ) {
-        return;
-      }
+      if (rows && blockingRows(rows, mode).length > 0 && !allowBlank) return;
       const r = await generateDocumentFn({
         data: {
           requestId: requestId.current,
@@ -223,6 +242,11 @@ export function GenerateDocumentDialog({
     if (!versionId) return;
     setBusy(true);
     try {
+      if (resume) {
+        // "Continuar": the job already exists; only its pending items are processed.
+        await process(resume.jobId, resume.items, resume.total);
+        return;
+      }
       const { jobId } = await createGenerationJobFn({
         data: { versionId, locale, mode, employeeIds: selected, sign },
       });
@@ -275,8 +299,33 @@ export function GenerateDocumentDialog({
     close();
   };
 
-  const issues = (precheck ?? []).filter(
-    (r) => r.missing.length || r.exited || r.unsupported.length || (mode === "sign" && r.noEmail),
+  const continueJob = async (jobId: string) => {
+    setBusy(true);
+    try {
+      const job = await getGenerationJobFn({ data: { jobId } });
+      if (job.expired || job.status !== "open") {
+        toast.error(t("docGeneration.expired"));
+        return;
+      }
+      const items = job.items
+        .filter((i) => i.status === "pending")
+        .map((i) => ({ itemId: i.id, employeeId: i.employeeId }));
+      reset();
+      setTemplateId(job.templateId);
+      setResume({ jobId: job.id, versionId: job.versionId, total: job.total, items });
+      setLocale(job.locale);
+      setMode(job.mode);
+      setSelected(items.map((i) => i.employeeId));
+    } catch (e) {
+      toast.error(docErrorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const issues = blockingRows(precheck ?? [], mode);
+  const resumable = (openJobs.data ?? []).filter(
+    (j) => Date.parse(j.createdAt) >= Date.now() - JOB_TTL_MS,
   );
 
   return (
@@ -293,12 +342,36 @@ export function GenerateDocumentDialog({
           <p className="text-sm text-muted-foreground">{t("docGeneration.noTemplates")}</p>
         ) : (
           <div className="space-y-4">
+            {!employee && !progress && !resume && resumable.length > 0 && (
+              <div className="space-y-1 rounded-md border p-3 text-sm">
+                <p className="font-medium">{t("docGeneration.openJobs")}</p>
+                {resumable.map((j) => (
+                  <div key={j.id} className="flex items-center justify-between gap-2">
+                    <span>
+                      {(list.data?.templates ?? []).find((x) => x.id === j.templateId)?.name ?? "—"}{" "}
+                      · {t(`docGeneration.modes.${j.mode === "sign" ? "sign" : "save"}`)} ·{" "}
+                      <span className="text-muted-foreground">
+                        {new Date(j.createdAt).toLocaleString(lang)}
+                      </span>
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void continueJob(j.id)}
+                    >
+                      {t("docGeneration.continue")}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>{t("docGeneration.template")}</Label>
                 <Select
                   value={templateId}
-                  disabled={progress !== null}
+                  disabled={progress !== null || resume !== null}
                   onValueChange={(v) => {
                     setTemplateId(v);
                     reset();
@@ -320,7 +393,7 @@ export function GenerateDocumentDialog({
                 <Label>{t("docGeneration.locale")}</Label>
                 <Select
                   value={locale}
-                  disabled={!version || progress !== null}
+                  disabled={!version || progress !== null || resume !== null}
                   onValueChange={(v) => setLocale(v as DocLocale)}
                 >
                   <SelectTrigger>
@@ -341,7 +414,7 @@ export function GenerateDocumentDialog({
               <Label>{t("docGeneration.mode")}</Label>
               <Select
                 value={mode}
-                disabled={progress !== null}
+                disabled={progress !== null || resume !== null}
                 onValueChange={(v) => {
                   setMode(v as GenerationMode);
                   setPrecheck(null);
@@ -367,7 +440,7 @@ export function GenerateDocumentDialog({
               )}
             </div>
 
-            {mode === "sign" && (
+            {mode === "sign" && !resume && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="gen-exp">{t("docGeneration.expiresInDays")}</Label>
@@ -439,6 +512,7 @@ export function GenerateDocumentDialog({
 
             {!employee && (
               <BatchPeople
+                mode={mode}
                 selected={selected}
                 onChange={(ids) => {
                   setSelected(ids);
@@ -447,6 +521,7 @@ export function GenerateDocumentDialog({
                 fields={fields}
                 onCsv={setCsvValues}
                 disabled={progress !== null}
+                locked={resume !== null}
               />
             )}
 
@@ -563,22 +638,31 @@ export function GenerateDocumentDialog({
 }
 
 function BatchPeople({
+  mode,
   selected,
   onChange,
   fields,
   onCsv,
   disabled,
+  locked,
 }: {
+  mode: GenerationMode;
   selected: string[];
   onChange: (ids: string[]) => void;
   fields: CustomField[];
   onCsv: (v: Record<string, Values>) => void;
   disabled: boolean;
+  /** Resuming a job: the people are the job's pending items (CSV values can be loaded again). */
+  locked: boolean;
 }) {
   const { t } = useT();
   const { rows } = usePayrollModel();
   const [query, setQuery] = useState("");
-  const active = useMemo(() => rows.filter((r) => r.stage !== "exited"), [rows]);
+  // Exited people only block sign mode (decision 27): a certificate in save mode is normal.
+  const active = useMemo(
+    () => (mode === "save" ? rows : rows.filter((r) => r.stage !== "exited")),
+    [rows, mode],
+  );
   const shown = active.filter((r) => r.fullName.toLowerCase().includes(query.toLowerCase()));
   const set = new Set(selected);
 
@@ -595,7 +679,7 @@ function BatchPeople({
     const values = res.values as Record<string, Values>;
     onCsv(values);
     const ids = Object.keys(values);
-    onChange([...new Set([...selected, ...ids])].slice(0, 200));
+    if (!locked) onChange([...new Set([...selected, ...ids])].slice(0, 200));
     toast.success(t("docGeneration.csvLoaded", { n: ids.length }));
   };
 
@@ -610,7 +694,7 @@ function BatchPeople({
       <Input
         placeholder={t("docGeneration.search")}
         value={query}
-        disabled={disabled}
+        disabled={disabled || locked}
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
@@ -618,7 +702,7 @@ function BatchPeople({
           <label key={r.id} className="flex items-center gap-2 text-sm">
             <Checkbox
               checked={set.has(r.id)}
-              disabled={disabled || (!set.has(r.id) && selected.length >= 200)}
+              disabled={disabled || locked || (!set.has(r.id) && selected.length >= 200)}
               onCheckedChange={(v) =>
                 onChange(v === true ? [...selected, r.id] : selected.filter((x) => x !== r.id))
               }

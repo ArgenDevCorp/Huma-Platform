@@ -60,7 +60,9 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
   const [editOpen, setEditOpen] = useState(false);
   const [target, setTarget] = useState<LifecycleTarget | null>(null);
   const [genOpen, setGenOpen] = useState(false);
-  const canGenerate = docPermissions(access).generate && employee.stage !== "exited";
+  // Exited people only block sign mode (decision 27): a certificate saved to the record is normal.
+  const docPerms = docPermissions(access);
+  const canGenerate = docPerms.generate && (employee.stage !== "exited" || docPerms.saveToRecord);
   const openAction = () =>
     action &&
     setTarget({

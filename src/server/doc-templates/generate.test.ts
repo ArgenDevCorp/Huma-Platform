@@ -378,6 +378,30 @@ describe("precheck", () => {
   });
 });
 
+describe("precheck values", () => {
+  it("merges per-person values over the shared ones, like the batch run", async () => {
+    const t = tables({ body: "<p>{{campo_monto}} {{campo_equipo}}</p>" });
+    t.document_template_versions[0].custom_fields = [
+      { key: "campo_monto", label: "Monto", type: "text", required: true },
+      { key: "campo_equipo", label: "Equipo", type: "text", required: true },
+    ] as never;
+    const { db } = fakeDb(t);
+    const res = await precheckGeneration(
+      ctx(db),
+      {
+        versionId: VER,
+        locale: "es",
+        mode: "save",
+        employeeIds: [EMP],
+        shared: { campo_equipo: "Notebook" },
+        values: { [EMP]: { campo_monto: "100" } },
+      },
+      deps(),
+    );
+    expect(res.rows[0].missing).toEqual([]);
+  });
+});
+
 describe("previewPdf", () => {
   it("without permission → forbidden", async () => {
     const { db } = fakeDb(tables());
@@ -445,5 +469,14 @@ describe("mapDocDbError", () => {
     expect(mapDocDbError({ code: "22023", message: "invalid draft" })).toBe("invalid");
     expect(mapDocDbError({ code: "42501", message: "x" })).toBe("forbidden");
     expect(mapDocDbError({ code: "P0001", message: "object_mismatch" })).toBe("failed");
+    expect(
+      mapDocDbError({
+        code: "23505",
+        message: 'duplicate key value violates unique constraint "generated_documents_pkey"',
+      }),
+    ).toBe("already_done");
+    expect(
+      mapDocDbError({ code: "23505", message: 'unique constraint "employee_files_pkey"' }),
+    ).toBe("invalid");
   });
 });

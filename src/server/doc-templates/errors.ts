@@ -45,6 +45,10 @@ export function mapDocDbError(error: DbError | null | undefined): DocTemplateErr
       if (has("object_mismatch")) return "failed";
       return P0001_CODES.find(has) ?? "invalid";
     case "23505":
+      // Two concurrent requests with the same requestId (decision 26): both pass the `exists`
+      // check and the second one hits the primary key. The first one created the document.
+      if (has("generated_documents_pkey")) return "already_done";
+      return "invalid";
     case "23503":
     case "23502":
     case "23514":
@@ -67,6 +71,19 @@ export class DocTemplateError extends Error {
     } catch {
       // Outside a request (unit tests) there is no response to annotate.
     }
+  }
+}
+
+/**
+ * A DocTemplateError annotates the response status when it is created. When the caller handles
+ * it and still answers with data (a failed item inside a chunk, `already_done` treated as
+ * success), the response goes back to 200.
+ */
+export function resetDocResponseStatus(): void {
+  try {
+    setResponseStatus(200);
+  } catch {
+    // Outside a request (unit tests).
   }
 }
 

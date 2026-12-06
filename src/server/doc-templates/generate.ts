@@ -53,7 +53,7 @@ import {
   type OrgRecord,
   type SensitiveMode,
 } from "./data";
-import { DocTemplateError, failDoc } from "./errors";
+import { DocTemplateError, failDoc, resetDocResponseStatus } from "./errors";
 import { cleanBody, getDocTemplateVersion, liveBlocks, getGenerationJob } from "./service";
 
 /** Items per chunk request (decision 27; T0 kept 5). */
@@ -382,7 +382,9 @@ export async function precheckGeneration(
         noEmail: false,
         exited: false,
       };
-    const fv = input.values?.[id] ?? input.shared;
+    // Same merge as the batch run: per-person (CSV) values over the shared ones.
+    const own = input.values?.[id];
+    const fv = own ? { ...input.shared, ...own } : input.shared;
     const values = employeeValues(rec, g.org, g.version, input.locale, used, g.today, fv);
     // Without values for the fields, the fields are checked by the form, not here.
     const keys = fv ? used : used.filter((k) => !fieldKeys.has(k));
@@ -508,6 +510,7 @@ export async function generateOne(
     return { id: docId, documentId: result.documentId, alreadyDone: false, pages: pdf.pages };
   } catch (error) {
     if (error instanceof DocTemplateError && error.code === "already_done" && input.requestId) {
+      resetDocResponseStatus();
       return { id: docId, documentId: null, alreadyDone: true, pages: pdf.pages };
     }
     throw error;
@@ -658,6 +661,8 @@ export async function runGenerationChunk(
       out.push({ itemId: item.id, status: "failed", errorCode: code });
     }
   }
+  // Item errors are reported per item: the chunk itself succeeded.
+  resetDocResponseStatus();
   return { items: out };
 }
 
