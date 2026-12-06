@@ -213,8 +213,9 @@ jobs.**
 
 **B14 (plan, todavía sin mergear)**
 
-- `private.add_business_days(p_from date, p_n int)` **no recibe la empresa**: no puede consultar
-  `private.org_days_off` sin cambiar de firma.
+- `private.add_business_days(p_org uuid, p_from date, p_n int)` ya recibe la empresa desde B14
+  (decisión de coordinación): B17 no cambia la firma, solo hace que consulte
+  `private.org_days_off`.
 - B14 redefine `upsert_absence_type` (claves `selfService` y `minNoticeDays`) y
   `private.seed_absence_types` en sus migraciones `20270101…`.
 
