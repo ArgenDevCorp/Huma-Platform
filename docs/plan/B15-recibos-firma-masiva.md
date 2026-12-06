@@ -186,6 +186,13 @@ decisiones y el modelo de datos de abajo son los que la T0 tiene que respetar.
 
 ## Decisiones (vinculantes para el contrato)
 
+> **Nota de coordinación (vinculante):** el modelo de lote es fijo y lo crea la T1 de este
+> bloque: tabla genérica `document_batches` (`kind` = `payslip` o `generated`) con
+> `documents.batch_id`, y `payslip_batches` como extensión 1:1. Donde este plan dice
+> `payslip_batch_id` (en `documents`, `document_recipients`, `document_rows`, triggers o filtros),
+> leé `batch_id`, y donde la FK apunta a `payslip_batches`, apunta a `document_batches`. Ver
+> "Dependencias con otros bloques", B16.
+
 ### A. Lote y período
 
 1. **La unidad es el lote** (`payslip_batches`). Cada lote tiene:
@@ -747,6 +754,13 @@ decisiones y el modelo de datos de abajo son los que la T0 tiene que respetar.
       vuelve a crear las funciones con el cuerpo anterior (el que la T0 anotó).
 
 ## Modelo de datos (borrador para la T0)
+
+> **Nota de coordinación (vinculante):** el modelo de lote es fijo y lo crea la T1 de este
+> bloque: tabla genérica `document_batches` (`kind` = `payslip` o `generated`) con
+> `documents.batch_id`, y `payslip_batches` como extensión 1:1. Donde este plan dice
+> `payslip_batch_id` (en `documents`, `document_recipients`, `document_rows`, triggers o filtros),
+> leé `batch_id`, y donde la FK apunta a `payslip_batches`, apunta a `document_batches`. Ver
+> "Dependencias con otros bloques", B16.
 
 Migraciones (T0 confirma los nombres):
 

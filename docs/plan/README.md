@@ -145,18 +145,20 @@ B15 `20270102…`, B16 `20270103…`, B17 `20270104…`, B18 `20270105…`, B19 
   de cada bloque hace el `grep` de definiciones.
 - **Con el orden recomendado**, los únicos objetos compartidos son estos, y quedan resueltos así:
 
-| Objeto                                                                              | Lo redefinen              | Cómo queda con el orden recomendado                                                      |
-| ----------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------- |
-| `upsert_absence_type`, `private.add_business_days`, `vacation_balance_inputs`       | B14 y B17                 | B14 (segundo) escribe `20270104002000_b14_holidays_balance.sql` con la versión combinada |
-| checks `email_outbox_link_table_check` y `email_outbox_link_purpose_check`          | B14 y B20                 | B20 (timestamp posterior) copia los valores de B14                                       |
-| `private.can_view_people`                                                           | B15 y B21                 | B21 (timestamp posterior) parte de la de B15 y conserva `payslips`                       |
-| `has_role`, `can_access`, `shares_org`, `set_mfa_enforcement`                       | B21                       | —                                                                                        |
-| `email_render_context`                                                              | B14                       | — (B15, B16 y B20 no la tocan)                                                           |
-| `email_daily_cap`, `email_run_automations`, RPCs de B6, `authorize_file_download`   | B15 (después, B7 el tope) | —                                                                                        |
-| `update_employee`, `delete_retired_org_key`                                         | B19                       | —                                                                                        |
-| `assign_onboarding_buddy`, `save_employee_checklist`, `private.leader_milestone_on` | B20                       | —                                                                                        |
-| política `exit_details_select`                                                      | B22                       | — (B22 va primero con timestamp alto: no toca nada de los demás)                         |
-| chequeo 6 de `00_security_lint` (RPCs autorizadas con `private.current_employee`)   | B14 (T1)                  | B18 no necesita excepción                                                                |
+| Objeto                                                                              | Lo redefinen               | Cómo queda con el orden recomendado                                                      |
+| ----------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------- |
+| `upsert_absence_type`, `private.add_business_days`, `vacation_balance_inputs`       | B14 y B17                  | B14 (segundo) escribe `20270104002000_b14_holidays_balance.sql` con la versión combinada |
+| checks `email_outbox_link_table_check` y `email_outbox_link_purpose_check`          | B14 y B20                  | B20 (timestamp posterior) copia los valores de B14                                       |
+| `private.can_view_people`                                                           | B15 y B21                  | B21 (timestamp posterior) parte de la de B15 y conserva `payslips`                       |
+| `has_role`, `can_access`, `shares_org`, `set_mfa_enforcement`                       | B21                        | —                                                                                        |
+| `email_render_context`                                                              | B14                        | — (B15, B16 y B20 no la tocan)                                                           |
+| `email_daily_cap`, `email_run_automations`, RPCs de B6, `authorize_file_download`   | B15 (después, B7 el tope)  | —                                                                                        |
+| `update_employee`, `delete_retired_org_key`                                         | B19                        | —                                                                                        |
+| `assign_onboarding_buddy`, `save_employee_checklist`, `private.leader_milestone_on` | B20                        | —                                                                                        |
+| política `exit_details_select`                                                      | B22                        | — (B22 va primero con timestamp alto: no toca nada de los demás)                         |
+| `private.current_employee`                                                          | B14 (la crea) y B21        | B21 (timestamp posterior) suma `private.sso_satisfied` partiendo de la de B14            |
+| `submit_absence_request`, `update_absence_request`                                  | B14 (las crea) y B18 (T6a) | B18 (segundo) las redefine completas partiendo de la versión de B14 en `main`            |
+| chequeo 6 de `00_security_lint` (RPCs autorizadas con `private.current_employee`)   | B14 (T1)                   | B18 no necesita excepción                                                                |
 
 **Dueños únicos** (para no hacer dos veces lo mismo):
 
