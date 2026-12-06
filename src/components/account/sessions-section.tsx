@@ -80,10 +80,10 @@ export function SessionsSection({ userId }: { userId: string }) {
                 className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 space-y-0.5">
-                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <span className="truncate">{label}</span>
                     {s.current ? <Badge variant="secondary">{t("sessions.current")}</Badge> : null}
-                  </p>
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {t("sessions.lastUsed", { date: formatDate(s.lastUsedAt) })} ·{" "}
                     {t("sessions.started", { date: formatDate(s.createdAt) })}
