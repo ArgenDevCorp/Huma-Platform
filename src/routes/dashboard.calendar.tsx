@@ -36,10 +36,14 @@ import {
   ClipboardList,
   type LucideIcon,
   CalendarOff,
+  Flag,
 } from "lucide-react";
 import { useCalendarAbsences } from "@/lib/absences/hooks";
 import type { AbsenceSlot } from "@/lib/absences/types";
 import { absenceTypeLabel } from "@/components/absences/shared";
+import { CoverageHeatmap } from "@/components/coverage/coverage-heatmap";
+import { useCoverageBlackouts } from "@/lib/coverage/hooks";
+import type { CoverageBlackout } from "@/lib/coverage/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,7 +74,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { HandCircle } from "@/components/brand";
-import { useModuleAccess, usePayrollModel } from "@/lib/people/hooks";
+import { useModuleAccess, useOrgCatalog, usePayrollModel } from "@/lib/people/hooks";
 import type { PayrollPerson } from "@/lib/people/model";
 import { peopleEvents } from "@/lib/people-events";
 import { toast } from "sonner";
@@ -88,11 +92,13 @@ export const Route = createFileRoute("/dashboard/calendar")({
       await context.queryClient.prefetchQuery(companyEventsQueryOptions(orgId));
   },
   component: CalendarPage,
-  validateSearch: (search: Record<string, unknown>): { date?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { date?: string; view?: "coverage" } => ({
     date:
       typeof search.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.date)
         ? search.date
         : undefined,
+    // B18: the coverage map can be linked (?view=coverage); any other value opens the month.
+    view: search.view === "coverage" ? "coverage" : undefined,
   }),
 });
 
@@ -103,7 +109,8 @@ type EventType =
   | "hire"
   | "exit"
   | "company"
-  | "absence";
+  | "absence"
+  | "blackout";
 
 type CalEvent = {
   id: string;
@@ -172,10 +179,32 @@ const TYPE_META: Record<
     bg: "#D9D2E9",
     icon: CalendarOff,
   },
+  // B18: key dates are a read-only source (coverage_blackouts, never copied to company_events).
+  blackout: {
+    labelKey: "coverage.calendar.blackoutChip",
+    emoji: "🚩",
+    color: "#3A1747",
+    bg: "#FCD34D",
+    icon: Flag,
+  },
 };
 
 /** Types an editor can pick for a company event (absences come from their own module). */
-const EDITABLE_TYPES = (Object.keys(TYPE_META) as EventType[]).filter((k) => k !== "absence");
+const EDITABLE_TYPES = (Object.keys(TYPE_META) as EventType[]).filter(
+  (k) => k !== "absence" && k !== "blackout",
+);
+
+/** Calendar event of a key date (B18): id without anything after the uuid (not a person). */
+function fromBlackout(b: CoverageBlackout, blocksLabel: string): CalEvent {
+  return {
+    id: `blackout-${b.id}`,
+    date: b.startOn,
+    endDate: b.endOn === b.startOn ? undefined : b.endOn,
+    type: "blackout",
+    title: b.mode === "block_requests" ? `${b.name} · ${blocksLabel}` : b.name,
+    auto: true,
+  };
+}
 
 /** Calendar event of an absence (minimal visibility: no type without absences:view). */
 function fromAbsence(a: AbsenceSlot, label: string): CalEvent {
@@ -244,7 +273,7 @@ function fromCompanyEvent(e: CompanyEvent): CalEvent {
 function toEventInput(ev: CalEvent, stored?: CompanyEvent): CompanyEventInput {
   return {
     title: ev.title.trim(),
-    kind: ev.type === "absence" ? "company" : ev.type,
+    kind: ev.type === "absence" || ev.type === "blackout" ? "company" : ev.type,
     startsOn: ev.date,
     endsOn: ev.endDate && ev.endDate !== ev.date ? ev.endDate : null,
     audience: ev.team?.trim() || null,
@@ -264,6 +293,7 @@ const MAIL_TEMPLATE_BY_TYPE: Record<EventType, string | null> = {
   exit: "offboarding",
   company: "event",
   absence: null,
+  blackout: null,
 };
 
 const UUID_IN_ID = /^[a-zA-Z]+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-/;
@@ -304,10 +334,20 @@ function CalendarContent() {
   // Custom events are local; only editors of the calendar module create or change them.
   const canEdit = useModuleAccess().calendar === "edit";
   // From Home the calendar can be opened on a date (?date=).
-  const { date: targetDate } = Route.useSearch();
+  const { date: targetDate, view: searchView } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const catalog = useOrgCatalog();
   const [year, setYear] = useState(targetDate ? Number(targetDate.slice(0, 4)) : today.y);
   const [month, setMonth] = useState(targetDate ? Number(targetDate.slice(5, 7)) - 1 : today.m);
-  const [view, setView] = useState<"month" | "week">("month");
+  const [view, setViewState] = useState<"month" | "week" | "coverage">(searchView ?? "month");
+  // The coverage view lives in the URL (?view=coverage) so B14 or Inicio can link it.
+  const setView = (next: "month" | "week" | "coverage") => {
+    setViewState(next);
+    void navigate({
+      search: (s) => ({ ...s, view: next === "coverage" ? ("coverage" as const) : undefined }),
+      replace: true,
+    });
+  };
   const [weekAnchor, setWeekAnchor] = useState<Date>(() => new Date(today.y, today.m, today.d));
   // Company events live in the database (company_events); automatic ones come from people.
   const eventsQuery = useCompanyEvents();
@@ -343,7 +383,16 @@ function CalendarContent() {
       "exit",
       "company",
       "absence",
+      "blackout",
     ]),
+  );
+  const blackoutsQuery = useCoverageBlackouts();
+  const blackoutEvents = useMemo(
+    () =>
+      (blackoutsQuery.data ?? []).map((b) =>
+        fromBlackout(b, t("coverage.calendar.blocksRequests")),
+      ),
+    [blackoutsQuery.data, t],
   );
   // Absences of the visible month plus its neighbours (the week view can cross months).
   const absenceFrom = fmt(month === 0 ? year - 1 : year, (month + 11) % 12, 1);
@@ -367,8 +416,9 @@ function CalendarContent() {
         ...autoEventsFor(people, from, to),
         ...custom.filter((c) => overlapsRange(c, from, to)),
         ...absenceEvents.filter((c) => overlapsRange(c, from, to)),
+        ...blackoutEvents.filter((c) => overlapsRange(c, from, to)),
       ].filter((e) => activeTypes.has(e.type)),
-    [people, custom, absenceEvents, activeTypes],
+    [people, custom, absenceEvents, blackoutEvents, activeTypes],
   );
   const all = useMemo(
     () => eventsIn(fmt(year, month, 1), fmt(year, month, new Date(year, month + 1, 0).getDate())),
@@ -588,7 +638,7 @@ function CalendarContent() {
       return mail(`🎉 ${t("calendar.actions.sendGreeting")}`, PartyPopper);
     if (ev.type === "hire") return mail(`👋 ${t("calendar.actions.sendWelcome")}`, Mail);
     if (ev.type === "exit") return mail(`🚪 ${t("calendar.actions.sendFarewell")}`, Mail);
-    if (ev.type === "absence") return [];
+    if (ev.type === "absence" || ev.type === "blackout") return [];
     if (ev.type === "company")
       return [
         ...mail(`📧 ${t("calendar.actions.announceEvent")}`, Mail),
@@ -724,38 +774,65 @@ function CalendarContent() {
           >
             {t("calendar.weekView")}
           </button>
+          <button
+            aria-pressed={view === "coverage"}
+            onClick={() => setView("coverage")}
+            className={cn(
+              "rounded-full px-4 py-1.5 text-xs font-semibold transition-all",
+              view === "coverage"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t("coverage.calendar.viewToggle")}
+          </button>
         </div>
       </Card>
 
+      {view === "coverage" && (
+        <CoverageHeatmap
+          departments={catalog.departments}
+          locations={catalog.locations}
+          month={{ year, month }}
+          onMonthChange={(m) => {
+            setYear(m.year);
+            setMonth(m.month);
+          }}
+          today={orgToday}
+        />
+      )}
+
       {/* Category chips */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {t("calendar.categories")}
-        </span>
-        {(Object.keys(TYPE_META) as EventType[]).map((k) => {
-          const m = TYPE_META[k];
-          const active = activeTypes.has(k);
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={active}
-              onClick={() => toggleType(k)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-all",
-                !active && "opacity-40 grayscale",
-              )}
-              style={{ background: m.bg, color: m.color }}
-            >
-              <span className="text-sm leading-none">{m.emoji}</span>
-              {t(m.labelKey)}
-            </button>
-          );
-        })}
-      </div>
+      {view !== "coverage" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {t("calendar.categories")}
+          </span>
+          {(Object.keys(TYPE_META) as EventType[]).map((k) => {
+            const m = TYPE_META[k];
+            const active = activeTypes.has(k);
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleType(k)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-all",
+                  !active && "opacity-40 grayscale",
+                )}
+                style={{ background: m.bg, color: m.color }}
+              >
+                <span className="text-sm leading-none">{m.emoji}</span>
+                {t(m.labelKey)}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Calendar grid */}
-      {view === "month" ? (
+      {view === "coverage" ? null : view === "month" ? (
         <Card className="overflow-hidden p-0">
           <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {WEEKDAY_KEYS.map((d) => (
@@ -912,117 +989,118 @@ function CalendarContent() {
       )}
 
       {/* Summary lists */}
-      {(() => {
-        const sorted = all.slice().sort((a, b) => a.date.localeCompare(b.date));
-        // Independent of the visible month: the next 7 days can cross into the next month, and
-        // a multi-day event that started earlier but is still running counts too.
-        const next7 = eventsIn(todayStr, addDays(todayStr, 6)).sort((a, b) =>
-          a.date.localeCompare(b.date),
-        );
-        // All events of the month (including past ones)
-        const monthAll = sorted;
+      {view !== "coverage" &&
+        (() => {
+          const sorted = all.slice().sort((a, b) => a.date.localeCompare(b.date));
+          // Independent of the visible month: the next 7 days can cross into the next month, and
+          // a multi-day event that started earlier but is still running counts too.
+          const next7 = eventsIn(todayStr, addDays(todayStr, 6)).sort((a, b) =>
+            a.date.localeCompare(b.date),
+          );
+          // All events of the month (including past ones)
+          const monthAll = sorted;
 
-        const renderCard = (e: CalEvent) => {
-          const m = TYPE_META[e.type];
-          const Icon = m.icon;
-          const day = Number(e.date.slice(-2));
-          const actions = eventActions(e);
-          return (
-            <Card key={e.id} className="p-3 transition-shadow hover:shadow-md">
-              <div className="flex items-center gap-3">
-                <div
-                  className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-md"
-                  style={{ background: e.color ?? m.bg, color: m.color }}
-                >
-                  <span className="text-base font-black leading-none">{pad(day)}</span>
-                  <span className="mt-0.5 text-[9px] uppercase tracking-wider">
-                    {t(MONTH_KEYS[Number(e.date.slice(5, 7)) - 1]).slice(0, 3)}
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <Icon className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      {t(m.labelKey)}
+          const renderCard = (e: CalEvent) => {
+            const m = TYPE_META[e.type];
+            const Icon = m.icon;
+            const day = Number(e.date.slice(-2));
+            const actions = eventActions(e);
+            return (
+              <Card key={e.id} className="p-3 transition-shadow hover:shadow-md">
+                <div className="flex items-center gap-3">
+                  <div
+                    className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-md"
+                    style={{ background: e.color ?? m.bg, color: m.color }}
+                  >
+                    <span className="text-base font-black leading-none">{pad(day)}</span>
+                    <span className="mt-0.5 text-[9px] uppercase tracking-wider">
+                      {t(MONTH_KEYS[Number(e.date.slice(5, 7)) - 1]).slice(0, 3)}
                     </span>
                   </div>
-                  <p className="mt-0.5 truncate text-sm font-semibold">
-                    {e.person ?? e.title.replace(/^.*· /, "")}
-                  </p>
-                  {e.team && (
-                    <p className="truncate text-[11px] text-muted-foreground">
-                      {t("calendar.team", { team: e.team })}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <Icon className="h-3 w-3 text-muted-foreground" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {t(m.labelKey)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-sm font-semibold">
+                      {e.person ?? e.title.replace(/^.*· /, "")}
                     </p>
-                  )}
-                </div>
-                <div className="flex shrink-0 flex-col gap-1">
-                  {actions.map((a) =>
-                    a.href ? (
-                      <Button
-                        key={a.label}
-                        asChild
-                        size="sm"
-                        variant="outline"
-                        className="h-7 gap-1 px-2 text-[11px]"
-                      >
-                        <a href={a.href} target="_blank" rel="noreferrer">
+                    {e.team && (
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {t("calendar.team", { team: e.team })}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-1">
+                    {actions.map((a) =>
+                      a.href ? (
+                        <Button
+                          key={a.label}
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 px-2 text-[11px]"
+                        >
+                          <a href={a.href} target="_blank" rel="noreferrer">
+                            {a.label}
+                          </a>
+                        </Button>
+                      ) : (
+                        <Button
+                          key={a.label}
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 px-2 text-[11px]"
+                          onClick={a.onClick}
+                        >
                           {a.label}
-                        </a>
-                      </Button>
-                    ) : (
-                      <Button
-                        key={a.label}
-                        size="sm"
-                        variant="outline"
-                        className="h-7 gap-1 px-2 text-[11px]"
-                        onClick={a.onClick}
-                      >
-                        {a.label}
-                      </Button>
-                    ),
+                        </Button>
+                      ),
+                    )}
+                  </div>
+                </div>
+              </Card>
+            );
+          };
+
+          return (
+            <div className="space-y-8">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  {t("calendar.upcoming.title")}
+                </h2>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  {t("calendar.upcoming.subtitle")}
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+                  {next7.length === 0 ? (
+                    <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
+                      {t("calendar.upcoming.empty")}
+                    </Card>
+                  ) : (
+                    next7.map(renderCard)
                   )}
                 </div>
               </div>
-            </Card>
+              <div>
+                <h2 className="mb-3 text-lg font-semibold tracking-tight">
+                  {t("calendar.monthEvents.title")}
+                </h2>
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+                  {monthAll.length === 0 ? (
+                    <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
+                      {t("calendar.monthEvents.empty")}
+                    </Card>
+                  ) : (
+                    monthAll.map(renderCard)
+                  )}
+                </div>
+              </div>
+            </div>
           );
-        };
-
-        return (
-          <div className="space-y-8">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight">
-                {t("calendar.upcoming.title")}
-              </h2>
-              <p className="mb-3 text-xs text-muted-foreground">
-                {t("calendar.upcoming.subtitle")}
-              </p>
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-                {next7.length === 0 ? (
-                  <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
-                    {t("calendar.upcoming.empty")}
-                  </Card>
-                ) : (
-                  next7.map(renderCard)
-                )}
-              </div>
-            </div>
-            <div>
-              <h2 className="mb-3 text-lg font-semibold tracking-tight">
-                {t("calendar.monthEvents.title")}
-              </h2>
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-                {monthAll.length === 0 ? (
-                  <Card className="p-6 text-center text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
-                    {t("calendar.monthEvents.empty")}
-                  </Card>
-                ) : (
-                  monthAll.map(renderCard)
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+        })()}
 
       {/* Dialog create/edit */}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>

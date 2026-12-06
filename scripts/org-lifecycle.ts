@@ -114,6 +114,14 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "labor_agreement_days", scope: "org", orderBy: ["id"] },
   { table: "employee_labor_agreements", scope: "org", orderBy: ["id"] },
   { table: "labor_agreement_defaults", scope: "org", orderBy: ["id"] },
+  // B18: team coverage rules and key dates.
+  { table: "coverage_rules", scope: "org", orderBy: ["id"] },
+  { table: "coverage_blackouts", scope: "org", orderBy: ["id"] },
+  {
+    table: "coverage_blackout_departments",
+    scope: "org",
+    orderBy: ["blackout_id", "department_id"],
+  },
   // B14 part A: employee portal accounts and invitations (tokens never exported).
   { table: "employee_accounts", scope: "org", orderBy: ["id"] },
   {

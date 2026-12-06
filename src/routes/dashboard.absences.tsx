@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CoverageHeatmap } from "@/components/coverage/coverage-heatmap";
 import { AbsenceDialog } from "@/components/absences/absence-dialog";
 import { AbsenceList } from "@/components/absences/absence-list";
 import { BalanceTable } from "@/components/absences/balances";
@@ -173,6 +174,7 @@ function AbsencesPage() {
         <TabsList>
           <TabsTrigger value="list">{t("absences.tabs.list")}</TabsTrigger>
           <TabsTrigger value="balances">{t("absences.tabs.balances")}</TabsTrigger>
+          <TabsTrigger value="coverage">{t("coverage.view")}</TabsTrigger>
         </TabsList>
         <TabsContent value="list" className="mt-4">
           <Card className="space-y-4 p-4">
@@ -278,6 +280,14 @@ function AbsencesPage() {
               <BalanceTable balances={balanceRows} adjustments={balances.data?.adjustments ?? []} />
             )}
           </Card>
+        </TabsContent>
+        <TabsContent value="coverage" className="mt-4">
+          <CoverageHeatmap
+            departments={catalog.departments}
+            locations={catalog.locations}
+            initialMonth={{ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) - 1 }}
+            today={today}
+          />
         </TabsContent>
       </Tabs>
 
