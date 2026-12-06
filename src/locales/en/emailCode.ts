@@ -1,0 +1,20 @@
+export default {
+  useCode: "Sign in with an email code",
+  usePassword: "Sign in with password",
+  title: "We sent you a code",
+  emailHint: "If the email belongs to a HUMA account, you will get a 6-digit code.",
+  send: "Send code",
+  sent: "If the email has an account, the code is on its way. Check your inbox.",
+  codeLabel: "6-digit code",
+  verify: "Sign in",
+  resend: "Send another code",
+  errors: {
+    invalid_code: "The code is wrong or expired.",
+    no_access: "Your account has no access to any company.",
+    method_disabled: "That sign-in method is not enabled.",
+    rate_limited: "Too many attempts. Wait a few minutes.",
+    captcha_required: "Complete the verification to continue.",
+    captcha_invalid: "The verification failed. Try again.",
+    failed: "We could not complete the sign-in. Try again.",
+  },
+};

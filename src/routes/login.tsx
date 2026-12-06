@@ -8,7 +8,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Sun, Moon } from "lucide-react";
 import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
-import { getMfaStatusFn, loginFn, logoutFn } from "@/lib/auth.functions";
+import { getLoginMethodsFn, getMfaStatusFn, loginFn, logoutFn } from "@/lib/auth.functions";
+import { EmailCodeForm } from "@/components/auth/email-code-form";
 import { MfaCodeForm, MfaEnrollForm } from "@/components/mfa-setup";
 import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
 import { PasskeySignInButton } from "@/components/auth/passkey-sign-in-button";
@@ -61,6 +62,9 @@ function Login() {
   // Second step (B10 A4): TOTP challenge, or forced enrollment for owners/admins.
   // B21 part C: or the SSO step of an organization that requires it.
   const [mfa, setMfa] = useState<PendingStep>(null);
+  // B21 T13: email code sign-in, only when AUTH_METHODS includes email_code.
+  const [codeEnabled, setCodeEnabled] = useState(false);
+  const [codeMode, setCodeMode] = useState(false);
   const [greeting, setGreeting] = useState<{
     textKey: keyof typeof GREETING_KEYS;
     icon: "sun" | "moon";
@@ -74,6 +78,9 @@ function Login() {
     if (callbackError && CALLBACK_ERRORS.has(callbackError)) {
       toast.error(t(`sso.errors.${callbackError}`));
     }
+    getLoginMethodsFn()
+      .then((r) => setCodeEnabled(r.methods.includes("email_code")))
+      .catch(() => {});
     try {
       const saved = localStorage.getItem(EMAIL_KEY);
       if (saved) setEmail(saved);
@@ -216,6 +223,19 @@ function Login() {
     );
   }
 
+  if (codeMode) {
+    return (
+      <AuthLayout title={t("emailCode.title")} subtitle={t("emailCode.emailHint")}>
+        <EmailCodeForm
+          initialEmail={email}
+          redirect={redirect}
+          onSignedIn={afterPasskey}
+          onCancel={() => setCodeMode(false)}
+        />
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout
       title={t("auth.login.title")}
@@ -277,6 +297,18 @@ function Login() {
       <div className="mt-4">
         <PasskeySignInButton redirect={redirect} onSignedIn={afterPasskey} />
       </div>
+      {codeEnabled ? (
+        <div className="mt-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => setCodeMode(true)}
+          >
+            {t("emailCode.useCode")}
+          </Button>
+        </div>
+      ) : null}
       <div className="mt-3">
         <SsoButtons intent="login" redirect={redirect} />
       </div>
