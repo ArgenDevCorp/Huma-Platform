@@ -265,7 +265,7 @@ declare
   v_old public.org_time_off_settings;
   v_new public.org_time_off_settings;
   v_year int;
-  v_changed text[] := '{}';
+  v_changed text[] := '{}'::text[];
 begin
   perform private.require_access(p_org, array['absences', 'calendar']::public.app_module[], 'edit');
   if p_patch is null or jsonb_typeof(p_patch) <> 'object' then

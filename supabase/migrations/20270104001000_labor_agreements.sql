@@ -27,7 +27,7 @@ begin
   if p is null or p !~ '^\d{2}-\d{2}$' or p = '02-29' then
     return false;
   end if;
-  perform ('2001-' || p)::date;
+  perform make_date(2001, substr(p, 1, 2)::int, substr(p, 4, 2)::int);
   return true;
 exception when others then
   return false;
