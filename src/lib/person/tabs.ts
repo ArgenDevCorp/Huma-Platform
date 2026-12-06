@@ -6,7 +6,14 @@
 import type { ModuleAccess } from "@/lib/people/types";
 import { hasAny } from "@/lib/people/visibility";
 
-export type PersonTabId = "summary" | "personal" | "documents" | "absences" | "onboarding";
+export type PersonTabId =
+  | "summary"
+  | "personal"
+  | "documents"
+  | "absences"
+  | "onboarding"
+  | "history"
+  | "compensation";
 
 export type PersonTabDef = {
   id: PersonTabId;
@@ -45,6 +52,18 @@ export const PERSON_TABS: PersonTabDef[] = [
     labelKey: "personPage.tabs.onboarding",
     order: 50,
     visible: (a) => hasAny(a, ["onboarding", "offboarding"], "view"),
+  },
+  {
+    id: "history",
+    labelKey: "personPage.tabs.history",
+    order: 60,
+    visible: (a) => hasAny(a, ["records", "payroll"], "view"),
+  },
+  {
+    id: "compensation",
+    labelKey: "personPage.tabs.compensation",
+    order: 70,
+    visible: (a) => hasAny(a, ["payroll"], "edit"),
   },
 ];
 

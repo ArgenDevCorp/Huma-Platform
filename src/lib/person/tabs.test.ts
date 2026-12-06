@@ -11,14 +11,30 @@ const ids = (a: ModuleAccess) => visiblePersonTabs(a).map((t) => t.id);
 describe("person tabs", () => {
   it("shows tabs per profile", () => {
     const all = Object.fromEntries(APP_MODULES.map((m) => [m, "view"])) as ModuleAccess;
-    expect(ids(all)).toEqual(["summary", "personal", "documents", "absences", "onboarding"]);
-    expect(ids(accessOf({ payroll: "view", home: "view", calendar: "view" }))).toEqual(["summary"]);
-    expect(ids(accessOf({ records: "view" }))).toEqual(["summary", "personal", "documents"]);
-    expect(ids(accessOf({ payroll: "edit" }))).toEqual(["summary"]);
+    expect(ids(all)).toEqual([
+      "summary",
+      "personal",
+      "documents",
+      "absences",
+      "onboarding",
+      "history",
+    ]);
+    expect(ids(accessOf({ payroll: "view", home: "view", calendar: "view" }))).toEqual([
+      "summary",
+      "history",
+    ]);
+    expect(ids(accessOf({ records: "view" }))).toEqual([
+      "summary",
+      "personal",
+      "documents",
+      "history",
+    ]);
+    expect(ids(accessOf({ payroll: "edit" }))).toEqual(["summary", "history", "compensation"]);
   });
   it("falls back to summary", () => {
     expect(resolvePersonTab("documents", accessOf({ payroll: "view" }))).toBe("summary");
-    expect(resolvePersonTab("history", accessOf({ records: "view" }))).toBe("summary");
+    expect(resolvePersonTab("history", accessOf({ records: "view" }))).toBe("history");
+    expect(resolvePersonTab("compensation", accessOf({ payroll: "view" }))).toBe("summary");
     expect(resolvePersonTab(undefined, accessOf({ records: "view" }))).toBe("summary");
     expect(resolvePersonTab("personal", accessOf({ records: "view" }))).toBe("personal");
   });
