@@ -43,7 +43,7 @@ export function useCountryName() {
 }
 
 const selectClass =
-  "h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60";
+  "h-8 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60";
 
 export function LocationRegionSelect({
   location,

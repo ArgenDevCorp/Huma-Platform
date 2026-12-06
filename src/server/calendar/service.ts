@@ -9,6 +9,7 @@ import { kindFromDb, kindToDb, type CompanyEvent } from "@/lib/calendar/types";
 import { allowedNewsCategories, homeNews, type HomeNews } from "@/lib/home-news";
 import { orgToday } from "@/lib/org-today";
 import { weekOf, type HolidayLite } from "@/lib/weekly-news";
+import type { CalendarHoliday } from "@/lib/holidays/types";
 import { listCalendarHolidays } from "../holidays/service";
 import type { RosterRow } from "@/lib/people/types";
 import { failDb, type PeopleContext } from "../people/context";
@@ -120,15 +121,30 @@ async function weekHolidays(ctx: PeopleContext, lang?: Lang): Promise<HolidayLit
       .limit(2000)
       .returns<{ id: string; country: string | null; city: string | null }[]>(),
   ]);
+  if (locs.error) failDb(locs.error, "locations");
   const names = new Map((locs.data ?? []).map((l) => [l.id, l.city || l.country || ""]));
-  return holidays.map((h) => ({
-    date: h.date,
-    name: h.name,
-    kind: h.kind,
-    places:
-      h.locationIds === null
-        ? null
-        : h.locationIds.map((id) => names.get(id) ?? "").filter(Boolean),
-    provisional: h.status === "provisional",
-  }));
+  return inicioHolidays(holidays, names);
+}
+
+/**
+ * Pure part of the Inicio holidays (tested). Agreement days only apply to the people with that
+ * agreement and Inicio would show them as "whole company", so it lists national, provincial and
+ * company days only (B17 T10); the Calendar keeps them with their own label.
+ */
+export function inicioHolidays(
+  holidays: readonly CalendarHoliday[],
+  names: ReadonlyMap<string, string>,
+): HolidayLite[] {
+  return holidays
+    .filter((h) => h.scope !== "agreement")
+    .map((h) => ({
+      date: h.date,
+      name: h.name,
+      kind: h.kind,
+      places:
+        h.locationIds === null
+          ? null
+          : h.locationIds.map((id) => names.get(id) ?? "").filter(Boolean),
+      provisional: h.status === "provisional",
+    }));
 }

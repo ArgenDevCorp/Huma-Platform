@@ -55,12 +55,21 @@ export const balancesInput = z.object({
   page: z.number().int().min(0).max(1000).default(0),
 });
 
+/**
+ * Preview dates are bounded to 2000–2100 (like `year` elsewhere): the ledger runs from
+ * `ledger_start_year` to the request's year, so an unbounded year would build thousands of periods.
+ */
+const previewDate = isoDate.refine((s) => {
+  const y = Number(s.slice(0, 4));
+  return y >= 2000 && y <= 2100 && !Number.isNaN(Date.parse(s));
+}, "year out of range");
+
 export const previewAbsenceInput = z
   .object({
     employeeId: uuid,
     typeId: uuid.optional(),
-    startOn: isoDate,
-    endOn: isoDate,
+    startOn: previewDate,
+    endOn: previewDate,
     halfDay: z.enum(HALF_DAYS).default("none"),
     absenceId: uuid.optional(),
   })
