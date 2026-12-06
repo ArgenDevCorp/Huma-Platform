@@ -30,11 +30,26 @@ Respuestas: (1) ¿Entra en el plan gratuito de Workers (10 ms CPU)? **No de form
 - T2–T4: `src/server/pdf/**` (parser HTML→AST, relleno, layout con paginado, render), `src/lib/doc-templates/**` (tipos, variables, schemas, fill, CSV), sanitizer con bloques `div[data-block]` y `hr[data-page-break]`.
 - T6: catálogo de 7 modelos es/en (`src/server/doc-templates/catalog.ts`, textos marcados `DRAFT_LEGAL`).
 
-## Pendiente (siguiente PR)
+## Hecho en el segundo PR
 
-- T5 servidor (`doc-templates.functions.ts`, service/data/generate), T3 editor, T7 pestañas y ruta, T8 generación desde ficha/documentos, T9/T10 mail v2, prueba en navegador con 3 perfiles.
+- T5: servidor (`src/lib/doc-templates.functions.ts`, `src/server/doc-templates/{service,data,generate,errors}.ts`) con dependencias inyectables y tests (`generate.test.ts`, `data.test.ts`).
+- T3/T7: editor con bloques, saltos de página y grupos de variables (sensibles con candado); pestañas «Documentos» y «Bloques» en Plantillas (para todos los que ven plantillas; «Historial de envíos» sigue solo para owner/admin); ruta `/dashboard/document-templates/$templateId` con contenido por idioma, diseño de página, campos, vista previa aproximada (`.doc-sheet`), PDF de muestra y con datos de una persona, borrador/publicar/descartar/archivar, versiones con restaurar y generados. Solo lectura sin `templates:edit`.
+- T8: diálogo individual desde la ficha («Generar documento») y lote desde Documentos (selector de personas, CSV por legajo, revisión previa, avance por bloques de 5, reintentar, cancelar, aviso de más de 80 envíos a conformidad). `employee_files.source = 'generated'` con la etiqueta «Generado desde plantilla».
+- T9/T10: `email_template_versions`, `body_format`, `send_email_template_test` y `email_template_render_extras`; la cola agrega bloques vivos, `razon_social` y `cuit_empresa`; «Enviarme una prueba» (asunto «[Prueba] », variables sin dato como `[variable]`) y versiones con restaurar en el editor de mail; bloques en el editor de mail.
+- T11: probado en navegador con stack local y `seed-demo` (owner y perfil de solo lectura): adoptar modelo, publicar, PDF de muestra, generar al legajo y a conformidad, prueba de mail, versiones.
+
+## Desvíos respecto del plan
+
+- Sin feature flag: el plan no define ninguno.
+- Lotes de B16 sin `batch_id` de B15: poner `documents.batch_id` ocultaría los documentos de la lista de Documentos (filtra `batch_id is null`) mientras no estén las pantallas de lote de B15.
+- Variables de convenio (B17) diferidas: se usan campos a completar hasta entonces.
+- El selector de personas usa el roster ya cargado (`usePayrollModel`), no la paginación del servidor.
+- La prueba de mail a una dirección `.test` o demo queda suprimida por el sandbox (comportamiento esperado); el render se cubre con tests.
+
+## Pendiente
+
 - T12 revisión de seguridad (fuera de alcance por instrucción).
-- Externos: Workers Paid / CPU en staging, revisión legal de textos `DRAFT_LEGAL`, fuente Unicode, variables de convenio (B17), timeline (B19), monto en letras.
+- Externos: Workers Paid / CPU en staging, Resend Pro, revisión legal de textos `DRAFT_LEGAL`, fuente Unicode, agrupar lotes con B15, variables de convenio (B17), monto en letras, smoke en staging.
 
 ## Revisión de seguridad del PR de base (parcial)
 

@@ -3,7 +3,7 @@
  * approximate preview and PDF downloads, versions and generated documents.
  * Read-only without templates:edit.
  */
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { AlertTriangle, ArrowLeft, Download, Lock, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -76,6 +76,7 @@ export function DocTemplateEditor({ templateId }: { templateId: string }) {
   const [locale, setLocale] = useState<DocLocale>("es");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"publish" | "discard" | null>(null);
+  const emitted = useRef(new Map<string, string>());
   const [restoreId, setRestoreId] = useState<{ id: string; n: number } | null>(null);
 
   const detail = q.data;
@@ -339,7 +340,10 @@ export function DocTemplateEditor({ templateId }: { templateId: string }) {
                   onChange={(html) =>
                     setDraft((cur) => {
                       if (!cur) return cur;
-                      setDirty(true);
+                      // The editor emits its normalized HTML on mount: not a user change.
+                      const base = emitted.current.get(content.locale);
+                      if (base === undefined) emitted.current.set(content.locale, html);
+                      else if (base !== html) setDirty(true);
                       return {
                         ...cur,
                         contents: cur.contents.map((c) =>

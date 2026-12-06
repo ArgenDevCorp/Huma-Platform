@@ -7,6 +7,7 @@
  * `send_email_template` returns how many rows it enqueued, not their ids, so there is no
  * `sendSoon(outboxId)` here: the cron (`email.drain`, every minute) sends them.
  */
+import { sendSoon } from "../send-now";
 import type {
   CatalogTemplateRow,
   EmailHistoryRow,
@@ -291,11 +292,12 @@ export async function sendEmailTemplateTest(
   ctx: PeopleContext,
   templateId: string,
 ): Promise<{ ok: true }> {
-  const { error } = await ctx.db.rpc("send_email_template_test", {
+  const { data, error } = await ctx.db.rpc("send_email_template_test", {
     p_org: ctx.orgId,
     p_template: templateId,
     p_ip: ctx.ip,
   });
   if (error) failTemplateDb(error, "test");
+  await sendSoon(typeof data === "string" ? data : null);
   return { ok: true };
 }
