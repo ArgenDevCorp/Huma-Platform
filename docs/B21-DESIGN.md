@@ -5,20 +5,22 @@ B20 y B22 parte 1 ya mergeados). Si algo de acá contradice el plan, gana este a
 
 ## Estado
 
-| Parte                                         | Estado                                          | PR / rama        |
-| --------------------------------------------- | ----------------------------------------------- | ---------------- |
-| T1a (pruebas locales P1, P6 parcial)          | Hecha (resultados abajo)                        | —                |
-| T2 base común                                 | Hecha                                           | `feat/b21-impl`  |
-| T4 / T5 passkeys                              | Hechas (falta la ceremonia completa a mano)     | `feat/b21-impl`  |
-| 21 bis: "olvidé mi contraseña" borra passkeys | Hecha (por defecto "sí")                        | `feat/b21-impl`  |
-| T2b avisos de seguridad por mail              | Hecha (passkey por la cola; resto por Supabase) | `feat/b21-rest`  |
-| T3 sesiones propias                           | Hecha (sin `auth_session_meta`, ver P6)         | `feat/b21-rest`  |
-| T6, T7 (Google y Microsoft)                   | Hechas con mocks; claves de claims provisorias  | `feat/b21-oauth` |
-| T1b (pruebas en staging P3, P4, P5, P6b)      | **Pendiente** (necesita U1 a U4)                | —                |
-| T8 a T10 (política SSO por empresa)           | **Postergadas** (dependen de B)                 | —                |
-| T13 código por mail                           | **Postergada** (opcional, queda apagada)        | —                |
-| D / T12 SAML                                  | Solo diseño (como dice el plan)                 | —                |
-| T16 revisión de seguridad                     | La hace otro revisor                            | —                |
+| Parte                                         | Estado                                          | PR / rama                   |
+| --------------------------------------------- | ----------------------------------------------- | --------------------------- |
+| T1a (pruebas locales P1, P6 parcial)          | Hecha (resultados abajo)                        | —                           |
+| T2 base común                                 | Hecha                                           | `feat/b21-impl`             |
+| T4 / T5 passkeys                              | Hechas (falta la ceremonia completa a mano)     | `feat/b21-impl`             |
+| 21 bis: "olvidé mi contraseña" borra passkeys | Hecha (por defecto "sí")                        | `feat/b21-impl`             |
+| T2b avisos de seguridad por mail              | Hecha (passkey por la cola; resto por Supabase) | `feat/b21-rest`             |
+| T3 sesiones propias                           | Hecha (sin `auth_session_meta`, ver P6)         | `feat/b21-rest`             |
+| T6, T7 (Google y Microsoft)                   | Hechas con mocks; claves de claims provisorias  | `feat/b21-oauth`            |
+| T1b (pruebas en staging P3, P4, P5, P6b)      | **Pendiente** (necesita U1 a U4)                | —                           |
+| T8 a T10 (política SSO por empresa)           | Hechas; sin probar con IdPs reales              | `feat/b21-sso-policy` (#86) |
+| T13 código por mail                           | Hecha, apagada por `AUTH_METHODS`               | `feat/b21-email-code` (#87) |
+| T14 runbooks y `admin:auth-support`           | Hecha                                           | `feat/b21-support`          |
+| T11 SAML / T15 prueba de punta a punta        | **Pendiente** (T15 necesita U1 a U5)            | —                           |
+| D / T12 SAML                                  | Solo diseño (como dice el plan)                 | —                           |
+| T16 revisión de seguridad                     | La hace otro revisor                            | —                           |
 
 ## Resultados de T1a (stack local, CLI de `package.json`)
 
@@ -161,3 +163,64 @@ startedAt`). Todo falla cerrado (sin `tid`/`oid`/`xms_edov` no entra).
 - **Aceptar con contraseña sobre un precreado** (decisión 20 b): sólo en la invitación de
   miembros; la de portal (B14) sigue pidiendo la contraseña de la cuenta existente (pendiente).
 - Cron `auth.placeholders` (minuto 20 de cada hora, de a 50).
+
+### Parte C (rama `feat/b21-sso-policy`, #86)
+
+- **Migraciones** `20270111010000_sso_policy_enums.sql` y `20270111010100_sso_policy.sql`:
+  - Columnas nuevas en `organizations`: `sso_required_at` y `sso_session_max_hours`.
+  - Tablas `org_sso_connections` (lectura owner/admin), `user_sso_identities` y `auth_session_sso` (sin políticas: solo RPC).
+  - Gate `private.sso_satisfied` en `has_role`, `can_access`, `can_view_people`, `shares_org` y `current_employee`. Los owners quedan exentos.
+  - RPCs `sso_requirement`, `save_sso_connection`, `disable_sso_connection`, `set_sso_enforcement`, `reset_sso_identity`, `sso_readiness`, `sso_record_login` (solo `service_role`, sesión OAuth de menos de 10 minutos) y `sso_purge_stale`.
+  - `set_mfa_enforcement` falla con `sso_enforced` mientras se exige SSO.
+- **Servidor:**
+  - `sso-policy.ts`: paso `ok | challenge | enroll | sso`, memorizado por request; registro de la prueba en el callback.
+  - `sso-connections.ts`, `entra-tenant.ts` y `oauth-deps.ts`.
+  - Invitaciones: `previewInvitation.ssoProviders`; `acceptInvitation` devuelve `sso_required`.
+  - Cron `sso.purge`.
+- **Para portal-only**, el paso consulta `sso_requirement` en cada guard (una RPC); los miembros solo cuando su empresa tiene fecha.
+
+### Parte E (rama `feat/b21-email-code`, #87) y T14 (rama `feat/b21-support`)
+
+- `email-code.ts`: OTP de Supabase con `create_user: false`, sin esperar la respuesta (`waitUntil`). La plantilla `magic_link.html` muestra solo el código.
+- `scripts/auth-support.ts` (`admin:auth-support`): `--list-identities`, `--revoke-sessions` (RPC `auth_support_revoke_sessions`, migración `20270111020000_auth_support.sql`) y `--delete-passkeys`.
+
+## Revisión de seguridad y correctitud (T16, 2026-12-06)
+
+Revisión sobre #84 a #88 con stack privado, `seed-demo` y navegador (owner con TOTP y miembro
+con solo lectura; la prueba SSO se cargó por SQL porque los proveedores no están en local).
+Arreglos hechos en cada rama (y mergeados hacia arriba):
+
+- **Pre-toma por precreado con identidad** (#85): `auth_placeholder_for_email` solo devuelve
+  precreados sin ingreso (`last_sign_in_at` nulo) y sin identidad que no sea `email`. Antes, si el
+  dueño del mail completaba Google y el callback fallaba antes de reclamar
+  (`sso_tenant_mismatch`, invitación vencida), quien tenía el link podía aceptar con contraseña y
+  dejarle una contraseña propia a una cuenta con la identidad de Google del otro (21 bis no se
+  disparaba después). `dropPlaceholder` vuelve a mirar la marca antes de borrar. pgTAP: dos casos.
+- **21 bis falla cerrado** (#85): el reset corre antes de escribir cookies. Marca
+  `app_metadata.huma_credentials_reset_pending`, cierra las otras sesiones, cambia la contraseña,
+  borra las passkeys (`clearUserPasskeysChecked`) y recién ahí audita y saca la marca. Si algo
+  falla, revoca la sesión nueva (`sso_failed`) y el próximo callback de ese usuario repite el reset
+  (en el reintento la identidad ya no es "creada en este flujo").
+- **Paso SSO antes que MFA** (#86, decisión 29): antes un admin de una empresa con SSO
+  obligatorio hacía el TOTP dos veces (sobre la sesión de contraseña y sobre la SSO).
+- **`resolveEntraTenantFn`** (#86, decisión 23): suma `aal2` y 20 por hora por usuario.
+- **Re-chequeo de acceso en el dashboard** (#86, decisión 29): `SsoAccessWatcher`, al recuperar el
+  foco y cada 5 minutos, solo si la empresa activa tiene fecha de SSO y el rol no es owner. El caso
+  "ante un 403" queda cubierto por el siguiente foco o intervalo.
+- **Hidratación** (#84): `<div>` en vez de `<p>` alrededor del badge de "Esta sesión".
+
+Visibles sin SSO además de la lista de la decisión 29 (aceptado, sin datos personales): las
+políticas `is_member` de `org_time_off_settings`, `org_holidays`, `org_holiday_overrides` y
+`labor_agreement_days` (configuración de calendario de la empresa, de B17) y la RPC
+`portal_accounts()` (las cuentas de portal propias, como las membresías). Si se quieren cerrar,
+va una migración posterior a todas las de `develop` que las redefina con la compuerta.
+
+Riesgos que quedan:
+
+- Nada probado con Google ni Microsoft reales: claves de claims y condición de 21 bis
+  provisorias hasta T1b (P3d, P4, P5).
+- El aviso de passkey nueva solo cubre altas hechas desde HUMA (decisión 7).
+- `sso_satisfied` se apoya en `auth.sessions`: si Supabase alojado cambia ese esquema, la compuerta
+  falla cerrada (nadie no owner entra a una empresa con SSO exigido).
+- Aceptar el portal (B14) con contraseña sobre un precreado sigue pidiendo la contraseña de la
+  cuenta existente (pendiente de la parte B).

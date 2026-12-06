@@ -209,6 +209,22 @@ al responder o revocar. La página avisa que la respuesta es identificada. Las r
 las leen miembros con `onboarding:edit` (auditado); con `onboarding:view` se ve el estado sin
 señal ni respuestas.
 
+## Métodos de ingreso, SSO y MFA (B10 A4 y B21)
+
+- **MFA (TOTP):** obligatorio para owners y admins cuando la empresa lo exige (`mfa_enforced_at`). Los demás lo activan desde "Mi cuenta".
+- **Passkeys:** dan `aal1`; quien tiene TOTP igual hace el segundo paso.
+- **Google y Microsoft:** se usan para ingresar y para aceptar invitaciones sin contraseña. El callback es `/auth/callback` (PKCE con cookie firmada `huma-oauth`).
+  - Los claims se leen con la clave secreta desde `identities[]`, nunca desde `user_metadata`.
+  - Vincular una cuenta nueva desde el login borra la contraseña y las passkeys anteriores (decisión 21 bis).
+- **Código por mail:** OTP de Supabase, nunca crea usuarios.
+- **SSO obligatorio por empresa:** el owner configura los dominios de Google o el tenant de Microsoft en Administración.
+  - Una conexión se activa con el primer ingreso de un owner o admin.
+  - Exigirla necesita el MFA obligatorio; tiene gracia de 7 días o es inmediata.
+  - Mientras está en vigor, la base niega datos de esa empresa a sesiones sin prueba SSO reciente (`auth_session_sso`, edad máxima configurable). Owners exentos.
+  - Soporte: `docs/RUNBOOKS.md`, "Ingreso y SSO".
+- **Usos nuevos de la clave secreta (B21):** leer identidades del proveedor, registrar la prueba SSO (`sso_record_login`), borrar passkeys al recuperar la contraseña o vincular, crear y borrar usuarios placeholder de aceptaciones OAuth y `admin:auth-support`.
+- **Apagar un método en caliente:** primero en el panel de Supabase y después en `AUTH_METHODS`. Sacarlo solo de la variable esconde el botón, pero no cierra el endpoint.
+
 ## Desarrollo local
 
 - Requiere Docker. En esta máquina Windows reserva los puertos 54298–54397, así que el
@@ -233,7 +249,8 @@ señal ni respuestas.
   panel o el script. El email de "olvidé mi contraseña" usa el SMTP por defecto de
   Supabase, que solo entrega a miembros del equipo del proyecto y tiene un límite muy
   bajo de envíos: hay que configurar un SMTP propio antes de abrir el acceso.
-- **Sin MFA todavía.** El acceso es solo email + contraseña.
+- **Métodos de ingreso (B21).** Contraseña siempre. Passkeys, Google, Microsoft y código por mail
+  solo si están en `AUTH_METHODS` **y** prendidos en el panel de Supabase (ver abajo).
 - **Personas (B2) y archivos, documentos y preboarding (B3) en la base; el resto sigue en
   el navegador.** Nómina, legajos, onboarding, offboarding, checklists, borradores, links
   de preboarding, archivos y carpetas de legajos, documentos enviados a firmar y

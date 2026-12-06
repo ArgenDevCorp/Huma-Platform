@@ -12,6 +12,7 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 | B2. Personas y ciclo de vida en DB  | Hecho y en staging. Falta el cifrado de datos sensibles (pasa a B10).                       |
 | B3. Archivos y preboarding real     | Hecho y en staging (#10). Falta el smoke test en staging (`B3-cierre.md`, T6, pasos 2 y 3). |
 | Extras ya en `main`                 | #8 (tolera `SUPABASE_URL` con `/rest/v1/`) y #9 (selector de empresa).                      |
+| B21. Passkeys y SSO                 | En `develop` (#84 a #88), revisión T16 hecha. Faltan T1b y T15 con U1 a U5 y T11/T12 SAML.  |
 
 ## Cómo usar este plan
 
