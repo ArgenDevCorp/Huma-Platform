@@ -140,6 +140,19 @@ bun run admin:bootstrap -- --org "Nombre de la empresa" --slug nombre-empresa --
    (nunca a sí mismos; un admin no puede tocar a un owner). Un miembro suspendido
    pierde acceso de inmediato.
 
+## Portal del colaborador (B14)
+
+- **Cuenta sin membresía.** Un colaborador entra con una fila en `employee_accounts` (no en
+  `memberships`): ve solo `/portal`. RR.HH. lo invita a un mail cargado en el legajo; la
+  persona acepta en `/auth/accept-portal` (link derivado `portal_invite`) y elige contraseña.
+  Las cuentas que solo tienen portal van a `/portal` al iniciar sesión; los miembros, al
+  dashboard. La empresa activa del portal se guarda en la cookie `huma-portal-org`.
+- **Permisos.** Las RPC del portal comprueban `auth.uid()` contra la cuenta y la empresa; el
+  colaborador ve sus pedidos y su saldo, y el líder (o su delegado) los pedidos que le tocan
+  y las ausencias de su equipo, sin notas.
+- **Aprobar por mail.** `/r/$token` no usa sesión: el token derivado (7 días, un solo uso) es la
+  credencial; solo su hash llega a la base, con rate limit por IP y por link.
+
 ## Preboarding público
 
 La persona que ingresa completa `/preboarding/$token` desde su propio dispositivo, sin

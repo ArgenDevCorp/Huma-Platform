@@ -199,7 +199,12 @@ function Approvals({ orgId }: { orgId: string }) {
             <DialogTitle>{t("absenceRequests.team.rejectComment")}</DialogTitle>
             <DialogDescription>{t("absenceRequests.team.rejectHint")}</DialogDescription>
           </DialogHeader>
-          <Textarea value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} />
+          <Textarea
+            aria-label={t("absenceRequests.team.rejectComment")}
+            value={comment}
+            maxLength={500}
+            onChange={(e) => setComment(e.target.value)}
+          />
           <DialogFooter>
             <Button
               variant="destructive"
@@ -295,7 +300,9 @@ function TeamCalendar({ orgId }: { orgId: string }) {
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="min-w-[8rem] text-center text-sm capitalize">{label}</span>
+          <span className="inline-block min-w-[8rem] text-center text-sm first-letter:uppercase">
+            {label}
+          </span>
           <Button
             size="icon"
             variant="ghost"

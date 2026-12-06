@@ -773,6 +773,18 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
   días)? Texto sobre certificados médicos con diagnóstico (habilita subir comprobantes).
 - Uso real: el portal, `/auth/accept-portal` y `/r/*` necesitan la salida de Access (B10 D).
 
+- **(implementación)** `/portal`, `/auth/accept-portal` y `/r/*` quedan detrás de Access hasta
+  B10 D, sin bypass de `/_serverFn/`.
+- **(implementación)** Invitar al portal a una empresa de más de ~80 personas necesita el plan
+  pago de Resend, y el sweep del cron (avisos, recordatorios, escalación) cuenta con Workers
+  Paid: verificar los dos.
+- **(implementación)** Riesgo residual de `records:edit` (decisión 21): quien edita legajos puede
+  cambiar el líder y con eso el aprobador de los pedidos.
+- **(implementación)** Subir comprobantes desde el portal queda apagado (`portal_proofs`) hasta
+  el texto sobre certificados médicos con tu abogado.
+- **(implementación)** Falta la T10 (revisión de seguridad de la parte B) antes de usarlo con
+  datos reales.
+
 ### B18 — Cobertura del equipo
 
 - ¿Los ingresos que todavía no empezaron bajan el porcentaje de cobertura (por defecto sí)?

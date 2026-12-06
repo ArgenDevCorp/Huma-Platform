@@ -163,8 +163,28 @@ Se leen con `absences:view` o `calendar:view` y se escriben solo por RPC con `ab
 planificados, días libres (descanso y feriados de B17 vía `employee_days_off`), personas que
 todavía no ingresaron y ausentes. `coverage_by_day` devuelve el mapa compacto (tope de 6.000
 celdas por pedido, por los 10 ms de CPU de Workers Free) y `check_absence_coverage` simula el
-impacto de una ausencia antes de cargarla. Costura con B14: `pending` vale 0 hasta que B14
-parte B esté mergeado; `private.coverage_blocking_blackouts` queda lista para su T4.
+impacto de una ausencia antes de cargarla. Costura con B14: con la parte B, `pending` cuenta los pedidos pendientes y
+`private.coverage_blocking_blackouts` frena los pedidos de autoservicio.
+
+### Solicitudes de ausencia (B14 parte B)
+
+Migraciones `20270101000200`, `20270101000300`, `20270104002000` y `20270110000000`. Tests
+pgTAP: `b14_absence_requests`, `b14_absence_actions` y `b17_b14_holidays`.
+
+| Tabla                          | Contenido                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `absence_request_settings`     | Una fila por empresa: encendido, saldo negativo, aprobar por mail, comprobantes (sin fila = no).  |
+| `absence_requests`             | Pedido o aviso del colaborador: tipo, fechas, medio día, estado y versión.                        |
+| `absence_request_assignments`  | Quién debe decidir (líder, delegado, escalación o cola de RR.HH.) y cuándo se avisó.              |
+| `absence_approval_delegations` | Delegación de aprobaciones por rango de fechas.                                                   |
+| `absence_action_links`         | Link de aprobación por mail: hash y nonce, vence a los 7 días, un solo uso (solo `service_role`). |
+
+Estados: `pending` → `approved` (crea la ausencia con `request_id`), `rejected` (con
+comentario), `withdrawn` (el colaborador) o `cancelled` (RR.HH., o el colaborador si estaba
+aprobada y no empezó). Ruteo: líder activo, o su delegado vigente; sin líder, la cola de
+RR.HH.; a los 3 días hábiles sin decisión escala al jefe del jefe y después a RR.HH. Con B17
+el saldo descuenta pendientes y feriados; con B18 `pending` ya alimenta la cobertura y las
+fechas clave que bloquean frenan los pedidos de tipos que descuentan saldo.
 
 ### Historia laboral y sueldos (B19)
 
