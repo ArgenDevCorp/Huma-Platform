@@ -54,7 +54,8 @@ Los archivos `20270101*` no referencian objetos de B17 ni de B22.
 
 ## Parte B (construida)
 
-Solicitudes y aprobación de ausencias (T4 a T9). T10 (revisión de seguridad) queda pendiente.
+Solicitudes y aprobación de ausencias (T4 a T9). T10 (revisión de seguridad) hecha: ver la sección
+"Revisión de seguridad (T10)" al final.
 
 - **Migraciones:** `20270101000200_absence_requests_enums.sql` (estados, motivos de asignación,
   `self_service`), `20270101000300_absence_requests.sql` (tablas, RPC del portal, del aprobador,
@@ -91,3 +92,83 @@ Solicitudes y aprobación de ausencias (T4 a T9). T10 (revisión de seguridad) q
   otra preferencia guardada en ese navegador, queda cambiada.
 - El pedido pendiente se excluye del cálculo de saldo en `/r/$token` por sus fechas (su id no
   llega a la página); dos pendientes nunca se superponen (decisión 14).
+
+## Revisión de seguridad (T10)
+
+Revisado sobre el PR #78 (enfoques 1 y 2 del plan) con `db reset` + `test db`, `db lint`, la base
+armada en orden de merge (las cuatro migraciones de B14 aplicadas después de B15 a B22 con
+`migration up --include-all`: mismo esquema salvo el orden de valores de enums y de columnas de
+`absence_types`) y prueba en el navegador como colaborador, líder, owner, miembro con
+`absences:view` y miembro sin acceso.
+
+**Arreglado en la revisión**
+
+- `run_absence_request_jobs` tomaba las 500 asignaciones abiertas más viejas de todas las
+  empresas, incluidas las que después salteaba (cola de RR.HH., empresa apagada, todavía no
+  vencidas): unas 500 pendientes viejas en la cola de una empresa frenaban escalaciones,
+  recordatorios y limpiezas de todas las demás. Ahora solo entran a la ventana las filas con algo
+  que hacer, y cada fila corre en su propio bloque (una que falla no corta el resto; devuelve
+  `failed`).
+- `absence_assignment_notify` procesa cada ítem en su propio bloque (decisión 19): un ítem que
+  falla queda `failed`, se marca avisado (el contador "Por aprobar" es el respaldo) y no traba el
+  lote ni el sweep.
+- El link de `/r/` exige un aprobador alcanzable y con el mail laboral al que fue el link: si
+  RR.HH. le borra ese mail o vence su `exit_date`, el link muere en el momento (antes esperaba al
+  job).
+- El aprobador del portal no puede leer `absence_request_settings` (RLS): el apagado de
+  `vacation_warnings` ahora llega por `absence_request_context` y `absence_action_resolve`.
+- Después de decidir en "Mi equipo" ya no se vuelve a pedir el detalle (daba 403 en la consola).
+- Tests nuevos: ítem que falla en un lote, 501 asignaciones viejas de la cola sin frenar una
+  escalación, aprobador viejo después de escalar (no decide ni lee el contexto), cuenta de portal
+  llamando con el `p_org` o ids de otra empresa, lectura directa de las cinco tablas, link que
+  muere sin mail laboral, e inyección de HTML y saltos de línea en mails.
+
+**Verificado sin cambios**
+
+- RLS habilitado y forzado en las cinco tablas nuevas, solo políticas de `select` con
+  `absences:view`; `absence_action_links` sin grant (ni `service_role` lee la tabla directo).
+  FKs compuestas con la organización en todas las referencias.
+- Toda RPC de portal parte de `private.current_employee(p_org)`; las de RR.HH. de
+  `require_access` / `can_access` (con su MFA); las de links, cron y render solo `service_role`.
+  Las server functions repiten el control (`requirePortal` / `requireModule`): 403 probado como
+  colaborador, líder, `absences:view` y sin acceso.
+- Nadie aprueba lo propio (ruteo, delegación, reasignación y `absence_decide`, también con
+  override). El aprobador viejo pierde la solicitud al escalar, reasignar o editar.
+- `/r/$token`: GET sin efectos, solo el hash en la base, un uso, atado a la asignación, 7 días,
+  rate limit por IP y por link, misma respuesta para todo link inválido, POST con CSRF (403 con
+  `Origin` ajeno o `Sec-Fetch-Site: cross-site`), `no-referrer`. El token lo deriva solo el
+  servidor (`absence_assignment_notify` no lo acepta de un usuario).
+- Notas fuera de `audit_log`, mails, render vars y logs; mails con nombres y comentarios
+  escapados y asuntos sin saltos de línea; el tipo nunca va en mails de un aviso (`notice`).
+- Orden de migraciones: nada posterior en `develop` redefine las funciones que redefine
+  `20270101000300`; `upsert_absence_type` combinada en `20270104002000`; checks del outbox en
+  `20270110000000` con los valores de B20.
+
+**Riesgos residuales (aceptados en v1)**
+
+- **Antivirus de mail que aprieta botones:** algunos filtros abren el link en un sandbox y
+  pueden apretar "Aprobar" (un click, sin confirmación salvo que exceda el saldo). Mitigación:
+  queda en `audit_log` y en la pestaña de RR.HH. como "por mail"; la empresa puede apagar los
+  links (`email_actions`). Si aparece en la práctica, sumar una confirmación extra.
+- **Token en la query del GET:** el resolve de `/r/` es un GET de `/_serverFn/` con el token en
+  `payload` (igual que `/k` y `/sign`). Antes de salir de Access, confirmar que Workers Logs /
+  Logpush no guarden la URL completa (o pasar el resolve a POST).
+- **Link reenviado:** quien recibe el mail reenviado puede decidir mientras el link viva (como
+  B6). Ve el resumen minimizado (sin notas ni tipo de un aviso).
+- **Invitación al portal reenviada a otra casilla por RR.HH.:** la invitación solo va a mails del
+  legajo, pero quien tiene `records:edit` puede cambiar ese mail antes (decisión 21). Queda en el
+  historial del legajo.
+- **`records:edit` (decisión 21):** puede cambiar el líder o el mail laboral del jefe y así
+  aprobar. Mitigaciones: historial del legajo, `audit_log` con `via`, marcas "por mail" y
+  "cuenta de menos de 7 días" en la pestaña de RR.HH., y el link muere si cambia el mail laboral
+  del aprobador.
+- **Identidad partida:** un miembro de RR.HH. sin vínculo a su legajo y con otro mail que el
+  laboral podría aprobar por override un pedido hecho desde otra cuenta de portal de su propio
+  legajo; el chequeo es por legajo vinculado y mail laboral (decisión 21).
+- **MFA (decisión 33):** owner/admin vinculados aprueban desde el portal sin el MFA obligatorio
+  de la empresa; el override de RR.HH. sí lo exige.
+- **Aviso fallido:** si `absence_assignment_notify` falla para un ítem, ese aprobador no recibe
+  mail (se ve en "Por aprobar" y lo recuerda el job si la empresa escala).
+- **Saldo en el portal:** la cabecera muestra el saldo del año en curso con los pendientes de
+  cualquier año, y la vista previa usa el período del inicio del pedido; con pedidos del año que
+  viene los dos números pueden no coincidir (no es un control: la base no calcula saldos).

@@ -100,10 +100,15 @@ export function useCancelApproved(orgId: string) {
 }
 
 export function useDecideAsApprover(orgId: string) {
+  const qc = useQueryClient();
   const invalidate = usePortalInvalidate(orgId);
   return useMutation({
     mutationFn: (input: z.input<typeof decideInput>) => decideAsApproverFn({ data: input }),
-    onSuccess: invalidate,
+    // Once decided the caller is no longer the approver: the context would answer 403.
+    onSuccess: (_out, input) => {
+      qc.removeQueries({ queryKey: absenceRequestKeys.context(orgId, input.id) });
+      return invalidate();
+    },
   });
 }
 

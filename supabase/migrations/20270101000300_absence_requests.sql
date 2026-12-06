@@ -1194,7 +1194,10 @@ begin
         where h.organization_id = p_org and h.request_id = r.id), '[]'::jsonb) end,
     'team', private.absence_team_around(p_org, r, coalesce(a.approver_employee_id, v_me), 7, 30),
     'canDecideAsApprover', v_me is not null and a.approver_employee_id = v_me,
-    'canOverride', private.absence_writer(p_org));
+    'canOverride', private.absence_writer(p_org),
+    -- The approver may not read absence_request_settings (RLS: absences:view).
+    'vacationWarnings', coalesce((select s.vacation_warnings from public.absence_request_settings s
+                                  where s.organization_id = p_org), true));
 end;
 $$;
 
@@ -1658,39 +1661,48 @@ begin
     if jsonb_typeof(x) = 'object' and private.is_uuid(x ->> 'assignmentId')
        and coalesce(x ->> 'tokenHash', '') ~ '^[0-9a-f]{64}$'
        and coalesce(x ->> 'tokenNonce', '') ~ '^[A-Za-z0-9_-]{22}$' then
-      select * into a from public.absence_request_assignments y where y.id = (x ->> 'assignmentId')::uuid for update;
-      if a.id is null then
-        v_status := 'not_found';
-      elsif a.notified_at is not null
-            or exists (select 1 from public.absence_action_links l where l.assignment_id = a.id) then
-        v_status := 'already_notified';
-      else
-        select * into r from public.absence_requests y where y.organization_id = a.organization_id and y.id = a.request_id;
-        select * into ap from public.employees y
-        where y.organization_id = a.organization_id and y.id = a.approver_employee_id;
-        select * into s from public.absence_request_settings y where y.organization_id = a.organization_id;
-        if a.ended_at is not null or r.status <> 'pending' or ap.id is null then
-          v_status := 'stale';
+      -- Each item on its own (decision 19): a failing item never blocks the batch or the sweep.
+      begin
+        select * into a from public.absence_request_assignments y where y.id = (x ->> 'assignmentId')::uuid for update;
+        if a.id is null then
+          v_status := 'not_found';
+        elsif a.notified_at is not null
+              or exists (select 1 from public.absence_action_links l where l.assignment_id = a.id) then
+          v_status := 'already_notified';
         else
-          v_params := jsonb_build_object('requestId', r.id, 'assignmentId', a.id);
-          v_account := private.employee_account_email(a.organization_id, ap.id);
-          if ap.work_email is not null and coalesce(s.email_actions, true) then
-            insert into public.absence_action_links (organization_id, assignment_id, token_nonce, token_hash, expires_at)
-            values (a.organization_id, a.id, x ->> 'tokenNonce', x ->> 'tokenHash', now() + interval '7 days')
-            returning id into v_link;
-            perform private.absence_enqueue_with_link(a.organization_id, 'absence_request_pending', ap.id,
-              ap.work_email::text, v_params, v_link, 'absreq:assigned:' || a.id);
-            v_status := 'notified';
-          elsif coalesce(ap.work_email::text, v_account) is not null then
-            perform private.email_enqueue_auto(a.organization_id, 'absence_request_pending', 'absence_request_pending',
-              null, 'employee', ap.id, coalesce(ap.work_email::text, v_account), v_params, 'absreq:assigned:' || a.id);
-            v_status := 'notified_without_link';
+          select * into r from public.absence_requests y where y.organization_id = a.organization_id and y.id = a.request_id;
+          select * into ap from public.employees y
+          where y.organization_id = a.organization_id and y.id = a.approver_employee_id;
+          select * into s from public.absence_request_settings y where y.organization_id = a.organization_id;
+          if a.ended_at is not null or r.status <> 'pending' or ap.id is null then
+            v_status := 'stale';
           else
-            v_status := 'unreachable';
+            v_params := jsonb_build_object('requestId', r.id, 'assignmentId', a.id);
+            v_account := private.employee_account_email(a.organization_id, ap.id);
+            if ap.work_email is not null and coalesce(s.email_actions, true) then
+              insert into public.absence_action_links (organization_id, assignment_id, token_nonce, token_hash, expires_at)
+              values (a.organization_id, a.id, x ->> 'tokenNonce', x ->> 'tokenHash', now() + interval '7 days')
+              returning id into v_link;
+              perform private.absence_enqueue_with_link(a.organization_id, 'absence_request_pending', ap.id,
+                ap.work_email::text, v_params, v_link, 'absreq:assigned:' || a.id);
+              v_status := 'notified';
+            elsif coalesce(ap.work_email::text, v_account) is not null then
+              perform private.email_enqueue_auto(a.organization_id, 'absence_request_pending', 'absence_request_pending',
+                null, 'employee', ap.id, coalesce(ap.work_email::text, v_account), v_params, 'absreq:assigned:' || a.id);
+              v_status := 'notified_without_link';
+            else
+              v_status := 'unreachable';
+            end if;
+            update public.absence_request_assignments y set notified_at = now() where y.id = a.id;
           end if;
-          update public.absence_request_assignments y set notified_at = now() where y.id = a.id;
         end if;
-      end if;
+      exception when others then
+        -- The link insert is rolled back; the assignment is marked notified so the sweep moves on
+        -- (the "Por aprobar" counter of the portal is the fallback, decision 27).
+        v_status := 'failed';
+        update public.absence_request_assignments y set notified_at = now()
+        where y.id = (x ->> 'assignmentId')::uuid and y.notified_at is null;
+      end;
     end if;
     v_out := v_out || jsonb_build_object('assignmentId', x ->> 'assignmentId', 'status', v_status);
   end loop;
@@ -1729,7 +1741,10 @@ declare
   v_reminded integer := 0;
   v_rerouted integer := 0;
   v_cancelled integer := 0;
+  v_failed integer := 0;
 begin
+  -- Only rows with something to do enter the window (T10): rows that are skipped (HR queue,
+  -- company off, not yet due, already reminded) never fill the 500 and starve other companies.
   for a in
     select x.*, r.employee_id as requester, re.stage as requester_stage, o.timezone,
       s.enabled, s.escalation_days, s.email_actions
@@ -1739,77 +1754,97 @@ begin
     join public.organizations o on o.id = x.organization_id
     join public.absence_request_settings s on s.organization_id = x.organization_id
     where x.ended_at is null and r.status = 'pending'
+      and (re.stage = 'exited'
+        or (x.approver_employee_id is not null
+          and (not private.absence_approver_reachable(x.organization_id, x.approver_employee_id)
+            or (s.enabled and s.escalation_days > 0
+              -- Cheap pre-filter: the reminder is due n - 1 business days (at least n - 1 local
+              -- calendar days) after the assignment day, so never before n - 2 days have passed
+              -- (2 hours of margin for daylight saving changes).
+              and x.assigned_at <= v_now - make_interval(days => greatest(s.escalation_days - 2, 0))
+                                   + interval '2 hours'
+              and ((v_now at time zone o.timezone)::date >= private.add_business_days(x.organization_id,
+                     (x.assigned_at at time zone o.timezone)::date, s.escalation_days)
+                or (s.escalation_days >= 2 and x.reminded_at is null and x.notified_at is not null
+                  and (v_now at time zone o.timezone)::date >= private.add_business_days(x.organization_id,
+                        (x.assigned_at at time zone o.timezone)::date, s.escalation_days - 1)))))))
     order by x.assigned_at
     limit 500
     for update of x skip locked
   loop
-    v_today := (v_now at time zone a.timezone)::date;
-    -- Cleanup 1: the requester left the company.
-    if a.requester_stage = 'exited' then
-      update public.absence_requests r set status = 'cancelled', cancelled_at = v_now, decision_via = 'auto',
-        version = r.version + 1
-      where r.organization_id = a.organization_id and r.id = a.request_id;
-      perform private.absence_close_assignment(a.organization_id, a.request_id);
-      perform private.write_audit(a.organization_id, 'absence_request.cancelled', 'absence_request',
-        a.request_id::text, jsonb_build_object('via', 'auto', 'reason', 'requester_exited'), null);
-      v_cancelled := v_cancelled + 1;
-      continue;
-    end if;
-    continue when a.approver_employee_id is null;
-    -- Cleanup 2: the approver is no longer reachable (does not count for the cap of 2).
-    if not private.absence_approver_reachable(a.organization_id, a.approver_employee_id) then
-      select * into v_route from private.absence_route_approver(a.organization_id, a.requester,
-        a.approver_employee_id, v_today);
-      perform private.absence_assign(a.organization_id, a.request_id, v_route.approver_employee_id,
-        v_route.on_behalf_of, 'escalation', a.escalation_level);
-      perform private.write_audit(a.organization_id, 'absence_request.escalated', 'absence_request',
-        a.request_id::text, jsonb_build_object('reason', 'unreachable', 'approverEmployeeId',
-          v_route.approver_employee_id, 'level', a.escalation_level), null);
-      v_rerouted := v_rerouted + 1;
-      continue;
-    end if;
-    continue when not a.enabled or a.escalation_days = 0;
-    v_due := private.add_business_days(a.organization_id, (a.assigned_at at time zone a.timezone)::date,
-      a.escalation_days);
-    if v_today >= v_due then
-      v_next := null;
-      v_behalf := null;
-      if a.escalation_level < 2 then
-        select x.approver_employee_id, x.on_behalf_of into v_next, v_behalf
-        from private.absence_route_approver(a.organization_id, a.requester, a.approver_employee_id, v_today) x;
+    -- Each row on its own: one failing row never stops the rest of the run.
+    begin
+      v_today := (v_now at time zone a.timezone)::date;
+      -- Cleanup 1: the requester left the company.
+      if a.requester_stage = 'exited' then
+        update public.absence_requests r set status = 'cancelled', cancelled_at = v_now, decision_via = 'auto',
+          version = r.version + 1
+        where r.organization_id = a.organization_id and r.id = a.request_id;
+        perform private.absence_close_assignment(a.organization_id, a.request_id);
+        perform private.write_audit(a.organization_id, 'absence_request.cancelled', 'absence_request',
+          a.request_id::text, jsonb_build_object('via', 'auto', 'reason', 'requester_exited'), null);
+        v_cancelled := v_cancelled + 1;
+        continue;
       end if;
-      perform private.absence_assign(a.organization_id, a.request_id, v_next, v_behalf, 'escalation',
-        (a.escalation_level + 1)::smallint);
-      perform private.write_audit(a.organization_id, 'absence_request.escalated', 'absence_request',
-        a.request_id::text, jsonb_build_object('reason', 'timeout', 'level', a.escalation_level + 1,
-          'approverEmployeeId', v_next), null);
-      v_escalated := v_escalated + 1;
-    elsif a.escalation_days >= 2 and a.reminded_at is null and a.notified_at is not null
-          and v_today >= private.add_business_days(a.organization_id, (a.assigned_at at time zone a.timezone)::date,
-                                                     a.escalation_days - 1) then
-      update public.absence_request_assignments x set reminded_at = v_now where x.id = a.id;
-      select * into v_link from public.absence_action_links l
-      where l.assignment_id = a.id and l.consumed_at is null and l.expires_at > v_now;
-      select e.work_email::text into v_to from public.employees e
-      where e.organization_id = a.organization_id and e.id = a.approver_employee_id;
-      if v_link.id is not null and v_to is not null then
-        perform private.absence_enqueue_with_link(a.organization_id, 'absence_request_reminder',
-          a.approver_employee_id, v_to, jsonb_build_object('requestId', a.request_id, 'assignmentId', a.id),
-          v_link.id, 'absreq:reminder:' || a.id);
-      else
-        perform private.absence_notify_employee(a.organization_id, a.approver_employee_id, 'absence_request_reminder',
-          jsonb_build_object('requestId', a.request_id, 'assignmentId', a.id), 'absreq:reminder:' || a.id);
+      continue when a.approver_employee_id is null;
+      -- Cleanup 2: the approver is no longer reachable (does not count for the cap of 2).
+      if not private.absence_approver_reachable(a.organization_id, a.approver_employee_id) then
+        select * into v_route from private.absence_route_approver(a.organization_id, a.requester,
+          a.approver_employee_id, v_today);
+        perform private.absence_assign(a.organization_id, a.request_id, v_route.approver_employee_id,
+          v_route.on_behalf_of, 'escalation', a.escalation_level);
+        perform private.write_audit(a.organization_id, 'absence_request.escalated', 'absence_request',
+          a.request_id::text, jsonb_build_object('reason', 'unreachable', 'approverEmployeeId',
+            v_route.approver_employee_id, 'level', a.escalation_level), null);
+        v_rerouted := v_rerouted + 1;
+        continue;
       end if;
-      v_reminded := v_reminded + 1;
-    end if;
+      continue when not a.enabled or a.escalation_days = 0;
+      v_due := private.add_business_days(a.organization_id, (a.assigned_at at time zone a.timezone)::date,
+        a.escalation_days);
+      if v_today >= v_due then
+        v_next := null;
+        v_behalf := null;
+        if a.escalation_level < 2 then
+          select x.approver_employee_id, x.on_behalf_of into v_next, v_behalf
+          from private.absence_route_approver(a.organization_id, a.requester, a.approver_employee_id, v_today) x;
+        end if;
+        perform private.absence_assign(a.organization_id, a.request_id, v_next, v_behalf, 'escalation',
+          (a.escalation_level + 1)::smallint);
+        perform private.write_audit(a.organization_id, 'absence_request.escalated', 'absence_request',
+          a.request_id::text, jsonb_build_object('reason', 'timeout', 'level', a.escalation_level + 1,
+            'approverEmployeeId', v_next), null);
+        v_escalated := v_escalated + 1;
+      elsif a.escalation_days >= 2 and a.reminded_at is null and a.notified_at is not null
+            and v_today >= private.add_business_days(a.organization_id, (a.assigned_at at time zone a.timezone)::date,
+                                                       a.escalation_days - 1) then
+        update public.absence_request_assignments x set reminded_at = v_now where x.id = a.id;
+        select * into v_link from public.absence_action_links l
+        where l.assignment_id = a.id and l.consumed_at is null and l.expires_at > v_now;
+        select e.work_email::text into v_to from public.employees e
+        where e.organization_id = a.organization_id and e.id = a.approver_employee_id;
+        if v_link.id is not null and v_to is not null then
+          perform private.absence_enqueue_with_link(a.organization_id, 'absence_request_reminder',
+            a.approver_employee_id, v_to, jsonb_build_object('requestId', a.request_id, 'assignmentId', a.id),
+            v_link.id, 'absreq:reminder:' || a.id);
+        else
+          perform private.absence_notify_employee(a.organization_id, a.approver_employee_id, 'absence_request_reminder',
+            jsonb_build_object('requestId', a.request_id, 'assignmentId', a.id), 'absreq:reminder:' || a.id);
+        end if;
+        v_reminded := v_reminded + 1;
+      end if;
+    exception when others then
+      -- Rolled back to the start of this row; it is retried on the next run.
+      v_failed := v_failed + 1;
+    end;
   end loop;
   return jsonb_build_object('escalated', v_escalated, 'reminded', v_reminded, 'rerouted', v_rerouted,
-    'cancelled', v_cancelled);
+    'cancelled', v_cancelled, 'failed', v_failed);
 end;
 $$;
 
 -- Live link status: 'ok' or 'invalid' (unknown, expired, consumed, assignment closed, request not
--- pending, approver gone).
+-- pending, approver gone or without the work mail the link went to).
 create or replace function private.absence_link_live(p_hash text, p_lock boolean)
 returns table (link_id uuid, organization_id uuid, assignment_id uuid, request_id uuid, approver uuid)
 language plpgsql volatile security definer set search_path = ''
@@ -1839,9 +1874,12 @@ begin
     select * into a from public.absence_request_assignments x where x.id = l.assignment_id;
     select * into r from public.absence_requests x where x.organization_id = a.organization_id and x.id = a.request_id;
   end if;
+  -- The approver must still be reachable (T10): not exited, not past an exit date and with the
+  -- work mail the link went to. If HR removes that mail, the link dies with it.
   if a.id is null or a.ended_at is not null or r.status <> 'pending' or a.approver_employee_id is null
+     or not private.absence_approver_reachable(a.organization_id, a.approver_employee_id)
      or not exists (select 1 from public.employees e where e.organization_id = a.organization_id
-                    and e.id = a.approver_employee_id and e.stage <> 'exited') then
+                    and e.id = a.approver_employee_id and e.work_email is not null) then
     return;
   end if;
   link_id := l.id;
@@ -1907,6 +1945,8 @@ begin
                          and ob.id = a.on_behalf_of_employee_id
                        where a.id = v.assignment_id),
     'team', private.absence_team_around(v.organization_id, r, v.approver, 0, 10),
+    'vacationWarnings', coalesce((select s.vacation_warnings from public.absence_request_settings s
+                                  where s.organization_id = v.organization_id), true),
     'expiresAt', (select l.expires_at from public.absence_action_links l where l.id = v.link_id));
 end;
 $$;

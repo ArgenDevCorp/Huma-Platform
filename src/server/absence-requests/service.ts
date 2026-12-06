@@ -240,7 +240,6 @@ export async function getRequestContext(ctx: Db, id: string): Promise<RequestCon
   if (r.status === "pending" && r.countsAgainstBalance === true && r.kind === "request") {
     const startOn = String(r.startOn);
     const inputs = await balanceInputs(ctx, String(r.employeeId), Number(startOn.slice(0, 4)));
-    const s = await settingsRaw(ctx);
     if (inputs) {
       preview = previewRequest({
         inputs,
@@ -248,21 +247,13 @@ export async function getRequestContext(ctx: Db, id: string): Promise<RequestCon
         request: { startOn, endOn: String(r.endOn), halfDay: base.request.halfDay },
         countsAgainstBalance: true,
         minRequestDays: num(r.minRequestDays),
-        vacationWarningsOn: s?.vacation_warnings !== false,
+        // From the RPC: a portal approver cannot read absence_request_settings (RLS).
+        vacationWarningsOn: raw?.vacationWarnings !== false,
         excludeRequestId: String(r.id),
       });
     }
   }
   return { ...base, preview };
-}
-
-async function settingsRaw(ctx: Db): Promise<Raw | null> {
-  const { data } = await ctx.db
-    .from("absence_request_settings")
-    .select("vacation_warnings")
-    .eq("organization_id", ctx.orgId)
-    .maybeSingle<Raw>();
-  return data ?? null;
 }
 
 export async function decideRequest(ctx: Db, input: z.output<typeof decideInput>) {

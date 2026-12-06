@@ -248,5 +248,101 @@ select is((select status::text || '/' || decision_via::text from public.absence_
 select is((select count(*)::int from public.email_outbox where idempotency_key like 'absreq:decided:' || pg_temp.id('r6') || '%'), 0,
   'auto cancel sends no mail');
 
+-- ---------------------------------------------------------------------------------------------
+-- 6. T10 review: per-item isolation, no starvation across companies, old approver, other p_org
+-- ---------------------------------------------------------------------------------------------
+-- org2: Ana (account c8, manager Ken) approves Zed.
+select pg_temp.logout();
+insert into auth.users (id, email, aud, role) values
+  ('00000000-0000-0000-0000-0000000000c8', 'ana-' || current_setting('test.run') || '@ac-two.com', 'authenticated', 'authenticated');
+insert into public.employees (id, organization_id, file_number, first_name, last_name, work_email, department_id,
+  manager_id, hire_date, stage) values
+  ('50000000-0000-0000-0000-0000000000a8', '10000000-0000-0000-0000-000000000002', 3, 'Ana', 'Approver', 'ana@ac-two.com', '40000000-0000-0000-0000-0000000000b1', '50000000-0000-0000-0000-0000000000f0', '2015-01-01', 'active'),
+  ('50000000-0000-0000-0000-0000000000d0', '10000000-0000-0000-0000-000000000002', 4, 'Zed', 'Requester', null, '40000000-0000-0000-0000-0000000000b1', '50000000-0000-0000-0000-0000000000a8', '2020-01-01', 'active');
+insert into public.employee_accounts (organization_id, employee_id, user_id, origin) values
+  ('10000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-0000000000a8', '00000000-0000-0000-0000-0000000000c8', 'portal_invitation');
+create or replace function pg_temp.zreq(k text, s int, assigned timestamptz, notified timestamptz) returns void language plpgsql as $$
+declare v uuid;
+begin
+  insert into public.absence_requests (organization_id, employee_id, type_id, kind, status, start_on, end_on)
+  values ('10000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-0000000000d0',
+    pg_temp.type_id('10000000-0000-0000-0000-000000000002', 'study'), 'request', 'pending', current_date + s, current_date + s)
+  returning id into v;
+  insert into t_ids values (k, v);
+  insert into public.absence_request_assignments (organization_id, request_id, approver_employee_id, reason, assigned_at, notified_at)
+  values ('10000000-0000-0000-0000-000000000002', v, '50000000-0000-0000-0000-0000000000a8', 'manager', assigned, notified);
+end $$;
+select pg_temp.zreq('z1', 60, now() - interval '30 days', now() - interval '30 days');
+select pg_temp.zreq('z2', 61, now(), null);
+select pg_temp.zreq('z3', 62, now(), null);
+
+-- One failing item (its token hash is already used by another link) never blocks the batch.
+select pg_temp.as_service();
+select is((select jsonb_agg(e ->> 'status') from jsonb_array_elements(public.absence_assignment_notify(
+    jsonb_build_array(
+      jsonb_build_object('assignmentId', pg_temp.assignment(pg_temp.id('z2')), 'tokenHash', pg_temp.h('tok1'), 'tokenNonce', pg_temp.n(70)),
+      jsonb_build_object('assignmentId', pg_temp.assignment(pg_temp.id('z3')), 'tokenHash', pg_temp.h('tok71'), 'tokenNonce', pg_temp.n(71))))) e),
+  '["failed", "notified"]'::jsonb, 'a failing item does not block the next one');
+select is(pg_temp.link_count(pg_temp.assignment(pg_temp.id('z2'))), 0, 'the failed item keeps no link');
+select ok(pg_temp.assignment(pg_temp.id('z2')) not in (select * from public.absence_requests_pending_notifications(50)),
+  'the failed item leaves the sweep');
+select is(pg_temp.link_count(pg_temp.assignment(pg_temp.id('z3'))), 1, 'the next item is notified');
+
+-- Before escalation, Ana sees the request as its approver.
+select pg_temp.login('00000000-0000-0000-0000-0000000000c8');
+select is(public.absence_request_context('10000000-0000-0000-0000-000000000002', pg_temp.id('z1')) ->> 'canDecideAsApprover', 'true',
+  'the current approver sees the context');
+
+-- 501 old HR-queue assignments of org2 (Ken) must not starve the overdue one of Zed.
+select pg_temp.logout();
+with r as (
+  insert into public.absence_requests (organization_id, employee_id, type_id, kind, status, start_on, end_on)
+  select '10000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-0000000000f0',
+    pg_temp.type_id('10000000-0000-0000-0000-000000000002', 'study'), 'request', 'pending', current_date + 100 + g, current_date + 100 + g
+  from generate_series(1, 501) g
+  returning id, start_on)
+insert into public.absence_request_assignments (organization_id, request_id, approver_employee_id, reason, assigned_at, notified_at)
+select '10000000-0000-0000-0000-000000000002', r.id, null, 'no_approver',
+  now() - interval '90 days' + (r.start_on - current_date) * interval '1 minute', now()
+from r;
+select pg_temp.as_service();
+select ok((public.run_absence_request_jobs(now()) ->> 'escalated')::int >= 1, 'escalation is not starved by HR-queue rows');
+select is((select approver_employee_id from public.absence_request_assignments where id = pg_temp.assignment(pg_temp.id('z1'))),
+  '50000000-0000-0000-0000-0000000000f0'::uuid, 'escalated to Ken');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000c8');
+select throws_ok(format($$select public.decide_absence_request('10000000-0000-0000-0000-000000000002', %L, 'approve', null, 1)$$, pg_temp.id('z1')),
+  '42501', null, 'the old approver cannot decide after escalation');
+select throws_ok(format($$select public.absence_request_context('10000000-0000-0000-0000-000000000002', %L)$$, pg_temp.id('z1')),
+  '42501', null, 'the old approver cannot read the context after escalation');
+select is(jsonb_array_length(public.list_my_absence_approvals('10000000-0000-0000-0000-000000000002')), 2,
+  'the old approver only lists what is still hers (z2, z3)');
+
+-- A portal account of org2 calling with org1 (or ids of org1): forbidden or not found.
+select throws_ok($$select public.submit_absence_request('10000000-0000-0000-0000-000000000001', '{}'::jsonb)$$, '42501', null, 'other org: submit');
+select throws_ok($$select public.portal_absence_overview('10000000-0000-0000-0000-000000000001', 2026)$$, '42501', null, 'other org: overview');
+select throws_ok($$select public.list_my_absence_approvals('10000000-0000-0000-0000-000000000001')$$, '42501', null, 'other org: approvals');
+select throws_ok($$select public.my_absence_delegations('10000000-0000-0000-0000-000000000001')$$, '42501', null, 'other org: delegations');
+select throws_ok($$select * from public.my_team_absences('10000000-0000-0000-0000-000000000001', current_date, current_date + 7)$$, '42501', null, 'other org: team');
+select throws_ok($$select * from public.portal_delegate_candidates('10000000-0000-0000-0000-000000000001', 'Ma')$$, '42501', null, 'other org: candidates');
+select throws_ok($$select public.vacation_balance_inputs('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e1', 2026)$$, '42501', null, 'other org: balance inputs');
+select throws_ok(format($$select public.absence_request_context('10000000-0000-0000-0000-000000000001', %L)$$, pg_temp.id('r4')), '42501', null, 'other org: context');
+select throws_ok(format($$select public.decide_absence_request('10000000-0000-0000-0000-000000000001', %L, 'approve', null, 1)$$, pg_temp.id('r4')), '42501', null, 'other org: decide');
+select throws_ok($$select public.set_absence_delegation('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000b0', '50000000-0000-0000-0000-0000000000a0', current_date, current_date + 3)$$, '42501', null, 'other org: delegation');
+select throws_ok(format($$select public.withdraw_absence_request('10000000-0000-0000-0000-000000000002', %L)$$, pg_temp.id('r4')), 'P0002', null, 'id of another org under my org: not found');
+select throws_ok(format($$select public.absence_request_context('10000000-0000-0000-0000-000000000002', %L)$$, pg_temp.id('r4')), '42501', null, 'context of an id of another org: forbidden');
+select is((select count(*)::int from public.absence_requests), 0, 'portal account reads no absence_requests');
+select is((select count(*)::int from public.absence_approval_delegations), 0, 'portal account reads no delegations');
+select is((select count(*)::int from public.absence_request_settings), 0, 'portal account reads no settings');
+select throws_ok($$select count(*) from public.absence_action_links$$, '42501', null, 'nobody but definer functions reads action links');
+
+-- A link dies when HR removes the approver's work mail (the mail it went to).
+select pg_temp.as_service();
+select is(public.absence_action_resolve(pg_temp.h('tok71'), '10.0.0.7') ->> 'status', 'ok', 'z3 link is live');
+select pg_temp.logout();
+update public.employees set work_email = null where id = '50000000-0000-0000-0000-0000000000a8';
+select pg_temp.as_service();
+select is(public.absence_action_resolve(pg_temp.h('tok71'), '10.0.0.7') ->> 'status', 'invalid', 'link dies without the work mail');
+
 select * from finish();
 rollback;

@@ -89,7 +89,7 @@ export async function resolveAbsenceAction(
         request,
         countsAgainstBalance: true,
         minRequestDays: request.minRequestDays ?? 0,
-        vacationWarningsOn: true,
+        vacationWarningsOn: r.vacationWarnings !== false,
         // The request itself is pending (its id never reaches the page): matched by its dates
         // so it is not counted twice. Two pending requests never overlap (decision 14).
         excludeRequestId:

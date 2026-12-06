@@ -782,8 +782,12 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
   cambiar el líder y con eso el aprobador de los pedidos.
 - **(implementación)** Subir comprobantes desde el portal queda apagado (`portal_proofs`) hasta
   el texto sobre certificados médicos con tu abogado.
-- **(implementación)** Falta la T10 (revisión de seguridad de la parte B) antes de usarlo con
-  datos reales.
+- **(implementación)** La T10 (revisión de seguridad de la parte B) está hecha. Quedan riesgos
+  residuales aceptados en v1 (`docs/B14-DESIGN.md`, "Revisión de seguridad (T10)"): un antivirus
+  de mail que abre el link y aprieta "Aprobar", el token de `/r/` en la query del GET de
+  `/_serverFn/` (confirmar que Workers Logs / Logpush no guarden la URL completa), una
+  invitación al portal reenviada a otra casilla, el MFA de owner/admin vinculados al aprobar
+  desde el portal y `records:edit`.
 
 ### B18 — Cobertura del equipo
 

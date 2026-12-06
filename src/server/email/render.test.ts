@@ -258,4 +258,26 @@ describe("absence request mails (B14 part B)", () => {
     expect(out.subject).toContain("no fue aprobado");
     expect(out.text).toContain("Cierre");
   });
+
+  it("escapes names and comments and keeps the subject on one line (T10)", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "absence_request_decided",
+        params: {
+          ...params,
+          requesterName: 'Eva <img src=x onerror="a()">\r\nBcc: x@evil.test',
+          typeName: "Vac<b>aciones</b>",
+          status: "rejected",
+          deciderName: "Leo <script>",
+          decisionComment: "No <script>alert(1)</script>\nSubject: otro",
+        },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).not.toMatch(/[\r\n]/);
+    expect(out.html).not.toContain("<script>");
+    expect(out.html).not.toContain("<img");
+    expect(out.html).not.toContain("<b>aciones");
+    expect(out.html).toContain("&lt;script&gt;");
+  });
 });
