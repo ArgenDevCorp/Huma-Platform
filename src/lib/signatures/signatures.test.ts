@@ -86,3 +86,18 @@ describe("withoutTrailingPeriod", () => {
     expect(withoutTrailingPeriod("Dec 5, 2026, 4:21 PM")).toBe("Dec 5, 2026, 4:21 PM");
   });
 });
+
+describe("consent per kind (B15)", () => {
+  it("uses a different text and version for payslips", async () => {
+    const { consentText, consentVersion } = await import("./consent");
+    const vars = { orgName: "Acme", documentName: "Recibo", sha256: "a".repeat(64) };
+    const doc = consentText("es", vars, "document");
+    const payslip = consentText("es", vars, "payslip");
+    expect(payslip).not.toBe(doc);
+    expect(payslip).toContain("recibo de haberes");
+    expect(payslip).toContain("a".repeat(16));
+    expect(consentText("es", vars)).toBe(doc);
+    expect(consentVersion("payslip")).toMatch(/^[0-9]{4}-[0-9]{2}-p[0-9]+$/);
+    expect(consentVersion("document")).toBe("2026-12-v1");
+  });
+});

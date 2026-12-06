@@ -20,6 +20,7 @@ function check(response: Response, referrer: string, nonce: string) {
   expect(csp).toContain(`'nonce-${nonce}'`);
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("frame-src https://challenges.cloudflare.com");
+  expect(csp).toContain("worker-src 'self'");
 }
 
 describe("security headers", () => {

@@ -97,6 +97,9 @@ export const ORG_NOTIFICATION_KINDS = [
   "preboarding_submitted",
   "absence_request_hr",
   "absence_notice",
+  // B15 (decision 31): payslip rejections (module payslips) and plain B6 rejections too.
+  "document_declined",
+  "payslip_batch_sent",
 ] as const;
 export type OrgNotificationKind = (typeof ORG_NOTIFICATION_KINDS)[number];
 
@@ -112,6 +115,12 @@ export type OrgNotificationRow = {
     /** B14: dates of the request or notice (never the absence type). */
     startOn?: string;
     endOn?: string;
+    /** B15: document name, batch and dispatch counters (never amounts). */
+    documentName?: string;
+    batchId?: string;
+    label?: string;
+    dispatched?: number;
+    failed?: number;
   };
   createdAt: string;
   read: boolean;

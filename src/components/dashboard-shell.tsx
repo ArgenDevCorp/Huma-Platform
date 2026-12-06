@@ -21,6 +21,7 @@ import {
   UserRound,
   Network,
   IdCard,
+  Receipt,
 } from "lucide-react";
 import {
   Sheet,
@@ -51,6 +52,7 @@ import { canFollowLink } from "@/lib/module-links";
 import { migrateMenuOrder, type MenuItem } from "@/lib/menu-order";
 import type { ModuleAccess } from "@/lib/people/types";
 import { setNotificationScope } from "@/lib/notification-store";
+import { usePayslipsAvailable } from "@/lib/payslips/hooks";
 import { clearPeopleCache, scopePeopleCacheToUser } from "@/lib/people/cache-scope";
 
 type NavItem = { id: string; to: string; labelKey: string; icon: LucideIcon; exact: boolean };
@@ -88,6 +90,14 @@ const NAV_DEFAULT: NavItem[] = [
     to: "/dashboard/documents",
     labelKey: "shell.nav.documents",
     icon: FileSignature,
+    exact: false,
+  },
+  {
+    // B15: also hidden while PAYSLIPS_ENABLED is off (decision 56).
+    id: "payslips",
+    to: "/dashboard/payslips",
+    labelKey: "shell.nav.payslips",
+    icon: Receipt,
     exact: false,
   },
   {
@@ -186,6 +196,7 @@ export function DashboardShell() {
     session.memberships[0];
   const isOrgAdmin = activeOrg?.role === "owner" || activeOrg?.role === "admin";
   const access = useModuleAccess();
+  const payslipsOn = usePayslipsAvailable().enabled;
   const { data: orgSettings } = useOrganizationSettings();
   const [loggingOut, setLoggingOut] = useState(false);
   const activeOrgId = session.activeOrganizationId ?? null;
@@ -262,6 +273,7 @@ export function DashboardShell() {
   const navLinks = (onNavigate?: () => void) =>
     nav
       .filter((n) => isNavVisible(n.id, access, isOrgAdmin))
+      .filter((n) => n.id !== "payslips" || payslipsOn)
       .map((n) => {
         const active = n.exact ? pathname === n.to : pathname.startsWith(n.to);
         return (

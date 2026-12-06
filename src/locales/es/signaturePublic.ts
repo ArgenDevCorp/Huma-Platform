@@ -44,6 +44,9 @@ export default {
   consent: {
     // DRAFT_LEGAL: pendiente de revisión legal (B6)
     text: "Declaro que recibí el documento «{document}» enviado por {company}, que lo leí y que presto mi conformidad con su recepción y contenido. Entiendo que esta conformidad se firma de forma electrónica (Ley 25.506) con el código enviado a mi correo, y que se guardará una constancia con la huella SHA-256 del documento ({sha}), la fecha, la hora, mi IP y mi navegador.",
+    // DRAFT_LEGAL: pendiente de revisión legal (B15)
+    payslipText:
+      "Declaro que recibí el recibo de haberes «{document}» enviado por {company} y que lo leí. Esta firma es una constancia de recepción: no implica conformidad con su contenido. Entiendo que se firma de forma electrónica (Ley 25.506) con el código enviado a mi correo, y que se guardará una constancia con la huella SHA-256 del recibo ({sha}), la fecha, la hora, mi IP y mi navegador.",
     accept: "Leí y acepto el texto anterior",
     nameLabel: "Nombre y apellido",
     namePlaceholder: "Escribí tu nombre completo",
@@ -53,6 +56,7 @@ export default {
   },
   decline: {
     open: "No estoy de acuerdo",
+    openPayslip: "Hay un error en este recibo",
     title: "Rechazar el documento",
     reasonLabel: "Motivo",
     reasonHint: "Contale a tu empresa por qué no estás de acuerdo (3 a 1000 caracteres).",
@@ -93,6 +97,9 @@ export default {
     "Para dejar constancia de tu conformidad registramos la fecha y la hora, tu IP y tu navegador. Esta firma electrónica no es una firma digital: su valor se basa en el control de tu correo y en el registro de cada paso.",
   evidence: {
     title: "Constancia de conformidad electrónica",
+    // DRAFT_LEGAL: pendiente de revisión legal (B15)
+    payslipTitle: "Constancia de recepción de recibo de haberes",
+    payslipSection: "Recibo de haberes",
     company: "Empresa",
     documentSection: "Documento",
     documentName: "Nombre",
@@ -140,4 +147,6 @@ export default {
       link_revoked: "Link revocado",
     },
   },
+  // B15
+  payslipKind: "Recibo de sueldo",
 };

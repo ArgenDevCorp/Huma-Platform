@@ -46,6 +46,9 @@ import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
 import { Route as DashboardDocumentTemplatesTemplateIdRouteImport } from './routes/dashboard.document-templates.$templateId'
+import { Route as DashboardPayslipsIndexRouteImport } from './routes/dashboard.payslips.index'
+import { Route as DashboardPayslipsBatchIdRouteImport } from './routes/dashboard.payslips.$batchId'
+import { Route as DashboardPayslipsNewRouteImport } from './routes/dashboard.payslips.new'
 import { Route as DashboardPeopleIndexRouteImport } from './routes/dashboard.people.index'
 import { Route as DashboardPeopleEmployeeIdRouteImport } from './routes/dashboard.people.$employeeId'
 
@@ -235,6 +238,22 @@ const DashboardDocumentTemplatesTemplateIdRoute =
     path: '/document-templates/$templateId',
     getParentRoute: () => DashboardRoute,
   } as any)
+const DashboardPayslipsIndexRoute = DashboardPayslipsIndexRouteImport.update({
+  id: '/payslips/',
+  path: '/payslips/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardPayslipsBatchIdRoute =
+  DashboardPayslipsBatchIdRouteImport.update({
+    id: '/payslips/$batchId',
+    path: '/payslips/$batchId',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardPayslipsNewRoute = DashboardPayslipsNewRouteImport.update({
+  id: '/payslips/new',
+  path: '/payslips/new',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardPeopleIndexRoute = DashboardPeopleIndexRouteImport.update({
   id: '/people/',
   path: '/people/',
@@ -285,7 +304,10 @@ export interface FileRoutesByFullPath {
   '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
+  '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
+  '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
 }
 export interface FileRoutesByTo {
@@ -324,7 +346,10 @@ export interface FileRoutesByTo {
   '/portal': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
+  '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
+  '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/payslips': typeof DashboardPayslipsIndexRoute
   '/dashboard/people': typeof DashboardPeopleIndexRoute
 }
 export interface FileRoutesById {
@@ -366,7 +391,10 @@ export interface FileRoutesById {
   '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
+  '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
+  '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
 }
 export interface FileRouteTypes {
@@ -409,7 +437,10 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/api/webhooks/email'
     | '/dashboard/document-templates/$templateId'
+    | '/dashboard/payslips/$batchId'
+    | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/payslips/'
     | '/dashboard/people/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -448,7 +479,10 @@ export interface FileRouteTypes {
     | '/portal'
     | '/api/webhooks/email'
     | '/dashboard/document-templates/$templateId'
+    | '/dashboard/payslips/$batchId'
+    | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/payslips'
     | '/dashboard/people'
   id:
     | '__root__'
@@ -489,7 +523,10 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/api/webhooks/email'
     | '/dashboard/document-templates/$templateId'
+    | '/dashboard/payslips/$batchId'
+    | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/payslips/'
     | '/dashboard/people/'
   fileRoutesById: FileRoutesById
 }
@@ -775,6 +812,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardDocumentTemplatesTemplateIdRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/payslips/': {
+      id: '/dashboard/payslips/'
+      path: '/payslips'
+      fullPath: '/dashboard/payslips/'
+      preLoaderRoute: typeof DashboardPayslipsIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/payslips/$batchId': {
+      id: '/dashboard/payslips/$batchId'
+      path: '/payslips/$batchId'
+      fullPath: '/dashboard/payslips/$batchId'
+      preLoaderRoute: typeof DashboardPayslipsBatchIdRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/payslips/new': {
+      id: '/dashboard/payslips/new'
+      path: '/payslips/new'
+      fullPath: '/dashboard/payslips/new'
+      preLoaderRoute: typeof DashboardPayslipsNewRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/people/': {
       id: '/dashboard/people/'
       path: '/people'
@@ -809,7 +867,10 @@ interface DashboardRouteChildren {
   DashboardTemplatesRoute: typeof DashboardTemplatesRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
   DashboardDocumentTemplatesTemplateIdRoute: typeof DashboardDocumentTemplatesTemplateIdRoute
+  DashboardPayslipsBatchIdRoute: typeof DashboardPayslipsBatchIdRoute
+  DashboardPayslipsNewRoute: typeof DashboardPayslipsNewRoute
   DashboardPeopleEmployeeIdRoute: typeof DashboardPeopleEmployeeIdRoute
+  DashboardPayslipsIndexRoute: typeof DashboardPayslipsIndexRoute
   DashboardPeopleIndexRoute: typeof DashboardPeopleIndexRoute
 }
 
@@ -831,7 +892,10 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardIndexRoute: DashboardIndexRoute,
   DashboardDocumentTemplatesTemplateIdRoute:
     DashboardDocumentTemplatesTemplateIdRoute,
+  DashboardPayslipsBatchIdRoute: DashboardPayslipsBatchIdRoute,
+  DashboardPayslipsNewRoute: DashboardPayslipsNewRoute,
   DashboardPeopleEmployeeIdRoute: DashboardPeopleEmployeeIdRoute,
+  DashboardPayslipsIndexRoute: DashboardPayslipsIndexRoute,
   DashboardPeopleIndexRoute: DashboardPeopleIndexRoute,
 }
 

@@ -79,20 +79,23 @@ Los del plan ("Archivos exclusivos por tarea"), más `src/server/env.ts` (+ test
 
 ## 7. Estado de implementación
 
-| Tarea                                  | Estado en este PR                                                                        |
-| -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| T0 contrato                            | hecho (este documento)                                                                   |
-| T1 modelo, RPCs de carga               | hecho + pgTAP (`b15_payslips_rpcs`)                                                      |
-| T2 B6 por módulo, despacho, masivas    | hecho + pgTAP (`b15_payslips_b6`)                                                        |
-| T3 recordatorios, escalamiento, cron   | hecho + pgTAP (`b15_payslips_reminders`, incluye sandbox) + render/worker/jobs con tests |
-| T8 permisos, presets, export, flag     | hecho                                                                                    |
-| `listDocuments` sin documentos de lote | hecho (`.is("batch_id", null)`)                                                          |
-| T4 server functions / servicio         | pendiente                                                                                |
-| T5 PDF/ZIP en el cliente, CSP          | pendiente (P0 sin medir)                                                                 |
-| T9 consentimiento por tipo, constancia | pendiente; la base ya devuelve `kind` y exige la leyenda `[vp]`                          |
-| T6/T7/T10 pantallas, avisos, ficha     | pendiente                                                                                |
-| T12 E2E, T14 docs                      | pendiente                                                                                |
-| T11, T13                               | fuera de alcance (v1 / revisión de seguridad aparte)                                     |
+| Tarea                                  | Estado en este PR                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| T0 contrato                            | hecho (este documento)                                                                                                    |
+| T1 modelo, RPCs de carga               | hecho + pgTAP (`b15_payslips_rpcs`)                                                                                       |
+| T2 B6 por módulo, despacho, masivas    | hecho + pgTAP (`b15_payslips_b6`)                                                                                         |
+| T3 recordatorios, escalamiento, cron   | hecho + pgTAP (`b15_payslips_reminders`, incluye sandbox) + render/worker/jobs con tests                                  |
+| T8 permisos, presets, export, flag     | hecho                                                                                                                     |
+| `listDocuments` sin documentos de lote | hecho (`.is("batch_id", null)`)                                                                                           |
+| T4 server functions / servicio         | hecho (`payslips.functions.ts`, `server/payslips/*`) + migración `20270102000500` y pgTAP (`b15_payslips_panel`)          |
+| T5 PDF/ZIP en el cliente, CSP          | hecho (pdf.js y fflate con import dinámico, split en Web Worker, `worker-src 'self'`); mediciones P0 sin hacer            |
+| T9 consentimiento por tipo, constancia | hecho (`CONSENT_VERSION_PAYSLIP`, textos con `DRAFT_LEGAL` hasta la respuesta legal)                                      |
+| T6/T7/T10 pantallas, avisos, ficha     | hecho (asistente, panel de períodos, detalle de lote, pestaña Recibos, avisos `document_declined` y `payslip_batch_sent`) |
+| T12 E2E                                | parcial: pgTAP + vitest + recorrida manual por perfiles; sin E2E con archivos reales                                      |
+| T14 docs                               | hecho                                                                                                                     |
+| T11, T13                               | fuera de alcance (v1 / revisión de seguridad aparte)                                                                      |
 
-Con `PAYSLIPS_ENABLED` apagado (producción) los jobs de despacho y recordatorios no hacen nada;
-la purga de borradores corre igual. Sin T4 no hay forma de crear lotes desde la app.
+Desvíos: el CSV de seguimiento no lleva la columna sede. El backfill de `batch_id` de B16 queda
+para después (ocultaría documentos de B16 en Documentos). La decisión 58 y la exportación B10 sin
+zip64 siguen pendientes. Con `PAYSLIPS_ENABLED` apagado (producción) el menú, las pantallas de
+edición y los jobs de despacho y recordatorios quedan inactivos; la purga de borradores corre igual.

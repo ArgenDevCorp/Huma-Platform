@@ -140,6 +140,12 @@ export function toOrgNotificationRow(
       fields: num(p.fields),
       startOn: typeof p.startOn === "string" ? p.startOn : undefined,
       endOn: typeof p.endOn === "string" ? p.endOn : undefined,
+      documentName: typeof p.documentName === "string" ? p.documentName : undefined,
+      batchId:
+        typeof p.batchId === "string" && /^[0-9a-f-]{36}$/i.test(p.batchId) ? p.batchId : undefined,
+      label: typeof p.label === "string" ? p.label : undefined,
+      dispatched: num(p.dispatched),
+      failed: num(p.failed),
     },
     createdAt: String(r.created_at),
     read: state?.read_at != null,

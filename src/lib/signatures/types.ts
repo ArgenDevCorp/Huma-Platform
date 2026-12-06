@@ -12,6 +12,8 @@ export type ResolvedSignature =
       org: { displayName: string; logoUrl: string | null; locale: "es" | "en"; timezone: string };
       document: {
         name: string;
+        /** B15: `payslip` when the document belongs to a payslip batch. */
+        kind: "payslip" | "document";
         message: string | null;
         sha256: string;
         sizeBytes: number | null;

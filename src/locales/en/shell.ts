@@ -20,6 +20,11 @@ export default {
   openMenu: "Open menu",
   logOut: "Log out",
   notifications: {
+    payslipDeclinedTitle: "Payslip rejected",
+    documentDeclinedTitle: "Document rejected",
+    documentDeclinedBody: "{name} rejected “{document}”.",
+    payslipBatchSentTitle: "Payslips sent",
+    payslipBatchSentBody: "{label}: {dispatched} sent, {failed} failed.",
     title: "Notifications",
     unread: "{count} unread",
     upToDate: "You're all caught up",
