@@ -1,6 +1,6 @@
 /**
  * Daily purge of portal-only users left without access (B14 decision 5; Ley 25.326 art. 4
- * inc. 7). The RPC lists users with no active membership and no live portal account anywhere
+ * inc. 7). The RPC lists users with no membership (any status) and no live portal account anywhere
  * whose last account was revoked more than 90 days ago; each one is checked again right before
  * it is deleted from Supabase Auth. Audit rows carry ids only.
  */
@@ -12,7 +12,7 @@ export const PURGE_MAX_USERS = 20;
 
 export type PurgeDeps = {
   orphans: (revokedBefore: string, limit: number) => Promise<string[]>;
-  /** True if the user still has an active membership or a live portal account. */
+  /** True if the user still has a membership (any status) or a live portal account. */
   stillLinked: (userId: string) => Promise<boolean>;
   deleteUser: (userId: string) => Promise<boolean>;
   audit: (userId: string) => Promise<void>;
@@ -34,8 +34,8 @@ export const defaultPurgeDeps = (): PurgeDeps => {
         db
           .from("memberships")
           .select("id", { count: "exact", head: true })
-          .eq("user_id", userId)
-          .eq("status", "active"),
+          // Any membership keeps the user: a suspended one is reversible and would cascade.
+          .eq("user_id", userId),
         db
           .from("employee_accounts")
           .select("id", { count: "exact", head: true })

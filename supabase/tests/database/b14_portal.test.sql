@@ -95,7 +95,7 @@ $$;
 insert into public.employee_accounts (id, organization_id, employee_id, user_id, origin) values
   ('60000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000c1', 'portal_invitation');
 
-select plan(78);
+select plan(82);
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. A portal account without membership reads nothing through the existing policies.
@@ -382,6 +382,10 @@ select ok('00000000-0000-0000-0000-0000000000c1'::uuid in (select public.portal_
   'orphan: portal-only user revoked > 90 days ago');
 select ok('00000000-0000-0000-0000-0000000000a4'::uuid not in (select public.portal_orphan_users(now() - interval '90 days', 100)),
   'not orphan: a user with a membership');
+update public.memberships set status = 'suspended' where id = '20000000-0000-0000-0000-0000000000a4';
+select ok('00000000-0000-0000-0000-0000000000a4'::uuid not in (select public.portal_orphan_users(now() - interval '90 days', 100)),
+  'not orphan: a suspended member (reversible; the membership would cascade with the user)');
+update public.memberships set status = 'active' where id = '20000000-0000-0000-0000-0000000000a4';
 select ok('00000000-0000-0000-0000-0000000000c2'::uuid not in (select public.portal_orphan_users(now() - interval '90 days', 100)),
   'not orphan: a user with a live account');
 select ok('00000000-0000-0000-0000-0000000000c1'::uuid not in (select public.portal_orphan_users(now() - interval '120 days', 100)),
@@ -412,6 +416,20 @@ select is((select (public.email_render_context(o.id) ->> 'link') is null from pu
   true, 'render context: no link for a revoked invitation');
 select ok((select bool_and(metadata::text !~ 'notes') from public.audit_log where action like 'portal_%'),
   'audit metadata has no free text');
+
+-- Decision 2 at use time: once HR changes the record's address, the pending invitation stops working.
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
+select is(public.create_portal_invitations('10000000-0000-0000-0000-000000000001',
+  jsonb_build_array(pg_temp.item('50000000-0000-0000-0000-0000000000e5', 'np-' || current_setting('test.run') || '@pt-one.com', 6))) ->> 'status',
+  'ok', 'invitation for e5 to its work mail');
+select pg_temp.logout();
+update public.employees set work_email = 'mia-new@pt-one.com' where id = '50000000-0000-0000-0000-0000000000e5';
+select pg_temp.as_service();
+select is(public.portal_invitation_preview(pg_temp.h('tok6'), '10.0.0.2'), jsonb_build_object('status', 'invalid'),
+  'preview: invalid once the address is no longer in the record');
+select is(public.portal_invitation_accept(pg_temp.h('tok6'), '00000000-0000-0000-0000-0000000000a4', '10.0.0.2'),
+  jsonb_build_object('status', 'invalid'), 'accept: invalid once the address is no longer in the record');
+select pg_temp.logout();
 
 select * from finish();
 rollback;

@@ -566,6 +566,20 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Public acceptance (/auth/accept-portal): service_role only, after the server hashes the token
 -- ---------------------------------------------------------------------------
+-- Decision 2 at use time: the invited address must still be one of the record's addresses (if
+-- HR corrects or replaces it, a pending invitation to the old address stops working).
+create or replace function private.portal_email_in_record(p_org uuid, p_employee uuid, p_email text)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.employees e
+    left join public.employee_personal p on p.organization_id = e.organization_id and p.employee_id = e.id
+    where e.organization_id = p_org and e.id = p_employee and p_email is not null
+      and (lower(p_email) = lower(coalesce(e.work_email::text, ''))
+           or lower(p_email) = lower(coalesce(p.personal_email::text, ''))));
+$$;
+
 create or replace function private.portal_invitation_live(p_token_hash text)
 returns public.portal_invitations
 language sql stable security definer set search_path = ''
@@ -573,7 +587,8 @@ as $$
   select i.* from public.portal_invitations i
   join public.employees e on e.organization_id = i.organization_id and e.id = i.employee_id
   where p_token_hash ~ '^[0-9a-f]{64}$' and i.token_hash = p_token_hash
-    and i.accepted_at is null and i.revoked_at is null and i.expires_at > now() and e.stage <> 'exited';
+    and i.accepted_at is null and i.revoked_at is null and i.expires_at > now() and e.stage <> 'exited'
+    and private.portal_email_in_record(i.organization_id, i.employee_id, i.email::text);
 $$;
 
 create or replace function public.portal_invitation_preview(p_token_hash text, p_ip inet)
@@ -616,7 +631,8 @@ begin
   select i.* into v from public.portal_invitations i where i.token_hash = p_token_hash for update;
   if v.id is null or v.accepted_at is not null or v.revoked_at is not null or v.expires_at <= now()
      or exists (select 1 from public.employees e where e.organization_id = v.organization_id
-                and e.id = v.employee_id and e.stage = 'exited') then
+                and e.id = v.employee_id and e.stage = 'exited')
+     or not private.portal_email_in_record(v.organization_id, v.employee_id, v.email::text) then
     return jsonb_build_object('status', 'invalid');
   end if;
   select u.email into v_user_email from auth.users u where u.id = p_user_id;
@@ -641,7 +657,8 @@ begin
 end;
 $$;
 
--- Users with no active membership and no live account anywhere, whose last account was revoked
+-- Users with no membership (active or suspended: a suspension is reversible and the membership
+-- would cascade with the user) and no live account anywhere, whose last account was revoked
 -- before the cut (decision 5: purge after 90 days). service_role only.
 create or replace function public.portal_orphan_users(p_revoked_before timestamptz, p_limit integer default 20)
 returns setof uuid
@@ -651,7 +668,7 @@ as $$
   from public.employee_accounts a
   group by a.user_id
   having bool_and(a.revoked_at is not null) and max(a.revoked_at) < p_revoked_before
-    and not exists (select 1 from public.memberships m where m.user_id = a.user_id and m.status = 'active')
+    and not exists (select 1 from public.memberships m where m.user_id = a.user_id)
   order by max(a.revoked_at)
   limit least(greatest(coalesce(p_limit, 20), 1), 100);
 $$;
@@ -852,6 +869,7 @@ revoke all on function
   private.write_portal_audit(uuid, text, text, text, jsonb, inet),
   private.employees_portal_on_exit(),
   private.portal_invite_capacity(uuid),
+  private.portal_email_in_record(uuid, uuid, text),
   private.portal_invitation_live(text)
   from public, anon, authenticated, service_role;
 
