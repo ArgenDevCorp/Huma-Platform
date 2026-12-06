@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/lib/i18n";
-import { useActiveOrg } from "@/lib/people/hooks";
+import { useActiveOrg, useModuleAccess } from "@/lib/people/hooks";
 import { downloadPayslip, payslipErrorKey } from "@/lib/payslips/hooks";
 import { employeePayslipsQueryOptions } from "@/lib/payslips/queries";
 import { toast } from "sonner";
@@ -15,6 +15,8 @@ export function EmployeePayslipsPanel({ employeeId }: { employeeId: string }) {
   const { t } = useT();
   const { orgId } = useActiveOrg();
   const q = useQuery(employeePayslipsQueryOptions(orgId, employeeId));
+  // Evidence and paper scan carry IP and browser: payslips:edit (decision 32).
+  const canEdit = useModuleAccess().payslips === "edit";
   const download = (id: string, kind: "payslip" | "evidence" | "offline") =>
     downloadPayslip(id, kind).catch((e) => toast.error(t(payslipErrorKey(e))));
 
@@ -63,7 +65,7 @@ export function EmployeePayslipsPanel({ employeeId }: { employeeId: string }) {
                 >
                   {t("payslips.actions.download")}
                 </Button>
-                {r.hasEvidence && (
+                {canEdit && r.hasEvidence && (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -72,7 +74,7 @@ export function EmployeePayslipsPanel({ employeeId }: { employeeId: string }) {
                     {t("payslips.actions.evidence")}
                   </Button>
                 )}
-                {r.hasOffline && (
+                {canEdit && r.hasOffline && (
                   <Button
                     size="sm"
                     variant="ghost"

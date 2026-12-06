@@ -88,7 +88,14 @@ function useIsDesktop() {
   return desktop;
 }
 
-export function UploadWizard({ resumeBatchId }: { resumeBatchId?: string }) {
+export function UploadWizard({
+  resumeBatchId,
+  onCreated,
+}: {
+  resumeBatchId?: string;
+  /** Called with the new draft before it goes into the URL (the page keeps this wizard). */
+  onCreated?: (batchId: string) => void;
+}) {
   const { t, lang } = useT();
   const navigate = useNavigate();
   const { orgId } = useActiveOrg();
@@ -337,6 +344,7 @@ export function UploadWizard({ resumeBatchId }: { resumeBatchId?: string }) {
       current = (await getPayslipBatchFn({ data: { batchId } })).batch;
       setBatch(current);
       // The URL now resumes this draft if the tab is reloaded.
+      onCreated?.(batchId);
       void navigate({ to: "/dashboard/payslips/new", search: { batch: batchId }, replace: true });
     }
     setAnalysis(result);

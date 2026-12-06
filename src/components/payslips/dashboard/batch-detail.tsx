@@ -99,6 +99,8 @@ export function BatchDetail({ batchId }: { batchId: string }) {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [dialog, setDialog] = useState<Dialogs>(null);
+  const download = (id: string, kind: "payslip" | "evidence" | "offline") =>
+    void downloadPayslip(id, kind).catch((e) => toast.error(t(payslipErrorKey(e))));
   // Company CUIT: never taken for the employee's CUIL in a replacement file (decision 14).
   const settingsQ = useQuery({ ...payslipSettingsQueryOptions(orgId), enabled: writable });
   const batchQ = useQuery(payslipBatchQueryOptions(orgId, batchId));
@@ -156,17 +158,18 @@ export function BatchDetail({ batchId }: { batchId: string }) {
     return (
       <div className="flex flex-wrap justify-end gap-1">
         {a.download && (
-          <Button size="sm" variant="ghost" onClick={() => void downloadPayslip(rid, "payslip")}>
+          <Button size="sm" variant="ghost" onClick={() => download(rid, "payslip")}>
             {t("payslips.actions.download")}
           </Button>
         )}
-        {a.evidence && (
-          <Button size="sm" variant="ghost" onClick={() => void downloadPayslip(rid, "evidence")}>
+        {/* Evidence and paper scan carry IP and browser: payslips:edit (decision 32). */}
+        {canEdit && a.evidence && (
+          <Button size="sm" variant="ghost" onClick={() => download(rid, "evidence")}>
             {t("payslips.actions.evidence")}
           </Button>
         )}
-        {a.paper && (
-          <Button size="sm" variant="ghost" onClick={() => void downloadPayslip(rid, "offline")}>
+        {canEdit && a.paper && (
+          <Button size="sm" variant="ghost" onClick={() => download(rid, "offline")}>
             {t("payslips.actions.paper")}
           </Button>
         )}
