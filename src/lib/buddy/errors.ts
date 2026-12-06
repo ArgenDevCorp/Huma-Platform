@@ -9,6 +9,7 @@ const BUDDY_ERRORS = new Set<PeopleErrorCode>([
   "invalid_transition",
   "buddy_inactive",
   "buddy_no_work_email",
+  "buddy_is_manager",
 ]);
 
 export function buddyErrorKey(error: unknown): string {

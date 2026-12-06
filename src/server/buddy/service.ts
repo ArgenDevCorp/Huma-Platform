@@ -9,8 +9,10 @@ import type {
   BuddyKitFile,
   BuddyKitLink,
   BuddyOverview,
+  BuddySuggestion,
   OnboardingBuddy,
 } from "@/lib/buddy/types";
+import { BUDDY_SUGGESTION_REASONS, type BuddySuggestionReason } from "@/lib/buddy/types";
 import type { SaveKitInput } from "@/lib/buddy/schemas";
 import { FILE_TYPES } from "@/lib/files/limits";
 import { failDb, type PeopleContext } from "../people/context";
@@ -84,6 +86,36 @@ export function toKit(raw: unknown): BuddyKit {
     files: list(r.files).map(toKitFile),
     updatedAt: textOrNull(kit.updatedAt),
   };
+}
+
+const REASONS = new Set<string>(BUDDY_SUGGESTION_REASONS);
+
+/** B20 decision 21: ranked candidates. Unknown reason codes are dropped (never shown raw). */
+export function toSuggestions(raw: unknown): BuddySuggestion[] {
+  return list(raw).map((r) => ({
+    employeeId: text(r.employeeId),
+    name: text(r.name),
+    position: textOrNull(r.position),
+    departmentName: textOrNull(r.departmentName),
+    locationName: textOrNull(r.locationName),
+    score: typeof r.score === "number" ? r.score : 0,
+    load: typeof r.load === "number" ? r.load : 0,
+    reasons: (Array.isArray(r.reasons) ? r.reasons : []).filter(
+      (x): x is BuddySuggestionReason => typeof x === "string" && REASONS.has(x),
+    ),
+  }));
+}
+
+export async function getBuddySuggestions(
+  ctx: Ctx,
+  input: { employeeId: string },
+): Promise<BuddySuggestion[]> {
+  return toSuggestions(
+    await rpc<unknown>(ctx, "onboarding_buddy_suggestions", {
+      p_employee: input.employeeId,
+      p_limit: 5,
+    }),
+  );
 }
 
 export async function getBuddyOverview(ctx: Ctx): Promise<BuddyOverview> {
