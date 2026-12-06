@@ -1,6 +1,6 @@
 # B19. Legajo 360 con línea de tiempo y vista a una fecha
 
-> **Estado (2026-12-06):** implementado T0 a T8 y T10 con los valores por defecto (sueldos sí, cifrados, `payroll:edit`). T9 pendiente. Diferencias con este plan: [`docs/B19-DESIGN.md`](../B19-DESIGN.md).
+> **Estado (2026-12-06):** implementado T0 a T8 y T10 con los valores por defecto (sueldos sí, cifrados, `payroll:edit`). Fuentes de B14 parte B y B20 sumadas en un segundo PR. T9 pendiente (revisión aparte). Diferencias con este plan: [`docs/B19-DESIGN.md`](../B19-DESIGN.md).
 
 **Objetivo:** que cada persona tenga una **historia visual** de su relación con la empresa y que
 RR.HH. pueda **ver el legajo como estaba en una fecha**. Son cuatro piezas:

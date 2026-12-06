@@ -43,6 +43,8 @@ export const SOURCE_ACCESS: Record<TimelineSource, (a: ModuleAccess, role: Role)
   preboarding: (a) => has(a, ["onboarding", "records"], "view"),
   compensation: (a) => canViewCompensation(a),
   absence: (a) => has(a, ["absences"], "view"),
+  // B14 part B requests: never notes, decision comments or proofs (sanitized in the service).
+  absence_request: (a) => has(a, ["absences"], "view"),
   // B15 payslip batches need payslips:view; RLS (documents_select) filters per row.
   document: (a) => has(a, ["documents", "payslips"], "view"),
   file: (a) => has(a, ["records"], "view"),
@@ -50,6 +52,10 @@ export const SOURCE_ACCESS: Record<TimelineSource, (a: ModuleAccess, role: Role)
   survey: (a) => has(a, ["surveys"], "view"),
   leader_alert: (_a, role) => role === "owner" || role === "admin",
   labor_agreement: () => true,
+  // B20: identified pulses, status only (never answers nor the attention signal).
+  onboarding_pulse: (a) => has(a, ["onboarding"], "view"),
+  // B20: server-stamped doneOn of the onboarding checklist steps (RLS onboarding:view).
+  onboarding_step: (a) => has(a, ["onboarding"], "view"),
   milestone: () => true,
 };
 
