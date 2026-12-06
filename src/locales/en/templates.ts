@@ -61,8 +61,12 @@ export default {
       undo: "Undo",
       redo: "Redo",
       variable: "Variable",
+      pageBreak: "Page break",
+      block: "Block",
+      noBlocks: "No active company blocks",
       variableSearch: "Search variable…",
     },
+    blockMissing: "(archived or missing)",
     loading: "Loading editor…",
   },
   newMenu: {

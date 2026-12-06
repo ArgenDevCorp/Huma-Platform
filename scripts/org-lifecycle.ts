@@ -148,6 +148,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "document_template_contents", scope: "org", orderBy: ["version_id", "locale"] },
   { table: "document_generation_jobs", scope: "org", orderBy: ["id"] },
   { table: "document_generation_items", scope: "org", orderBy: ["id"] },
+  { table: "email_template_versions", scope: "org", orderBy: ["id"] },
   { table: "generated_documents", scope: "org", orderBy: ["id"] },
   // B20: onboarding pulses (identified answers are the company's data: access and portability),
   // the attention signal, escalations and digest subscriptions. Tokens never exported.

@@ -61,8 +61,12 @@ export default {
       undo: "Deshacer",
       redo: "Rehacer",
       variable: "Variable",
+      pageBreak: "Salto de página",
+      block: "Bloque",
+      noBlocks: "No hay bloques de empresa activos",
       variableSearch: "Buscar variable…",
     },
+    blockMissing: "(archivado o inexistente)",
     loading: "Cargando editor…",
   },
   newMenu: {
