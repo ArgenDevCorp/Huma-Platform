@@ -165,8 +165,22 @@ export default {
       not_found: "The template no longer exists.",
       invalid: "Check the data: something is not valid.",
       quota_exceeded: "The company reached its daily email limit. Try again tomorrow.",
+      rate_limited: "Too many tests in a row. Try again later.",
       failed: "We couldn't complete the action. Please try again.",
     },
+  },
+  versions: {
+    title: "Saved versions",
+    empty: "There are no saved versions yet.",
+    version: "Version {n}",
+    restore: "Restore in the editor",
+    restored: "Version loaded in the editor: save to apply it.",
+    loadError: "We could not load the versions.",
+  },
+  test: {
+    action: "Send me a test",
+    sent: "We sent the test to your email.",
+    needsSave: "Save the template before sending yourself a test.",
   },
   history: {
     subtitle: "The latest emails your company sent. Content is not stored.",
