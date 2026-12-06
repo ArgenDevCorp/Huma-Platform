@@ -13,7 +13,13 @@ export const FILE_SCAN_STATUSES = [
 ] as const;
 export type FileScanStatus = (typeof FILE_SCAN_STATUSES)[number];
 
-export const EMPLOYEE_FILE_SOURCES = ["record", "signature", "preboarding", "absence"] as const;
+export const EMPLOYEE_FILE_SOURCES = [
+  "record",
+  "signature",
+  "preboarding",
+  "absence",
+  "generated",
+] as const;
 export type EmployeeFileSource = (typeof EMPLOYEE_FILE_SOURCES)[number];
 
 export type EmployeeFileRow = {

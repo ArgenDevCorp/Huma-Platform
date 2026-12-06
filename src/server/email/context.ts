@@ -46,6 +46,11 @@ export const renderContextSchema = z.object({
     .record(z.string(), z.unknown())
     .nullish()
     .transform((v) => v ?? null),
+  // B16 (decision 33): live company blocks referenced by the template body (key → HTML).
+  blocks: z
+    .record(z.string(), z.string())
+    .nullish()
+    .transform((v) => v ?? {}),
   // B6: nonce of the live signing code (signature_otp only). The code itself is derived by the
   // worker with LINK_SIGNING_SECRET; it is never in the outbox nor in the database.
   otp: z

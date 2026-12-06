@@ -41,6 +41,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
 import { DocumentStatusBadge } from "@/components/documents/status-badge";
+import { GenerateDocumentDialog } from "@/components/doc-templates/generate/generate-document-dialog";
+import { docPermissions } from "@/lib/doc-templates/hooks";
 import { SendDocumentDialog } from "@/components/documents/send-document-dialog";
 import { OfflineSignDialog } from "@/components/documents/offline-sign-dialog";
 import { RecipientDetailDialog } from "@/components/documents/recipient-detail-dialog";
@@ -92,6 +94,7 @@ function DocumentsContent() {
   const access = useModuleAccess();
   const [tab, setTab] = useState<StatusGroup>("open");
   const [openNew, setOpenNew] = useState(false);
+  const [openGen, setOpenGen] = useState(false);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | DocCategorySlug>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | DocumentStatus>("all");
@@ -198,11 +201,18 @@ function DocumentsContent() {
           <PageTitle>{t("documents.title")}</PageTitle>
           <p className="text-sm text-muted-foreground">{t("documents.b6.subtitle")}</p>
         </div>
-        {perms.canEdit && (
-          <Button className="gap-1.5 uppercase font-semibold" onClick={() => setOpenNew(true)}>
-            <Plus className="h-4 w-4" /> {t("documents.b6.sendForConformity")}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {docPermissions(access).generate && (
+            <Button variant="outline" onClick={() => setOpenGen(true)}>
+              {t("docGeneration.batchAction")}
+            </Button>
+          )}
+          {perms.canEdit && (
+            <Button className="gap-1.5 uppercase font-semibold" onClick={() => setOpenNew(true)}>
+              <Plus className="h-4 w-4" /> {t("documents.b6.sendForConformity")}
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -403,6 +413,7 @@ function DocumentsContent() {
         </div>
       )}
 
+      {openGen && <GenerateDocumentDialog open={openGen} onOpenChange={setOpenGen} />}
       <SendDocumentDialog
         open={openNew && perms.canEdit}
         onOpenChange={setOpenNew}

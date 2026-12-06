@@ -24,6 +24,9 @@ export const TEMPLATE_VARIABLES = [
   "enlace_evento",
   "logo_empresa",
   "firma_rrhh",
+  // B16: company data (email_template_render_extras).
+  "razon_social",
+  "cuit_empresa",
 ] as const;
 
 /** Filled by `email_render_context` for an employee recipient (members: name only). */
@@ -35,6 +38,8 @@ export const SERVER_VARIABLES = [
   "area",
   "ubicacion",
   "fecha_ingreso",
+  "razon_social",
+  "cuit_empresa",
 ] as const;
 
 const SERVER_SET = new Set<string>(SERVER_VARIABLES);

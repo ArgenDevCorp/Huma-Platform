@@ -33,6 +33,7 @@ export function mapTemplateDbError(error: DbError | null | undefined): EmailTemp
       return "not_found";
     case "P0001":
       if (/\bemail_quota_exceeded\b/.test(text)) return "quota_exceeded";
+      if (/\brate_limited\b/.test(text)) return "rate_limited";
       return "invalid";
     case "23503":
     case "23502":

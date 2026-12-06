@@ -118,7 +118,9 @@ la regla de "Migraciones entre bloques" de abajo.
 15. **B16 Plantillas de documentos con PDF:** mejora el día a día de RRHH sin bloqueo legal
     para la generación y suma las mejoras de mail. Va antes que B15 porque B15 está frenado por
     la respuesta legal, Resend Pro y las muestras reales; los dos alimentan B6 y comparten el
-    modelo de lote (dueño: B15).
+    modelo de lote (dueño: B15). Estado: T0 a T13 implementados y con revisión de seguridad
+    (T12) hecha ([`B16-DESIGN.md`](../B16-DESIGN.md)); falta el smoke test en staging con la
+    medición de CPU.
 16. **B15 Recibos con firma masiva:** se construye con `PAYSLIPS_ENABLED` apagado en producción
     hasta que tu abogado confirme que la conformidad electrónica alcanza. Crea
     `document_batches` y agrupa ahí también los envíos de B16.

@@ -208,6 +208,28 @@ RPC. La línea de tiempo (`src/server/timeline/`) se arma al vuelo desde cada do
 `docs/B19-DESIGN.md`. `admin:seed-demo` carga historia para un tercio de la demo y sueldos
 solo si `DATA_MASTER_KEY` está definida.
 
+### Plantillas de documentos y mail v2 (B16)
+
+Migraciones `20270103000000_doc_templates_enums.sql`, `20270103000100_doc_templates.sql` y
+`20270103000200_email_templates_v2.sql`. Tests pgTAP: `b16_doc_templates`, `b16_doc_generation`,
+`b16_doc_review` y `b16_email_templates_v2`.
+
+| Tabla                        | Contenido                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| `template_blocks`            | Bloques de empresa (firma, pie legal, membrete) compartidos por mails y documentos.               |
+| `document_templates`         | Plantilla de documento: nombre, categoría, idioma por defecto, versión vigente, archivada.        |
+| `document_template_versions` | Borrador (con revisión) y versiones publicadas inmutables: diseño de página y campos a completar. |
+| `document_template_contents` | Título y cuerpo HTML por idioma de cada versión.                                                  |
+| `document_generation_jobs`   | Lotes (máx. 200 personas, vencen a los 7 días, fijan la versión).                                 |
+| `document_generation_items`  | Una fila por persona del lote con estado y código de error (nunca valores).                       |
+| `generated_documents`        | Registro inmutable de cada PDF generado (modo legajo o conformidad, claves usadas, sin valores).  |
+| `email_template_versions`    | Copia de cada alta o edición de una plantilla de mail (últimas 50).                               |
+
+Los PDF van al legajo (`employee_files.source = 'generated'`) o a una solicitud de conformidad de
+B6. Los valores de los campos a completar nunca se guardan: viajan en el pedido y quedan solo en
+el PDF. Generar pide `documents:edit` + `records:view`; guardar en el legajo, además,
+`records:edit` o `payroll:edit`; las plantillas con DNI o CUIL, `records:edit`.
+
 ## Cómo cargar los datos de demostración
 
 El script carga el roster de demostración (329 personas) en una organización **que ya

@@ -143,6 +143,7 @@ export default {
     uploadedAt: "Cargado",
     source: "Origen",
     sourcePreboarding: "Pre-boarding",
+    sourceGenerated: "Generado desde plantilla",
     sourceSignature: "Documento firmado",
     sourceManual: "Carga manual",
     close: "Cerrar",

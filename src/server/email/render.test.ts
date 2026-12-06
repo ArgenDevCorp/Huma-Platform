@@ -281,3 +281,33 @@ describe("absence request mails (B14 part B)", () => {
     expect(out.html).toContain("&lt;script&gt;");
   });
 });
+
+describe("B16 template extras", () => {
+  it("expands live company blocks and fills their variables", () => {
+    const out = renderEmail(
+      ctx({
+        template: {
+          subject: "Hola",
+          body: '<p>Texto</p><div data-block="firma"></div><div data-block="gone"></div>',
+        },
+        blocks: { firma: "<p>Saludos, {{razon_social}}</p>" },
+        variables: { razon_social: "Acme SA" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.html).toContain("Saludos, Acme SA");
+    expect(out.html).not.toContain("data-block");
+  });
+
+  it("marks test sends and shows variables without data as [variable]", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "template_test",
+        template: { subject: "Hola {{nombre}}", body: "<p>{{puesto}} en {{empresa}}</p>" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).toBe("[Prueba] Hola [nombre]");
+    expect(out.text).toContain("[puesto] en Acme <b>SA</b>");
+  });
+});

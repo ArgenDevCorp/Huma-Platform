@@ -7,6 +7,7 @@
  * `send_email_template` returns how many rows it enqueued, not their ids, so there is no
  * `sendSoon(outboxId)` here: the cron (`email.drain`, every minute) sends them.
  */
+import { sendSoon } from "../send-now";
 import type {
   CatalogTemplateRow,
   EmailHistoryRow,
@@ -230,4 +231,73 @@ export async function listEmailHistory(
   });
   if (error) failTemplateDb(error, "history");
   return { rows: ((data ?? []) as Raw[]).map(toHistoryRow) };
+}
+
+export type EmailTemplateVersionRow = {
+  id: string;
+  version: number;
+  name: string;
+  subject: string;
+  createdAt: string;
+};
+
+/** B16: versions of a template (RLS: templates:view), newest first, without bodies. */
+export async function listEmailTemplateVersions(
+  ctx: PeopleContext,
+  templateId: string,
+): Promise<{ rows: EmailTemplateVersionRow[] }> {
+  const { data, error } = await ctx.db
+    .from("email_template_versions")
+    .select("id, version, name, subject, created_at")
+    .eq("organization_id", ctx.orgId)
+    .eq("template_id", templateId)
+    .order("version", { ascending: false })
+    .limit(50)
+    .returns<Raw[]>();
+  if (error) failTemplateDb(error, "versions");
+  return {
+    rows: (data ?? []).map((r) => ({
+      id: str(r.id),
+      version: typeof r.version === "number" ? r.version : 0,
+      name: str(r.name),
+      subject: str(r.subject),
+      createdAt: str(r.created_at),
+    })),
+  };
+}
+
+export async function getEmailTemplateVersion(
+  ctx: PeopleContext,
+  versionId: string,
+): Promise<{ id: string; version: number; name: string; subject: string; body: string }> {
+  const { data, error } = await ctx.db
+    .from("email_template_versions")
+    .select("id, version, name, subject, body")
+    .eq("organization_id", ctx.orgId)
+    .eq("id", versionId)
+    .maybeSingle<Raw>();
+  if (error) failTemplateDb(error, "version");
+  if (!data) throw new EmailTemplateError("not_found");
+  return {
+    id: str(data.id),
+    version: typeof data.version === "number" ? data.version : 0,
+    name: str(data.name),
+    subject: str(data.subject),
+    body: str(data.body),
+  };
+}
+
+/** B16: queues the saved template to the caller (the RPC resolves the address from auth.uid()). */
+export async function sendEmailTemplateTest(
+  ctx: PeopleContext,
+  templateId: string,
+): Promise<{ ok: true }> {
+  const { data, error } = await ctx.db.rpc("send_email_template_test", {
+    p_org: ctx.orgId,
+    p_template: templateId,
+    p_ip: ctx.ip,
+  });
+  if (error) failTemplateDb(error, "test");
+  await sendSoon(typeof data === "string" ? data : null);
+  return { ok: true };
 }

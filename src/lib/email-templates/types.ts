@@ -67,6 +67,7 @@ export const EMAIL_TEMPLATE_ERROR_STATUS = {
   not_found: 404,
   invalid: 400,
   quota_exceeded: 429,
+  rate_limited: 429,
   failed: 500,
 } as const;
 

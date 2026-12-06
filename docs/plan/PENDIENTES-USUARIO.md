@@ -818,6 +818,10 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
   vista previa HTML con datos reales; título solo con variables básicas; sin `sendSoon` en el
   lote; el lote vence a los 7 días y fija la versión; vencimiento mínimo de 2 días.
 - Documentos generados por error: no se pueden anular en v1 (B3 no deja borrar del legajo).
+- **(implementado, falta tu paso)** Medir CPU de generar un PDF en staging y activar Workers
+  Paid; Resend Pro antes de lotes grandes a conformidad; smoke en staging tras el merge; revisión
+  de seguridad (T12) del segundo PR. Agrupar lotes con B15 y variables de convenio (B17) quedan
+  para cuando esos bloques estén en `develop`.
 
 ### B15 — Recibos con firma masiva
 

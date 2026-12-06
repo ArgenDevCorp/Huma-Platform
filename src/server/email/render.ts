@@ -9,6 +9,7 @@ import esEmail from "@/locales/es/email";
 import type { RenderContext } from "./context";
 import { leaderAlertParts } from "./leader-alert-render";
 import {
+  expandBlocks,
   fillHtmlVariables,
   htmlToText,
   isHtmlBody,
@@ -554,6 +555,12 @@ ${message}`,
   }
 }
 
+const TEST_PREFIX = { es: "[Prueba] ", en: "[Test] " } as const;
+
+function variablesUsed(text: string): string[] {
+  return [...new Set([...text.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)].map((m) => m[1]))];
+}
+
 function templateParts(
   ctx: RenderContext,
   lang: "es" | "en",
@@ -573,10 +580,21 @@ function templateParts(
     vars[k] = value;
   }
   vars.empresa = company;
-  const subject = fillTemplate(template.subject, vars);
+  const test = ctx.kind === "template_test";
+  if (test) {
+    // B16: a test send to the editor shows each variable without data as [variable].
+    for (const k of variablesUsed(
+      `${template.subject} ${template.body} ${Object.values(ctx.blocks).join(" ")}`,
+    )) {
+      if (!vars[k]) vars[k] = `[${k}]`;
+    }
+  }
+  const subject = (test ? TEST_PREFIX[lang] : "") + fillTemplate(template.subject, vars);
   if (isHtmlBody(template.body)) {
-    // Sanitized again here: the stored HTML may not have gone through the server function.
-    const html = fillHtmlVariables(sanitizeTemplateHtml(template.body, { email: true }), vars);
+    // B16: company blocks are expanded first (live content); then sanitized again here: the
+    // stored HTML may not have gone through the server function.
+    const expanded = expandBlocks(template.body, ctx.blocks);
+    const html = fillHtmlVariables(sanitizeTemplateHtml(expanded, { email: true }), vars);
     return { subject, paragraphs: [htmlToText(html)], html };
   }
   return { subject, paragraphs: [fillTemplate(template.body, vars)] };
@@ -641,7 +659,7 @@ export function renderEmail(ctx: RenderContext, opts: RenderOptions): RenderedEm
   const lang = pickLang(ctx);
   const company = companyName(ctx);
   const parts =
-    ctx.kind === "template" || ctx.kind === "automation"
+    ctx.kind === "template" || ctx.kind === "automation" || ctx.kind === "template_test"
       ? templateParts(ctx, lang, company, opts)
       : systemParts(ctx, lang, company, opts);
   const frame: Frame = {

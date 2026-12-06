@@ -81,7 +81,15 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
       return rows?.[0] ?? null;
     },
     async renderContext(id) {
-      const ctx = await call<unknown>("email_render_context", { p_id: id });
+      const base = await call<unknown>("email_render_context", { p_id: id });
+      // B16: template mails add live blocks, razon_social/cuit_empresa and (template_test) the
+      // live template, from a separate RPC so email_render_context is not redefined.
+      const ctx = isTemplateContext(base)
+        ? mergeTemplateExtras(
+            base,
+            await call<unknown>("email_template_render_extras", { p_id: id }),
+          )
+        : base;
       // B15: escalation names are read at render time (same pattern as leader alerts).
       if (isPayslipEscalationContext(ctx)) {
         return mergePayslipEscalationVars(
@@ -140,5 +148,30 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
       return inserted === true;
     },
     purge: (now = new Date()) => call("email_purge", { p_now: now.toISOString() }),
+  };
+}
+
+const TEMPLATE_KINDS = new Set(["template", "automation", "template_test"]);
+
+function asObj(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+export function isTemplateContext(ctx: unknown): ctx is Record<string, unknown> {
+  const o = asObj(ctx);
+  return o !== null && typeof o.kind === "string" && TEMPLATE_KINDS.has(o.kind);
+}
+
+/** Merges `email_template_render_extras` into the render context (context values win). */
+export function mergeTemplateExtras(
+  ctx: Record<string, unknown>,
+  extras: unknown,
+): Record<string, unknown> {
+  const e = asObj(extras) ?? {};
+  return {
+    ...ctx,
+    variables: { ...(asObj(e.variables) ?? {}), ...(asObj(ctx.variables) ?? {}) },
+    blocks: asObj(e.blocks) ?? {},
+    template: ctx.template ?? asObj(e.template) ?? null,
   };
 }
