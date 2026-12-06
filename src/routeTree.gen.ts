@@ -30,6 +30,7 @@ import { Route as DashboardCalendarRouteImport } from './routes/dashboard.calend
 import { Route as DashboardDocumentsRouteImport } from './routes/dashboard.documents'
 import { Route as DashboardOffboardingRouteImport } from './routes/dashboard.offboarding'
 import { Route as DashboardOnboardingRouteImport } from './routes/dashboard.onboarding'
+import { Route as DashboardOnboardingHealthRouteImport } from './routes/dashboard.onboarding-health'
 import { Route as DashboardOrgChartRouteImport } from './routes/dashboard.org-chart'
 import { Route as DashboardPayrollRouteImport } from './routes/dashboard.payroll'
 import { Route as DashboardRecordsRouteImport } from './routes/dashboard.records'
@@ -158,6 +159,12 @@ const DashboardOnboardingRoute = DashboardOnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardOnboardingHealthRoute =
+  DashboardOnboardingHealthRouteImport.update({
+    id: '/onboarding-health',
+    path: '/onboarding-health',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const DashboardOrgChartRoute = DashboardOrgChartRouteImport.update({
   id: '/org-chart',
   path: '/org-chart',
@@ -293,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
+  '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
@@ -336,6 +344,7 @@ export interface FileRoutesByTo {
   '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
+  '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
@@ -382,6 +391,7 @@ export interface FileRoutesById {
   '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
+  '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
@@ -429,6 +439,7 @@ export interface FileRouteTypes {
     | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
+    | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
     | '/dashboard/records'
@@ -472,6 +483,7 @@ export interface FileRouteTypes {
     | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
+    | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
     | '/dashboard/records'
@@ -517,6 +529,7 @@ export interface FileRouteTypes {
     | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
+    | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
     | '/dashboard/records'
@@ -713,6 +726,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardOnboardingRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/onboarding-health': {
+      id: '/dashboard/onboarding-health'
+      path: '/onboarding-health'
+      fullPath: '/dashboard/onboarding-health'
+      preLoaderRoute: typeof DashboardOnboardingHealthRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/org-chart': {
       id: '/dashboard/org-chart'
       path: '/org-chart'
@@ -879,6 +899,7 @@ interface DashboardRouteChildren {
   DashboardDocumentsRoute: typeof DashboardDocumentsRoute
   DashboardOffboardingRoute: typeof DashboardOffboardingRoute
   DashboardOnboardingRoute: typeof DashboardOnboardingRoute
+  DashboardOnboardingHealthRoute: typeof DashboardOnboardingHealthRoute
   DashboardOrgChartRoute: typeof DashboardOrgChartRoute
   DashboardPayrollRoute: typeof DashboardPayrollRoute
   DashboardRecordsRoute: typeof DashboardRecordsRoute
@@ -903,6 +924,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardDocumentsRoute: DashboardDocumentsRoute,
   DashboardOffboardingRoute: DashboardOffboardingRoute,
   DashboardOnboardingRoute: DashboardOnboardingRoute,
+  DashboardOnboardingHealthRoute: DashboardOnboardingHealthRoute,
   DashboardOrgChartRoute: DashboardOrgChartRoute,
   DashboardPayrollRoute: DashboardPayrollRoute,
   DashboardRecordsRoute: DashboardRecordsRoute,
