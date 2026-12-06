@@ -208,6 +208,19 @@ RPC. La línea de tiempo (`src/server/timeline/`) se arma al vuelo desde cada do
 `docs/B19-DESIGN.md`. `admin:seed-demo` carga historia para un tercio de la demo y sueldos
 solo si `DATA_MASTER_KEY` está definida.
 
+### Ingreso, sesiones y SSO (B21)
+
+Migraciones `20270111…` (`auth_mail`, `auth_sessions`, `auth_placeholders`, `sso_policy` y `auth_support`). Tests pgTAP: `b21_security_mail`, `b21_sessions`, `b21_placeholders`, `b21_sso_policy` y `b21_auth_support`.
+
+| Tabla                 | Contenido                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `org_sso_connections` | Conexión SSO por empresa y proveedor: dominios de Google o tenant de Microsoft, estado. Owner/admin leen. |
+| `user_sso_identities` | Vínculo persona ↔ cuenta del proveedor (subject) por conexión. Sin políticas: solo RPC.                   |
+| `auth_session_sso`    | Prueba SSO por sesión de Supabase y empresa (edad máxima en `organizations.sso_session_max_hours`).       |
+
+Las sesiones propias se leen de `auth.sessions` por RPC (`list_my_sessions`). La exportación de
+una empresa incluye `org_sso_connections`; los vínculos y las pruebas se excluyen (son por persona).
+
 ### Plantillas de documentos y mail v2 (B16)
 
 Migraciones `20270103000000_doc_templates_enums.sql`, `20270103000100_doc_templates.sql` y

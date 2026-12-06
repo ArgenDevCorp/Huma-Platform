@@ -83,6 +83,56 @@ mismo canal verificado.
 3. "Dejar de exigir" lo apaga (solo el owner, desde una sesión verificada con MFA). Los dos
    cambios quedan en `audit_log` (`mfa.enforcement_enabled` / `mfa.enforcement_disabled`).
 
+## Ingreso y SSO (B21)
+
+**Quién:** solo el equipo de HUMA, con la clave secreta del entorno. Antes de actuar, verificá la identidad por fuera de HUMA (llamada al número del contrato o mail desde el dominio de la empresa). Todo lo que hace `admin:auth-support` queda en `audit_log` sin empresa, solo con ids y cantidades.
+
+Uso común: `bun run admin:auth-support -- --email <mail> <acción> [--remote --env-file <archivo>]`. Imprime `target:` y pide volver a escribir el mail antes de escribir.
+
+### Passkey perdida o comprometida
+
+1. `--list-identities` para ver cuántas passkeys tiene.
+2. `--delete-passkeys`: borra todas. La persona entra con contraseña o con el proveedor y registra una nueva.
+3. Si sospechás que la usaron: seguí también con "Incidente: cerrar todas las sesiones".
+
+### Persona sin acceso por SSO (el IdP está caído)
+
+El owner nunca queda afuera: está exento y entra con contraseña y TOTP. Le pedimos que, en Administración → Ingreso corporativo, toque "Dejar de exigir". La base devuelve el acceso en el acto. Cuando el IdP vuelve, lo exige de nuevo con "Exigir ahora".
+
+### Owner sin acceso con SSO exigido (perdió contraseña y TOTP)
+
+1. Verificá la identidad por fuera de HUMA (dos canales).
+2. Si perdió el TOTP, seguí "MFA: dispositivo perdido".
+3. Si además hay que apagar la exigencia, en el SQL editor del entorno (con la clave secreta):
+   `update public.organizations set sso_required_at = null where id = '<org>';`
+   Registrá a mano en `audit_log` (`action = 'sso.enforcement_disabled'`, metadata con `source: 'support'` y el ticket).
+
+### TOTP desconocido después de vincular Google o Microsoft (decisión 21 bis)
+
+Vincular una cuenta nueva desde el login borra contraseña y passkeys, pero no el TOTP. Si la persona no reconoce el factor: verificá la identidad y borrá el factor como en "MFA: dispositivo perdido" (`auth.admin.mfa.deleteFactor`). Después cerrá sus sesiones.
+
+### Reiniciar el vínculo SSO de una persona
+
+Lo hace el owner en Administración → Ingreso corporativo → Estado del equipo → "Desvincular" (RPC `reset_sso_identity`, audita). Sirve cuando cambió de cuenta en el IdP: el próximo ingreso la vincula de nuevo.
+
+### Incidente: cerrar todas las sesiones de un usuario
+
+`--revoke-sessions` borra todas sus filas de `auth.sessions` (RPC `auth_support_revoke_sessions`) y sus pruebas SSO. El acceso se corta en el próximo request; el refresh ya no funciona.
+
+### Rotación de secrets de Google y Microsoft
+
+- **Google:** generá un client secret nuevo en Google Cloud, cargalo en Supabase (Auth → Providers → Google) y recién después borrá el viejo.
+- **Microsoft Entra:** el secret vence. Agendá una alerta un mes antes del vencimiento, creá uno nuevo en el App registration, cargalo en Supabase (Azure) y borrá el viejo.
+
+### Apagar un método en caliente
+
+1. **Primero en el panel de Supabase:** desactivar el proveedor, las passkeys o el email OTP. Eso cierra el endpoint.
+2. **Después** sacarlo de `AUTH_METHODS` en el Worker, para esconder el botón. Sacarlo solo de la variable no alcanza (decisión 3).
+
+### Alta de SAML (v2, T12)
+
+Todavía no está implementado: solo existe el diseño en `docs/plan/B21-passkeys-sso.md` (parte D). Cuando se haga, el alta será en Supabase (SAML SSO, plan Pro) más una conexión `saml` en `org_sso_connections`.
+
 ## Incidente de seguridad (B10 C5)
 
 **Cuándo:** sospecha o confirmación de acceso no autorizado a datos de clientes, filtración de
