@@ -12,17 +12,33 @@ import { getMfaStatusFn, loginFn, logoutFn } from "@/lib/auth.functions";
 import { MfaCodeForm, MfaEnrollForm } from "@/components/mfa-setup";
 import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
 import { PasskeySignInButton } from "@/components/auth/passkey-sign-in-button";
+import { SsoButtons } from "@/components/auth/sso-buttons";
 
 export const Route = createFileRoute("/login")({
   head: () => humaHead(translate("auth.login.metaTitle"), translate("auth.login.metaDescription")),
   // The redirect target is re-validated on the server (same-origin paths only).
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; error?: string } => ({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    // B21: error code coming back from the OAuth callback (only known codes are shown).
+    error: typeof search.error === "string" ? search.error.slice(0, 40) : undefined,
   }),
   component: Login,
 });
 
 const EMAIL_KEY = "huma-saved-email";
+
+const CALLBACK_ERRORS = new Set([
+  "sso_failed",
+  "sso_no_account",
+  "email_mismatch",
+  "email_unverified",
+  "personal_account",
+  "no_access",
+  "invalid_invitation",
+  "already_member",
+  "sso_tenant_mismatch",
+  "method_disabled",
+]);
 
 const GREETING_KEYS = {
   morning: "auth.login.greetingMorning",
@@ -33,7 +49,7 @@ const GREETING_KEYS = {
 function Login() {
   const { t } = useT();
   const navigate = useNavigate();
-  const { redirect } = Route.useSearch();
+  const { redirect, error: callbackError } = Route.useSearch();
   const [submitting, setSubmitting] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -56,6 +72,9 @@ function Login() {
     if (hour >= 5 && hour < 12) setGreeting({ textKey: "morning", icon: "sun" });
     else if (hour >= 12 && hour < 20) setGreeting({ textKey: "afternoon", icon: "sun" });
     else setGreeting({ textKey: "evening", icon: "moon" });
+    if (callbackError && CALLBACK_ERRORS.has(callbackError)) {
+      toast.error(t(`sso.errors.${callbackError}`));
+    }
     try {
       const saved = localStorage.getItem(EMAIL_KEY);
       if (saved) setEmail(saved);
@@ -233,6 +252,9 @@ function Login() {
       </form>
       <div className="mt-4">
         <PasskeySignInButton redirect={redirect} onSignedIn={afterPasskey} />
+      </div>
+      <div className="mt-3">
+        <SsoButtons intent="login" redirect={redirect} />
       </div>
     </AuthLayout>
   );

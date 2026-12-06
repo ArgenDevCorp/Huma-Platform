@@ -16,6 +16,7 @@ import { defaultSurveyTickDeps, runSurveyTick } from "../surveys/tick";
 import { defaultPurgeDeps, purgeOrphanPortalUsers } from "../portal/purge";
 import { defaultAbsenceJobDeps, runAbsenceRequestsJob } from "../absence-requests/job";
 import { onboardingTickJob } from "../onboarding-pulses/job";
+import { defaultJanitorDeps, purgeStalePlaceholders } from "../auth/placeholder-janitor";
 
 export type CronJob = {
   name: string;
@@ -91,5 +92,12 @@ export const cronJobs: CronJob[] = [
       filesBackupConfigured(),
     budgetMs: 55_000,
     run: () => runConfiguredFilesBackup(),
+  },
+  // B21 decision 20: users pre-created for an unfinished OAuth acceptance, hourly, 50 at most.
+  {
+    name: "auth.placeholders",
+    shouldRun: (now) => now.getUTCMinutes() === 20,
+    budgetMs: 15_000,
+    run: () => purgeStalePlaceholders(defaultJanitorDeps()),
   },
 ];
