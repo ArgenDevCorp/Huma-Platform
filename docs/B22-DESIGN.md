@@ -105,3 +105,32 @@ local y un hostname `*.localhost` por usuario. Llamadas directas a `listPeoplePa
 | B16 "Generar documento"                   | Pendiente: B16 parte 1 no trae el diálogo; va en `person-actions.tsx` cuando exista.                                                                                    |
 | B17 tarjeta de régimen                    | Pendiente: B17 parte 1 no trae `employee-regime-card.tsx`; va en `summary-tab.tsx` (T9 de B17).                                                                         |
 | B20 buddy y pulsos en `onboarding-tab`    | Pendiente de B20 parte 2 (la parte 1 es base de datos).                                                                                                                 |
+
+## 8. Revisión de seguridad (T11)
+
+Hecha el 2026-12-06 sobre `develop` + este PR, con stack privado, `seed-demo` en dos empresas y
+llamadas directas a las server functions desde la sesión de cada perfil (owner, `records:view`
+solo, Líder con `payroll:view` + `absences:view`, usuario de dos empresas).
+
+- Matriz en el servidor: con `records:view` solo, `listPeoplePageFn` y `exportPeopleFn` dan 403
+  con filtro `reason` u orden `exitType`/`rehireable`; las filas, la ficha, `listRosterFn`, el HTML
+  SSR de `/dashboard` y `getEmployeeDetailFn` no traen tipo ni motivo de baja ni `events`. El Líder
+  recibe `personal = null` en la ficha y en el detalle, y `?tab=personal` cae en Resumen. La
+  Historia (B19) no muestra el tipo de baja sin `exitDetails`.
+- Base: `exit_details_select` solo en `20261205000000` y `20270109000000` (regla de migraciones
+  cumplida); `search_text` de `employee_roster` no incluye datos de baja (sin inferencia por la
+  búsqueda). B22 no crea tablas, RPCs ni tokens públicos.
+- Multiempresa: con la empresa A activa, la ficha de una persona de B responde "No encontramos a
+  esa persona" (igual que un id inexistente).
+- Auditoría: `people.exported` con `{rows, sort, view, search, filters}` (solo nombres de filtros).
+- Arreglos de la revisión:
+  - `migrateMenuOrder` descarta entradas sin `id` de texto: un `huma-menu-order` manipulado
+    (`[null, ...]`) tiraba una excepción en el efecto de `dashboard-shell.tsx` y rompía el panel.
+  - La ficha monta `PersonProfile` con `key={employeeId}`: el estado local (sensibles revelados)
+    nunca pasa a otra persona si la ruta cambia de parámetro sin desmontarse, y así no se descifra
+    ni audita a otra persona sin pedirlo (decisión 14).
+- Riesgos que siguen (decisiones 12 y 13, sin cambios): `employee_personal` legible por API con
+  `payroll`/`onboarding`/`offboarding` view; el `exitType` del evento `offboarding_started` legible
+  por API con `records:view`; `birth_date` y `gender` para cualquier módulo de personas; el CSV sin
+  rate limit (auditado). El diálogo de edición guarda el detalle descifrado en la caché de React
+  Query hasta `gcTime` (5 min) después de cerrarse (anterior a B22, se borra al cambiar de usuario).

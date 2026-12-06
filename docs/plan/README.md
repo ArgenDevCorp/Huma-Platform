@@ -99,9 +99,10 @@ la regla de "Migraciones entre bloques" de abajo.
     pestañas que usan B14, B15, B16, B17, B19 y B20, no depende de ningún bloque nuevo y su PR 1
     cierra lecturas de más (datos personales y de baja) en el servidor. Ir primero evita que
     seis bloques monten en `dashboard.records.tsx` y después haya que moverlos.
-    Estado: T0 a T10 implementados (#65, #66 y el PR de cierre) con los valores por defecto; la
-    T11 (revisión de seguridad) la hace un revisor aparte y el smoke test en staging (T12) espera
-    el merge. Las pestañas y acciones de B15, B16, B17 y B20 se montan cuando esos bloques traigan
+    Estado: T0 a T11 hechos (#65, #66 y #76) con los valores por defecto; la revisión de
+    seguridad (T11) dejó dos arreglos chicos y los riesgos residuales de las decisiones 12 y 13
+    ([`B22-DESIGN.md`](../B22-DESIGN.md), sección 8). El smoke test en staging (T12) espera el
+    merge a `main`. Las pestañas y acciones de B15, B16, B17 y B20 se montan cuando esos bloques traigan
     sus componentes ([`B22-DESIGN.md`](../B22-DESIGN.md), secciones 6 y 7).
 12. **B17 Feriados y convenios:** no necesita mails ni cron, y es lo que cuentan los días hábiles
     de B14 (escalación, saldo), B18 (días libres) y B20 (envío de pulsos). Con B17 en `main`,

@@ -27,6 +27,11 @@ describe("migrateMenuOrder", () => {
     expect(migrateMenuOrder([i("payroll", false), i("records")])[0].enabled).toBeUndefined();
     expect(migrateMenuOrder([i("payroll", false), i("records", false)])[0].enabled).toBe(false);
   });
+  it("drops malformed entries of a tampered saved order instead of throwing", () => {
+    const tampered: unknown[] = [null, 3, "payroll", { label: "x" }, i("overview"), i("records")];
+    expect(migrateMenuOrder(tampered).map((o) => o.id)).toEqual(["overview", "people"]);
+    expect(migrateMenuOrder([null, i("overview")]).map((o) => o.id)).toEqual(["overview"]);
+  });
   it("drops the old ids when people already exists", () => {
     expect(migrateMenuOrder([i("payroll"), i("people", false), i("records")])).toEqual([
       i("people", false),

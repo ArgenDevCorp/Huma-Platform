@@ -75,7 +75,8 @@ function PersonPage() {
     );
   }
   if (!UUID.test(employeeId)) return <NotFound />;
-  return <PersonProfile employeeId={employeeId} />;
+  // Keyed by person: local state (e.g. revealed sensitive data) never carries over to another.
+  return <PersonProfile key={employeeId} employeeId={employeeId} />;
 }
 
 function PersonProfile({ employeeId }: { employeeId: string }) {
