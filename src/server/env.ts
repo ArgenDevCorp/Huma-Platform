@@ -1,3 +1,4 @@
+import { parseAuthMethods, type LoginMethod } from "./auth/login-methods";
 /**
  * Server-only environment. Values come from Worker secrets in Cloudflare and
  * from .dev.vars locally. Never import this from client code (enforced by
@@ -91,6 +92,10 @@ export const serverEnv = {
   /** B15: payslips on (local, staging) or off (production until the legal answer). */
   get payslipsEnabled(): boolean {
     return parsePayslipsEnabled(process.env.PAYSLIPS_ENABLED, parseAppEnv(process.env.APP_ENV));
+  },
+  /** B21: sign-in methods on in this environment (always includes "password"). */
+  get authMethods(): LoginMethod[] {
+    return parseAuthMethods(process.env.AUTH_METHODS);
   },
   /** Base URL of links in mails sent without a request (cron). */
   get appUrl(): string | undefined {

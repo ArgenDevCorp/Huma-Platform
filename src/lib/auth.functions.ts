@@ -89,6 +89,12 @@ export const getAuthCaptchaConfigFn = createServerFn({ method: "GET" }).handler(
   siteKey: actions.authCaptchaSiteKey(),
 }));
 
+/** B21 decision 3: sign-in methods to show in this environment (always includes password). */
+export const getLoginMethodsFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { serverEnv } = await import("@/server/env");
+  return { methods: serverEnv.authMethods };
+});
+
 export const loginFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -242,6 +248,8 @@ export type ClientMfaStatus =
       enforcedAt: string | null;
       required: boolean;
       inForce: boolean;
+      /** Where this session lands; null = neither an active member nor a portal account. */
+      home: "/dashboard" | "/portal" | null;
     };
 
 export const getMfaStatusFn = createServerFn({ method: "GET" }).handler(
@@ -258,6 +266,10 @@ export const getMfaStatusFn = createServerFn({ method: "GET" }).handler(
       enforcedAt: state.requirement?.enforcedAt ?? null,
       required: state.requirement?.required ?? false,
       inForce: state.requirement?.inForce ?? false,
+      home:
+        session.memberships.length > 0 || session.employeeAccounts.length > 0
+          ? actions.homeFor(session)
+          : null,
     };
   },
 );

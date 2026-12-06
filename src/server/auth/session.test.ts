@@ -134,3 +134,20 @@ describe("getSession per-request memo", () => {
     expect(refreshSession).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("loadSessionReadOnly (B21)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("never refreshes nor touches cookies, even when the token does not validate", async () => {
+    const { loadSessionReadOnly } = await import("./session");
+    const cookies = await import("./cookies");
+    getUser.mockResolvedValueOnce({ data: { user: null }, error: { message: "bad" } } as never);
+    expect(await loadSessionReadOnly({ accessToken: jwt(3600) })).toBeNull();
+    const ok = await loadSessionReadOnly({ accessToken: jwt(3600) });
+    expect(ok?.user.id).toBe("u1");
+    expect(refreshSession).not.toHaveBeenCalled();
+    expect(writeTokens).not.toHaveBeenCalled();
+    expect(clearAuthCookies).not.toHaveBeenCalled();
+    expect(cookies.writeActiveOrg).not.toHaveBeenCalled();
+  });
+});

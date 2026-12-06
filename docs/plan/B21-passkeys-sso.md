@@ -37,6 +37,11 @@ passkeys de Supabase están en beta y varias conductas de Supabase Auth no está
 salvo donde una prueba de concepto diga que no se puede. En ese caso se aplica el plan B que
 figura en cada prueba.
 
+> **Actualización 2026-12-06 (T0):** el contrato y las diferencias con el código están en
+> `docs/B21-DESIGN.md`. Resumen: `guardAttempt`/`failAttempt` ya estaban exportados (B14),
+> `finishSignIn` conserva el acceso de usuarios solo de portal, y las migraciones de la parte C
+> que redefinen compuertas van después de `20270109000000_people_visibility.sql` (B22).
+
 ## Estado actual (relevado el 2026-12-05 sobre `develop`, en el código)
 
 `docs/AUTH.md` está desactualizado: todavía dice "sin MFA". Lo que sigue sale del código.

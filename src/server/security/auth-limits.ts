@@ -20,7 +20,38 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { consumeRateLimit, hashIp, rateLimitBucket, type RateLimitRule } from "./rate-limit";
 import { verifyTurnstile, type TurnstileConfig } from "./turnstile";
 
-export type AuthScope = "login" | "forgot" | "reset" | "accept";
+export type AuthScope =
+  | "login"
+  | "forgot"
+  | "reset"
+  | "accept"
+  // B21 decision 6. Higher IP limits than login: a whole office signs in from one NAT IP, and
+  // a WebAuthn assertion or a PKCE code cannot be guessed (these only stop abuse).
+  | "passkey"
+  | "oauth_start"
+  | "oauth_callback"
+  | "email_code_send"
+  | "email_code_verify";
+
+/** When the Turnstile widget is required, per scope (B21 decision 6). */
+export type CaptchaPolicy = "never" | "after_failures" | "always";
+
+export const CAPTCHA_POLICY: Record<AuthScope, CaptchaPolicy> = {
+  login: "after_failures",
+  forgot: "always",
+  reset: "after_failures",
+  accept: "after_failures",
+  passkey: "never",
+  oauth_start: "never",
+  oauth_callback: "never",
+  email_code_send: "always",
+  email_code_verify: "after_failures",
+};
+
+const SSO_IP_LIMITS: RateLimitRule[] = [
+  { max: 120, windowSeconds: 600 },
+  { max: 2_000, windowSeconds: 86_400 },
+];
 
 /** Strict limits per scope (every attempt counts, successful or not). */
 export const AUTH_LIMITS: Record<AuthScope, { ip: RateLimitRule[]; email?: RateLimitRule[] }> = {
@@ -55,6 +86,23 @@ export const AUTH_LIMITS: Record<AuthScope, { ip: RateLimitRule[]; email?: RateL
       { max: 10, windowSeconds: 600 },
       { max: 50, windowSeconds: 86_400 },
     ],
+  },
+  passkey: { ip: SSO_IP_LIMITS },
+  oauth_start: { ip: SSO_IP_LIMITS },
+  oauth_callback: { ip: SSO_IP_LIMITS },
+  email_code_send: {
+    ip: [
+      { max: 30, windowSeconds: 600 },
+      { max: 300, windowSeconds: 86_400 },
+    ],
+    email: [
+      { max: 3, windowSeconds: 3_600 },
+      { max: 6, windowSeconds: 86_400 },
+    ],
+  },
+  email_code_verify: {
+    ip: [{ max: 30, windowSeconds: 600 }],
+    email: [{ max: 5, windowSeconds: 900 }],
   },
 };
 
@@ -141,7 +189,9 @@ export async function captchaRequired(
   scope: AuthScope,
   subjects: AuthSubjects,
 ): Promise<boolean> {
-  if (scope === "forgot") return true;
+  const policy = CAPTCHA_POLICY[scope];
+  if (policy === "always") return true;
+  if (policy === "never") return false;
   for (const subject of failureSubjects(subjects)) {
     const { data, error } = await admin.rpc("peek_rate_limit", {
       p_bucket: rateLimitBucket(`auth-${scope}-fail`, subject, FAILURE_WINDOW_SECONDS),

@@ -118,6 +118,18 @@ describe("failures and captcha threshold", () => {
     expect(await captchaRequired(client, "forgot", await authSubjects(null, "a@b.com"))).toBe(true);
     expect(calls).toHaveLength(0);
   });
+
+  it("follows the per-scope policy of B21", async () => {
+    const { client, calls } = fakeDb();
+    const subjects = await authSubjects("4.4.4.4", "a@b.com");
+    for (const scope of ["passkey", "oauth_start", "oauth_callback"] as const) {
+      expect(await captchaRequired(client, scope, subjects)).toBe(false);
+    }
+    expect(await captchaRequired(client, "email_code_send", subjects)).toBe(true);
+    expect(calls).toHaveLength(0);
+    expect(await captchaRequired(client, "email_code_verify", subjects)).toBe(false);
+    expect(calls.length).toBeGreaterThan(0);
+  });
 });
 
 describe("checkCaptcha", () => {
