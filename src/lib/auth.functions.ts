@@ -264,7 +264,8 @@ export const getMfaStatusFn = createServerFn({ method: "GET" }).handler(
     const session = await getSession();
     if (!session) return { signedIn: false };
     const state = await mfa.getMfaState(session, true);
-    const sso = state.step === "ok" ? await getSsoRequirement(session).catch(() => null) : null;
+    // B21 decision 29: the SSO step goes before the MFA one.
+    const sso = await getSsoRequirement(session).catch(() => null);
     return {
       signedIn: true,
       step: accessStep(state.step, sso),
