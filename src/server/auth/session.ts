@@ -29,10 +29,21 @@ export type SessionMembership = {
   role: MemberRole;
 };
 
+/** Employee portal account (B14 part A): a link user <-> employee record, not a membership. */
+export type SessionEmployeeAccount = {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  organizationTimezone: string;
+  employeeId: string;
+};
+
 export type Session = {
   user: { id: string; email: string };
   profile: SessionProfile | null;
   memberships: SessionMembership[];
+  /** Live portal accounts of the user (B14); independent of the memberships. */
+  employeeAccounts: SessionEmployeeAccount[];
   activeOrganizationId: string | null;
   /** Current access token; server-only, never return it to the browser. */
   accessToken: string;
@@ -101,6 +112,14 @@ type MembershipRow = {
   organizations: { name: string; slug: string; timezone: string } | null;
 };
 
+type PortalAccountRow = {
+  account_id: string;
+  organization_id: string;
+  organization_name: string | null;
+  organization_timezone: string | null;
+  employee_id: string;
+};
+
 /**
  * Reads the session from the HttpOnly cookies. Returns null (and clears stale
  * cookies) when there is no valid session. Profile and memberships are read with
@@ -148,7 +167,7 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
   const { token, user } = resolved;
   const db = createUserClient(token);
 
-  const [profileRes, membershipsRes] = await Promise.all([
+  const [profileRes, membershipsRes, accountsRes] = await Promise.all([
     db
       .from("profiles")
       .select("first_name, last_name, nickname, locale")
@@ -162,11 +181,23 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
       .eq("user_id", user.id)
       .eq("status", "active")
       .order("created_at", { ascending: true }),
+    db.rpc("portal_accounts"),
   ]);
   if (profileRes.error) console.error("session: profile query failed", profileRes.error.message);
   if (membershipsRes.error) {
     console.error("session: memberships query failed", membershipsRes.error.message);
   }
+  if (accountsRes.error)
+    console.error("session: portal accounts query failed", accountsRes.error.code);
+  const employeeAccounts: SessionEmployeeAccount[] = (
+    (accountsRes.data ?? []) as PortalAccountRow[]
+  ).map((a) => ({
+    id: a.account_id,
+    organizationId: a.organization_id,
+    organizationName: a.organization_name ?? "",
+    organizationTimezone: a.organization_timezone ?? DEFAULT_TIMEZONE,
+    employeeId: a.employee_id,
+  }));
 
   const memberships: SessionMembership[] = (
     (membershipsRes.data ?? []) as unknown as MembershipRow[]
@@ -196,6 +227,7 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
         }
       : null,
     memberships,
+    employeeAccounts,
     activeOrganizationId: active?.organizationId ?? null,
     accessToken: token,
   };

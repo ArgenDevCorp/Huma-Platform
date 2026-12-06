@@ -247,6 +247,12 @@ export const PEOPLE_ERROR_STATUS = {
   kit_files_limit: 409,
   holiday_exists: 409,
   agreement_in_use: 409,
+  // B14 part A: employee portal invitations and links.
+  employee_exited: 409,
+  account_exists: 409,
+  email_not_in_record: 409,
+  too_many_sends: 409,
+  email_quota_exceeded: 409,
   failed: 500,
   encryption_unavailable: 503,
 } as const;

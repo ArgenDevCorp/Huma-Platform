@@ -30,6 +30,11 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
       if (/\bholiday_exists\b/.test(text)) return "holiday_exists";
       if (/\bagreement_in_use\b/.test(text)) return "agreement_in_use";
       if (/\bnot_onboarding\b/.test(text)) return "invalid_transition";
+      if (/\bemployee_exited\b/.test(text)) return "employee_exited";
+      if (/\baccount_exists\b/.test(text)) return "account_exists";
+      if (/\bemail_not_in_record\b/.test(text)) return "email_not_in_record";
+      if (/\btoo_many_sends\b/.test(text)) return "too_many_sends";
+      if (/\bemail_quota_exceeded\b/.test(text)) return "email_quota_exceeded";
       return "invalid";
     case "23505":
       if (text.includes("employees_org_work_email_key")) return "duplicate_email";

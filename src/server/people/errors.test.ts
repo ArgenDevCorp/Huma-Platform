@@ -11,6 +11,9 @@ describe("mapDbError (design 1.1)", () => {
     [{ code: "P0001", message: "stale_version" }, "stale_version"],
     [{ code: "P0001", message: "holiday_exists" }, "holiday_exists"],
     [{ code: "P0001", message: "agreement_in_use" }, "agreement_in_use"],
+    [{ code: "P0001", message: "employee_exited" }, "employee_exited"],
+    [{ code: "P0001", message: "email_not_in_record" }, "email_not_in_record"],
+    [{ code: "P0001", message: "email_quota_exceeded" }, "email_quota_exceeded"],
     [{ code: "P0001", message: "something else" }, "invalid"],
     [
       {

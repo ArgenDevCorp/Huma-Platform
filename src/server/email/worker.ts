@@ -35,6 +35,7 @@ const LINK_PURPOSES: readonly LinkPurpose[] = [
   "survey",
   "signature",
   "buddy_kit",
+  "portal_invite",
 ];
 
 /** URL that carries the derived token, per purpose. */
@@ -49,6 +50,12 @@ export function linkUrlFor(purpose: LinkPurpose, appUrl: string, token: string):
   }
   // B13: buddy kit page (one link per assignment; the page lists the files).
   if (purpose === "buddy_kit") return new URL(`/k/${encodeURIComponent(token)}`, appUrl).toString();
+  // B14: employee portal invitation (acceptance page under /auth: no-referrer).
+  if (purpose === "portal_invite") {
+    const url = new URL("/auth/accept-portal", appUrl);
+    url.searchParams.set("token", token);
+    return url.toString();
+  }
   throw new Error("link_purpose_unsupported");
 }
 

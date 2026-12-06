@@ -1,0 +1,15 @@
+/** Employee portal query keys (B14). Under a "portal" root, scoped by organization. */
+import { queryOptions } from "@tanstack/react-query";
+import { getPortalAccountsFn, getPortalMeFn } from "@/lib/portal.functions";
+
+export const portalKeys = {
+  all: ["portal"] as const,
+  accounts: () => ["portal", "accounts"] as const,
+  me: (orgId: string) => ["portal", orgId, "me"] as const,
+};
+
+export const portalAccountsQueryOptions = () =>
+  queryOptions({ queryKey: portalKeys.accounts(), queryFn: () => getPortalAccountsFn() });
+
+export const portalMeQueryOptions = (orgId: string) =>
+  queryOptions({ queryKey: portalKeys.me(orgId), queryFn: () => getPortalMeFn() });

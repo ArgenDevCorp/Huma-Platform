@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BulkInviteButton } from "@/components/portal/bulk-invite-dialog";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Download, Plus, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -221,11 +222,15 @@ function PeopleList() {
           <PageTitle>{t("peopleList.title")}</PageTitle>
           <p className="text-sm text-muted-foreground">{t("peopleList.subtitle")}</p>
         </div>
-        {canHire && (
-          <Button onClick={() => setWizard(true)}>
-            <Plus /> {t("payroll.addEmployee")}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {/* B14: bulk invitation to the employee portal (records:edit). */}
+          {access.records === "edit" && <BulkInviteButton />}
+          {canHire && (
+            <Button onClick={() => setWizard(true)}>
+              <Plus /> {t("payroll.addEmployee")}
+            </Button>
+          )}
+        </div>
       </div>
       <PeopleKpis counts={model.counts} />
       {canHire && <PendingDrafts />}

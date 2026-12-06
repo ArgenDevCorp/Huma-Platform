@@ -12,6 +12,7 @@ import { defaultScanJobDeps, scanPendingFiles } from "../files/scan-job";
 import { getScanner } from "../files/scanner";
 import { runEvidenceJob } from "../signatures/evidence";
 import { defaultSurveyTickDeps, runSurveyTick } from "../surveys/tick";
+import { defaultPurgeDeps, purgeOrphanPortalUsers } from "../portal/purge";
 
 export type CronJob = {
   name: string;
@@ -44,6 +45,13 @@ export const cronJobs: CronJob[] = [
     shouldRun: (now) => now.getUTCHours() === 3 && now.getUTCMinutes() === 0,
     budgetMs: 15_000,
     run: (now) => supabaseQueue().purge(now),
+  },
+  // B14: portal-only users without access for 90 days are deleted from Auth (decision 5).
+  {
+    name: "portal.purge_orphans",
+    shouldRun: (now) => now.getUTCHours() === 5 && now.getUTCMinutes() === 10,
+    budgetMs: 15_000,
+    run: (now) => purgeOrphanPortalUsers(defaultPurgeDeps(), now),
   },
   // B6: constancias left pending after a signature (waitUntil missing or failed).
   {

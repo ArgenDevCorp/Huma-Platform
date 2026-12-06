@@ -9,10 +9,16 @@ export const Route = createFileRoute("/dashboard")({
   // Runs on the server for the first load and as an RPC on client navigations;
   // the session itself is read from HttpOnly cookies on the server.
   beforeLoad: async ({ location }) => {
-    const { session, redirect: back } = await requireSessionFn({
+    const {
+      session,
+      redirect: back,
+      portal,
+    } = await requireSessionFn({
       data: { path: location.href },
     });
     if (!session) throw redirect({ to: "/login", search: { redirect: back ?? undefined } });
+    // B14: a user with portal accounts only (no membership) belongs in the portal.
+    if (portal) throw redirect({ to: "/portal" });
     return { session };
   },
   // People data used by every module; dehydrated into the client cache after SSR.

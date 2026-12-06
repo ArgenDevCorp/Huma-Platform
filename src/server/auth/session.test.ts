@@ -54,7 +54,21 @@ vi.mock("./clients", () => {
   };
   return {
     createAuthClient: () => ({ auth: { refreshSession, getUser } }),
-    createUserClient: () => ({ from: () => query }),
+    createUserClient: () => ({
+      from: () => query,
+      rpc: async () => ({
+        data: [
+          {
+            account_id: "a1",
+            organization_id: "o2",
+            organization_name: "Otra",
+            organization_timezone: null,
+            employee_id: "e1",
+          },
+        ],
+        error: null,
+      }),
+    }),
   };
 });
 
@@ -72,6 +86,21 @@ describe("getSession per-request memo", () => {
     expect(a?.activeOrganizationId).toBe("o1");
     expect(b).toBe(a);
     expect(c).toBe(a);
+  });
+
+  it("reads the portal accounts apart from the memberships (B14)", async () => {
+    const { getSession } = await import("./session");
+    const session = await getSession();
+    expect(session?.employeeAccounts).toEqual([
+      {
+        id: "a1",
+        organizationId: "o2",
+        organizationName: "Otra",
+        organizationTimezone: "America/Argentina/Buenos_Aires",
+        employeeId: "e1",
+      },
+    ]);
+    expect(session?.activeOrganizationId).toBe("o1");
   });
 
   it("does not share the session across requests", async () => {
