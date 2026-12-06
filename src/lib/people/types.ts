@@ -182,7 +182,13 @@ export type EmployeeDetail = {
   sensitiveUnavailable?: boolean;
   /** Columns that could not be decrypted (shown empty). */
   sensitiveErrors?: string[];
-  events: LifecycleEvent[];
+};
+
+/** B22 profile page: no sensitive data, no audit (decision 14). */
+export type EmployeeOverview = {
+  employee: RosterRow;
+  personal: EmployeePersonal | null;
+  canEditSensitive: boolean;
 };
 
 /** Wizard form minus file blobs. Sensitive keys are stripped for non records editors. */

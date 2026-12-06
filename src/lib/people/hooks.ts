@@ -11,7 +11,7 @@ import {
 import { useRouteContext } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { saveChecklistFn } from "@/lib/people.functions";
+import { getEmployeeDetailFn, saveChecklistFn } from "@/lib/people.functions";
 import { translate } from "@/lib/i18n";
 import { DEFAULT_TIMEZONE, msUntilNextOrgDay, orgToday } from "@/lib/org-today";
 import { buildPayrollModel } from "./model";
@@ -20,13 +20,15 @@ import {
   catalogQueryOptions,
   checklistsQueryOptions,
   draftsQueryOptions,
+  employeeOverviewQueryOptions,
   employeeQueryOptions,
   nextFileNumberQueryOptions,
   payrollPageQueryOptions,
+  peoplePageQueryOptions,
   peopleKeys,
   rosterQueryOptions,
 } from "./queries";
-import type { PayrollPageInput } from "./schemas";
+import type { PayrollPageInput, PeoplePageInput } from "./schemas";
 import {
   peopleErrorCode,
   type ChecklistKind,
@@ -93,6 +95,8 @@ export function useEmployeeDetail(employeeId: string | null | undefined) {
   const q = useQuery({
     ...employeeQueryOptions(orgId, employeeId ?? ""),
     enabled: Boolean(employeeId),
+    // Each fetch decrypts and audits (B22 finding 4): never on window focus.
+    refetchOnWindowFocus: false,
   });
   return { data: q.data, isLoading: q.isLoading, error: q.error };
 }
@@ -180,4 +184,41 @@ export function useChecklistSaver(kind: ChecklistKind) {
 export function useModuleAccess(): ModuleAccess {
   const { orgId } = useActiveOrg();
   return useSuspenseQuery(accessQueryOptions(orgId)).data.access;
+}
+
+/** B22 "Personas" list page (server paginated, previous page kept while loading). */
+export function usePeoplePage(input: PeoplePageInput) {
+  const { orgId } = useActiveOrg();
+  return useQuery({ ...peoplePageQueryOptions(orgId, input), placeholderData: keepPreviousData });
+}
+
+/** B22 profile page: roster row + personal data (never sensitive, never audited). */
+export function useEmployeeOverview(employeeId: string) {
+  const { orgId } = useActiveOrg();
+  return useQuery(employeeOverviewQueryOptions(orgId, employeeId));
+}
+
+/**
+ * Sensitive data on demand (B22 decision 14): own cache key (not shared with the edit dialog),
+ * fetched only while `revealed`, never refetched automatically, dropped from cache on unmount.
+ */
+export function useEmployeeSensitiveReveal(employeeId: string, revealed: boolean) {
+  const { orgId } = useActiveOrg();
+  const qc = useQueryClient();
+  const key = peopleKeys.employeeSensitive(orgId, employeeId);
+  const q = useQuery({
+    queryKey: key,
+    queryFn: () => getEmployeeDetailFn({ data: { employeeId } }),
+    enabled: revealed && Boolean(employeeId),
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+  const hide = useCallback(() => {
+    qc.removeQueries({ queryKey: peopleKeys.employeeSensitive(orgId, employeeId) });
+  }, [qc, orgId, employeeId]);
+  useEffect(() => hide, [hide]);
+  return { ...q, data: revealed ? q.data : undefined, hide };
 }

@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import {
   Select,
@@ -24,13 +23,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import {
   Users,
   UserMinus,
@@ -52,14 +44,22 @@ import {
 import { exportPayrollFn } from "@/lib/people.functions";
 import { PeopleActionError, usePeopleActions } from "@/lib/people/actions";
 import { useActiveOrg, useModuleAccess, usePayrollModel, usePayrollPage } from "@/lib/people/hooks";
-import { fromLabel, type ExitTypeLabel } from "@/lib/people/mapping";
+import { fromLabel } from "@/lib/people/mapping";
 import { toPayrollPerson, type PayrollPerson } from "@/lib/people/model";
-import { accessQueryOptions, payrollPageQueryOptions, peopleKeys } from "@/lib/people/queries";
+import { accessQueryOptions, payrollPageQueryOptions } from "@/lib/people/queries";
 import type { ExportPayrollInput, PayrollPageInput } from "@/lib/people/schemas";
 import { peopleErrorCode } from "@/lib/people/types";
 import { toast } from "sonner";
 import { EmployeeEditDialog } from "@/components/employee-edit-dialog";
 import { translate, useT } from "@/lib/i18n";
+import { toCsv } from "@/lib/csv";
+import { downloadBlob } from "@/lib/file-store";
+import { formatDate as fmt, tenureDays as tenure, valueKeys } from "@/lib/people/display";
+import { allowedLifecycleActions, type LifecycleAction } from "@/lib/people/lifecycle-actions";
+import {
+  LifecycleActionDialog,
+  type LifecycleTarget,
+} from "@/components/person/lifecycle-action-dialog";
 
 type Tab = "current" | "upcoming" | "exits" | "history";
 type SortKey = keyof PayrollPerson | "tenure";
@@ -72,13 +72,6 @@ type Filter = {
   lifecycle: string;
   reason: string;
   exitType: string;
-};
-type ExitDetails = {
-  exitDate: string;
-  type: ExitTypeLabel;
-  reason: string;
-  personalEmail: string;
-  rehireable: boolean;
 };
 type ServerSortKey = NonNullable<ExportPayrollInput["sort"]>["key"];
 const EMPTY: Filter = {
@@ -166,19 +159,6 @@ export const Route = createFileRoute("/dashboard/payroll")({
     ],
   }),
 });
-const fmt = (s: string, locale: string) =>
-  s
-    ? new Intl.DateTimeFormat(locale, {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        timeZone: "UTC",
-      }).format(new Date(`${s}T00:00:00Z`))
-    : "—";
-const tenure = (p: PayrollPerson, today: string) =>
-  Math.max(0, Math.floor((Date.parse(p.exitDate || today) - Date.parse(p.joined)) / 86400000));
-/** Neutralizes spreadsheet formulas in CSV cells. */
-const csvSafe = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
 const errorCode = (e: unknown) => (e instanceof PeopleActionError ? e.code : peopleErrorCode(e));
 const tabs: { id: Tab; labelKey: string }[] = [
   { id: "current", labelKey: "payroll.tabs.current" },
@@ -186,51 +166,7 @@ const tabs: { id: Tab; labelKey: string }[] = [
   { id: "exits", labelKey: "payroll.tabs.exits" },
   { id: "history", labelKey: "payroll.tabs.history" },
 ];
-const reasons = [
-  "Mejor oferta externa",
-  "Motivos personales",
-  "Fin de proyecto",
-  "Desempeño",
-  "Reestructuración",
-  "Otro",
-];
-// Stored values (Spanish identifiers) -> catalog key used to display them.
-const valueKeys: Record<string, string> = {
-  Activo: "payroll.lifecycle.active",
-  "En proceso de baja": "payroll.lifecycle.leaving",
-  Baja: "payroll.lifecycle.exited",
-  "Próximo ingreso": "payroll.lifecycle.upcoming",
-  Renuncia: "payroll.exitTypes.resignation",
-  Desvinculación: "payroll.exitTypes.termination",
-  Presencial: "payroll.modality.onsite",
-  Híbrido: "payroll.modality.hybrid",
-  Remoto: "payroll.modality.remote",
-  "Mejor oferta externa": "payroll.reasons.betterOffer",
-  "Motivos personales": "payroll.reasons.personal",
-  "Fin de proyecto": "payroll.reasons.projectEnd",
-  Desempeño: "payroll.reasons.performance",
-  Reestructuración: "payroll.reasons.restructuring",
-  Otro: "payroll.reasons.other",
-};
-const dialogTitleKeys = {
-  off: "payroll.dialog.title.off",
-  cancel: "payroll.dialog.title.cancel",
-  react: "payroll.dialog.title.react",
-  onb: "payroll.dialog.title.onb",
-} as const;
-const dialogQuestionKeys = {
-  off: "payroll.dialog.question.off",
-  cancel: "payroll.dialog.question.cancel",
-  react: "payroll.dialog.question.react",
-  onb: "payroll.dialog.question.onb",
-} as const;
-const toastKeys = {
-  off: "payroll.toast.off",
-  cancel: "payroll.toast.cancel",
-  react: "payroll.toast.react",
-  onb: "payroll.toast.onb",
-} as const;
-type ActionKind = keyof typeof toastKeys;
+type ActionKind = LifecycleAction;
 function Mail({ value }: { value: string }) {
   return value ? (
     <a className="text-primary hover:underline" href={`mailto:${value}`}>
@@ -266,12 +202,7 @@ function PayrollPage() {
   const queryClient = useQueryClient();
   const canEdit = (m: keyof typeof access) => access[m] === "edit";
   // Same guards as the server functions; the server enforces them anyway.
-  const allowed: Record<ActionKind, boolean> = {
-    onb: canEdit("payroll") || canEdit("onboarding"),
-    off: canEdit("payroll") || canEdit("offboarding"),
-    cancel: canEdit("payroll") || canEdit("offboarding"),
-    react: canEdit("payroll"),
-  };
+  const allowed: Record<ActionKind, boolean> = allowedLifecycleActions(access);
   const canHire = canEdit("payroll") || canEdit("records");
   const canEditPerson = canHire;
   const showActions = allowed.onb || allowed.off || allowed.react || canEditPerson;
@@ -287,20 +218,7 @@ function PayrollPage() {
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ ...DEFAULT_SORT });
   const [page, setPage] = useState(1);
   const [wizard, setWizard] = useState(false);
-  const [confirm, setConfirm] = useState<{
-    person: PayrollPerson;
-    kind: ActionKind;
-    step: number;
-  } | null>(null);
-  const [details, setDetails] = useState<ExitDetails>({
-    exitDate: today,
-    type: "Renuncia",
-    reason: reasons[0],
-    personalEmail: "",
-    rehireable: false,
-  });
-  const [other, setOther] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<LifecycleTarget | null>(null);
   const [exporting, setExporting] = useState(false);
   const f = filters[tab];
   // Search is sent to the server 300 ms after the last keystroke (immediately on tab change).
@@ -412,20 +330,14 @@ function PayrollPage() {
     try {
       const { rows } = await exportPayrollFn({ data: query });
       const people = rows.map((r) => toPayrollPerson(r, today));
-      const text = [
+      const text = toCsv([
         columns.map((c) => c.label),
         ...people.map((p) => columns.map((c) => cellValue(p, c.key))),
-      ]
-        .map((row) => row.map((v) => `"${csvSafe(v).replace(/"/g, '""')}"`).join(","))
-        .join("\r\n");
-      const url = URL.createObjectURL(
+      ]);
+      downloadBlob(
         new Blob([String.fromCharCode(0xfeff), text], { type: "text/csv;charset=utf-8" }),
+        `huma-${tab}.csv`,
       );
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `huma-${tab}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
     } catch (e) {
       toast.error(t(`people.errors.${errorCode(e)}`));
     } finally {
@@ -433,58 +345,15 @@ function PayrollPage() {
     }
   };
   const open = (person: PayrollPerson, kind: ActionKind) => {
-    setConfirm({ person, kind, step: 1 });
-    setDetails({
-      exitDate: today,
-      type: "Renuncia",
-      reason: reasons[0],
-      personalEmail: person.personalEmail,
-      rehireable: false,
+    setConfirm({
+      person: {
+        id: person.id,
+        name: person.name,
+        joined: person.joined,
+        personalEmail: person.personalEmail,
+      },
+      kind,
     });
-    setOther("");
-  };
-  const finish = async (mode?: "onb" | "direct") => {
-    if (!confirm || busy) return;
-    const { person, kind } = confirm;
-    const ref = { id: person.id, name: person.name };
-    const onboarding = kind === "onb" || mode === "onb";
-    if (kind === "off") {
-      if (
-        !details.exitDate ||
-        details.exitDate < person.joined ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.personalEmail.trim()) ||
-        (details.reason === "Otro" && !other.trim())
-      ) {
-        toast.error(t("payroll.toast.invalidExit"));
-        return;
-      }
-    }
-    setBusy(true);
-    try {
-      if (kind === "off")
-        await actions.startOffboarding(ref, {
-          exitDate: details.exitDate,
-          exitType: fromLabel.exitType(details.type) ?? "resignation",
-          reason: details.reason === "Otro" ? other.trim() : details.reason,
-          rehireEligible: details.rehireable,
-          personalEmail: details.personalEmail.trim(),
-        });
-      else if (kind === "cancel") await actions.cancelExit(ref);
-      else if (onboarding) await actions.startOnboarding(ref);
-      else await actions.reactivateToPayroll(ref);
-    } catch (e) {
-      const code = errorCode(e);
-      toast.error(t(`people.errors.${code}`));
-      // Someone else changed this person: show the current state.
-      if (code === "invalid_transition" || code === "not_found")
-        void queryClient.invalidateQueries({ queryKey: peopleKeys.all(orgId) });
-      return;
-    } finally {
-      setBusy(false);
-    }
-    setConfirm(null);
-    toast.success(t(toastKeys[kind]));
-    if (onboarding) navigate({ to: "/dashboard/onboarding" });
   };
   return (
     <div className="space-y-6">
@@ -795,129 +664,7 @@ function PayrollPage() {
           </Button>
         </div>
       </div>
-      <Dialog open={!!confirm} onOpenChange={(v) => !v && !busy && setConfirm(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{t(dialogTitleKeys[confirm?.kind ?? "onb"])}</DialogTitle>
-          </DialogHeader>
-          <p className="font-semibold">{confirm?.person.name}</p>
-          {confirm?.step === 1 && <p>{t(dialogQuestionKeys[confirm.kind])}</p>}
-          {confirm?.step === 2 && confirm.kind === "off" && (
-            <div className="space-y-3">
-              <div>
-                <Label htmlFor="exit-date">{t("payroll.fields.exitDate")}</Label>
-                <Input
-                  id="exit-date"
-                  type="date"
-                  min={confirm.person.joined}
-                  value={details.exitDate}
-                  onChange={(e) => setDetails({ ...details, exitDate: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label>{t("payroll.fields.exitType")}</Label>
-                <Select
-                  value={details.type}
-                  onValueChange={(v) => setDetails({ ...details, type: v as ExitTypeLabel })}
-                >
-                  <SelectTrigger aria-label={t("payroll.fields.exitType")}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {["Renuncia", "Desvinculación"].map((v) => (
-                      <SelectItem key={v} value={v}>
-                        {valueLabel(v)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label>{t("payroll.fields.reason")}</Label>
-                <Select
-                  value={details.reason}
-                  onValueChange={(v) => setDetails({ ...details, reason: v })}
-                >
-                  <SelectTrigger aria-label={t("payroll.fields.reason")}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {reasons.map((v) => (
-                      <SelectItem key={v} value={v}>
-                        {valueLabel(v)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {details.reason === "Otro" && (
-                <div>
-                  <Label htmlFor="other-reason">{t("payroll.dialog.otherReason")}</Label>
-                  <Input
-                    id="other-reason"
-                    value={other}
-                    maxLength={200}
-                    onChange={(e) => setOther(e.target.value)}
-                  />
-                </div>
-              )}
-              <div>
-                <Label htmlFor="personal-email">{t("payroll.fields.personalEmail")}</Label>
-                <Input
-                  id="personal-email"
-                  type="email"
-                  value={details.personalEmail}
-                  onChange={(e) => setDetails({ ...details, personalEmail: e.target.value })}
-                />
-              </div>
-              <Label className="flex items-center gap-2">
-                <Checkbox
-                  checked={details.rehireable}
-                  onCheckedChange={(v) => setDetails({ ...details, rehireable: v === true })}
-                />
-                {t("payroll.fields.rehireable")}
-              </Label>
-            </div>
-          )}
-          {confirm?.step === 2 && confirm.kind === "react" && (
-            <div className="flex flex-col gap-2">
-              <Button disabled={busy} onClick={() => void finish("onb")}>
-                <Rocket />
-                {t("payroll.dialog.startOnboardingProcess")}
-              </Button>
-              <Button variant="outline" disabled={busy} onClick={() => void finish("direct")}>
-                <RotateCcw />
-                {t("payroll.dialog.moveToCurrent")}
-              </Button>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>
-              {confirm?.kind === "cancel" ? t("payroll.dialog.back") : t("payroll.dialog.cancel")}
-            </Button>
-            {confirm && !(confirm.kind === "react" && confirm.step === 2) && (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  if (confirm.kind === "onb" || confirm.kind === "cancel" || confirm.step === 2)
-                    void finish();
-                  else setConfirm({ ...confirm, step: 2 });
-                }}
-              >
-                {confirm.kind === "off"
-                  ? confirm.step === 1
-                    ? t("payroll.dialog.confirm.offStart")
-                    : t("payroll.dialog.confirm.offSave")
-                  : confirm.kind === "cancel"
-                    ? t("payroll.dialog.confirm.cancel")
-                    : confirm.kind === "onb"
-                      ? t("payroll.dialog.confirm.onb")
-                      : t("payroll.dialog.confirm.react")}
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LifecycleActionDialog target={confirm} onClose={() => setConfirm(null)} />
     </div>
   );
 }
