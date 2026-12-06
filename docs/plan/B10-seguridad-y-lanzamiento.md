@@ -71,6 +71,10 @@ Datos de proveedores con link en [`fuentes-externas.md`](./fuentes-externas.md).
    - **base:** `private.can_access` exige `aal2` cuando el rol es owner o admin.
 
    Hay una gracia de 7 días por empresa (`organizations.mfa_enforced_at`).
+   **B21 (passkeys y SSO) extiende este MFA:** passkeys y el ingreso con Google o Microsoft no
+   cuentan como segundo factor (owner y admin siguen con TOTP), y B21 redefine
+   `set_mfa_enforcement`, `has_role`, `can_access` y `can_view_people` para sumar la compuerta
+   de SSO por empresa.
    **Dispositivo perdido:** procedimiento de soporte con verificación de identidad,
    `auth.admin.mfa.deleteFactor` y auditoría.
 
@@ -269,7 +273,9 @@ Orden sugerido, cuando A, B y C estén mergeadas:
    - aviso de incidentes.
 
    El agente puede preparar borradores de la lista de subencargados y un esqueleto del DPA para
-   que los revise tu abogado.
+   que los revise tu abogado. Los bloques B14 a B21 suman temas a estos textos (portal del
+   colaborador, recibos, PDFs con DNI y CUIL, pulsos identificados, ingreso con Google,
+   Microsoft y passkeys): cada plan los lista en "Decisiones tuyas".
 
 5. **Casillas del dominio propio** para soporte, ventas, legales y seguridad, y
    `/.well-known/security.txt` (RFC 9116) con el contacto de seguridad y su vencimiento.
@@ -280,7 +286,11 @@ Orden sugerido, cuando A, B y C estén mergeadas:
    de webhooks). No sirve sacarlo por partes: la app pública necesita `/`, `/auth/*`,
    `/preboarding/*`, `/s/*`, `/api/webhooks/*` y `/_serverFn/*`, y este último lo usan todas
    las server functions. La app ya tiene su propia autenticación. Hacerlo recién cuando los
-   pasos 1 a 6 estén completos.
+   pasos 1 a 6 estén completos. Los bloques posteriores suman rutas públicas a esta lista y a
+   los headers `no-referrer` de las páginas con token: `/sign/*` (B6), `/k/*` (B13 B),
+   `/portal/*` y `/r/*` (B14; la aceptación del portal va bajo `/auth/*`), `/p/*` (B20),
+   `/auth/callback` (B21, bajo `/auth/*`) y `/ics/*` (B8). Mientras siga Access, esas páginas
+   solo se prueban con casillas autorizadas.
 
 ## Costos mensuales estimados al lanzar
 

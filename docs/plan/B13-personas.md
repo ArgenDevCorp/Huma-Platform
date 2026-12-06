@@ -457,3 +457,10 @@ Autoservicio del empleado con aprobación de ausencias (v2), integración con li
 sueldos, cálculo de vacaciones por convenio colectivo, sincronización de ausencias con Google o
 Microsoft Calendar (B8), mails a buddies o líderes por WhatsApp o Slack, organigrama editable
 arrastrando nodos.
+
+> **Nota (2026-12-05):** el autoservicio con aprobación pasó a **B14**; el cálculo por convenio
+> y los feriados (supuesto de la decisión 23), a **B17**; el rechazo del líder como buddy
+> (decisión 6, que la implementación no aplica), a **B20** (su decisión 24). Pendiente técnico
+> detectado al planificar B18: `absences_in_range` admite 5.000 filas en SQL, pero PostgREST
+> corta en 1.000 (`max_rows`), así que el Calendario puede perder ausencias en rangos con
+> muchas; va como tarea aparte (B11).
