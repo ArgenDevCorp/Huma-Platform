@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   bodyToEditorHtml,
   bodyToText,
+  expandBlocks,
+  usedBlocks,
   fillHtmlVariables,
   htmlToText,
   isHtmlBody,
@@ -97,5 +99,55 @@ describe("variables and conversions", () => {
     expect(normalizeStoredBody("<p></p>")).toBe("");
     expect(normalizeStoredBody('<p onclick="x">a</p>')).toBe("<p>a</p>");
     expect(normalizeStoredBody("texto")).toBe("texto");
+  });
+});
+
+describe("company blocks and page breaks (B16)", () => {
+  it("keeps a valid block empty and unwraps invalid ones", () => {
+    expect(sanitizeTemplateHtml('<div data-block="firma">hidden<p>x</p></div><p>a</p>')).toBe(
+      '<div data-block="firma"></div><p>a</p>',
+    );
+    expect(
+      sanitizeTemplateHtml('<div data-block="Bad Key" onclick="x" style="y"><p>t</p></div>'),
+    ).toBe("<p>t</p>");
+    expect(sanitizeTemplateHtml('<div data-block="a<script>">x</div>')).not.toContain("script");
+  });
+
+  it("keeps page breaks in documents and drops them (and blocks) in mails", () => {
+    expect(sanitizeTemplateHtml("<hr data-page-break><hr>")).toBe("<hr data-page-break><hr>");
+    const mail = sanitizeTemplateHtml(
+      '<p>a</p><hr data-page-break><div data-block="firma"></div>',
+      {
+        email: true,
+      },
+    );
+    expect(mail).not.toContain("<div");
+    expect(mail).not.toContain("page-break");
+    expect(mail).not.toContain("<hr");
+  });
+
+  it("expands blocks without recursion", () => {
+    expect(
+      usedBlocks('<p>a</p><div data-block="firma"></div><div data-block="pie"></div>'),
+    ).toEqual(["firma", "pie"]);
+    const out = expandBlocks('<div data-block="firma"></div><div data-block="nope"></div>', {
+      firma: '<p>Firma</p><div data-block="firma"></div>',
+    });
+    expect(out).toBe("<p>Firma</p>");
+  });
+
+  it("a body with only a block is not empty", () => {
+    expect(normalizeStoredBody('<div data-block="firma"></div>')).toBe(
+      '<div data-block="firma"></div>',
+    );
+    expect(isHtmlBody('<div data-block="firma"></div>')).toBe(true);
+  });
+
+  it("mail bodies without blocks are unchanged", () => {
+    const body =
+      '<p data-align="center">Hola <span data-variable="nombre">{{nombre}}</span></p><hr>';
+    expect(sanitizeTemplateHtml(body, { email: true })).toBe(
+      '<p style="margin:0 0 16px;text-align:center">Hola {{nombre}}</p><hr style="border:0;border-top:1px solid #e5e7eb;margin:16px 0">',
+    );
   });
 });
