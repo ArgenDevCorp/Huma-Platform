@@ -32,6 +32,7 @@ import {
   openDraft,
   openSensitiveRow,
 } from "../src/server/crypto/sensitive";
+import { openAmount } from "../src/server/crypto/compensation";
 import { isEnvelope } from "../src/server/crypto/envelope";
 import { adminClient, envFileOption, fail, loadEnv } from "./env";
 import {
@@ -180,7 +181,10 @@ async function main() {
   // --- Sensitive data ---------------------------------------------------------------------
   const sensitive = tables.get("employee_sensitive") ?? [];
   const drafts = tables.get("employee_drafts") ?? [];
+  // B19: salary amounts (employee_compensations.amount) are envelopes too.
+  const compensations = tables.get("employee_compensations") ?? [];
   const hasEnvelopes =
+    compensations.some((c) => isEnvelope(c.amount)) ||
     sensitive.some((r) =>
       ENCRYPTED_SENSITIVE_FIELDS.some((f) => isEnvelope(r[SENSITIVE_COLUMN[f]])),
     ) || drafts.some((d) => d.payload && draftHasEnvelopes(d.payload as Row));
@@ -192,6 +196,7 @@ async function main() {
     for (const row of sensitive) {
       for (const f of ENCRYPTED_SENSITIVE_FIELDS) row[SENSITIVE_COLUMN[f]] = null;
     }
+    for (const c of compensations) c.amount = null;
     for (const d of drafts) {
       const payload = { ...((d.payload as Row) ?? {}) };
       for (const k of ["docNumber", "cuil", "emergency"]) delete payload[k];
@@ -236,6 +241,15 @@ async function main() {
         }
       }
       d.payload = opened;
+    }
+    for (const c of compensations) {
+      if (!isEnvelope(c.amount)) continue;
+      try {
+        c.amount = await openAmount(keyFor, orgId, String(c.id), c.amount);
+      } catch {
+        c.amount = null;
+        decryptErrors.push({ table: "employee_compensations", id: String(c.id), column: "amount" });
+      }
     }
   }
 
