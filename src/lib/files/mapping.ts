@@ -138,6 +138,8 @@ export function toOrgNotificationRow(
       employeeName: typeof p.employeeName === "string" ? p.employeeName : undefined,
       files: num(p.files),
       fields: num(p.fields),
+      startOn: typeof p.startOn === "string" ? p.startOn : undefined,
+      endOn: typeof p.endOn === "string" ? p.endOn : undefined,
     },
     createdAt: String(r.created_at),
     read: state?.read_at != null,

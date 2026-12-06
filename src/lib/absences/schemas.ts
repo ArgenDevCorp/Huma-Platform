@@ -34,6 +34,15 @@ export const absenceTypeInput = z.object({
   requiresProof: z.boolean(),
   countsAsWorked: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(1000),
+  // B14 part B (decision 8): the RPC rejects a notice that counts or has a minimum (22023).
+  selfService: z.enum(["hr_only", "request", "notice"]).optional(),
+  minNoticeDays: z.number().int().min(0).max(365).optional(),
+  minRequestDays: z
+    .number()
+    .min(0)
+    .max(60)
+    .refine((n) => Number.isInteger(n * 2), { message: "half" })
+    .optional(),
 });
 export type AbsenceTypeInput = z.input<typeof absenceTypeInput>;
 

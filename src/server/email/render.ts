@@ -406,6 +406,82 @@ ${message}`,
         ],
       };
     }
+    case "absence_request_pending":
+    case "absence_request_reminder":
+    case "absence_request_decided":
+    case "absence_notice":
+    case "absence_cancelled": {
+      // B14 part B: variables merged by the queue (absence_request_render_vars). Never notes,
+      // and never the type of a notice (it may be a sick leave).
+      const t = c.absenceRequest;
+      const p = ctx.params;
+      const requester = headerSafe(str(p.requesterName), 160);
+      const from = formatDay(str(p.startOn), lang);
+      const to = formatDay(str(p.endOn), lang);
+      const range =
+        from && to && from !== to
+          ? interpolate(t.range, { from, to })
+          : interpolate(t.oneDay, { from: from || to });
+      const isNotice = p.requestKind === "notice" || ctx.kind === "absence_notice";
+      const type = (!isNotice && headerSafe(str(p.typeName), 60)) || t.absenceFallback;
+      const vars = { requester, type, range, company };
+      const halfNote = p.halfDay && p.halfDay !== "none" ? [t.halfDay] : [];
+      const onBehalf = headerSafe(str(p.onBehalfOfName), 160);
+      const portal = { label: t.portalCta, url: new URL("/portal", opts.appUrl).toString() };
+      if (ctx.kind === "absence_request_pending" || ctx.kind === "absence_request_reminder") {
+        const reminder = ctx.kind === "absence_request_reminder";
+        return {
+          subject: interpolate(reminder ? t.reminderSubject : t.pendingSubject, vars),
+          greeting: true,
+          paragraphs: [
+            interpolate(reminder ? t.reminderBody : t.pendingBody, vars),
+            ...halfNote,
+            ...(onBehalf ? [interpolate(t.onBehalf, { name: onBehalf })] : []),
+            ...(opts.linkUrl || p.hrQueue === true ? [] : [t.pendingNoLink]),
+          ],
+          cta: opts.linkUrl
+            ? { label: t.pendingCta, url: opts.linkUrl }
+            : p.hrQueue === true
+              ? { label: t.pendingCta, url: new URL("/dashboard/absences", opts.appUrl).toString() }
+              : { ...portal, url: new URL("/portal/team", opts.appUrl).toString() },
+          note: opts.linkUrl && expires ? interpolate(t.linkExpires, { date: expires }) : undefined,
+        };
+      }
+      if (ctx.kind === "absence_request_decided") {
+        const decider = headerSafe(str(p.deciderName), 160) || t.deciderFallback;
+        const comment = str(p.decisionComment).slice(0, 500).trim();
+        const status = str(p.status);
+        const [subject, body] =
+          status === "approved"
+            ? [t.approvedSubject, t.approvedBody]
+            : status === "rejected"
+              ? [t.rejectedSubject, t.rejectedBody]
+              : [t.cancelledByHrSubject, t.cancelledByHrBody];
+        return {
+          subject: interpolate(subject, vars),
+          greeting: true,
+          paragraphs: [
+            interpolate(body, { ...vars, decider }),
+            ...(comment ? [interpolate(t.comment, { comment })] : []),
+          ],
+          cta: { ...portal, url: new URL("/portal/requests", opts.appUrl).toString() },
+        };
+      }
+      if (ctx.kind === "absence_notice") {
+        return {
+          subject: interpolate(t.noticeSubject, vars),
+          greeting: true,
+          paragraphs: [interpolate(t.noticeBody, vars), ...halfNote],
+          cta: { ...portal, url: new URL("/portal/team", opts.appUrl).toString() },
+        };
+      }
+      return {
+        subject: interpolate(t.cancelledSubject, vars),
+        greeting: true,
+        paragraphs: [interpolate(t.cancelledBody, vars)],
+        cta: { ...portal, url: new URL("/portal/team", opts.appUrl).toString() },
+      };
+    }
     case "document_reminder": {
       const document = headerSafe(str(vars.documento ?? ctx.params.documentTitle), 200);
       return {

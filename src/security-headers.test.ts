@@ -38,7 +38,14 @@ describe("security headers", () => {
   });
 
   it("use no-referrer on token pages", () => {
-    for (const path of ["/preboarding/tok", "/s/tok", "/k/tok", "/auth/accept-invite", "/auth"]) {
+    for (const path of [
+      "/preboarding/tok",
+      "/s/tok",
+      "/k/tok",
+      "/r/tok",
+      "/auth/accept-invite",
+      "/auth",
+    ]) {
       const res = applySecurityHeaders(new Response("x"), path, "n");
       expect(res.headers.get("referrer-policy")).toBe("no-referrer");
     }

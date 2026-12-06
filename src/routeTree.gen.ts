@@ -38,7 +38,10 @@ import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys
 import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
 import { Route as KTokenRouteImport } from './routes/k.$token'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
+import { Route as PortalRequestsRouteImport } from './routes/portal.requests'
+import { Route as PortalTeamRouteImport } from './routes/portal.team'
 import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$token'
+import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
@@ -190,9 +193,24 @@ const PortalIndexRoute = PortalIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalRequestsRoute = PortalRequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalTeamRoute = PortalTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PreboardingTokenRoute = PreboardingTokenRouteImport.update({
   id: '/preboarding/$token',
   path: '/preboarding/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RTokenRoute = RTokenRouteImport.update({
+  id: '/r/$token',
+  path: '/r/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const STokenRoute = STokenRouteImport.update({
@@ -250,7 +268,10 @@ export interface FileRoutesByFullPath {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/portal/requests': typeof PortalRequestsRoute
+  '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/r/$token': typeof RTokenRoute
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -285,7 +306,10 @@ export interface FileRoutesByTo {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/portal/requests': typeof PortalRequestsRoute
+  '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/r/$token': typeof RTokenRoute
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
   '/dashboard': typeof DashboardIndexRoute
@@ -323,7 +347,10 @@ export interface FileRoutesById {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/portal/requests': typeof PortalRequestsRoute
+  '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/r/$token': typeof RTokenRoute
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
@@ -362,7 +389,10 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/portal/requests'
+    | '/portal/team'
     | '/preboarding/$token'
+    | '/r/$token'
     | '/s/$token'
     | '/sign/$token'
     | '/dashboard/'
@@ -397,7 +427,10 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/portal/requests'
+    | '/portal/team'
     | '/preboarding/$token'
+    | '/r/$token'
     | '/s/$token'
     | '/sign/$token'
     | '/dashboard'
@@ -434,7 +467,10 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/portal/requests'
+    | '/portal/team'
     | '/preboarding/$token'
+    | '/r/$token'
     | '/s/$token'
     | '/sign/$token'
     | '/dashboard/'
@@ -459,6 +495,7 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   KTokenRoute: typeof KTokenRoute
   PreboardingTokenRoute: typeof PreboardingTokenRoute
+  RTokenRoute: typeof RTokenRoute
   STokenRoute: typeof STokenRoute
   SignTokenRoute: typeof SignTokenRoute
   ApiWebhooksEmailRoute: typeof ApiWebhooksEmailRoute
@@ -669,11 +706,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalIndexRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/requests': {
+      id: '/portal/requests'
+      path: '/requests'
+      fullPath: '/portal/requests'
+      preLoaderRoute: typeof PortalRequestsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/team': {
+      id: '/portal/team'
+      path: '/team'
+      fullPath: '/portal/team'
+      preLoaderRoute: typeof PortalTeamRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/preboarding/$token': {
       id: '/preboarding/$token'
       path: '/preboarding/$token'
       fullPath: '/preboarding/$token'
       preLoaderRoute: typeof PreboardingTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/$token': {
+      id: '/r/$token'
+      path: '/r/$token'
+      fullPath: '/r/$token'
+      preLoaderRoute: typeof RTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/s/$token': {
@@ -759,10 +817,14 @@ const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
 )
 
 interface PortalRouteChildren {
+  PortalRequestsRoute: typeof PortalRequestsRoute
+  PortalTeamRoute: typeof PortalTeamRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
+  PortalRequestsRoute: PortalRequestsRoute,
+  PortalTeamRoute: PortalTeamRoute,
   PortalIndexRoute: PortalIndexRoute,
 }
 
@@ -784,6 +846,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   KTokenRoute: KTokenRoute,
   PreboardingTokenRoute: PreboardingTokenRoute,
+  RTokenRoute: RTokenRoute,
   STokenRoute: STokenRoute,
   SignTokenRoute: SignTokenRoute,
   ApiWebhooksEmailRoute: ApiWebhooksEmailRoute,

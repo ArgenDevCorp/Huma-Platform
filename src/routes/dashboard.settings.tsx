@@ -8,6 +8,7 @@ import { CompanySection } from "@/components/settings/company-section";
 import { EmailAutomationsSection } from "@/components/settings/email-automations";
 import { StructureSection } from "@/components/settings/structure-section";
 import { AbsenceTypesSection } from "@/components/settings/absence-types-section";
+import { AbsenceRequestsSection } from "@/components/settings/absence-requests-section";
 import { BuddyKitSection } from "@/components/settings/buddy-kit-section";
 import { LeaderAlertsSection } from "@/components/settings/leader-alerts-section";
 import { EmailSandboxSection } from "@/components/settings/email-sandbox-section";
@@ -142,6 +143,15 @@ function Settings() {
       {access.absences !== "none" && (
         <Section title={t("absences.types.title")} description={t("absences.types.description")}>
           <AbsenceTypesSection canEdit={access.absences === "edit"} />
+        </Section>
+      )}
+
+      {access.absences !== "none" && (
+        <Section
+          title={t("absenceRequestsHr.settings.title")}
+          description={t("absenceRequestsHr.settings.description")}
+        >
+          <AbsenceRequestsSection canEdit={access.absences === "edit"} />
         </Section>
       )}
 

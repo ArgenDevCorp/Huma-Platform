@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { logoutFn, requirePortalSessionFn } from "@/lib/auth.functions";
 import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
-import { useSwitchPortalOrganization } from "@/lib/portal/hooks";
+import { usePortalMe, useSwitchPortalOrganization } from "@/lib/portal/hooks";
 import { portalKeys } from "@/lib/portal/queries";
 
 export const Route = createFileRoute("/portal")({
@@ -112,6 +112,7 @@ function PortalShell() {
             </label>
           </div>
         ) : null}
+        {!noAccount && portalOrgId ? <PortalNav orgId={portalOrgId} /> : null}
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
         {noAccount ? (
@@ -129,5 +130,36 @@ function PortalShell() {
         )}
       </main>
     </div>
+  );
+}
+
+/** B14 part B: portal sections; "Mi equipo" only with reports, approvals or a delegation. */
+function PortalNav({ orgId }: { orgId: string }) {
+  const { t } = useT();
+  const me = usePortalMe(orgId);
+  const pending = me.data?.pendingApprovals ?? 0;
+  const showTeam = !!me.data && (me.data.hasReports || pending > 0 || me.data.delegatedToMe);
+  const cls =
+    "shrink-0 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
+  const active = { className: `${cls} bg-muted font-semibold text-foreground` };
+  return (
+    <nav className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-4 pb-2">
+      <Link to="/portal" activeOptions={{ exact: true }} className={cls} activeProps={active}>
+        {t("absenceRequests.nav.home")}
+      </Link>
+      <Link to="/portal/requests" className={cls} activeProps={active}>
+        {t("absenceRequests.nav.requests")}
+      </Link>
+      {showTeam ? (
+        <Link to="/portal/team" className={cls} activeProps={active}>
+          {t("absenceRequests.nav.team")}
+          {pending > 0 ? (
+            <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
+              {pending}
+            </span>
+          ) : null}
+        </Link>
+      ) : null}
+    </nav>
   );
 }
