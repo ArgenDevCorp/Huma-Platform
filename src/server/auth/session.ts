@@ -157,6 +157,19 @@ function currentRequest(): Request | null {
   }
 }
 
+/**
+ * B21: reads the session for tokens that were just issued (sign-in, OAuth callback) without
+ * side effects: no refresh, no cookie writes or deletes, no active-org cookie. The caller
+ * decides what to write once it knows the user may enter.
+ */
+export async function loadSessionReadOnly(tokens: {
+  accessToken: string;
+}): Promise<Session | null> {
+  const { data, error } = await createAuthClient().auth.getUser(tokens.accessToken);
+  if (error || !data.user) return null;
+  return buildSession(tokens.accessToken, data.user, { readOnly: true });
+}
+
 async function loadSession(tokens: CookieTokens): Promise<Session | null> {
   const resolved = await resolveAccessToken(tokens);
   if (!resolved) {
@@ -164,7 +177,14 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
     if (accessToken || refreshToken) clearAuthCookies();
     return null;
   }
-  const { token, user } = resolved;
+  return buildSession(resolved.token, resolved.user, { readOnly: false });
+}
+
+async function buildSession(
+  token: string,
+  user: User,
+  options: { readOnly: boolean },
+): Promise<Session> {
   const db = createUserClient(token);
 
   const [profileRes, membershipsRes, accountsRes] = await Promise.all([
@@ -213,7 +233,9 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
   // The active-org cookie is a preference only: it is re-validated on every request.
   const requested = readActiveOrg();
   const active = memberships.find((m) => m.organizationId === requested) ?? memberships[0] ?? null;
-  if (active && active.organizationId !== requested) writeActiveOrg(active.organizationId);
+  if (!options.readOnly && active && active.organizationId !== requested) {
+    writeActiveOrg(active.organizationId);
+  }
 
   const p = profileRes.data;
   return {

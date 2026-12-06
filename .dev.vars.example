@@ -12,3 +12,7 @@ GOOGLE_SHEETS_API_KEY=
 SUPABASE_URL=
 SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SECRET_KEY=
+
+# B21: métodos de ingreso prendidos en este entorno (password siempre está).
+# Valores: password,passkey,google,microsoft,email_code. Sin la variable: solo password.
+AUTH_METHODS=password,passkey

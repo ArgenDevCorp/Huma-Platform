@@ -89,6 +89,12 @@ export const getAuthCaptchaConfigFn = createServerFn({ method: "GET" }).handler(
   siteKey: actions.authCaptchaSiteKey(),
 }));
 
+/** B21 decision 3: sign-in methods to show in this environment (always includes password). */
+export const getLoginMethodsFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { serverEnv } = await import("@/server/env");
+  return { methods: serverEnv.authMethods };
+});
+
 export const loginFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z

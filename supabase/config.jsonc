@@ -197,6 +197,10 @@
       "http://127.0.0.1:*/auth/reset-password",
       "http://localhost:*/auth/reset-password",
       "http://*.localhost:*/auth/reset-password",
+      // B21: OAuth callback (route /auth/callback; the providers stay disabled locally).
+      "http://127.0.0.1:*/auth/callback",
+      "http://localhost:*/auth/callback",
+      "http://*.localhost:*/auth/callback",
     ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
@@ -210,7 +214,9 @@
     // Requires enable_refresh_token_rotation = true.
     "refresh_token_reuse_interval": 10,
     // Allow/disallow new user signups to your project. Existing users can still sign in.
-    "enable_signup": true,
+    // B21: off, as in staging. Users are only created by accepting an invitation
+    // (admin.createUser), so OAuth behaves locally like on the hosted project.
+    "enable_signup": false,
     // Allow/disallow anonymous sign-ins to your project.
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts
@@ -221,17 +227,25 @@
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
     "password_requirements": "",
 
-    // Configure passkey sign-ins.
-    // "passkey": {
-    //   "enabled": false
-    // },
+    // B21: passkey sign-ins (first factor, aal1). The app still shows them only when
+    // AUTH_METHODS includes "passkey". RP ID = exact host of each environment (decision 9).
+    "passkey": {
+      "enabled": true,
+    },
 
-    // Configure WebAuthn relying party settings (required when passkey is enabled).
-    // "webauthn": {
-    //   "rp_display_name": "Supabase",
-    //   "rp_id": "localhost",
-    //   "rp_origins": ["http://127.0.0.1:3000"]
-    // },
+    // WebAuthn relying party. WebAuthn origins are exact (no wildcards): local dev servers on
+    // other ports or hostnames must be added here (and restart the stack).
+    "webauthn": {
+      "rp_display_name": "HUMA",
+      "rp_id": "localhost",
+      "rp_origins": [
+        "http://localhost:3000",
+        "http://localhost:8080",
+        "http://localhost:5173",
+        "http://owner.localhost:3000",
+        "http://owner.localhost:8080",
+      ],
+    },
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.

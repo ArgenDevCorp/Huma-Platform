@@ -11,6 +11,7 @@ import { translate, useT } from "@/lib/i18n";
 import { getMfaStatusFn, loginFn, logoutFn } from "@/lib/auth.functions";
 import { MfaCodeForm, MfaEnrollForm } from "@/components/mfa-setup";
 import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
+import { PasskeySignInButton } from "@/components/auth/passkey-sign-in-button";
 
 export const Route = createFileRoute("/login")({
   head: () => humaHead(translate("auth.login.metaTitle"), translate("auth.login.metaDescription")),
@@ -59,15 +60,32 @@ function Login() {
       const saved = localStorage.getItem(EMAIL_KEY);
       if (saved) setEmail(saved);
     } catch {}
-    // A signed-in session sent back here by the guard still owes the MFA step.
+    // A signed-in session sent back here by the guard still owes the MFA step; one that owes
+    // nothing goes straight on (B21 decision 2).
     getMfaStatusFn()
       .then((status) => {
-        if (status.signedIn) setMfa(pendingMfa(status.step, status.factorId));
+        if (!status.signedIn) return;
+        const pending = pendingMfa(status.step, status.factorId);
+        if (pending) setMfa(pending);
+        else void navigate({ href: localPath(redirect), replace: true });
       })
       .catch(() => {});
+    // Runs once on mount, like the rest of this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const goOn = async (to: string) => {
+    await navigate({ href: to, replace: true });
+  };
+
+  /** After a passkey sign-in (aal1): same second step as with the password. */
+  const afterPasskey = async (to: string) => {
+    const status = await getMfaStatusFn();
+    const pending = status.signedIn ? pendingMfa(status.step, status.factorId) : null;
+    if (pending) {
+      setMfa(pending);
+      return;
+    }
     await navigate({ href: to, replace: true });
   };
 
@@ -210,6 +228,9 @@ function Login() {
           {t("auth.login.submit")}
         </Button>
       </form>
+      <div className="mt-4">
+        <PasskeySignInButton redirect={redirect} onSignedIn={afterPasskey} />
+      </div>
     </AuthLayout>
   );
 }
@@ -221,4 +242,12 @@ function pendingMfa(
   if (step === "challenge" && factorId) return { step: "challenge", factorId };
   if (step === "enroll") return { step: "enroll" };
   return null;
+}
+
+/** Client-side guard of the return path (the server functions re-validate their own). */
+function localPath(target: string | undefined): string {
+  if (!target || !target.startsWith("/") || target.startsWith("//") || target.includes("\\")) {
+    return "/dashboard";
+  }
+  return target;
 }
