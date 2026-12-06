@@ -5,19 +5,19 @@ B20 y B22 parte 1 ya mergeados). Si algo de acá contradice el plan, gana este a
 
 ## Estado
 
-| Parte                                         | Estado                                         | PR / rama       |
-| --------------------------------------------- | ---------------------------------------------- | --------------- |
-| T1a (pruebas locales P1, P6 parcial)          | Hecha (resultados abajo)                       | —               |
-| T2 base común                                 | Hecha                                          | `feat/b21-impl` |
-| T4 / T5 passkeys                              | Hechas (falta la ceremonia completa a mano)    | `feat/b21-impl` |
-| 21 bis: "olvidé mi contraseña" borra passkeys | Hecha (por defecto "sí")                       | `feat/b21-impl` |
+| Parte                                         | Estado                                          | PR / rama       |
+| --------------------------------------------- | ----------------------------------------------- | --------------- |
+| T1a (pruebas locales P1, P6 parcial)          | Hecha (resultados abajo)                        | —               |
+| T2 base común                                 | Hecha                                           | `feat/b21-impl` |
+| T4 / T5 passkeys                              | Hechas (falta la ceremonia completa a mano)     | `feat/b21-impl` |
+| 21 bis: "olvidé mi contraseña" borra passkeys | Hecha (por defecto "sí")                        | `feat/b21-impl` |
 | T2b avisos de seguridad por mail              | Hecha (passkey por la cola; resto por Supabase) | `feat/b21-rest` |
-| T3 sesiones propias                           | Hecha (sin `auth_session_meta`, ver P6)        | `feat/b21-rest` |
-| T1b, T6, T7 (Google y Microsoft)              | **Postergadas** (necesitan U1 a U4 y P3/P4/P5) | —               |
-| T8 a T10 (política SSO por empresa)           | **Postergadas** (dependen de B)                | —               |
-| T13 código por mail                           | **Postergada** (opcional, queda apagada)       | —               |
-| D / T12 SAML                                  | Solo diseño (como dice el plan)                | —               |
-| T16 revisión de seguridad                     | La hace otro revisor                           | —               |
+| T3 sesiones propias                           | Hecha (sin `auth_session_meta`, ver P6)         | `feat/b21-rest` |
+| T1b, T6, T7 (Google y Microsoft)              | **Postergadas** (necesitan U1 a U4 y P3/P4/P5)  | —               |
+| T8 a T10 (política SSO por empresa)           | **Postergadas** (dependen de B)                 | —               |
+| T13 código por mail                           | **Postergada** (opcional, queda apagada)        | —               |
+| D / T12 SAML                                  | Solo diseño (como dice el plan)                 | —               |
+| T16 revisión de seguridad                     | La hace otro revisor                            | —               |
 
 ## Resultados de T1a (stack local, CLI de `package.json`)
 
