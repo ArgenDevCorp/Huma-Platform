@@ -698,9 +698,7 @@ bloquea **ofrecer encuestas a clientes**.
   en v1. Detalle en el PR "B13 D: vacaciones y licencias".
 - **Antigüedad justa de 5/10/20 años:** se aplica el tramo superior como pediste; la letra del
   art. 150 LCT daría el tramo inferior. Confirmalo con tu contador o abogado.
-- **Feriados:** no están en la base; el requisito de días trabajados del art. 151 cuenta lunes a
-  viernes sin descontar feriados. Decidir si se agrega una tabla de feriados. **Planificado en
-  B17** (`B17-feriados-convenios.md`): ver la sección B17 al final.
+- **Feriados:** **resuelto en B17.** El art. 151 ya descuenta feriados (ver la sección B17).
 
 ### B13 C — Alertas para líderes
 
@@ -751,6 +749,13 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
 - **(revisión)** No guardar afiliación sindical (dato sensible); contratistas y pasantes con el
   saldo de hoy y la marca "revisar".
 - ¿Asignar convenio con `records:edit` (cambia saldo y nómina) o solo con `payroll:edit`?
+  **Por defecto:** con `absences`, `records` o `payroll` edit.
+- **(B17, a revisar)** Las plantillas tienen datos sin verificar y la app las marca "A revisar".
+  Ejemplo: el Día del Empleado de Comercio 2026 se propone el 26/9, y una fuente dice que se
+  pasó al lunes 28/9. Corregilo en "Días del gremio" o confirmalo con tu contador.
+- **(B17, pendiente)** Medir `getVacationBalancesFn` y `previewAbsenceDaysFn` en el Worker con
+  una empresa de unas 2.000 personas. Si no entran en Workers Free (50 subrequests, 10 ms de
+  CPU), hay que pasar a **Workers Paid**. Los saldos ya se piden de a 50 personas por página.
 
 ### B14 — Autoservicio de ausencias y portal del colaborador
 
@@ -768,6 +773,22 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
   días)? Texto sobre certificados médicos con diagnóstico (habilita subir comprobantes).
 - Uso real: el portal, `/auth/accept-portal` y `/r/*` necesitan la salida de Access (B10 D).
 
+- **(implementación)** `/portal`, `/auth/accept-portal` y `/r/*` quedan detrás de Access hasta
+  B10 D, sin bypass de `/_serverFn/`.
+- **(implementación)** Invitar al portal a una empresa de más de ~80 personas necesita el plan
+  pago de Resend, y el sweep del cron (avisos, recordatorios, escalación) cuenta con Workers
+  Paid: verificar los dos.
+- **(implementación)** Riesgo residual de `records:edit` (decisión 21): quien edita legajos puede
+  cambiar el líder y con eso el aprobador de los pedidos.
+- **(implementación)** Subir comprobantes desde el portal queda apagado (`portal_proofs`) hasta
+  el texto sobre certificados médicos con tu abogado.
+- **(implementación)** La T10 (revisión de seguridad de la parte B) está hecha. Quedan riesgos
+  residuales aceptados en v1 (`docs/B14-DESIGN.md`, "Revisión de seguridad (T10)"): un antivirus
+  de mail que abre el link y aprieta "Aprobar", el token de `/r/` en la query del GET de
+  `/_serverFn/` (confirmar que Workers Logs / Logpush no guarden la URL completa), una
+  invitación al portal reenviada a otra casilla, el MFA de owner/admin vinculados al aprobar
+  desde el portal y `records:edit`.
+
 ### B18 — Cobertura del equipo
 
 - ¿Los ingresos que todavía no empezaron bajan el porcentaje de cobertura (por defecto sí)?
@@ -776,6 +797,8 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
 - ¿Qué ve el empleado al pedir (nombre de la fecha clave y aviso genérico; `belowMinimum` con
   rate limit)? ¿Quién configura reglas y fechas clave (`absences:edit` u owner/admin)?
 - ¿Auditar que alguien cargó o aprobó rompiendo la cobertura (por defecto no en v1)?
+- ¿Mostrar la cobertura en la página de aprobación por mail `/r/$token` (por defecto no en v1;
+  exige redefinir una RPC pública de B14)?
 - **(implementación)** Tope del mapa en 6.000 celdas por pedido (el plan decía 15.000) por los
   10 ms de CPU de Workers Free; con Workers Paid se puede volver a subir.
 - **(implementación)** El texto legal de "bloquear pedidos" en el formulario de fecha clave es
@@ -795,6 +818,10 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
   vista previa HTML con datos reales; título solo con variables básicas; sin `sendSoon` en el
   lote; el lote vence a los 7 días y fija la versión; vencimiento mínimo de 2 días.
 - Documentos generados por error: no se pueden anular en v1 (B3 no deja borrar del legajo).
+- **(implementado, falta tu paso)** Medir CPU de generar un PDF en staging y activar Workers
+  Paid; Resend Pro antes de lotes grandes a conformidad; smoke en staging tras el merge; revisión
+  de seguridad (T12) del segundo PR. Agrupar lotes con B15 y variables de convenio (B17) quedan
+  para cuando esos bloques estén en `develop`.
 
 ### B15 — Recibos con firma masiva
 
@@ -834,6 +861,12 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
 - ¿Mantener la encuesta anónima del primer mes junto al pulso del día 30?
 - ¿Cifrar los comentarios? ¿Bloquear que un miembro con rol `leader` lea respuestas?
 - ¿Asignación automática de buddy sin confirmación de RRHH (por defecto no)?
+- Parte 2 implementada con esos valores por defecto. Falta de tu lado: aprobar los textos
+  `DRAFT_LEGAL` (mails y aviso de la página `/p/`); sumar los pulsos a las secciones de
+  privacidad y seguridad de las páginas legales; confirmar la cuota de Resend (un mail por pulso
+  y recordatorio); medir el CPU del tick `onboarding.tick` en staging (si pasa el límite hace
+  falta Workers Paid); excluir `/p/*` de Cloudflare Access si staging queda detrás de Access;
+  smoke en staging (E2E T11).
 
 ### B21 — Passkeys y SSO
 

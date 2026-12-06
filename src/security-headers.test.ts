@@ -20,6 +20,7 @@ function check(response: Response, referrer: string, nonce: string) {
   expect(csp).toContain(`'nonce-${nonce}'`);
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("frame-src https://challenges.cloudflare.com");
+  expect(csp).toContain("worker-src 'self'");
 }
 
 describe("security headers", () => {
@@ -38,7 +39,15 @@ describe("security headers", () => {
   });
 
   it("use no-referrer on token pages", () => {
-    for (const path of ["/preboarding/tok", "/s/tok", "/k/tok", "/auth/accept-invite", "/auth"]) {
+    for (const path of [
+      "/preboarding/tok",
+      "/s/tok",
+      "/k/tok",
+      "/r/tok",
+      "/p/tok",
+      "/auth/accept-invite",
+      "/auth",
+    ]) {
       const res = applySecurityHeaders(new Response("x"), path, "n");
       expect(res.headers.get("referrer-policy")).toBe("no-referrer");
     }

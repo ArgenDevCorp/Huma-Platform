@@ -123,4 +123,12 @@ export default {
     done_other: "{count} events imported",
     error: "The events could not be imported. Please try again.",
   },
+  holidays: {
+    filter: "Holidays",
+    location: "Holidays location",
+    allLocations: "All locations",
+    provisional: "provisional",
+    agreement: "union",
+    withoutLocation: "no location",
+  },
 };

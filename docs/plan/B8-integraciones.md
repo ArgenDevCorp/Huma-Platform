@@ -53,7 +53,7 @@ Datos de proveedores con link en
    - Los cumpleaños muestran día y mes, **nunca el año**.
    - Mostrar cumpleaños a todos los miembros es **decisión tuya**: por defecto, solo a quien
      tiene `calendar:view`.
-3. **Feriados:**
+3. **Feriados:** _reemplazada por B17_ (ver `B17-feriados-convenios.md`).
    - Fuente: **Nager** (`nagerholidays.com`, que cubre Argentina y 9 países más de LatAm),
      porque ArgentinaDatos solo cubre hasta 2026.
    - Se guardan por país y año en `holidays` con un cron anual (y a demanda), y se muestran

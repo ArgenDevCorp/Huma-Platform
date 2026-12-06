@@ -601,6 +601,61 @@ body {
   font-size: 0.8em;
   line-height: 1.6;
 }
+/* B16: company block placeholder and page break (editor and HTML preview). */
+.template-content div[data-block] {
+  border: 1px dashed var(--border);
+  border-radius: 0.375rem;
+  background: var(--muted);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8em;
+  color: var(--muted-foreground);
+}
+.template-content div[data-block]::before {
+  content: attr(data-label);
+}
+.template-content div[data-block]:not([data-label])::before {
+  content: attr(data-block);
+}
+.template-content hr[data-page-break] {
+  border: 0;
+  border-top: 2px dashed var(--border);
+  margin: 1.25rem 0;
+}
+/* B16: approximate page sheet for the document preview (decision 23). */
+.doc-sheet {
+  position: relative;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 42rem;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+.doc-sheet[data-font="serif"] {
+  font-family: "Times New Roman", Times, serif;
+}
+.doc-sheet[data-font="sans"] {
+  font-family: Helvetica, Arial, sans-serif;
+}
+.doc-sheet .doc-sheet-body {
+  flex: 1;
+}
+.doc-sheet .doc-sheet-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.7em;
+  color: #666;
+  border-top: 1px solid #ddd;
+  padding-top: 0.4rem;
+}
+.doc-sheet .template-content span[data-variable] {
+  background: #fff7d6;
+  color: #333;
+}
 .tiptap-editor .ProseMirror-selectednode,
 .tiptap-editor span[data-variable].ProseMirror-selectednode {
   outline: 2px solid var(--ring);

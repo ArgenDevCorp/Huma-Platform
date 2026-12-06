@@ -17,6 +17,7 @@ export default {
     work_anniversary: "Work anniversary",
     birthday: "Birthday",
     probation_end: "End of probation period",
+    onboarding_check_in: "Onboarding check-in worth a conversation",
   },
   milestoneHints: {
     first_month: "One month after the hire date.",
@@ -25,6 +26,8 @@ export default {
     birthday: "On the birthday (age is never shown).",
     probation_end:
       "Employees only. Uses the probation end date of the record or, when missing, the hire date plus the company probation months.",
+    onboarding_check_in:
+      "When the onboarding check-in of someone on their team shows topics worth talking about. Note: each notice goes out because someone answered something worth talking about. The mail has no answers or reasons, and it is not sent when the topic may be the leader. At most one every 30 days per person.",
   },
   fields: {
     enabled: "Active",
@@ -77,6 +80,10 @@ export default {
     probation_end: {
       subject: "{{colaborador}}'s probation period ends",
       body: 'Hi {{nombre}},\n\nOn {{fecha_hito}} the probation period of {{colaborador}} {{apellido_colaborador}} ends. If you have not done it yet, it is a good moment to give feedback and confirm the next steps with HR.\n\nSuggested message:\n"{{colaborador}}, your probation period is ending. I want to share how we see your work and hear how these months felt for you."',
+    },
+    onboarding_check_in: {
+      subject: "A conversation with {{colaborador}} this week",
+      body: 'Hi {{nombre}},\n\nWe suggest a 1:1 conversation this week with {{colaborador}} {{apellido_colaborador}} to see how their onboarding is going. HR has the details if you need more context.\n\nSuggested message:\n"{{colaborador}}, do you have some time this week to talk about how you’re feeling on the team?"',
     },
   },
 };

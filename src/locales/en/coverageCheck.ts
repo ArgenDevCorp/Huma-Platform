@@ -22,4 +22,9 @@ export default {
   selfNotice: "Key dates in that period: {names}.",
   selfBelowMinimum: "Your department would fall below the minimum coverage on some days.",
   selfBlocked: "Vacation can't be requested on a key date. Talk to HR or pick other dates.",
+  approveConfirmTitle: "Before approving",
+  approveConfirmCoverage:
+    "This request leaves the department below the minimum or overlaps a key date.",
+  approveProceed: "Approve anyway",
+  approveUnavailable: "We couldn't calculate coverage. You can decide anyway.",
 };

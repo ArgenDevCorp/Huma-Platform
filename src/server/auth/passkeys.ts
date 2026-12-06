@@ -14,11 +14,13 @@ import { serverEnv } from "../env";
 import { createAdminClient } from "../supabase";
 import { writeAudit } from "./audit";
 import { authRest } from "./auth-rest";
+import { sessionOriginHeaders } from "./clients";
 import { clearCookie, readSignedCookie, writeSignedCookie } from "./cookies";
 import { failAttempt, guardAttempt, type LimitError } from "./guard";
 import { isMethodEnabled } from "./login-methods";
 import { getMfaState, tokenAal } from "./mfa";
 import type { Session } from "./session";
+import { enqueuePasskeyAdded } from "./security-mail";
 import { finishSignIn, type HomePath } from "./sign-in";
 
 export const PASSKEY_COOKIE = "huma-pk";
@@ -189,6 +191,7 @@ export async function loginVerify(
     return { ok: false, error: "invalid", captcha: false };
   }
   const res = await authRest<SessionResponse>("POST", "/passkeys/authentication/verify", {
+    headers: sessionOriginHeaders(),
     body: { challenge_id: challengeId, credential },
   });
   if (!res.ok || !res.data?.access_token || !res.data.refresh_token) {
@@ -305,7 +308,7 @@ export async function registerVerify(
     targetId: session.user.id,
     metadata: { passkey_id: item.id },
   });
-  // The "new passkey" security mail (T2b) is deferred: see docs/B21-DESIGN.md.
+  await enqueuePasskeyAdded(session.user.id, item.id, item.friendlyName);
   return { ok: true, passkey: item };
 }
 
@@ -364,14 +367,25 @@ export async function deletePasskey(
  * passkeys, with the secret key. Returns how many were removed.
  */
 export async function clearUserPasskeys(userId: string): Promise<number> {
+  return (await clearUserPasskeysChecked(userId)).removed;
+}
+
+/**
+ * Same as `clearUserPasskeys`, telling whether every passkey is gone (B21 decision 21 bis needs
+ * to fail closed: a planted passkey must not survive the reset after an identity link).
+ */
+export async function clearUserPasskeysChecked(
+  userId: string,
+): Promise<{ removed: number; ok: boolean }> {
   const admin = createAdminClient().auth.admin;
   const { data, error } = await admin.passkey.listPasskeys({ userId });
   if (error || !data) {
     // Passkeys off in Supabase means there is nothing to clear; anything else must be visible.
     if (error && error.code !== "passkey_disabled") {
       console.error("auth.passkey.clear_list_failed", error.code ?? String(error.status ?? ""));
+      return { removed: 0, ok: false };
     }
-    return 0;
+    return { removed: 0, ok: true };
   }
   let removed = 0;
   let failed = 0;
@@ -381,5 +395,5 @@ export async function clearUserPasskeys(userId: string): Promise<number> {
     else removed++;
   }
   if (failed > 0) console.error("auth.passkey.clear_delete_failed", failed);
-  return removed;
+  return { removed, ok: failed === 0 };
 }

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { usePulseParticipation } from "@/lib/onboarding-health/hooks";
 import { toCsv } from "@/lib/csv";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
@@ -334,9 +335,27 @@ function Analytics() {
   const campaignsQuery = useSurveyCampaigns(access !== "none" && moduleAccess.surveys !== "none");
   const campaigns = campaignsQuery.data;
   // Real participation of the continuous first-month campaign (null below 5 answers).
-  const firstMonthSurveyRate =
+  // B20 (decision 9): without an open B5 campaign, the day-30 check-in response rate of the
+  // last 12 months (null below 5 invitations).
+  const surveyRate =
     campaigns?.find((c) => c.kind === "lifecycle_onboarding" && c.status === "open")?.participation
       ?.rate ?? null;
+  const pulseFrom = useMemo(() => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCFullYear(d.getUTCFullYear() - 1);
+    return d.toISOString().slice(0, 10);
+  }, [today]);
+  const pulseParticipation = usePulseParticipation(
+    pulseFrom,
+    today,
+    access !== "none" &&
+      (moduleAccess.onboarding !== "none" || moduleAccess.analytics !== "none") &&
+      surveyRate === null,
+  );
+  const pulseGroup = pulseParticipation.data?.groups.find(
+    (g) => g.audience === "new_hire" && g.stage === "first_month" && g.invited >= 5,
+  );
+  const firstMonthSurveyRate = surveyRate ?? pulseGroup?.rate ?? null;
   const [from, setFrom] = useState<Date | undefined>(
     () => new Date(`${today.slice(0, 4)}-01-01T12:00:00`),
   );

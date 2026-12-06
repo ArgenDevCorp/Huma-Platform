@@ -209,3 +209,192 @@ describe("rich template bodies", () => {
     expect(out.html).toContain('<p style="margin:0 0 16px">Hola &lt;b&gt;</p>');
   });
 });
+
+describe("absence request mails (B14 part B)", () => {
+  const params = {
+    requesterName: "Eva Uno",
+    requestKind: "request",
+    typeName: "Vacaciones",
+    startOn: "2027-03-01",
+    endOn: "2027-03-07",
+    halfDay: "none",
+  };
+
+  it("pending with the approval link", () => {
+    const out = renderEmail(ctx({ kind: "absence_request_pending", params }), {
+      appUrl: APP,
+      linkUrl: `${APP}/r/${"A".repeat(43)}`,
+    });
+    expect(out.subject).toContain("Eva Uno");
+    expect(out.subject).toContain("Vacaciones");
+    expect(out.html).toContain(`${APP}/r/`);
+  });
+
+  it("pending without link points to the portal", () => {
+    const out = renderEmail(ctx({ kind: "absence_request_pending", params }), { appUrl: APP });
+    expect(out.html).toContain(`${APP}/portal/team`);
+    expect(out.html).not.toContain("/r/");
+  });
+
+  it("a notice to the manager never names the type", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "absence_notice",
+        params: { ...params, requestKind: "notice", typeName: "Enfermedad" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject + out.html + out.text).not.toContain("Enfermedad");
+  });
+
+  it("decided carries the decision and the comment", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "absence_request_decided",
+        params: { ...params, status: "rejected", deciderName: "Leo", decisionComment: "Cierre" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).toContain("no fue aprobado");
+    expect(out.text).toContain("Cierre");
+  });
+
+  it("escapes names and comments and keeps the subject on one line (T10)", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "absence_request_decided",
+        params: {
+          ...params,
+          requesterName: 'Eva <img src=x onerror="a()">\r\nBcc: x@evil.test',
+          typeName: "Vac<b>aciones</b>",
+          status: "rejected",
+          deciderName: "Leo <script>",
+          decisionComment: "No <script>alert(1)</script>\nSubject: otro",
+        },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).not.toMatch(/[\r\n]/);
+    expect(out.html).not.toContain("<script>");
+    expect(out.html).not.toContain("<img");
+    expect(out.html).not.toContain("<b>aciones");
+    expect(out.html).toContain("&lt;script&gt;");
+  });
+});
+
+describe("B16 template extras", () => {
+  it("expands live company blocks and fills their variables", () => {
+    const out = renderEmail(
+      ctx({
+        template: {
+          subject: "Hola",
+          body: '<p>Texto</p><div data-block="firma"></div><div data-block="gone"></div>',
+        },
+        blocks: { firma: "<p>Saludos, {{razon_social}}</p>" },
+        variables: { razon_social: "Acme SA" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.html).toContain("Saludos, Acme SA");
+    expect(out.html).not.toContain("data-block");
+  });
+
+  it("marks test sends and shows variables without data as [variable]", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "template_test",
+        template: { subject: "Hola {{nombre}}", body: "<p>{{puesto}} en {{empresa}}</p>" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).toBe("[Prueba] Hola [nombre]");
+    expect(out.text).toContain("[puesto] en Acme <b>SA</b>");
+  });
+});
+
+describe("B20 onboarding mails", () => {
+  const link = "https://huma-staging.sekai.com.ar/p/tok";
+  it("pulse: check-in, identified notice, link, never answers", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "onboarding_pulse",
+        params: {
+          audience: "buddy",
+          stage: "first_week",
+          subjectFirstName: "<script>x</script>",
+          expiresAt: "2027-01-20T13:00:00Z",
+          answers: { bd_comment: "secreto" },
+        },
+      }),
+      { appUrl: APP, linkUrl: link },
+    );
+    expect(out.subject).not.toMatch(/[\r\n]/);
+    expect(out.html).not.toContain("<script>");
+    expect(out.html).toContain("&lt;script&gt;");
+    expect(out.text).toContain("no es anónimo");
+    expect(out.text).not.toMatch(/encuesta anónima/i);
+    expect(out.text).not.toContain("secreto");
+    expect(out.html).toContain(link);
+  });
+  it("pulse without a link fails (the worker suppresses nothing silently)", () => {
+    expect(() =>
+      renderEmail(ctx({ kind: "onboarding_pulse_reminder", params: {} }), { appUrl: APP }),
+    ).toThrow(RenderError);
+  });
+  it("help request: name only, header-safe subject", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "onboarding_help_requested",
+        params: { employeeFirstName: "Ana\nBcc: x", employeeLastName: "Pérez" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).not.toMatch(/[\r\n]/);
+    expect(out.subject).toContain("Ana");
+    expect(out.html).toContain("/dashboard/onboarding-health");
+  });
+  it("digest: counts and reasons in words", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "onboarding_digest",
+        params: {
+          counts: { checkIn: 1, overdue: 2, noBuddy: 0 },
+          items: [
+            { name: "Bruno", reason: "no_buddy" },
+            { name: "X", reason: "low_overall" },
+          ],
+        },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.text).toContain("Bruno: todavía no tiene buddy");
+    expect(out.text).not.toContain("low_overall");
+    expect(out.text).toContain("tareas vencidas: 2");
+  });
+});
+
+describe("security mails (B21 T2b)", () => {
+  it("renders the new-passkey notice with the name escaped, without company", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "security_passkey_added",
+        org: null,
+        recipient: { firstName: "Ana", locale: "en" },
+        params: { passkeyName: "<img src=x>\r\nBcc: y" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.subject).toBe("You registered a new passkey in HUMA");
+    expect(out.html).not.toContain("<img src=x>");
+    expect(out.html).toContain("&lt;img src=x&gt;");
+    expect(out.text).not.toContain("\r");
+    expect(out.html).toContain(`${APP}/dashboard/account`);
+  });
+  it("falls back to the text without name", () => {
+    const out = renderEmail(ctx({ kind: "security_passkey_added", org: null, params: {} }), {
+      appUrl: APP,
+    });
+    expect(out.subject).toBe("Registraste una passkey nueva en HUMA");
+    expect(out.text).toContain("Se registró una passkey nueva en tu cuenta de HUMA.");
+  });
+});

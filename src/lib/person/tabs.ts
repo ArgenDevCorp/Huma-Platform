@@ -13,7 +13,8 @@ export type PersonTabId =
   | "absences"
   | "onboarding"
   | "history"
-  | "compensation";
+  | "compensation"
+  | "payslips";
 
 export type PersonTabDef = {
   id: PersonTabId;
@@ -64,6 +65,13 @@ export const PERSON_TABS: PersonTabDef[] = [
     labelKey: "personPage.tabs.compensation",
     order: 70,
     visible: (a) => hasAny(a, ["payroll"], "edit"),
+  },
+  {
+    // B15: payslips:view (never documents or payroll), decision 33.
+    id: "payslips",
+    labelKey: "personPage.tabs.payslips",
+    order: 80,
+    visible: (a) => hasAny(a, ["payslips"], "view"),
   },
 ];
 

@@ -20,6 +20,7 @@ import { Route as SecurityRouteImport } from './routes/security'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthAcceptInviteRouteImport } from './routes/auth.accept-invite'
 import { Route as AuthAcceptPortalRouteImport } from './routes/auth.accept-portal'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardAbsencesRouteImport } from './routes/dashboard.absences'
@@ -30,6 +31,7 @@ import { Route as DashboardCalendarRouteImport } from './routes/dashboard.calend
 import { Route as DashboardDocumentsRouteImport } from './routes/dashboard.documents'
 import { Route as DashboardOffboardingRouteImport } from './routes/dashboard.offboarding'
 import { Route as DashboardOnboardingRouteImport } from './routes/dashboard.onboarding'
+import { Route as DashboardOnboardingHealthRouteImport } from './routes/dashboard.onboarding-health'
 import { Route as DashboardOrgChartRouteImport } from './routes/dashboard.org-chart'
 import { Route as DashboardPayrollRouteImport } from './routes/dashboard.payroll'
 import { Route as DashboardRecordsRouteImport } from './routes/dashboard.records'
@@ -37,11 +39,19 @@ import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settin
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
 import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
 import { Route as KTokenRouteImport } from './routes/k.$token'
+import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
+import { Route as PortalRequestsRouteImport } from './routes/portal.requests'
+import { Route as PortalTeamRouteImport } from './routes/portal.team'
 import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$token'
+import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
+import { Route as DashboardDocumentTemplatesTemplateIdRouteImport } from './routes/dashboard.document-templates.$templateId'
+import { Route as DashboardPayslipsIndexRouteImport } from './routes/dashboard.payslips.index'
+import { Route as DashboardPayslipsBatchIdRouteImport } from './routes/dashboard.payslips.$batchId'
+import { Route as DashboardPayslipsNewRouteImport } from './routes/dashboard.payslips.new'
 import { Route as DashboardPeopleIndexRouteImport } from './routes/dashboard.people.index'
 import { Route as DashboardPeopleEmployeeIdRouteImport } from './routes/dashboard.people.$employeeId'
 
@@ -100,6 +110,11 @@ const AuthAcceptPortalRoute = AuthAcceptPortalRouteImport.update({
   path: '/auth/accept-portal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
   id: '/auth/reset-password',
   path: '/auth/reset-password',
@@ -150,6 +165,12 @@ const DashboardOnboardingRoute = DashboardOnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardOnboardingHealthRoute =
+  DashboardOnboardingHealthRouteImport.update({
+    id: '/onboarding-health',
+    path: '/onboarding-health',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const DashboardOrgChartRoute = DashboardOrgChartRouteImport.update({
   id: '/org-chart',
   path: '/org-chart',
@@ -185,14 +206,34 @@ const KTokenRoute = KTokenRouteImport.update({
   path: '/k/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PTokenRoute = PTokenRouteImport.update({
+  id: '/p/$token',
+  path: '/p/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalRequestsRoute = PortalRequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalTeamRoute = PortalTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PreboardingTokenRoute = PreboardingTokenRouteImport.update({
   id: '/preboarding/$token',
   path: '/preboarding/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RTokenRoute = RTokenRouteImport.update({
+  id: '/r/$token',
+  path: '/r/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const STokenRoute = STokenRouteImport.update({
@@ -209,6 +250,28 @@ const ApiWebhooksEmailRoute = ApiWebhooksEmailRouteImport.update({
   id: '/api/webhooks/email',
   path: '/api/webhooks/email',
   getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardDocumentTemplatesTemplateIdRoute =
+  DashboardDocumentTemplatesTemplateIdRouteImport.update({
+    id: '/document-templates/$templateId',
+    path: '/document-templates/$templateId',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardPayslipsIndexRoute = DashboardPayslipsIndexRouteImport.update({
+  id: '/payslips/',
+  path: '/payslips/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardPayslipsBatchIdRoute =
+  DashboardPayslipsBatchIdRouteImport.update({
+    id: '/payslips/$batchId',
+    path: '/payslips/$batchId',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardPayslipsNewRoute = DashboardPayslipsNewRouteImport.update({
+  id: '/payslips/new',
+  path: '/payslips/new',
+  getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardPeopleIndexRoute = DashboardPeopleIndexRouteImport.update({
   id: '/people/',
@@ -234,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/accept-portal': typeof AuthAcceptPortalRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
@@ -243,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
+  '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
@@ -250,13 +315,21 @@ export interface FileRoutesByFullPath {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/p/$token': typeof PTokenRoute
+  '/portal/requests': typeof PortalRequestsRoute
+  '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/r/$token': typeof RTokenRoute
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
+  '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
+  '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
 }
 export interface FileRoutesByTo {
@@ -269,6 +342,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/accept-portal': typeof AuthAcceptPortalRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
@@ -278,6 +352,7 @@ export interface FileRoutesByTo {
   '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
+  '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
@@ -285,13 +360,21 @@ export interface FileRoutesByTo {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/p/$token': typeof PTokenRoute
+  '/portal/requests': typeof PortalRequestsRoute
+  '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/r/$token': typeof RTokenRoute
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
   '/dashboard': typeof DashboardIndexRoute
   '/portal': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
+  '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
+  '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/payslips': typeof DashboardPayslipsIndexRoute
   '/dashboard/people': typeof DashboardPeopleIndexRoute
 }
 export interface FileRoutesById {
@@ -307,6 +390,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/accept-portal': typeof AuthAcceptPortalRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
@@ -316,6 +400,7 @@ export interface FileRoutesById {
   '/dashboard/documents': typeof DashboardDocumentsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
+  '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/records': typeof DashboardRecordsRoute
@@ -323,13 +408,21 @@ export interface FileRoutesById {
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
+  '/p/$token': typeof PTokenRoute
+  '/portal/requests': typeof PortalRequestsRoute
+  '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
+  '/r/$token': typeof RTokenRoute
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
+  '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
+  '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
 }
 export interface FileRouteTypes {
@@ -346,6 +439,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/accept-portal'
+    | '/auth/callback'
     | '/auth/reset-password'
     | '/dashboard/absences'
     | '/dashboard/account'
@@ -355,6 +449,7 @@ export interface FileRouteTypes {
     | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
+    | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
     | '/dashboard/records'
@@ -362,13 +457,21 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/p/$token'
+    | '/portal/requests'
+    | '/portal/team'
     | '/preboarding/$token'
+    | '/r/$token'
     | '/s/$token'
     | '/sign/$token'
     | '/dashboard/'
     | '/portal/'
     | '/api/webhooks/email'
+    | '/dashboard/document-templates/$templateId'
+    | '/dashboard/payslips/$batchId'
+    | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/payslips/'
     | '/dashboard/people/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -381,6 +484,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/accept-portal'
+    | '/auth/callback'
     | '/auth/reset-password'
     | '/dashboard/absences'
     | '/dashboard/account'
@@ -390,6 +494,7 @@ export interface FileRouteTypes {
     | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
+    | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
     | '/dashboard/records'
@@ -397,13 +502,21 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/p/$token'
+    | '/portal/requests'
+    | '/portal/team'
     | '/preboarding/$token'
+    | '/r/$token'
     | '/s/$token'
     | '/sign/$token'
     | '/dashboard'
     | '/portal'
     | '/api/webhooks/email'
+    | '/dashboard/document-templates/$templateId'
+    | '/dashboard/payslips/$batchId'
+    | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/payslips'
     | '/dashboard/people'
   id:
     | '__root__'
@@ -418,6 +531,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/accept-portal'
+    | '/auth/callback'
     | '/auth/reset-password'
     | '/dashboard/absences'
     | '/dashboard/account'
@@ -427,6 +541,7 @@ export interface FileRouteTypes {
     | '/dashboard/documents'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
+    | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
     | '/dashboard/records'
@@ -434,13 +549,21 @@ export interface FileRouteTypes {
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
+    | '/p/$token'
+    | '/portal/requests'
+    | '/portal/team'
     | '/preboarding/$token'
+    | '/r/$token'
     | '/s/$token'
     | '/sign/$token'
     | '/dashboard/'
     | '/portal/'
     | '/api/webhooks/email'
+    | '/dashboard/document-templates/$templateId'
+    | '/dashboard/payslips/$batchId'
+    | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/payslips/'
     | '/dashboard/people/'
   fileRoutesById: FileRoutesById
 }
@@ -456,9 +579,12 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   AuthAcceptInviteRoute: typeof AuthAcceptInviteRoute
   AuthAcceptPortalRoute: typeof AuthAcceptPortalRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   KTokenRoute: typeof KTokenRoute
+  PTokenRoute: typeof PTokenRoute
   PreboardingTokenRoute: typeof PreboardingTokenRoute
+  RTokenRoute: typeof RTokenRoute
   STokenRoute: typeof STokenRoute
   SignTokenRoute: typeof SignTokenRoute
   ApiWebhooksEmailRoute: typeof ApiWebhooksEmailRoute
@@ -543,6 +669,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthAcceptPortalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/reset-password': {
       id: '/auth/reset-password'
       path: '/auth/reset-password'
@@ -613,6 +746,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardOnboardingRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/onboarding-health': {
+      id: '/dashboard/onboarding-health'
+      path: '/onboarding-health'
+      fullPath: '/dashboard/onboarding-health'
+      preLoaderRoute: typeof DashboardOnboardingHealthRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/org-chart': {
       id: '/dashboard/org-chart'
       path: '/org-chart'
@@ -662,6 +802,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$token': {
+      id: '/p/$token'
+      path: '/p/$token'
+      fullPath: '/p/$token'
+      preLoaderRoute: typeof PTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/': {
       id: '/portal/'
       path: '/'
@@ -669,11 +816,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalIndexRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/requests': {
+      id: '/portal/requests'
+      path: '/requests'
+      fullPath: '/portal/requests'
+      preLoaderRoute: typeof PortalRequestsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/team': {
+      id: '/portal/team'
+      path: '/team'
+      fullPath: '/portal/team'
+      preLoaderRoute: typeof PortalTeamRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/preboarding/$token': {
       id: '/preboarding/$token'
       path: '/preboarding/$token'
       fullPath: '/preboarding/$token'
       preLoaderRoute: typeof PreboardingTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/$token': {
+      id: '/r/$token'
+      path: '/r/$token'
+      fullPath: '/r/$token'
+      preLoaderRoute: typeof RTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/s/$token': {
@@ -696,6 +864,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/webhooks/email'
       preLoaderRoute: typeof ApiWebhooksEmailRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/document-templates/$templateId': {
+      id: '/dashboard/document-templates/$templateId'
+      path: '/document-templates/$templateId'
+      fullPath: '/dashboard/document-templates/$templateId'
+      preLoaderRoute: typeof DashboardDocumentTemplatesTemplateIdRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/payslips/': {
+      id: '/dashboard/payslips/'
+      path: '/payslips'
+      fullPath: '/dashboard/payslips/'
+      preLoaderRoute: typeof DashboardPayslipsIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/payslips/$batchId': {
+      id: '/dashboard/payslips/$batchId'
+      path: '/payslips/$batchId'
+      fullPath: '/dashboard/payslips/$batchId'
+      preLoaderRoute: typeof DashboardPayslipsBatchIdRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/payslips/new': {
+      id: '/dashboard/payslips/new'
+      path: '/payslips/new'
+      fullPath: '/dashboard/payslips/new'
+      preLoaderRoute: typeof DashboardPayslipsNewRouteImport
+      parentRoute: typeof DashboardRoute
     }
     '/dashboard/people/': {
       id: '/dashboard/people/'
@@ -723,6 +919,7 @@ interface DashboardRouteChildren {
   DashboardDocumentsRoute: typeof DashboardDocumentsRoute
   DashboardOffboardingRoute: typeof DashboardOffboardingRoute
   DashboardOnboardingRoute: typeof DashboardOnboardingRoute
+  DashboardOnboardingHealthRoute: typeof DashboardOnboardingHealthRoute
   DashboardOrgChartRoute: typeof DashboardOrgChartRoute
   DashboardPayrollRoute: typeof DashboardPayrollRoute
   DashboardRecordsRoute: typeof DashboardRecordsRoute
@@ -730,7 +927,11 @@ interface DashboardRouteChildren {
   DashboardSurveysRoute: typeof DashboardSurveysRoute
   DashboardTemplatesRoute: typeof DashboardTemplatesRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardDocumentTemplatesTemplateIdRoute: typeof DashboardDocumentTemplatesTemplateIdRoute
+  DashboardPayslipsBatchIdRoute: typeof DashboardPayslipsBatchIdRoute
+  DashboardPayslipsNewRoute: typeof DashboardPayslipsNewRoute
   DashboardPeopleEmployeeIdRoute: typeof DashboardPeopleEmployeeIdRoute
+  DashboardPayslipsIndexRoute: typeof DashboardPayslipsIndexRoute
   DashboardPeopleIndexRoute: typeof DashboardPeopleIndexRoute
 }
 
@@ -743,6 +944,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardDocumentsRoute: DashboardDocumentsRoute,
   DashboardOffboardingRoute: DashboardOffboardingRoute,
   DashboardOnboardingRoute: DashboardOnboardingRoute,
+  DashboardOnboardingHealthRoute: DashboardOnboardingHealthRoute,
   DashboardOrgChartRoute: DashboardOrgChartRoute,
   DashboardPayrollRoute: DashboardPayrollRoute,
   DashboardRecordsRoute: DashboardRecordsRoute,
@@ -750,7 +952,12 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardSurveysRoute: DashboardSurveysRoute,
   DashboardTemplatesRoute: DashboardTemplatesRoute,
   DashboardIndexRoute: DashboardIndexRoute,
+  DashboardDocumentTemplatesTemplateIdRoute:
+    DashboardDocumentTemplatesTemplateIdRoute,
+  DashboardPayslipsBatchIdRoute: DashboardPayslipsBatchIdRoute,
+  DashboardPayslipsNewRoute: DashboardPayslipsNewRoute,
   DashboardPeopleEmployeeIdRoute: DashboardPeopleEmployeeIdRoute,
+  DashboardPayslipsIndexRoute: DashboardPayslipsIndexRoute,
   DashboardPeopleIndexRoute: DashboardPeopleIndexRoute,
 }
 
@@ -759,10 +966,14 @@ const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
 )
 
 interface PortalRouteChildren {
+  PortalRequestsRoute: typeof PortalRequestsRoute
+  PortalTeamRoute: typeof PortalTeamRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
+  PortalRequestsRoute: PortalRequestsRoute,
+  PortalTeamRoute: PortalTeamRoute,
   PortalIndexRoute: PortalIndexRoute,
 }
 
@@ -781,9 +992,12 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   AuthAcceptInviteRoute: AuthAcceptInviteRoute,
   AuthAcceptPortalRoute: AuthAcceptPortalRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   KTokenRoute: KTokenRoute,
+  PTokenRoute: PTokenRoute,
   PreboardingTokenRoute: PreboardingTokenRoute,
+  RTokenRoute: RTokenRoute,
   STokenRoute: STokenRoute,
   SignTokenRoute: SignTokenRoute,
   ApiWebhooksEmailRoute: ApiWebhooksEmailRoute,

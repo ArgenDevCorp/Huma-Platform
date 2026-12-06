@@ -24,7 +24,11 @@ type Draft = {
   paid: boolean;
   countsAgainstBalance: boolean;
   requiresProof: boolean;
+  countsAsWorked: boolean;
   sortOrder: number;
+  selfService: AbsenceType["selfService"];
+  minNoticeDays: number;
+  minRequestDays: number;
 };
 
 function TypeForm({ draft, onDone }: { draft: Draft; onDone: () => void }) {
@@ -51,7 +55,11 @@ function TypeForm({ draft, onDone }: { draft: Draft; onDone: () => void }) {
               paid: d.paid,
               countsAgainstBalance: d.countsAgainstBalance,
               requiresProof: d.requiresProof,
+              countsAsWorked: d.countsAsWorked,
               sortOrder: d.sortOrder,
+              selfService: d.selfService,
+              minNoticeDays: d.selfService === "request" ? d.minNoticeDays : 0,
+              minRequestDays: d.selfService === "notice" ? 0 : d.minRequestDays,
             },
           },
           {
@@ -116,6 +124,80 @@ function TypeForm({ draft, onDone }: { draft: Draft; onDone: () => void }) {
           <Label htmlFor={`type-${field}-${id}`}>{t(key)}</Label>
         </div>
       ))}
+      <div className="space-y-1 sm:col-span-2">
+        <div className="flex items-center gap-2">
+          <Switch
+            id={`type-worked-${id}`}
+            checked={d.countsAsWorked}
+            onCheckedChange={(v) => setD({ ...d, countsAsWorked: v })}
+          />
+          <Label htmlFor={`type-worked-${id}`}>{t("absences.typesExtra.countsAsWorked")}</Label>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("absences.typesExtra.countsAsWorkedHelp")}
+        </p>
+      </div>
+      <div className="space-y-1 sm:col-span-2">
+        <Label htmlFor={`type-self-${id}`}>{t("absenceRequestsHr.types.selfService")}</Label>
+        <select
+          id={`type-self-${id}`}
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm sm:w-auto"
+          value={d.selfService}
+          onChange={(e) => setD({ ...d, selfService: e.target.value as Draft["selfService"] })}
+        >
+          {(["hr_only", "request", "notice"] as const).map((v) => (
+            <option key={v} value={v}>
+              {t(`absenceRequestsHr.types.selfServiceOptions.${v}`)}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground">
+          {t("absenceRequestsHr.types.selfServiceHelp")}
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`type-notice-${id}`}>{t("absenceRequestsHr.types.minNoticeDays")}</Label>
+        <Input
+          id={`type-notice-${id}`}
+          type="number"
+          min={0}
+          max={365}
+          className="w-24"
+          disabled={d.selfService !== "request"}
+          value={d.minNoticeDays}
+          onChange={(e) =>
+            setD({
+              ...d,
+              minNoticeDays: Math.max(0, Math.min(365, Math.trunc(Number(e.target.value) || 0))),
+            })
+          }
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`type-min-${id}`}>{t("absenceRequestsHr.types.minRequestDays")}</Label>
+        <Input
+          id={`type-min-${id}`}
+          type="number"
+          min={0}
+          max={60}
+          step={0.5}
+          className="w-24"
+          disabled={d.selfService === "notice"}
+          value={d.minRequestDays}
+          onChange={(e) =>
+            setD({
+              ...d,
+              minRequestDays: Math.max(
+                0,
+                Math.min(60, Math.round((Number(e.target.value) || 0) * 2) / 2),
+              ),
+            })
+          }
+        />
+        <p className="text-xs text-muted-foreground">
+          {t("absenceRequestsHr.types.minRequestDaysHelp")}
+        </p>
+      </div>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Button type="button" variant="ghost" onClick={onDone}>
           {t("absences.form.cancel")}
@@ -136,7 +218,11 @@ function toDraft(type: AbsenceType, label: string): Draft {
     paid: type.paid,
     countsAgainstBalance: type.countsAgainstBalance,
     requiresProof: type.requiresProof,
+    countsAsWorked: type.countsAsWorked,
     sortOrder: type.sortOrder,
+    selfService: type.selfService,
+    minNoticeDays: type.minNoticeDays,
+    minRequestDays: type.minRequestDays,
   };
 }
 
@@ -178,6 +264,14 @@ export function AbsenceTypesSection({ canEdit }: { canEdit: boolean }) {
               )}
               {type.requiresProof && (
                 <Badge variant="secondary">{t("absences.types.requiresProof")}</Badge>
+              )}
+              {!type.countsAsWorked && (
+                <Badge variant="outline">{t("absences.typesExtra.notWorked")}</Badge>
+              )}
+              {type.selfService !== "hr_only" && (
+                <Badge variant="outline">
+                  {t(`absenceRequestsHr.types.selfServiceOptions.${type.selfService}`)}
+                </Badge>
               )}
               {type.archived && <Badge variant="outline">{t("absences.types.archived")}</Badge>}
               {canEdit && (
@@ -234,7 +328,11 @@ export function AbsenceTypesSection({ canEdit }: { canEdit: boolean }) {
               paid: true,
               countsAgainstBalance: false,
               requiresProof: false,
+              countsAsWorked: true,
               sortOrder: 100,
+              selfService: "hr_only",
+              minNoticeDays: 0,
+              minRequestDays: 0,
             }}
             onDone={() => setEditing(null)}
           />

@@ -1,7 +1,7 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { UseTemplateDialog, type MailTemplate } from "@/components/use-template-dialog";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
+import { MailTemplateVersions, SendTestButton } from "@/components/templates/mail-template-extras";
+import { useTemplateBlocks } from "@/lib/doc-templates/hooks";
+import { DocTemplateList } from "@/components/doc-templates/doc-template-list";
+import { TemplateBlocksPanel } from "@/components/doc-templates/template-blocks-panel";
 import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { clearLegacyTemplateStorage } from "@/lib/legacy-storage";
@@ -164,6 +168,15 @@ function Templates() {
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  // B16: saved content of the open template (test sends use the saved version).
+  const [savedKey, setSavedKey] = useState("");
+  const mailEmitted = useRef(false);
+  const blocksQ = useTemplateBlocks(canEdit);
+  const editorBlocks = useMemo(
+    () =>
+      (blocksQ.data ?? []).filter((b) => !b.archived).map((b) => ({ key: b.key, name: b.name })),
+    [blocksQ.data],
+  );
 
   const [newOpen, setNewOpen] = useState(false);
   const [newStep, setNewStep] = useState<NewTemplateStep>("menu");
@@ -175,6 +188,8 @@ function Templates() {
 
   const openTemplate = (item: Template, m: "view" | "edit") => {
     setDraft({ ref: item.ref, name: item.name, subject: item.subject, body: item.body });
+    mailEmitted.current = false;
+    setSavedKey(`${item.name}|${item.subject}|${item.body}`);
     setMode(m);
   };
   const closeModal = () => setDraft(null);
@@ -377,22 +392,28 @@ function Templates() {
         <p className="text-sm text-muted-foreground">{tr("templates.subtitle")}</p>
       </div>
 
-      {isAdmin ? (
-        <Tabs defaultValue="templates">
-          <TabsList>
-            <TabsTrigger value="templates">{tr("templates.tabs.templates")}</TabsTrigger>
-            <TabsTrigger value="history">{tr("templates.tabs.history")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="templates" className="mt-4">
-            {list}
-          </TabsContent>
+      <Tabs defaultValue="templates">
+        <TabsList>
+          <TabsTrigger value="templates">{tr("templates.tabs.templates")}</TabsTrigger>
+          <TabsTrigger value="documents">{tr("docTemplates.list.tab")}</TabsTrigger>
+          <TabsTrigger value="blocks">{tr("docTemplates.list.blocksTab")}</TabsTrigger>
+          {isAdmin && <TabsTrigger value="history">{tr("templates.tabs.history")}</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="templates" className="mt-4">
+          {list}
+        </TabsContent>
+        <TabsContent value="documents" className="mt-4">
+          <DocTemplateList />
+        </TabsContent>
+        <TabsContent value="blocks" className="mt-4">
+          <TemplateBlocksPanel />
+        </TabsContent>
+        {isAdmin && (
           <TabsContent value="history" className="mt-4">
             <SendHistory />
           </TabsContent>
-        </Tabs>
-      ) : (
-        list
-      )}
+        )}
+      </Tabs>
 
       {/* Modal: view/edit template */}
       <Dialog open={draft !== null} onOpenChange={(v) => !v && closeModal()}>
@@ -445,8 +466,20 @@ function Templates() {
                       <RichTemplateEditor
                         value={draft.body}
                         variables={TEMPLATE_VARIABLES}
+                        blocks={editorBlocks}
                         ariaLabel={tr("templates.editor.body")}
-                        onChange={(body) => setDraft((d) => (d ? { ...d, body } : d))}
+                        onChange={(body) =>
+                          setDraft((d) => {
+                            if (!d) return d;
+                            // First emit = the editor's normalized HTML of the saved body.
+                            if (!mailEmitted.current) {
+                              mailEmitted.current = true;
+                              if (savedKey === `${d.name}|${d.subject}|${d.body}`)
+                                setSavedKey(`${d.name}|${d.subject}|${body}`);
+                            }
+                            return { ...d, body };
+                          })
+                        }
                       />
                     </Suspense>
                   ) : (
@@ -462,6 +495,17 @@ function Templates() {
                   <p className="text-[11px] text-muted-foreground">
                     {tr("templates.editor.variablesHint")}
                   </p>
+                )}
+                {draft.ref && "templateId" in draft.ref && (
+                  <MailTemplateVersions
+                    templateId={draft.ref.templateId}
+                    canRestore={mode === "edit" && canEdit}
+                    onRestore={(v) =>
+                      setDraft((d) =>
+                        d ? { ...d, name: v.name, subject: v.subject, body: v.body } : d,
+                      )
+                    }
+                  />
                 )}
               </div>
 
@@ -486,6 +530,12 @@ function Templates() {
               <Button variant="outline" onClick={duplicateDraft} className="gap-1.5">
                 <Copy className="h-4 w-4" /> {tr("templates.actions.duplicate")}
               </Button>
+            )}
+            {canEdit && draft?.ref && "templateId" in draft.ref && (
+              <SendTestButton
+                templateId={draft.ref.templateId}
+                dirty={savedKey !== `${draft.name}|${draft.subject}|${draft.body}`}
+              />
             )}
             {mode === "edit" && canEdit && (
               <Button

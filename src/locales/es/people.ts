@@ -22,6 +22,18 @@ export default {
     effective_before_last_change:
       "La fecha es anterior al último cambio registrado de ese dato. Usá 'Agregar cambio histórico' en Historia.",
     compensation_duplicate_day: "Ya hay un sueldo cargado para esa fecha.",
+    request_overlap: "Ya hay una solicitud pendiente en esas fechas.",
+    notice_too_short: "La solicitud no cumple la anticipación mínima de ese tipo de ausencia.",
+    below_min_days:
+      "El pedido es más corto que el mínimo de días de ese tipo. Pedile a RR.HH. si necesitás menos.",
+    over_balance: "El pedido supera los días disponibles.",
+    self_approval: "No podés aprobar tu propia solicitud.",
+    portal_disabled: "Tu empresa todavía no habilitó los pedidos de ausencias.",
+    too_many_pending:
+      "Tenés demasiadas solicitudes pendientes. Esperá a que se resuelvan o retirá alguna.",
+    rate_limited: "Demasiados intentos. Probá de nuevo en unos minutos.",
+    blackout_blocked: "Esas fechas están bloqueadas por la empresa.",
+    delegation_overlap: "Ya hay una delegación vigente en esas fechas.",
     failed: "No pudimos completar la operación. Intentá de nuevo.",
     encryption_unavailable:
       "Los datos sensibles no están disponibles en este momento. El resto del legajo funciona normalmente.",

@@ -124,6 +124,31 @@ export function TimelineEntry({
         `${absenceTypeLabel(t, data.typeKey || data.typeName ? { key: data.typeKey, name: data.typeName ?? "" } : null)} · ${t("timeline.detail.absenceRange", { from: d(data.startOn), to: d(data.endOn), days: data.days })}${data.withProof ? ` · ${t("timeline.detail.withProof")}` : ""}`,
       );
       break;
+    case "absence_request":
+      lines.push(
+        `${absenceTypeLabel(t, data.typeKey || data.typeName ? { key: data.typeKey, name: data.typeName ?? "" } : null)} · ${t("timeline.detail.requestRange", { from: d(data.startOn), to: d(data.endOn) })}`,
+      );
+      lines.push(
+        data.requestKind === "notice" && data.status === "approved"
+          ? t("timeline.detail.requestNotice")
+          : t(`timeline.requestStatus.${data.status}`) +
+              (data.decidedOn
+                ? ` · ${t("timeline.detail.decidedOn", { date: d(data.decidedOn) })}`
+                : ""),
+      );
+      break;
+    case "onboarding_pulse":
+      lines.push(
+        t("timeline.detail.pulse", {
+          audience: t(`timeline.pulseAudience.${data.audience}`),
+          days: data.offsetDays,
+          status: t(`timeline.pulseStatus.${data.status}`),
+        }),
+      );
+      break;
+    case "onboarding_step_done":
+      lines.push(data.title);
+      break;
     case "document_sent":
     case "document_signed":
     case "document_declined":

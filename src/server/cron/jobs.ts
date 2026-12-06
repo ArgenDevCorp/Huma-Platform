@@ -14,6 +14,10 @@ import { getScanner } from "../files/scanner";
 import { runEvidenceJob } from "../signatures/evidence";
 import { defaultSurveyTickDeps, runSurveyTick } from "../surveys/tick";
 import { defaultPurgeDeps, purgeOrphanPortalUsers } from "../portal/purge";
+import { defaultAbsenceJobDeps, runAbsenceRequestsJob } from "../absence-requests/job";
+import { onboardingTickJob } from "../onboarding-pulses/job";
+import { defaultJanitorDeps, purgeStalePlaceholders } from "../auth/placeholder-janitor";
+import { purgeStaleSsoSessions } from "../auth/sso-policy";
 
 export type CronJob = {
   name: string;
@@ -37,6 +41,15 @@ export const cronJobs: CronJob[] = [
   },
   // B15: payslip dispatch, reminders and draft purge (before the drain).
   ...payslipJobs,
+  // B14 part B: approval mails of new assignments; escalation and reminders at minute 10.
+  {
+    name: "absence_requests.run",
+    shouldRun: () => true,
+    budgetMs: 15_000,
+    run: (now) => runAbsenceRequestsJob(defaultAbsenceJobDeps(), now),
+  },
+  // B20: pulses, checklist materialization, onboarding signal and digest (minute % 15 === 9).
+  onboardingTickJob,
   {
     name: "email.drain",
     shouldRun: () => true,
@@ -80,5 +93,19 @@ export const cronJobs: CronJob[] = [
       filesBackupConfigured(),
     budgetMs: 55_000,
     run: () => runConfiguredFilesBackup(),
+  },
+  // B21 decision 20: users pre-created for an unfinished OAuth acceptance, hourly, 50 at most.
+  {
+    name: "auth.placeholders",
+    shouldRun: (now) => now.getUTCMinutes() === 20,
+    budgetMs: 15_000,
+    run: () => purgeStalePlaceholders(defaultJanitorDeps()),
+  },
+  // B21 part C: SSO proofs of revoked or expired sessions, hourly.
+  {
+    name: "sso.purge",
+    shouldRun: (now) => now.getUTCMinutes() === 25,
+    budgetMs: 10_000,
+    run: () => purgeStaleSsoSessions(),
   },
 ];

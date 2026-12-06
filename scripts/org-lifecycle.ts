@@ -105,6 +105,11 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "absence_types", scope: "org", orderBy: ["id"] },
   { table: "absences", scope: "org", orderBy: ["id"] },
   { table: "absence_balance_adjustments", scope: "org", orderBy: ["id"] },
+  // B14 part B: absence requests, their approval steps and delegations.
+  { table: "absence_request_settings", scope: "org", orderBy: ["organization_id"] },
+  { table: "absence_requests", scope: "org", orderBy: ["id"] },
+  { table: "absence_request_assignments", scope: "org", orderBy: ["id"] },
+  { table: "absence_approval_delegations", scope: "org", orderBy: ["id"] },
   // B13 part B: onboarding buddies and the company buddy kit.
   { table: "onboarding_buddies", scope: "org", orderBy: ["id"] },
   { table: "onboarding_buddy_kits", scope: "org", orderBy: ["organization_id"] },
@@ -143,6 +148,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "document_template_contents", scope: "org", orderBy: ["version_id", "locale"] },
   { table: "document_generation_jobs", scope: "org", orderBy: ["id"] },
   { table: "document_generation_items", scope: "org", orderBy: ["id"] },
+  { table: "email_template_versions", scope: "org", orderBy: ["id"] },
   { table: "generated_documents", scope: "org", orderBy: ["id"] },
   // B20: onboarding pulses (identified answers are the company's data: access and portability),
   // the attention signal, escalations and digest subscriptions. Tokens never exported.
@@ -158,11 +164,15 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "onboarding_risk_events", scope: "org", orderBy: ["id"] },
   { table: "onboarding_escalations", scope: "org", orderBy: ["id"] },
   { table: "onboarding_digest_subscriptions", scope: "org", orderBy: ["user_id"] },
+  // B21 part C: per-organization SSO connections (identifiers only, no secrets).
+  { table: "org_sso_connections", scope: "org", orderBy: ["id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 
 /** Public tables that are deliberately not exported, with the reason. */
 export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
+  user_sso_identities: "technical link with the IdP (B21); rebuilt on the first SSO sign-in",
+  auth_session_sso: "ephemeral SSO session registry (B21), purged within 30 days",
   org_keys: "wrapped encryption keys: never leave the platform (the export is decrypted)",
   email_suppressions: "global bounce/complaint list, not per organization",
   public_leads: "marketing contact form, not organization data",
@@ -170,6 +180,7 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   onboarding_buddy_links: "buddy kit link hashes and nonces: credentials, never exported",
   holidays: "global reference catalog (B17), identical for every organization",
   holiday_regions: "global reference catalog (B17), identical for every organization",
+  absence_action_links: "approval link hashes and nonces: credentials, never exported",
   survey_invitations: "links people with survey campaigns; tokens are never exported",
 };
 

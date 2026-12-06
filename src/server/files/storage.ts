@@ -99,3 +99,8 @@ export async function signDownload(
   }
   return { url: data.signedUrl, expiresAt };
 }
+
+/** B15: payslip PDFs (decision 44), outside the employee record until signed. */
+export function payslipObjectPath(orgId: string, fileId: string): string {
+  return `${segment(orgId)}/payslips/${segment(fileId)}`;
+}

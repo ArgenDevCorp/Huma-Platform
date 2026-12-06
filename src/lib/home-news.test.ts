@@ -200,7 +200,53 @@ describe("home news: module access", () => {
       "events",
       "exits",
       "hires",
+      "holidays",
     ]);
+  });
+  it("holidays need home, calendar or absences view (B17)", () => {
+    const noHome = { ...accessWith({ payroll: "view" }), home: "none" as const };
+    expect(allowedNewsCategories(noHome).has("holidays")).toBe(false);
+    expect(allowedNewsCategories({ ...noHome, absences: "view" }).has("holidays")).toBe(true);
+    expect(allowedNewsCategories({ ...noHome, calendar: "view" }).has("holidays")).toBe(true);
+  });
+  it("lists the week's holidays with their locations, only when allowed", () => {
+    const holidays = [
+      {
+        date: "2026-12-08",
+        name: "Inmaculada Concepción",
+        kind: "holiday" as const,
+        places: null,
+        provisional: false,
+      },
+      {
+        date: "2026-12-10",
+        name: "Día de la ciudad",
+        kind: "nonWorking" as const,
+        places: ["Córdoba"],
+        provisional: true,
+      },
+      {
+        date: "2026-12-20",
+        name: "Otra semana",
+        kind: "holiday" as const,
+        places: null,
+        provisional: false,
+      },
+    ];
+    const run = (access: ModuleAccess) =>
+      homeNews({
+        rows: [],
+        events: [],
+        holidays,
+        access,
+        timezone: TZ,
+        now: new Date("2026-12-09T15:00:00Z"),
+      }).items.filter((i) => i.category === "holidays");
+    const items = run(OWNER);
+    expect(items.map((i) => i.date)).toEqual(["2026-12-08", "2026-12-10"]);
+    expect(items[1].detail).toContain("Córdoba");
+    expect(items[1].detail).toContain("provisorio");
+    expect(run({ ...accessWith({}), home: "none" })).toEqual([]);
   });
   it("company event items carry the database id and the audience", () => {
     const news = homeNews({

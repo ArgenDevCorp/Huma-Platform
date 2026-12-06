@@ -10,7 +10,7 @@ import { createMiddleware } from "@tanstack/react-start";
 export const CSP_ENFORCE = false;
 
 /** Pages whose URL carries a secret token must not leak it through Referer. */
-const TOKEN_PATH = /^\/(preboarding|s|sign|k|auth)(\/|$)/;
+const TOKEN_PATH = /^\/(preboarding|s|sign|k|r|p|auth)(\/|$)/;
 
 export function createNonce(): string {
   const bytes = new Uint8Array(16);
@@ -29,6 +29,8 @@ export function buildCsp(nonce: string): string {
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
     "connect-src 'self'",
+    // B15: pdf.js and the split worker are served from the app origin.
+    "worker-src 'self'",
     // Turnstile renders its challenge in an iframe from this origin.
     "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",

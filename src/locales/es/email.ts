@@ -21,6 +21,35 @@ export default {
     cta: "Activar mi acceso",
     expires: "El link vence el {date}. Si no esperabas este mail, ignoralo.",
   },
+  absenceRequest: {
+    absenceFallback: "una ausencia",
+    range: "del {from} al {to}",
+    oneDay: "el {from}",
+    halfDay: "Incluye medio día.",
+    onBehalf: "Te llega porque reemplazás a {name} en las aprobaciones.",
+    pendingSubject: "{requester} pidió {type} {range}",
+    pendingBody:
+      "{requester} pidió {type} {range} en {company}. Revisá su saldo, quién más del equipo falta en esas fechas y decidí.",
+    pendingCta: "Revisar y decidir",
+    pendingNoLink: "Para decidir, entrá a «Mi equipo» en tu portal de HUMA.",
+    portalCta: "Abrir mi portal",
+    linkExpires: "El link vence el {date} y sirve una sola vez.",
+    reminderSubject: "Recordatorio: {requester} espera tu respuesta",
+    reminderBody:
+      "{requester} todavía espera tu respuesta por {type} {range}. Si no se decide pronto, la solicitud pasa al siguiente aprobador.",
+    approvedSubject: "Aprobaron tu pedido de {type}",
+    approvedBody: "{decider} aprobó tu pedido de {type} {range}.",
+    rejectedSubject: "Tu pedido de {type} no fue aprobado",
+    rejectedBody: "{decider} no aprobó tu pedido de {type} {range}.",
+    cancelledByHrSubject: "Se anuló tu pedido de {type}",
+    cancelledByHrBody: "RR.HH. de {company} anuló tu pedido de {type} {range}.",
+    deciderFallback: "Tu aprobador",
+    comment: "Comentario: {comment}",
+    noticeSubject: "{requester} avisó una ausencia",
+    noticeBody: "{requester} avisó que va a estar ausente {range}. No hace falta que hagas nada.",
+    cancelledSubject: "{requester} canceló su ausencia",
+    cancelledBody: "{requester} canceló su ausencia aprobada {range}.",
+  },
   preboardingLink: {
     subject: "{company}: completá tus datos de ingreso",
     body: "¡Bienvenido/a! {company} te pide que completes tus datos personales y subas la documentación para tu ingreso.",
@@ -137,5 +166,63 @@ export default {
   buddyReminder: {
     subject: "Recordatorio: tareas de buddy con {newHire}",
     body: "Tenés tareas pendientes como buddy de {newHire} en {company}:",
+  },
+  // B20: onboarding check-ins (identified, never "anonymous survey") and HR mails.
+  onboardingPulse: {
+    subjectNewHire: "¿Cómo va tu incorporación a {company}? Check-in de {stage}",
+    subjectAbout: "Check-in sobre la incorporación de {name} en {company}",
+    bodyNewHire:
+      "{company} te pide unos minutos para un check-in breve sobre tu {stage}. Son pocas preguntas y nos ayudan a acompañarte.",
+    bodyAbout:
+      "{company} te pide unos minutos para un check-in breve sobre cómo va la incorporación de {name} ({stage}).",
+    // DRAFT_LEGAL: texto en revisión legal (decisión 1 de B20, Ley 25.326 art. 6).
+    noticeNewHire:
+      "Este check-in no es anónimo: tus respuestas las ven las personas de {company} con permiso para gestionar el onboarding (normalmente RR.HH.), para acompañarte. No se le mandan a tu líder ni a tu buddy. Responder es voluntario. No escribas datos de salud ni de otras personas.",
+    // DRAFT_LEGAL: texto en revisión legal (decisión 1 de B20, Ley 25.326 art. 6).
+    noticeAbout:
+      "Este check-in no es anónimo: tus respuestas sobre {name} las ven las personas de {company} con permiso para gestionar el onboarding (normalmente RR.HH.). No se le mandan a {name}. Responder es voluntario. No escribas datos de salud.",
+    cta: "Responder el check-in",
+    expires: "El link es personal y vence el {date}.",
+    nameFallback: "la persona que ingresó",
+    stages: {
+      first_week: "primera semana",
+      first_month: "primer mes",
+      third_month: "tercer mes",
+    },
+  },
+  onboardingPulseReminder: {
+    subjectNewHire: "Recordatorio: check-in de tu {stage} en {company}",
+    subjectAbout: "Recordatorio: check-in sobre {name} en {company}",
+    body: "Todavía podés responder el check-in. Es voluntario y lleva un par de minutos.",
+  },
+  onboardingHelp: {
+    subject: "{name} pidió que RR.HH. lo/la contacte",
+    body: "{name} pidió en su check-in de onboarding que alguien de RR.HH. lo/la contacte. Te sugerimos escribirle hoy.",
+    bodyNoName: "Una persona pidió en su check-in de onboarding que alguien de RR.HH. la contacte.",
+    note: "Recibís este aviso porque te suscribiste al resumen del onboarding en {company}.",
+    cta: "Ver salud del onboarding",
+  },
+  onboardingDigest: {
+    subject: "Resumen diario del onboarding en {company}",
+    intro: "Esto pasó en el onboarding de {company} en las últimas 24 horas:",
+    countCheckIn: "Check-ins que piden atención: {count}",
+    countOverdue: "Personas con tareas vencidas: {count}",
+    countNoBuddy: "Personas sin buddy: {count}",
+    itemsTitle: "Personas:",
+    reasons: {
+      check_in: "check-in para revisar",
+      overdue_tasks: "tareas vencidas",
+      no_buddy: "todavía no tiene buddy",
+    },
+    cta: "Ver salud del onboarding",
+    note: "Podés darte de baja desde el panel de salud del onboarding.",
+  },
+  securityPasskeyAdded: {
+    subject: "Registraste una passkey nueva en HUMA",
+    body: "Se registró una passkey nueva en tu cuenta de HUMA: {name}.",
+    bodyNoName: "Se registró una passkey nueva en tu cuenta de HUMA.",
+    warning:
+      'Si no fuiste vos, entrá a HUMA, borrala desde Mi cuenta y cambiá tu contraseña con "Olvidé mi contraseña", que también borra todas las passkeys.',
+    cta: "Ir a Mi cuenta",
   },
 };

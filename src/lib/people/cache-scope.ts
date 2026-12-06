@@ -16,6 +16,7 @@ export const USER_SCOPED_QUERY_ROOTS = [
   "org-notifications",
   "admin",
   "calendar",
+  "payslips",
 ] as const;
 
 function dropUserScoped(queryClient: QueryClient) {

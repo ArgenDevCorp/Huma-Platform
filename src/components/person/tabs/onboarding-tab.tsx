@@ -7,6 +7,7 @@
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { DetailField } from "@/components/person/record-fields";
+import { CheckinsBlock } from "@/components/onboarding-health/checkins-block";
 import { useT } from "@/lib/i18n";
 import { useChecklists, useModuleAccess } from "@/lib/people/hooks";
 import type { ChecklistKind, EmployeeOverview } from "@/lib/people/types";
@@ -61,6 +62,10 @@ export function OnboardingTab({ overview }: { overview: EmployeeOverview }) {
         value={t(`personPage.stages.${overview.employee.stage}`)}
       />
       {access.onboarding !== "none" && <ChecklistProgress kind="onboarding" employeeId={id} />}
+      {/* B20: check-in statuses (view) and answers (edit, audited on demand). */}
+      {access.onboarding !== "none" && (
+        <CheckinsBlock employeeId={id} canEdit={access.onboarding === "edit"} />
+      )}
       {access.offboarding !== "none" && <ChecklistProgress kind="offboarding" employeeId={id} />}
     </div>
   );

@@ -53,6 +53,83 @@ type Employee = {
 
 type Q<T> = PromiseLike<{ data: T[] | null; error: { code?: string; message: string } | null }>;
 
+type RawAbsenceRequest = {
+  id: string;
+  type_id: string;
+  kind: "request" | "notice";
+  status: "pending" | "approved" | "rejected" | "withdrawn" | "cancelled";
+  start_on: string;
+  end_on: string;
+  submitted_at: string;
+  decided_at: string | null;
+};
+
+export type PulseRow = {
+  invitationId: string;
+  audience: "new_hire" | "buddy" | "manager";
+  offsetDays: number;
+  dueOn: string;
+  status: "sent" | "responded" | "expired" | "revoked";
+  sentAt: string | null;
+  respondedAt: string | null;
+};
+
+const PULSE_AUDIENCES = new Set(["new_hire", "buddy", "manager"]);
+const PULSE_STATUSES = new Set(["sent", "responded", "expired", "revoked"]);
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Real invitations only (projected `scheduled`/`skipped` entries are not history). Only the
+ * whitelisted fields leave: never answers nor the attention signal (B19 / B20).
+ */
+export function pulseRows(data: unknown): PulseRow[] {
+  const out: PulseRow[] = [];
+  if (!Array.isArray(data)) return out;
+  for (const e of data as { pulses?: unknown }[]) {
+    if (!Array.isArray(e?.pulses)) continue;
+    for (const p of e.pulses as Record<string, unknown>[]) {
+      if (typeof p?.invitationId !== "string") continue;
+      if (!PULSE_AUDIENCES.has(p.audience as string) || !PULSE_STATUSES.has(p.status as string))
+        continue;
+      if (typeof p.dueOn !== "string" || !ISO_DATE.test(p.dueOn)) continue;
+      out.push({
+        invitationId: p.invitationId,
+        audience: p.audience as PulseRow["audience"],
+        offsetDays: Number(p.offsetDays) || 0,
+        dueOn: p.dueOn,
+        status: p.status as PulseRow["status"],
+        sentAt: typeof p.sentAt === "string" ? p.sentAt : null,
+        respondedAt: typeof p.respondedAt === "string" ? p.respondedAt : null,
+      });
+    }
+  }
+  return out;
+}
+
+/** Done, visible onboarding steps with a server-stamped doneOn (B20 decision 16). */
+export function checklistSteps(state: unknown): { id: string; title: string; doneOn: string }[] {
+  if (!state || typeof state !== "object") return [];
+  const st = state as { phases?: unknown; hiddenStepIds?: unknown; hiddenPhaseIds?: unknown };
+  const hiddenSteps = new Set(Array.isArray(st.hiddenStepIds) ? st.hiddenStepIds : []);
+  const hiddenPhases = new Set(Array.isArray(st.hiddenPhaseIds) ? st.hiddenPhaseIds : []);
+  const out: { id: string; title: string; doneOn: string }[] = [];
+  const seen = new Set<number>();
+  if (!Array.isArray(st.phases)) return out;
+  for (const ph of st.phases as Record<string, unknown>[]) {
+    if (!ph || typeof ph !== "object" || hiddenPhases.has(ph.id)) continue;
+    if (!Array.isArray(ph.steps)) continue;
+    for (const s of ph.steps as Record<string, unknown>[]) {
+      if (!s || typeof s !== "object" || typeof s.id !== "number") continue;
+      if (hiddenSteps.has(s.id) || s.done !== true) continue;
+      if (typeof s.doneOn !== "string" || !ISO_DATE.test(s.doneOn) || seen.has(s.id)) continue;
+      seen.add(s.id);
+      const title = typeof s.title === "string" && s.title.trim() ? s.title.trim() : "-";
+      out.push({ id: String(s.id), title: title.slice(0, 200), doneOn: s.doneOn });
+    }
+  }
+  return out.sort((a, b) => b.doneOn.localeCompare(a.doneOn));
+}
+
 async function rows<T>(query: Q<T>, where: string): Promise<T[]> {
   const { data, error } = await query;
   if (error) failDb(error, where);
@@ -388,6 +465,44 @@ export async function getEmployeeTimeline(
         }>(),
   ]);
 
+  // B14 part B and B20 sources (merged after the first B19 batch).
+  const [requests, pulses, checklist] = await Promise.all([
+    can.has("absence_request")
+      ? rows<RawAbsenceRequest>(
+          db
+            .from("absence_requests")
+            .select("id, type_id, kind, status, start_on, end_on, submitted_at, decided_at")
+            .eq("organization_id", org)
+            .eq("employee_id", employeeId)
+            .order("submitted_at", { ascending: false })
+            .limit(lim),
+          "absence_requests",
+        )
+      : none<RawAbsenceRequest>(),
+    can.has("onboarding_pulse")
+      ? (async () => {
+          const { data, error } = await db.rpc("onboarding_pulse_status", {
+            p_org: org,
+            p_employee: employeeId,
+          });
+          if (error) failDb(error, "onboarding_pulse_status");
+          return pulseRows(data);
+        })()
+      : Promise.resolve([] as PulseRow[]),
+    can.has("onboarding_step")
+      ? rows<{ state: unknown }>(
+          db
+            .from("employee_checklists")
+            .select("state")
+            .eq("organization_id", org)
+            .eq("employee_id", employeeId)
+            .eq("kind", "onboarding")
+            .limit(1),
+          "employee_checklists",
+        )
+      : none<{ state: unknown }>(),
+  ]);
+
   // Second wave: documents and agreement names.
   const docIds = [...new Set(recipients.map((r) => r.document_id))];
   const agreementIds = [
@@ -685,6 +800,62 @@ export async function getEmployeeTimeline(
         agreementName: a.agreement_id ? (agreementName.get(a.agreement_id) ?? null) : null,
         category: a.category,
       },
+    });
+  }
+
+  for (const r of capped(requests, "absence_request", truncated)) {
+    const type = types.get(r.type_id);
+    items.push({
+      id: `absence_request:${r.id}`,
+      kind: "absence_request",
+      on: toDate(r.submitted_at),
+      at: r.submitted_at,
+      upcoming: false,
+      // Only the person submits (submit_absence_request via the portal account, which has no
+      // membership and so no readable profile): no actor line instead of "former user".
+      actorName: null,
+      actor: null,
+      data: {
+        kind: "absence_request",
+        requestKind: r.kind,
+        typeName: type?.name ?? null,
+        typeKey: type?.key ?? null,
+        startOn: r.start_on,
+        endOn: r.end_on,
+        status: r.status,
+        decidedOn: r.decided_at ? toDate(r.decided_at) : null,
+      },
+    });
+  }
+
+  for (const p of capped(pulses, "onboarding_pulse", truncated)) {
+    items.push({
+      id: `onboarding_pulse:${p.invitationId}`,
+      kind: "onboarding_pulse",
+      on: p.respondedAt ? toDate(p.respondedAt) : p.sentAt ? toDate(p.sentAt) : p.dueOn,
+      at: p.respondedAt ?? p.sentAt,
+      upcoming: false,
+      actorName: null,
+      actor: "system",
+      data: {
+        kind: "onboarding_pulse",
+        audience: p.audience,
+        offsetDays: p.offsetDays,
+        status: p.status,
+      },
+    });
+  }
+
+  for (const step of capped(checklistSteps(checklist[0]?.state), "onboarding_step", truncated)) {
+    items.push({
+      id: `onboarding_step:${step.id}`,
+      kind: "onboarding_step_done",
+      on: step.doneOn,
+      at: null,
+      upcoming: false,
+      actorName: null,
+      actor: null,
+      data: { kind: "onboarding_step_done", title: step.title },
     });
   }
 

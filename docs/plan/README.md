@@ -12,6 +12,7 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 | B2. Personas y ciclo de vida en DB  | Hecho y en staging. Falta el cifrado de datos sensibles (pasa a B10).                       |
 | B3. Archivos y preboarding real     | Hecho y en staging (#10). Falta el smoke test en staging (`B3-cierre.md`, T6, pasos 2 y 3). |
 | Extras ya en `main`                 | #8 (tolera `SUPABASE_URL` con `/rest/v1/`) y #9 (selector de empresa).                      |
+| B21. Passkeys y SSO                 | En `develop` (#84 a #88), revisión T16 hecha. Faltan T1b y T15 con U1 a U5 y T11/T12 SAML.  |
 
 ## Cómo usar este plan
 
@@ -42,28 +43,28 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 
 ## Bloques
 
-| Bloque | Archivo                                                                  | Qué resuelve                                                                                                                                                               | Depende de                                      |
-| ------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| B3     | [`B3-cierre.md`](./B3-cierre.md)                                         | Hecho (#10). Queda el smoke test en staging y la lista de pendientes que pasan a otros bloques.                                                                            | —                                               |
-| B11    | [`B11-calidad.md`](./B11-calidad.md)                                     | Herramientas para agentes, test de seguridad de la base, deuda técnica, prueba de humo en el CI.                                                                           | Continuo                                        |
-| B9     | [`B9-administracion.md`](./B9-administracion.md)                         | Pantalla real de permisos por módulo, áreas y sedes, datos e imagen de la empresa en la base.                                                                              | B3                                              |
-| B4     | [`B4-mail.md`](./B4-mail.md)                                             | Mail con dominio propio, cola de envíos, cron, invitaciones y "olvidé mi contraseña" por mail, contacto.                                                                   | B3 (B9 recomendado)                             |
-| B10    | [`B10-seguridad-y-lanzamiento.md`](./B10-seguridad-y-lanzamiento.md)     | MFA, cifrado, headers, límites, backups, antivirus, observabilidad, producción, salida de Access, legales.                                                                 | B4 (A1, A2 y A5 en paralelo)                    |
-| B5     | [`B5-encuestas.md`](./B5-encuestas.md)                                   | Encuestas reales con link personal, anonimato y resultados calculados en el servidor.                                                                                      | B4                                              |
-| B6     | [`B6-firma.md`](./B6-firma.md)                                           | Firma electrónica con proveedor y webhook verificado.                                                                                                                      | B3, B4, decisión legal                          |
-| B7     | [`B7-cobros.md`](./B7-cobros.md)                                         | Planes aplicados en el servidor, cobro recurrente con Mercado Pago, factura de ARCA.                                                                                       | B9, decisiones fiscales                         |
-| B8     | [`B8-integraciones.md`](./B8-integraciones.md)                           | Calendario en la base, feed ICS, revocación de accesos, Humi con IA (los feriados pasaron a B17).                                                                          | B4, B9 (C: B10)                                 |
-| B12    | [`B12-ats.md`](./B12-ats.md)                                             | Módulo de reclutamiento: esquema, fases y preguntas abiertas.                                                                                                              | B4, B9, B10 (B8)                                |
-| B13    | [`B13-personas.md`](./B13-personas.md)                                   | Organigrama, buddy de onboarding, alertas al líder por mail y ausencias con saldo de vacaciones.                                                                           | B3, B4, B9, B8 (parte A)                        |
-| B14    | [`B14-autoservicio-ausencias.md`](./B14-autoservicio-ausencias.md)       | Portal del colaborador (cuenta sin membresía) y pedidos de vacaciones y licencias con aprobación del líder desde la app o por mail, delegación, escalación y cola de RRHH. | B13 D, B4; B17 recomendado; uso real con B10 D  |
-| B15    | [`B15-recibos-firma-masiva.md`](./B15-recibos-firma-masiva.md)           | Recibos de sueldo: subir el PDF o ZIP del período, separar y asignar por CUIL, revisar y mandar a conformidad masiva por B6, con panel y recordatorios.                    | B6, B10 B y C, B16 (antes), decisión legal      |
-| B16    | [`B16-documentos-pdf-firma.md`](./B16-documentos-pdf-firma.md)           | Plantillas de documentos con PDF generado en el servidor (membrete, versiones, variables, lote) que van al legajo o a la firma de B6; mejoras de plantillas de mail.       | B6, B10 B, editor de #59                        |
-| B17    | [`B17-feriados-convenios.md`](./B17-feriados-convenios.md)               | Feriados nacionales y provinciales por sede, días no laborables de empresa, convenios con escala y reglas, y saldo de vacaciones por período.                              | B13 D, B9, B11 T1 a T3                          |
-| B18    | [`B18-cobertura-equipo.md`](./B18-cobertura-equipo.md)                   | Mapa de calor de cobertura por área, mínimos por área, fechas clave que avisan o bloquean, y aviso al cargar o aprobar una ausencia.                                       | B13 D; B17 y B14 (costuras)                     |
-| B19    | [`B19-legajo-timeline.md`](./B19-legajo-timeline.md)                     | Historia laboral con fecha efectiva, línea de tiempo del legajo y vista "así estaba el día X"; sueldo cifrado opcional.                                                    | B22; B10 B (sueldo)                             |
-| B20    | [`B20-pulsos-onboarding-buddy.md`](./B20-pulsos-onboarding-buddy.md)     | Pulsos identificados de los días 7, 30 y 90, señal de atención temprana, panel de salud del onboarding y buddy sugerido.                                                   | B5, B13 B a D; B17 recomendado; decisión legal  |
-| B21    | [`B21-passkeys-sso.md`](./B21-passkeys-sso.md)                           | Passkeys, ingreso con Google y Microsoft, SSO obligatorio por empresa; SAML diseñado para v2.                                                                              | B10 A3 y A4; tus pasos U1 a U4; B14 recomendado |
-| B22    | [`B22-unificacion-legajo-nomina.md`](./B22-unificacion-legajo-nomina.md) | Una sola pantalla "Personas" (lista y ficha con pestañas por permiso) en lugar de Nómina y Legajos; recorta lo que el servidor manda de más.                               | B13                                             |
+| Bloque | Archivo                                                                  | Qué resuelve                                                                                                                                                                                                                                          | Depende de                                      |
+| ------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| B3     | [`B3-cierre.md`](./B3-cierre.md)                                         | Hecho (#10). Queda el smoke test en staging y la lista de pendientes que pasan a otros bloques.                                                                                                                                                       | —                                               |
+| B11    | [`B11-calidad.md`](./B11-calidad.md)                                     | Herramientas para agentes, test de seguridad de la base, deuda técnica, prueba de humo en el CI.                                                                                                                                                      | Continuo                                        |
+| B9     | [`B9-administracion.md`](./B9-administracion.md)                         | Pantalla real de permisos por módulo, áreas y sedes, datos e imagen de la empresa en la base.                                                                                                                                                         | B3                                              |
+| B4     | [`B4-mail.md`](./B4-mail.md)                                             | Mail con dominio propio, cola de envíos, cron, invitaciones y "olvidé mi contraseña" por mail, contacto.                                                                                                                                              | B3 (B9 recomendado)                             |
+| B10    | [`B10-seguridad-y-lanzamiento.md`](./B10-seguridad-y-lanzamiento.md)     | MFA, cifrado, headers, límites, backups, antivirus, observabilidad, producción, salida de Access, legales.                                                                                                                                            | B4 (A1, A2 y A5 en paralelo)                    |
+| B5     | [`B5-encuestas.md`](./B5-encuestas.md)                                   | Encuestas reales con link personal, anonimato y resultados calculados en el servidor.                                                                                                                                                                 | B4                                              |
+| B6     | [`B6-firma.md`](./B6-firma.md)                                           | Firma electrónica con proveedor y webhook verificado.                                                                                                                                                                                                 | B3, B4, decisión legal                          |
+| B7     | [`B7-cobros.md`](./B7-cobros.md)                                         | Planes aplicados en el servidor, cobro recurrente con Mercado Pago, factura de ARCA.                                                                                                                                                                  | B9, decisiones fiscales                         |
+| B8     | [`B8-integraciones.md`](./B8-integraciones.md)                           | Calendario en la base, feed ICS, revocación de accesos, Humi con IA (los feriados pasaron a B17).                                                                                                                                                     | B4, B9 (C: B10)                                 |
+| B12    | [`B12-ats.md`](./B12-ats.md)                                             | Módulo de reclutamiento: esquema, fases y preguntas abiertas.                                                                                                                                                                                         | B4, B9, B10 (B8)                                |
+| B13    | [`B13-personas.md`](./B13-personas.md)                                   | Organigrama, buddy de onboarding, alertas al líder por mail y ausencias con saldo de vacaciones.                                                                                                                                                      | B3, B4, B9, B8 (parte A)                        |
+| B14    | [`B14-autoservicio-ausencias.md`](./B14-autoservicio-ausencias.md)       | Portal del colaborador (cuenta sin membresía) y pedidos de vacaciones y licencias con aprobación del líder desde la app o por mail, delegación, escalación y cola de RRHH. **Implementado** (T10, revisión de seguridad, hecha: ver `B14-DESIGN.md`). | B13 D, B4; B17 recomendado; uso real con B10 D  |
+| B15    | [`B15-recibos-firma-masiva.md`](./B15-recibos-firma-masiva.md)           | Recibos de sueldo: subir el PDF o ZIP del período, separar y asignar por CUIL, revisar y mandar a conformidad masiva por B6, con panel y recordatorios.                                                                                               | B6, B10 B y C, B16 (antes), decisión legal      |
+| B16    | [`B16-documentos-pdf-firma.md`](./B16-documentos-pdf-firma.md)           | Plantillas de documentos con PDF generado en el servidor (membrete, versiones, variables, lote) que van al legajo o a la firma de B6; mejoras de plantillas de mail.                                                                                  | B6, B10 B, editor de #59                        |
+| B17    | [`B17-feriados-convenios.md`](./B17-feriados-convenios.md)               | Feriados nacionales y provinciales por sede, días no laborables de empresa, convenios con escala y reglas, y saldo de vacaciones por período. **Implementado** (la T5b entró con B14 parte B).                                                        | B13 D, B9, B11 T1 a T3                          |
+| B18    | [`B18-cobertura-equipo.md`](./B18-cobertura-equipo.md)                   | Mapa de calor de cobertura por área, mínimos por área, fechas clave que avisan o bloquean, y aviso al cargar o aprobar una ausencia.                                                                                                                  | B13 D; B17 y B14 (costuras)                     |
+| B19    | [`B19-legajo-timeline.md`](./B19-legajo-timeline.md)                     | Historia laboral con fecha efectiva, línea de tiempo del legajo y vista "así estaba el día X"; sueldo cifrado opcional.                                                                                                                               | B22; B10 B (sueldo)                             |
+| B20    | [`B20-pulsos-onboarding-buddy.md`](./B20-pulsos-onboarding-buddy.md)     | Pulsos identificados de los días 7, 30 y 90, señal de atención temprana, panel de salud del onboarding y buddy sugerido.                                                                                                                              | B5, B13 B a D; B17 recomendado; decisión legal  |
+| B21    | [`B21-passkeys-sso.md`](./B21-passkeys-sso.md)                           | Passkeys, ingreso con Google y Microsoft, SSO obligatorio por empresa; SAML diseñado para v2.                                                                                                                                                         | B10 A3 y A4; tus pasos U1 a U4; B14 recomendado |
+| B22    | [`B22-unificacion-legajo-nomina.md`](./B22-unificacion-legajo-nomina.md) | Una sola pantalla "Personas" (lista y ficha con pestañas por permiso) en lugar de Nómina y Legajos; recorta lo que el servidor manda de más.                                                                                                          | B13                                             |
 
 ## Orden recomendado
 
@@ -99,6 +100,11 @@ la regla de "Migraciones entre bloques" de abajo.
     pestañas que usan B14, B15, B16, B17, B19 y B20, no depende de ningún bloque nuevo y su PR 1
     cierra lecturas de más (datos personales y de baja) en el servidor. Ir primero evita que
     seis bloques monten en `dashboard.records.tsx` y después haya que moverlos.
+    Estado: T0 a T11 hechos (#65, #66 y #76) con los valores por defecto; la revisión de
+    seguridad (T11) dejó dos arreglos chicos y los riesgos residuales de las decisiones 12 y 13
+    ([`B22-DESIGN.md`](../B22-DESIGN.md), sección 8). El smoke test en staging (T12) espera el
+    merge a `main`. Las pestañas y acciones de B15, B16, B17 y B20 se montan cuando esos bloques traigan
+    sus componentes ([`B22-DESIGN.md`](../B22-DESIGN.md), secciones 6 y 7).
 12. **B17 Feriados y convenios:** no necesita mails ni cron, y es lo que cuentan los días hábiles
     de B14 (escalación, saldo), B18 (días libres) y B20 (envío de pulsos). Con B17 en `main`,
     esos bloques lo usan directo en vez de dejar costuras para después.
@@ -107,12 +113,15 @@ la regla de "Migraciones entre bloques" de abajo.
     Con B17 ya mergeado, escribe la migración `20270104002000_b14_holidays_balance.sql` y usa
     el saldo por período. Para empleados reales espera a B10 D (salida de Access).
 14. **B18 Cobertura del equipo:** con B14 y B17 en `main`, su T6 (pantalla de aprobación) y su
-    T7 (feriados) corren dentro del bloque. Estado: T0 a T5 y T7 implementados; la T6 queda en
-    la rama de seguimiento `feat/b18-coverage-b14` porque B14 parte B todavía no está mergeado.
+    T7 (feriados) corren dentro del bloque. Estado: T0 a T7 implementados (la T6 en
+    `feat/b18-rest`, con B14 parte B ya en `develop`). Falta la revisión de seguridad (T9) y el
+    smoke test en staging.
 15. **B16 Plantillas de documentos con PDF:** mejora el día a día de RRHH sin bloqueo legal
     para la generación y suma las mejoras de mail. Va antes que B15 porque B15 está frenado por
     la respuesta legal, Resend Pro y las muestras reales; los dos alimentan B6 y comparten el
-    modelo de lote (dueño: B15).
+    modelo de lote (dueño: B15). Estado: T0 a T13 implementados y con revisión de seguridad
+    (T12) hecha ([`B16-DESIGN.md`](../B16-DESIGN.md)); falta el smoke test en staging con la
+    medición de CPU.
 16. **B15 Recibos con firma masiva:** se construye con `PAYSLIPS_ENABLED` apagado en producción
     hasta que tu abogado confirme que la conformidad electrónica alcanza. Crea
     `document_batches` y agrupa ahí también los envíos de B16.
@@ -120,12 +129,14 @@ la regla de "Migraciones entre bloques" de abajo.
     todas sus fuentes (B14, B15, B16, B17) y las suma en una sola T6. La parte B (sueldos)
     espera tu decisión. Se puede adelantar justo después de B22 si lo piden los pilotos: en ese
     caso cada bloque posterior suma su fuente. Estado: T0 a T8 y T10 implementados con los
-    valores por defecto (sueldos cifrados, `payroll:edit`); la T9 (revisión de seguridad) queda
-    pendiente y las fuentes de B20 y B14 parte B se suman cuando se mergeen
-    ([`B19-DESIGN.md`](../B19-DESIGN.md)).
+    valores por defecto (sueldos cifrados, `payroll:edit`) y fuentes de B20 y B14 parte B
+    sumadas y revisadas (PR #82); la T9 (revisión de seguridad) del núcleo del primer PR queda
+    pendiente ([`B19-DESIGN.md`](../B19-DESIGN.md)).
 18. **B20 Pulsos de onboarding y buddy:** usa los días libres de B17 y suma sus fuentes a la
     línea de tiempo de B19. Los pulsos identificados esperan la aprobación de tu abogado; la
-    parte D (ranking de buddy) se puede adelantar sola.
+    parte D (ranking de buddy) se puede adelantar sola. Estado: parte 1 (DB) en `develop`; parte 2
+    (T4 a T7, T9, T10, T14) implementada con los valores por defecto; quedan T11 en staging, T12 y
+    lo legal ([`B20-DESIGN.md`](../B20-DESIGN.md)).
 19. **B21 Passkeys y SSO:** depende de tus pasos U1 a U4 (apps de Google y Microsoft, cuentas de
     prueba) y del dominio definitivo. Va después de B14 para hacer una sola vez los cruces del
     portal (`finishSignIn`, `accept_portal`, `sso_satisfied`). La parte A (passkeys) se puede

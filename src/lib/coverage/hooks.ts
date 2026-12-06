@@ -14,6 +14,7 @@ import {
   coverageGridQueryOptions,
   coverageKeys,
   coverageRulesQueryOptions,
+  requestCoverageQueryOptions,
 } from "./queries";
 import type { CoverageBlackoutInput, CoverageRuleInput } from "./schemas";
 import type { CoverageCheckInput, CoverageGroupKind } from "./types";
@@ -122,4 +123,12 @@ export function useCoverageBlackoutMutations() {
     onSuccess: invalidate,
   });
   return { save, remove };
+}
+
+/** Coverage of a pending B14 request; takes the org explicitly (also used in the portal). */
+export function useRequestCoverage(orgId: string, id: string | null, scope: "portal" | "hr") {
+  return useQuery({
+    ...requestCoverageQueryOptions(orgId, id ?? "", scope),
+    enabled: !!orgId && !!id,
+  });
 }

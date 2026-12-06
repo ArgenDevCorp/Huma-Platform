@@ -14,6 +14,7 @@ import {
   balancesInput,
   createAbsenceInput,
   listAbsencesInput,
+  previewAbsenceInput,
   rangeInput,
   updateAbsenceInput,
   upsertAbsenceTypeInput,
@@ -152,4 +153,17 @@ export const getAbsentPanelFn = createServerFn({ method: "GET" })
   .validator(validate(absentPanelInput))
   .handler(({ data, context }) =>
     withAbsences(context.session, ["home"], "view", (s, ctx) => s.getAbsentPanel(ctx, data)),
+  );
+
+/**
+ * Preview of an absence (B17 decision 20): writers (absences, records or payroll edit) or
+ * absences:view. The balance part only with absences:view (checked in the service).
+ */
+export const previewAbsenceDaysFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validate(previewAbsenceInput))
+  .handler(({ data, context }) =>
+    withAbsences(context.session, [...WRITERS, "absences"], "view", (s, ctx) =>
+      s.previewAbsenceDays(ctx, data),
+    ),
   );

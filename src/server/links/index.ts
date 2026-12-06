@@ -12,7 +12,9 @@ export type LinkPurpose =
   | "survey"
   | "signature"
   | "buddy_kit"
-  | "portal_invite";
+  | "portal_invite"
+  | "absence_action"
+  | "pulse";
 
 const NONCE = /^[A-Za-z0-9_-]{22}$/;
 

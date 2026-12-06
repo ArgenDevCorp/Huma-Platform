@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { HrRequestsTab } from "@/components/absence-requests/hr-requests-tab";
 import { CoverageHeatmap } from "@/components/coverage/coverage-heatmap";
 import { AbsenceDialog } from "@/components/absences/absence-dialog";
 import { AbsenceList } from "@/components/absences/absence-list";
@@ -20,6 +21,7 @@ import {
   useAbsenceAccess,
   useAbsenceTypes,
   useAbsences,
+  useDebounced,
   useVacationBalances,
 } from "@/lib/absences/hooks";
 import {
@@ -64,7 +66,7 @@ export const Route = createFileRoute("/dashboard/absences")({
 
 function AbsencesPage() {
   const { t } = useT();
-  const { canView, canWrite } = useAbsenceAccess();
+  const { canView, canWrite, canManageTypes } = useAbsenceAccess();
   const today = useOrgToday();
   const initial = monthRange(today);
   const [from, setFrom] = useState(initial.from);
@@ -88,7 +90,14 @@ function AbsencesPage() {
   const types = useAbsenceTypes(canView);
   const validRange = from <= to;
   const absences = useAbsences(from, to, undefined, canView && validRange);
-  const balances = useVacationBalances(year, undefined, canView);
+  const [balancePage, setBalancePage] = useState(0);
+  const balanceSearch = useDebounced(search.trim(), 300);
+  const balances = useVacationBalances(year, undefined, canView, {
+    page: balancePage,
+    departmentId: department || null,
+    search: balanceSearch,
+  });
+  useEffect(() => setBalancePage(0), [year, department, balanceSearch]);
 
   const employees = useMemo(
     () =>
@@ -110,15 +119,15 @@ function AbsencesPage() {
     );
   }, [absences.data, search, showCancelled, department, typeFilter]);
 
-  const balanceRows = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase();
-    const deptName = catalog.departments.find((d) => d.id === department)?.name;
-    return (balances.data?.balances ?? []).filter(
-      (b) =>
-        (!deptName || b.departmentName === deptName) &&
-        (!q || b.employeeName.toLocaleLowerCase().includes(q)),
-    );
-  }, [balances.data, search, department, catalog.departments]);
+  // Filtered and paged by the server (50 people per page, Workers subrequest budget).
+  const balanceRows = useMemo(
+    () => (balances.data?.balances ?? []).map((b) => ({ person: b, period: b.period })),
+    [balances.data],
+  );
+  const balancePages = Math.max(
+    1,
+    Math.ceil((balances.data?.total ?? 0) / (balances.data?.pageSize ?? 50)),
+  );
 
   if (!canView) {
     return (
@@ -175,6 +184,7 @@ function AbsencesPage() {
           <TabsTrigger value="list">{t("absences.tabs.list")}</TabsTrigger>
           <TabsTrigger value="balances">{t("absences.tabs.balances")}</TabsTrigger>
           <TabsTrigger value="coverage">{t("coverage.view")}</TabsTrigger>
+          <TabsTrigger value="requests">{t("absenceRequestsHr.tab")}</TabsTrigger>
         </TabsList>
         <TabsContent value="list" className="mt-4">
           <Card className="space-y-4 p-4">
@@ -277,7 +287,44 @@ function AbsencesPage() {
                 {t("absences.balances.loadError")}
               </p>
             ) : (
-              <BalanceTable balances={balanceRows} adjustments={balances.data?.adjustments ?? []} />
+              <>
+                <BalanceTable
+                  rows={balanceRows}
+                  adjustments={balances.data?.adjustments ?? []}
+                  ledgerStartYear={balances.data?.ledgerStartYear}
+                  ledgerSpan={balances.data?.ledgerSpan}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="text-muted-foreground">
+                    {t("absences.ledger.total", { count: balances.data?.total ?? 0 })}
+                  </span>
+                  {balancePages > 1 && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={balancePage === 0 || balances.isFetching}
+                        onClick={() => setBalancePage((p) => Math.max(0, p - 1))}
+                      >
+                        {t("absences.ledger.prev")}
+                      </Button>
+                      <span>
+                        {t("absences.ledger.page", { page: balancePage + 1, pages: balancePages })}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={balancePage + 1 >= balancePages || balances.isFetching}
+                        onClick={() => setBalancePage((p) => p + 1)}
+                      >
+                        {t("absences.ledger.next")}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </Card>
         </TabsContent>
@@ -287,6 +334,15 @@ function AbsencesPage() {
             locations={catalog.locations}
             initialMonth={{ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) - 1 }}
             today={today}
+          />
+        </TabsContent>
+        <TabsContent value="requests" className="mt-4">
+          <HrRequestsTab
+            orgId={orgId}
+            canEdit={canManageTypes}
+            types={typeList}
+            departments={catalog.departments}
+            employees={employees}
           />
         </TabsContent>
       </Tabs>

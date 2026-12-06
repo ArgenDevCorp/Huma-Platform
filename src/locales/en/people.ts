@@ -22,6 +22,18 @@ export default {
     effective_before_last_change:
       "The date is before the last recorded change of that field. Use 'Add past change' in History.",
     compensation_duplicate_day: "There is already a salary for that date.",
+    request_overlap: "There is already a pending request on those dates.",
+    notice_too_short: "The request does not meet the minimum notice of that absence type.",
+    below_min_days:
+      "The request is shorter than the minimum days of that type. Ask HR if you need fewer.",
+    over_balance: "The request exceeds the available days.",
+    self_approval: "You cannot approve your own request.",
+    portal_disabled: "Your company has not enabled absence requests yet.",
+    too_many_pending:
+      "You have too many pending requests. Wait for them to be resolved or withdraw one.",
+    rate_limited: "Too many attempts. Try again in a few minutes.",
+    blackout_blocked: "Those dates are blocked by the company.",
+    delegation_overlap: "There is already a delegation in force on those dates.",
     failed: "We couldn't complete the operation. Please try again.",
     encryption_unavailable:
       "Sensitive data is not available right now. The rest of the record works normally.",

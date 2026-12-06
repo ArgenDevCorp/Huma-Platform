@@ -124,6 +124,28 @@ async function sendPasswordReset(email: string): Promise<void> {
   if (error && !isRateLimited(error)) console.error("password reset request failed", error.code);
 }
 
+/**
+ * B21 decision 21 bis: "Crear contraseña" after an identity link reset the credentials. Sends
+ * the recovery mail to the signed-in user's own address (no Turnstile: the session is the
+ * proof), limited to 3 per hour per user.
+ */
+export async function sendOwnPasswordSetup(
+  session: Session,
+): Promise<Result<"rate_limited" | "failed">> {
+  let allowed = false;
+  try {
+    allowed = await consumeRateLimit(createAdminClient(), "auth-own-reset", session.user.id, [
+      { max: 3, windowSeconds: 3600 },
+    ]);
+  } catch {
+    console.error("auth.own_reset.rate_limit_error");
+    return { ok: false, error: "failed" };
+  }
+  if (!allowed) return { ok: false, error: "rate_limited" };
+  await sendPasswordReset(session.user.email);
+  return { ok: true };
+}
+
 export type ResetError = "invalid_link" | "weak_password" | "rate_limited" | "failed";
 
 /**
@@ -232,7 +254,13 @@ async function findPendingInvitation(token: string): Promise<InvitationRow | nul
   return row;
 }
 
-export type InvitationPreview = { email: string; organizationName: string; role: MemberRole };
+export type InvitationPreview = {
+  email: string;
+  organizationName: string;
+  role: MemberRole;
+  /** B21 part C: the organization requires SSO; accept only with these providers. */
+  ssoProviders: ("google" | "microsoft")[] | null;
+};
 
 export async function previewInvitation(token: string): Promise<InvitationPreview | null> {
   // Token lookups per IP: an over-limit answer looks like an invalid link.
@@ -250,9 +278,16 @@ export async function previewInvitation(token: string): Promise<InvitationPrevie
     return null;
   }
   const row = await findPendingInvitation(token);
-  return row
-    ? { email: row.email, organizationName: row.organizations?.name ?? "", role: row.role }
-    : null;
+  if (!row) return null;
+  const { orgSsoProviders } = await import("./sso-policy");
+  const ssoProviders =
+    row.role === "owner" ? null : await orgSsoProviders(row.organization_id).catch(() => null);
+  return {
+    email: row.email,
+    organizationName: row.organizations?.name ?? "",
+    role: row.role,
+    ssoProviders,
+  };
 }
 
 export type AcceptError =
@@ -261,6 +296,7 @@ export type AcceptError =
   | "existing_account_password"
   | "already_member"
   | "weak_password"
+  | "sso_required"
   | LimitError;
 
 export async function acceptInvitation(input: {
@@ -290,6 +326,12 @@ async function acceptInvitationUnguarded(input: {
   const invitation = await findPendingInvitation(input.token);
   if (!invitation) return { ok: false, error: "invalid_invitation" };
   const email = invitation.email.toLowerCase();
+  // B21 decision 30: an organization that requires SSO only accepts with its provider.
+  if (invitation.role !== "owner") {
+    const { orgSsoProviders } = await import("./sso-policy");
+    const sso = await orgSsoProviders(invitation.organization_id).catch(() => [] as const);
+    if (sso !== null) return { ok: false, error: "sso_required" };
+  }
 
   // Someone already signed in as a different person must not consume this invite.
   const current = await getSession().catch(() => null);
@@ -331,16 +373,35 @@ async function acceptInvitationUnguarded(input: {
     userId = created.data.user.id;
     createdUser = true;
   } else if (created.error?.code === "email_exists") {
-    // Existing account: link it only if the person proves they own it.
-    const signIn = await createAuthClient().auth.signInWithPassword({
-      email,
-      password: input.password,
-    });
-    if (signIn.error || !signIn.data.user) {
-      await unclaim();
-      return { ok: false, error: "existing_account_password" };
+    // B21 decision 20 (b): a user pre-created without password by an unfinished OAuth
+    // acceptance gets this password, so nobody can block an invitation of someone else by
+    // starting an OAuth flow with it.
+    const placeholderId = await placeholderForEmail(email);
+    if (placeholderId) {
+      const { error } = await admin.auth.admin.updateUserById(placeholderId, {
+        password: input.password,
+        app_metadata: { huma_placeholder: null },
+        user_metadata: { first_name: input.firstName, last_name: input.lastName, locale: "es" },
+      });
+      if (error) {
+        await unclaim();
+        if (error.code === "weak_password") return { ok: false, error: "weak_password" };
+        console.error("accept invitation: placeholder update failed", error.code);
+        return { ok: false, error: "failed" };
+      }
+      userId = placeholderId;
+    } else {
+      // Existing account: link it only if the person proves they own it.
+      const signIn = await createAuthClient().auth.signInWithPassword({
+        email,
+        password: input.password,
+      });
+      if (signIn.error || !signIn.data.user) {
+        await unclaim();
+        return { ok: false, error: "existing_account_password" };
+      }
+      userId = signIn.data.user.id;
     }
-    userId = signIn.data.user.id;
   } else {
     await unclaim();
     if (created.error?.code === "weak_password") return { ok: false, error: "weak_password" };
@@ -348,6 +409,54 @@ async function acceptInvitationUnguarded(input: {
     return { ok: false, error: "failed" };
   }
 
+  const granted = await grantInvitation({
+    invitation,
+    userId,
+    createdUser,
+    method: "password",
+    unclaim,
+  });
+  if (!granted.ok) return granted;
+
+  const signIn = await createAuthClient().auth.signInWithPassword({
+    email,
+    password: input.password,
+  });
+  if (signIn.data.session) {
+    writeTokens(signIn.data.session);
+    writeActiveOrg(invitation.organization_id);
+  }
+  return { ok: true };
+}
+
+/** B21 decision 20: the id of a pre-created user without access for this email, if any. */
+export async function placeholderForEmail(email: string): Promise<string | null> {
+  const { data, error } = await createAdminClient().rpc("auth_placeholder_for_email", {
+    p_email: email,
+  });
+  if (error) {
+    console.error("auth.placeholder_lookup_failed", error.code);
+    return null;
+  }
+  return typeof data === "string" ? data : null;
+}
+
+export type AcceptMethod = "password" | "google" | "microsoft";
+
+/**
+ * Membership, initial permissions and audit for a claimed invitation, with the same
+ * compensation as before B21: if anything fails, nothing of the acceptance remains (the
+ * invitation is unclaimed and a user created for it is deleted).
+ */
+async function grantInvitation(input: {
+  invitation: InvitationRow;
+  userId: string;
+  createdUser: boolean;
+  method: AcceptMethod;
+  unclaim: () => Promise<void>;
+}): Promise<Result<AcceptError>> {
+  const { invitation, userId, createdUser, unclaim } = input;
+  const admin = createAdminClient();
   const rollbackUser = async () => {
     if (createdUser) await admin.auth.admin.deleteUser(userId);
   };
@@ -389,18 +498,69 @@ async function acceptInvitationUnguarded(input: {
       role: invitation.role,
       membership_id: membership.data.id,
       new_user: createdUser,
+      method: input.method,
       permissions: Object.fromEntries(rows.map((r) => [r.module, r.access])),
     },
   });
+  return { ok: true };
+}
 
-  const signIn = await createAuthClient().auth.signInWithPassword({
-    email,
-    password: input.password,
-  });
-  if (signIn.data.session) {
-    writeTokens(signIn.data.session);
-    writeActiveOrg(invitation.organization_id);
+/** A pending invitation by id (OAuth callback: the cookie keeps the id, never the token). */
+export async function findPendingInvitationById(id: string): Promise<InvitationRow | null> {
+  const { data, error } = await createAdminClient()
+    .from("invitations")
+    .select(
+      "id, organization_id, email, role, expires_at, accepted_at, revoked_at, module_permissions, organizations(name)",
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    console.error("invitation lookup failed", error.message);
+    return null;
   }
+  const row = data as unknown as InvitationRow | null;
+  if (!row || row.accepted_at || row.revoked_at) return null;
+  if (new Date(row.expires_at).getTime() <= Date.now()) return null;
+  return row;
+}
+
+export { findPendingInvitation, type InvitationRow };
+
+/**
+ * B21 T6: shared core for accepting without password (OAuth callback). Claims atomically, then
+ * membership, permissions, audit and compensation like the password path, and removes the
+ * placeholder mark (decision 20).
+ */
+export async function claimInvitationForUser(input: {
+  invitation: InvitationRow;
+  userId: string;
+  createdUser: boolean;
+  method: AcceptMethod;
+}): Promise<Result<AcceptError>> {
+  const admin = createAdminClient();
+  const nowIso = new Date().toISOString();
+  const claimed = await admin
+    .from("invitations")
+    .update({ accepted_at: nowIso })
+    .eq("id", input.invitation.id)
+    .is("accepted_at", null)
+    .is("revoked_at", null)
+    .gt("expires_at", nowIso)
+    .select("id");
+  if (claimed.error || !claimed.data?.length) return { ok: false, error: "invalid_invitation" };
+  const unclaim = async () => {
+    await admin
+      .from("invitations")
+      .update({ accepted_at: null })
+      .eq("id", input.invitation.id)
+      .eq("accepted_at", nowIso);
+  };
+  const granted = await grantInvitation({ ...input, unclaim });
+  if (!granted.ok) return granted;
+  const { error } = await admin.auth.admin.updateUserById(input.userId, {
+    app_metadata: { huma_placeholder: null },
+  });
+  if (error) console.error("auth.placeholder_unmark_failed", error.code);
   return { ok: true };
 }
 

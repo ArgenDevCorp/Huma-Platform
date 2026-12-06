@@ -9,6 +9,7 @@ import esEmail from "@/locales/es/email";
 import type { RenderContext } from "./context";
 import { leaderAlertParts } from "./leader-alert-render";
 import {
+  expandBlocks,
   fillHtmlVariables,
   htmlToText,
   isHtmlBody,
@@ -406,6 +407,162 @@ ${message}`,
         ],
       };
     }
+    case "absence_request_pending":
+    case "absence_request_reminder":
+    case "absence_request_decided":
+    case "absence_notice":
+    case "absence_cancelled": {
+      // B14 part B: variables merged by the queue (absence_request_render_vars). Never notes,
+      // and never the type of a notice (it may be a sick leave).
+      const t = c.absenceRequest;
+      const p = ctx.params;
+      const requester = headerSafe(str(p.requesterName), 160);
+      const from = formatDay(str(p.startOn), lang);
+      const to = formatDay(str(p.endOn), lang);
+      const range =
+        from && to && from !== to
+          ? interpolate(t.range, { from, to })
+          : interpolate(t.oneDay, { from: from || to });
+      const isNotice = p.requestKind === "notice" || ctx.kind === "absence_notice";
+      const type = (!isNotice && headerSafe(str(p.typeName), 60)) || t.absenceFallback;
+      const vars = { requester, type, range, company };
+      const halfNote = p.halfDay && p.halfDay !== "none" ? [t.halfDay] : [];
+      const onBehalf = headerSafe(str(p.onBehalfOfName), 160);
+      const portal = { label: t.portalCta, url: new URL("/portal", opts.appUrl).toString() };
+      if (ctx.kind === "absence_request_pending" || ctx.kind === "absence_request_reminder") {
+        const reminder = ctx.kind === "absence_request_reminder";
+        return {
+          subject: interpolate(reminder ? t.reminderSubject : t.pendingSubject, vars),
+          greeting: true,
+          paragraphs: [
+            interpolate(reminder ? t.reminderBody : t.pendingBody, vars),
+            ...halfNote,
+            ...(onBehalf ? [interpolate(t.onBehalf, { name: onBehalf })] : []),
+            ...(opts.linkUrl || p.hrQueue === true ? [] : [t.pendingNoLink]),
+          ],
+          cta: opts.linkUrl
+            ? { label: t.pendingCta, url: opts.linkUrl }
+            : p.hrQueue === true
+              ? { label: t.pendingCta, url: new URL("/dashboard/absences", opts.appUrl).toString() }
+              : { ...portal, url: new URL("/portal/team", opts.appUrl).toString() },
+          note: opts.linkUrl && expires ? interpolate(t.linkExpires, { date: expires }) : undefined,
+        };
+      }
+      if (ctx.kind === "absence_request_decided") {
+        const decider = headerSafe(str(p.deciderName), 160) || t.deciderFallback;
+        const comment = str(p.decisionComment).slice(0, 500).trim();
+        const status = str(p.status);
+        const [subject, body] =
+          status === "approved"
+            ? [t.approvedSubject, t.approvedBody]
+            : status === "rejected"
+              ? [t.rejectedSubject, t.rejectedBody]
+              : [t.cancelledByHrSubject, t.cancelledByHrBody];
+        return {
+          subject: interpolate(subject, vars),
+          greeting: true,
+          paragraphs: [
+            interpolate(body, { ...vars, decider }),
+            ...(comment ? [interpolate(t.comment, { comment })] : []),
+          ],
+          cta: { ...portal, url: new URL("/portal/requests", opts.appUrl).toString() },
+        };
+      }
+      if (ctx.kind === "absence_notice") {
+        return {
+          subject: interpolate(t.noticeSubject, vars),
+          greeting: true,
+          paragraphs: [interpolate(t.noticeBody, vars), ...halfNote],
+          cta: { ...portal, url: new URL("/portal/team", opts.appUrl).toString() },
+        };
+      }
+      return {
+        subject: interpolate(t.cancelledSubject, vars),
+        greeting: true,
+        paragraphs: [interpolate(t.cancelledBody, vars)],
+        cta: { ...portal, url: new URL("/portal/team", opts.appUrl).toString() },
+      };
+    }
+    case "onboarding_pulse":
+    case "onboarding_pulse_reminder": {
+      // B20: identified check-in. Never answers; names were cleaned by the database and are
+      // escaped by the layout (subjects go through headerSafe).
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      const t = c.onboardingPulse;
+      const p = ctx.params;
+      const stageKey = str(p.stage) as keyof typeof t.stages;
+      const stage = t.stages[stageKey] ?? t.stages.first_week;
+      const about = str(p.audience) !== "new_hire";
+      const name = headerSafe(str(p.subjectFirstName), 60) || t.nameFallback;
+      const vars = { company, stage, name };
+      const pulseExpires = formatDate(str(p.expiresAt) || ctx.link?.expiresAt || null, lang, tz);
+      const reminder = ctx.kind === "onboarding_pulse_reminder";
+      const r = c.onboardingPulseReminder;
+      return {
+        subject: interpolate(
+          reminder
+            ? about
+              ? r.subjectAbout
+              : r.subjectNewHire
+            : about
+              ? t.subjectAbout
+              : t.subjectNewHire,
+          vars,
+        ),
+        greeting: true,
+        paragraphs: [
+          ...(reminder ? [r.body] : []),
+          interpolate(about ? t.bodyAbout : t.bodyNewHire, vars),
+          interpolate(about ? t.noticeAbout : t.noticeNewHire, vars),
+        ],
+        cta: { label: t.cta, url: opts.linkUrl },
+        note: pulseExpires ? interpolate(t.expires, { date: pulseExpires }) : undefined,
+      };
+    }
+    case "onboarding_help_requested": {
+      // B20: names only (never answers, reasons or comments).
+      const t = c.onboardingHelp;
+      const name = headerSafe(
+        [str(ctx.params.employeeFirstName), str(ctx.params.employeeLastName)].join(" "),
+        160,
+      );
+      return {
+        subject: name ? interpolate(t.subject, { name }) : t.bodyNoName,
+        greeting: true,
+        paragraphs: [name ? interpolate(t.body, { name }) : t.bodyNoName],
+        cta: { label: t.cta, url: new URL("/dashboard/onboarding-health", opts.appUrl).toString() },
+        note: interpolate(t.note, { company }),
+      };
+    }
+    case "onboarding_digest": {
+      // B20: counts and up to 10 names with the escalation reason in words.
+      const t = c.onboardingDigest;
+      const counts = obj(ctx.params.counts);
+      const num = (v: unknown) => String(Math.max(0, Math.floor(Number(v) || 0)));
+      const items = Array.isArray(ctx.params.items)
+        ? ctx.params.items.slice(0, 10).flatMap((i) => {
+            const o = obj(i);
+            const name = headerSafe(str(o.name), 160);
+            const reason = t.reasons[str(o.reason) as keyof typeof t.reasons];
+            return name && reason ? [`• ${name}: ${reason}`] : [];
+          })
+        : [];
+      return {
+        subject: interpolate(t.subject, { company }),
+        greeting: true,
+        paragraphs: [
+          interpolate(t.intro, { company }),
+          [
+            interpolate(t.countCheckIn, { count: num(counts.checkIn) }),
+            interpolate(t.countOverdue, { count: num(counts.overdue) }),
+            interpolate(t.countNoBuddy, { count: num(counts.noBuddy) }),
+          ].join("\n"),
+          ...(items.length ? [[t.itemsTitle, ...items].join("\n")] : []),
+        ],
+        cta: { label: t.cta, url: new URL("/dashboard/onboarding-health", opts.appUrl).toString() },
+        note: t.note,
+      };
+    }
     case "document_reminder": {
       const document = headerSafe(str(vars.documento ?? ctx.params.documentTitle), 200);
       return {
@@ -435,6 +592,24 @@ ${message}`,
         cta: {
           label: c.preboardingSubmitted.cta,
           url: new URL("/dashboard/onboarding", opts.appUrl).toString(),
+        },
+      };
+    }
+    case "security_passkey_added": {
+      // B21 T2b: the passkey name is user text; the layout escapes every paragraph.
+      const name = headerSafe(str(ctx.params.passkeyName), 120);
+      return {
+        subject: c.securityPasskeyAdded.subject,
+        greeting: true,
+        paragraphs: [
+          name
+            ? interpolate(c.securityPasskeyAdded.body, { name })
+            : c.securityPasskeyAdded.bodyNoName,
+          c.securityPasskeyAdded.warning,
+        ],
+        cta: {
+          label: c.securityPasskeyAdded.cta,
+          url: new URL("/dashboard/account", opts.appUrl).toString(),
         },
       };
     }
@@ -478,6 +653,12 @@ ${message}`,
   }
 }
 
+const TEST_PREFIX = { es: "[Prueba] ", en: "[Test] " } as const;
+
+function variablesUsed(text: string): string[] {
+  return [...new Set([...text.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)].map((m) => m[1]))];
+}
+
 function templateParts(
   ctx: RenderContext,
   lang: "es" | "en",
@@ -497,10 +678,21 @@ function templateParts(
     vars[k] = value;
   }
   vars.empresa = company;
-  const subject = fillTemplate(template.subject, vars);
+  const test = ctx.kind === "template_test";
+  if (test) {
+    // B16: a test send to the editor shows each variable without data as [variable].
+    for (const k of variablesUsed(
+      `${template.subject} ${template.body} ${Object.values(ctx.blocks).join(" ")}`,
+    )) {
+      if (!vars[k]) vars[k] = `[${k}]`;
+    }
+  }
+  const subject = (test ? TEST_PREFIX[lang] : "") + fillTemplate(template.subject, vars);
   if (isHtmlBody(template.body)) {
-    // Sanitized again here: the stored HTML may not have gone through the server function.
-    const html = fillHtmlVariables(sanitizeTemplateHtml(template.body, { email: true }), vars);
+    // B16: company blocks are expanded first (live content); then sanitized again here: the
+    // stored HTML may not have gone through the server function.
+    const expanded = expandBlocks(template.body, ctx.blocks);
+    const html = fillHtmlVariables(sanitizeTemplateHtml(expanded, { email: true }), vars);
     return { subject, paragraphs: [htmlToText(html)], html };
   }
   return { subject, paragraphs: [fillTemplate(template.body, vars)] };
@@ -565,7 +757,7 @@ export function renderEmail(ctx: RenderContext, opts: RenderOptions): RenderedEm
   const lang = pickLang(ctx);
   const company = companyName(ctx);
   const parts =
-    ctx.kind === "template" || ctx.kind === "automation"
+    ctx.kind === "template" || ctx.kind === "automation" || ctx.kind === "template_test"
       ? templateParts(ctx, lang, company, opts)
       : systemParts(ctx, lang, company, opts);
   const frame: Frame = {

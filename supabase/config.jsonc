@@ -319,12 +319,30 @@
           "subject": "Restablecé tu contraseña de HUMA",
           "content_path": "./supabase/templates/recovery.html",
         },
+        // B21 T13: email code sign-in (off unless AUTH_METHODS includes email_code). Shows the
+        // 6-digit {{ .Token }} only, never a link. Staging/production: same text in the dashboard.
+        "magic_link": {
+          "subject": "Tu código para ingresar a HUMA",
+          "content_path": "./supabase/templates/magic_link.html",
+        },
       },
       "notification": {
         "password_changed": {
           "enabled": true,
           "subject": "Tu contraseña de HUMA cambió",
           "content_path": "./supabase/templates/password_changed_notification.html",
+        },
+        // B21 decision 7 (P7): Supabase sends these itself; the passkey notice goes through the
+        // B4 queue (security_passkey_added). Staging and production: same texts in the dashboard.
+        "identity_linked": {
+          "enabled": true,
+          "subject": "Vinculaste una cuenta nueva a HUMA",
+          "content_path": "./supabase/templates/identity_linked_notification.html",
+        },
+        "mfa_factor_enrolled": {
+          "enabled": true,
+          "subject": "Activaste la verificación en dos pasos en HUMA",
+          "content_path": "./supabase/templates/mfa_factor_enrolled_notification.html",
         },
       },
 

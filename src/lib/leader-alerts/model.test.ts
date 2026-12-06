@@ -45,3 +45,20 @@ describe("formatSentAt", () => {
     expect(formatSentAt("2026-12-05T12:16:00Z", "Not/AZone")).toBe("2026-12-05 12:16");
   });
 });
+
+describe("B20 onboarding_check_in milestone", () => {
+  it("is a milestone with its catalog key and no days in advance", async () => {
+    const m = await import("./model");
+    expect(m.LEADER_MILESTONES).toContain("onboarding_check_in");
+    expect(m.LEADER_CATALOG_KEY.onboarding_check_in).toBe("leader_onboarding_check_in");
+    expect(m.LEADER_EVENT_MILESTONES).toEqual(["onboarding_check_in"]);
+  });
+  it("has a built-in mail without answers or the word risk", async () => {
+    const es = (await import("@/locales/es/leaderAlerts")).default;
+    const en = (await import("@/locales/en/leaderAlerts")).default;
+    for (const c of [es, en]) {
+      const mail = c.mail.onboarding_check_in;
+      expect(`${mail.subject} ${mail.body}`).not.toMatch(/riesgo|risk/i);
+    }
+  });
+});

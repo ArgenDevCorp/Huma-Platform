@@ -38,6 +38,17 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
       if (/\bemail_quota_exceeded\b/.test(text)) return "email_quota_exceeded";
       if (/\baffects_current\b/.test(text)) return "affects_current";
       if (/\beffective_before_last_change\b/.test(text)) return "effective_before_last_change";
+      // B14 part B: absence requests.
+      if (/\brequest_overlap\b/.test(text)) return "request_overlap";
+      if (/\bnotice_too_short\b/.test(text)) return "notice_too_short";
+      if (/\bbelow_min_days\b/.test(text)) return "below_min_days";
+      if (/\bover_balance\b/.test(text)) return "over_balance";
+      if (/\bself_approval\b/.test(text)) return "self_approval";
+      if (/\bportal_disabled\b/.test(text)) return "portal_disabled";
+      if (/\btoo_many_pending\b/.test(text)) return "too_many_pending";
+      if (/\brate_limited\b/.test(text)) return "rate_limited";
+      if (/\bblackout_blocked\b/.test(text)) return "blackout_blocked";
+      if (/\bdelegation_overlap\b/.test(text)) return "delegation_overlap";
       if (/\balready_voided\b/.test(text)) return "invalid_transition";
       return "invalid";
     case "23505":

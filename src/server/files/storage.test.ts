@@ -5,7 +5,8 @@ vi.mock("../supabase", () => ({
   createAdminClient: () => ({ storage: { from: () => ({ upload }) } }),
 }));
 
-const { documentObjectPath, employeeObjectPath, uploadObject } = await import("./storage");
+const { documentObjectPath, employeeObjectPath, payslipObjectPath, uploadObject } =
+  await import("./storage");
 
 const ORG = "10000000-0000-0000-0000-000000000001";
 const EMP = "50000000-0000-0000-0000-0000000000a1";
@@ -15,6 +16,7 @@ describe("object paths", () => {
   it("builds the layout the RPC and the stored_files check expect", () => {
     expect(employeeObjectPath(ORG, EMP, FILE)).toBe(`${ORG}/employees/${EMP}/${FILE}`);
     expect(documentObjectPath(ORG, FILE)).toBe(`${ORG}/documents/${FILE}`);
+    expect(payslipObjectPath(ORG, FILE)).toBe(`${ORG}/payslips/${FILE}`);
   });
 
   it("lowercases uuids like Postgres uuid::text", () => {

@@ -13,7 +13,13 @@ export const FILE_SCAN_STATUSES = [
 ] as const;
 export type FileScanStatus = (typeof FILE_SCAN_STATUSES)[number];
 
-export const EMPLOYEE_FILE_SOURCES = ["record", "signature", "preboarding", "absence"] as const;
+export const EMPLOYEE_FILE_SOURCES = [
+  "record",
+  "signature",
+  "preboarding",
+  "absence",
+  "generated",
+] as const;
 export type EmployeeFileSource = (typeof EMPLOYEE_FILE_SOURCES)[number];
 
 export type EmployeeFileRow = {
@@ -86,7 +92,20 @@ export type DocumentRow = {
   viewedAt?: string;
 };
 
-export const ORG_NOTIFICATION_KINDS = ["preboarding_submitted"] as const;
+/** Kinds the client renders; unknown kinds are ignored (B14 generalized the bell). */
+export const ORG_NOTIFICATION_KINDS = [
+  "preboarding_submitted",
+  "absence_request_hr",
+  "absence_notice",
+  // B15 (decision 31): payslip rejections (module payslips) and plain B6 rejections too.
+  "document_declined",
+  "payslip_batch_sent",
+  // B20: onboarding attention (check_in without a name; overdue_tasks / no_buddy with it).
+  "onboarding_attention",
+] as const;
+
+export const ONBOARDING_ATTENTION_REASONS = ["check_in", "overdue_tasks", "no_buddy"] as const;
+export type OnboardingAttentionReason = (typeof ONBOARDING_ATTENTION_REASONS)[number];
 export type OrgNotificationKind = (typeof ORG_NOTIFICATION_KINDS)[number];
 
 export type OrgNotificationRow = {
@@ -94,7 +113,22 @@ export type OrgNotificationRow = {
   kind: OrgNotificationKind;
   employeeId: string | null;
   /** Data for the i18n message, never rendered text: `{ employeeName, files, fields }`. */
-  params: { employeeName?: string; files?: number; fields?: number };
+  params: {
+    employeeName?: string;
+    files?: number;
+    fields?: number;
+    /** B14: dates of the request or notice (never the absence type). */
+    startOn?: string;
+    endOn?: string;
+    /** B15: document name, batch and dispatch counters (never amounts). */
+    documentName?: string;
+    batchId?: string;
+    label?: string;
+    dispatched?: number;
+    failed?: number;
+    /** B20: reason of an `onboarding_attention` notice. */
+    reason?: OnboardingAttentionReason;
+  };
   createdAt: string;
   read: boolean;
 };

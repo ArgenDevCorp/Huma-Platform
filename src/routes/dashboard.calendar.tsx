@@ -39,6 +39,8 @@ import {
   Flag,
 } from "lucide-react";
 import { useCalendarAbsences } from "@/lib/absences/hooks";
+import { useCalendarHolidays } from "@/lib/holidays/hooks";
+import { holidayCalendarEvents } from "@/lib/calendar/holidays";
 import type { AbsenceSlot } from "@/lib/absences/types";
 import { absenceTypeLabel } from "@/components/absences/shared";
 import { CoverageHeatmap } from "@/components/coverage/coverage-heatmap";
@@ -110,7 +112,8 @@ type EventType =
   | "exit"
   | "company"
   | "absence"
-  | "blackout";
+  | "blackout"
+  | "holiday";
 
 type CalEvent = {
   id: string;
@@ -179,6 +182,14 @@ const TYPE_META: Record<
     bg: "#D9D2E9",
     icon: CalendarOff,
   },
+  // B17: holidays and days off are a read-only source (catalog, company and agreement days).
+  holiday: {
+    labelKey: "calendar.holidays.filter",
+    emoji: "🇦🇷",
+    color: "#3A1747",
+    bg: "#BFE3C0",
+    icon: CalendarOff,
+  },
   // B18: key dates are a read-only source (coverage_blackouts, never copied to company_events).
   blackout: {
     labelKey: "coverage.calendar.blackoutChip",
@@ -191,7 +202,7 @@ const TYPE_META: Record<
 
 /** Types an editor can pick for a company event (absences come from their own module). */
 const EDITABLE_TYPES = (Object.keys(TYPE_META) as EventType[]).filter(
-  (k) => k !== "absence" && k !== "blackout",
+  (k) => k !== "absence" && k !== "blackout" && k !== "holiday",
 );
 
 /** Calendar event of a key date (B18): id without anything after the uuid (not a person). */
@@ -273,7 +284,10 @@ function fromCompanyEvent(e: CompanyEvent): CalEvent {
 function toEventInput(ev: CalEvent, stored?: CompanyEvent): CompanyEventInput {
   return {
     title: ev.title.trim(),
-    kind: ev.type === "absence" || ev.type === "blackout" ? "company" : ev.type,
+    kind:
+      ev.type === "absence" || ev.type === "blackout" || ev.type === "holiday"
+        ? "company"
+        : ev.type,
     startsOn: ev.date,
     endsOn: ev.endDate && ev.endDate !== ev.date ? ev.endDate : null,
     audience: ev.team?.trim() || null,
@@ -294,6 +308,7 @@ const MAIL_TEMPLATE_BY_TYPE: Record<EventType, string | null> = {
   company: "event",
   absence: null,
   blackout: null,
+  holiday: null,
 };
 
 const UUID_IN_ID = /^[a-zA-Z]+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-/;
@@ -384,8 +399,11 @@ function CalendarContent() {
       "company",
       "absence",
       "blackout",
+      "holiday",
     ]),
   );
+  // B17: location filter of the holidays ("" = all locations).
+  const [holidayLocation, setHolidayLocation] = useState("");
   const blackoutsQuery = useCoverageBlackouts();
   const blackoutEvents = useMemo(
     () =>
@@ -402,6 +420,23 @@ function CalendarContent() {
     new Date(month === 11 ? year + 1 : year, ((month + 1) % 12) + 1, 0).getDate(),
   );
   const absencesQuery = useCalendarAbsences(absenceFrom, absenceTo);
+  const holidaysQuery = useCalendarHolidays(absenceFrom, absenceTo);
+  const holidayEvents = useMemo(
+    () =>
+      holidayCalendarEvents(holidaysQuery.data?.holidays ?? [], {
+        location: holidayLocation || null,
+        locationName: (id) => {
+          const l = catalog.locations.find((x) => x.id === id);
+          return l ? l.city || l.country : null;
+        },
+        labels: {
+          provisional: t("calendar.holidays.provisional"),
+          agreement: t("calendar.holidays.agreement"),
+          withoutLocation: t("calendar.holidays.withoutLocation"),
+        },
+      }).map((h): CalEvent => ({ ...h, type: "holiday", auto: true })),
+    [holidaysQuery.data, holidayLocation, catalog.locations, t],
+  );
   const absenceEvents = useMemo(
     () =>
       (absencesQuery.data?.absences ?? []).map((a) => fromAbsence(a, absenceTypeLabel(t, a.type))),
@@ -417,8 +452,9 @@ function CalendarContent() {
         ...custom.filter((c) => overlapsRange(c, from, to)),
         ...absenceEvents.filter((c) => overlapsRange(c, from, to)),
         ...blackoutEvents.filter((c) => overlapsRange(c, from, to)),
+        ...holidayEvents.filter((c) => overlapsRange(c, from, to)),
       ].filter((e) => activeTypes.has(e.type)),
-    [people, custom, absenceEvents, blackoutEvents, activeTypes],
+    [people, custom, absenceEvents, blackoutEvents, holidayEvents, activeTypes],
   );
   const all = useMemo(
     () => eventsIn(fmt(year, month, 1), fmt(year, month, new Date(year, month + 1, 0).getDate())),
@@ -828,6 +864,21 @@ function CalendarContent() {
               </button>
             );
           })}
+          {activeTypes.has("holiday") && catalog.locations.length > 0 && (
+            <select
+              aria-label={t("calendar.holidays.location")}
+              className="h-8 rounded-sm border border-input bg-background px-2 text-xs"
+              value={holidayLocation}
+              onChange={(e) => setHolidayLocation(e.target.value)}
+            >
+              <option value="">{t("calendar.holidays.allLocations")}</option>
+              {catalog.locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {[l.city, l.country].filter(Boolean).join(", ")}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       )}
 

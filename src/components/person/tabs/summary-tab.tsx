@@ -1,5 +1,6 @@
 /** Summary tab (B22 decision 11): job data, status, probation and exit data (if allowed). */
 import { RecordProbation } from "@/components/leader-alerts/record-probation";
+import { EmployeeRegimeCard } from "@/components/labor-agreements/employee-regime-card";
 import { DetailField } from "@/components/person/record-fields";
 import { PortalAccessCard } from "@/components/portal/portal-access-card";
 import { useT } from "@/lib/i18n";
@@ -100,6 +101,7 @@ export function SummaryTab({ overview }: { overview: EmployeeOverview }) {
         )}
       </div>
       <RecordProbation employeeId={e.id} />
+      <EmployeeRegimeCard employeeId={e.id} />
       <PortalAccessCard employeeId={e.id} exited={e.stage === "exited"} />
     </div>
   );

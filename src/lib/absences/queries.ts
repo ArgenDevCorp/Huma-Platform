@@ -10,16 +10,40 @@ import {
   listAbsenceTypesFn,
   listAbsencesFn,
   listCalendarAbsencesFn,
+  previewAbsenceDaysFn,
 } from "@/lib/absences.functions";
-import type { AbsentPeriod } from "./types";
+import type { AbsentPeriod, HalfDay } from "./types";
+
+export type BalanceFilter = { page?: number; departmentId?: string | null; search?: string };
+
+export type PreviewInput = {
+  employeeId: string;
+  typeId?: string;
+  startOn: string;
+  endOn: string;
+  halfDay: HalfDay;
+  absenceId?: string;
+};
 
 export const absenceKeys = {
   all: (orgId: string) => ["people", orgId, "absences"] as const,
   types: (orgId: string) => ["people", orgId, "absences", "types"] as const,
   list: (orgId: string, from: string, to: string, employeeId?: string) =>
     ["people", orgId, "absences", "list", from, to, employeeId ?? null] as const,
-  balances: (orgId: string, year: number, employeeId?: string) =>
-    ["people", orgId, "absences", "balances", year, employeeId ?? null] as const,
+  balances: (orgId: string, year: number, employeeId?: string, filter: BalanceFilter = {}) =>
+    [
+      "people",
+      orgId,
+      "absences",
+      "balances",
+      year,
+      employeeId ?? null,
+      filter.page ?? 0,
+      filter.departmentId ?? null,
+      filter.search ?? "",
+    ] as const,
+  preview: (orgId: string, input: PreviewInput) =>
+    ["people", orgId, "absences", "preview", input] as const,
   calendar: (orgId: string, from: string, to: string) =>
     ["people", orgId, "absences", "calendar", from, to] as const,
   /** `today` (organization timezone) is part of the key so the panel refetches after midnight. */
@@ -41,10 +65,31 @@ export const absencesQueryOptions = (
     queryFn: () => listAbsencesFn({ data: { from, to, employeeId } }),
   });
 
-export const vacationBalancesQueryOptions = (orgId: string, year: number, employeeId?: string) =>
+export const vacationBalancesQueryOptions = (
+  orgId: string,
+  year: number,
+  employeeId?: string,
+  filter: BalanceFilter = {},
+) =>
   queryOptions({
-    queryKey: absenceKeys.balances(orgId, year, employeeId),
-    queryFn: () => getVacationBalancesFn({ data: { year, employeeId } }),
+    queryKey: absenceKeys.balances(orgId, year, employeeId, filter),
+    queryFn: () =>
+      getVacationBalancesFn({
+        data: {
+          year,
+          employeeId,
+          page: filter.page ?? 0,
+          departmentId: filter.departmentId ?? undefined,
+          search: filter.search || undefined,
+        },
+      }),
+  });
+
+export const absencePreviewQueryOptions = (orgId: string, input: PreviewInput) =>
+  queryOptions({
+    queryKey: absenceKeys.preview(orgId, input),
+    queryFn: () => previewAbsenceDaysFn({ data: input }),
+    staleTime: 30_000,
   });
 
 export const calendarAbsencesQueryOptions = (orgId: string, from: string, to: string) =>

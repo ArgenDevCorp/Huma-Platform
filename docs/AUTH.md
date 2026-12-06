@@ -76,6 +76,23 @@ Nómina y Legajos (las rutas viejas redirigen con 307). Se entra con `payroll:vi
   `onboarding` y `offboarding` view (la vista `employee_roster` la usa para el mail personal), y
   con `records:view` el `exitType` del evento `offboarding_started` sigue legible por la API.
 
+### Feriados y convenios (B17)
+
+La UI solo oculta; cada server function y cada RPC vuelve a chequear el permiso.
+
+- Regiones, ajustes de la empresa y provincia de las sedes: cualquier miembro puede leerlos.
+  Para cambiar la provincia de una sede hace falta `payroll:edit` o `absences:edit`.
+- Catálogo de feriados en Ajustes: `calendar:view` o `absences:view`. Feriados del Calendario e
+  Inicio: además `home:view`.
+- Días propios, excepciones y ajustes de la empresa: `calendar:edit` o `absences:edit`.
+  `ledger_start_year` solo con `absences:edit`.
+- Convenios: leer con `absences`, `payroll` o `records` view. Crear, editar, archivar, días del
+  gremio y predeterminados con `absences:edit`. Asignar a personas con `absences`, `records` o
+  `payroll` edit.
+- Saldos de vacaciones: `absences:view`. La vista previa de días (`previewAbsenceDaysFn`) pide
+  `absences:view` o la edición de quien carga; el saldo solo vuelve con `absences:view`.
+- Afiliación sindical: nunca se guarda. La categoría del convenio es texto libre con aviso.
+
 ## Cómo crear la primera organización en staging
 
 El registro público está deshabilitado: la primera persona entra con una invitación de
@@ -122,6 +139,19 @@ bun run admin:bootstrap -- --org "Nombre de la empresa" --slug nombre-empresa --
 5. Desde el panel, owner/admin pueden cambiar roles y suspender o reactivar miembros
    (nunca a sí mismos; un admin no puede tocar a un owner). Un miembro suspendido
    pierde acceso de inmediato.
+
+## Portal del colaborador (B14)
+
+- **Cuenta sin membresía.** Un colaborador entra con una fila en `employee_accounts` (no en
+  `memberships`): ve solo `/portal`. RR.HH. lo invita a un mail cargado en el legajo; la
+  persona acepta en `/auth/accept-portal` (link derivado `portal_invite`) y elige contraseña.
+  Las cuentas que solo tienen portal van a `/portal` al iniciar sesión; los miembros, al
+  dashboard. La empresa activa del portal se guarda en la cookie `huma-portal-org`.
+- **Permisos.** Las RPC del portal comprueban `auth.uid()` contra la cuenta y la empresa; el
+  colaborador ve sus pedidos y su saldo, y el líder (o su delegado) los pedidos que le tocan
+  y las ausencias de su equipo, sin notas.
+- **Aprobar por mail.** `/r/$token` no usa sesión: el token derivado (7 días, un solo uso) es la
+  credencial; solo su hash llega a la base, con rate limit por IP y por link.
 
 ## Preboarding público
 
@@ -171,6 +201,30 @@ cuenta. El contrato técnico está en [`B3-DESIGN.md`](./B3-DESIGN.md) (sección
   onboarding) que ven en la campana los miembros con `onboarding:view`, junto a las
   notificaciones locales. No se manda mail (no hay SMTP).
 
+## Check-ins de onboarding públicos (B20)
+
+`/p/<token>` abre un check-in sin sesión con un link derivado (propósito `pulse`, firmado con
+`LINK_SIGNING_SECRET`); la base guarda solo hash y nonce, el link vence a los 14 días y se anula
+al responder o revocar. La página avisa que la respuesta es identificada. Las respuestas solo
+las leen miembros con `onboarding:edit` (auditado); con `onboarding:view` se ve el estado sin
+señal ni respuestas.
+
+## Métodos de ingreso, SSO y MFA (B10 A4 y B21)
+
+- **MFA (TOTP):** obligatorio para owners y admins cuando la empresa lo exige (`mfa_enforced_at`). Los demás lo activan desde "Mi cuenta".
+- **Passkeys:** dan `aal1`; quien tiene TOTP igual hace el segundo paso.
+- **Google y Microsoft:** se usan para ingresar y para aceptar invitaciones sin contraseña. El callback es `/auth/callback` (PKCE con cookie firmada `huma-oauth`).
+  - Los claims se leen con la clave secreta desde `identities[]`, nunca desde `user_metadata`.
+  - Vincular una cuenta nueva desde el login borra la contraseña y las passkeys anteriores (decisión 21 bis).
+- **Código por mail:** OTP de Supabase, nunca crea usuarios.
+- **SSO obligatorio por empresa:** el owner configura los dominios de Google o el tenant de Microsoft en Administración.
+  - Una conexión se activa con el primer ingreso de un owner o admin.
+  - Exigirla necesita el MFA obligatorio; tiene gracia de 7 días o es inmediata.
+  - Mientras está en vigor, la base niega datos de esa empresa a sesiones sin prueba SSO reciente (`auth_session_sso`, edad máxima configurable). Owners exentos.
+  - Soporte: `docs/RUNBOOKS.md`, "Ingreso y SSO".
+- **Usos nuevos de la clave secreta (B21):** leer identidades del proveedor, registrar la prueba SSO (`sso_record_login`), borrar passkeys al recuperar la contraseña o vincular, crear y borrar usuarios placeholder de aceptaciones OAuth y `admin:auth-support`.
+- **Apagar un método en caliente:** primero en el panel de Supabase y después en `AUTH_METHODS`. Sacarlo solo de la variable esconde el botón, pero no cierra el endpoint.
+
 ## Desarrollo local
 
 - Requiere Docker. En esta máquina Windows reserva los puertos 54298–54397, así que el
@@ -195,7 +249,8 @@ cuenta. El contrato técnico está en [`B3-DESIGN.md`](./B3-DESIGN.md) (sección
   panel o el script. El email de "olvidé mi contraseña" usa el SMTP por defecto de
   Supabase, que solo entrega a miembros del equipo del proyecto y tiene un límite muy
   bajo de envíos: hay que configurar un SMTP propio antes de abrir el acceso.
-- **Sin MFA todavía.** El acceso es solo email + contraseña.
+- **Métodos de ingreso (B21).** Contraseña siempre. Passkeys, Google, Microsoft y código por mail
+  solo si están en `AUTH_METHODS` **y** prendidos en el panel de Supabase (ver abajo).
 - **Personas (B2) y archivos, documentos y preboarding (B3) en la base; el resto sigue en
   el navegador.** Nómina, legajos, onboarding, offboarding, checklists, borradores, links
   de preboarding, archivos y carpetas de legajos, documentos enviados a firmar y

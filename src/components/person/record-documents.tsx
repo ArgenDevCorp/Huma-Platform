@@ -233,11 +233,13 @@ export function FolderAccordion({ f }: { f: DocFolder }) {
               <>
                 <dt className="text-muted-foreground">{t("records.folder.source")}</dt>
                 <dd>
-                  {preview.source === "preboarding"
-                    ? t("records.folder.sourcePreboarding")
-                    : preview.source === "signature"
-                      ? t("records.folder.sourceSignature")
-                      : t("records.folder.sourceManual")}
+                  {preview.source === "generated"
+                    ? t("records.folder.sourceGenerated")
+                    : preview.source === "preboarding"
+                      ? t("records.folder.sourcePreboarding")
+                      : preview.source === "signature"
+                        ? t("records.folder.sourceSignature")
+                        : t("records.folder.sourceManual")}
                 </dd>
               </>
             )}

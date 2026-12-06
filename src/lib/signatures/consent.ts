@@ -11,6 +11,15 @@ import enPublic from "@/locales/en/signaturePublic";
 import esPublic from "@/locales/es/signaturePublic";
 
 export const CONSENT_VERSION = "2026-12-v1";
+/** B15: payslips use their own text ("receipt record", DRAFT legal) and version letter `p`. */
+export const CONSENT_VERSION_PAYSLIP = "2027-01-p1";
+
+export type SignatureDocumentKind = "payslip" | "document";
+
+/** The server picks it from the kind it read in the database, never from the page. */
+export function consentVersion(kind: SignatureDocumentKind): string {
+  return kind === "payslip" ? CONSENT_VERSION_PAYSLIP : CONSENT_VERSION;
+}
 export const CONSENT_SHA_PREFIX = 16;
 
 export type ConsentLocale = "es" | "en";
@@ -29,8 +38,13 @@ function clean(value: string, max: number): string {
   );
 }
 
-export function consentText(locale: ConsentLocale, input: ConsentInput): string {
-  const template = (locale === "en" ? enPublic : esPublic).consent.text;
+export function consentText(
+  locale: ConsentLocale,
+  input: ConsentInput,
+  kind: SignatureDocumentKind = "document",
+): string {
+  const catalog = (locale === "en" ? enPublic : esPublic).consent;
+  const template = kind === "payslip" ? catalog.payslipText : catalog.text;
   const vars: Record<string, string> = {
     company: clean(input.orgName, 120) || "HUMA",
     document: clean(input.documentName, 200),

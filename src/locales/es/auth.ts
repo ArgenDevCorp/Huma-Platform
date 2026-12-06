@@ -92,6 +92,8 @@ export default {
       existing_account_password:
         "Ya existe una cuenta con este email. Ingresá tu contraseña actual para sumarte.",
       already_member: "Ya sos parte de esta empresa. Iniciá sesión.",
+      sso_required:
+        "Esta empresa exige ingresar con la cuenta corporativa. Aceptá la invitación con el botón de tu proveedor.",
       weak_password: "La contraseña es demasiado débil. Elegí otra más larga.",
       failed: "No pudimos aceptar la invitación. Probá de nuevo en unos minutos.",
       rate_limited: "Demasiados intentos. Esperá unos minutos y volvé a probar.",
@@ -134,6 +136,7 @@ export default {
     useOtherAccount: "Ingresar con otra cuenta",
     enrolled: "Verificación en dos pasos activada.",
     errors: {
+      sso_enforced: "No podés desactivarla mientras la empresa exige ingreso corporativo (SSO).",
       invalid_code: "El código no es correcto o venció. Probá con el siguiente.",
       rate_limited: "Demasiados intentos. Esperá unos minutos y volvé a probar.",
       already_enrolled: "Ya tenés un factor configurado.",

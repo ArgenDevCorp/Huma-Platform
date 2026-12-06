@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { acceptInvitationFn, getInvitationFn } from "@/lib/auth.functions";
 import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
+import { SsoButtons } from "@/components/auth/sso-buttons";
 import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
 
@@ -38,6 +39,7 @@ function AcceptInvite() {
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const siteKey = useAuthCaptchaSiteKey(captchaNeeded);
+  const [existingAccount, setExistingAccount] = useState(false);
 
   if (!invitation || !token) {
     return (
@@ -73,6 +75,7 @@ function AcceptInvite() {
         if (result.captcha) setCaptchaNeeded(true);
         setCaptchaReset((n) => n + 1);
         toast.error(t(`auth.acceptInvite.errors.${result.error}`));
+        setExistingAccount(result.error === "existing_account_password");
         return;
       }
       await navigate({ to: "/dashboard", replace: true });
@@ -82,6 +85,9 @@ function AcceptInvite() {
       setSubmitting(false);
     }
   };
+
+  // B21 decision 30: an organization that requires SSO accepts only with its provider.
+  const ssoOnly = invitation.ssoProviders !== null;
 
   return (
     <AuthLayout
@@ -115,33 +121,59 @@ function AcceptInvite() {
           <Label htmlFor="email">{t("auth.fields.corporateEmail")}</Label>
           <Input id="email" type="email" value={invitation.email} readOnly disabled />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">{t("auth.fields.password")}</Label>
-          <Input
-            id="password"
-            type="password"
-            required
-            minLength={MIN_PASSWORD}
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">{t("auth.acceptInvite.passwordHint")}</p>
-        </div>
-        {captchaNeeded && siteKey ? (
-          <div className="space-y-2">
-            <p className="text-xs text-muted-foreground">{t("auth.captcha.hint")}</p>
-            <AuthTurnstile siteKey={siteKey} resetKey={captchaReset} onToken={setCaptchaToken} />
-          </div>
-        ) : null}
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={submitting || (captchaNeeded && !!siteKey && !captchaToken)}
-        >
-          {t("auth.acceptInvite.submit")}
-        </Button>
+        {ssoOnly ? (
+          <p className="text-sm text-muted-foreground">{t("sso.policy.acceptOnly")}</p>
+        ) : (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="password">{t("auth.fields.password")}</Label>
+              <Input
+                id="password"
+                type="password"
+                required
+                minLength={MIN_PASSWORD}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">{t("auth.acceptInvite.passwordHint")}</p>
+            </div>
+            {captchaNeeded && siteKey ? (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">{t("auth.captcha.hint")}</p>
+                <AuthTurnstile
+                  siteKey={siteKey}
+                  resetKey={captchaReset}
+                  onToken={setCaptchaToken}
+                />
+              </div>
+            ) : null}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={submitting || (captchaNeeded && !!siteKey && !captchaToken)}
+            >
+              {t("auth.acceptInvite.submit")}
+            </Button>
+            {existingAccount ? (
+              <p className="text-xs text-muted-foreground">{t("sso.existingAccountHint")}</p>
+            ) : null}
+          </>
+        )}
       </form>
+      <div className="mt-4">
+        <SsoButtons
+          intent="accept"
+          inviteToken={token}
+          showDivider={!ssoOnly}
+          only={invitation.ssoProviders ?? undefined}
+          names={() =>
+            firstName.trim() && lastName.trim()
+              ? { firstName: firstName.trim(), lastName: lastName.trim() }
+              : null
+          }
+        />
+      </div>
     </AuthLayout>
   );
 }

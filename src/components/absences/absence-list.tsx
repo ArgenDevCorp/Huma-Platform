@@ -96,6 +96,11 @@ export function AbsenceList({
                         {t("absences.list.cancelled")}
                       </Badge>
                     )}
+                    {a.requestId && (
+                      <Badge variant="secondary" className="ml-2">
+                        {t("absenceRequestsHr.record.fromRequest")}
+                      </Badge>
+                    )}
                   </td>
                   <td className="py-2 pr-3 whitespace-nowrap">
                     {formatDateRange(a.startOn, a.endOn, lang)}

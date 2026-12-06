@@ -1,6 +1,7 @@
 import { mailtoHref, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/humi";
 import { MemberEmployeeLinks } from "@/components/portal/member-employee-link";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouteContext } from "@tanstack/react-router";
+import { SsoSection } from "@/components/admin/sso-section";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
@@ -204,6 +205,10 @@ function PresetSelect({
 
 function Admin() {
   const { t } = useT();
+  const { session } = useRouteContext({ from: "/dashboard" });
+  const activeMembership = session.memberships.find(
+    (m) => m.organizationId === session.activeOrganizationId,
+  );
   const [planId, setPlanId] = useState<Plan["id"]>("pro");
   // The price depends on the payroll's active employees (server roster).
   const seats = usePayrollModel().active.length;
@@ -240,6 +245,12 @@ function Admin() {
         <PageTitle>{t("admin.title")}</PageTitle>
         <p className="text-sm text-muted-foreground">{t("admin.subtitle")}</p>
       </div>
+
+      {activeMembership?.ssoRequiredAt ? (
+        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          {t("sso.policy.inviteWarning")}
+        </p>
+      ) : null}
 
       <UsersAndInvitations
         members={members}
@@ -356,6 +367,14 @@ function Admin() {
           </span>
         </Card>
       </section>
+
+      {activeMembership &&
+        (activeMembership.role === "owner" || activeMembership.role === "admin") && (
+          <SsoSection
+            organizationId={activeMembership.organizationId}
+            isOwner={activeMembership.role === "owner"}
+          />
+        )}
 
       <section>
         <Card className="p-6">

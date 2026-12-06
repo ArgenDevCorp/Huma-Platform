@@ -44,6 +44,9 @@ export default {
   consent: {
     // DRAFT_LEGAL: pending legal review (B6)
     text: 'I declare that I received the document "{document}" sent by {company}, that I read it and that I acknowledge its receipt and content. I understand that this acknowledgement is signed electronically (Argentine Law 25,506) with the code sent to my email, and that a record will be kept with the SHA-256 fingerprint of the document ({sha}), the date, the time, my IP address and my browser.',
+    // DRAFT_LEGAL: pendiente de revisión legal (B15)
+    payslipText:
+      "I declare that I received the payslip «{document}» sent by {company} and that I read it. This signature is a receipt record: it does not imply agreement with its content. I understand that it is signed electronically (Law 25,506) with the code sent to my email, and that a record will be kept with the payslip SHA-256 fingerprint ({sha}), the date, the time, my IP and my browser.",
     accept: "I have read and accept the text above",
     nameLabel: "Full name",
     namePlaceholder: "Type your full name",
@@ -53,6 +56,7 @@ export default {
   },
   decline: {
     open: "I do not agree",
+    openPayslip: "There is an error in this payslip",
     title: "Decline the document",
     reasonLabel: "Reason",
     reasonHint: "Tell your company why you do not agree (3 to 1000 characters).",
@@ -93,6 +97,9 @@ export default {
     "To record your acknowledgement we store the date and time, your IP address and your browser. This electronic signature is not a digital signature: its value rests on the control of your email and on the record of every step.",
   evidence: {
     title: "Electronic acknowledgement record",
+    // DRAFT_LEGAL: pendiente de revisión legal (B15)
+    payslipTitle: "Payslip receipt record",
+    payslipSection: "Payslip",
     company: "Company",
     documentSection: "Document",
     documentName: "Name",
@@ -140,4 +147,6 @@ export default {
       link_revoked: "Link revoked",
     },
   },
+  // B15
+  payslipKind: "Payslip",
 };

@@ -8,11 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MfaEnrollForm } from "@/components/mfa-setup";
 import { PasskeysSection } from "@/components/account/passkeys-section";
+import { SessionsSection } from "@/components/account/sessions-section";
+import { IdentitiesSection } from "@/components/account/identities-section";
 import { getMfaStatusFn, mfaUnenrollFn, setMfaEnforcementFn } from "@/lib/auth.functions";
 
 export const Route = createFileRoute("/dashboard/account")({
   head: () =>
     humaHead(translate("auth.account.metaTitle"), translate("auth.account.metaDescription")),
+  // B21 decision 21 bis: `?notice=credentials_reset` after an identity link.
+  validateSearch: (search: Record<string, unknown>): { notice?: string } => ({
+    notice: search.notice === "credentials_reset" ? "credentials_reset" : undefined,
+  }),
   component: Account,
 });
 
@@ -20,6 +26,7 @@ export const Route = createFileRoute("/dashboard/account")({
 function Account() {
   const { t, lang } = useT();
   const { session } = useRouteContext({ from: "/dashboard" });
+  const { notice } = Route.useSearch();
   const queryClient = useQueryClient();
   const statusKey = ["auth", "mfa-status", session.user.id, session.activeOrganizationId];
   const { data: status, refetch } = useQuery({
@@ -143,6 +150,10 @@ function Account() {
       </section>
 
       <PasskeysSection userId={session.user.id} />
+
+      <IdentitiesSection userId={session.user.id} notice={notice} />
+
+      <SessionsSection userId={session.user.id} />
 
       {isOwner && signedIn ? (
         <section className="space-y-4 rounded-lg border p-5">

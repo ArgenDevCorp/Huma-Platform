@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { translate, useT } from "@/lib/i18n";
 import { PageTitle } from "@/components/page-title";
@@ -941,7 +941,13 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   return (
     <TooltipProvider delayDuration={100}>
       <div className="space-y-8">
-        <PageTitle>{t("onboarding.pageTitle")}</PageTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PageTitle>{t("onboarding.pageTitle")}</PageTitle>
+          {/* B20: onboarding health panel. */}
+          <Button asChild variant="outline" size="sm">
+            <Link to="/dashboard/onboarding-health">{t("onboardingHealth.openButton")}</Link>
+          </Button>
+        </div>
 
         {/* KPIs */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

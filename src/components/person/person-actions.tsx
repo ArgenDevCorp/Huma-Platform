@@ -4,7 +4,16 @@
  * into a "⋯" menu (decision 29).
  */
 import { useState } from "react";
-import { Download, MoreHorizontal, Pencil, RotateCcw, Rocket, Undo2, UserX } from "lucide-react";
+import {
+  Download,
+  FilePlus2,
+  MoreHorizontal,
+  Pencil,
+  RotateCcw,
+  Rocket,
+  Undo2,
+  UserX,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,6 +26,8 @@ import {
   LifecycleActionDialog,
   type LifecycleTarget,
 } from "@/components/person/lifecycle-action-dialog";
+import { GenerateDocumentDialog } from "@/components/doc-templates/generate/generate-document-dialog";
+import { docPermissions } from "@/lib/doc-templates/hooks";
 import { useRecordSheet } from "@/components/person/use-record-sheet";
 import { useT } from "@/lib/i18n";
 import { useModuleAccess, useOrgToday } from "@/lib/people/hooks";
@@ -48,6 +59,10 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
   const sheet = useRecordSheet(today);
   const [editOpen, setEditOpen] = useState(false);
   const [target, setTarget] = useState<LifecycleTarget | null>(null);
+  const [genOpen, setGenOpen] = useState(false);
+  // Exited people only block sign mode (decision 27): a certificate saved to the record is normal.
+  const docPerms = docPermissions(access);
+  const canGenerate = docPerms.generate && (employee.stage !== "exited" || docPerms.saveToRecord);
   const openAction = () =>
     action &&
     setTarget({
@@ -71,6 +86,12 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
       label: t("peopleList.rowActions.sheet"),
       icon: Download,
       run: () => void sheet.download(employee),
+    },
+    canGenerate && {
+      key: "generate",
+      label: t("docGeneration.action"),
+      icon: FilePlus2,
+      run: () => setGenOpen(true),
     },
     action && {
       key: "lifecycle",
@@ -114,6 +135,13 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
       </div>
       {canEdit && editOpen && (
         <EmployeeEditDialog employeeId={employee.id} open={editOpen} onOpenChange={setEditOpen} />
+      )}
+      {canGenerate && genOpen && (
+        <GenerateDocumentDialog
+          open={genOpen}
+          onOpenChange={setGenOpen}
+          employee={{ id: employee.id, name: employee.fullName }}
+        />
       )}
       <LifecycleActionDialog target={target} onClose={() => setTarget(null)} />
     </>

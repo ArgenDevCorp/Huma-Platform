@@ -20,6 +20,17 @@ export default {
   openMenu: "Abrir menú",
   logOut: "Salir",
   notifications: {
+    payslipDeclinedTitle: "Rechazo de un recibo",
+    documentDeclinedTitle: "Rechazo de un documento",
+    documentDeclinedBody: "{name} rechazó «{document}».",
+    payslipBatchSentTitle: "Recibos enviados",
+    payslipBatchSentBody: "{label}: {dispatched} enviados, {failed} con error.",
+    onboardingAttention: {
+      title: "Onboarding: necesita atención",
+      checkIn: "Hay check-ins de onboarding que necesitan atención",
+      overdueTasks: "{name} tiene tareas de onboarding vencidas",
+      noBuddy: "{name} todavía no tiene buddy",
+    },
     title: "Notificaciones",
     unread: "{count} sin leer",
     upToDate: "Estás al día",

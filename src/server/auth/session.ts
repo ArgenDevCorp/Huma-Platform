@@ -27,6 +27,8 @@ export type SessionMembership = {
   /** IANA zone that defines "today" for the organization (B2). */
   organizationTimezone: string;
   role: MemberRole;
+  /** B21 part C: from when the organization requires SSO (null = not required). */
+  ssoRequiredAt: string | null;
 };
 
 /** Employee portal account (B14 part A): a link user <-> employee record, not a membership. */
@@ -109,7 +111,12 @@ type MembershipRow = {
   id: string;
   organization_id: string;
   role: MemberRole;
-  organizations: { name: string; slug: string; timezone: string } | null;
+  organizations: {
+    name: string;
+    slug: string;
+    timezone: string;
+    sso_required_at?: string | null;
+  } | null;
 };
 
 type PortalAccountRow = {
@@ -196,7 +203,7 @@ async function buildSession(
     db
       .from("memberships")
       .select(
-        "id, organization_id, role, organizations!memberships_organization_id_fkey(name, slug, timezone)",
+        "id, organization_id, role, organizations!memberships_organization_id_fkey(name, slug, timezone, sso_required_at)",
       )
       .eq("user_id", user.id)
       .eq("status", "active")
@@ -228,6 +235,7 @@ async function buildSession(
     organizationSlug: m.organizations?.slug ?? "",
     organizationTimezone: m.organizations?.timezone ?? DEFAULT_TIMEZONE,
     role: m.role,
+    ssoRequiredAt: m.organizations?.sso_required_at ?? null,
   }));
 
   // The active-org cookie is a preference only: it is re-validated on every request.

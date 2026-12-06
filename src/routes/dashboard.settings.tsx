@@ -8,10 +8,14 @@ import { CompanySection } from "@/components/settings/company-section";
 import { EmailAutomationsSection } from "@/components/settings/email-automations";
 import { StructureSection } from "@/components/settings/structure-section";
 import { AbsenceTypesSection } from "@/components/settings/absence-types-section";
+import { AbsenceRequestsSection } from "@/components/settings/absence-requests-section";
 import { BuddyKitSection } from "@/components/settings/buddy-kit-section";
+import { OnboardingPulsesSection } from "@/components/settings/onboarding-pulses-section";
 import { LeaderAlertsSection } from "@/components/settings/leader-alerts-section";
 import { EmailSandboxSection } from "@/components/settings/email-sandbox-section";
 import { CoverageSection } from "@/components/settings/coverage-section";
+import { HolidaysSection } from "@/components/settings/holidays-section";
+import { LaborAgreementsSection } from "@/components/settings/labor-agreements-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => humaHead(translate("settings.meta.title"), translate("settings.meta.description")),
@@ -51,6 +55,12 @@ function Settings() {
   const isOrgAdmin = role === "owner" || role === "admin";
   const seesCatalog = CATALOG_VIEW.some((m) => access[m] !== "none");
   const editsCatalog = access.payroll === "edit";
+  // B17: the province of a location (payroll or absences edit) and the holidays section.
+  const editsRegion = access.payroll === "edit" || access.absences === "edit";
+  const seesHolidays = access.calendar !== "none" || access.absences !== "none";
+  const editsHolidays = access.calendar === "edit" || access.absences === "edit";
+  const seesAgreements =
+    access.absences !== "none" || access.payroll !== "none" || access.records !== "none";
   // Automations: owner/admin; the preboarding notice opt-in: anyone with onboarding:view.
   const seesAutomations = isOrgAdmin || access.onboarding !== "none";
 
@@ -103,7 +113,22 @@ function Settings() {
           title={t("settings.sections.structure")}
           description={t("settings.sections.structureDescription")}
         >
-          <StructureSection canEdit={editsCatalog} />
+          <StructureSection canEdit={editsCatalog} canEditRegion={editsRegion} />
+        </Section>
+      )}
+
+      {seesHolidays && (
+        <Section title={t("holidays.sectionTitle")} description={t("holidays.sectionDescription")}>
+          <HolidaysSection canEdit={editsHolidays} />
+        </Section>
+      )}
+
+      {seesAgreements && (
+        <Section
+          title={t("laborAgreements.sectionTitle")}
+          description={t("laborAgreements.sectionDescription")}
+        >
+          <LaborAgreementsSection />
         </Section>
       )}
 
@@ -116,9 +141,27 @@ function Settings() {
         </Section>
       )}
 
+      {access.onboarding !== "none" && (
+        <Section
+          title={t("onboardingPulses.settings.title")}
+          description={t("onboardingPulses.settings.description")}
+        >
+          <OnboardingPulsesSection />
+        </Section>
+      )}
+
       {access.absences !== "none" && (
         <Section title={t("absences.types.title")} description={t("absences.types.description")}>
           <AbsenceTypesSection canEdit={access.absences === "edit"} />
+        </Section>
+      )}
+
+      {access.absences !== "none" && (
+        <Section
+          title={t("absenceRequestsHr.settings.title")}
+          description={t("absenceRequestsHr.settings.description")}
+        >
+          <AbsenceRequestsSection canEdit={access.absences === "edit"} />
         </Section>
       )}
 

@@ -18,6 +18,7 @@ describe("person tabs", () => {
       "absences",
       "onboarding",
       "history",
+      "payslips",
     ]);
     expect(ids(accessOf({ payroll: "view", home: "view", calendar: "view" }))).toEqual([
       "summary",
@@ -30,6 +31,9 @@ describe("person tabs", () => {
       "history",
     ]);
     expect(ids(accessOf({ payroll: "edit" }))).toEqual(["summary", "history", "compensation"]);
+    // B15 decision 33: payslips:view alone shows the tab; documents or payroll never do.
+    expect(ids(accessOf({ payslips: "view" }))).toEqual(["payslips"]);
+    expect(ids(accessOf({ documents: "edit", payroll: "edit" }))).not.toContain("payslips");
   });
   it("falls back to summary", () => {
     expect(resolvePersonTab("documents", accessOf({ payroll: "view" }))).toBe("summary");

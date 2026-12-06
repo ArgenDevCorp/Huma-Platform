@@ -108,8 +108,28 @@ Reglas principales:
   `absences:view` (si no, "Ausente") y nunca notas ni comprobante. El comprobante es un
   `employee_files` con `source = 'absence'` en la carpeta Licencias (solo `records:view`).
   Sin campo de diagnóstico; las notas no van al `audit_log`.
-- **Saldo de vacaciones (supuestos v1, revisarlos con el contador).** Se calcula en el
-  servidor (`src/lib/absences/vacation-balance.ts`) por año calendario: antigüedad al 31/12 →
+- **Feriados y convenios (B17).**
+  - Tablas: `holidays` y `holiday_regions` (catálogo **global**, sin `organization_id`, de solo
+    lectura para todos; es la única excepción a la regla de tablas por empresa),
+    `org_time_off_settings`, `org_holidays`, `org_holiday_overrides`, la región de `locations`
+    (`country_code`, `subdivision_code`), `labor_agreements`, `labor_agreement_days`,
+    `labor_agreement_defaults` y `employee_labor_agreements`. Todo se escribe por RPC security
+    definer con auditoría.
+  - Días libres de una persona: `private.employee_days_off` y su espejo en TS
+    (`applicableDaysOff`). Cuentan los feriados de su región, los días propios de la empresa, los
+    no laborables según la empresa, el convenio o la excepción por fecha, y los días del gremio.
+  - Período vacacional (supuestos a revisar con el contador): del 1/10 al 30/4, vence el 31/5 del
+    año siguiente, arrastre automático de hasta 1/3 del derecho y medio día como unidad de
+    redondeo. El saldo es un ledger por período desde `ledger_start_year`
+    (`src/lib/absences/period-balance.ts`). Cada ajuste tiene un tipo: corrección, arrastre o
+    apertura.
+  - Art. 151: los días hábiles trabajados **descuentan feriados**, y los tipos con
+    `counts_as_worked` cuentan como trabajados. Esto corrige el texto anterior de este documento.
+  - Proceso anual de feriados: editar `supabase/holidays/AR.json`, correr
+    `bun run holidays:check -- --country AR --years <años>` contra ArgentinaDatos, y después
+    `bun run holidays:sql` para generar una migración nueva de siembra.
+- **Saldo de vacaciones (supuestos v1, reemplazado por B17: ver arriba).** Se calculaba en el
+  servidor por año calendario: antigüedad al 31/12 →
   14 / 21 / 28 / 35 días corridos (con 5, 10 y 20 años exactos ya corresponde el tramo
   superior; la letra del art. 150 "no exceda de 5 años" dejaría 14 días con 5 años justos).
   Art. 151: si los días hábiles trabajados (lunes a viernes, **sin feriados** porque no están
@@ -129,8 +149,9 @@ Archivos, documentos, preboarding y notificaciones usan `src/lib/files.functions
 
 ### Cobertura del equipo (B18)
 
-Migraciones `20270105000000_coverage.sql` y `20270105000200_coverage_holidays.sql`. Tests
-pgTAP: `b18_coverage_math`, `b18_coverage_rls` y `b18_coverage_holidays`.
+Migraciones `20270105000000_coverage.sql`, `20270105000100_coverage_requests.sql` (T6a) y
+`20270105000200_coverage_holidays.sql`. Tests pgTAP: `b18_coverage_math`, `b18_coverage_rls`,
+`b18_coverage_requests` y `b18_coverage_holidays`.
 
 | Tabla                           | Contenido                                                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -143,8 +164,33 @@ Se leen con `absences:view` o `calendar:view` y se escriben solo por RPC con `ab
 planificados, días libres (descanso y feriados de B17 vía `employee_days_off`), personas que
 todavía no ingresaron y ausentes. `coverage_by_day` devuelve el mapa compacto (tope de 6.000
 celdas por pedido, por los 10 ms de CPU de Workers Free) y `check_absence_coverage` simula el
-impacto de una ausencia antes de cargarla. Costura con B14: `pending` vale 0 hasta que B14
-parte B esté mergeado; `private.coverage_blocking_blackouts` queda lista para su T4.
+impacto de una ausencia antes de cargarla. Costura con B14 (T6): `pending` cuenta los pedidos pendientes de `absence_requests` (informativo,
+nunca baja `available`; solo lo ve `absences:view` o el aprobador vigente);
+`coverage_for_request` da el impacto de un pedido a su aprobador (cuenta de portal) o a RRHH, con
+empleado, fechas y tipo tomados del pedido; `coverage_request_notice` le da al empleado solo los
+nombres de las fechas clave y dos banderas (`belowMinimum`, `blocked`), con rate limit de 60
+consultas cada 10 minutos. `private.coverage_blocking_blackouts` frena los pedidos de
+autoservicio (lo llama `private.absence_request_validate` de B14, al pedir y al mover).
+
+### Solicitudes de ausencia (B14 parte B)
+
+Migraciones `20270101000200`, `20270101000300`, `20270104002000` y `20270110000000`. Tests
+pgTAP: `b14_absence_requests`, `b14_absence_actions` y `b17_b14_holidays`.
+
+| Tabla                          | Contenido                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `absence_request_settings`     | Una fila por empresa: encendido, saldo negativo, aprobar por mail, comprobantes (sin fila = no).  |
+| `absence_requests`             | Pedido o aviso del colaborador: tipo, fechas, medio día, estado y versión.                        |
+| `absence_request_assignments`  | Quién debe decidir (líder, delegado, escalación o cola de RR.HH.) y cuándo se avisó.              |
+| `absence_approval_delegations` | Delegación de aprobaciones por rango de fechas.                                                   |
+| `absence_action_links`         | Link de aprobación por mail: hash y nonce, vence a los 7 días, un solo uso (solo `service_role`). |
+
+Estados: `pending` → `approved` (crea la ausencia con `request_id`), `rejected` (con
+comentario), `withdrawn` (el colaborador) o `cancelled` (RR.HH., o el colaborador si estaba
+aprobada y no empezó). Ruteo: líder activo, o su delegado vigente; sin líder, la cola de
+RR.HH.; a los 3 días hábiles sin decisión escala al jefe del jefe y después a RR.HH. Con B17
+el saldo descuenta pendientes y feriados; con B18 `pending` ya alimenta la cobertura y las
+fechas clave que bloquean frenan los pedidos de tipos que descuentan saldo.
 
 ### Historia laboral y sueldos (B19)
 
@@ -161,6 +207,47 @@ Se leen con `records:view` o `payroll:view` (sueldos: `payroll:edit`) y se escri
 RPC. La línea de tiempo (`src/server/timeline/`) se arma al vuelo desde cada dominio; ver
 `docs/B19-DESIGN.md`. `admin:seed-demo` carga historia para un tercio de la demo y sueldos
 solo si `DATA_MASTER_KEY` está definida.
+
+### Ingreso, sesiones y SSO (B21)
+
+Migraciones `20270111…` (`auth_mail`, `auth_sessions`, `auth_placeholders`, `sso_policy` y `auth_support`). Tests pgTAP: `b21_security_mail`, `b21_sessions`, `b21_placeholders`, `b21_sso_policy` y `b21_auth_support`.
+
+| Tabla                 | Contenido                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `org_sso_connections` | Conexión SSO por empresa y proveedor: dominios de Google o tenant de Microsoft, estado. Owner/admin leen. |
+| `user_sso_identities` | Vínculo persona ↔ cuenta del proveedor (subject) por conexión. Sin políticas: solo RPC.                   |
+| `auth_session_sso`    | Prueba SSO por sesión de Supabase y empresa (edad máxima en `organizations.sso_session_max_hours`).       |
+
+Las sesiones propias se leen de `auth.sessions` por RPC (`list_my_sessions`). La exportación de
+una empresa incluye `org_sso_connections`; los vínculos y las pruebas se excluyen (son por persona).
+
+### Plantillas de documentos y mail v2 (B16)
+
+Migraciones `20270103000000_doc_templates_enums.sql`, `20270103000100_doc_templates.sql` y
+`20270103000200_email_templates_v2.sql`. Tests pgTAP: `b16_doc_templates`, `b16_doc_generation`,
+`b16_doc_review` y `b16_email_templates_v2`.
+
+| Tabla                        | Contenido                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| `template_blocks`            | Bloques de empresa (firma, pie legal, membrete) compartidos por mails y documentos.               |
+| `document_templates`         | Plantilla de documento: nombre, categoría, idioma por defecto, versión vigente, archivada.        |
+| `document_template_versions` | Borrador (con revisión) y versiones publicadas inmutables: diseño de página y campos a completar. |
+| `document_template_contents` | Título y cuerpo HTML por idioma de cada versión.                                                  |
+| `document_generation_jobs`   | Lotes (máx. 200 personas, vencen a los 7 días, fijan la versión).                                 |
+| `document_generation_items`  | Una fila por persona del lote con estado y código de error (nunca valores).                       |
+| `generated_documents`        | Registro inmutable de cada PDF generado (modo legajo o conformidad, claves usadas, sin valores).  |
+| `email_template_versions`    | Copia de cada alta o edición de una plantilla de mail (últimas 50).                               |
+
+Los PDF van al legajo (`employee_files.source = 'generated'`) o a una solicitud de conformidad de
+B6. Los valores de los campos a completar nunca se guardan: viajan en el pedido y quedan solo en
+el PDF. Generar pide `documents:edit` + `records:view`; guardar en el legajo, además,
+`records:edit` o `payroll:edit`; las plantillas con DNI o CUIL, `records:edit`.
+
+Pulsos de onboarding (B20): `onboarding_pulse_settings`, `onboarding_pulse_invitations` (token
+derivado HMAC, solo hash y nonce) y `onboarding_pulse_responses` (identificadas, retención de 24
+meses, purga del cron). Las respuestas se leen solo con `onboarding:edit` y cada lectura queda
+en la auditoría; la señal de atención (`onboarding_risk_state`) sale de reglas visibles, sin
+puntaje. Ver `docs/B20-DESIGN.md`.
 
 ## Cómo cargar los datos de demostración
 
@@ -210,6 +297,9 @@ bun run admin:seed-demo -- --slug demo
 
 El script todavía no carga archivos ni documentos de ejemplo: en una organización recién
 sembrada, Legajos (carpetas estándar sin archivos) y Documentos empiezan vacíos.
+
+`seed-demo` también siembra check-ins de onboarding respondidos (paso 9b, `scripts/pulse-demo.ts`)
+para los ingresos recientes de la demo; la señal aparece después de `bun run cron:tick`.
 
 Ojo: los tests pgTAP (`bunx supabase test db`) asumen una base vacía. Corré
 `bunx supabase db reset` antes de correrlos si sembraste alguna organización.

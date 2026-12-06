@@ -8,21 +8,38 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Sun, Moon } from "lucide-react";
 import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
-import { getMfaStatusFn, loginFn, logoutFn } from "@/lib/auth.functions";
+import { getLoginMethodsFn, getMfaStatusFn, loginFn, logoutFn } from "@/lib/auth.functions";
+import { EmailCodeForm } from "@/components/auth/email-code-form";
 import { MfaCodeForm, MfaEnrollForm } from "@/components/mfa-setup";
 import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
 import { PasskeySignInButton } from "@/components/auth/passkey-sign-in-button";
+import { SsoButtons } from "@/components/auth/sso-buttons";
 
 export const Route = createFileRoute("/login")({
   head: () => humaHead(translate("auth.login.metaTitle"), translate("auth.login.metaDescription")),
   // The redirect target is re-validated on the server (same-origin paths only).
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; error?: string } => ({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    // B21: error code coming back from the OAuth callback (only known codes are shown).
+    error: typeof search.error === "string" ? search.error.slice(0, 40) : undefined,
   }),
   component: Login,
 });
 
 const EMAIL_KEY = "huma-saved-email";
+
+const CALLBACK_ERRORS = new Set([
+  "sso_failed",
+  "sso_no_account",
+  "email_mismatch",
+  "email_unverified",
+  "personal_account",
+  "no_access",
+  "invalid_invitation",
+  "already_member",
+  "sso_tenant_mismatch",
+  "method_disabled",
+]);
 
 const GREETING_KEYS = {
   morning: "auth.login.greetingMorning",
@@ -33,7 +50,7 @@ const GREETING_KEYS = {
 function Login() {
   const { t } = useT();
   const navigate = useNavigate();
-  const { redirect } = Route.useSearch();
+  const { redirect, error: callbackError } = Route.useSearch();
   const [submitting, setSubmitting] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,9 +60,11 @@ function Login() {
   const [captchaReset, setCaptchaReset] = useState(0);
   const siteKey = useAuthCaptchaSiteKey(captchaNeeded);
   // Second step (B10 A4): TOTP challenge, or forced enrollment for owners/admins.
-  const [mfa, setMfa] = useState<
-    { step: "challenge"; factorId: string } | { step: "enroll" } | null
-  >(null);
+  // B21 part C: or the SSO step of an organization that requires it.
+  const [mfa, setMfa] = useState<PendingStep>(null);
+  // B21 T13: email code sign-in, only when AUTH_METHODS includes email_code.
+  const [codeEnabled, setCodeEnabled] = useState(false);
+  const [codeMode, setCodeMode] = useState(false);
   const [greeting, setGreeting] = useState<{
     textKey: keyof typeof GREETING_KEYS;
     icon: "sun" | "moon";
@@ -56,6 +75,12 @@ function Login() {
     if (hour >= 5 && hour < 12) setGreeting({ textKey: "morning", icon: "sun" });
     else if (hour >= 12 && hour < 20) setGreeting({ textKey: "afternoon", icon: "sun" });
     else setGreeting({ textKey: "evening", icon: "moon" });
+    if (callbackError && CALLBACK_ERRORS.has(callbackError)) {
+      toast.error(t(`sso.errors.${callbackError}`));
+    }
+    getLoginMethodsFn()
+      .then((r) => setCodeEnabled(r.methods.includes("email_code")))
+      .catch(() => {});
     try {
       const saved = localStorage.getItem(EMAIL_KEY);
       if (saved) setEmail(saved);
@@ -66,7 +91,7 @@ function Login() {
     getMfaStatusFn()
       .then((status) => {
         if (!status.signedIn) return;
-        const pending = pendingMfa(status.step, status.factorId);
+        const pending = pendingMfa(status.step, status.factorId, status.ssoProviders);
         if (pending) setMfa(pending);
         else if (status.home) {
           void navigate({ href: localPath(redirect, status.home), replace: true });
@@ -84,7 +109,9 @@ function Login() {
   /** After a passkey sign-in (aal1): same second step as with the password. */
   const afterPasskey = async (to: string) => {
     const status = await getMfaStatusFn();
-    const pending = status.signedIn ? pendingMfa(status.step, status.factorId) : null;
+    const pending = status.signedIn
+      ? pendingMfa(status.step, status.factorId, status.ssoProviders)
+      : null;
     if (pending) {
       setMfa(pending);
       return;
@@ -123,7 +150,9 @@ function Login() {
         localStorage.setItem(EMAIL_KEY, key);
       } catch {}
       const status = await getMfaStatusFn();
-      const pending = status.signedIn ? pendingMfa(status.step, status.factorId) : null;
+      const pending = status.signedIn
+        ? pendingMfa(status.step, status.factorId, status.ssoProviders)
+        : null;
       if (pending) {
         setMfa(pending);
         return;
@@ -135,6 +164,27 @@ function Login() {
       setSubmitting(false);
     }
   };
+
+  if (mfa?.step === "sso") {
+    return (
+      <AuthLayout title={t("sso.policy.stepTitle")} subtitle={t("sso.policy.stepSubtitle")}>
+        <div className="space-y-4">
+          {mfa.providers.length > 0 ? (
+            <SsoButtons intent="login" redirect={redirect} only={mfa.providers} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("sso.policy.stepNoProvider")}</p>
+          )}
+          <button
+            type="button"
+            onClick={switchAccount}
+            className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
+          >
+            {t("auth.mfa.useOtherAccount")}
+          </button>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   if (mfa) {
     return (
@@ -169,6 +219,19 @@ function Login() {
             {t("auth.mfa.useOtherAccount")}
           </button>
         </div>
+      </AuthLayout>
+    );
+  }
+
+  if (codeMode) {
+    return (
+      <AuthLayout title={t("emailCode.title")} subtitle={t("emailCode.emailHint")}>
+        <EmailCodeForm
+          initialEmail={email}
+          redirect={redirect}
+          onSignedIn={afterPasskey}
+          onCancel={() => setCodeMode(false)}
+        />
       </AuthLayout>
     );
   }
@@ -234,16 +297,39 @@ function Login() {
       <div className="mt-4">
         <PasskeySignInButton redirect={redirect} onSignedIn={afterPasskey} />
       </div>
+      {codeEnabled ? (
+        <div className="mt-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => setCodeMode(true)}
+          >
+            {t("emailCode.useCode")}
+          </Button>
+        </div>
+      ) : null}
+      <div className="mt-3">
+        <SsoButtons intent="login" redirect={redirect} />
+      </div>
     </AuthLayout>
   );
 }
 
+type PendingStep =
+  | { step: "challenge"; factorId: string }
+  | { step: "enroll" }
+  | { step: "sso"; providers: ("google" | "microsoft")[] }
+  | null;
+
 function pendingMfa(
-  step: "ok" | "challenge" | "enroll",
+  step: "ok" | "challenge" | "enroll" | "sso",
   factorId: string | null,
-): { step: "challenge"; factorId: string } | { step: "enroll" } | null {
+  providers: ("google" | "microsoft")[] = [],
+): PendingStep {
   if (step === "challenge" && factorId) return { step: "challenge", factorId };
   if (step === "enroll") return { step: "enroll" };
+  if (step === "sso") return { step: "sso", providers };
   return null;
 }
 
