@@ -78,13 +78,22 @@ export function DetailField({ label, value }: { label: string; value: React.Reac
   );
 }
 
-export function RecordDetailFields({ name, d }: { name: string; d: RecordDetail }) {
+export function RecordDetailFields({
+  name,
+  d,
+  withSensitive = true,
+}: {
+  name: string;
+  d: RecordDetail;
+  /** B22: the profile shows sensitive fields only on demand (SensitiveReveal). */
+  withSensitive?: boolean;
+}) {
   const { t } = useT();
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <DetailField label={t("records.detail.fullName")} value={name} />
-        <DetailField label={t("records.detail.idNumber")} value={d.idNumber} />
+        {withSensitive && <DetailField label={t("records.detail.idNumber")} value={d.idNumber} />}
         <DetailField label={t("records.detail.nationality")} value={d.nationality} />
         <DetailField label={t("records.detail.gender")} value={d.gender} />
         <DetailField
@@ -132,16 +141,21 @@ export function RecordDetailFields({ name, d }: { name: string; d: RecordDetail 
         />
       </div>
 
-      <div className="rounded-xl border border-border bg-muted/30 p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t("records.detail.emergencyContact")}
-        </p>
-        <div className="mt-2 grid gap-3 sm:grid-cols-3">
-          <DetailField label={t("records.detail.emergencyName")} value={d.emergencyName} />
-          <DetailField label={t("records.detail.emergencyRelation")} value={d.emergencyRelation} />
-          <DetailField label={t("records.detail.emergencyPhone")} value={d.emergencyPhone} />
+      {withSensitive && (
+        <div className="rounded-xl border border-border bg-muted/30 p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {t("records.detail.emergencyContact")}
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-3">
+            <DetailField label={t("records.detail.emergencyName")} value={d.emergencyName} />
+            <DetailField
+              label={t("records.detail.emergencyRelation")}
+              value={d.emergencyRelation}
+            />
+            <DetailField label={t("records.detail.emergencyPhone")} value={d.emergencyPhone} />
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

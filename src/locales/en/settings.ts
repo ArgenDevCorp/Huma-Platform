@@ -5,6 +5,7 @@ export default {
   },
   title: "SETTINGS",
   menuItems: {
+    people: "People",
     overview: "Home",
     onboarding: "Onboarding",
     payroll: "Payroll",

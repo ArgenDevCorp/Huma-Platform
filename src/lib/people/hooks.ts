@@ -23,12 +23,11 @@ import {
   employeeOverviewQueryOptions,
   employeeQueryOptions,
   nextFileNumberQueryOptions,
-  payrollPageQueryOptions,
   peoplePageQueryOptions,
   peopleKeys,
   rosterQueryOptions,
 } from "./queries";
-import type { PayrollPageInput, PeoplePageInput } from "./schemas";
+import type { PeoplePageInput } from "./schemas";
 import {
   peopleErrorCode,
   type ChecklistKind,
@@ -75,12 +74,10 @@ export function usePayrollModel() {
   const { orgId } = useActiveOrg();
   const today = useOrgToday();
   const { data } = useSuspenseQuery(rosterQueryOptions(orgId));
-  return useMemo(() => ({ ...buildPayrollModel(data.rows, today), today }), [data.rows, today]);
-}
-
-export function usePayrollPage(input: PayrollPageInput) {
-  const { orgId } = useActiveOrg();
-  return useQuery({ ...payrollPageQueryOptions(orgId, input), placeholderData: keepPreviousData });
+  return useMemo(
+    () => ({ ...buildPayrollModel(data.rows, today), today, rows: data.rows }),
+    [data.rows, today],
+  );
 }
 
 const EMPTY_CATALOG: OrgCatalog = { departments: [], locations: [], positions: [] };

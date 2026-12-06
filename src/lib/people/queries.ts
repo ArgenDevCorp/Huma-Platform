@@ -7,19 +7,16 @@ import {
   getOrgCatalogFn,
   listChecklistsFn,
   listDraftsFn,
-  listPayrollPageFn,
   listPeoplePageFn,
   listRosterFn,
   previewNextFileNumberFn,
 } from "@/lib/people.functions";
-import type { PayrollPageInput, PeoplePageInput } from "./schemas";
+import type { PeoplePageInput } from "./schemas";
 import type { ChecklistKind } from "./types";
 
 export const peopleKeys = {
   all: (orgId: string) => ["people", orgId] as const,
   roster: (orgId: string) => ["people", orgId, "roster"] as const,
-  payrollPage: (orgId: string, input: PayrollPageInput) =>
-    ["people", orgId, "payroll-page", input] as const,
   peoplePage: (orgId: string, input: PeoplePageInput) =>
     ["people", orgId, "people-page", input] as const,
   employeeOverview: (orgId: string, employeeId: string) =>
@@ -43,12 +40,6 @@ export const rosterQueryOptions = (orgId: string) =>
 
 export const accessQueryOptions = (orgId: string) =>
   queryOptions({ queryKey: peopleKeys.access(orgId), queryFn: () => getMyAccessFn() });
-
-export const payrollPageQueryOptions = (orgId: string, input: PayrollPageInput) =>
-  queryOptions({
-    queryKey: peopleKeys.payrollPage(orgId, input),
-    queryFn: () => listPayrollPageFn({ data: input }),
-  });
 
 export const peoplePageQueryOptions = (orgId: string, input: PeoplePageInput) =>
   queryOptions({

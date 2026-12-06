@@ -241,9 +241,9 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: "payroll",
-    labelKey: "humi.guide.payroll.label",
-    to: "/dashboard/payroll",
-    introKey: "humi.guide.payroll.intro",
+    labelKey: "humi.guide.payroll.peopleLabel",
+    to: "/dashboard/people",
+    introKey: "humi.guide.payroll.peopleIntro",
     keys: ["nomina", "colaboradores", "empleados", "lista", "personal", "equipo"],
     tasks: [
       {
@@ -323,9 +323,9 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: "records",
-    labelKey: "humi.guide.records.label",
-    to: "/dashboard/records",
-    introKey: "humi.guide.records.intro",
+    labelKey: "humi.guide.records.peopleLabel",
+    to: "/dashboard/people",
+    introKey: "humi.guide.records.peopleIntro",
     keys: ["legajo", "legajos", "ficha", "carpeta", "archivo", "documentacion personal"],
     tasks: [
       {
@@ -940,7 +940,7 @@ const SMALL_TALK: SmallTalk[] = [
           })
         : translate("humi.smallTalk.headcountNoData"),
       links: [
-        { label: translate("humi.smallTalk.goToPayroll"), to: "/dashboard/payroll" },
+        { label: translate("humi.smallTalk.goToPeople"), to: "/dashboard/people" },
         { label: translate("humi.smallTalk.goToAnalytics"), to: "/dashboard/analytics" },
       ],
     }),

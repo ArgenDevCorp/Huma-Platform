@@ -83,3 +83,11 @@ describe("mailtoHref", () => {
     );
   });
 });
+
+describe("people guides (B22)", () => {
+  it("payroll and records guides lead to /dashboard/people", () => {
+    for (const id of ["payroll", "records"]) {
+      expect(GUIDE.find((g) => g.id === id)?.to).toBe("/dashboard/people");
+    }
+  });
+});

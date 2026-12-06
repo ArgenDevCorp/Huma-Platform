@@ -12,11 +12,9 @@ import {
   draftIdInput,
   employeeIdInput,
   employeePatch,
-  exportPayrollInput,
   exportPeopleInput,
   hireInput,
   issuePreboardingLinkInput,
-  payrollPageInput,
   peoplePageInput,
   personalPatch,
   saveChecklistInput,
@@ -67,13 +65,6 @@ export const listRosterFn = createServerFn({ method: "GET" })
     withPeople(context.session, "member", "view", (s, c) => s.listRoster(c)),
   );
 
-export const listPayrollPageFn = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(validate(payrollPageInput))
-  .handler(({ data, context }) =>
-    withPeople(context.session, ["payroll"], "view", (s, c) => s.listPayrollPage(c, data)),
-  );
-
 /** B22 "Personas": decision 11 matrix applied in the service. */
 export const listPeoplePageFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -96,13 +87,6 @@ export const getEmployeeOverviewFn = createServerFn({ method: "GET" })
     withPeople(context.session, EDIT_PEOPLE, "view", (s, c) =>
       s.getEmployeeOverview(c, data.employeeId),
     ),
-  );
-
-export const exportPayrollFn = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(validate(exportPayrollInput))
-  .handler(({ data, context }) =>
-    withPeople(context.session, ["payroll"], "view", (s, c) => s.exportPayroll(c, data)),
   );
 
 export const getMyAccessFn = createServerFn({ method: "GET" })

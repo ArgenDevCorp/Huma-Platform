@@ -9,7 +9,6 @@ export type NewsCategory = "hires" | "exits" | "birthdays" | "anniversaries" | "
 export const UPCOMING_WEEKS = 3;
 export type NewsLink =
   | { to: "/dashboard/calendar"; search: { date: string } }
-  | { to: "/dashboard/records"; search: { person: string } }
   | { to: "/dashboard/onboarding"; search: { person: string } }
   | { to: "/dashboard/offboarding"; search: { person: string } };
 export type NewsItem = {

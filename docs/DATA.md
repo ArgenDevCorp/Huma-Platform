@@ -14,19 +14,19 @@ Migración: `supabase/migrations/20261205000000_people.sql`. Tests pgTAP:
 `supabase/tests/database/07_people_rls.test.sql`, `08_people_rpcs.test.sql`,
 `09_people_events.test.sql`, `10_people_drafts_privacy.test.sql` y `11_people_hardening.test.sql`.
 
-| Tabla / vista                 | Contenido                                                                                                  |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `organizations.timezone`      | Zona horaria de la organización (por defecto `America/Argentina/Buenos_Aires`). Define qué día es "hoy".   |
-| `departments`, `locations`    | Áreas y sedes (país + ciudad) de la organización.                                                          |
-| `employees`                   | Una fila por persona: legajo (`file_number`), nombre, puesto, área, sede, líder, modalidad, fechas, etapa. |
-| `employee_personal`           | Datos personales: email personal, teléfono, nacionalidad, hijos, idiomas, estudios.                        |
-| `employee_sensitive`          | Documento, CUIL, datos bancarios y contactos de emergencia.                                                |
-| `exit_details`                | Bajas: tipo (renuncia / desvinculación), motivo, recontratable y estado.                                   |
-| `employment_lifecycle_events` | Historial inmutable de cada cambio de etapa y de datos (solo se agrega, nunca se edita ni se borra).       |
-| `employee_checklists`         | Checklists de onboarding y offboarding por persona, con versión para detectar ediciones simultáneas.       |
-| `employee_drafts`             | Borradores del asistente de alta.                                                                          |
-| `preboarding_links`           | Links de preboarding: solo se guarda el hash del token; vencen a los 14 días.                              |
-| `employee_roster` (vista)     | Lo que leen Nómina, Legajos, Analytics, etc.; corre con los permisos de quien consulta.                    |
+| Tabla / vista                 | Contenido                                                                                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organizations.timezone`      | Zona horaria de la organización (por defecto `America/Argentina/Buenos_Aires`). Define qué día es "hoy".                                                                     |
+| `departments`, `locations`    | Áreas y sedes (país + ciudad) de la organización.                                                                                                                            |
+| `employees`                   | Una fila por persona: legajo (`file_number`), nombre, puesto, área, sede, líder, modalidad, fechas, etapa.                                                                   |
+| `employee_personal`           | Datos personales: email personal, teléfono, nacionalidad, hijos, idiomas, estudios.                                                                                          |
+| `employee_sensitive`          | Documento, CUIL, datos bancarios y contactos de emergencia.                                                                                                                  |
+| `exit_details`                | Bajas: tipo (renuncia / desvinculación), motivo, recontratable y estado. Desde B22, legible con `payroll`, `offboarding` o `analytics` view (ya no con solo `records:view`). |
+| `employment_lifecycle_events` | Historial inmutable de cada cambio de etapa y de datos (solo se agrega, nunca se edita ni se borra).                                                                         |
+| `employee_checklists`         | Checklists de onboarding y offboarding por persona, con versión para detectar ediciones simultáneas.                                                                         |
+| `employee_drafts`             | Borradores del asistente de alta.                                                                                                                                            |
+| `preboarding_links`           | Links de preboarding: solo se guarda el hash del token; vencen a los 14 días.                                                                                                |
+| `employee_roster` (vista)     | Lo que leen Nómina, Legajos, Analytics, etc.; corre con los permisos de quien consulta.                                                                                      |
 
 Reglas principales:
 

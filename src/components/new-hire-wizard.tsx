@@ -654,7 +654,8 @@ export function NewHireWizard({
     toast.success(t("newHire.toasts.hireCreated", { name, fileNumber: hired.fileNumber }), {
       action: {
         label: t("newHire.toasts.viewRecord"),
-        onClick: () => navigate({ to: "/dashboard/records", search: { person: hired.id } }),
+        onClick: () =>
+          navigate({ to: "/dashboard/people/$employeeId", params: { employeeId: hired.id } }),
       },
     });
     setBusy(false);

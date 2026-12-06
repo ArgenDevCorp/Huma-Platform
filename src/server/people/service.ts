@@ -243,7 +243,7 @@ async function readSorted(ctx: PeopleContext, input: ListQuery, cap: number) {
   return isMemorySort(key) ? sortInMemory(rows, key, asc, orgToday(ctx.timezone)) : rows;
 }
 
-export async function listPayrollPage(
+async function listPayrollPage(
   ctx: PeopleContext,
   input: z.output<typeof payrollPageInput> | z.output<typeof peoplePageInput>,
 ) {
@@ -267,10 +267,6 @@ export async function listPayrollPage(
   }
   if (error) failDb(error, "payroll page");
   return { rows: (data ?? []).map(toRosterRow), total: count ?? 0, page, pageSize };
-}
-
-export async function exportPayroll(ctx: PeopleContext, input: PayrollQuery) {
-  return { rows: (await readSorted(ctx, input, EXPORT_CAP)).slice(0, EXPORT_CAP) };
 }
 
 /** B22 list page: decision 11 matrix (403 on hidden exit filters/sorts) + redacted rows. */

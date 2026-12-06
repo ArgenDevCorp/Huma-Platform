@@ -47,6 +47,7 @@ import {
 import { useOrganizationSettings } from "@/lib/admin/hooks";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { canFollowLink } from "@/lib/module-links";
+import { migrateMenuOrder, type MenuItem } from "@/lib/menu-order";
 import type { ModuleAccess } from "@/lib/people/types";
 import { setNotificationScope } from "@/lib/notification-store";
 import { clearPeopleCache, scopePeopleCacheToUser } from "@/lib/people/cache-scope";
@@ -68,17 +69,10 @@ const NAV_DEFAULT: NavItem[] = [
     exact: false,
   },
   {
-    id: "payroll",
-    to: "/dashboard/payroll",
-    labelKey: "shell.nav.payroll",
+    id: "people",
+    to: "/dashboard/people",
+    labelKey: "shell.nav.people",
     icon: Users,
-    exact: false,
-  },
-  {
-    id: "records",
-    to: "/dashboard/records",
-    labelKey: "shell.nav.records",
-    icon: FolderOpen,
     exact: false,
   },
   {
@@ -164,6 +158,7 @@ function isNavVisible(id: string, access: ModuleAccess, isOrgAdmin: boolean): bo
   if (id === "overview" || id === "settings") return true;
   if (id === "admin") return isOrgAdmin;
   if (id === "org-chart") return canFollowLink(access, "/dashboard/org-chart");
+  if (id === "people") return canFollowLink(access, "/dashboard/people");
   const level = access[id as keyof ModuleAccess];
   return level !== undefined && level !== "none";
 }
@@ -220,10 +215,8 @@ export function DashboardShell() {
 
   useEffect(() => {
     const applyAll = () => {
-      const order = readLocal<{ id: string; label: string; enabled?: boolean }[] | null>(
-        ORDER_KEY,
-        null,
-      );
+      const saved = readLocal<MenuItem[] | null>(ORDER_KEY, null);
+      const order = Array.isArray(saved) ? migrateMenuOrder(saved) : null;
       if (order && order.length) {
         const byId = Object.fromEntries(NAV_DEFAULT.map((n) => [n.id, n])) as Record<
           string,

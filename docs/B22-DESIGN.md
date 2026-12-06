@@ -8,13 +8,12 @@ aceptada con migración, auditoría del CSV sí, sin rate limit, sin búsqueda s
 
 Ninguno de B14 a B20 está mergeado: `dashboard.records.tsx`, `dashboard.payroll.tsx`,
 `employee-edit-dialog.tsx` y `new-hire-wizard.tsx` solo tienen cambios de B13 y de los PR de QA
-(#52, #53). No hay piezas nuevas que mover a pestañas; el contrato de pestañas (decisiones 26 y
-27) queda como está. Tampoco existe todavía `coverage-day-dialog.tsx` (B18).
+(#52, #53). No hay piezas nuevas que mover a pestañas; el contrato de pestañas (decisiones 26 y 27) queda como está. Tampoco existe todavía `coverage-day-dialog.tsx` (B18).
 
 ## 2. Redirecciones con SSR
 
 - `@tanstack/router-core` instalado: **1.171.34**. `redirect()` usa `opts.statusCode || opts.code
-  || 307` (`src/redirect.ts`, línea 111): temporal por defecto, como pide la decisión 21.
+|| 307` (`src/redirect.ts`, línea 111): temporal por defecto, como pide la decisión 21.
 - Los stubs redirigen en `beforeLoad` (sin pantalla). `?person=` se lee de `search` validado; el
   valor nunca arma una ruta (`resolveLegacyPerson`). Con `replace: true` el "atrás" no vuelve a la
   ruta vieja. Verificado en T10 con `curl -i` (307) y en el navegador.

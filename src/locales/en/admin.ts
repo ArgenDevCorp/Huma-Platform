@@ -5,6 +5,15 @@ export default {
   },
   title: "ADMINISTRATION",
   subtitle: "Access, per-module permissions and workspace plan.",
+  modulesPeople: {
+    payroll: "People: list and lifecycle",
+    records: "People: records and documents",
+  },
+  moduleHelp: {
+    payroll:
+      "People list, KPIs, CSV, exit data and lifecycle actions (hires, exits, reactivations).",
+    records: "Personal data, record documents and, with edit, sensitive data.",
+  },
   modules: {
     home: "Home",
     onboarding: "Onboarding",

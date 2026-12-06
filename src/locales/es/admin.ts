@@ -5,6 +5,15 @@ export default {
   },
   title: "ADMINISTRACIÓN",
   subtitle: "Accesos, permisos por módulo y plan del workspace.",
+  modulesPeople: {
+    payroll: "Personas: lista y ciclo de vida",
+    records: "Personas: legajo y documentos",
+  },
+  moduleHelp: {
+    payroll:
+      "Lista de personas, KPIs, CSV, datos de baja y acciones de ciclo de vida (altas, bajas, reactivaciones).",
+    records: "Datos personales, documentos del legajo y, con edición, datos sensibles.",
+  },
   modules: {
     home: "Inicio",
     onboarding: "Onboarding",
