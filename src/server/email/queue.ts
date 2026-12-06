@@ -9,6 +9,12 @@ import type { OutboxRow } from "./context";
 import { isLeaderAlertContext, mergeLeaderAlertVars } from "./leader-alert-render";
 import { isAbsenceRequestContext, mergeAbsenceRequestVars } from "./absence-request-render";
 import {
+  isOnboardingHrContext,
+  isOnboardingPulseContext,
+  mergeOnboardingHrVars,
+  mergeOnboardingPulseVars,
+} from "./onboarding-render";
+import {
   isPayslipEscalationContext,
   mergePayslipEscalationVars,
 } from "./payslip-escalation-render";
@@ -102,6 +108,19 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
         return mergeAbsenceRequestVars(
           ctx,
           await call<unknown>("absence_request_render_vars", { p_outbox_id: id }),
+        );
+      }
+      // B20: pulse link and params, and HR mail names/counts (separate RPCs, never answers).
+      if (isOnboardingPulseContext(ctx)) {
+        return mergeOnboardingPulseVars(
+          ctx,
+          await call<unknown>("onboarding_pulse_mail_context", { p_id: id }),
+        );
+      }
+      if (isOnboardingHrContext(ctx)) {
+        return mergeOnboardingHrVars(
+          ctx,
+          await call<unknown>("onboarding_hr_mail_context", { p_id: id }),
         );
       }
       // B13 part C: leader alerts add the collaborator's variables (separate RPC so the shared

@@ -37,6 +37,7 @@ const LINK_PURPOSES: readonly LinkPurpose[] = [
   "buddy_kit",
   "portal_invite",
   "absence_action",
+  "pulse",
 ];
 
 /** URL that carries the derived token, per purpose. */
@@ -60,6 +61,9 @@ export function linkUrlFor(purpose: LinkPurpose, appUrl: string, token: string):
   // B14 part B: approval page of an absence request (no session; no-referrer by TOKEN_PATH).
   if (purpose === "absence_action") {
     return new URL(`/r/${encodeURIComponent(token)}`, appUrl).toString();
+  }
+  if (purpose === "pulse") {
+    return new URL(`/p/${encodeURIComponent(token)}`, appUrl).toString();
   }
   throw new Error("link_purpose_unsupported");
 }
