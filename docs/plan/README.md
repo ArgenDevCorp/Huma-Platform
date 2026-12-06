@@ -5,14 +5,14 @@ el proyecto antes de tener backend y quedan como referencia histórica.
 
 ## Dónde estamos
 
-| Bloque                              | Estado                                                                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| B0. Pipeline propio y CI            | Hecho. GitHub Actions, `main` protegida, staging automático, producción manual.                |
-| B1. Auth, organizaciones y permisos | Hecho. Falta MFA (pasa a B10) y la pantalla de permisos por módulo (pasa a B9).                |
-| B2. Personas y ciclo de vida en DB  | Hecho y en staging. Falta el cifrado de datos sensibles (pasa a B10).                          |
-| B3. Archivos y preboarding real     | Hecho y en staging (#10). Falta el smoke test en staging (`B3-cierre.md`, T6, pasos 2 y 3).    |
-| Extras ya en `main`                 | #8 (tolera `SUPABASE_URL` con `/rest/v1/`) y #9 (selector de empresa).                         |
-| B21. Passkeys y SSO                 | En PRs (#84 a #88), sin mergear. Faltan T1b y T15 con U1 a U5, T11/T12 SAML y la revisión T16. |
+| Bloque                              | Estado                                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| B0. Pipeline propio y CI            | Hecho. GitHub Actions, `main` protegida, staging automático, producción manual.             |
+| B1. Auth, organizaciones y permisos | Hecho. Falta MFA (pasa a B10) y la pantalla de permisos por módulo (pasa a B9).             |
+| B2. Personas y ciclo de vida en DB  | Hecho y en staging. Falta el cifrado de datos sensibles (pasa a B10).                       |
+| B3. Archivos y preboarding real     | Hecho y en staging (#10). Falta el smoke test en staging (`B3-cierre.md`, T6, pasos 2 y 3). |
+| Extras ya en `main`                 | #8 (tolera `SUPABASE_URL` con `/rest/v1/`) y #9 (selector de empresa).                      |
+| B21. Passkeys y SSO                 | En `develop` (#84 a #88), revisión T16 hecha. Faltan T1b y T15 con U1 a U5 y T11/T12 SAML.  |
 
 ## Cómo usar este plan
 
