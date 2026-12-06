@@ -37,6 +37,7 @@ import {
   opensOn,
   type DemoPerson,
 } from "./survey-demo";
+import { seedPulses } from "./pulse-demo";
 
 const BATCH = 200;
 const PAGE = 1000;
@@ -349,6 +350,25 @@ async function main() {
   // 9. Surveys (B5): closed demo campaigns with synthetic anonymous responses.
   const surveys = await seedSurveys(db, orgId, idByRef);
 
+  // 9b. Onboarding check-ins (B20 T9): answered pulses of recent hires; turns pulses on.
+  const { data: localeRow } = await db
+    .from("organizations")
+    .select("default_locale")
+    .eq("id", orgId)
+    .maybeSingle<{ default_locale: string | null }>();
+  let pulses = { inserted: 0, hires: 0 };
+  try {
+    pulses = await seedPulses(
+      db,
+      orgId,
+      new Set(idByRef.values()),
+      new Date().toISOString().slice(0, 10),
+      localeRow?.default_locale ?? "es",
+    );
+  } catch (e) {
+    warnings.push(`pulses: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
   // 10. Summary.
   for (const w of warnings) console.warn(`warning: ${w}`);
   console.log(
@@ -359,6 +379,9 @@ async function main() {
   );
   console.log(
     `surveys: ${surveys.campaigns} campaign(s), ${surveys.responses} response(s) inserted, ${surveys.kept} campaign(s) already had responses`,
+  );
+  console.log(
+    `pulses: ${pulses.inserted} answered check-in(s) for ${pulses.hires} recent hire(s); signal after the next cron tick`,
   );
 }
 
