@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { acceptInvitationFn, getInvitationFn } from "@/lib/auth.functions";
 import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
+import { SsoButtons } from "@/components/auth/sso-buttons";
 import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
 
@@ -38,6 +39,7 @@ function AcceptInvite() {
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const siteKey = useAuthCaptchaSiteKey(captchaNeeded);
+  const [existingAccount, setExistingAccount] = useState(false);
 
   if (!invitation || !token) {
     return (
@@ -73,6 +75,7 @@ function AcceptInvite() {
         if (result.captcha) setCaptchaNeeded(true);
         setCaptchaReset((n) => n + 1);
         toast.error(t(`auth.acceptInvite.errors.${result.error}`));
+        setExistingAccount(result.error === "existing_account_password");
         return;
       }
       await navigate({ to: "/dashboard", replace: true });
@@ -141,7 +144,22 @@ function AcceptInvite() {
         >
           {t("auth.acceptInvite.submit")}
         </Button>
+        {existingAccount ? (
+          <p className="text-xs text-muted-foreground">{t("sso.existingAccountHint")}</p>
+        ) : null}
       </form>
+      <div className="mt-4">
+        <SsoButtons
+          intent="accept"
+          inviteToken={token}
+          showDivider
+          names={() =>
+            firstName.trim() && lastName.trim()
+              ? { firstName: firstName.trim(), lastName: lastName.trim() }
+              : null
+          }
+        />
+      </div>
     </AuthLayout>
   );
 }

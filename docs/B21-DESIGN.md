@@ -13,7 +13,8 @@ B20 y B22 parte 1 ya mergeados). Si algo de acá contradice el plan, gana este a
 | 21 bis: "olvidé mi contraseña" borra passkeys | Hecha (por defecto "sí")                       | `feat/b21-impl` |
 | T2b avisos de seguridad por mail              | Hecha (passkey por la cola; resto por Supabase) | `feat/b21-rest` |
 | T3 sesiones propias                           | Hecha (sin `auth_session_meta`, ver P6)        | `feat/b21-rest` |
-| T1b, T6, T7 (Google y Microsoft)              | **Postergadas** (necesitan U1 a U4 y P3/P4/P5) | —               |
+| T6, T7 (Google y Microsoft)                   | Hechas con mocks; claves de claims provisorias  | `feat/b21-oauth` |
+| T1b (pruebas en staging P3, P4, P5, P6b)      | **Pendiente** (necesita U1 a U4)               | —               |
 | T8 a T10 (política SSO por empresa)           | **Postergadas** (dependen de B)                | —               |
 | T13 código por mail                           | **Postergada** (opcional, queda apagada)       | —               |
 | D / T12 SAML                                  | Solo diseño (como dice el plan)                | —               |
@@ -133,3 +134,30 @@ de merge: `000000_auth_mail_enums`, `000010_auth_mail` (renombra el check sin no
   verificado exigen `aal2`; auditan `auth.session_revoked` sin empresa).
   `src/lib/sessions.functions.ts`: `listMySessionsFn`, `revokeMySessionFn`,
   `revokeOtherSessionsFn` (`signOut(token, "others")`, audita `auth.sessions_revoked_others`).
+
+### Parte B (rama `feat/b21-oauth`)
+
+- **Migración** `20270111000200_auth_placeholders.sql`: `auth_stale_placeholders(p_limit)` y
+  `auth_placeholder_for_email(p_email citext)`, solo `service_role`; excluyen usuarios con
+  membresía (en cualquier estado) **o** cuenta de portal (cruce con B14).
+- **Cookie `huma-oauth`**: prefijo `oauth-state:v1:`, `Path=/auth/callback`, 10 min, contenido
+  `OAuthState` (`src/server/auth/oauth-state.ts`): `verifier`, `provider`, `intent`
+  (`login | accept | accept_portal | test`), `invitationId` (accept), `portalTokenHash`
+  (accept_portal: el hash, nunca el token; es lo que reciben las RPC de B14),
+  `placeholderUserId`, `redirect` saneado, `initiatorUserId`, `startedAt` (ms).
+- **Authorize**: `${SUPABASE_URL}/auth/v1/authorize?provider=google|azure&redirect_to=<origen>/auth/callback&scopes=openid email profile&code_challenge=<S256>&code_challenge_method=s256` (+ `prompt=select_account` en Google). Canje: `POST /auth/v1/token?grant_type=pkce` con `{auth_code, code_verifier}`.
+- **T0 pendiente, confirmado:** `setCookie` dentro de `server.handlers.GET` sale en la `Response`
+  303 armada a mano (visto con curl: `Set-Cookie: huma-oauth=; Max-Age=0; Path=/auth/callback`).
+- **Callback** (`src/server/auth/oauth.ts`, `handleOAuthCallback(url, deps)`): límites, cookie
+  de un uso, canje, lectura sin efectos, claims con `getUserById` (`identity-claims.ts`), intents,
+  21 bis, `finishSignIn` y paso de acceso. Los ganchos de la parte C (`recordSso`, `accessStep`,
+  `ssoAllowsInvitation`) se cablean en `src/server/auth/oauth-deps.ts`.
+- **PROVISORIO hasta T1b (P3d, P4, P5):** las claves `identity_data.custom_claims.hd|tid|oid|xms_edov`
+  y la condición de 21 bis (`identity.created_at >= startedAt - 1 s` y `user.created_at <
+  startedAt`). Todo falla cerrado (sin `tid`/`oid`/`xms_edov` no entra).
+- **Aviso de 21 bis:** la notificación `identity_linked` de Supabase (P7), con texto que explica
+  "Olvidé mi contraseña". "Mi cuenta" muestra el aviso con "Crear contraseña"
+  (`sendOwnPasswordSetupFn`: mail de recuperación al propio usuario, 3 por hora).
+- **Aceptar con contraseña sobre un precreado** (decisión 20 b): sólo en la invitación de
+  miembros; la de portal (B14) sigue pidiendo la contraseña de la cuenta existente (pendiente).
+- Cron `auth.placeholders` (minuto 20 de cada hora, de a 50).

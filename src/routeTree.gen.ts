@@ -20,6 +20,7 @@ import { Route as SecurityRouteImport } from './routes/security'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthAcceptInviteRouteImport } from './routes/auth.accept-invite'
 import { Route as AuthAcceptPortalRouteImport } from './routes/auth.accept-portal'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardAbsencesRouteImport } from './routes/dashboard.absences'
@@ -107,6 +108,11 @@ const AuthAcceptInviteRoute = AuthAcceptInviteRouteImport.update({
 const AuthAcceptPortalRoute = AuthAcceptPortalRouteImport.update({
   id: '/auth/accept-portal',
   path: '/auth/accept-portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
@@ -291,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/accept-portal': typeof AuthAcceptPortalRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
@@ -335,6 +342,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/accept-portal': typeof AuthAcceptPortalRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
@@ -382,6 +390,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/accept-portal': typeof AuthAcceptPortalRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
@@ -430,6 +439,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/accept-portal'
+    | '/auth/callback'
     | '/auth/reset-password'
     | '/dashboard/absences'
     | '/dashboard/account'
@@ -474,6 +484,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/accept-portal'
+    | '/auth/callback'
     | '/auth/reset-password'
     | '/dashboard/absences'
     | '/dashboard/account'
@@ -520,6 +531,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/auth/accept-invite'
     | '/auth/accept-portal'
+    | '/auth/callback'
     | '/auth/reset-password'
     | '/dashboard/absences'
     | '/dashboard/account'
@@ -567,6 +579,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   AuthAcceptInviteRoute: typeof AuthAcceptInviteRoute
   AuthAcceptPortalRoute: typeof AuthAcceptPortalRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   KTokenRoute: typeof KTokenRoute
   PTokenRoute: typeof PTokenRoute
@@ -654,6 +667,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/accept-portal'
       fullPath: '/auth/accept-portal'
       preLoaderRoute: typeof AuthAcceptPortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/reset-password': {
@@ -972,6 +992,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   AuthAcceptInviteRoute: AuthAcceptInviteRoute,
   AuthAcceptPortalRoute: AuthAcceptPortalRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   KTokenRoute: KTokenRoute,
   PTokenRoute: PTokenRoute,

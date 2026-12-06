@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
+import { SsoButtons } from "@/components/auth/sso-buttons";
 import { acceptPortalInvitationFn, previewPortalInvitationFn } from "@/lib/portal-auth.functions";
 
 export const Route = createFileRoute("/auth/accept-portal")({
@@ -151,6 +152,18 @@ function AcceptPortal() {
           </Link>
         </p>
       </form>
+      <div className="mt-4">
+        <SsoButtons
+          intent="accept_portal"
+          inviteToken={token}
+          showDivider
+          names={() =>
+            firstName.trim() && lastName.trim()
+              ? { firstName: firstName.trim(), lastName: lastName.trim() }
+              : null
+          }
+        />
+      </div>
     </AuthLayout>
   );
 }
