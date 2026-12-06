@@ -14,6 +14,14 @@ describe("mapDbError (design 1.1)", () => {
     [{ code: "P0001", message: "employee_exited" }, "employee_exited"],
     [{ code: "P0001", message: "email_not_in_record" }, "email_not_in_record"],
     [{ code: "P0001", message: "email_quota_exceeded" }, "email_quota_exceeded"],
+    [{ code: "P0001", message: "affects_current" }, "affects_current"],
+    [{ code: "P0001", message: "effective_before_last_change" }, "effective_before_last_change"],
+    [{ code: "P0001", message: "already_voided" }, "invalid_transition"],
+    [
+      { code: "23505", message: 'duplicate key "employee_compensations_one_per_day"' },
+      "compensation_duplicate_day",
+    ],
+    [{ code: "22023", message: "effectiveOn out of range" }, "invalid"],
     [{ code: "P0001", message: "something else" }, "invalid"],
     [
       {

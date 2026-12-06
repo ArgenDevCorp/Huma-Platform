@@ -172,6 +172,8 @@ export const employeePatch = z
     genderOther: nullableText(60),
     birthDate: isoDate.nullable(),
     hireDate: isoDate,
+    // B19: date the job change takes effect (job fields only; ignored for future hires).
+    effectiveOn: isoDate,
   })
   .partial()
   .strict();
