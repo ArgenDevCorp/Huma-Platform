@@ -9,6 +9,9 @@ export default {
     duplicate_email: "Someone with that work email already exists.",
     duplicate_document: "Someone with that document number already exists.",
     absence_overlap: "That person already has an absence on those dates.",
+    holiday_exists: "There is already a day on that date for that location.",
+    agreement_in_use:
+      "The agreement is in use (a default or assigned to active people): reassign them before archiving it.",
     failed: "We couldn't complete the operation. Please try again.",
     encryption_unavailable:
       "Sensitive data is not available right now. The rest of the record works normally.",

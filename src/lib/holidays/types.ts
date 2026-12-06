@@ -63,3 +63,49 @@ export type TimeOffSettings = {
   observeNonWorking: boolean;
   ledgerStartYear: number;
 };
+
+// ---------------------------------------------------------------------------
+// Server responses (B17 T6)
+// ---------------------------------------------------------------------------
+export type HolidayRegionRow = { code: string; countryCode: string; name: string };
+
+export type LocationRegionRow = {
+  id: string;
+  country: string;
+  city: string;
+  countryCode: string | null;
+  subdivisionCode: string | null;
+  archived: boolean;
+};
+
+/** One row of the catalog screen (Ajustes → Feriados) for a year and a region. */
+export type CatalogRow = HolidayEntry & {
+  /** Whether the day is off for the selected region / location with the current settings. */
+  applies: boolean;
+  /** Catalog non-working days: the company exception, if any. */
+  override: boolean | null;
+  /** Company days: an entry of the catalog has the same date (it can be deleted). */
+  duplicatesCatalog: boolean;
+};
+
+export type HolidayCatalog = {
+  year: number;
+  region: Region;
+  settings: TimeOffSettings;
+  /** No catalog row for the country and year. */
+  missing: boolean;
+  rows: CatalogRow[];
+};
+
+/** Calendar / Inicio item: a day off and where it applies. */
+export type CalendarHoliday = {
+  date: string;
+  name: string;
+  kind: HolidayKind;
+  scope: HolidayScope;
+  status: HolidayStatus;
+  /** Locations where it applies; null = everyone (national or whole-company days). */
+  locationIds: string[] | null;
+  /** Applies to people without a location (company default region). */
+  appliesWithoutLocation: boolean;
+};

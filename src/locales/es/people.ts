@@ -9,6 +9,9 @@ export default {
     duplicate_email: "Ya existe una persona con ese correo corporativo.",
     duplicate_document: "Ya existe una persona con ese número de documento.",
     absence_overlap: "Esa persona ya tiene una ausencia en esas fechas.",
+    holiday_exists: "Ya hay un día cargado en esa fecha para esa sede.",
+    agreement_in_use:
+      "El convenio está en uso (predeterminado o asignado a personas activas): reasignalas antes de archivarlo.",
     failed: "No pudimos completar la operación. Intentá de nuevo.",
     encryption_unavailable:
       "Los datos sensibles no están disponibles en este momento. El resto del legajo funciona normalmente.",
