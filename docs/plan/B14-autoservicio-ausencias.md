@@ -273,6 +273,28 @@ no-referrer` solo a las rutas de `TOKEN_PATH` (`/preboarding`, `/s`, `/sign`, `/
      `22023` (no con la violación cruda del check).
    - Columna nueva `min_notice_days` (0 a 365, por defecto 0): anticipación mínima, solo para
      `request`, se valida en la base contra `private.org_today`.
+   - Columna nueva `min_request_days` (0 a 60, por defecto 0 = sin mínimo, admite medio día):
+     **mínimo de días por pedido que configura la empresa** para cada tipo (por ejemplo, 7 días
+     para vacaciones). Pedido del usuario del 2026-12-05.
+     - Los días se cuentan con la misma regla que el saldo (`countAbsenceDays`: corridos, medio
+       día = 0,5; con B17, la regla del tipo o del convenio).
+     - **Portal (`request`): bloquea.** `submit_absence_request` y `update_absence_request`
+       rechazan un pedido más corto con `below_min_days` (`P0001`). El formulario del portal lo
+       muestra antes de enviar: "El mínimo para este tipo es N días".
+     - **Excepción del resto del saldo:** si al colaborador le quedan menos días disponibles
+       que el mínimo, el portal no puede bloquearlo para siempre. Como la base no calcula
+       saldos (B13 decisión 23), la base bloquea igual y el portal muestra "Te quedan X días,
+       menos que el mínimo: pedíselos a RRHH", con el mail de RRHH si está configurado. RRHH
+       los carga desde el módulo.
+     - **RRHH (`create_absence` y `update_absence` de B13): avisa sin bloquear.** El diálogo
+       "Cargar ausencia" muestra el aviso en el formulario y pide confirmación al guardar,
+       igual que el aviso de saldo de #54 (los dos avisos van en el mismo popup si aplican).
+     - **Aprobador:** ve el aviso si el pedido es más corto que el mínimo. Solo puede pasar por
+       un `update_absence_request` hecho antes de que se subiera el mínimo; aprobar no se
+       bloquea.
+     - `notice` no lo usa: un aviso de enfermedad no tiene mínimo. `upsert_absence_type`
+       rechaza `min_request_days > 0` en tipos `notice` con `22023`.
+     - Cambiar el mínimo no toca pedidos ya enviados ni ausencias cargadas.
 
    **Fechas permitidas:** una `request` no puede empezar antes de hoy (`private.org_today`) más
    `min_notice_days`; un `notice` puede empezar hasta **7 días antes** de hoy (el aviso de
@@ -317,7 +339,8 @@ no-referrer` solo a las rutas de `TOKEN_PATH` (`/preboarding`, `/s`, `/sign`, `/
     - fuera del período 1/10 al 30/4 (LCT art. 154, texto de la Ley 27.802: se puede pactar
       fuera; la aprobación es ese acuerdo; **verificar**);
     - tramo de menos de 7 días corridos (art. 154 nuevo: el fraccionamiento acordado no puede
-      tener tramos menores a 7 días; **verificar**);
+      tener tramos menores a 7 días; **verificar**). Si el tipo tiene `min_request_days >= 7`,
+      este aviso no se muestra porque el mínimo ya lo bloquea (decisión 8);
     - inicio que no cae lunes (art. 151; "o el siguiente hábil si fuese feriado" recién con B17);
     - para el aprobador: inicio en menos de 30 días (aviso escrito del art. 154 según Ley 27.802,
       antes 45; **verificar**).
@@ -588,6 +611,10 @@ create type public.absence_decision_via as enum ('app', 'email', 'hr_override', 
 -- ===== Parte B: tablas =====
 absence_types          + self_service absence_self_service not null default 'hr_only'
                        + min_notice_days smallint not null default 0 check (between 0 and 365)
+                       + min_request_days numeric(3,1) not null default 0
+                         check (min_request_days between 0 and 60
+                                and min_request_days * 2 = trunc(min_request_days * 2))
+                       + check (not (self_service = 'notice' and min_request_days > 0))
                        + check (not (self_service = 'notice' and counts_against_balance))
                        update de la semilla: vacation/study/moving/other → request;
                        sick/parental → notice solo where not counts_against_balance (si no,
@@ -731,7 +758,7 @@ private.absence_assign(p_org, p_request, p_approver, p_on_behalf, p_reason, p_le
 private.absence_decide(p_org, p_request, p_decision, p_comment, p_via, p_user, p_employee)
     -- común a app y mail: aprueba (inserta absences con request_id; exclusion_violation →
     -- 'absence_overlap') o rechaza; cierra asignación y link; encola absence_request_decided
-public.upsert_absence_type(...)       redefinida: acepta selfService y minNoticeDays
+public.upsert_absence_type(...)       redefinida: acepta selfService, minNoticeDays y minRequestDays
 public.save_absence_request_settings(p_org, p_patch jsonb, p_ip)            absences:edit
 public.vacation_balance_inputs(p_org, p_employee, p_year) returns jsonb
     -- {hireDate, exitDate, absences:[{startOn,endOn,halfDay,countsAgainstBalance}],
@@ -744,7 +771,8 @@ public.submit_absence_request(p_org, p_request jsonb, p_ip) returns jsonb   curr
     -- p_request = {typeId, startOn, endOn, halfDay?, notes?} (sin employeeId: sale de la sesión)
     -- comunes: rate limit y tope de 20 pending (decisión 32), etapa y fechas del legajo
     -- (decisión 8), auditoría con write_portal_audit (decisión 31)
-    -- request: valida tipo, min_notice_days, superposiciones; crea la solicitud y la asignación
+    -- request: valida tipo, min_notice_days, min_request_days (below_min_days; días con la
+    --          misma regla que countAbsenceDays), superposiciones; crea la solicitud y la asignación
     -- notice: rechaza si pisa una pending propia (request_overlap) o una ausencia
     --         (absence_overlap); crea la solicitud approved + la ausencia, mail absence_notice
     --         al jefe (sin tipo) y org_notification absence_notice
@@ -1035,6 +1063,11 @@ con T2 y T3)
   - enviar como uno mismo funciona; el payload no acepta `employeeId`; tipo `hr_only`, archivado o
     de otra empresa se rechaza; `min_notice_days` se aplica a `request` y no a `notice`; rango
     inválido se rechaza;
+  - `min_request_days`: con mínimo 7, un pedido de 6 días (o de 6,5 con medio día) falla con
+    `below_min_days` al enviar y al editar; uno de 7 pasa; con mínimo 0 no se controla;
+    `create_absence` de RRHH con menos días que el mínimo **no** falla; `upsert_absence_type`
+    rechaza mínimo > 0 en un tipo `notice` y valores fuera de 0 a 60 o que no son múltiplos
+    de 0,5;
   - etapa y fechas: un `upcoming_hire` no puede pedir; antes de `hire_date` o después de
     `exit_date` se rechaza;
   - límites: la solicitud 21 `pending` falla; pasar el rate limit de envíos falla;
@@ -1128,7 +1161,7 @@ service role)** (después de T3 y T4)
   `portal_disabled` 403 y `rate_limited` 429), `src/server/people/errors.ts` (regex de `P0001` en `mapDbError`, con
   su test) y textos en `src/locales/{es,en}/people.ts` (`errors.*`, solo claves nuevas):
   `request_overlap`, `notice_too_short` (anticipación menor que `min_notice_days`; no confundir
-  con el modo `notice`), `over_balance`, `self_approval`, `portal_disabled`,
+  con el modo `notice`), `below_min_days` (pedido más corto que `min_request_days`), `over_balance`, `self_approval`, `portal_disabled`,
   `too_many_pending`, `rate_limited` y, si B18 está en `main`, `blackout_blocked` (todos
   llegan como `P0001` con ese texto; nunca como `22023`, que `mapDbError` convierte en
   `invalid`). Para la cuota de mails de la
@@ -1187,7 +1220,9 @@ service role)** (después de T3 y T4)
 - `src/routes/portal.requests.tsx`: mis solicitudes (filtro por año y estado), diálogo de nueva o
   edición con tipo, fechas, medio día, notas con el aviso de salud, comprobante (si
   `portal_proofs` y el tipo lo pide), vista previa de días, saldo después y avisos; retirar y
-  cancelar.
+  cancelar. Si el tipo tiene `min_request_days`, el diálogo muestra el mínimo, deshabilita
+  "Enviar" con menos días y, si el disponible es menor que el mínimo, el mensaje para pedírselos
+  a RRHH (decisión 8).
 - `src/routes/portal.team.tsx` (solo si tengo reportes, asignaciones o delegación): "Por
   aprobar" con el panel de contexto y decisión en un click; calendario del mes del equipo
   (aprobadas y pendientes, sin tipo); delegación con buscador.
@@ -1222,8 +1257,12 @@ service role)** (después de T3 y T4)
 - `src/components/settings/absence-requests-section.tsx` en `src/routes/dashboard.settings.tsx`:
   los campos de la decisión 29 (`portal_proofs` deshabilitado con la nota legal) y la lista de
   delegaciones vigentes con alta para cualquier líder.
-- `src/components/settings/absence-types-section.tsx`: campos `self_service` y
-  `min_notice_days`, con la explicación de cada modo.
+- `src/components/settings/absence-types-section.tsx`: campos `self_service`,
+  `min_notice_days` y `min_request_days` ("Mínimo de días por pedido", deshabilitado en modo
+  `notice`, con la nota del art. 154 sobre tramos de 7 días), con la explicación de cada modo.
+- `src/components/absences/absence-dialog.tsx` (diálogo de RRHH de B13) y
+  `src/lib/absences/vacation-balance.ts`: aviso de mínimo en el formulario y en el popup de
+  confirmación de #54, con una función pura `checkAgainstMinimum` y su test (decisión 8).
 - `src/components/absences/record-absences.tsx` (pestaña de ausencias del legajo, o de la ficha
   de B22): bloque "Solicitudes" con las de esa persona (pendientes y resueltas, con estado y
   aprobador), y en cada ausencia que vino de una solicitud, la marca "pedida por el colaborador".
@@ -1464,6 +1503,7 @@ test en staging.
 | ¿El colaborador puede cancelar vacaciones aprobadas que no empezaron?                                               | Sí, con aviso al aprobador (decisión 11)                                                 |
 | ¿Puede pedir más días que su saldo?                                                                                 | No; RRHH o el aprobador pueden aprobar igual con confirmación (decisión 12)              |
 | Días hábiles para escalar y hasta dónde                                                                             | 3 días, jefe del jefe y después RRHH, con un recordatorio antes (decisión 23)            |
+| Mínimo de días por pedido configurable por tipo (pedido tuyo): ¿bloquea en el portal y solo avisa a RRHH?           | Sí; por defecto 0 (sin mínimo) en todas las empresas (decisión 8)                        |
 | Enfermedad y licencia parental como "aviso" sin aprobación                                                          | Sí (decisión 8)                                                                          |
 | Casilla única de RRHH para la cola                                                                                  | Ninguna: solo notificación en la app (decisión 17)                                       |
 | ¿La aprobación en HUMA (mail + registro) sirve como comunicación escrita del art. 154 (30 días)? Con tu abogado     | Se muestra como aviso al aprobador, sin validez legal asumida (decisión 13)              |
