@@ -16,9 +16,11 @@ const req = (over: Partial<ReturnType<typeof parseRequirement>> = {}) => ({
 });
 
 describe("access step", () => {
-  it("MFA goes first, then SSO", () => {
-    expect(accessStep("challenge", req())).toBe("challenge");
-    expect(accessStep("enroll", req())).toBe("enroll");
+  it("SSO goes first, then MFA (decision 29)", () => {
+    expect(accessStep("challenge", req())).toBe("sso");
+    expect(accessStep("enroll", req())).toBe("sso");
+    expect(accessStep("challenge", req({ satisfied: true }))).toBe("challenge");
+    expect(accessStep("enroll", null)).toBe("enroll");
     expect(accessStep("ok", req())).toBe("sso");
     expect(accessStep("ok", req({ satisfied: true }))).toBe("ok");
     expect(accessStep("ok", req({ inForce: false }))).toBe("ok");

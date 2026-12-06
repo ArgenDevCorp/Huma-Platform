@@ -367,14 +367,25 @@ export async function deletePasskey(
  * passkeys, with the secret key. Returns how many were removed.
  */
 export async function clearUserPasskeys(userId: string): Promise<number> {
+  return (await clearUserPasskeysChecked(userId)).removed;
+}
+
+/**
+ * Same as `clearUserPasskeys`, telling whether every passkey is gone (B21 decision 21 bis needs
+ * to fail closed: a planted passkey must not survive the reset after an identity link).
+ */
+export async function clearUserPasskeysChecked(
+  userId: string,
+): Promise<{ removed: number; ok: boolean }> {
   const admin = createAdminClient().auth.admin;
   const { data, error } = await admin.passkey.listPasskeys({ userId });
   if (error || !data) {
     // Passkeys off in Supabase means there is nothing to clear; anything else must be visible.
     if (error && error.code !== "passkey_disabled") {
       console.error("auth.passkey.clear_list_failed", error.code ?? String(error.status ?? ""));
+      return { removed: 0, ok: false };
     }
-    return 0;
+    return { removed: 0, ok: true };
   }
   let removed = 0;
   let failed = 0;
@@ -384,5 +395,5 @@ export async function clearUserPasskeys(userId: string): Promise<number> {
     else removed++;
   }
   if (failed > 0) console.error("auth.passkey.clear_delete_failed", failed);
-  return removed;
+  return { removed, ok: failed === 0 };
 }
