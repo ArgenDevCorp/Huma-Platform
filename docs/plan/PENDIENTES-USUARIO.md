@@ -776,6 +776,12 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
 - ¿Qué ve el empleado al pedir (nombre de la fecha clave y aviso genérico; `belowMinimum` con
   rate limit)? ¿Quién configura reglas y fechas clave (`absences:edit` u owner/admin)?
 - ¿Auditar que alguien cargó o aprobó rompiendo la cobertura (por defecto no en v1)?
+- **(implementación)** Tope del mapa en 6.000 celdas por pedido (el plan decía 15.000) por los
+  10 ms de CPU de Workers Free; con Workers Paid se puede volver a subir.
+- **(implementación)** El texto legal de "bloquear pedidos" en el formulario de fecha clave es
+  provisorio: revisarlo con tu abogado.
+- **(implementación)** La T6 (aviso en la aprobación de B14) queda para cuando B14 parte B esté
+  mergeado.
 
 ### B16 — Plantillas de documentos con PDF y firma
 

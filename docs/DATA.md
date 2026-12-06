@@ -127,6 +127,25 @@ Archivos, documentos, preboarding y notificaciones usan `src/lib/files.functions
 (implementadas en `src/server/{files,documents,preboarding,notifications}/`) y los hooks de
 `src/lib/files/hooks.ts`, `src/lib/documents/hooks.ts` y `src/lib/org-notifications/`.
 
+### Cobertura del equipo (B18)
+
+Migraciones `20270105000000_coverage.sql` y `20270105000200_coverage_holidays.sql`. Tests
+pgTAP: `b18_coverage_math`, `b18_coverage_rls` y `b18_coverage_holidays`.
+
+| Tabla                           | Contenido                                                                                                 |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `coverage_rules`                | Mínimo por área (porcentaje y/o cantidad de personas disponibles), días de la semana en que aplica, nota. |
+| `coverage_blackouts`            | Fechas clave (cierres, lanzamientos, temporada alta) que avisan o bloquean pedidos.                       |
+| `coverage_blackout_departments` | Áreas a las que aplica cada fecha clave (sin filas: toda la empresa).                                     |
+
+Se leen con `absences:view` o `calendar:view` y se escriben solo por RPC con `absences:edit`
+(con auditoría). El cálculo vive en `private.coverage_grid`: por día y grupo cuenta
+planificados, días libres (descanso y feriados de B17 vía `employee_days_off`), personas que
+todavía no ingresaron y ausentes. `coverage_by_day` devuelve el mapa compacto (tope de 6.000
+celdas por pedido, por los 10 ms de CPU de Workers Free) y `check_absence_coverage` simula el
+impacto de una ausencia antes de cargarla. Costura con B14: `pending` vale 0 hasta que B14
+parte B esté mergeado; `private.coverage_blocking_blackouts` queda lista para su T4.
+
 ## Cómo cargar los datos de demostración
 
 El script carga el roster de demostración (329 personas) en una organización **que ya
