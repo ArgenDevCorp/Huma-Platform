@@ -10,6 +10,7 @@ import { StructureSection } from "@/components/settings/structure-section";
 import { AbsenceTypesSection } from "@/components/settings/absence-types-section";
 import { BuddyKitSection } from "@/components/settings/buddy-kit-section";
 import { LeaderAlertsSection } from "@/components/settings/leader-alerts-section";
+import { EmailSandboxSection } from "@/components/settings/email-sandbox-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => humaHead(translate("settings.meta.title"), translate("settings.meta.description")),
@@ -84,6 +85,15 @@ function Settings() {
       {isOrgAdmin && (
         <Section title={t("leaderAlerts.title")} description={t("leaderAlerts.description")}>
           <LeaderAlertsSection />
+        </Section>
+      )}
+
+      {role === "owner" && (
+        <Section
+          title={t("settings.emailSandbox.title")}
+          description={t("settings.emailSandbox.description")}
+        >
+          <EmailSandboxSection />
         </Section>
       )}
 
