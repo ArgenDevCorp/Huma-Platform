@@ -5,14 +5,17 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const country = z.string().regex(/^[A-Z]{2}$/);
 const subdivision = z.string().regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/);
 
+const lang = z.enum(["es", "en"]).optional();
+
 export const catalogInput = z.object({
   year: z.number().int().min(2000).max(2100),
+  lang,
   locationId: uuid.nullable().optional(),
   subdivisionCode: subdivision.nullable().optional(),
 });
 
 export const calendarHolidaysInput = z
-  .object({ from: isoDate, to: isoDate })
+  .object({ from: isoDate, to: isoDate, lang })
   .refine((r) => r.to >= r.from, { message: "range" })
   .refine((r) => (Date.parse(r.to) - Date.parse(r.from)) / 86_400_000 <= 400, {
     message: "range too long",
