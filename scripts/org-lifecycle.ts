@@ -56,6 +56,8 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "employee_drafts", scope: "org", orderBy: ["id"] },
   { table: "employee_checklists", scope: "org", orderBy: ["employee_id", "kind"] },
   { table: "employment_lifecycle_events", scope: "org", orderBy: ["id"] },
+  { table: "employee_job_history", scope: "org", orderBy: ["seq"] },
+  { table: "employee_compensations", scope: "org", orderBy: ["id"] },
   { table: "exit_details", scope: "org", orderBy: ["id"] },
   { table: "employee_folders", scope: "org", orderBy: ["id"] },
   { table: "stored_files", scope: "org", orderBy: ["id"] },
@@ -64,6 +66,10 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "document_recipients", scope: "org", orderBy: ["id"] },
   { table: "signature_events", scope: "org", orderBy: ["id"] },
   { table: "signature_consents", scope: "org", orderBy: ["recipient_id"] },
+  { table: "document_batches", scope: "org", orderBy: ["id"] },
+  { table: "payslip_settings", scope: "org", orderBy: ["organization_id"] },
+  { table: "payslip_batches", scope: "org", orderBy: ["id"] },
+  { table: "payslip_batch_items", scope: "org", orderBy: ["id"] },
   {
     table: "preboarding_links",
     scope: "org",
@@ -106,6 +112,52 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   // B13 part C: leader alert settings and the log of sent alerts.
   { table: "leader_alert_settings", scope: "org", orderBy: ["milestone"] },
   { table: "leader_alert_log", scope: "org", orderBy: ["id"] },
+  // B17: holidays (company settings, own days, exceptions) and labor agreements.
+  { table: "org_time_off_settings", scope: "org", orderBy: ["organization_id"] },
+  { table: "org_holidays", scope: "org", orderBy: ["id"] },
+  { table: "org_holiday_overrides", scope: "org", orderBy: ["holiday_id"] },
+  { table: "labor_agreements", scope: "org", orderBy: ["id"] },
+  { table: "labor_agreement_days", scope: "org", orderBy: ["id"] },
+  { table: "employee_labor_agreements", scope: "org", orderBy: ["id"] },
+  { table: "labor_agreement_defaults", scope: "org", orderBy: ["id"] },
+  // B18: team coverage rules and key dates.
+  { table: "coverage_rules", scope: "org", orderBy: ["id"] },
+  { table: "coverage_blackouts", scope: "org", orderBy: ["id"] },
+  {
+    table: "coverage_blackout_departments",
+    scope: "org",
+    orderBy: ["blackout_id", "department_id"],
+  },
+  // B14 part A: employee portal accounts and invitations (tokens never exported).
+  { table: "employee_accounts", scope: "org", orderBy: ["id"] },
+  {
+    table: "portal_invitations",
+    scope: "org",
+    omit: ["token_hash", "token_nonce"],
+    orderBy: ["id"],
+  },
+  // B16: document templates, company blocks, generated documents and generation jobs.
+  { table: "template_blocks", scope: "org", orderBy: ["id"] },
+  { table: "document_templates", scope: "org", orderBy: ["id"] },
+  { table: "document_template_versions", scope: "org", orderBy: ["id"] },
+  { table: "document_template_contents", scope: "org", orderBy: ["version_id", "locale"] },
+  { table: "document_generation_jobs", scope: "org", orderBy: ["id"] },
+  { table: "document_generation_items", scope: "org", orderBy: ["id"] },
+  { table: "generated_documents", scope: "org", orderBy: ["id"] },
+  // B20: onboarding pulses (identified answers are the company's data: access and portability),
+  // the attention signal, escalations and digest subscriptions. Tokens never exported.
+  { table: "onboarding_pulse_settings", scope: "org", orderBy: ["organization_id"] },
+  {
+    table: "onboarding_pulse_invitations",
+    scope: "org",
+    omit: ["token_hash", "token_nonce"],
+    orderBy: ["id"],
+  },
+  { table: "onboarding_pulse_responses", scope: "org", orderBy: ["id"] },
+  { table: "onboarding_risk_state", scope: "org", orderBy: ["employee_id"] },
+  { table: "onboarding_risk_events", scope: "org", orderBy: ["id"] },
+  { table: "onboarding_escalations", scope: "org", orderBy: ["id"] },
+  { table: "onboarding_digest_subscriptions", scope: "org", orderBy: ["user_id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },
 ];
 
@@ -116,6 +168,8 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   public_leads: "marketing contact form, not organization data",
   signature_links: "signing link hashes and code nonces: credentials, never exported",
   onboarding_buddy_links: "buddy kit link hashes and nonces: credentials, never exported",
+  holidays: "global reference catalog (B17), identical for every organization",
+  holiday_regions: "global reference catalog (B17), identical for every organization",
   survey_invitations: "links people with survey campaigns; tokens are never exported",
 };
 
@@ -188,9 +242,10 @@ export function storedFileEntry(file: {
   original_name: string;
 }): string {
   const name = `${file.id}-${safeFileName(file.original_name)}`;
-  return file.area === "employees" && file.employee_id
-    ? `files/employees/${file.employee_id}/${name}`
-    : `files/documents/${name}`;
+  if (file.area === "employees" && file.employee_id) {
+    return `files/employees/${file.employee_id}/${name}`;
+  }
+  return file.area === "payslips" ? `files/payslips/${name}` : `files/documents/${name}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -396,16 +451,25 @@ export function deleteConfirmError(input: DeleteConfirmInput): string | null {
 }
 
 /**
- * Users to delete with the organization (opt-in): members of this org with no membership in
- * any other organization.
+ * Users to delete with the organization (opt-in): members of this org, or users whose only
+ * link was a portal account of this org (B14, decision 5), with no membership in any other
+ * organization and no live portal account in another one.
  */
 export function orphanUsers(
-  orgMembers: readonly string[],
+  orgUsers: readonly string[],
   memberships: readonly { user_id: string; organization_id: string }[],
   organizationId: string,
+  accounts: readonly {
+    user_id: string;
+    organization_id: string;
+    revoked_at: string | null;
+  }[] = [],
 ): string[] {
-  const elsewhere = new Set(
-    memberships.filter((m) => m.organization_id !== organizationId).map((m) => m.user_id),
-  );
-  return [...new Set(orgMembers)].filter((u) => !elsewhere.has(u)).sort();
+  const elsewhere = new Set([
+    ...memberships.filter((m) => m.organization_id !== organizationId).map((m) => m.user_id),
+    ...accounts
+      .filter((a) => a.organization_id !== organizationId && a.revoked_at === null)
+      .map((a) => a.user_id),
+  ]);
+  return [...new Set(orgUsers)].filter((u) => !elsewhere.has(u)).sort();
 }

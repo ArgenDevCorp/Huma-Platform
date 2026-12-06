@@ -44,6 +44,8 @@ insert into sec_porg_exceptions values ('create_org_keys');
 -- B10 B3: encryption maintenance RPCs, service_role only (asserted in 27_encryption_maintenance.test.sql).
 insert into sec_porg_exceptions values ('reseal_sensitive_row'), ('reseal_draft'), ('rotate_org_key'),
   ('rewrap_org_key'), ('delete_retired_org_key');
+-- B19: service_role only (asserted in b19_compensation.test.sql).
+insert into sec_porg_exceptions values ('reseal_compensation_row');
 
 -- Check 7: argument overrides for the dynamic cross-org probe. By default every argument other
 -- than p_org is null. Functions that validate an argument before checking permissions get one
@@ -135,12 +137,14 @@ select ok(
      and has_function_privilege('service_role', p.oid, 'execute')),
   'check 5b: preboarding_* functions exist and service_role can execute them');
 
--- 6. Every public function with p_org calls a permission helper (outside the list).
+-- 6. Every public function with p_org calls a permission helper (outside the list). B14: the
+-- portal RPCs authorize with private.current_employee (employee account bound to auth.uid()),
+-- which counts as a permission helper; check 7 still probes them.
 select is(
   (select coalesce(array_agg(p.oid::regprocedure::text order by 1), '{}')
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and 'p_org' = any(p.proargnames)
-     and p.prosrc !~ 'private\.(can_access|has_role|require_access)\s*\('
+     and p.prosrc !~ 'private\.(can_access|has_role|require_access|current_employee)\s*\('
      and not exists (select 1 from sec_porg_exceptions e where e.proname = p.proname)),
   '{}'::text[], 'check 6: public functions with p_org call can_access/has_role/require_access');
 

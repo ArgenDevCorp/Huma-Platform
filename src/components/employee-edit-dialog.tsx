@@ -33,6 +33,8 @@ import {
   diffPersonal,
   diffSensitive,
   diffWork,
+  effectiveDateField,
+  validateEffectiveOn,
   editAccess,
   isEmptyPatch,
   maskSecret,
@@ -158,7 +160,10 @@ function EditBody({
   const uid = useId();
   const today = useOrgToday();
   const actions = usePeopleActions();
-  const access = editAccess(useModuleAccess(), detail);
+  const moduleAccess = useModuleAccess();
+  const access = editAccess(moduleAccess, detail);
+  // B22 decision 12: the personal tab (even read-only) needs records:view.
+  const canSeePersonal = moduleAccess.records !== "none";
   const catalog = useOrgCatalog();
   const { active } = usePayrollModel();
   const initial = useMemo(() => toEditForms(detail), [detail]);
@@ -169,15 +174,31 @@ function EditBody({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [tab, setTab] = useState<EditSection>("work");
   const hireDateEditable = canEditHireDate(detail.employee.stage);
+  const [effectiveOn, setEffectiveOn] = useState("");
 
+  const workDiff = access.work ? diffWork(initial.work, forms.work, { hireDateEditable }) : {};
+  // B19 decision 5: date the job change takes effect (only for job fields, past hires).
+  const effectiveBounds = effectiveDateField(workDiff, detail.employee, today);
+  const effectiveValue = effectiveOn || effectiveBounds?.max || "";
+  const effectiveError = effectiveBounds
+    ? validateEffectiveOn(effectiveValue, effectiveBounds)
+    : undefined;
   const patches = {
-    work: access.work ? diffWork(initial.work, forms.work, { hireDateEditable }) : {},
+    work:
+      effectiveBounds && !isEmptyPatch(workDiff)
+        ? { ...workDiff, effectiveOn: effectiveValue }
+        : workDiff,
     personal: access.personal ? diffPersonal(initial.personal, forms.personal) : {},
     sensitive: access.sensitive ? diffSensitive(initial.sensitive, forms.sensitive) : {},
   };
   const dirty = Object.values(patches).some((p) => !isEmptyPatch(p));
   const errors: Record<EditSection, FieldErrors> = {
-    work: access.work ? validateWork(forms.work, today) : {},
+    work: access.work
+      ? {
+          ...validateWork(forms.work, today),
+          ...(effectiveError ? { effectiveOn: effectiveError } : {}),
+        }
+      : {},
     personal: access.personal ? validatePersonal(forms.personal) : {},
     sensitive: access.sensitive ? validateSensitive(forms.sensitive) : {},
   };
@@ -250,6 +271,7 @@ function EditBody({
       const code = error instanceof PeopleActionError ? error.code : "failed";
       if (code === "duplicate_email") setServerErrors({ workEmail: code });
       else if (code === "duplicate_document") setServerErrors({ documentNumber: code });
+      else if (code === "effective_before_last_change") setServerErrors({ effectiveOn: code });
       setTab(section);
       toast.error(
         code === "encryption_unavailable"
@@ -305,7 +327,9 @@ function EditBody({
         <Tabs value={tab} onValueChange={(v) => setTab(v as EditSection)}>
           <TabsList>
             <TabsTrigger value="work">{t("employeeEdit.sections.work")}</TabsTrigger>
-            <TabsTrigger value="personal">{t("employeeEdit.sections.personal")}</TabsTrigger>
+            {canSeePersonal && (
+              <TabsTrigger value="personal">{t("employeeEdit.sections.personal")}</TabsTrigger>
+            )}
             {access.personal && (
               <TabsTrigger value="sensitive">{t("employeeEdit.sections.sensitive")}</TabsTrigger>
             )}
@@ -530,116 +554,142 @@ function EditBody({
                   onChange={(e) => setField("work", "hireDate", e.target.value)}
                 />
               </Field>
+              {effectiveBounds && (
+                <Field
+                  id={fid("effectiveOn")}
+                  label={t("employeeEdit.fields.effectiveOn")}
+                  error={errorFor("work", "effectiveOn")}
+                  hint={t("employeeEdit.hints.effectiveOn")}
+                >
+                  <Input
+                    id={fid("effectiveOn")}
+                    type="date"
+                    min={effectiveBounds.min}
+                    max={effectiveBounds.max}
+                    value={effectiveValue}
+                    onChange={(e) => {
+                      setEffectiveOn(e.target.value);
+                      setTouched((st) => ({ ...st, effectiveOn: true }));
+                      setServerErrors((st) => ({ ...st, effectiveOn: undefined }));
+                    }}
+                  />
+                </Field>
+              )}
             </fieldset>
           </TabsContent>
 
-          <TabsContent value="personal" className="space-y-3 pt-2">
-            {readOnlyNote(access.personal)}
-            <fieldset disabled={!access.personal || saving} className="grid gap-3 sm:grid-cols-2">
-              <Field
-                id={fid("personalEmail")}
-                label={t("employeeEdit.fields.personalEmail")}
-                error={errorFor("personal", "personalEmail")}
-              >
-                <Input
+          {canSeePersonal && (
+            <TabsContent value="personal" className="space-y-3 pt-2">
+              {readOnlyNote(access.personal)}
+              <fieldset disabled={!access.personal || saving} className="grid gap-3 sm:grid-cols-2">
+                <Field
                   id={fid("personalEmail")}
-                  type="email"
-                  value={p.personalEmail}
-                  onChange={(e) => setField("personal", "personalEmail", e.target.value)}
-                />
-              </Field>
-              <Field id={fid("phone")} label={t("employeeEdit.fields.phone")}>
-                <Input
-                  id={fid("phone")}
-                  value={p.phone}
-                  onChange={(e) => setField("personal", "phone", e.target.value)}
-                />
-              </Field>
-              <Field id={fid("nationality")} label={t("employeeEdit.fields.nationality")}>
-                <Input
-                  id={fid("nationality")}
-                  value={p.nationality}
-                  onChange={(e) => setField("personal", "nationality", e.target.value)}
-                />
-              </Field>
-              <Field id={fid("residenceCountry")} label={t("employeeEdit.fields.residenceCountry")}>
-                <Input
-                  id={fid("residenceCountry")}
-                  value={p.residenceCountry}
-                  onChange={(e) => setField("personal", "residenceCountry", e.target.value)}
-                />
-              </Field>
-              <Field id={fid("nativeLanguage")} label={t("employeeEdit.fields.nativeLanguage")}>
-                <select
-                  id={fid("nativeLanguage")}
-                  className={SELECT_CLASS}
-                  value={p.nativeLanguage}
-                  onChange={(e) =>
-                    setField(
-                      "personal",
-                      "nativeLanguage",
-                      e.target.value as typeof p.nativeLanguage,
-                    )
-                  }
+                  label={t("employeeEdit.fields.personalEmail")}
+                  error={errorFor("personal", "personalEmail")}
                 >
-                  <option value="">{t("employeeEdit.none")}</option>
-                  {LANGUAGE_CODES.map((m) => (
-                    <option key={m} value={m}>
-                      {t(`employeeEdit.language.${m}`)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <div className="flex items-end gap-3">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={p.hasChildren}
-                    onChange={(e) => setField("personal", "hasChildren", e.target.checked)}
-                  />
-                  {t("employeeEdit.fields.hasChildren")}
-                </label>
-                {p.hasChildren && (
                   <Input
-                    aria-label={t("employeeEdit.fields.childrenCount")}
-                    className={cn(
-                      "w-20",
-                      errorFor("personal", "childrenCount") && "border-destructive",
-                    )}
-                    type="number"
-                    min={1}
-                    max={30}
-                    value={p.childrenCount}
-                    aria-invalid={Boolean(errorFor("personal", "childrenCount"))}
-                    onChange={(e) => setField("personal", "childrenCount", e.target.value)}
+                    id={fid("personalEmail")}
+                    type="email"
+                    value={p.personalEmail}
+                    onChange={(e) => setField("personal", "personalEmail", e.target.value)}
                   />
-                )}
-                {p.hasChildren && errorFor("personal", "childrenCount") && (
-                  <p role="alert" className="text-[11px] text-destructive">
-                    {errorFor("personal", "childrenCount")}
-                  </p>
-                )}
-              </div>
-              <div className="flex items-end gap-3 sm:col-span-2">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={p.hasUniversity}
-                    onChange={(e) => setField("personal", "hasUniversity", e.target.checked)}
-                  />
-                  {t("employeeEdit.fields.hasUniversity")}
-                </label>
-                {p.hasUniversity && (
+                </Field>
+                <Field id={fid("phone")} label={t("employeeEdit.fields.phone")}>
                   <Input
-                    aria-label={t("employeeEdit.fields.career")}
-                    placeholder={t("employeeEdit.fields.career")}
-                    value={p.career}
-                    onChange={(e) => setField("personal", "career", e.target.value)}
+                    id={fid("phone")}
+                    value={p.phone}
+                    onChange={(e) => setField("personal", "phone", e.target.value)}
                   />
-                )}
-              </div>
-            </fieldset>
-          </TabsContent>
+                </Field>
+                <Field id={fid("nationality")} label={t("employeeEdit.fields.nationality")}>
+                  <Input
+                    id={fid("nationality")}
+                    value={p.nationality}
+                    onChange={(e) => setField("personal", "nationality", e.target.value)}
+                  />
+                </Field>
+                <Field
+                  id={fid("residenceCountry")}
+                  label={t("employeeEdit.fields.residenceCountry")}
+                >
+                  <Input
+                    id={fid("residenceCountry")}
+                    value={p.residenceCountry}
+                    onChange={(e) => setField("personal", "residenceCountry", e.target.value)}
+                  />
+                </Field>
+                <Field id={fid("nativeLanguage")} label={t("employeeEdit.fields.nativeLanguage")}>
+                  <select
+                    id={fid("nativeLanguage")}
+                    className={SELECT_CLASS}
+                    value={p.nativeLanguage}
+                    onChange={(e) =>
+                      setField(
+                        "personal",
+                        "nativeLanguage",
+                        e.target.value as typeof p.nativeLanguage,
+                      )
+                    }
+                  >
+                    <option value="">{t("employeeEdit.none")}</option>
+                    {LANGUAGE_CODES.map((m) => (
+                      <option key={m} value={m}>
+                        {t(`employeeEdit.language.${m}`)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <div className="flex items-end gap-3">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={p.hasChildren}
+                      onChange={(e) => setField("personal", "hasChildren", e.target.checked)}
+                    />
+                    {t("employeeEdit.fields.hasChildren")}
+                  </label>
+                  {p.hasChildren && (
+                    <Input
+                      aria-label={t("employeeEdit.fields.childrenCount")}
+                      className={cn(
+                        "w-20",
+                        errorFor("personal", "childrenCount") && "border-destructive",
+                      )}
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={p.childrenCount}
+                      aria-invalid={Boolean(errorFor("personal", "childrenCount"))}
+                      onChange={(e) => setField("personal", "childrenCount", e.target.value)}
+                    />
+                  )}
+                  {p.hasChildren && errorFor("personal", "childrenCount") && (
+                    <p role="alert" className="text-[11px] text-destructive">
+                      {errorFor("personal", "childrenCount")}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-end gap-3 sm:col-span-2">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={p.hasUniversity}
+                      onChange={(e) => setField("personal", "hasUniversity", e.target.checked)}
+                    />
+                    {t("employeeEdit.fields.hasUniversity")}
+                  </label>
+                  {p.hasUniversity && (
+                    <Input
+                      aria-label={t("employeeEdit.fields.career")}
+                      placeholder={t("employeeEdit.fields.career")}
+                      value={p.career}
+                      onChange={(e) => setField("personal", "career", e.target.value)}
+                    />
+                  )}
+                </div>
+              </fieldset>
+            </TabsContent>
+          )}
 
           {access.personal && (
             <TabsContent value="sensitive" className="space-y-3 pt-2">

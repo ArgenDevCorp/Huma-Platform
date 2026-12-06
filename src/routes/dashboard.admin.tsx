@@ -1,4 +1,5 @@
 import { mailtoHref, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/humi";
+import { MemberEmployeeLinks } from "@/components/portal/member-employee-link";
 import { createFileRoute } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
@@ -88,9 +89,10 @@ const VIOLET = "#3A1747";
 const MODULE_LABEL_KEYS: Record<MatrixModule, string> = {
   home: "admin.modules.home",
   onboarding: "admin.modules.onboarding",
-  payroll: "admin.modules.payroll",
-  records: "admin.modules.records",
+  payroll: "admin.modulesPeople.payroll",
+  records: "admin.modulesPeople.records",
   documents: "admin.modules.documents",
+  payslips: "admin.modules.payslips",
   offboarding: "admin.modules.offboarding",
   calendar: "admin.modules.calendars",
   analytics: "admin.modules.analytics",
@@ -138,7 +140,14 @@ function PermissionMatrixEditor({
           key={m}
           className="flex items-center justify-between gap-3 rounded-lg border border-border p-2.5"
         >
-          <span className="text-sm font-medium">{t(MODULE_LABEL_KEYS[m])}</span>
+          <span className="text-sm font-medium">
+            {t(MODULE_LABEL_KEYS[m])}
+            {(m === "payroll" || m === "records") && (
+              <span className="block text-xs font-normal text-muted-foreground">
+                {t(`admin.moduleHelp.${m}`)}
+              </span>
+            )}
+          </span>
           <div className="flex gap-1" role="radiogroup" aria-label={t(MODULE_LABEL_KEYS[m])}>
             {LEVEL_ORDER.filter((l) => ACCESS_LEVELS.includes(l)).map((lvl) => (
               <button
@@ -175,18 +184,21 @@ function PresetSelect({
 }) {
   const { t } = useT();
   return (
-    <Select value={preset} onValueChange={(v) => onChange(v as PermissionPreset)}>
-      <SelectTrigger className="w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {PERMISSION_PRESETS.map((p) => (
-          <SelectItem key={p} value={p}>
-            {t(`admin.members.presets.${p}`)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <>
+      <Select value={preset} onValueChange={(v) => onChange(v as PermissionPreset)}>
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {PERMISSION_PRESETS.map((p) => (
+            <SelectItem key={p} value={p}>
+              {t(`admin.members.presets.${p}`)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p className="mt-1 text-xs text-muted-foreground">{t("admin.members.payslipsPresetHint")}</p>
+    </>
   );
 }
 
@@ -769,6 +781,8 @@ function UsersAndInvitations({
               </tbody>
             </table>
           </Card>
+          {/* B14: members who are also employees use the portal with their own record. */}
+          <MemberEmployeeLinks orgId={orgId} members={members} />
 
           <div className="grid gap-3 lg:grid-cols-2">
             <Card className="space-y-3 p-5">

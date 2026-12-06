@@ -10,8 +10,10 @@ import {
   SENSITIVE_DRAFT_KEYS,
   type employeePatch,
   type exportPayrollInput,
+  type exportPeopleInput,
   type hireInput,
   type payrollPageInput,
+  type peoplePageInput,
   type personalPatch,
   type saveChecklistInput,
   type sensitivePatch,
@@ -24,6 +26,7 @@ import type {
   DraftPayload,
   DraftRow,
   EmployeeDetail,
+  EmployeeOverview,
   EmployeeStage,
   Json,
   ModuleAccess,
@@ -55,11 +58,11 @@ import {
 } from "../crypto/sensitive";
 import { createAdminClient } from "../supabase";
 import { PeopleError, failDb, meets, type PeopleContext } from "./context";
+import { assertPeopleQueryAllowed, peopleVisibility, redactRosterRow } from "./visibility";
 import {
   ROSTER_COLUMNS,
   fetchAllPages,
   fetchAllRoster,
-  toEvent,
   toPersonal,
   toRosterRow,
   toSensitive,
@@ -71,7 +74,6 @@ const OK: Ok = { ok: true };
 
 export const PREBOARDING_TTL_DAYS = 14;
 const EXPORT_CAP = 10_000;
-const EVENTS_LIMIT = 200;
 
 // ---------------------------------------------------------------------------
 // Encryption of sensitive data (docs/B10-ENCRYPTION.md). Keys are read with the secret key, so
@@ -112,7 +114,9 @@ function reloadingLookup(ctx: PeopleContext, ring: OrgKeyring | null) {
 // ---------------------------------------------------------------------------
 
 export async function listRoster(ctx: PeopleContext) {
-  return { rows: await fetchAllRoster(ctx.db, ctx.orgId), timezone: ctx.timezone };
+  const v = peopleVisibility(ctx.access);
+  const rows = (await fetchAllRoster(ctx.db, ctx.orgId)).map((r) => redactRosterRow(r, v));
+  return { rows, timezone: ctx.timezone };
 }
 
 export function getMyAccess(ctx: PeopleContext): { access: ModuleAccess } {
@@ -120,6 +124,13 @@ export function getMyAccess(ctx: PeopleContext): { access: ModuleAccess } {
 }
 
 type PayrollQuery = z.output<typeof exportPayrollInput>;
+type PeopleQuery = z.output<typeof exportPeopleInput>;
+/** Payroll (tab) and People (view) queries share the filter; `all` has no lifecycle set. */
+type ListQuery = Omit<PayrollQuery, "tab" | "filters"> & {
+  tab?: PayrollQuery["tab"];
+  view?: PeopleQuery["view"];
+  filters: PeopleQuery["filters"];
+};
 
 /** Keys PostgREST cannot order by (expressions): sorted in memory over the filtered set. */
 type MemorySortKey = "tenure" | "birthday";
@@ -151,12 +162,12 @@ export function escapeLike(value: string): string {
 }
 
 /** Base set per tab (rule 1.6 lists) + search + equality filters on `employee_roster`. */
-function payrollFilter(ctx: PeopleContext, input: PayrollQuery, count: boolean) {
+function payrollFilter(ctx: PeopleContext, input: ListQuery, count: boolean) {
   let q = ctx.db
     .from("employee_roster")
     .select(ROSTER_COLUMNS, count ? { count: "exact" } : undefined)
     .eq("organization_id", ctx.orgId);
-  switch (input.tab) {
+  switch (input.view ?? input.tab) {
     case "current":
       q = q.in("lifecycle", ["active", "leaving"]);
       break;
@@ -180,6 +191,9 @@ function payrollFilter(ctx: PeopleContext, input: PayrollQuery, count: boolean) 
   if (f.modality) q = q.eq("modality", f.modality);
   if (f.lifecycle) q = q.eq("lifecycle", f.lifecycle);
   if (f.exitType) q = q.eq("exit_type", f.exitType);
+  if (f.joinedYear) {
+    q = q.gte("hire_date", `${f.joinedYear}-01-01`).lte("hire_date", `${f.joinedYear}-12-31`);
+  }
   return q;
 }
 
@@ -218,7 +232,7 @@ export function sortInMemory(
   );
 }
 
-async function readSorted(ctx: PeopleContext, input: PayrollQuery, cap: number) {
+async function readSorted(ctx: PeopleContext, input: ListQuery, cap: number) {
   const { key, asc } = input.sort;
   const raw = await fetchAllPages<Raw>((from, to) => {
     let q = payrollFilter(ctx, input, false);
@@ -229,9 +243,9 @@ async function readSorted(ctx: PeopleContext, input: PayrollQuery, cap: number) 
   return isMemorySort(key) ? sortInMemory(rows, key, asc, orgToday(ctx.timezone)) : rows;
 }
 
-export async function listPayrollPage(
+async function listPayrollPage(
   ctx: PeopleContext,
-  input: z.output<typeof payrollPageInput>,
+  input: z.output<typeof payrollPageInput> | z.output<typeof peoplePageInput>,
 ) {
   const { page, pageSize } = input;
   const from = (page - 1) * pageSize;
@@ -255,8 +269,74 @@ export async function listPayrollPage(
   return { rows: (data ?? []).map(toRosterRow), total: count ?? 0, page, pageSize };
 }
 
-export async function exportPayroll(ctx: PeopleContext, input: PayrollQuery) {
-  return { rows: (await readSorted(ctx, input, EXPORT_CAP)).slice(0, EXPORT_CAP) };
+/** B22 list page: decision 11 matrix (403 on hidden exit filters/sorts) + redacted rows. */
+export async function listPeoplePage(ctx: PeopleContext, input: z.output<typeof peoplePageInput>) {
+  const v = peopleVisibility(ctx.access);
+  assertPeopleQueryAllowed(input, v);
+  const page = await listPayrollPage(ctx, input);
+  return { ...page, rows: page.rows.map((r) => redactRosterRow(r, v)) };
+}
+
+/** B22 CSV rows (decision 20): redacted and audited without personal data. */
+export async function exportPeople(ctx: PeopleContext, input: PeopleQuery) {
+  const v = peopleVisibility(ctx.access);
+  assertPeopleQueryAllowed(input, v);
+  const rows = (await readSorted(ctx, input, EXPORT_CAP))
+    .slice(0, EXPORT_CAP)
+    .map((r) => redactRosterRow(r, v));
+  const filters = Object.entries(input.filters)
+    .filter(([, value]) => value !== undefined && value !== "")
+    .map(([key]) => key);
+  await writeAudit({
+    organizationId: ctx.orgId,
+    actorUserId: ctx.userId,
+    action: "people.exported",
+    targetType: "employee",
+    metadata: {
+      view: input.view,
+      rows: rows.length,
+      search: input.q.trim().length > 0,
+      sort: input.sort.key,
+      filters,
+    },
+  });
+  return { rows };
+}
+
+/**
+ * B22 profile page (decisions 12, 17 bis): roster row of the active org (explicit filter on top
+ * of RLS), personal data only with records:view. Never touches employee_sensitive, the keyring
+ * or the audit log.
+ */
+export async function getEmployeeOverview(
+  ctx: PeopleContext,
+  employeeId: string,
+): Promise<EmployeeOverview> {
+  const v = peopleVisibility(ctx.access);
+  const [emp, personal] = await Promise.all([
+    ctx.db
+      .from("employee_roster")
+      .select(ROSTER_COLUMNS)
+      .eq("organization_id", ctx.orgId)
+      .eq("id", employeeId)
+      .maybeSingle<Raw>(),
+    v.personal
+      ? ctx.db
+          .from("employee_personal")
+          .select("*")
+          .eq("organization_id", ctx.orgId)
+          .eq("employee_id", employeeId)
+          .maybeSingle<Raw>()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (emp.error) failDb(emp.error, "employee");
+  if (!emp.data) throw new PeopleError("not_found");
+  if (personal.error) failDb(personal.error, "employee_personal");
+  return {
+    employee: redactRosterRow(toRosterRow(emp.data), v),
+    personal: personal.data ? toPersonal(personal.data) : null,
+    canEditSensitive: v.sensitive,
+  };
 }
 
 export async function getOrgCatalog(ctx: PeopleContext): Promise<OrgCatalog> {
@@ -308,20 +388,23 @@ export async function getEmployeeDetail(
   ctx: PeopleContext,
   employeeId: string,
 ): Promise<EmployeeDetail> {
-  const canEditSensitive = meets(ctx.access, ["records"], "edit");
-  const [emp, personal, sensitive, events] = await Promise.all([
+  const v = peopleVisibility(ctx.access);
+  const canEditSensitive = v.sensitive;
+  const [emp, personal, sensitive] = await Promise.all([
     ctx.db
       .from("employee_roster")
       .select(ROSTER_COLUMNS)
       .eq("organization_id", ctx.orgId)
       .eq("id", employeeId)
       .maybeSingle<Raw>(),
-    ctx.db
-      .from("employee_personal")
-      .select("*")
-      .eq("organization_id", ctx.orgId)
-      .eq("employee_id", employeeId)
-      .maybeSingle<Raw>(),
+    v.personal
+      ? ctx.db
+          .from("employee_personal")
+          .select("*")
+          .eq("organization_id", ctx.orgId)
+          .eq("employee_id", employeeId)
+          .maybeSingle<Raw>()
+      : Promise.resolve({ data: null, error: null }),
     canEditSensitive
       ? ctx.db
           .from("employee_sensitive")
@@ -330,21 +413,11 @@ export async function getEmployeeDetail(
           .eq("employee_id", employeeId)
           .maybeSingle<Raw>()
       : Promise.resolve({ data: null, error: null }),
-    ctx.db
-      .from("employment_lifecycle_events")
-      .select("*")
-      .eq("organization_id", ctx.orgId)
-      .eq("employee_id", employeeId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(EVENTS_LIMIT)
-      .returns<Raw[]>(),
   ]);
   if (emp.error) failDb(emp.error, "employee");
   if (!emp.data) throw new PeopleError("not_found");
   if (personal.error) failDb(personal.error, "employee_personal");
   if (sensitive.error) failDb(sensitive.error, "employee_sensitive");
-  if (events.error) failDb(events.error, "lifecycle events");
 
   // RLS only returned the row to a records editor: that is the permission check before the
   // keys are read. Without keys the record still opens, without the sensitive section.
@@ -385,13 +458,12 @@ export async function getEmployeeDetail(
     });
   }
   return {
-    employee: toRosterRow(emp.data),
+    employee: redactRosterRow(toRosterRow(emp.data), v),
     personal: personal.data ? toPersonal(personal.data) : null,
     sensitive: sensitiveOut,
     canEditSensitive,
     ...(sensitiveUnavailable ? { sensitiveUnavailable } : {}),
     ...(sensitiveErrors.length > 0 ? { sensitiveErrors } : {}),
-    events: (events.data ?? []).map(toEvent),
   };
 }
 

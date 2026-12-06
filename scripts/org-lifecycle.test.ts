@@ -104,6 +104,14 @@ describe("zip entry names", () => {
     expect(
       storedFileEntry({ id: "f2", area: "documents", employee_id: null, original_name: "a/b.pdf" }),
     ).toBe("files/documents/f2-a_b.pdf");
+    expect(
+      storedFileEntry({
+        id: "f3",
+        area: "payslips",
+        employee_id: null,
+        original_name: "recibo.pdf",
+      }),
+    ).toBe("files/payslips/f3-recibo.pdf");
   });
 });
 
@@ -177,6 +185,16 @@ describe("safety checks", () => {
         "o1",
       ),
     ).toEqual(["u1", "u3"]);
+  });
+
+  it("portal-only users are orphans unless they belong elsewhere (B14)", () => {
+    expect(
+      orphanUsers(["p1", "p2", "p3", "p4"], [{ user_id: "p2", organization_id: "o2" }], "o1", [
+        { user_id: "p1", organization_id: "o1", revoked_at: null },
+        { user_id: "p3", organization_id: "o2", revoked_at: null },
+        { user_id: "p4", organization_id: "o2", revoked_at: "2026-01-01T00:00:00Z" },
+      ]),
+    ).toEqual(["p1", "p4"]);
   });
 });
 

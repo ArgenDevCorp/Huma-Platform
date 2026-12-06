@@ -29,10 +29,21 @@ export type SessionMembership = {
   role: MemberRole;
 };
 
+/** Employee portal account (B14 part A): a link user <-> employee record, not a membership. */
+export type SessionEmployeeAccount = {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  organizationTimezone: string;
+  employeeId: string;
+};
+
 export type Session = {
   user: { id: string; email: string };
   profile: SessionProfile | null;
   memberships: SessionMembership[];
+  /** Live portal accounts of the user (B14); independent of the memberships. */
+  employeeAccounts: SessionEmployeeAccount[];
   activeOrganizationId: string | null;
   /** Current access token; server-only, never return it to the browser. */
   accessToken: string;
@@ -101,6 +112,14 @@ type MembershipRow = {
   organizations: { name: string; slug: string; timezone: string } | null;
 };
 
+type PortalAccountRow = {
+  account_id: string;
+  organization_id: string;
+  organization_name: string | null;
+  organization_timezone: string | null;
+  employee_id: string;
+};
+
 /**
  * Reads the session from the HttpOnly cookies. Returns null (and clears stale
  * cookies) when there is no valid session. Profile and memberships are read with
@@ -138,6 +157,19 @@ function currentRequest(): Request | null {
   }
 }
 
+/**
+ * B21: reads the session for tokens that were just issued (sign-in, OAuth callback) without
+ * side effects: no refresh, no cookie writes or deletes, no active-org cookie. The caller
+ * decides what to write once it knows the user may enter.
+ */
+export async function loadSessionReadOnly(tokens: {
+  accessToken: string;
+}): Promise<Session | null> {
+  const { data, error } = await createAuthClient().auth.getUser(tokens.accessToken);
+  if (error || !data.user) return null;
+  return buildSession(tokens.accessToken, data.user, { readOnly: true });
+}
+
 async function loadSession(tokens: CookieTokens): Promise<Session | null> {
   const resolved = await resolveAccessToken(tokens);
   if (!resolved) {
@@ -145,10 +177,17 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
     if (accessToken || refreshToken) clearAuthCookies();
     return null;
   }
-  const { token, user } = resolved;
+  return buildSession(resolved.token, resolved.user, { readOnly: false });
+}
+
+async function buildSession(
+  token: string,
+  user: User,
+  options: { readOnly: boolean },
+): Promise<Session> {
   const db = createUserClient(token);
 
-  const [profileRes, membershipsRes] = await Promise.all([
+  const [profileRes, membershipsRes, accountsRes] = await Promise.all([
     db
       .from("profiles")
       .select("first_name, last_name, nickname, locale")
@@ -162,11 +201,23 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
       .eq("user_id", user.id)
       .eq("status", "active")
       .order("created_at", { ascending: true }),
+    db.rpc("portal_accounts"),
   ]);
   if (profileRes.error) console.error("session: profile query failed", profileRes.error.message);
   if (membershipsRes.error) {
     console.error("session: memberships query failed", membershipsRes.error.message);
   }
+  if (accountsRes.error)
+    console.error("session: portal accounts query failed", accountsRes.error.code);
+  const employeeAccounts: SessionEmployeeAccount[] = (
+    (accountsRes.data ?? []) as PortalAccountRow[]
+  ).map((a) => ({
+    id: a.account_id,
+    organizationId: a.organization_id,
+    organizationName: a.organization_name ?? "",
+    organizationTimezone: a.organization_timezone ?? DEFAULT_TIMEZONE,
+    employeeId: a.employee_id,
+  }));
 
   const memberships: SessionMembership[] = (
     (membershipsRes.data ?? []) as unknown as MembershipRow[]
@@ -182,7 +233,9 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
   // The active-org cookie is a preference only: it is re-validated on every request.
   const requested = readActiveOrg();
   const active = memberships.find((m) => m.organizationId === requested) ?? memberships[0] ?? null;
-  if (active && active.organizationId !== requested) writeActiveOrg(active.organizationId);
+  if (!options.readOnly && active && active.organizationId !== requested) {
+    writeActiveOrg(active.organizationId);
+  }
 
   const p = profileRes.data;
   return {
@@ -196,6 +249,7 @@ async function loadSession(tokens: CookieTokens): Promise<Session | null> {
         }
       : null,
     memberships,
+    employeeAccounts,
     activeOrganizationId: active?.organizationId ?? null,
     accessToken: token,
   };

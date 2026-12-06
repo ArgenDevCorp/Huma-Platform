@@ -33,3 +33,37 @@ describe("assignBuddy", () => {
     expect(sendSoon).toHaveBeenCalledWith(null);
   });
 });
+
+describe("toSuggestions (B20 part D)", async () => {
+  const { toSuggestions } = await import("./service");
+  it("keeps known reason codes only and defaults missing numbers", () => {
+    const out = toSuggestions([
+      {
+        employeeId: "e1",
+        name: "Eva",
+        position: null,
+        departmentName: "Eng",
+        locationName: null,
+        score: 65,
+        load: 0,
+        reasons: ["same_department", "speaks_pt", 3, "available"],
+      },
+      { employeeId: "e2", name: "Leo" },
+      "garbage",
+    ]);
+    expect(out).toHaveLength(2);
+    expect(out[0].reasons).toEqual(["same_department", "available"]);
+    expect(out[1]).toMatchObject({ score: 0, load: 0, reasons: [], position: null });
+  });
+
+  it("asks the RPC for the top 5 of one new hire", async () => {
+    const { getBuddySuggestions } = await import("./service");
+    const { ctx, rpc } = ctxReturning([]);
+    await getBuddySuggestions(ctx, { employeeId: "h1" });
+    expect(rpc).toHaveBeenCalledWith("onboarding_buddy_suggestions", {
+      p_org: "org-1",
+      p_employee: "h1",
+      p_limit: 5,
+    });
+  });
+});

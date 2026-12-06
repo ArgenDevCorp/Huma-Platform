@@ -26,8 +26,19 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
       if (/\babsence_overlap\b/.test(text)) return "absence_overlap";
       if (/\bbuddy_inactive\b/.test(text)) return "buddy_inactive";
       if (/\bbuddy_no_work_email\b/.test(text)) return "buddy_no_work_email";
+      if (/\bbuddy_is_manager\b/.test(text)) return "buddy_is_manager";
       if (/\bkit_files_limit\b/.test(text)) return "kit_files_limit";
+      if (/\bholiday_exists\b/.test(text)) return "holiday_exists";
+      if (/\bagreement_in_use\b/.test(text)) return "agreement_in_use";
       if (/\bnot_onboarding\b/.test(text)) return "invalid_transition";
+      if (/\bemployee_exited\b/.test(text)) return "employee_exited";
+      if (/\baccount_exists\b/.test(text)) return "account_exists";
+      if (/\bemail_not_in_record\b/.test(text)) return "email_not_in_record";
+      if (/\btoo_many_sends\b/.test(text)) return "too_many_sends";
+      if (/\bemail_quota_exceeded\b/.test(text)) return "email_quota_exceeded";
+      if (/\baffects_current\b/.test(text)) return "affects_current";
+      if (/\beffective_before_last_change\b/.test(text)) return "effective_before_last_change";
+      if (/\balready_voided\b/.test(text)) return "invalid_transition";
       return "invalid";
     case "23505":
       if (text.includes("employees_org_work_email_key")) return "duplicate_email";
@@ -38,6 +49,7 @@ export function mapDbError(error: DbError | null | undefined): PeopleErrorCode {
       ) {
         return "duplicate_document";
       }
+      if (text.includes("employee_compensations_one_per_day")) return "compensation_duplicate_day";
       return "invalid";
     // Foreign key (e.g. a manager or draft of another org), not null, check.
     case "23503":

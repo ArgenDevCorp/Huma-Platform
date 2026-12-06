@@ -7,6 +7,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "../supabase";
 import type { OutboxRow } from "./context";
 import { isLeaderAlertContext, mergeLeaderAlertVars } from "./leader-alert-render";
+import {
+  isPayslipEscalationContext,
+  mergePayslipEscalationVars,
+} from "./payslip-escalation-render";
 
 export type EventType =
   | "sent"
@@ -16,6 +20,8 @@ export type EventType =
   | "complained"
   | "failed"
   | "other";
+
+export type SandboxPolicy = { enabled: boolean; allowlist: string[] };
 
 export type OutboxQueue = {
   claimBatch(limit: number, leaseSeconds?: number): Promise<OutboxRow[]>;
@@ -28,6 +34,10 @@ export type OutboxQueue = {
     status: "suppressed" | "suppressed_env",
     reason: string,
   ): Promise<void>;
+  /** Org mail sandbox of the row's organization (enabled + delivery allowlist). */
+  sandboxPolicy(id: string): Promise<SandboxPolicy>;
+  /** Final mark of a sandboxed row (`suppressed` / `org_sandbox`) with its rendered copy. */
+  markSandboxed(id: string, subject: string, text: string): Promise<void>;
   recordEvent(input: {
     providerEventId: string;
     providerMessageId: string | null;
@@ -71,6 +81,13 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
     },
     async renderContext(id) {
       const ctx = await call<unknown>("email_render_context", { p_id: id });
+      // B15: escalation names are read at render time (same pattern as leader alerts).
+      if (isPayslipEscalationContext(ctx)) {
+        return mergePayslipEscalationVars(
+          ctx,
+          await call<unknown>("payslip_escalation_render_vars", { p_id: id }),
+        );
+      }
       // B13 part C: leader alerts add the collaborator's variables (separate RPC so the shared
       // email_render_context is not redefined).
       if (!isLeaderAlertContext(ctx)) return ctx;
@@ -87,6 +104,21 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
     },
     async markSuppressed(id, status, reason) {
       await call("email_mark_suppressed", { p_id: id, p_status: status, p_reason: reason });
+    },
+    async sandboxPolicy(id) {
+      const data = await call<{ enabled?: unknown; allowlist?: unknown } | null>(
+        "email_sandbox_policy",
+        { p_id: id },
+      );
+      return {
+        enabled: data?.enabled === true,
+        allowlist: Array.isArray(data?.allowlist)
+          ? data.allowlist.filter((x): x is string => typeof x === "string")
+          : [],
+      };
+    },
+    async markSandboxed(id, subject, text) {
+      await call("email_mark_sandboxed", { p_id: id, p_subject: subject, p_text: text });
     },
     async recordEvent(e) {
       const inserted = await call<boolean | null>("email_record_event", {

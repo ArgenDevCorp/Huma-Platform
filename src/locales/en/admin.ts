@@ -5,6 +5,15 @@ export default {
   },
   title: "ADMINISTRATION",
   subtitle: "Access, per-module permissions and workspace plan.",
+  modulesPeople: {
+    payroll: "People: list and lifecycle",
+    records: "People: records and documents",
+  },
+  moduleHelp: {
+    payroll:
+      "People list, KPIs, CSV, exit data and lifecycle actions (hires, exits, reactivations).",
+    records: "Personal data, record documents and, with edit, sensitive data.",
+  },
   modules: {
     home: "Home",
     onboarding: "Onboarding",
@@ -17,6 +26,7 @@ export default {
     surveys: "Surveys",
     templates: "Templates",
     absences: "Absences",
+    payslips: "Payslips",
     admin: "Administration",
     settings: "Settings",
   },
@@ -189,6 +199,8 @@ export default {
     initialPerms: "Initial permissions",
     initialPermsHint: "Applied when the person accepts the invitation.",
     preset: "Permission profile",
+    payslipsPresetHint:
+      "Payslips show salaries: Read only and Leader do not include them. Existing members do not get this permission until you grant it (former HR members now show as Custom).",
     presets: {
       read_only: "Read only",
       hr: "HR",

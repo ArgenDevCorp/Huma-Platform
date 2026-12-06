@@ -9,7 +9,12 @@ import {
   uploadBuddyKitFileFn,
 } from "@/lib/buddy.functions";
 import { toFormData } from "@/lib/files/to-form-data";
-import { buddyKeys, buddyKitQueryOptions, buddyOverviewQueryOptions } from "./queries";
+import {
+  buddyKeys,
+  buddyKitQueryOptions,
+  buddyOverviewQueryOptions,
+  buddySuggestionsQueryOptions,
+} from "./queries";
 import type { SaveKitInput } from "./schemas";
 
 export function useBuddyOverview(enabled = true) {
@@ -22,10 +27,20 @@ export function useBuddyKit(enabled = true) {
   return useQuery({ ...buddyKitQueryOptions(orgId), enabled: enabled && !!orgId });
 }
 
+/** B20: suggested buddies of one new hire (only for onboarding:edit). */
+export function useBuddySuggestions(employeeId: string, enabled = true) {
+  const { orgId } = useActiveOrg();
+  return useQuery({
+    ...buddySuggestionsQueryOptions(orgId, employeeId),
+    enabled: enabled && !!orgId && !!employeeId,
+  });
+}
+
 export function useBuddyMutations() {
   const { orgId } = useActiveOrg();
   const qc = useQueryClient();
-  const invalidate = () => qc.invalidateQueries({ queryKey: buddyKeys.overview(orgId) });
+  // The whole buddy root: overview and the suggestions (loads change after an assignment).
+  const invalidate = () => qc.invalidateQueries({ queryKey: buddyKeys.all(orgId) });
   const assign = useMutation({
     mutationFn: (input: { employeeId: string; buddyEmployeeId: string }) =>
       assignBuddyFn({ data: input }),

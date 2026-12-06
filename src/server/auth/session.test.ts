@@ -54,7 +54,21 @@ vi.mock("./clients", () => {
   };
   return {
     createAuthClient: () => ({ auth: { refreshSession, getUser } }),
-    createUserClient: () => ({ from: () => query }),
+    createUserClient: () => ({
+      from: () => query,
+      rpc: async () => ({
+        data: [
+          {
+            account_id: "a1",
+            organization_id: "o2",
+            organization_name: "Otra",
+            organization_timezone: null,
+            employee_id: "e1",
+          },
+        ],
+        error: null,
+      }),
+    }),
   };
 });
 
@@ -72,6 +86,21 @@ describe("getSession per-request memo", () => {
     expect(a?.activeOrganizationId).toBe("o1");
     expect(b).toBe(a);
     expect(c).toBe(a);
+  });
+
+  it("reads the portal accounts apart from the memberships (B14)", async () => {
+    const { getSession } = await import("./session");
+    const session = await getSession();
+    expect(session?.employeeAccounts).toEqual([
+      {
+        id: "a1",
+        organizationId: "o2",
+        organizationName: "Otra",
+        organizationTimezone: "America/Argentina/Buenos_Aires",
+        employeeId: "e1",
+      },
+    ]);
+    expect(session?.activeOrganizationId).toBe("o1");
   });
 
   it("does not share the session across requests", async () => {
@@ -103,5 +132,22 @@ describe("getSession per-request memo", () => {
     await expect(getSession()).rejects.toThrow("network");
     await expect(getSession()).resolves.not.toBeNull();
     expect(refreshSession).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("loadSessionReadOnly (B21)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("never refreshes nor touches cookies, even when the token does not validate", async () => {
+    const { loadSessionReadOnly } = await import("./session");
+    const cookies = await import("./cookies");
+    getUser.mockResolvedValueOnce({ data: { user: null }, error: { message: "bad" } } as never);
+    expect(await loadSessionReadOnly({ accessToken: jwt(3600) })).toBeNull();
+    const ok = await loadSessionReadOnly({ accessToken: jwt(3600) });
+    expect(ok?.user.id).toBe("u1");
+    expect(refreshSession).not.toHaveBeenCalled();
+    expect(writeTokens).not.toHaveBeenCalled();
+    expect(clearAuthCookies).not.toHaveBeenCalled();
+    expect(cookies.writeActiveOrg).not.toHaveBeenCalled();
   });
 });

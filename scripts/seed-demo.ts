@@ -17,6 +17,9 @@
  * an organization without the demo roster. No invitations and no mails. A campaign that already
  * has responses is left as is.
  */
+import { sealAmount } from "../src/server/crypto/compensation";
+import { keyring } from "./sensitive-io";
+import { wrappersFromEnv } from "./sensitive-plan";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseArgs } from "node:util";
 import {
@@ -330,6 +333,9 @@ async function main() {
     }
   }
 
+  // 7b. Job and salary history (B19): about a third of the demo, only when it has none.
+  const history = await seedHistory(db, orgId, seeded, id);
+
   // 8. Audit (private.write_audit is not exposed through the Data API).
   const { error: auditError } = await db.from("audit_log").insert({
     organization_id: orgId,
@@ -349,8 +355,96 @@ async function main() {
     `${org.name} (${slug}): inserted ${fresh.length}, skipped ${skipped}, warnings ${warnings.length}`,
   );
   console.log(
+    `history: ${history.jobRows} job row(s), ${history.salaries} salary row(s)${history.salarySkipped ? " (salaries skipped: no DATA_MASTER_KEY)" : ""}`,
+  );
+  console.log(
     `surveys: ${surveys.campaigns} campaign(s), ${surveys.responses} response(s) inserted, ${surveys.kept} campaign(s) already had responses`,
   );
+}
+
+/** YYYY-MM-DD plus `months`. */
+function plusMonths(iso: string, months: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * B19 demo history: for every third demo employee hired over 18 months ago, a "Jr" position
+ * from the hire date (historical row) and the current position from the middle of the tenure.
+ * Salaries (hire + raise) only when DATA_MASTER_KEY is set; amounts are synthetic.
+ */
+async function seedHistory(
+  db: SupabaseClient,
+  orgId: string,
+  seeded: DemoRow[],
+  id: (r: DemoRow) => string,
+) {
+  const today = new Date().toISOString().slice(0, 10);
+  const withHistory = new Set(
+    (await readAll(db, "employee_job_history", "employee_id, kind", orgId, "seq"))
+      .filter((r) => r.kind !== "baseline")
+      .map((r) => String(r.employee_id)),
+  );
+  const picked = seeded.filter(
+    (r, i) =>
+      i % 3 === 0 &&
+      r.position &&
+      !r.exitDate &&
+      plusMonths(r.hireDate, 18) < today &&
+      !withHistory.has(id(r)),
+  );
+  const rows: Row[] = [];
+  for (const r of picked) {
+    const months = Math.max(
+      6,
+      Math.floor((Date.parse(today) - Date.parse(r.hireDate)) / (2 * 30.44 * 86400000)),
+    );
+    const base = {
+      organization_id: orgId,
+      employee_id: id(r),
+      kind: "historical",
+      source: "seed",
+      changed_fields: ["position"],
+      reason: "Demo",
+    };
+    rows.push({ ...base, effective_from: r.hireDate, position: `${r.position} Jr`.slice(0, 120) });
+    rows.push({ ...base, effective_from: plusMonths(r.hireDate, months), position: r.position });
+  }
+  await insertAll(db, "employee_job_history", rows);
+
+  if (!process.env.DATA_MASTER_KEY)
+    return { jobRows: rows.length, salaries: 0, salarySkipped: true };
+  const withSalary = new Set(
+    (await readAll(db, "employee_compensations", "employee_id", orgId, "id")).map((r) =>
+      String(r.employee_id),
+    ),
+  );
+  const ring = await keyring(db, await wrappersFromEnv(), orgId, true);
+  if (!ring) fail("could not open the org keys for salaries");
+  const salaries: Row[] = [];
+  for (const [i, r] of seeded.entries()) {
+    if (i % 3 !== 0 || r.exitDate || withSalary.has(id(r))) continue;
+    const start = 800000 + (i % 7) * 150000;
+    const entries: [string, number, string][] = [[r.hireDate, start, "hire"]];
+    const raiseOn = plusMonths(r.hireDate, 12);
+    if (raiseOn < today) entries.push([raiseOn, Math.round(start * 1.35), "raise"]);
+    for (const [on, amount, reason] of entries) {
+      const rowId = crypto.randomUUID();
+      salaries.push({
+        id: rowId,
+        organization_id: orgId,
+        employee_id: id(r),
+        effective_from: on,
+        amount: await sealAmount(ring, orgId, rowId, `${amount}.00`),
+        currency: "ARS",
+        period: "monthly",
+        reason,
+      });
+    }
+  }
+  await insertAll(db, "employee_compensations", salaries);
+  return { jobRows: rows.length, salaries: salaries.length, salarySkipped: false };
 }
 
 /**

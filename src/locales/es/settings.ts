@@ -5,6 +5,7 @@ export default {
   },
   title: "AJUSTES",
   menuItems: {
+    people: "Personas",
     overview: "Inicio",
     onboarding: "Onboarding",
     payroll: "Nómina",
@@ -180,5 +181,25 @@ export default {
       failed: "No se pudo guardar. Intentá de nuevo.",
       encryption_unavailable: "No se pudo guardar. Intentá de nuevo.",
     },
+  },
+  emailSandbox: {
+    title: "Modo prueba de mails",
+    description:
+      "Para empresas de prueba con personas ficticias: los mails no se envían y no consumen el cupo diario.",
+    enabled: "Simular los mails de esta empresa",
+    explanation:
+      'Con el modo prueba activo, HUMA arma cada mail (invitaciones, preboarding, firmas, buddy, alertas, encuestas y plantillas) pero no lo envía: queda en el historial de envíos como "Simulado" para que puedas revisarlo, y no cuenta para el límite diario. Los enlaces y códigos se reemplazan por un ejemplo. Solo se entregan los mails a las direcciones o dominios de la lista de abajo. El mail de recuperación de contraseña no pasa por acá.',
+    allowlist: "Direcciones o dominios que sí reciben mails",
+    allowlistHint:
+      "Uno por línea. Un dominio (ej.: staging-mail.sekai.com.ar) incluye todas sus casillas.",
+    saveAllowlist: "Guardar lista",
+    saved: "Modo prueba actualizado.",
+    saveError: "No se pudo guardar. Intentá de nuevo.",
+    loadError: "No se pudo cargar la configuración.",
+    invalidAllowlist: "Revisá la lista: cada línea tiene que ser un mail o un dominio (máximo 20).",
+    simulated: "Simulado",
+    viewCopy: "Ver",
+    copyDescription: "Copia del mail que se habría enviado (enlaces y códigos de ejemplo).",
+    copyMissing: "La copia ya no está disponible.",
   },
 };

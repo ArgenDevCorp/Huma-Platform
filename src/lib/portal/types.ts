@@ -1,0 +1,27 @@
+/** Employee portal DTOs (B14 part A). */
+export type PortalAccount = {
+  organizationId: string;
+  organizationName: string;
+  organizationTimezone: string;
+  employeeId: string;
+  logoUrl: string | null;
+};
+
+export type PortalMe = {
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+  position: string | null;
+  department: string | null;
+  hireDate: string;
+  stage: string;
+  managerName: string | null;
+  hasReports: boolean;
+  organization: {
+    id: string;
+    name: string;
+    timezone: string;
+    locale: "es" | "en";
+    logoUrl: string | null;
+  };
+};

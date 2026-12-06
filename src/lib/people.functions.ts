@@ -12,10 +12,10 @@ import {
   draftIdInput,
   employeeIdInput,
   employeePatch,
-  exportPayrollInput,
+  exportPeopleInput,
   hireInput,
   issuePreboardingLinkInput,
-  payrollPageInput,
+  peoplePageInput,
   personalPatch,
   saveChecklistInput,
   saveDraftInput,
@@ -65,18 +65,28 @@ export const listRosterFn = createServerFn({ method: "GET" })
     withPeople(context.session, "member", "view", (s, c) => s.listRoster(c)),
   );
 
-export const listPayrollPageFn = createServerFn({ method: "GET" })
+/** B22 "Personas": decision 11 matrix applied in the service. */
+export const listPeoplePageFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(validate(payrollPageInput))
+  .validator(validate(peoplePageInput))
   .handler(({ data, context }) =>
-    withPeople(context.session, ["payroll"], "view", (s, c) => s.listPayrollPage(c, data)),
+    withPeople(context.session, EDIT_PEOPLE, "view", (s, c) => s.listPeoplePage(c, data)),
   );
 
-export const exportPayrollFn = createServerFn({ method: "GET" })
+export const exportPeopleFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(validate(exportPayrollInput))
+  .validator(validate(exportPeopleInput))
   .handler(({ data, context }) =>
-    withPeople(context.session, ["payroll"], "view", (s, c) => s.exportPayroll(c, data)),
+    withPeople(context.session, EDIT_PEOPLE, "view", (s, c) => s.exportPeople(c, data)),
+  );
+
+export const getEmployeeOverviewFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validate(employeeIdInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, EDIT_PEOPLE, "view", (s, c) =>
+      s.getEmployeeOverview(c, data.employeeId),
+    ),
   );
 
 export const getMyAccessFn = createServerFn({ method: "GET" })

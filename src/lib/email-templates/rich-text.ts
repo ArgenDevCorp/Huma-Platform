@@ -15,7 +15,10 @@
  * (`<span data-variable="nombre">{{nombre}}</span>`).
  */
 
-const BLOCK_START = /^\s*<(p|h[1-3]|ul|ol|table|blockquote|hr)[\s>/]/i;
+const BLOCK_START = /^\s*<(p|h[1-3]|ul|ol|table|blockquote|hr|div)[\s>/]/i;
+
+/** Company block key (B16, decision 33). */
+export const BLOCK_KEY = /^[a-z][a-z_]{1,39}$/;
 
 /** True when the body was written by the rich editor (HTML), false for legacy plain text. */
 export function isHtmlBody(body: string): boolean {
@@ -37,7 +40,7 @@ const TAGS: Record<string, readonly string[]> = {
   u: [],
   s: [],
   br: [],
-  hr: [],
+  hr: ["data-page-break"],
   ul: [],
   ol: [],
   li: [],
@@ -50,6 +53,8 @@ const TAGS: Record<string, readonly string[]> = {
   tr: [],
   th: ["colspan", "rowspan"],
   td: ["colspan", "rowspan"],
+  // B16: company block placeholder, always empty (decision 35).
+  div: ["data-block"],
 };
 
 const VOID = new Set(["br", "hr"]);
@@ -178,6 +183,8 @@ function renderAttrs(tag: string, attrs: Attr[], email: boolean): string | null 
   let out = "";
   let align = "";
   let variable = "";
+  let block = "";
+  let pageBreak = false;
   for (const [name, value] of attrs) {
     if (!allowed.includes(name)) continue;
     if (name === "href") {
@@ -187,12 +194,18 @@ function renderAttrs(tag: string, attrs: Attr[], email: boolean): string | null 
       if (ALIGN.has(value)) align = value;
     } else if (name === "data-variable") {
       if (/^[a-z_]{1,40}$/.test(value)) variable = value;
+    } else if (name === "data-block") {
+      if (BLOCK_KEY.test(value)) block = value;
+    } else if (name === "data-page-break") {
+      pageBreak = true;
     } else if (name === "colspan" || name === "rowspan") {
       const n = Number(value);
       if (Number.isInteger(n) && n > 1 && n <= 20) out += ` ${name}="${n}"`;
     }
   }
   if (tag === "span" && !variable) return null; // plain spans are unwrapped
+  if (tag === "div") return block && !email ? ` data-block="${block}"` : null;
+  if (tag === "hr" && pageBreak) return email ? null : " data-page-break";
   if (email) {
     if (tag === "span") return null;
     if (tag === "a") out += ' target="_blank" rel="noopener noreferrer"';
@@ -206,6 +219,18 @@ function renderAttrs(tag: string, attrs: Attr[], email: boolean): string | null 
     if (tag === "a") out += ' rel="noopener noreferrer nofollow"';
   }
   return out;
+}
+
+/** Index right after the `</tag>` that closes an element whose content starts at `from`. */
+function skipElement(html: string, from: number, tag: string): number {
+  const re = new RegExp(`<(/?)${tag}(?![a-z0-9])[^>]*>`, "gi");
+  re.lastIndex = from;
+  let depth = 1;
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return m.index + m[0].length;
+  }
+  return html.length;
 }
 
 /** Rebuilds `html` keeping only allowlisted tags/attributes; text is always escaped. */
@@ -265,9 +290,17 @@ export function sanitizeTemplateHtml(html: string, opts: SanitizeOptions = {}): 
       }
       continue;
     }
-    const attrs = renderAttrs(tag, parseAttrs(rawAttrs), email);
+    const parsed = parseAttrs(rawAttrs);
+    const attrs = renderAttrs(tag, parsed, email);
     if (VOID.has(tag)) {
-      out.push(`<${tag}${attrs ?? ""}>`);
+      // Mail output drops page breaks (renderAttrs returns null for them).
+      if (attrs !== null || tag !== "hr") out.push(`<${tag}${attrs ?? ""}>`);
+      continue;
+    }
+    if (tag === "div" && parsed.some(([n, v]) => n === "data-block" && BLOCK_KEY.test(v))) {
+      // A block placeholder never has content: skip to its closing tag (nested divs counted).
+      i = skipElement(html, i, "div");
+      if (attrs !== null) out.push(`<div${attrs}></div>`);
       continue;
     }
     if (stack.length >= 40) continue; // absurd nesting
@@ -343,5 +376,25 @@ export function bodyToText(body: string): string {
 export function normalizeStoredBody(body: string): string {
   if (!isHtmlBody(body)) return body;
   const clean = sanitizeTemplateHtml(body);
-  return htmlToText(clean) ? clean : "";
+  // A body with only a company block (e.g. just the signature) is not empty.
+  return htmlToText(clean) || usedBlocks(clean).length ? clean : "";
+}
+
+const BLOCK_TAG = /<div data-block="([a-z][a-z_]{1,39})"><\/div>/g;
+
+/** Keys of the company blocks used by sanitized HTML (B16). */
+export function usedBlocks(html: string): string[] {
+  return [...new Set([...html.matchAll(BLOCK_TAG)].map((m) => m[1]))].sort();
+}
+
+/**
+ * Replaces each block placeholder of sanitized HTML with the block's sanitized body (without
+ * inner blocks: no recursion). Unknown or archived keys → empty.
+ */
+export function expandBlocks(html: string, blocks: Readonly<Record<string, string>>): string {
+  const clean = sanitizeTemplateHtml(html);
+  return clean.replace(BLOCK_TAG, (_, key: string) => {
+    const body = Object.prototype.hasOwnProperty.call(blocks, key) ? blocks[key] : "";
+    return body ? sanitizeTemplateHtml(body).replace(BLOCK_TAG, "") : "";
+  });
 }

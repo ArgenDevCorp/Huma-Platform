@@ -90,6 +90,22 @@ describe("renderEmail", () => {
     expect(en.text.startsWith("Hi,")).toBe(true);
   });
 
+  it("renders the portal invitation with its link (B14)", () => {
+    const link = `${APP}/auth/accept-portal?token=abc`;
+    const es = renderEmail(
+      ctx({
+        kind: "portal_invitation",
+        link: { purpose: "portal_invite", nonce: "n", expiresAt: "2026-12-20T12:00:00Z" },
+      }),
+      { appUrl: APP, linkUrl: link },
+    );
+    expect(es.subject).toBe("Acme <b>SA</b> te da acceso a tu portal en HUMA");
+    expect(es.html).toContain(`href="${escapeHtml(link)}"`);
+    expect(() => renderEmail(ctx({ kind: "portal_invitation" }), { appUrl: APP })).toThrow(
+      "render_missing_link",
+    );
+  });
+
   it("refuses link mails without a link and unknown kinds", () => {
     expect(() => renderEmail(ctx({ kind: "preboarding_link" }), { appUrl: APP })).toThrow(
       RenderError,

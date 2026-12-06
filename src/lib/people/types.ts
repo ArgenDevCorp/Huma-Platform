@@ -87,6 +87,7 @@ export const APP_MODULES = [
   "payroll",
   "records",
   "documents",
+  "payslips",
   "offboarding",
   "calendar",
   "analytics",
@@ -182,7 +183,13 @@ export type EmployeeDetail = {
   sensitiveUnavailable?: boolean;
   /** Columns that could not be decrypted (shown empty). */
   sensitiveErrors?: string[];
-  events: LifecycleEvent[];
+};
+
+/** B22 profile page: no sensitive data, no audit (decision 14). */
+export type EmployeeOverview = {
+  employee: RosterRow;
+  personal: EmployeePersonal | null;
+  canEditSensitive: boolean;
 };
 
 /** Wizard form minus file blobs. Sensitive keys are stripped for non records editors. */
@@ -238,7 +245,21 @@ export const PEOPLE_ERROR_STATUS = {
   absence_overlap: 409,
   buddy_inactive: 409,
   buddy_no_work_email: 409,
+  // B20 decision 24: the leader cannot be the buddy.
+  buddy_is_manager: 409,
   kit_files_limit: 409,
+  holiday_exists: 409,
+  agreement_in_use: 409,
+  // B14 part A: employee portal invitations and links.
+  employee_exited: 409,
+  account_exists: 409,
+  email_not_in_record: 409,
+  too_many_sends: 409,
+  email_quota_exceeded: 409,
+  // B19: job history and compensation.
+  affects_current: 409,
+  effective_before_last_change: 409,
+  compensation_duplicate_day: 409,
   failed: 500,
   encryption_unavailable: 503,
 } as const;

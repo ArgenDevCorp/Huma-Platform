@@ -292,3 +292,43 @@ export function diffSensitive(initial: SensitiveForm, current: SensitiveForm): S
 }
 
 export const isEmptyPatch = (patch: object) => Object.keys(patch).length === 0;
+
+/** Patch keys that change one of the 7 job-history fields (B19). */
+const JOB_PATCH_KEYS = [
+  "position",
+  "departmentName",
+  "country",
+  "city",
+  "managerId",
+  "modality",
+  "contractType",
+  "workSchedule",
+] as const;
+
+export function changesJobFields(patch: EmployeePatch): boolean {
+  return JOB_PATCH_KEYS.some((k) => k in patch);
+}
+
+/**
+ * B19 decision 5: the "effective from" field shows only when a job field changed and the hire
+ * date already passed (a future hire corrects the hire snapshot). Default and max are
+ * least(today, exit date), min the hire date.
+ */
+export function effectiveDateField(
+  patch: EmployeePatch,
+  employee: { hireDate: string; exitDate: string | null },
+  today: string,
+): { min: string; max: string } | null {
+  if (!changesJobFields(patch) || employee.hireDate > today) return null;
+  const max = employee.exitDate && employee.exitDate < today ? employee.exitDate : today;
+  return { min: employee.hireDate, max };
+}
+
+export function validateEffectiveOn(
+  value: string,
+  bounds: { min: string; max: string },
+): string | undefined {
+  if (!isoDate.safeParse(value).success) return "date";
+  if (value < bounds.min || value > bounds.max) return "effectiveRange";
+  return undefined;
+}

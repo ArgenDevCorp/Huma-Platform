@@ -11,6 +11,7 @@ import { translate, useT } from "@/lib/i18n";
 import { getMfaStatusFn, loginFn, logoutFn } from "@/lib/auth.functions";
 import { MfaCodeForm, MfaEnrollForm } from "@/components/mfa-setup";
 import { AuthTurnstile, useAuthCaptchaSiteKey } from "@/components/auth-turnstile";
+import { PasskeySignInButton } from "@/components/auth/passkey-sign-in-button";
 
 export const Route = createFileRoute("/login")({
   head: () => humaHead(translate("auth.login.metaTitle"), translate("auth.login.metaDescription")),
@@ -59,15 +60,35 @@ function Login() {
       const saved = localStorage.getItem(EMAIL_KEY);
       if (saved) setEmail(saved);
     } catch {}
-    // A signed-in session sent back here by the guard still owes the MFA step.
+    // A signed-in session sent back here by the guard still owes the MFA step; one that owes
+    // nothing and has somewhere to go goes straight on (B21 decision 2). A session without
+    // access (suspended membership) stays here: forwarding it would bounce back from the guard.
     getMfaStatusFn()
       .then((status) => {
-        if (status.signedIn) setMfa(pendingMfa(status.step, status.factorId));
+        if (!status.signedIn) return;
+        const pending = pendingMfa(status.step, status.factorId);
+        if (pending) setMfa(pending);
+        else if (status.home) {
+          void navigate({ href: localPath(redirect, status.home), replace: true });
+        }
       })
       .catch(() => {});
+    // Runs once on mount, like the rest of this effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const goOn = async (to: string) => {
+    await navigate({ href: to, replace: true });
+  };
+
+  /** After a passkey sign-in (aal1): same second step as with the password. */
+  const afterPasskey = async (to: string) => {
+    const status = await getMfaStatusFn();
+    const pending = status.signedIn ? pendingMfa(status.step, status.factorId) : null;
+    if (pending) {
+      setMfa(pending);
+      return;
+    }
     await navigate({ href: to, replace: true });
   };
 
@@ -210,6 +231,9 @@ function Login() {
           {t("auth.login.submit")}
         </Button>
       </form>
+      <div className="mt-4">
+        <PasskeySignInButton redirect={redirect} onSignedIn={afterPasskey} />
+      </div>
     </AuthLayout>
   );
 }
@@ -221,4 +245,27 @@ function pendingMfa(
   if (step === "challenge" && factorId) return { step: "challenge", factorId };
   if (step === "enroll") return { step: "enroll" };
   return null;
+}
+
+/**
+ * Client-side guard of the return path, same rules as `safeRedirect` on the server (the server
+ * functions re-validate their own): same-origin absolute paths only, no "//host", no
+ * backslashes and no control characters (browsers strip tabs and newlines, so "/<TAB>/host"
+ * would become "//host").
+ */
+function localPath(target: string | undefined, fallback: string): string {
+  if (!target || target.length > 2048 || !target.startsWith("/") || target.startsWith("//")) {
+    return fallback;
+  }
+  for (let i = 0; i < target.length; i++) {
+    const code = target.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f || code === 0x5c) return fallback;
+  }
+  try {
+    const url = new URL(target, window.location.origin);
+    if (url.origin !== window.location.origin) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
 }

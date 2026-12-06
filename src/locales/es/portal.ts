@@ -1,0 +1,51 @@
+export default {
+  meta: { title: "Mi portal · HUMA" },
+  loading: "Cargando…",
+  error: "No pudimos cargar tus datos.",
+  retry: "Reintentar",
+  shell: {
+    myPortal: "Mi portal",
+    dashboard: "Ir a HUMA",
+    logOut: "Salir",
+    company: "Empresa",
+  },
+  noAccount: {
+    title: "No tenés un legajo vinculado",
+    body: "Tu usuario no está vinculado a un legajo de esta empresa. Pedile a un administrador que lo vincule desde Administración.",
+  },
+  home: {
+    hello: "Hola, {name}",
+    position: "Puesto",
+    department: "Área",
+    manager: "Tu líder",
+    hireDate: "Fecha de ingreso",
+  },
+  accept: {
+    metaTitle: "Activá tu acceso · HUMA",
+    title: "Tu acceso a {org}",
+    subtitle: "Creá tu acceso al portal de colaboradores con {email}.",
+    email: "Mail",
+    passwordHint: "Mínimo 8 caracteres.",
+    existingHint: "Ese mail ya tiene una cuenta en HUMA: ingresá su contraseña para vincularla.",
+    submit: "Crear mi acceso",
+    privacyPrefix: "Al crear tu acceso aceptás el tratamiento de tus datos según la",
+    privacyLink: "política de privacidad",
+    invalidTitle: "Este link no es válido",
+    invalidBody:
+      "La invitación venció, ya se usó o fue reemplazada por otra. Pedile a RR.HH. una nueva.",
+    rateLimitedTitle: "Demasiados intentos",
+    rateLimitedBody: "Probá de nuevo en unos minutos.",
+    errors: {
+      invalid_invitation: "La invitación no es válida o venció.",
+      email_mismatch:
+        "Hay otra sesión abierta con un mail distinto. Cerrala y volvé a abrir el link.",
+      existing_account_password: "La contraseña no coincide con la cuenta existente de ese mail.",
+      already_linked: "Tu usuario ya tiene acceso al portal de esta empresa.",
+      weak_password: "La contraseña es demasiado débil.",
+      rate_limited: "Demasiados intentos. Probá en unos minutos.",
+      captcha_required: "Completá la verificación para seguir.",
+      captcha_invalid: "La verificación falló. Probá de nuevo.",
+      failed: "No pudimos crear tu acceso. Probá de nuevo.",
+    },
+  },
+};

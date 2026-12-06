@@ -8,7 +8,7 @@ import { deriveLinkToken, type LinkPurpose } from "../links";
 import { deriveSignatureOtp } from "../links/otp";
 import type { AppEnv } from "../env";
 import { renderContextSchema, type OutboxRow, type RenderContext } from "./context";
-import { checkRecipient } from "./guards";
+import { checkRecipient, isAllowlisted } from "./guards";
 import type { OutboxQueue } from "./queue";
 import { companyName, RenderError, renderEmail } from "./render";
 import { safeReplyTo, senderFor, type Transport } from "./transport";
@@ -35,6 +35,7 @@ const LINK_PURPOSES: readonly LinkPurpose[] = [
   "survey",
   "signature",
   "buddy_kit",
+  "portal_invite",
 ];
 
 /** URL that carries the derived token, per purpose. */
@@ -49,6 +50,12 @@ export function linkUrlFor(purpose: LinkPurpose, appUrl: string, token: string):
   }
   // B13: buddy kit page (one link per assignment; the page lists the files).
   if (purpose === "buddy_kit") return new URL(`/k/${encodeURIComponent(token)}`, appUrl).toString();
+  // B14: employee portal invitation (acceptance page under /auth: no-referrer).
+  if (purpose === "portal_invite") {
+    const url = new URL("/auth/accept-portal", appUrl);
+    url.searchParams.set("token", token);
+    return url.toString();
+  }
   throw new Error("link_purpose_unsupported");
 }
 
@@ -63,6 +70,37 @@ async function fail(deps: WorkerDeps, row: OutboxRow, code: string, permanent: b
   return permanent ? ("failed" as const) : ("retry" as const);
 }
 
+/** Placeholder link of simulated mails: the real derived token is never stored. */
+export const SANDBOX_LINK_PATH = "/enlace-simulado";
+const SANDBOX_OTP = "000000";
+
+async function simulate(
+  deps: WorkerDeps,
+  row: OutboxRow,
+  ctx: RenderContext,
+): Promise<ProcessOutcome> {
+  let rendered;
+  try {
+    const logoUrl = ctx.org?.logoPath && deps.logoUrl ? deps.logoUrl(ctx.org.logoPath) : null;
+    rendered = renderEmail(ctx, {
+      appUrl: deps.appUrl,
+      linkUrl: new URL(SANDBOX_LINK_PATH, deps.appUrl).toString(),
+      logoUrl,
+      otpCode: row.kind === "signature_otp" ? SANDBOX_OTP : null,
+    });
+  } catch (err) {
+    if (err instanceof RenderError && err.code === "nothing_pending") {
+      log("suppressed", row, "nothing_pending");
+      await deps.queue.markSuppressed(row.id, "suppressed", "nothing_pending");
+      return "suppressed";
+    }
+    return fail(deps, row, err instanceof RenderError ? err.code : "render_error", true);
+  }
+  log("suppressed", row, "org_sandbox");
+  await deps.queue.markSandboxed(row.id, rendered.subject, rendered.text);
+  return "suppressed";
+}
+
 export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<ProcessOutcome> {
   let ctx: RenderContext;
   try {
@@ -71,6 +109,21 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
     ctx = parsed.data;
   } catch {
     return fail(deps, row, "context_error", false);
+  }
+
+  // Org mail sandbox (test companies): checked before the environment guards so the copy is
+  // kept even for demo addresses. The org allowlist never widens delivery: allowlisted
+  // recipients still go through checkRecipient below. A policy error retries (never sends).
+  if (row.organization_id && row.to_address && row.to_address.includes("@")) {
+    let policy;
+    try {
+      policy = await deps.queue.sandboxPolicy(row.id);
+    } catch {
+      return fail(deps, row, "sandbox_policy_error", false);
+    }
+    if (policy.enabled && !isAllowlisted(row.to_address, policy.allowlist)) {
+      return simulate(deps, row, ctx);
+    }
   }
 
   const verdict = checkRecipient(row.to_address, deps);
@@ -122,6 +175,11 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
     const logoUrl = ctx.org?.logoPath && deps.logoUrl ? deps.logoUrl(ctx.org.logoPath) : null;
     rendered = renderEmail(ctx, { appUrl: deps.appUrl, linkUrl, logoUrl, otpCode });
   } catch (err) {
+    if (err instanceof RenderError && err.code === "nothing_pending") {
+      log("suppressed", row, "nothing_pending");
+      await deps.queue.markSuppressed(row.id, "suppressed", "nothing_pending");
+      return "suppressed";
+    }
     return fail(deps, row, err instanceof RenderError ? err.code : "render_error", true);
   }
 

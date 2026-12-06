@@ -10,6 +10,8 @@ import { StructureSection } from "@/components/settings/structure-section";
 import { AbsenceTypesSection } from "@/components/settings/absence-types-section";
 import { BuddyKitSection } from "@/components/settings/buddy-kit-section";
 import { LeaderAlertsSection } from "@/components/settings/leader-alerts-section";
+import { EmailSandboxSection } from "@/components/settings/email-sandbox-section";
+import { CoverageSection } from "@/components/settings/coverage-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => humaHead(translate("settings.meta.title"), translate("settings.meta.description")),
@@ -87,6 +89,15 @@ function Settings() {
         </Section>
       )}
 
+      {role === "owner" && (
+        <Section
+          title={t("settings.emailSandbox.title")}
+          description={t("settings.emailSandbox.description")}
+        >
+          <EmailSandboxSection />
+        </Section>
+      )}
+
       {seesCatalog && (
         <Section
           title={t("settings.sections.structure")}
@@ -108,6 +119,15 @@ function Settings() {
       {access.absences !== "none" && (
         <Section title={t("absences.types.title")} description={t("absences.types.description")}>
           <AbsenceTypesSection canEdit={access.absences === "edit"} />
+        </Section>
+      )}
+
+      {access.absences !== "none" && (
+        <Section
+          title={t("coverageSettings.title")}
+          description={t("coverageSettings.description")}
+        >
+          <CoverageSection canEdit={access.absences === "edit"} />
         </Section>
       )}
     </div>

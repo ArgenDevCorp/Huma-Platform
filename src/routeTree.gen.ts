@@ -13,11 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PortalRouteImport } from './routes/portal'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthAcceptInviteRouteImport } from './routes/auth.accept-invite'
+import { Route as AuthAcceptPortalRouteImport } from './routes/auth.accept-portal'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardAbsencesRouteImport } from './routes/dashboard.absences'
@@ -35,10 +37,13 @@ import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settin
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
 import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templates'
 import { Route as KTokenRouteImport } from './routes/k.$token'
+import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
+import { Route as DashboardPeopleIndexRouteImport } from './routes/dashboard.people.index'
+import { Route as DashboardPeopleEmployeeIdRouteImport } from './routes/dashboard.people.$employeeId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +63,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -83,6 +93,11 @@ const TermsRoute = TermsRouteImport.update({
 const AuthAcceptInviteRoute = AuthAcceptInviteRouteImport.update({
   id: '/auth/accept-invite',
   path: '/auth/accept-invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthAcceptPortalRoute = AuthAcceptPortalRouteImport.update({
+  id: '/auth/accept-portal',
+  path: '/auth/accept-portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
@@ -170,6 +185,11 @@ const KTokenRoute = KTokenRouteImport.update({
   path: '/k/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortalIndexRoute = PortalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PreboardingTokenRoute = PreboardingTokenRouteImport.update({
   id: '/preboarding/$token',
   path: '/preboarding/$token',
@@ -190,17 +210,30 @@ const ApiWebhooksEmailRoute = ApiWebhooksEmailRouteImport.update({
   path: '/api/webhooks/email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardPeopleIndexRoute = DashboardPeopleIndexRouteImport.update({
+  id: '/people/',
+  path: '/people/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardPeopleEmployeeIdRoute =
+  DashboardPeopleEmployeeIdRouteImport.update({
+    id: '/people/$employeeId',
+    path: '/people/$employeeId',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/portal': typeof PortalRouteWithChildren
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/security': typeof SecurityRoute
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
+  '/auth/accept-portal': typeof AuthAcceptPortalRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
@@ -221,7 +254,10 @@ export interface FileRoutesByFullPath {
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/people/': typeof DashboardPeopleIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -232,6 +268,7 @@ export interface FileRoutesByTo {
   '/security': typeof SecurityRoute
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
+  '/auth/accept-portal': typeof AuthAcceptPortalRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
@@ -252,7 +289,10 @@ export interface FileRoutesByTo {
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/portal': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/people': typeof DashboardPeopleIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -260,11 +300,13 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/portal': typeof PortalRouteWithChildren
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/security': typeof SecurityRoute
   '/terms': typeof TermsRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
+  '/auth/accept-portal': typeof AuthAcceptPortalRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/dashboard/absences': typeof DashboardAbsencesRoute
   '/dashboard/account': typeof DashboardAccountRoute
@@ -285,7 +327,10 @@ export interface FileRoutesById {
   '/s/$token': typeof STokenRoute
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/people/': typeof DashboardPeopleIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -294,11 +339,13 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/forgot-password'
     | '/login'
+    | '/portal'
     | '/privacy'
     | '/register'
     | '/security'
     | '/terms'
     | '/auth/accept-invite'
+    | '/auth/accept-portal'
     | '/auth/reset-password'
     | '/dashboard/absences'
     | '/dashboard/account'
@@ -319,7 +366,10 @@ export interface FileRouteTypes {
     | '/s/$token'
     | '/sign/$token'
     | '/dashboard/'
+    | '/portal/'
     | '/api/webhooks/email'
+    | '/dashboard/people/$employeeId'
+    | '/dashboard/people/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -330,6 +380,7 @@ export interface FileRouteTypes {
     | '/security'
     | '/terms'
     | '/auth/accept-invite'
+    | '/auth/accept-portal'
     | '/auth/reset-password'
     | '/dashboard/absences'
     | '/dashboard/account'
@@ -350,18 +401,23 @@ export interface FileRouteTypes {
     | '/s/$token'
     | '/sign/$token'
     | '/dashboard'
+    | '/portal'
     | '/api/webhooks/email'
+    | '/dashboard/people/$employeeId'
+    | '/dashboard/people'
   id:
     | '__root__'
     | '/'
     | '/dashboard'
     | '/forgot-password'
     | '/login'
+    | '/portal'
     | '/privacy'
     | '/register'
     | '/security'
     | '/terms'
     | '/auth/accept-invite'
+    | '/auth/accept-portal'
     | '/auth/reset-password'
     | '/dashboard/absences'
     | '/dashboard/account'
@@ -382,7 +438,10 @@ export interface FileRouteTypes {
     | '/s/$token'
     | '/sign/$token'
     | '/dashboard/'
+    | '/portal/'
     | '/api/webhooks/email'
+    | '/dashboard/people/$employeeId'
+    | '/dashboard/people/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -390,11 +449,13 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
+  PortalRoute: typeof PortalRouteWithChildren
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   SecurityRoute: typeof SecurityRoute
   TermsRoute: typeof TermsRoute
   AuthAcceptInviteRoute: typeof AuthAcceptInviteRoute
+  AuthAcceptPortalRoute: typeof AuthAcceptPortalRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   KTokenRoute: typeof KTokenRoute
   PreboardingTokenRoute: typeof PreboardingTokenRoute
@@ -433,6 +494,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacy': {
       id: '/privacy'
       path: '/privacy'
@@ -466,6 +534,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/accept-invite'
       fullPath: '/auth/accept-invite'
       preLoaderRoute: typeof AuthAcceptInviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/accept-portal': {
+      id: '/auth/accept-portal'
+      path: '/auth/accept-portal'
+      fullPath: '/auth/accept-portal'
+      preLoaderRoute: typeof AuthAcceptPortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/reset-password': {
@@ -587,6 +662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portal/': {
+      id: '/portal/'
+      path: '/'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/preboarding/$token': {
       id: '/preboarding/$token'
       path: '/preboarding/$token'
@@ -615,6 +697,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/people/': {
+      id: '/dashboard/people/'
+      path: '/people'
+      fullPath: '/dashboard/people/'
+      preLoaderRoute: typeof DashboardPeopleIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/people/$employeeId': {
+      id: '/dashboard/people/$employeeId'
+      path: '/people/$employeeId'
+      fullPath: '/dashboard/people/$employeeId'
+      preLoaderRoute: typeof DashboardPeopleEmployeeIdRouteImport
+      parentRoute: typeof DashboardRoute
+    }
   }
 }
 
@@ -634,6 +730,8 @@ interface DashboardRouteChildren {
   DashboardSurveysRoute: typeof DashboardSurveysRoute
   DashboardTemplatesRoute: typeof DashboardTemplatesRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardPeopleEmployeeIdRoute: typeof DashboardPeopleEmployeeIdRoute
+  DashboardPeopleIndexRoute: typeof DashboardPeopleIndexRoute
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
@@ -652,22 +750,37 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardSurveysRoute: DashboardSurveysRoute,
   DashboardTemplatesRoute: DashboardTemplatesRoute,
   DashboardIndexRoute: DashboardIndexRoute,
+  DashboardPeopleEmployeeIdRoute: DashboardPeopleEmployeeIdRoute,
+  DashboardPeopleIndexRoute: DashboardPeopleIndexRoute,
 }
 
 const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
   DashboardRouteChildren,
 )
 
+interface PortalRouteChildren {
+  PortalIndexRoute: typeof PortalIndexRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalIndexRoute: PortalIndexRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DashboardRoute: DashboardRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
+  PortalRoute: PortalRouteWithChildren,
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   SecurityRoute: SecurityRoute,
   TermsRoute: TermsRoute,
   AuthAcceptInviteRoute: AuthAcceptInviteRoute,
+  AuthAcceptPortalRoute: AuthAcceptPortalRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   KTokenRoute: KTokenRoute,
   PreboardingTokenRoute: PreboardingTokenRoute,

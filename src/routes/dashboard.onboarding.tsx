@@ -431,6 +431,8 @@ type HireCard = {
   joinedIso: string;
   /** dd/mm/yyyy, as shown on screen. */
   joined: string;
+  /** The hire's leader (never offered as buddy, B20 decision 24). */
+  managerId: string | null;
   progress: number;
   stepsDone: number;
   stepsTotal: number;
@@ -570,6 +572,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
           area: p.dept,
           joinedIso: p.joined,
           joined: p.joined.split("-").reverse().join("/"),
+          managerId: p.managerId,
           progress: 0,
           stepsDone: 0,
           stepsTotal: 0,
@@ -1066,6 +1069,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
             <BuddyPanel
               key={currentHire.id}
               employeeId={currentHire.id}
+              managerId={currentHire.managerId}
               canEdit={canEdit}
               buddyStepCount={
                 loadedId === currentId

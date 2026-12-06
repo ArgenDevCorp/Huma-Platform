@@ -2,22 +2,27 @@
 import { queryOptions } from "@tanstack/react-query";
 import {
   getEmployeeDetailFn,
+  getEmployeeOverviewFn,
   getMyAccessFn,
   getOrgCatalogFn,
   listChecklistsFn,
   listDraftsFn,
-  listPayrollPageFn,
+  listPeoplePageFn,
   listRosterFn,
   previewNextFileNumberFn,
 } from "@/lib/people.functions";
-import type { PayrollPageInput } from "./schemas";
+import type { PeoplePageInput } from "./schemas";
 import type { ChecklistKind } from "./types";
 
 export const peopleKeys = {
   all: (orgId: string) => ["people", orgId] as const,
   roster: (orgId: string) => ["people", orgId, "roster"] as const,
-  payrollPage: (orgId: string, input: PayrollPageInput) =>
-    ["people", orgId, "payroll-page", input] as const,
+  peoplePage: (orgId: string, input: PeoplePageInput) =>
+    ["people", orgId, "people-page", input] as const,
+  employeeOverview: (orgId: string, employeeId: string) =>
+    ["people", orgId, "employee-overview", employeeId] as const,
+  employeeSensitive: (orgId: string, employeeId: string) =>
+    ["people", orgId, "employee-sensitive", employeeId] as const,
   catalog: (orgId: string) => ["people", orgId, "catalog"] as const,
   access: (orgId: string) => ["people", orgId, "access"] as const,
   employee: (orgId: string, employeeId: string) =>
@@ -36,10 +41,16 @@ export const rosterQueryOptions = (orgId: string) =>
 export const accessQueryOptions = (orgId: string) =>
   queryOptions({ queryKey: peopleKeys.access(orgId), queryFn: () => getMyAccessFn() });
 
-export const payrollPageQueryOptions = (orgId: string, input: PayrollPageInput) =>
+export const peoplePageQueryOptions = (orgId: string, input: PeoplePageInput) =>
   queryOptions({
-    queryKey: peopleKeys.payrollPage(orgId, input),
-    queryFn: () => listPayrollPageFn({ data: input }),
+    queryKey: peopleKeys.peoplePage(orgId, input),
+    queryFn: () => listPeoplePageFn({ data: input }),
+  });
+
+export const employeeOverviewQueryOptions = (orgId: string, employeeId: string) =>
+  queryOptions({
+    queryKey: peopleKeys.employeeOverview(orgId, employeeId),
+    queryFn: () => getEmployeeOverviewFn({ data: { employeeId } }),
   });
 
 export const catalogQueryOptions = (orgId: string) =>

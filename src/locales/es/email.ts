@@ -15,6 +15,12 @@ export default {
     cta: "Aceptar invitación",
     expires: "El link vence el {date}. Si no esperabas este mail, ignoralo.",
   },
+  portalInvitation: {
+    subject: "{company} te da acceso a tu portal en HUMA",
+    body: "{company} te invitó al portal de colaboradores de HUMA, donde vas a poder ver tus datos y pedir tus vacaciones y licencias. Para activar tu acceso y crear tu contraseña, entrá al link de abajo.",
+    cta: "Activar mi acceso",
+    expires: "El link vence el {date}. Si no esperabas este mail, ignoralo.",
+  },
   preboardingLink: {
     subject: "{company}: completá tus datos de ingreso",
     body: "¡Bienvenido/a! {company} te pide que completes tus datos personales y subas la documentación para tu ingreso.",
@@ -92,6 +98,23 @@ export default {
     body: "Registramos tu conformidad el {date}. Huella del documento (SHA-256): {sha}",
     download: "Podés descargar el documento y la constancia desde el link durante 30 días.",
     cta: "Ver constancia",
+  },
+  // B15: payslips (params.payslip on signature_request / signature_reminder).
+  payslipRequest: {
+    subject: "{company} te envió tu recibo de sueldo: «{document}»",
+    body: "{company} te envió «{document}». Abrilo, revisalo y confirmá que lo recibiste. Si hay un error (por ejemplo, no es tu recibo), avisá desde el mismo link. El link es personal: no lo reenvíes.",
+    cta: "Ver recibo",
+  },
+  payslipReminder: {
+    subject: "Recordatorio: confirmá la recepción de «{document}»",
+    body: "Todavía no confirmaste la recepción de «{document}» de {company}. El link es personal: no lo reenvíes.",
+    cta: "Ver recibo",
+  },
+  payslipEscalation: {
+    subject: "Recibos de sueldo pendientes en tu equipo: {label}",
+    body: "Estas personas de tu equipo todavía no confirmaron la recepción de «{document}»:",
+    more: "y {count} más.",
+    note: "Si podés, recordales que revisen el mail de {company}.",
   },
   buddy: {
     newHireFallback: "la persona que ingresa",

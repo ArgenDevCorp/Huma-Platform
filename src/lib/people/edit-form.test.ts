@@ -4,6 +4,8 @@ import {
   diffSensitive,
   diffWork,
   editAccess,
+  effectiveDateField,
+  validateEffectiveOn,
   canEditHireDate,
   maskSecret,
   toEditForms,
@@ -69,7 +71,6 @@ const detail = {
     emergencyContacts: [],
   },
   canEditSensitive: true,
-  events: [],
 } satisfies EmployeeDetail;
 
 const TODAY = "2026-12-05";
@@ -208,5 +209,39 @@ describe("validation", () => {
     expect(
       validateSensitive({ ...f.sensitive, cuil: "20-30111222-9", bankAccount: "123" }),
     ).toEqual({ cuil: "cuil", bankAccount: "cbu" });
+  });
+});
+
+describe("effective date field (B19)", () => {
+  const emp = { hireDate: "2020-01-01", exitDate: null };
+  it("shows only when a job field changed and the hire date passed", () => {
+    expect(effectiveDateField({ firstName: "X" }, emp, "2026-01-01")).toBeNull();
+    expect(effectiveDateField({ position: "Lead" }, emp, "2026-01-01")).toEqual({
+      min: "2020-01-01",
+      max: "2026-01-01",
+    });
+    expect(
+      effectiveDateField(
+        { position: "Lead" },
+        { hireDate: "2026-02-01", exitDate: null },
+        "2026-01-01",
+      ),
+    ).toBeNull();
+  });
+  it("caps at the exit date", () => {
+    expect(
+      effectiveDateField(
+        { modality: "remote" },
+        { hireDate: "2020-01-01", exitDate: "2025-06-30" },
+        "2026-01-01",
+      )?.max,
+    ).toBe("2025-06-30");
+  });
+  it("validates the range", () => {
+    const b = { min: "2020-01-01", max: "2026-01-01" };
+    expect(validateEffectiveOn("2024-05-01", b)).toBeUndefined();
+    expect(validateEffectiveOn("2019-12-31", b)).toBe("effectiveRange");
+    expect(validateEffectiveOn("2026-01-02", b)).toBe("effectiveRange");
+    expect(validateEffectiveOn("", b)).toBe("date");
   });
 });

@@ -172,6 +172,8 @@ export const employeePatch = z
     genderOther: nullableText(60),
     birthDate: isoDate.nullable(),
     hireDate: isoDate,
+    // B19: date the job change takes effect (job fields only; ignored for future hires).
+    effectiveOn: isoDate,
   })
   .partial()
   .strict();
@@ -275,6 +277,31 @@ export type PayrollQuery = z.output<typeof exportPayrollInput>;
 
 export const exportPayrollInput = z.object(payrollQuery);
 export type ExportPayrollInput = z.input<typeof exportPayrollInput>;
+
+/** B22 "Personas" list: the payroll query with the `all` view and a hire-year filter. */
+export const PEOPLE_VIEWS = ["current", "upcoming", "exits", "history", "all"] as const;
+export type PeopleView = (typeof PEOPLE_VIEWS)[number];
+
+const { tab: _tab, ...payrollQueryRest } = payrollQuery;
+const peopleQueryShape = {
+  ...payrollQueryRest,
+  view: z.enum(PEOPLE_VIEWS),
+  filters: payrollQuery.filters
+    .removeDefault()
+    .extend({ joinedYear: z.number().int().min(1900).max(2100).optional() })
+    .default({}),
+};
+
+export const exportPeopleInput = z.object(peopleQueryShape);
+export type ExportPeopleInput = z.input<typeof exportPeopleInput>;
+export type PeopleQuery = z.output<typeof exportPeopleInput>;
+
+export const peoplePageInput = z.object({
+  ...peopleQueryShape,
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).max(100).default(25),
+});
+export type PeoplePageInput = z.input<typeof peoplePageInput>;
 
 /** Keys of the wizard form that hold sensitive data (stripped for non records editors). */
 export const SENSITIVE_DRAFT_KEYS = ["docType", "docNumber", "cuil", "emergency"] as const;

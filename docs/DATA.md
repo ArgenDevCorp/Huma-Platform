@@ -14,19 +14,19 @@ Migración: `supabase/migrations/20261205000000_people.sql`. Tests pgTAP:
 `supabase/tests/database/07_people_rls.test.sql`, `08_people_rpcs.test.sql`,
 `09_people_events.test.sql`, `10_people_drafts_privacy.test.sql` y `11_people_hardening.test.sql`.
 
-| Tabla / vista                 | Contenido                                                                                                  |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `organizations.timezone`      | Zona horaria de la organización (por defecto `America/Argentina/Buenos_Aires`). Define qué día es "hoy".   |
-| `departments`, `locations`    | Áreas y sedes (país + ciudad) de la organización.                                                          |
-| `employees`                   | Una fila por persona: legajo (`file_number`), nombre, puesto, área, sede, líder, modalidad, fechas, etapa. |
-| `employee_personal`           | Datos personales: email personal, teléfono, nacionalidad, hijos, idiomas, estudios.                        |
-| `employee_sensitive`          | Documento, CUIL, datos bancarios y contactos de emergencia.                                                |
-| `exit_details`                | Bajas: tipo (renuncia / desvinculación), motivo, recontratable y estado.                                   |
-| `employment_lifecycle_events` | Historial inmutable de cada cambio de etapa y de datos (solo se agrega, nunca se edita ni se borra).       |
-| `employee_checklists`         | Checklists de onboarding y offboarding por persona, con versión para detectar ediciones simultáneas.       |
-| `employee_drafts`             | Borradores del asistente de alta.                                                                          |
-| `preboarding_links`           | Links de preboarding: solo se guarda el hash del token; vencen a los 14 días.                              |
-| `employee_roster` (vista)     | Lo que leen Nómina, Legajos, Analytics, etc.; corre con los permisos de quien consulta.                    |
+| Tabla / vista                 | Contenido                                                                                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organizations.timezone`      | Zona horaria de la organización (por defecto `America/Argentina/Buenos_Aires`). Define qué día es "hoy".                                                                     |
+| `departments`, `locations`    | Áreas y sedes (país + ciudad) de la organización.                                                                                                                            |
+| `employees`                   | Una fila por persona: legajo (`file_number`), nombre, puesto, área, sede, líder, modalidad, fechas, etapa.                                                                   |
+| `employee_personal`           | Datos personales: email personal, teléfono, nacionalidad, hijos, idiomas, estudios.                                                                                          |
+| `employee_sensitive`          | Documento, CUIL, datos bancarios y contactos de emergencia.                                                                                                                  |
+| `exit_details`                | Bajas: tipo (renuncia / desvinculación), motivo, recontratable y estado. Desde B22, legible con `payroll`, `offboarding` o `analytics` view (ya no con solo `records:view`). |
+| `employment_lifecycle_events` | Historial inmutable de cada cambio de etapa y de datos (solo se agrega, nunca se edita ni se borra).                                                                         |
+| `employee_checklists`         | Checklists de onboarding y offboarding por persona, con versión para detectar ediciones simultáneas.                                                                         |
+| `employee_drafts`             | Borradores del asistente de alta.                                                                                                                                            |
+| `preboarding_links`           | Links de preboarding: solo se guarda el hash del token; vencen a los 14 días.                                                                                                |
+| `employee_roster` (vista)     | Lo que leen Nómina, Legajos, Analytics, etc.; corre con los permisos de quien consulta.                                                                                      |
 
 Reglas principales:
 
@@ -126,6 +126,41 @@ Archivos, documentos, preboarding y notificaciones usan `src/lib/files.functions
 `documents.functions.ts`, `preboarding.functions.ts` y `org-notifications.functions.ts`
 (implementadas en `src/server/{files,documents,preboarding,notifications}/`) y los hooks de
 `src/lib/files/hooks.ts`, `src/lib/documents/hooks.ts` y `src/lib/org-notifications/`.
+
+### Cobertura del equipo (B18)
+
+Migraciones `20270105000000_coverage.sql` y `20270105000200_coverage_holidays.sql`. Tests
+pgTAP: `b18_coverage_math`, `b18_coverage_rls` y `b18_coverage_holidays`.
+
+| Tabla                           | Contenido                                                                                                 |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `coverage_rules`                | Mínimo por área (porcentaje y/o cantidad de personas disponibles), días de la semana en que aplica, nota. |
+| `coverage_blackouts`            | Fechas clave (cierres, lanzamientos, temporada alta) que avisan o bloquean pedidos.                       |
+| `coverage_blackout_departments` | Áreas a las que aplica cada fecha clave (sin filas: toda la empresa).                                     |
+
+Se leen con `absences:view` o `calendar:view` y se escriben solo por RPC con `absences:edit`
+(con auditoría). El cálculo vive en `private.coverage_grid`: por día y grupo cuenta
+planificados, días libres (descanso y feriados de B17 vía `employee_days_off`), personas que
+todavía no ingresaron y ausentes. `coverage_by_day` devuelve el mapa compacto (tope de 6.000
+celdas por pedido, por los 10 ms de CPU de Workers Free) y `check_absence_coverage` simula el
+impacto de una ausencia antes de cargarla. Costura con B14: `pending` vale 0 hasta que B14
+parte B esté mergeado; `private.coverage_blocking_blackouts` queda lista para su T4.
+
+### Historia laboral y sueldos (B19)
+
+Migraciones `20270106000000_job_history.sql`, `20270106000010_lifecycle_identity_privacy.sql`,
+`20270106000100_compensation.sql` y `20270106000200_timeline_reads.sql`. Tests pgTAP:
+`b19_job_history`, `b19_identity_privacy`, `b19_compensation` y `b19_timeline_reads`.
+
+| Tabla                    | Contenido                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `employee_job_history`   | Append-only: puesto, área, sede, líder, modalidad, contrato y jornada con la fecha en que rigen. |
+| `employee_compensations` | Sueldo con fecha efectiva; monto cifrado (B10), moneda, período y motivo. Solo `payroll:edit`.   |
+
+Se leen con `records:view` o `payroll:view` (sueldos: `payroll:edit`) y se escriben solo por
+RPC. La línea de tiempo (`src/server/timeline/`) se arma al vuelo desde cada dominio; ver
+`docs/B19-DESIGN.md`. `admin:seed-demo` carga historia para un tercio de la demo y sueldos
+solo si `DATA_MASTER_KEY` está definida.
 
 ## Cómo cargar los datos de demostración
 

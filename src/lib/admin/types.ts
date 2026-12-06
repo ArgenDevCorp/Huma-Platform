@@ -7,13 +7,14 @@ import type { AccessLevel, AppModule } from "@/lib/people/types";
 export type MemberRole = "owner" | "admin" | "leader" | "member";
 export type MemberStatus = "active" | "suspended";
 
-/** The 11 modules of the permission matrix: every module except `admin` and `settings`. */
+/** The 12 modules of the permission matrix: every module except `admin` and `settings`. */
 export const MATRIX_MODULES = [
   "home",
   "onboarding",
   "payroll",
   "records",
   "documents",
+  "payslips",
   "offboarding",
   "calendar",
   "analytics",

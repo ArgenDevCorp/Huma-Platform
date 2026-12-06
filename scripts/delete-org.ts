@@ -150,15 +150,37 @@ async function main() {
     .eq("organization_id", orgId);
   if (membersError) fail(`reading memberships: ${membersError.message}`);
   const memberIds = (orgMembers ?? []).map((m) => String(m.user_id));
-  const { data: allMemberships, error: allError } = memberIds.length
-    ? await db.from("memberships").select("user_id, organization_id").in("user_id", memberIds)
+  // B14: users linked to a record of this org through a portal account (read before the
+  // cascade deletes the accounts; the database list only covers members).
+  const { data: orgAccounts, error: accountsError } = await db
+    .from("employee_accounts")
+    .select("user_id")
+    .eq("organization_id", orgId);
+  if (accountsError) fail(`reading employee accounts: ${accountsError.message}`);
+  const accountUserIds = (orgAccounts ?? []).map((a) => String(a.user_id));
+  const userIds = [...new Set([...memberIds, ...accountUserIds])];
+  const { data: allMemberships, error: allError } = userIds.length
+    ? await db.from("memberships").select("user_id, organization_id").in("user_id", userIds)
     : { data: [], error: null };
   if (allError) fail(`reading memberships: ${allError.message}`);
+  const { data: allAccounts, error: allAccountsError } = accountUserIds.length
+    ? await db
+        .from("employee_accounts")
+        .select("user_id, organization_id, revoked_at")
+        .in("user_id", accountUserIds)
+    : { data: [], error: null };
+  if (allAccountsError) fail(`reading employee accounts: ${allAccountsError.message}`);
   const orphanPreview = orphanUsers(
-    memberIds,
+    userIds,
     (allMemberships ?? []) as { user_id: string; organization_id: string }[],
     orgId,
+    (allAccounts ?? []) as {
+      user_id: string;
+      organization_id: string;
+      revoked_at: string | null;
+    }[],
   );
+  const portalOrphans = orphanPreview.filter((u) => !memberIds.includes(u));
   console.log(
     `  users: ${new Set(memberIds).size} member(s); ${orphanPreview.length} without another organization` +
       (values["delete-orphan-users"]
@@ -206,7 +228,7 @@ async function main() {
     const orphans = Array.isArray(outcome.orphan_user_ids)
       ? outcome.orphan_user_ids.map(String)
       : [];
-    await deleteUsers(db, orphans);
+    await deleteUsers(db, [...new Set([...orphans, ...portalOrphans])]);
   }
 }
 
@@ -231,6 +253,22 @@ async function deleteUsers(db: SupabaseClient, userIds: string[]) {
     }
     if ((count ?? 0) > 0) {
       console.log(`user ${userId} kept: now belongs to another organization`);
+      kept++;
+      continue;
+    }
+    // B14: a live portal account in another organization keeps the user too.
+    const { count: liveAccounts, error: accountsError } = await db
+      .from("employee_accounts")
+      .select("user_id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .is("revoked_at", null);
+    if (accountsError) {
+      console.error(`error: reading employee accounts of ${userId}: ${accountsError.message}`);
+      failed++;
+      continue;
+    }
+    if ((liveAccounts ?? 0) > 0) {
+      console.log(`user ${userId} kept: has a portal account in another organization`);
       kept++;
       continue;
     }

@@ -11,6 +11,7 @@ const access = {
 describe("moduleForPath", () => {
   it("maps dashboard paths to modules", () => {
     expect(moduleForPath("/dashboard/calendar")).toBe("calendar");
+    expect(moduleForPath("/dashboard/payslips")).toBe("payslips");
     expect(moduleForPath("/dashboard/onboarding?person=1")).toBe("onboarding");
     expect(moduleForPath("/dashboard")).toBeNull();
     expect(moduleForPath("/dashboard/unknown")).toBeNull();
@@ -34,5 +35,16 @@ describe("canFollowLink for the org chart", () => {
     expect(canFollowLink(none, "/dashboard/org-chart")).toBe(false);
     expect(canFollowLink(records, "/dashboard/org-chart")).toBe(true);
     expect(canFollowLink(payroll, "/dashboard/org-chart?focus=1")).toBe(true);
+  });
+});
+
+describe("people (B22)", () => {
+  const none = { payroll: "none", records: "none" } as unknown as ModuleAccess;
+  it("needs payroll or records view", () => {
+    for (const path of ["/dashboard/people", "/dashboard/people/abc"]) {
+      expect(canFollowLink({ ...none, payroll: "view" }, path)).toBe(true);
+      expect(canFollowLink({ ...none, records: "view" }, path)).toBe(true);
+      expect(canFollowLink(none, path)).toBe(false);
+    }
   });
 });

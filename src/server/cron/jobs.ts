@@ -4,6 +4,7 @@
  */
 import { emailAutomationsJob } from "../email/automations/job";
 import { leaderAlertsJob } from "../leader-alerts/job";
+import { payslipJobs } from "../payslips/jobs";
 import { supabaseQueue } from "../email/queue";
 import { defaultWorkerDeps } from "../email/runtime";
 import { drainOutbox } from "../email/worker";
@@ -12,6 +13,7 @@ import { defaultScanJobDeps, scanPendingFiles } from "../files/scan-job";
 import { getScanner } from "../files/scanner";
 import { runEvidenceJob } from "../signatures/evidence";
 import { defaultSurveyTickDeps, runSurveyTick } from "../surveys/tick";
+import { defaultPurgeDeps, purgeOrphanPortalUsers } from "../portal/purge";
 
 export type CronJob = {
   name: string;
@@ -33,6 +35,8 @@ export const cronJobs: CronJob[] = [
     budgetMs: 20_000,
     run: (now) => runSurveyTick(defaultSurveyTickDeps(), now),
   },
+  // B15: payslip dispatch, reminders and draft purge (before the drain).
+  ...payslipJobs,
   {
     name: "email.drain",
     shouldRun: () => true,
@@ -44,6 +48,13 @@ export const cronJobs: CronJob[] = [
     shouldRun: (now) => now.getUTCHours() === 3 && now.getUTCMinutes() === 0,
     budgetMs: 15_000,
     run: (now) => supabaseQueue().purge(now),
+  },
+  // B14: portal-only users without access for 90 days are deleted from Auth (decision 5).
+  {
+    name: "portal.purge_orphans",
+    shouldRun: (now) => now.getUTCHours() === 5 && now.getUTCMinutes() === 10,
+    budgetMs: 15_000,
+    run: (now) => purgeOrphanPortalUsers(defaultPurgeDeps(), now),
   },
   // B6: constancias left pending after a signature (waitUntil missing or failed).
   {

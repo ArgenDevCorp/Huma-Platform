@@ -60,7 +60,7 @@ function OrgChartPage() {
         </Card>
       </div>
     );
-  return <OrgChartContent canOpen={canFollowLink(access, "/dashboard/records")} />;
+  return <OrgChartContent canOpen={canFollowLink(access, "/dashboard/people")} />;
 }
 
 function OrgChartContent({ canOpen }: { canOpen: boolean }) {
@@ -151,7 +151,7 @@ function OrgChartView({ people, canOpen }: { people: OrgChartPerson[]; canOpen: 
 
   const open = (id: string) => {
     if (!canOpen) return;
-    void navigate({ to: "/dashboard/records", search: { person: id } });
+    void navigate({ to: "/dashboard/people/$employeeId", params: { employeeId: id } });
   };
 
   return (

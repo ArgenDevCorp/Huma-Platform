@@ -1,0 +1,16 @@
+# gitleaks configuration (read automatically from the repo root by `gitleaks git .` in CI).
+# Default rules plus narrow allowlists. Commit-bound exceptions go in .gitleaksignore; these
+# allowlists are for content that survives squash merges and future edits.
+
+[extend]
+useDefault = true
+
+# B17: the "key" field of supabase/holidays/<CC>.json is a holiday slug such as
+# "2026-revolucion-mayo" (generic-api-key false positive). Only that exact line shape in those
+# files is allowed; any other content of the file is still scanned.
+[[allowlists]]
+description = "B17 holiday catalog slugs"
+condition = "AND"
+paths = ['''^supabase/holidays/[A-Z]{2}\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"key": "[0-9]{4}-[a-z0-9_-]{1,60}",?\s*$''']

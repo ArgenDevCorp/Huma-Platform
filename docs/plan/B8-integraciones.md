@@ -38,6 +38,12 @@ Datos de proveedores con link en
 
 ## Parte A. Calendario en la base, feriados y feed ICS
 
+> **Nota (2026-12-05):** la decisión 3 (feriados) y la tarea "cron de feriados" pasan a **B17**
+> (`B17-feriados-convenios.md`), que descarta Nager como fuente para Argentina y guarda los
+> feriados en un catálogo curado por migración. El calendario en la base ya existe como
+> `company_events` (no `calendar_events`). La parte A se queda con el feed ICS (que suma los
+> feriados con el servicio de B17) y con los bugs del calendario.
+
 **Decisiones**
 
 1. **Eventos de empresa en la tabla `calendar_events`**, por empresa, escritos por RPC con
@@ -68,7 +74,7 @@ Datos de proveedores con link en
 
 **Tareas:** contrato (alto) → migración y pgTAP (alto) en paralelo con servidor y ruta ICS (alto,
 endpoint público con token) → pantalla del calendario desde el servidor y configuración del feed
-(medio) → cron de feriados (medio) → prueba de punta a punta suscribiendo el feed en Google y
+(medio) → (el cron de feriados pasó a B17) → prueba de punta a punta suscribiendo el feed en Google y
 Outlook de prueba (medio) → revisión de seguridad con dos enfoques, token del feed y permisos
 (alto).
 
@@ -84,7 +90,9 @@ Outlook de prueba (medio) → revisión de seguridad con dos enfoques, token del
    - **Microsoft 365:** consentimiento de admin a la app multi-tenant de HUMA con
      `User.EnableDisableAccount.All`, `User.Read.All` y `User.RevokeSessions.All`. **Requiere
      publisher verification de Microsoft** (sin eso, los clientes no pueden consentir). HUMA
-     guarda el id del tenant.
+     guarda el id del tenant. El trámite es el mismo que necesita B21 (ingreso con Microsoft):
+     se hace una vez, con **apps separadas** para el ingreso (`openid email profile`) y para
+     Graph.
 2. **Qué se hace:** **suspender o deshabilitar la cuenta y cerrar las sesiones. Nunca borrar
    cuentas.**
    - La cuenta se busca por el mail laboral del empleado.

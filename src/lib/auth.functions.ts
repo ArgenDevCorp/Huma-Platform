@@ -19,10 +19,17 @@ export type ClientSession = {
     organizationTimezone: string;
     role: MemberRole;
   }[];
+  /** Employee portal accounts (B14): organization and record, never tokens. */
+  employeeAccounts: {
+    organizationId: string;
+    organizationName: string;
+    organizationTimezone: string;
+    employeeId: string;
+  }[];
   activeOrganizationId: string | null;
 };
 
-function toClient(session: Session): ClientSession {
+export function toClient(session: Session): ClientSession {
   return {
     user: session.user,
     profile: session.profile,
@@ -32,6 +39,12 @@ function toClient(session: Session): ClientSession {
       organizationSlug: m.organizationSlug,
       organizationTimezone: m.organizationTimezone,
       role: m.role,
+    })),
+    employeeAccounts: session.employeeAccounts.map((a) => ({
+      organizationId: a.organizationId,
+      organizationName: a.organizationName,
+      organizationTimezone: a.organizationTimezone,
+      employeeId: a.employeeId,
     })),
     activeOrganizationId: session.activeOrganizationId,
   };
@@ -76,6 +89,12 @@ export const getAuthCaptchaConfigFn = createServerFn({ method: "GET" }).handler(
   siteKey: actions.authCaptchaSiteKey(),
 }));
 
+/** B21 decision 3: sign-in methods to show in this environment (always includes password). */
+export const getLoginMethodsFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { serverEnv } = await import("@/server/env");
+  return { methods: serverEnv.authMethods };
+});
+
 export const loginFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
@@ -89,7 +108,9 @@ export const loginFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const result = await actions.login(data.email, data.password, data.captchaToken);
-    return result.ok ? { ok: true as const, to: safeRedirect(data.redirect) } : result;
+    // Without an explicit return path, members land in the dashboard and portal-only
+    // accounts in the portal (B14).
+    return result.ok ? { ok: true as const, to: safeRedirect(data.redirect, result.home) } : result;
   });
 
 export const logoutFn = createServerFn({ method: "POST" }).handler(async () => {
@@ -110,15 +131,56 @@ export const requireSessionFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ path: z.string().max(2048) }).parse(d))
   .handler(async ({ data }) => {
     const session = await getSession();
-    if (session && session.memberships.length > 0) {
+    if (session && (session.memberships.length > 0 || session.employeeAccounts.length > 0)) {
       // A pending MFA step goes back to /login, which shows the challenge or the enrollment.
       const step = await mfa
         .getMfaState(session)
         .then((s) => s.step)
         .catch(() => "challenge" as const);
-      if (step === "ok") return { session: toClient(session), redirect: null };
+      if (step === "ok") {
+        // B14: a user with portal accounts only belongs in /portal, not in the dashboard.
+        const portal = session.memberships.length === 0;
+        return { session: toClient(session), redirect: null, portal };
+      }
     }
-    return { session: null, redirect: safeRedirect(data.path) };
+    return { session: null, redirect: safeRedirect(data.path), portal: false };
+  });
+
+/**
+ * Guard of the employee portal (B14): session, MFA step done and at least one portal account.
+ * A member without a linked record gets `session` with `noAccount: true` (the portal shows
+ * "no linked record" instead of an error).
+ */
+export const requirePortalSessionFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ path: z.string().max(2048) }).parse(d))
+  .handler(async ({ data }) => {
+    const session = await getSession();
+    if (session) {
+      const step = await mfa
+        .getMfaState(session)
+        .then((s) => s.step)
+        .catch(() => "challenge" as const);
+      if (
+        step === "ok" &&
+        (session.memberships.length > 0 || session.employeeAccounts.length > 0)
+      ) {
+        const { pickPortalAccount } = await import("@/server/portal/context");
+        const { readPortalOrg } = await import("@/server/auth/cookies");
+        const account = pickPortalAccount(session.employeeAccounts, readPortalOrg());
+        return {
+          session: toClient(session),
+          redirect: null,
+          noAccount: !account,
+          portalOrganizationId: account?.organizationId ?? null,
+        };
+      }
+    }
+    return {
+      session: null,
+      redirect: safeRedirect(data.path, "/portal"),
+      noAccount: false,
+      portalOrganizationId: null,
+    };
   });
 
 export const requestPasswordResetFn = createServerFn({ method: "POST" })
@@ -186,6 +248,8 @@ export type ClientMfaStatus =
       enforcedAt: string | null;
       required: boolean;
       inForce: boolean;
+      /** Where this session lands; null = neither an active member nor a portal account. */
+      home: "/dashboard" | "/portal" | null;
     };
 
 export const getMfaStatusFn = createServerFn({ method: "GET" }).handler(
@@ -202,6 +266,10 @@ export const getMfaStatusFn = createServerFn({ method: "GET" }).handler(
       enforcedAt: state.requirement?.enforcedAt ?? null,
       required: state.requirement?.required ?? false,
       inForce: state.requirement?.inForce ?? false,
+      home:
+        session.memberships.length > 0 || session.employeeAccounts.length > 0
+          ? actions.homeFor(session)
+          : null,
     };
   },
 );
