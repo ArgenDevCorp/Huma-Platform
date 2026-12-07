@@ -3,6 +3,8 @@
 -- oracle (echo only, per-identifier rate limit), missing employees, stats, voided cross case,
 -- draft purge, trash, audit and service-role-only functions.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

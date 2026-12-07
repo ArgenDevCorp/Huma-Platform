@@ -1,6 +1,8 @@
 -- B20 part A: RLS of the three pulse tables, settings RPC, status (with p_employee) and the
 -- audited responses RPC.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

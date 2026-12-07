@@ -1,6 +1,8 @@
 -- B3 org notifications: visibility by module, read state per user, mark_org_notifications
 -- touches only rows visible to the caller (docs/B3-DESIGN.md 1.4, 1.6).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

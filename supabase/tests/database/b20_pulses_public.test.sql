@@ -2,6 +2,8 @@
 -- the demo seed. resolve and submit use the real now() (expiry and rate limits), so invitations
 -- here are built with dates derived from now().
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

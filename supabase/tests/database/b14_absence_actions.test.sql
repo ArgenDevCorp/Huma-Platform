@@ -3,6 +3,8 @@
 -- link and never returns notes; deciding by link consumes it; escalation by business days per
 -- time zone, reminders, the HR queue never escalates; cleanup with the company off.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

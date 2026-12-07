@@ -2,6 +2,8 @@
 -- backoff, provider events, render context with derived links, automations, retention purge,
 -- public leads and the public rate-limit wrapper (docs/B4-DESIGN.md 2.3, 2.6).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

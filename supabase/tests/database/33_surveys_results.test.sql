@@ -1,6 +1,8 @@
 -- B5 survey results and participation: minimum of 5 on the server for the total, every question,
 -- every group (primary and secondary suppression), comments and participation (docs/B5-DESIGN.md 1, 4.3, 4.4).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

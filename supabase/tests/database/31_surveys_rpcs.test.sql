@@ -1,6 +1,8 @@
 -- B5 survey RPCs: templates, preview and launch (audience validation), close, cancel, reminders,
 -- expiry, lifecycle uniqueness and invitations, settings, goals and audit (docs/B5-DESIGN.md 2.4, 2.5, 3).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

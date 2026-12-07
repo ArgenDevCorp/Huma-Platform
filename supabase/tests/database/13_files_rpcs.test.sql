@@ -1,6 +1,8 @@
 -- B3 record-file RPCs: module permissions, foreign organizations, storage object check,
 -- folders, audit written in the same transaction and download authorisation (docs/B3-DESIGN.md 1.7).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

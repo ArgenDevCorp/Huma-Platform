@@ -1,6 +1,8 @@
 -- B2: lifecycle events are append-only for every role, org deletion cascades, org
 -- timezone drives "today", and the roster lifecycle follows rule 1.6 at the boundaries.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 
