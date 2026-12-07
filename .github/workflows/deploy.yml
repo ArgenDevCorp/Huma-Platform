@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: ${{ github.event.inputs.target || 'staging' }}
-      url: ${{ (github.event.inputs.target == 'production') && 'https://huma.sekai.com.ar' || 'https://huma-staging.sekai.com.ar' }}
+      url: ${{ (github.event.inputs.target == 'production') && 'https://humateams.com' || 'https://staging.humateams.com' }}
     steps:
       - uses: actions/checkout@v4
 
