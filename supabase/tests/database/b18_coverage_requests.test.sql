@@ -2,6 +2,8 @@
 -- pending in the grid and the impact, coverage_for_request (approver or HR), the self-service
 -- notice (no numbers, rate limited) and blackout_blocked on submit and update (wired by B14).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

@@ -9,7 +9,10 @@
   // Solo dominios propios: *.workers.dev quedaría fuera de Cloudflare Access.
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "huma.sekai.com.ar", "custom_domain": true }],
+  "routes": [
+    { "pattern": "humateams.com", "custom_domain": true },
+    { "pattern": "www.humateams.com", "custom_domain": true },
+  ],
   // B15 decision 56: payslips stay off in production until the legal answer. `vars` is not
   // inherited by environments, so staging repeats it. keep_vars: variables set in the dashboard
   // (for example APP_ENV) survive the deploy.
@@ -21,8 +24,12 @@
       "observability": { "enabled": true },
       "workers_dev": false,
       "preview_urls": false,
-      // Un solo nivel bajo sekai.com.ar: lo cubre el certificado universal (*.sekai.com.ar).
-      "routes": [{ "pattern": "huma-staging.sekai.com.ar", "custom_domain": true }],
+      // Un solo nivel bajo el dominio: lo cubre el certificado universal (*.humateams.com).
+      // huma-staging.sekai.com.ar queda en paralelo durante la migración; se quita al terminar.
+      "routes": [
+        { "pattern": "dev.humateams.com", "custom_domain": true },
+        { "pattern": "huma-staging.sekai.com.ar", "custom_domain": true },
+      ],
       "keep_vars": true,
       "vars": { "PAYSLIPS_ENABLED": "true" },
     },

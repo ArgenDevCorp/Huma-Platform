@@ -4,6 +4,8 @@
 -- absent and unreachable managers); decisions (approver, HR override, never self); RLS; balance
 -- inputs; context without proof; mails and module notifications; HR redefinitions of B13.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

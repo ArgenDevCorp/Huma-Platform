@@ -1,6 +1,8 @@
 -- B6 company RPCs: send for signature, preview, remind (rate limit), offline, cancel, link
 -- reissue, events and downloads (docs/B6-DESIGN.md §2.4).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

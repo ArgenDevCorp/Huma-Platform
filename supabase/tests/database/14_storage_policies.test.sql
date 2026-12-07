@@ -1,6 +1,8 @@
 -- storage.objects for bucket org-files: no policy for anon or authenticated (only the server's
 -- secret-key client touches objects), private bucket allowlist, no update/delete (docs/B3-DESIGN.md 2).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

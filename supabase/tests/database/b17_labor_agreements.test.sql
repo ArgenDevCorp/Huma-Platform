@@ -2,6 +2,8 @@
 -- precedence (parity cases R1-R5 of docs/B17-DESIGN.md §6), days off with agreements (A1-A3),
 -- replaced B13 RPCs and audit. Fixtures use 2099 dates.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

@@ -1,6 +1,8 @@
 -- B20 part D: suggested buddy ranking (decisions 21-25) and the leader check in
 -- assign_onboarding_buddy (decision 24).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 
