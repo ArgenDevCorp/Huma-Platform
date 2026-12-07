@@ -68,7 +68,7 @@ export function EmailSandboxSection() {
           rows={3}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="staging-mail.sekai.com.ar"
+          placeholder="humateams.com"
         />
         <Button size="sm" disabled={save.isPending} onClick={() => submit(current.enabled)}>
           {t("settings.emailSandbox.saveAllowlist")}
