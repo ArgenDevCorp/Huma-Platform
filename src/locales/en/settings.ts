@@ -190,7 +190,7 @@ export default {
       'With test mode on, HUMA builds every mail (invitations, preboarding, signatures, buddy, alerts, surveys and templates) but does not send it: it stays in the send history as "Simulated" so you can review it, and it does not count toward the daily limit. Links and codes are replaced by a sample. Only the addresses or domains listed below get mail. Password recovery mails do not go through here.',
     allowlist: "Addresses or domains that still get mail",
     allowlistHint:
-      "One per line. A domain (e.g. staging-mail.sekai.com.ar) covers all its mailboxes.",
+      "One per line. A domain (e.g. humateams.com) covers all its mailboxes.",
     saveAllowlist: "Save list",
     saved: "Test mode updated.",
     saveError: "We couldn't save. Try again.",
