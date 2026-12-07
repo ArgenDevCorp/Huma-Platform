@@ -34,6 +34,7 @@ import {
   usePayrollModel,
 } from "@/lib/people/hooks";
 import { PeopleActionError, usePeopleActions } from "@/lib/people/actions";
+import { cuilSchema } from "@/lib/people/schemas";
 import { fromLabel } from "@/lib/people/mapping";
 import type { HireInput } from "@/lib/people/schemas";
 import { peopleErrorCode, type DraftPayload, type ModuleAccess } from "@/lib/people/types";
@@ -343,7 +344,7 @@ export function NewHireWizard({
   if (form.birthday && form.birthday > today) errors.birthday = t("newHire.errors.futureBirthday");
   if (showSensitive && form.docNumber && !/^[A-Za-z0-9.-]{5,15}$/.test(form.docNumber))
     errors.docNumber = t("newHire.errors.invalidDocNumber");
-  if (showSensitive && form.cuil && !/^\d{2}-?\d{7,8}-?\d$/.test(form.cuil))
+  if (showSensitive && form.cuil && !cuilSchema.safeParse(form.cuil.trim()).success)
     errors.cuil = t("newHire.errors.invalidCuil");
   if (form.phone && !/^[\d\s-]{6,15}$/.test(form.phone))
     errors.phone = t("newHire.errors.invalidPhone");

@@ -73,7 +73,7 @@ export default {
     tooYoung: "Debe tener 16 años o más a la fecha de ingreso",
     futureBirthday: "La fecha de nacimiento no puede ser futura",
     invalidDocNumber: "Número de documento inválido",
-    invalidCuil: "Formato de CUIL inválido (ej. 20-12345678-9)",
+    invalidCuil: "CUIL inválido: revisá los 11 dígitos y el verificador (ej. 20-12345678-9)",
     invalidPhone: "Teléfono inválido",
     invalidChildrenCount: "Indicá un número válido",
     emergencyIncomplete: "Cada contacto necesita nombre y teléfono",

@@ -73,7 +73,7 @@ export default {
     tooYoung: "Must be at least 16 years old on the start date",
     futureBirthday: "Date of birth cannot be in the future",
     invalidDocNumber: "Invalid ID number",
-    invalidCuil: "Invalid CUIL format (e.g. 20-12345678-9)",
+    invalidCuil: "Invalid CUIL: check the 11 digits and the check digit (e.g. 20-12345678-9)",
     invalidPhone: "Invalid phone number",
     invalidChildrenCount: "Enter a valid number",
     emergencyIncomplete: "Each contact needs a name and phone number",
