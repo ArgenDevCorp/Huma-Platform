@@ -1,6 +1,8 @@
 -- B5 public survey link (service_role only): token states, single response, answer validation,
 -- frozen anonymous segment, no audit, rate limits (docs/B5-DESIGN.md 1, 2.5).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

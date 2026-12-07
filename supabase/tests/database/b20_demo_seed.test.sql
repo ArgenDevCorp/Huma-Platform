@@ -2,6 +2,8 @@
 -- run by authenticated or anon, creates invitations without a token and turns pulses on without
 -- overwriting an existing settings row.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

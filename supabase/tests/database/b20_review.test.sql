@@ -7,6 +7,8 @@
 --   - a reasons-only change while at_risk does not alert the leader again.
 -- Cron dates are fixed (2026-03-09 is a Monday); panel / status dates are relative to today.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

@@ -3,6 +3,8 @@
 -- notifications, org_keys, audit) is deleted whole; a second organization is untouched;
 -- a deletion record survives outside the deleted organization.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

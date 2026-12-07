@@ -2,6 +2,8 @@
 -- automations and subscriptions are visible only inside the organization and by permission;
 -- the send history RPC is owner/admin of the same org only (docs/B4-DESIGN.md 2.2, 2.4).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

@@ -3,6 +3,8 @@
 -- the same transaction, document reminders, quotas, automations and subscriptions
 -- (docs/B4-DESIGN.md 2.3 to 2.5).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

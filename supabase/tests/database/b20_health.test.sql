@@ -1,6 +1,8 @@
 -- B20 parts B and C: doneOn stamped by the server, checklist steps, materialization, the signal
 -- rules, the health panel (view vs edit), digest subscription, participation and purge.
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 

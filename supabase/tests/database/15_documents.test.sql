@@ -1,6 +1,8 @@
 -- B3 documents: creation, recipients of other organizations, transitions, signed documents
 -- filed in the record, derived expired status and audit (docs/B3-DESIGN.md 1.4-1.7).
 begin;
+-- current_date must match private.org_today (default org timezone), whatever the UTC hour.
+set local timezone to 'America/Argentina/Buenos_Aires';
 
 create extension if not exists pgtap with schema extensions;
 
