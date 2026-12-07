@@ -190,8 +190,7 @@ export default {
     explanation:
       'Con el modo prueba activo, HUMA arma cada mail (invitaciones, preboarding, firmas, buddy, alertas, encuestas y plantillas) pero no lo envía: queda en el historial de envíos como "Simulado" para que puedas revisarlo, y no cuenta para el límite diario. Los enlaces y códigos se reemplazan por un ejemplo. Solo se entregan los mails a las direcciones o dominios de la lista de abajo. El mail de recuperación de contraseña no pasa por acá.',
     allowlist: "Direcciones o dominios que sí reciben mails",
-    allowlistHint:
-      "Uno por línea. Un dominio (ej.: humateams.com) incluye todas sus casillas.",
+    allowlistHint: "Uno por línea. Un dominio (ej.: humateams.com) incluye todas sus casillas.",
     saveAllowlist: "Guardar lista",
     saved: "Modo prueba actualizado.",
     saveError: "No se pudo guardar. Intentá de nuevo.",
