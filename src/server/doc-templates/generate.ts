@@ -486,7 +486,10 @@ export async function generateOne(
       personal: needsPersonal(g.version, g.blocks),
       sensitive: "decrypt",
     });
-    full = opened.get(rec.id) ?? rec;
+    const decrypted = opened.get(rec.id);
+    // Never fall back to the presence record: its placeholders would reach the PDF.
+    if (!decrypted) throw new DocTemplateError("not_found");
+    full = decrypted;
   }
   let outcome = "failed";
   let committed = false;

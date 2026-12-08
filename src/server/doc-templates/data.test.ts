@@ -77,6 +77,7 @@ describe("doc-templates data", () => {
     const out = await loadEmployees(ctx, ["e1"], { personal: false, sensitive: "presence" }, deps);
     expect(out.get("e1")?.data.documentNumber).toBe("0");
     expect(out.get("e1")?.data.cuil).toBeNull();
+    expect(out.get("e1")?.decrypted).toBe(false);
     expect(deps.openRow).not.toHaveBeenCalled();
     expect(deps.keyring).not.toHaveBeenCalled();
   });
@@ -111,5 +112,7 @@ describe("doc-templates data", () => {
     };
     const out = await loadEmployees(ctx, ["e1"], { personal: true, sensitive: "decrypt" }, deps);
     expect(out.get("e1")?.decryptErrors).toEqual(["cuil"]);
+    // The row was opened: generation owes an audit event (decision 11).
+    expect(out.get("e1")?.decrypted).toBe(true);
   });
 });

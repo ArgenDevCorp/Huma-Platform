@@ -242,6 +242,19 @@ describe("generateDocument", () => {
     expect(d2.auditDecrypt).not.toHaveBeenCalled();
   });
 
+  it("sensitive: an employee missing from the decrypt load is never rendered", async () => {
+    const { db } = fakeDb(tables({ sensitive: true, body: "<p>{{cuil}}</p>" }));
+    const d = deps();
+    vi.mocked(d.loadEmployees)
+      .mockImplementationOnce(async () => new Map([[EMP, record({ cuil: "00000000000" })]]))
+      .mockImplementationOnce(async () => new Map());
+    await expect(generateDocument(ctx(db), { ...base, mode: "save" }, d)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    expect(d.render).not.toHaveBeenCalled();
+    expect(d.upload).not.toHaveBeenCalled();
+  });
+
   it("documents:edit without records:view → forbidden (the AND)", async () => {
     const { db } = fakeDb(tables());
     const d = deps();
