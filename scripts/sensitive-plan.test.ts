@@ -6,6 +6,7 @@ import { keyringFromRows, type OrgKeyring, type OrgKeyRow } from "../src/server/
 import { openDraft, openSensitiveRow } from "../src/server/crypto/sensitive";
 import {
   documentCollisions,
+  pinnedKeyVersions,
   planCompensationRotation,
   planDataRotation,
   planDraft,
@@ -214,5 +215,13 @@ describe("planCompensationRotation", () => {
     expect(plans[0].expected).toBe(rows[0].amount);
     expect(envelopeVersion(plans[0].amount)).toBe(2);
     expect(await openAmount((v) => now.dataKey(v), ORG, ID1, plans[0].amount)).toBe("1500000.00");
+
+    // After re-sealing ID1 nothing readable is pending; the unreadable rows pin only the
+    // versions they name (999 and 1), so other retired keys can still be deleted.
+    const after = [{ ...rows[0], amount: plans[0].amount }, ...rows.slice(1)];
+    const again = await planCompensationRotation(now, after);
+    expect(again.plans).toEqual([]);
+    expect([...pinnedKeyVersions(after, again.unreadable)].sort((a, b) => a - b)).toEqual([1, 999]);
+    expect(pinnedKeyVersions(after, [ID3])).toEqual(new Set([999]));
   });
 });

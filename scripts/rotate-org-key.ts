@@ -27,6 +27,7 @@ import {
 } from "./sensitive-io";
 import {
   documentCollisions,
+  pinnedKeyVersions,
   planCompensationRotation,
   planDataRotation,
   planDraftRotation,
@@ -142,9 +143,7 @@ async function main() {
     // opened is reported and skipped; it keeps its key from being deleted below.
     const amounts = await planCompensationRotation(ring, await compensationRows(db, org));
     for (const id of amounts.unreadable) {
-      console.error(
-        `org ${org}: amount ${id} cannot be opened: skipped (void it or restore its key)`,
-      );
+      console.error(`org ${org}: amount ${id} cannot be opened: skipped (its key version is kept)`);
     }
     for (const plan of amounts.plans) {
       amountsDone += 1;
@@ -214,17 +213,28 @@ async function main() {
     }
   }
   let pending = 0;
+  let pinned = new Set<number>();
   if (purpose === "data") {
     for (const row of await sensitiveRows(db, org))
       if (await planDataRotation(ring, row)) pending += 1;
     for (const d of await draftRows(db, org)) if (await planDraftRotation(ring, d)) pending += 1;
-    for (const c of await compensationRows(db, org))
-      if (c.amount.split(".")[1] !== String(ring.data.version)) pending += 1;
+    // Readable amounts on an old key are pending; unreadable ones are not (no run can re-seal
+    // them) but they pin the key version they name.
+    const comps = await compensationRows(db, org);
+    const amounts = await planCompensationRotation(ring, comps);
+    pending += amounts.plans.length;
+    pinned = pinnedKeyVersions(comps, amounts.unreadable);
   } else {
     for (const row of await sensitiveRows(db, org)) if (await planReindex(ring, row)) pending += 1;
   }
   if (pending > 0) fail(`${pending} rows/drafts still use the old key: run again`);
   for (const r of (await keyRows(db, org, purpose)).filter((k) => k.status === "retired")) {
+    if (pinned.has(r.version)) {
+      console.error(
+        `org ${org}: retired ${purpose} v${r.version} kept: unreadable amounts still use it`,
+      );
+      continue;
+    }
     await rpc(db, "delete_retired_org_key", {
       p_org: org,
       p_purpose: purpose,

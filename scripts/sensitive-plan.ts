@@ -301,6 +301,24 @@ export async function planCompensationRotation(
 }
 
 /**
+ * Key versions named by amounts that cannot be opened. The rotation keeps those retired keys
+ * (delete_retired_org_key would refuse them anyway) and deletes the rest.
+ */
+export function pinnedKeyVersions(
+  rows: { id: string; amount: string }[],
+  unreadable: string[],
+): Set<number> {
+  const ids = new Set(unreadable);
+  const out = new Set<number>();
+  for (const row of rows) {
+    if (!ids.has(row.id)) continue;
+    const version = Number(row.amount.split(".")[1]);
+    if (Number.isInteger(version)) out.add(version);
+  }
+  return out;
+}
+
+/**
  * Recomputes the blind index with the active IK. The number is re-sealed too (same DEK
  * version, fresh IV) because the RPC writes document_number and document_hmac together.
  */
