@@ -49,6 +49,13 @@ export type PeriodMeta = {
 
 export type PersonLedger = LedgerResult & { meta: PeriodMeta[] };
 
+/**
+ * Days not worked per year and ISO weekday (index 1..7; 0 unused), already clipped to the
+ * employment of the year, half days and overlaps applied. `vacation_balance_inputs` returns this
+ * instead of the dated rows of unjustified absences or suspensions (data minimization).
+ */
+export type NonWorkedByYear = ReadonlyMap<number, readonly number[]>;
+
 const rulesOf = (a: LaborAgreement | null): AgreementRules => a?.rules ?? LCT_RULES;
 
 /**
@@ -83,6 +90,28 @@ export function nonWorkedDays(
   return total;
 }
 
+/**
+ * Agreement, rules and entitlement unit of the period `year` (agreement in force at the end of the
+ * year or at the exit date; tier by seniority at `seniorityCutoff`). The ledger, the request
+ * preview and `private.absence_request_days` (SQL) pick the unit the same way.
+ */
+export function periodRule(
+  person: Pick<PersonInput, "hireDate" | "exitDate" | "agreementOn">,
+  year: number,
+): { agreement: LaborAgreement | null; rules: AgreementRules; unit: DayUnit } {
+  const yearEnd = `${year}-12-31`;
+  const cutoff = person.exitDate && person.exitDate < yearEnd ? person.exitDate : yearEnd;
+  const agreement = person.agreementOn(cutoff);
+  const rules = rulesOf(agreement);
+  const unit = vacationEntitlement({
+    rules,
+    seniorityStart: person.hireDate,
+    exitDate: person.exitDate,
+    year,
+  }).unit;
+  return { agreement, rules, unit };
+}
+
 /** Ledger of one person from `ledgerStart` to `toYear` (decision 19: never skips periods). */
 export function personLedger(input: {
   person: PersonInput;
@@ -92,6 +121,8 @@ export function personLedger(input: {
   toYear: number;
   today: string;
   excludeAbsenceId?: string | null;
+  /** When present, replaces the absences that do not count as worked for art. 151. */
+  nonWorkedByYear?: NonWorkedByYear;
 }): PersonLedger {
   const { person } = input;
   const meta: PeriodMeta[] = [];
@@ -110,12 +141,17 @@ export function personLedger(input: {
       seniorityStart: person.hireDate,
       exitDate: person.exitDate,
       year,
-      nonWorkedDays: nonWorkedDays(
-        input.absences.filter((a) => a.id !== input.excludeAbsenceId),
-        from,
-        cutoff,
-        rules.businessWeekdays,
-      ),
+      nonWorkedDays: input.nonWorkedByYear
+        ? rules.businessWeekdays.reduce(
+            (acc, wd) => acc + (input.nonWorkedByYear?.get(year)?.[wd] ?? 0),
+            0,
+          )
+        : nonWorkedDays(
+            input.absences.filter((a) => a.id !== input.excludeAbsenceId),
+            from,
+            cutoff,
+            rules.businessWeekdays,
+          ),
     });
     meta.push({
       year,
@@ -198,6 +234,7 @@ export function previewAgainstLedger(input: {
   today: string;
   request: { startOn: string; endOn: string; halfDay: HalfDay };
   excludeAbsenceId: string | null;
+  nonWorkedByYear?: NonWorkedByYear;
 }): {
   imputations: PreviewImputation[];
   balance: { year: number; before: number; after: number; unit: DayUnit } | null;

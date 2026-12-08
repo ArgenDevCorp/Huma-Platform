@@ -158,8 +158,9 @@ select pg_temp.logout();
 
 -- ---------------------------------------------------------------- seed of settings
 select is((select ledger_start_year::int from public.org_time_off_settings where organization_id = '10000000-0000-0000-0000-000000000001'),
-  extract(year from private.org_today('10000000-0000-0000-0000-000000000001'))::int - 1,
-  'a new organization gets ledger_start_year = year of org_today - 1');
+  (select least(y, greatest(y - 1, (select min(extract(year from on_date))::int from public.holidays where country_code = 'AR')))
+   from (select extract(year from private.org_today('10000000-0000-0000-0000-000000000001'))::int y) t),
+  'a new organization gets ledger_start_year = year of org_today - 1, not before the catalog');
 select is((select default_country_code from public.org_time_off_settings where organization_id = '10000000-0000-0000-0000-000000000001'),
   'AR', 'default country AR when the organization has none');
 select is((select default_country_code from public.org_time_off_settings where organization_id = '10000000-0000-0000-0000-000000000002'),

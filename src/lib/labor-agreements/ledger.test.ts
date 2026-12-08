@@ -150,6 +150,47 @@ describe("vacationLedger", () => {
     });
   });
 
+  it("the rest of a day the carry-over cannot cover goes to the same period's own pool", () => {
+    // 2026 carries 4.5 into 2027 (cap 0.3333 × 14). 2027 uses 4 of that carry in July; the
+    // February 2028 day takes the last 0.5 of carry and the other 0.5 from 2027's own pool, not
+    // from 2028 in advance (decision 14).
+    const r = vacationLedger({
+      periods: [period(2026, 14), period(2027, 14), period(2028, 14)],
+      absences: [
+        vac("a", "2026-11-02", "2026-11-10", "end"),
+        vac("b", "2027-07-05", "2027-07-08"),
+        vac("c", "2028-02-07", "2028-02-07"),
+      ],
+      adjustments: [],
+      counts: countsWith(),
+      today: "2028-03-01",
+      ledgerStart: 2026,
+    });
+    expect(r.imputations.filter((i) => i.absenceId === "c")).toEqual([
+      { absenceId: "c", year: 2027, days: 0.5, unit: "calendar", fromCarry: true },
+      { absenceId: "c", year: 2027, days: 0.5, unit: "calendar", fromCarry: false },
+    ]);
+    const p2027 = r.periods.find((p) => p.year === 2027)!;
+    const p2028 = r.periods.find((p) => p.year === 2028)!;
+    expect(p2027).toMatchObject({ used: 0.5, usedFromCarry: 4.5, balance: 13.5 });
+    expect(p2028).toMatchObject({ used: 0, usedInAdvance: 0, balance: 14 });
+  });
+
+  it("a carry-over day that does not count in its unit is not taken from the own pool either", () => {
+    // Business-day carry-over into a calendar period: a Saturday does not count for the carry
+    // and the day is skipped (the carry-over is used first, in its origin unit).
+    const r = vacationLedger({
+      periods: [period(2026, 14, { unit: "business", carryoverMaxRatio: 1 }), period(2027, 14)],
+      absences: [vac("s", "2027-06-05", "2027-06-05")],
+      adjustments: [],
+      counts: countsWith(),
+      today: "2027-07-01",
+      ledgerStart: 2026,
+    });
+    expect(r.imputations).toEqual([]);
+    expect(r.periods.find((p) => p.year === 2027)).toMatchObject({ used: 0, usedFromCarry: 0 });
+  });
+
   it("without balance the day goes negative on the newest period", () => {
     const r = vacationLedger({
       periods: [period(2026, 2)],
