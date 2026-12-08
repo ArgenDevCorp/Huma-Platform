@@ -44,6 +44,10 @@ create or replace function pg_temp.pdf(org uuid, fid uuid) returns jsonb languag
 begin
   insert into storage.objects (bucket_id, name, metadata)
   values ('org-files', org::text || '/payslips/' || fid::text, jsonb_build_object('size', 1000, 'mimetype', 'application/pdf'));
+  -- B15 security fixes: the Worker reserves every payslip object it uploads.
+  insert into private.payslip_upload_reservations (file_id, organization_id, object_path, sha256, scan_status)
+  values (fid, org, org::text || '/payslips/' || fid::text, encode(extensions.digest(fid::text, 'sha256'), 'hex'),
+    'not_scanned'::public.file_scan_status);
   return jsonb_build_object('id', fid, 'originalName', 'recibo.pdf', 'mimeType', 'application/pdf',
     'sizeBytes', 1000, 'sha256', encode(extensions.digest(fid::text, 'sha256'), 'hex'));
 end $$;

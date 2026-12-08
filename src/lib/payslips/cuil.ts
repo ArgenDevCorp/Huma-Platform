@@ -58,12 +58,14 @@ export function maskCuil(cuil: string): string {
 }
 
 /**
- * Every run of 7 or more digits (dashes, dots or spaces allowed inside) becomes `•` except its
- * last 3 digits (decision 17). Applied to ZIP entry names and file names before they reach the
- * database, so a CUIL or DNI never lands there in clear.
+ * Every run of 7 or more digits (one non-alphanumeric character allowed between two digits:
+ * dashes, dots, spaces, `_`, `/`…) becomes `•` except its last 3 digits (decision 17). Same
+ * class as `private.payslip_no_digit_run` (`[^0-9A-Za-z]`), so whatever passes here passes the
+ * database check. Applied to ZIP entry names and file names before they reach the database, so
+ * a CUIL or DNI never lands there in clear.
  */
 export function maskDigitRuns(value: string): string {
-  return value.replace(/\d(?:[\s.-]?\d){6,}/g, (run) => {
+  return value.replace(/\d(?:[^0-9A-Za-z]?\d){6,}/gu, (run) => {
     const digits = run.replace(/\D/g, "");
     return "•".repeat(Math.max(1, digits.length - 3)) + digits.slice(-3);
   });

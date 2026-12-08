@@ -53,5 +53,10 @@ describe("cuil helpers", () => {
     expect(maskDigitRuns("20-12345678-6 PEREZ.pdf")).toBe("••••••••786 PEREZ.pdf");
     expect(maskDigitRuns("recibo 123456.pdf")).toBe("recibo 123456.pdf");
     expect(maskDigitRuns("dni 12.345.678")).toBe("dni •••••678");
+    // Same separator class as private.payslip_no_digit_run ([^0-9A-Za-z]).
+    expect(maskDigitRuns("Recibo_2026-11_00123.pdf")).toBe("Recibo_••••••••123.pdf");
+    expect(maskDigitRuns("2026/11/123.pdf")).toBe("••••••123.pdf");
+    expect(maskDigitRuns("recibos_2026_11_1.zip")).toBe("recibos_••••111.zip");
+    expect(maskDigitRuns("20—12345678—6.pdf")).toBe("••••••••786.pdf");
   });
 });
