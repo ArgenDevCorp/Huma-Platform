@@ -54,8 +54,9 @@ Hoy el payload guarda en claro `docNumber`, `cuil` y `emergency` (las claves de
 dentro del JSON (el valor de la clave es el string del sobre; `emergency` se cifra como JSON).
 `docType` queda en claro, igual que en la tabla. Las RPCs de borradores no cambian: solo
 mueven claves, nunca miran valores. El Worker cifra al guardar (`saveDraft`) y descifra al
-listar (`listDrafts`) solo para quien tiene `records:edit` (el RPC ya saca esas claves para el
-resto).
+retomar un borrador (`getDraft`, uno por vez y auditado con `employee_draft.viewed`) solo para
+quien tiene `records:edit` (el RPC ya saca esas claves para el resto). Desde los arreglos de
+seguridad de B22, `listDrafts` ya no descifra: devuelve solo nombre y puesto.
 
 ### 1.3 Validación
 
@@ -495,6 +496,16 @@ Desvíos y precisiones respecto de las secciones anteriores, decididos al implem
   `openAmount`, `resealAmount`).
 - **AAD:** `huma:v1:<org>:employee_compensations.amount:<id de la fila>`. El Worker genera el
   `id` antes de insertar (`record_compensation` recibe `p_id`).
+- **Solo el Worker inserta montos** (arreglos de seguridad de B19,
+  `20270117000000_b19_security_fixes.sql`): la base no puede verificar la etiqueta GCM de un
+  sobre, y la fila es append-only, así que un sobre falso rompía para siempre el panel y la
+  rotación. El Worker pasa primero `authorize_compensation_write(p_org)` con el JWT del usuario
+  (payroll:edit, con MFA y SSO) y después llama `record_compensation(..., p_actor, p_ip)` con la
+  clave secreta; la RPC vuelve a chequear al actor (`private.actor_can_access`) y rechaza un
+  sobre cuya versión no existe en `org_keys` (`unknown_key`), con la fila de la clave bloqueada
+  `FOR SHARE` contra `delete_retired_org_key`. El panel solo descifra filas vigentes (anular una
+  fila ilegible lo recupera) y `admin:rotate-org-key` informa y saltea los montos que no se pueden
+  abrir; la clave retirada no se borra mientras alguna fila la use.
 - **Reseal:** `reseal_compensation_row(p_org, p_id, p_expected, p_amount, p_reason)`, solo
   `service_role`, compare-and-swap como `reseal_sensitive_row`; la guarda de la tabla solo deja
   cambiar `amount` con el flag de transacción `huma.compensation_reseal = 'on'` que pone esa

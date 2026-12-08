@@ -822,6 +822,15 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
   Paid; Resend Pro antes de lotes grandes a conformidad; smoke en staging tras el merge; revisión
   de seguridad (T12) del segundo PR. Agrupar lotes con B15 y variables de convenio (B17) quedan
   para cuando esos bloques estén en `develop`.
+- **(revisión de seguridad)** Un documento con DNI/CUIL enviado para conformidad ahora se
+  descarga desde Documentos solo con `records:view` además de `documents:view` (alcance del
+  legajo, como el guardado). Confirmalo o pedí `records:edit`.
+- **(revisión de seguridad, a decidir)** El título de un documento generado suele llevar nombre y
+  apellido (`{{nombre}} {{apellido}}`) y queda fijo en `generated_documents.title` (inmutable),
+  `documents.name`, `employee_files.name`, el nombre del archivo y el mail ya enviado. Tras un
+  cambio de identidad (B19, decisión 9, Ley 26.743) el nombre anterior sigue legible con
+  `records:view`. Opciones: guardar en la base un título sin variables de identidad, o una
+  redacción definer como `private.redact_identity_events`. Por ahora se mantiene.
 
 ### B15 — Recibos con firma masiva
 

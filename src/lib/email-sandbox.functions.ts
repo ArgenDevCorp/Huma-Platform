@@ -42,7 +42,8 @@ export const setEmailSandboxFn = createServerFn({ method: "POST" })
     ),
   );
 
-export const getEmailSandboxCopyFn = createServerFn({ method: "GET" })
+/** Audited (`email_outbox.sandbox_copy_viewed`): POST, fetched only when the copy opens. */
+export const getEmailSandboxCopyFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(validate(z.object({ id: z.string().uuid() })))
   .handler(({ data, context }) =>

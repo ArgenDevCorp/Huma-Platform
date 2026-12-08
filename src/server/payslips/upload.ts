@@ -3,16 +3,18 @@
  * check, server-side download name (the browser's name never reaches the database), 1:1
  * identifier check and `add_payslip_item` / `replace_payslip_item`.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { maskDigitRuns } from "@/lib/payslips/cuil";
 import { DOCUMENT_FILE_TYPES } from "@/lib/files/limits";
 import type { PayslipBatchKind, PayslipMatchMethod } from "@/lib/payslips/types";
 import { storeThenCommit } from "../files/service";
 import { payslipObjectPath, uploadObject } from "../files/storage";
-import { rpcFile, validateUpload } from "../files/upload";
+import { rpcFile, validateUpload, type ValidatedUpload } from "../files/upload";
 import type { PeopleContext } from "../people/context";
 import { PayslipError, failPayslip } from "./errors";
 import { hasActiveContent } from "./pdf-guard";
 import { verifyIdentifier } from "./match";
+import { createAdminClient } from "../supabase";
 
 const KIND_ES: Record<PayslipBatchKind, string> = {
   monthly: "mensual",
@@ -55,6 +57,28 @@ export type UploadDeclared = {
 };
 
 type Raw = Record<string, unknown>;
+
+/**
+ * Reserves the object (id, sha256 and scan verdict computed here) with the service role, then
+ * uploads it. `add_payslip_item` / `replace_payslip_item` only register a payslip that matches
+ * its reservation, so a direct REST call cannot declare another hash or verdict, and a
+ * reservation never consumed sends its object to the purge.
+ */
+export async function reserveAndUploadPayslip(
+  orgId: string,
+  path: string,
+  upload: ValidatedUpload,
+): Promise<void> {
+  const admin = createAdminClient() as unknown as SupabaseClient;
+  const { error } = await admin.rpc("payslip_reserve_upload", {
+    p_org: orgId,
+    p_file_id: upload.id,
+    p_sha256: upload.sha256,
+    p_scan_status: upload.scanStatus,
+  });
+  if (error) failPayslip(error, "payslip_reserve_upload");
+  await uploadObject(path, upload.bytes, upload.mime);
+}
 
 async function uploadContext(ctx: PeopleContext, batchId: string, employeeId: string) {
   const [batch, employee, org] = await Promise.all([
@@ -114,7 +138,7 @@ export async function uploadPayslipItem(
   const itemId = await storeThenCommit(
     upload,
     payslipObjectPath(ctx.orgId, upload.id),
-    (p, u) => uploadObject(p, u.bytes, u.mime),
+    (p, u) => reserveAndUploadPayslip(ctx.orgId, p, u),
     async () => {
       const { data, error } = await ctx.db.rpc("add_payslip_item", {
         p_org: ctx.orgId,
@@ -152,7 +176,7 @@ export async function replacePayslipItemFile(
   const itemId = await storeThenCommit(
     upload,
     payslipObjectPath(ctx.orgId, upload.id),
-    (p, u) => uploadObject(p, u.bytes, u.mime),
+    (p, u) => reserveAndUploadPayslip(ctx.orgId, p, u),
     async () => {
       const res = await ctx.db.rpc("replace_payslip_item", {
         p_org: ctx.orgId,

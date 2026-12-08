@@ -23,6 +23,9 @@ insert into public.departments (id, organization_id, name) values
 insert into public.employees (id, organization_id, file_number, first_name, last_name, work_email, department_id, hire_date, stage) values
   ('50000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', 1, E'Hugo\nRaro', 'Apellidosecreto', 'hugo@pp-one.com', '40000000-0000-0000-0000-0000000000a1', current_date - 7, 'onboarding'),
   ('50000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000001', 2, 'Bruno', 'Buddy', 'bruno@pp-one.com', '40000000-0000-0000-0000-0000000000a1', '2021-01-01', 'active');
+-- Bruno is Hugo's live buddy (resolve / submit re-check it, B20 security fixes).
+insert into public.onboarding_buddies (organization_id, employee_id, buddy_employee_id) values
+  ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-0000000000b1');
 
 create or replace function pg_temp.inv(tok text, aud public.onboarding_pulse_audience, resp uuid, nonce int,
   exp interval default interval '7 days')

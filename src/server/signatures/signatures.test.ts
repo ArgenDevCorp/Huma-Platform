@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { consentText } from "@/lib/signatures/consent";
 import { buildEvidencePdf, evidenceContextSchema, winAnsiSafe, wrapText } from "./evidence-pdf";
+import { deriveLinkToken } from "../links";
 import { signDocument, type PublicDeps } from "./public";
 
 const SHA = "c".repeat(64);
-const TOKEN = "st1IcolmuLwOovyzKJctYqalC95FvT9qQnChPxAlXw4"; // gitleaks:allow (fixed test vector)
+const NONCE = "S".repeat(22);
+// Derived like a real link, so the stored-nonce check (link_token_nonce) passes.
+const TOKEN = await deriveLinkToken("s", "signature", NONCE);
+const nonceLookup = { found: true, nonce: NONCE };
 const UUID = "11111111-1111-4111-8111-111111111111";
 
 describe("winAnsiSafe / wrapText", () => {
@@ -77,7 +81,12 @@ describe("signDocument", () => {
   };
   const deps = (signStatus: Record<string, unknown>) => {
     const rpc = vi.fn(async (fn: string) => ({
-      data: fn === "signature_resolve" ? resolveData : signStatus,
+      data:
+        fn === "link_token_nonce"
+          ? nonceLookup
+          : fn === "signature_resolve"
+            ? resolveData
+            : signStatus,
       error: null,
     }));
     const afterSign = vi.fn(async () => {});
@@ -104,7 +113,7 @@ describe("signDocument", () => {
     const { d, rpc } = deps({});
     const r = await signDocument({ ...input, consentText: text + " extra" }, client, d);
     expect(r).toEqual({ status: "consent_mismatch" });
-    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(["link_token_nonce", "signature_resolve"]);
   });
 
   it("signs and schedules the constancia", async () => {
@@ -138,9 +147,11 @@ describe("payslips (B15 T9)", () => {
   const deps = () => {
     const rpc = vi.fn(async (fn: string) => ({
       data:
-        fn === "signature_resolve"
-          ? payslipResolve
-          : { status: "signed", recipientId: UUID, signedAt: "2026-12-02T10:00:00Z" },
+        fn === "link_token_nonce"
+          ? nonceLookup
+          : fn === "signature_resolve"
+            ? payslipResolve
+            : { status: "signed", recipientId: UUID, signedAt: "2026-12-02T10:00:00Z" },
       error: null,
     }));
     const d: PublicDeps = {

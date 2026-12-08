@@ -94,7 +94,10 @@ vi.mock("./credential-reset", () => ({
 }));
 vi.mock("./mfa", () => ({ getMfaState: async () => ({ step: "ok" }) }));
 vi.mock("./sign-in", () => ({ finishSignIn: s.finish }));
-vi.mock("./portal-accept", () => ({ PORTAL_TOKEN: /^[A-Za-z0-9_-]{43}$/ }));
+vi.mock("./portal-accept", () => ({
+  PORTAL_TOKEN: /^[A-Za-z0-9_-]{43}$/,
+  portalLinkIssued: async () => true,
+}));
 
 import { buildAuthorizeUrl, handleOAuthCallback, startOAuth } from "./oauth";
 
@@ -110,6 +113,7 @@ const baseState = (over: Record<string, unknown> = {}) => ({
 });
 const identity = (createdAt: string) => ({
   provider: "google",
+  identity_id: "gid-1",
   id: "sub-1",
   created_at: createdAt,
   last_sign_in_at: new Date(NOW + 1000).toISOString(),
@@ -208,6 +212,7 @@ describe("handleOAuthCallback", () => {
       id: "u1",
       email: "ana@acme.com",
       created_at: "2026-01-01T00:00:00Z",
+      app_metadata: { huma_identities_acked: ["gid-1"] },
       identities: [identity("2026-02-01T00:00:00Z")],
     };
     s.finish.mockReset();
@@ -218,6 +223,7 @@ describe("handleOAuthCallback", () => {
     });
     s.signOut.mockClear();
     s.deleteUser.mockClear();
+    s.updateUserById.mockClear();
     s.reset.mockReset();
     s.reset.mockResolvedValue(true);
     s.claim.mockReset();
@@ -281,7 +287,7 @@ describe("handleOAuthCallback", () => {
   it("decision 21 bis: a reset left pending by an earlier callback runs again", async () => {
     s.user = {
       ...s.user,
-      app_metadata: { huma_credentials_reset_pending: true },
+      app_metadata: { huma_credentials_reset_pending: true, huma_identities_acked: ["gid-1"] },
       identities: [identity(new Date(NOW - 60_000).toISOString())],
     };
     expect(await cb("code=abc")).toBe("/dashboard/account?notice=credentials_reset");
@@ -336,5 +342,62 @@ describe("handleOAuthCallback", () => {
     });
     expect(s.signOut).toHaveBeenCalledWith("old-at", "local");
     expect(r).toBe("/login?redirect=%2Fdashboard%2Fadmin");
+  });
+
+  it("provider swapped in the authorize URL: old claims of the state provider are not used", async () => {
+    s.state = baseState({ provider: "microsoft" });
+    const staleAzure = {
+      provider: "azure",
+      identity_id: "aid-1",
+      id: "az",
+      created_at: "2026-06-01T00:00:00Z",
+      last_sign_in_at: "2026-06-01T00:00:00Z",
+      updated_at: "2026-06-01T00:00:00Z",
+      identity_data: {
+        email: "ana@acme.com",
+        custom_claims: {
+          tid: "11111111-1111-1111-1111-111111111111",
+          oid: "oid-ana",
+          xms_edov: true,
+        },
+      },
+    };
+    s.user = { ...s.user, identities: [staleAzure, identity("2026-02-01T00:00:00Z")] };
+    const recordSso = vi.fn(async () => undefined);
+    const r = await handleOAuthCallback(new URL("http://x/auth/callback?code=abc"), { recordSso });
+    expect(r).toBe("/login?error=sso_failed");
+    expect(recordSso).not.toHaveBeenCalled();
+    expect(s.signOut).toHaveBeenCalledWith("new-at", "local");
+    expect(s.finish).not.toHaveBeenCalled();
+  });
+  it("decision 21 bis: a link no callback reviewed resets on the next sign-in", async () => {
+    // Linked by Supabase in an earlier flow whose callback failed before marking anything.
+    s.user = { ...s.user, app_metadata: {} };
+    expect(await cb("code=abc")).toBe("/dashboard/account?notice=credentials_reset");
+    expect(s.reset).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }));
+    expect(s.updateUserById).toHaveBeenCalledWith("u1", {
+      app_metadata: { huma_identities_acked: ["gid-1"] },
+    });
+  });
+  it("decision 21 bis: a failed reset does not acknowledge the identity", async () => {
+    s.user = { ...s.user, app_metadata: {} };
+    s.reset.mockResolvedValue(false);
+    expect(await cb("code=abc")).toBe("/login?error=sso_failed");
+    expect(s.updateUserById).not.toHaveBeenCalled();
+  });
+  it("an early failure (expired invitation) does not acknowledge the identity", async () => {
+    s.user = { ...s.user, app_metadata: {} };
+    s.state = baseState({ intent: "accept", invitationId: "inv1" });
+    s.invitation = null;
+    expect(await cb("code=abc")).toBe("/login?error=invalid_invitation");
+    expect(s.updateUserById).not.toHaveBeenCalled();
+  });
+  it("a placeholder accepting its invitation is not reset", async () => {
+    s.user = { ...s.user, app_metadata: { huma_placeholder: true } };
+    s.state = baseState({ intent: "accept", invitationId: "inv1" });
+    s.invitation = { id: "inv1", email: "ana@acme.com", organization_id: "o1" };
+    s.claim.mockResolvedValue({ ok: true });
+    expect(await cb("code=abc")).toBe("/dashboard");
+    expect(s.reset).not.toHaveBeenCalled();
   });
 });

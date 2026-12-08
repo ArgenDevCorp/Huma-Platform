@@ -209,6 +209,8 @@ export function GenerateDocumentDialog({
   ) => {
     let done = total - itemIds.length;
     let failed = 0;
+    // Skipped = the job was cancelled meanwhile (another tab or person): never counted as ok.
+    let skipped = 0;
     setProgress({ jobId, total, done, failed, running: true });
     for (let i = 0; i < itemIds.length; i += CHUNK) {
       const slice = itemIds.slice(i, i + CHUNK);
@@ -226,6 +228,7 @@ export function GenerateDocumentDialog({
         for (const it of r.items) {
           if (it.status !== "pending") done++;
           if (it.status === "failed") failed++;
+          if (it.status === "skipped") skipped++;
         }
       } catch (e) {
         toast.error(docErrorText(t, e));
@@ -235,7 +238,12 @@ export function GenerateDocumentDialog({
       setProgress({ jobId, total, done, failed, running: true });
     }
     setProgress({ jobId, total, done, failed, running: false });
-    toast.success(t("docGeneration.done", { ok: done - failed, failed }));
+    const ok = done - failed - skipped;
+    toast.success(
+      skipped > 0
+        ? t("docGeneration.doneSkipped", { ok, failed, skipped })
+        : t("docGeneration.done", { ok, failed }),
+    );
   };
 
   const startBatch = async () => {

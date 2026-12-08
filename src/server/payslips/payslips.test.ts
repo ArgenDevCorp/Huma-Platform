@@ -136,6 +136,14 @@ describe("pdf-guard (decision 46)", () => {
     expect(hasActiveContent(enc("<< /Launch<<>> >>"))).toBe(true);
     expect(hasActiveContent(enc("<< /EmbeddedFile 3 0 R >>"))).toBe(true);
   });
+
+  it("decodes #xx escapes in names (/J#61vaScript is /JavaScript)", () => {
+    expect(
+      hasActiveContent(enc("<< /OpenAction << /S /J#61vaScript /J#53 (app.alert(1)) >> >>")),
+    ).toBe(true);
+    expect(hasActiveContent(enc("<< /S /#4Caunch /F (calc.exe) >>"))).toBe(true);
+    expect(hasActiveContent(enc("<< /Type /Annot /Name /A#42C >>"))).toBe(false);
+  });
 });
 
 describe("upload naming (decisions 17 and 44)", () => {

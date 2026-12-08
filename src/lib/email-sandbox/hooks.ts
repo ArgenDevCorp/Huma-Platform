@@ -34,5 +34,10 @@ export function useEmailSandboxCopy(id: string | null) {
     queryKey: ["email-sandbox", orgId, "copy", id] as const,
     queryFn: () => getEmailSandboxCopyFn({ data: { id: id ?? "" } }),
     enabled: Boolean(orgId && id),
+    // Each fetch writes `email_outbox.sandbox_copy_viewed`: only when the copy opens.
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }

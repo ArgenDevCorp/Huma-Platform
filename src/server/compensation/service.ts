@@ -51,7 +51,8 @@ export async function fetchCompensationRows(
 
 /**
  * Opens the amounts. Throws EncryptionUnavailableError without a usable master key or org
- * keys; any undecryptable row fails the whole read (amounts are never guessed).
+ * keys; any undecryptable row fails the whole read (amounts are never guessed). Callers pass
+ * live rows only, so voiding an unreadable row recovers the read.
  */
 export async function openCompensations(
   ctx: PeopleContext,
@@ -126,9 +127,12 @@ export async function listCompensations(
     employeeDates(ctx, employeeId),
     fetchCompensationRows(ctx, employeeId),
   ]);
+  // The panel shows live rows only: a voided row is never decrypted, so voiding a row that
+  // cannot be opened gives the panel back.
+  const live = raw.filter((r) => r.voided_at === null);
   let rows: Compensation[];
   try {
-    rows = (await openCompensations(ctx, raw)).map(({ recordedBy: _r, ...c }) => c);
+    rows = (await openCompensations(ctx, live)).map(({ recordedBy: _r, ...c }) => c);
   } catch (error) {
     if (error instanceof EncryptionUnavailableError) encryptionUnavailable();
     throw error;
@@ -142,11 +146,18 @@ export async function listCompensations(
   };
 }
 
+/**
+ * Only the Worker inserts amounts (the database cannot check an envelope's tag): the user's JWT
+ * passes the payroll:edit gate (MFA and SSO included), then the row goes in with service_role
+ * and the actor explicit, so nobody can store an envelope the Worker did not seal.
+ */
 export async function recordCompensation(
   ctx: PeopleContext,
   employeeId: string,
   entry: z.output<typeof compensationEntry>,
 ): Promise<{ id: string }> {
+  const gate = await ctx.db.rpc("authorize_compensation_write", { p_org: ctx.orgId });
+  if (gate.error) failDb(gate.error, "authorize_compensation_write");
   const id = crypto.randomUUID();
   let envelope: string;
   try {
@@ -160,7 +171,7 @@ export async function recordCompensation(
     if (error instanceof EncryptionUnavailableError) encryptionUnavailable();
     throw error;
   }
-  const { error } = await ctx.db.rpc("record_compensation", {
+  const { error } = await createAdminClient().rpc("record_compensation", {
     p_org: ctx.orgId,
     p_employee: employeeId,
     p_id: id,
@@ -171,6 +182,7 @@ export async function recordCompensation(
       period: entry.period,
       reason: entry.reason,
     },
+    p_actor: ctx.userId,
     p_ip: ctx.ip,
   });
   if (error) failDb(error, "record_compensation");

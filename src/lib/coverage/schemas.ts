@@ -13,8 +13,10 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const COVERAGE_MAX_GRID_DAYS = 62;
 /** Max cells (groups x days) per grid call; above it the RPC answers `tooLarge`. */
 export const COVERAGE_MAX_CELLS = 6000;
+/** Max days per self-service notice call (the RPC checks it again; longer requests get none). */
+export const COVERAGE_NOTICE_MAX_DAYS = 62;
 
-function dayDiff(from: string, to: string) {
+export function dayDiff(from: string, to: string) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
 }
 
@@ -172,7 +174,7 @@ export const coverageNoticeInput = z
     endOn: isoDate,
     halfDay: z.enum(HALF_DAYS).default("none"),
   })
-  .refine((v) => v.endOn >= v.startOn && dayDiff(v.startOn, v.endOn) <= 366);
+  .refine((v) => v.endOn >= v.startOn && dayDiff(v.startOn, v.endOn) < COVERAGE_NOTICE_MAX_DAYS);
 
 /** Notice payload: key-date names and two flags, never numbers nor names (decision 23). */
 export const coverageNoticePayload = z.object({

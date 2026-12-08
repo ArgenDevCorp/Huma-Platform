@@ -154,6 +154,7 @@ async function previewFor(
       })
     : {
         days: 0,
+        balanceDays: 0,
         unit: "calendar" as const,
         warnings: [],
         balance: null,
@@ -177,7 +178,7 @@ async function checkBalance(ctx: PortalContext, body: Body, excludeRequestId: st
   if (!type.countsAgainstBalance || !preview.balance) return;
   if (
     exceedsAvailable({
-      requested: preview.days,
+      requested: preview.balanceDays,
       available: preview.balance.available,
       allowNegative,
     })

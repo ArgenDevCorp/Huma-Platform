@@ -49,3 +49,20 @@ export function msUntilNextOrgDay(timeZone: string, now: Date = new Date()): num
   }
   return Math.max(1000, hi - now.getTime());
 }
+
+/**
+ * First instant (UTC) of the date `iso` in `timeZone`: `created_at < orgDayStart(tz, D + 1)`
+ * means "on or before D" in the organization's calendar.
+ */
+export function orgDayStart(timeZone: string, iso: string): Date {
+  const midnight = Date.parse(`${iso}T00:00:00Z`);
+  // Every zone is within UTC-12..UTC+14, so the local day starts inside this window.
+  let lo = midnight - 15 * 60 * 60 * 1000; // still the previous date everywhere
+  let hi = midnight + 15 * 60 * 60 * 1000; // already `iso` (or later) everywhere
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (orgToday(timeZone, new Date(mid)) < iso) lo = mid;
+    else hi = mid;
+  }
+  return new Date(hi);
+}

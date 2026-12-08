@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../supabase", () => ({ createAdminClient: vi.fn() }));
 vi.mock("./clients", () => ({ createAuthClient: vi.fn() }));
@@ -12,10 +12,20 @@ import {
   previewPortalInvitation,
   type PortalAcceptDeps,
 } from "./portal-accept";
+import { deriveLinkToken } from "../links";
 
-const TOKEN = "a".repeat(43);
+const SECRET = "portal-test-link-signing-secret-0123456789";
+const NONCE = "N".repeat(22);
+// The real token of the invitation: derived by the server from the stored nonce.
+let TOKEN = "";
+beforeAll(async () => {
+  TOKEN = await deriveLinkToken(SECRET, "portal_invite", NONCE);
+});
+// A token whose hash a records:edit caller planted with create_portal_invitations.
+const PLANTED = "AttackerChosenToken_0123456789abcdefghijklm";
 const okPreview = {
   status: "ok",
+  tokenNonce: NONCE,
   email: "Eva@Acme.com",
   orgName: "Acme",
   firstName: "Eva",
@@ -29,6 +39,7 @@ function deps(over: Partial<PortalAcceptDeps> = {}): PortalAcceptDeps {
         ? { data: okPreview, error: null }
         : { data: { status: "ok", organizationId: "o1" }, error: null },
     ),
+    linkSecret: () => SECRET,
     createUser: vi.fn(async () => ({ userId: "u1", errorCode: null })),
     deleteUser: vi.fn(async () => {}),
     signIn: vi.fn(async () => ({
@@ -41,7 +52,11 @@ function deps(over: Partial<PortalAcceptDeps> = {}): PortalAcceptDeps {
   };
 }
 
-const input = { token: TOKEN, firstName: "Eva", lastName: "P", password: "secret-123" };
+const base = { firstName: "Eva", lastName: "P", password: "secret-123" };
+let input = { token: "", ...base };
+beforeAll(() => {
+  input = { token: TOKEN, ...base };
+});
 
 describe("previewPortalInvitation", () => {
   it("rejects a malformed token without touching the database", async () => {
@@ -57,6 +72,26 @@ describe("previewPortalInvitation", () => {
     const args = (d.rpc as ReturnType<typeof vi.fn>).mock.calls[0][1];
     expect(args.p_token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(args)).not.toContain(TOKEN);
+    expect(JSON.stringify(r)).not.toContain(NONCE);
+  });
+
+  it("rejects an invitation whose hash the server did not derive", async () => {
+    expect(await previewPortalInvitation(PLANTED, deps(), "10.0.0.1")).toEqual({
+      status: "invalid",
+    });
+  });
+
+  it("rejects when the preview carries no nonce or the secret is missing", async () => {
+    const { tokenNonce: _drop, ...noNonce } = okPreview;
+    void _drop;
+    const d = deps({ rpc: vi.fn(async () => ({ data: noNonce, error: null })) });
+    expect(await previewPortalInvitation(TOKEN, d, "10.0.0.1")).toEqual({ status: "invalid" });
+    const e = deps({
+      linkSecret: () => {
+        throw new Error("missing");
+      },
+    });
+    expect(await previewPortalInvitation(TOKEN, e, "10.0.0.1")).toEqual({ status: "invalid" });
   });
 });
 
@@ -118,6 +153,18 @@ describe("acceptPortalInvitationUnguarded", () => {
       error: "email_mismatch",
     });
     expect(d.createUser).not.toHaveBeenCalled();
+  });
+
+  it("never creates a user for a planted token hash", async () => {
+    const d = deps();
+    expect(await acceptPortalInvitationUnguarded({ ...input, token: PLANTED }, d)).toEqual({
+      ok: false,
+      error: "invalid_invitation",
+    });
+    expect(d.createUser).not.toHaveBeenCalled();
+    expect(d.signIn).not.toHaveBeenCalled();
+    const calls = (d.rpc as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
+    expect(calls).not.toContain("portal_invitation_accept");
   });
 
   it("answers invalid for an unknown invitation", async () => {

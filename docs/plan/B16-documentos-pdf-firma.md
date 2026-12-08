@@ -1580,6 +1580,8 @@ T0 (contrato + PoC)
 | Historial de versiones de mail: cuántas guardar                                                                                                         | Las últimas 50 por plantilla                                                                                     |
 | Tope de documentos con firma por empresa y por día (no puede pasar el tope diario de mails de la empresa, 500)                                          | 300 por día; 200 por lote; 10 lotes por hora                                                                     |
 | Plan pago de Resend para lotes de firma de más de unas 80 personas por día (el gratis tiene 100 mails por día por cuenta, verificar)                    | No: el lote avisa y los mails que no salen se reintentan y después se reenvían desde Documentos                  |
+| Documento con DNI/CUIL enviado para conformidad: quién lo descarga desde Documentos (fix de seguridad, `20270114000000`)                                | Solo con `records:view` además de `documents:view` (alcance del legajo, como el guardado y la copia firmada)     |
+| Nombre de la persona en el título guardado (`generated_documents.title` es inmutable) tras un cambio de identidad (B19, decisión 9)                     | Se mantiene (decisión 7); redactarlo queda pendiente (ver `PENDIENTES-USUARIO.md`)                               |
 | Anular o reemplazar un documento generado por error (hoy B3 no permite borrar archivos del legajo y `generated_documents` es inmutable)                 | Fuera de B16: se corrige generando uno nuevo; el de error queda en el legajo (ver "Fuera de alcance")            |
 
 ## Fuera de alcance

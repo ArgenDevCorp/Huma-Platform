@@ -52,6 +52,7 @@ export default {
     link_secret_missing: "Falta la configuración de links de firma.",
     already_done: "Ese documento ya se generó.",
     job_closed: "El lote ya terminó o se canceló.",
+    item_not_pending: "Esa persona del lote ya falló o se canceló.",
     job_expired: "El lote venció (más de 7 días).",
     template_archived: "La plantilla está archivada.",
     due_date_past: "La fecha límite ya pasó.",

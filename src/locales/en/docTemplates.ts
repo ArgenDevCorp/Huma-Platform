@@ -52,6 +52,7 @@ export default {
     link_secret_missing: "Signature link configuration is missing.",
     already_done: "That document was already generated.",
     job_closed: "The batch already finished or was cancelled.",
+    item_not_pending: "That person in the batch already failed or was cancelled.",
     job_expired: "The batch expired (more than 7 days).",
     template_archived: "The template is archived.",
     due_date_past: "The due date has passed.",

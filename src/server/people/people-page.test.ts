@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-start/server", () => ({ setResponseStatus: vi.fn() }));
 const writeAudit = vi.fn(async (_entry: unknown) => {});
-vi.mock("../auth/audit", () => ({ writeAudit: (entry: unknown) => writeAudit(entry) }));
+// Data-exposing reads use the fail-closed variant; both land in the same spy.
+vi.mock("../auth/audit", () => ({
+  writeAudit: (entry: unknown) => writeAudit(entry),
+  writeAuditOrFail: (entry: unknown) => writeAudit(entry),
+}));
 const getOrgKeyring = vi.fn(async () => null);
 vi.mock("../crypto/org-keys", () => ({
   getOrgKeyring: () => getOrgKeyring(),
@@ -111,7 +115,8 @@ const pageInput = (over: object = {}) =>
   }) as never;
 
 beforeEach(() => {
-  writeAudit.mockClear();
+  writeAudit.mockReset();
+  writeAudit.mockImplementation(async () => {});
   getOrgKeyring.mockClear();
 });
 
@@ -227,5 +232,20 @@ describe("exportPeople", () => {
     const text = JSON.stringify(entry).toLowerCase();
     expect(text).not.toContain("ana");
     expect(text).not.toContain("rrhh");
+  });
+
+  it("returns no rows when the audit entry cannot be written (fail closed)", async () => {
+    writeAudit.mockImplementation(async () => {
+      throw new Error("audit: insert failed");
+    });
+    const { ctx } = ctxFor(accessOf({ payroll: "view" }), { employee_roster: [RAW] });
+    await expect(
+      exportPeople(ctx, {
+        view: "all",
+        q: "",
+        filters: {},
+        sort: { key: "name", asc: true },
+      } as never),
+    ).rejects.toThrow("failed");
   });
 });

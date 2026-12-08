@@ -27,7 +27,8 @@ insert into auth.users (id, email, aud, role, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000021c3', 'mem-' || current_setting('test.run') || '@acme.com', 'authenticated', 'authenticated', '{}'),
   ('00000000-0000-0000-0000-0000000021c4', 'emp-' || current_setting('test.run') || '@acme.com', 'authenticated', 'authenticated', '{}'),
   ('00000000-0000-0000-0000-0000000021c5', 'x-' || current_setting('test.run') || '@other.com', 'authenticated', 'authenticated', '{}'),
-  ('00000000-0000-0000-0000-0000000021c6', 'mem2-' || current_setting('test.run') || '@acme.com', 'authenticated', 'authenticated', '{}');
+  ('00000000-0000-0000-0000-0000000021c6', 'mem2-' || current_setting('test.run') || '@acme.com', 'authenticated', 'authenticated', '{}'),
+  ('00000000-0000-0000-0000-0000000021c7', 'mem3-' || current_setting('test.run') || '@acme.com', 'authenticated', 'authenticated', '{}');
 
 insert into public.organizations (id, name, slug) values
   ('10000000-0000-0000-0000-0000000021c0', 'SSO A', 'sso-a-' || current_setting('test.run')),
@@ -61,7 +62,8 @@ insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
   ('30000000-0000-0000-0000-0000000021a4', '00000000-0000-0000-0000-0000000021c4', now(), now(), 'aal1'),
   ('30000000-0000-0000-0000-0000000021a6', '00000000-0000-0000-0000-0000000021c6', now(), now(), 'aal1'),
   ('30000000-0000-0000-0000-0000000021b3', '00000000-0000-0000-0000-0000000021c3', now(), now(), 'aal1'),
-  ('30000000-0000-0000-0000-0000000021c2', '00000000-0000-0000-0000-0000000021c2', now() - interval '1 hour', now(), 'aal1');
+  ('30000000-0000-0000-0000-0000000021c2', '00000000-0000-0000-0000-0000000021c2', now() - interval '1 hour', now(), 'aal1'),
+  ('30000000-0000-0000-0000-0000000021a7', '00000000-0000-0000-0000-0000000021c7', now(), now(), 'aal1');
 insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method) values
   (gen_random_uuid(), '30000000-0000-0000-0000-0000000021a1', now(), now(), 'oauth'),
   (gen_random_uuid(), '30000000-0000-0000-0000-0000000021a2', now(), now(), 'oauth'),
@@ -69,9 +71,25 @@ insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authent
   (gen_random_uuid(), '30000000-0000-0000-0000-0000000021a4', now(), now(), 'oauth'),
   (gen_random_uuid(), '30000000-0000-0000-0000-0000000021a6', now(), now(), 'oauth'),
   (gen_random_uuid(), '30000000-0000-0000-0000-0000000021b3', now(), now(), 'password'),
-  (gen_random_uuid(), '30000000-0000-0000-0000-0000000021c2', now(), now(), 'oauth');
+  (gen_random_uuid(), '30000000-0000-0000-0000-0000000021c2', now(), now(), 'oauth'),
+  (gen_random_uuid(), '30000000-0000-0000-0000-0000000021a7', now(), now(), 'oauth');
 
-select plan(52);
+-- Provider identities (B21 security fixes): Google just used by everyone (a repeat login only
+-- moves updated_at); the second member also has an old Microsoft identity, the third member
+-- only a Google identity unused for hours.
+insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at) values
+  ('sub-o', '00000000-0000-0000-0000-0000000021c1', '{"sub":"sub-o"}', 'google', now(), now() - interval '30 days', now()),
+  ('sub-a', '00000000-0000-0000-0000-0000000021c2', '{"sub":"sub-a"}', 'google', now(), now() - interval '30 days', now()),
+  ('sub-m', '00000000-0000-0000-0000-0000000021c3', '{"sub":"sub-m"}', 'google', now() - interval '30 days', now() - interval '30 days', now()),
+  ('sub-e', '00000000-0000-0000-0000-0000000021c4', '{"sub":"sub-e"}', 'google', now(), now(), now()),
+  ('sub-x', '00000000-0000-0000-0000-0000000021c6', '{"sub":"sub-x"}', 'google', now(), now(), now()),
+  ('oid-m2', '00000000-0000-0000-0000-0000000021c6', '{"sub":"oid-m2"}', 'azure', now() - interval '60 days', now() - interval '60 days', now() - interval '60 days'),
+  ('sub-s', '00000000-0000-0000-0000-0000000021c7', '{"sub":"sub-s"}', 'google', now() - interval '2 hours', now() - interval '2 hours', now() - interval '2 hours');
+
+insert into public.org_holidays (organization_id, on_date, name)
+values ('10000000-0000-0000-0000-0000000021c0', '2027-03-01', 'Aniversario');
+
+select plan(68);
 
 -- Grants
 select ok(not has_function_privilege('authenticated', 'public.sso_record_login(uuid, uuid, public.sso_provider, text, text, text, boolean, inet)', 'execute'), 'authenticated cannot record SSO logins');
@@ -93,6 +111,11 @@ select isnt(public.save_sso_connection('10000000-0000-0000-0000-0000000021c0', '
   null, 'owner aal2 saves the Google connection');
 select is((select status::text || ':' || array_to_string(google_hosted_domains, ',') from public.org_sso_connections
   where organization_id = '10000000-0000-0000-0000-0000000021c0'), 'pending:acme.com', 'starts pending, domains normalized');
+reset role;
+select is((select metadata -> 'after' -> 'google_domains' from public.audit_log where action = 'sso.connection_saved'
+  and organization_id = '10000000-0000-0000-0000-0000000021c0' order by created_at desc limit 1), '["acme.com"]'::jsonb,
+  'connection_saved audits the configured domains');
+select pg_temp.login('00000000-0000-0000-0000-0000000021c1', '30000000-0000-0000-0000-0000000021a1', 'aal2');
 select throws_ok($$ select public.set_sso_enforcement('10000000-0000-0000-0000-0000000021c0', true, false, null, null) $$,
   'P0001', 'no_active_connection', 'cannot require SSO without an active connection');
 
@@ -110,6 +133,10 @@ select throws_ok($$ select public.sso_record_login('30000000-0000-0000-0000-0000
   'P0001', 'session_invalid', 'a session older than 10 minutes is rejected');
 select throws_ok($$ select public.sso_record_login('30000000-0000-0000-0000-0000000021a3', '00000000-0000-0000-0000-0000000021c2', 'google', 'sub-a', 'acme.com', 'a@acme.com', true, null) $$,
   'P0001', 'session_invalid', 'a session of another user is rejected');
+select throws_ok($$ select public.sso_record_login('30000000-0000-0000-0000-0000000021a6', '00000000-0000-0000-0000-0000000021c6', 'microsoft', 'oid-m2', '11111111-1111-1111-1111-111111111111', 'm2@acme.com', true, null) $$,
+  'P0001', 'identity_mismatch', 'old Microsoft claims are rejected when the identity just used is Google (edited authorize URL)');
+select throws_ok($$ select public.sso_record_login('30000000-0000-0000-0000-0000000021a7', '00000000-0000-0000-0000-0000000021c7', 'google', 'sub-s', 'acme.com', 's@acme.com', true, null) $$,
+  'P0001', 'identity_mismatch', 'an identity not used for this session is rejected');
 
 -- A member does not activate a pending connection; the admin does.
 select is((public.sso_record_login('30000000-0000-0000-0000-0000000021a3', '00000000-0000-0000-0000-0000000021c3', 'google', 'sub-m', 'acme.com', 'm@acme.com', true, null) -> 'satisfied') ? '10000000-0000-0000-0000-0000000021c0',
@@ -172,13 +199,15 @@ select is(private.can_access('10000000-0000-0000-0000-0000000021d0', 'records', 
 select is((select count(*)::int from public.profiles where user_id = '00000000-0000-0000-0000-0000000021c6'), 0, 'colleague names hidden without SSO (shares_org)');
 select is(private.is_member('10000000-0000-0000-0000-0000000021c0'), true, 'still a member (login reads memberships)');
 select is((select count(*)::int from public.organizations where id = '10000000-0000-0000-0000-0000000021c0'), 1, 'the organization row stays visible');
+select is((select count(*)::int from public.org_holidays where organization_id = '10000000-0000-0000-0000-0000000021c0'), 0, 'org holidays hidden without SSO');
 select is((public.sso_requirement('10000000-0000-0000-0000-0000000021c0') ->> 'satisfied')::boolean, false, 'sso_requirement readable and unsatisfied');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000021c3', '30000000-0000-0000-0000-0000000021a3', 'aal1');
 select is(private.can_access('10000000-0000-0000-0000-0000000021c0', 'records', 'view'), true, 'SSO session: access');
 select is(private.can_view_people('10000000-0000-0000-0000-0000000021c0'), true, 'SSO session: people visible');
+select is((select count(*)::int from public.org_holidays where organization_id = '10000000-0000-0000-0000-0000000021c0'), 1, 'SSO session: org holidays visible');
 
-select pg_temp.login('00000000-0000-0000-0000-0000000021c1', '30000000-0000-0000-0000-0000000021b3', 'aal2');
+select pg_temp.login('00000000-0000-0000-0000-0000000021c1', '30000000-0000-0000-0000-0000000021a1', 'aal2');
 select is(private.has_role('10000000-0000-0000-0000-0000000021c0', array['owner']::public.member_role[]), true, 'the owner is exempt');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000021c2', '30000000-0000-0000-0000-0000000021a2', 'aal1');
@@ -199,6 +228,27 @@ select is(private.current_employee('10000000-0000-0000-0000-0000000021c0'), null
 select pg_temp.login('00000000-0000-0000-0000-0000000021c3', '30000000-0000-0000-0000-0000000021a3', 'aal1');
 select is(private.can_access('10000000-0000-0000-0000-0000000021c0', 'records', 'view'), false, 'a revoked session loses access at once');
 
+-- A revoked session loses access also where no SSO is required (org B).
+select is(private.can_access('10000000-0000-0000-0000-0000000021d0', 'records', 'view'), false, 'revoked session: no access in an org without SSO');
+select is(private.is_member('10000000-0000-0000-0000-0000000021d0'), false, 'revoked session: not even a member');
+select pg_temp.login('00000000-0000-0000-0000-0000000021c3', '30000000-0000-0000-0000-0000000021b3', 'aal1');
+select is(private.can_access('10000000-0000-0000-0000-0000000021d0', 'records', 'view'), true, 'a live session of the same user keeps access');
+select pg_temp.login('00000000-0000-0000-0000-0000000021c3', null, 'aal1');
+select is(private.can_access('10000000-0000-0000-0000-0000000021d0', 'records', 'view'), true, 'a JWT without session_id (only the JWT secret mints it) is not affected');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000021c3', 'role', 'authenticated', 'session_id', 'not-a-uuid')::text, true);
+select is(private.session_alive(), false, 'a malformed session_id is not alive (and does not throw)');
+
+-- Retention: links of someone who left the organization go with the purge; portal accounts stay.
+reset role;
+delete from public.memberships where id = '20000000-0000-0000-0000-0000000021c3';
+select pg_temp.as_service();
+select ok(public.sso_purge_stale() >= 1, 'purge removes stale rows');
+reset role;
+select is((select count(*)::int from public.user_sso_identities where user_id = '00000000-0000-0000-0000-0000000021c3'
+  and organization_id = '10000000-0000-0000-0000-0000000021c0'), 0, 'the link of a former member is purged');
+select is((select count(*)::int from public.user_sso_identities where user_id = '00000000-0000-0000-0000-0000000021c4'), 1, 'the link of a live portal account stays');
+
 -- Guard against helpers redefined without the gates
 reset role;
 select ok(pg_get_functiondef('private.has_role(uuid, public.member_role[])'::regprocedure) like '%sso_satisfied%'
@@ -210,6 +260,20 @@ select ok(pg_get_functiondef('private.has_role(uuid, public.member_role[])'::reg
   and pg_get_functiondef('private.shares_org(uuid)'::regprocedure) like '%sso_satisfied%'
   and pg_get_functiondef('private.current_employee(uuid)'::regprocedure) like '%sso_satisfied%',
   'access helpers keep both gates');
+select ok(pg_get_functiondef('private.has_role(uuid, public.member_role[])'::regprocedure) like '%session_alive%'
+  and pg_get_functiondef('private.can_access(uuid, public.app_module, public.access_level)'::regprocedure) like '%session_alive%'
+  and pg_get_functiondef('private.can_view_people(uuid)'::regprocedure) like '%session_alive%'
+  and pg_get_functiondef('private.shares_org(uuid)'::regprocedure) like '%session_alive%'
+  and pg_get_functiondef('private.current_employee(uuid)'::regprocedure) like '%session_alive%'
+  and pg_get_functiondef('private.is_member(uuid)'::regprocedure) like '%session_alive%'
+  and pg_get_functiondef('private.own_sessions_allowed()'::regprocedure) like '%session_alive%',
+  'access helpers check that the session is alive');
+select is((select count(*)::int from pg_policies where schemaname = 'public'
+  and policyname in ('org_time_off_settings_select', 'org_holidays_select', 'org_holiday_overrides_select', 'labor_agreement_days_select')
+  and qual like '%is_member_gated%'), 4, 'calendar tables of the organization go through the SSO gate');
+select ok(pg_get_functiondef('public.save_sso_connection(uuid, public.sso_provider, text[], uuid, inet)'::regprocedure) like '%from public.organizations o where o.id = p_org for update%'
+  and pg_get_functiondef('public.disable_sso_connection(uuid, public.sso_provider, inet)'::regprocedure) like '%from public.organizations o where o.id = p_org for update%',
+  'connection RPCs serialize on the organization row (same lock as set_sso_enforcement)');
 
 select * from finish();
 rollback;

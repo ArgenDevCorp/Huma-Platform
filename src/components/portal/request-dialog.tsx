@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { previewMyRequestFn } from "@/lib/absence-requests.functions";
 import { getRequestCoverageNoticeFn } from "@/lib/coverage.functions";
+import { COVERAGE_NOTICE_MAX_DAYS, dayDiff } from "@/lib/coverage/schemas";
 import type { CoverageNotice } from "@/lib/coverage/types";
 import { useErrorToast, useSubmitRequest, useUpdateRequest } from "@/lib/absence-requests/hooks";
 import type {
@@ -108,12 +109,14 @@ export function RequestDialog({
   }, [open, valid, typeId, startOn, endOn, halfDay, editing?.id]);
 
   // B18 T6b: generic coverage notice (key-date names and flags, no numbers nor names). Longer
-  // debounce than the preview because the RPC is rate limited (60 per 10 minutes); any error,
-  // rate_limited included, just hides the notice.
+  // debounce than the preview because the RPC is rate limited (60 per 10 minutes, 300 a day);
+  // any error, rate_limited or portal_disabled included, just hides the notice. Only for
+  // ranges of up to 62 days (the RPC rejects longer ones).
   const [notice, setNotice] = useState<CoverageNotice | null>(null);
   const asksRequest = type?.selfService === "request";
+  const noticeRange = valid && dayDiff(startOn, endOn) < COVERAGE_NOTICE_MAX_DAYS;
   useEffect(() => {
-    if (!open || !valid || !asksRequest) {
+    if (!open || !valid || !asksRequest || !noticeRange) {
       setNotice(null);
       return;
     }
@@ -127,7 +130,7 @@ export function RequestDialog({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, valid, asksRequest, typeId, startOn, endOn, halfDay]);
+  }, [open, valid, asksRequest, noticeRange, typeId, startOn, endOn, halfDay]);
 
   const min = type?.minRequestDays ?? 0;
   const belowMin = min > 0 && preview !== null && preview.days < min;

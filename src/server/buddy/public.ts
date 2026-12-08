@@ -13,7 +13,8 @@ import { logoPublicUrl } from "../admin/branding";
 import { FileError } from "../files/errors";
 import { sanitizeFileName } from "../files/sanitize";
 import { signDownload } from "../files/storage";
-import { hashLinkToken } from "../links";
+import { serverEnv } from "../env";
+import { checkIssuedLink, hashLinkToken } from "../links";
 import { createAdminClient } from "../supabase";
 import { toKitFile, toKitLinks } from "./service";
 
@@ -26,6 +27,8 @@ export type KitPublicDeps = {
   ) => Promise<{ data: unknown; error: { code?: string } | null }>;
   logoUrl: (path: string | null) => string | null;
   sign: (path: string, name: string) => Promise<{ url: string; expiresAt: string }>;
+  /** LINK_SIGNING_SECRET (B4 decision 3). */
+  linkSecret: () => string;
 };
 
 export const defaultKitDeps = (): KitPublicDeps => ({
@@ -35,9 +38,20 @@ export const defaultKitDeps = (): KitPublicDeps => ({
   },
   logoUrl: (path) => logoPublicUrl(path),
   sign: signDownload,
+  linkSecret: () => serverEnv.linkSigningSecret,
 });
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/**
+ * assign_onboarding_buddy is callable by `authenticated` and stores any hash it is given: only
+ * a stored nonce that re-derives this hash reaches the public RPCs.
+ */
+async function issued(deps: KitPublicDeps, tokenHash: string): Promise<boolean> {
+  const check = await checkIssuedLink(deps.rpc, "buddy_kit", tokenHash, deps.linkSecret);
+  if (check === "failed") throw new FileError("failed");
+  return check === "issued";
+}
 
 export async function resolveBuddyKit(
   token: string,
@@ -45,8 +59,10 @@ export async function resolveBuddyKit(
   deps: KitPublicDeps = defaultKitDeps(),
 ): Promise<ResolvedBuddyKit> {
   if (!KIT_TOKEN.test(token)) return { status: "invalid" };
+  const tokenHash = await hashLinkToken(token);
+  if (!(await issued(deps, tokenHash))) return { status: "invalid" };
   const { data, error } = await deps.rpc("buddy_kit_resolve", {
-    p_token_hash: await hashLinkToken(token),
+    p_token_hash: tokenHash,
     p_ip: ip,
   });
   if (error) {
@@ -81,8 +97,10 @@ export async function buddyKitFileUrl(
   deps: KitPublicDeps = defaultKitDeps(),
 ): Promise<{ status: "ok"; url: string } | { status: "invalid" | "rate_limited" }> {
   if (!KIT_TOKEN.test(token)) return { status: "invalid" };
+  const tokenHash = await hashLinkToken(token);
+  if (!(await issued(deps, tokenHash))) return { status: "invalid" };
   const { data, error } = await deps.rpc("buddy_kit_file", {
-    p_token_hash: await hashLinkToken(token),
+    p_token_hash: tokenHash,
     p_file: fileId,
     p_ip: ip,
   });

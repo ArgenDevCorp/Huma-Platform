@@ -262,7 +262,8 @@ export function vacationLedger(input: {
           record(a.id, s, take, true);
           remaining = round(remaining - take);
           counted = true;
-          continue;
+          // The rest of the day goes to this period's own pool before a newer one (decision 14).
+          if (remaining <= 0) break;
         }
         const ownLeft = round(s.own - s.out.used);
         if (ownLeft > 0) {

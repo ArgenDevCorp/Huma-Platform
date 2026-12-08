@@ -56,7 +56,7 @@ function isRateLimited(error: { status?: number; code?: string } | null): boolea
 }
 
 export { auditOrgFor, homeFor, type HomePath } from "./sign-in";
-import { clearUserPasskeys } from "./passkeys";
+import { clearUserPasskeysChecked } from "./passkeys";
 import { auditOrgFor, finishSignIn, type HomePath } from "./sign-in";
 
 export async function login(
@@ -197,19 +197,31 @@ export async function resetPassword(input: {
     writeTokens(data.session);
   }
   // B21 decision 21 bis (default "yes"): recovering the account by mail also removes the
-  // passkeys, so a passkey planted by whoever held the account does not survive.
+  // passkeys, so a passkey planted by whoever held the account does not survive. The password
+  // is already replaced, so a failure does not undo the recovery, but it is audited (support
+  // runs `admin:auth-support --delete-passkeys`) instead of being swallowed.
   if (userData.user?.id) {
-    const removed = await clearUserPasskeys(userData.user.id).catch(() => {
-      console.error("password reset: clearing passkeys failed");
-      return 0;
-    });
-    if (removed > 0) {
+    const passkeys = await clearUserPasskeysChecked(userData.user.id).catch(() => ({
+      removed: 0,
+      ok: false,
+    }));
+    if (passkeys.removed > 0) {
       await writeAudit({
         actorUserId: userData.user.id,
         action: "auth.passkeys_cleared",
         targetType: "user",
         targetId: userData.user.id,
-        metadata: { reason: "password_reset", count: removed },
+        metadata: { reason: "password_reset", count: passkeys.removed },
+      });
+    }
+    if (!passkeys.ok) {
+      console.error("password reset: clearing passkeys failed");
+      await writeAudit({
+        actorUserId: userData.user.id,
+        action: "auth.passkeys_clear_failed",
+        targetType: "user",
+        targetId: userData.user.id,
+        metadata: { reason: "password_reset", removed: passkeys.removed },
       });
     }
   }

@@ -218,6 +218,14 @@ export const listDraftsFn = createServerFn({ method: "GET" })
     withPeople(context.session, EDIT_PEOPLE, "edit", (s, c) => s.listDrafts(c)),
   );
 
+/** One whole draft to resume it; decrypting is audited (POST: never prefetched or cached). */
+export const getDraftFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validate(draftIdInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, EDIT_PEOPLE, "edit", (s, c) => s.getDraft(c, data.id)),
+  );
+
 export const saveDraftFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(validate(saveDraftInput))

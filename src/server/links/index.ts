@@ -63,6 +63,70 @@ export async function hashLinkToken(token: string): Promise<string> {
   return toHex(new Uint8Array(digest));
 }
 
+/**
+ * True only if `tokenHash` is the hash of the token the server derives for `nonce`. RPCs that
+ * an authenticated caller can reach store whatever nonce and hash they are given; without
+ * LINK_SIGNING_SECRET a caller cannot produce a pair that passes, so a link is honoured only
+ * if this server issued it.
+ */
+export async function isIssuedLinkHash(
+  purpose: LinkPurpose,
+  nonce: unknown,
+  tokenHash: string,
+  secret: string,
+): Promise<boolean> {
+  if (!secret || !isLinkNonce(nonce) || !/^[0-9a-f]{64}$/.test(tokenHash)) return false;
+  const expected = await hashLinkToken(await deriveLinkToken(secret, purpose, nonce));
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++)
+    diff |= expected.charCodeAt(i) ^ tokenHash.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Purposes whose stored nonce `link_token_nonce` can read. */
+export type CheckedLinkPurpose = Extract<LinkPurpose, "signature" | "buddy_kit">;
+
+export type LinkRpc = (
+  fn: string,
+  args: Record<string, unknown>,
+) => Promise<{ data: unknown; error: { code?: string } | null }>;
+
+/**
+ * Use-time check of a derived link, before any public RPC of its flow. The issuing RPCs
+ * (send_document_for_signature, issue_signature_link, send_generated_document_for_signature,
+ * dispatch_payslip_items, reissue_payslip_links, assign_onboarding_buddy) are callable by
+ * `authenticated` and store whatever pair they are given, so a member could plant the hash of a
+ * token of their choosing. Only a stored nonce that
+ * re-derives this hash with LINK_SIGNING_SECRET is `issued`; an unknown hash, a mismatch or a
+ * missing secret is `rejected` (fail closed, the public RPC is never called). `failed` is a
+ * database error.
+ */
+export async function checkIssuedLink(
+  rpc: LinkRpc,
+  purpose: CheckedLinkPurpose,
+  tokenHash: string,
+  linkSecret: () => string,
+): Promise<"issued" | "rejected" | "failed"> {
+  const { data, error } = await rpc("link_token_nonce", {
+    p_purpose: purpose,
+    p_token_hash: tokenHash,
+  });
+  if (error) {
+    console.error("links.nonce_lookup_failed", error.code);
+    return "failed";
+  }
+  const r = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
+  if (r.found !== true) return "rejected";
+  let secret: string;
+  try {
+    secret = linkSecret();
+  } catch {
+    console.error("links.link_secret_missing");
+    return "rejected";
+  }
+  return (await isIssuedLinkHash(purpose, r.nonce, tokenHash, secret)) ? "issued" : "rejected";
+}
+
 /** New nonce, its token (with LINK_SIGNING_SECRET) and the hash the RPC stores. */
 export async function newDerivedLink(
   purpose: LinkPurpose,
