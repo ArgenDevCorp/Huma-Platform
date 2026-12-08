@@ -29,7 +29,7 @@ end $$;
 insert into auth.users (id, email, aud, role)
 select ('00000000-0000-0000-0000-0000000000' || u)::uuid, u || '-' || current_setting('test.run') || '@sf18.com',
   'authenticated', 'authenticated'
-from unnest(array['a1', 'a3', 'a4', 'a7', 'c1', 'c3']) u;
+from unnest(array['a1', 'a3', 'a4', 'a7', 'c1', 'c3', 'c5']) u;
 
 insert into public.organizations (id, name, slug) values
   ('10000000-0000-0000-0000-000000000001', 'Org One', 'sf18-' || current_setting('test.run'));
@@ -46,7 +46,8 @@ insert into public.module_permissions (membership_id, module, access) values
 
 insert into public.departments (id, organization_id, name) values
   ('40000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', 'Tiny'),
-  ('40000000-0000-0000-0000-0000000000a2', '10000000-0000-0000-0000-000000000001', 'Big');
+  ('40000000-0000-0000-0000-0000000000a2', '10000000-0000-0000-0000-000000000001', 'Big'),
+  ('40000000-0000-0000-0000-0000000000a3', '10000000-0000-0000-0000-000000000001', 'Ghost');
 
 -- Tiny: Eva (e1, asks) and Pia (e2, sick). Big: e3 (asks) and five more.
 insert into public.employees (id, organization_id, file_number, first_name, last_name, department_id, hire_date, stage)
@@ -60,11 +61,19 @@ from (values
   ('e5', 5, 'Dino', '40000000-0000-0000-0000-0000000000a2'),
   ('e6', 6, 'Ema', '40000000-0000-0000-0000-0000000000a2'),
   ('e7', 7, 'Fede', '40000000-0000-0000-0000-0000000000a2'),
-  ('e8', 8, 'Gala', '40000000-0000-0000-0000-0000000000a2')) x (k, n, f, d);
+  ('e8', 8, 'Gala', '40000000-0000-0000-0000-0000000000a2'),
+  ('f1', 9, 'Hugo', '40000000-0000-0000-0000-0000000000a3'),
+  ('f2', 10, 'Ines', '40000000-0000-0000-0000-0000000000a3')) x (k, n, f, d);
+-- Ghost: two active people (f1 asks, f2 sick) and three hires that start in 200 days.
+insert into public.employees (id, organization_id, file_number, first_name, last_name, department_id, hire_date, stage)
+select ('50000000-0000-0000-0000-0000000000' || x.k)::uuid, '10000000-0000-0000-0000-000000000001', x.n, 'Futuro',
+  'Test', '40000000-0000-0000-0000-0000000000a3', current_date + 200, 'onboarding'
+from (values ('f3', 11), ('f4', 12), ('f5', 13)) x (k, n);
 
 insert into public.employee_accounts (organization_id, employee_id, user_id, origin) values
   ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000c1', 'portal_invitation'),
-  ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000c3', 'portal_invitation');
+  ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000c3', 'portal_invitation'),
+  ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000c5', 'portal_invitation');
 
 create or replace function pg_temp.type_id(k text) returns uuid language sql security definer as $$
   select id from public.absence_types where organization_id = '10000000-0000-0000-0000-000000000001' and key = k;
@@ -87,9 +96,11 @@ insert into public.absences (organization_id, employee_id, type_id, start_on, en
 values ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e2', pg_temp.type_id('sick'),
   pg_temp.wd(3), pg_temp.wd(4)),
   ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e2', pg_temp.type_id('sick'),
-  current_date - 3, current_date - 3);
+  current_date - 3, current_date - 3),
+  ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000f2', pg_temp.type_id('sick'),
+  pg_temp.wd(3), pg_temp.wd(3));
 
-select plan(28);
+select plan(30);
 
 -- ---------------------------------------------------------------- setup: rules
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
@@ -97,6 +108,8 @@ select lives_ok($$select public.upsert_coverage_rule('10000000-0000-0000-0000-00
   '{"minAvailableCount":1,"weekdays":[1,2,3,4,5,6,7],"enabled":true}')$$, 'Tiny: at least 1 available');
 select lives_ok($$select public.upsert_coverage_rule('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-0000000000a2',
   '{"minAvailableCount":6,"weekdays":[1,2,3,4,5,6,7],"enabled":true}')$$, 'Big: at least 6 available');
+select lives_ok($$select public.upsert_coverage_rule('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-0000000000a3',
+  '{"minAvailableCount":1,"weekdays":[1,2,3,4,5,6,7],"enabled":true}')$$, 'Ghost: at least 1 available');
 
 -- ---------------------------------------------------------------- 1. notice: portal disabled
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
@@ -115,6 +128,11 @@ select is((pg_temp.notice('vacation', pg_temp.wd(1), pg_temp.wd(8)) ->> 'belowMi
   'two-person area: a range covering the sick days is false too (no bisection)');
 select is((pg_temp.notice('vacation', pg_temp.wd(3), pg_temp.wd(3)) ->> 'blocked')::boolean, false,
   'the rest of the notice still answers');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000000c5');
+select is((pg_temp.notice('vacation', pg_temp.wd(3), pg_temp.wd(3)) ->> 'belowMinimum')::boolean, false,
+  'people who have not started do not count towards the 5 (two real people: no oracle)');
+select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
 
 -- ---------------------------------------------------------------- 1. notice: window and types
 select throws_ok($$select pg_temp.notice('vacation', current_date - 3, current_date - 3)$$, '22023', null,
@@ -168,7 +186,7 @@ select is((select count(*)::int from jsonb_array_elements(pg_temp.check(current_
 select is((select count(*)::int from jsonb_array_elements(pg_temp.check(pg_temp.wd(1), pg_temp.wd(6)) -> 'days') d
            where d ->> 'own' not in ('working', 'rest', 'holiday')
               or (d ->> 'own' = 'working' and (d ->> 'after')::numeric <> (d ->> 'before')::numeric - 1)), 0,
-  'records:edit: working days read as working, after = before - 1 (absent days do not stand out)');
+  'records:edit: working days read as working, after = before - 1 (no per-person tell)');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a7');
 select is((select count(*)::int from jsonb_array_elements(pg_temp.check(pg_temp.wd(1), pg_temp.wd(6)) -> 'days') d
            where d ->> 'own' = 'already_absent'), 0, 'payroll:edit: never already_absent');

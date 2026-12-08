@@ -8,14 +8,16 @@
 --      only inside the window B14 accepts for them: start between org_today + min_notice_days and
 --      org_today + 366, so past days (sick leave history) are out;
 --    * at most 62 days per call (the longest ordinary request; the grid uses the same cap);
---    * belowMinimum only counts days where the area has at least 5 people scheduled (the caller
---      and 4 colleagues). In smaller areas it is always false, because there the flag names the
---      absent colleague;
+--    * belowMinimum only counts days where at least 5 people of the area (the caller and 4
+--      colleagues) have started and are not on rest or holiday. In smaller areas it is always
+--      false, because there the flag names the absent colleague;
 --    * a second limit of 300 calls per day on top of 60 per 10 minutes.
 -- 2. check_absence_coverage: callers that only hold records:edit or payroll:edit (no
 --    calendar:view nor absences:view) get the what-if computed as if the employee were working
---    every day: no own = 'already_absent', and before/after/breach/team do not change on the
---    employee's absent days. coverage_for_request does the same for staff without those
+--    every day: no own = 'already_absent' and after = before - weight, so the employee's own
+--    absent days no longer stand out per person. before (and breach/team, which follow it) is
+--    still the area aggregate, which decisions 6/25 accept for writers.
+--    coverage_for_request does the same for staff without those
 --    permissions that are not the approver. The impact takes a new p_hide_own_absences argument
 --    (the old signature is dropped).
 -- 3. check_absence_coverage is rate limited per user (300 calls per 10 minutes); it becomes
@@ -312,11 +314,15 @@ begin
     'blackouts', coalesce((select jsonb_agg(jsonb_build_object('name', x.b ->> 'name', 'startOn', x.b ->> 'startOn',
         'endOn', x.b ->> 'endOn', 'mode', x.b ->> 'mode') order by x.n)
       from jsonb_array_elements(v_impact -> 'blackouts') with ordinality x (b, n)), '[]'::jsonb),
-    -- k-anonymity: only days with the caller and at least 4 colleagues scheduled (scheduled does
-    -- not depend on absences). In smaller areas the flag would name the absent colleague.
-    'belowMinimum', exists (select 1 from jsonb_array_elements(v_impact -> 'days') d (v)
-                            where d.v ->> 'breach' in ('caused', 'worsened')
-                              and coalesce((d.v ->> 'scheduled')::integer, 0) >= 5),
+    -- k-anonymity: only days where at least 5 people of the area (the caller and 4 colleagues)
+    -- would be available if nobody were absent (scheduled minus holiday and not started; never
+    -- depends on absences). In smaller areas the flag would name the absent colleague.
+    'belowMinimum', v_impact ->> 'departmentId' is not null and exists (
+      select 1 from jsonb_array_elements(v_impact -> 'days') d (v)
+      join private.coverage_grid(p_org, p_start, p_end, 'department', (v_impact ->> 'departmentId')::uuid,
+        null, null, null) g on g.group_id = (v_impact ->> 'departmentId')::uuid and g.day = (d.v ->> 'day')::date
+      where d.v ->> 'breach' in ('caused', 'worsened')
+        and g.scheduled - g.holiday_off - g.not_started >= 5),
     'blocked', coalesce((v_impact ->> 'blocked')::boolean, false));
 end;
 $$;
