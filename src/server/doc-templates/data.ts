@@ -36,6 +36,8 @@ export type EmployeeRecord = {
   hasEmail: boolean;
   /** Sensitive columns that could not be decrypted (decrypt_failed). */
   decryptErrors: string[];
+  /** The sensitive row was opened (decrypt mode): the caller owes an audit event. */
+  decrypted?: boolean;
 };
 
 const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
@@ -134,6 +136,7 @@ export async function loadEmployees(
       phone: p ? str(p.phone) : null,
     };
     const decryptErrors: string[] = [];
+    let decrypted = false;
     if (s) {
       data.documentType = str(s.document_type);
       if (opts.sensitive === "presence") {
@@ -142,6 +145,7 @@ export async function loadEmployees(
         data.documentNumber = s.document_number ? "0" : null;
         data.cuil = s.cuil ? "00000000000" : null;
       } else if (opts.sensitive === "decrypt" && lookup) {
+        decrypted = true;
         const opened = await deps.openRow(ctx.orgId, id, s, lookup);
         data.documentNumber = opened.values.documentNumber;
         data.cuil = opened.values.cuil;
@@ -154,6 +158,7 @@ export async function loadEmployees(
       stage: String(r.stage ?? ""),
       hasEmail: Boolean(r.work_email || r.personal_email),
       decryptErrors,
+      decrypted,
     });
   }
   return out;

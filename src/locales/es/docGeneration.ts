@@ -45,6 +45,8 @@ export default {
   continue: "Continuar",
   cancelJob: "Cancelar lote",
   done: "Listo: {ok} generados, {failed} con error.",
+  doneSkipped:
+    "Listo: {ok} generados, {failed} con error, {skipped} sin generar porque se canceló el lote.",
   expired: "El lote venció: creá uno nuevo.",
   openJobs: "Lotes sin terminar",
   close: "Cerrar",

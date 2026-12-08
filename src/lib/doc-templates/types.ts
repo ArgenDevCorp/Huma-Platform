@@ -177,6 +177,7 @@ export const DOC_TEMPLATE_ERROR_STATUS = {
   link_secret_missing: 503,
   already_done: 409,
   job_closed: 409,
+  item_not_pending: 409,
   job_expired: 409,
   template_archived: 409,
   due_date_past: 422,

@@ -11,6 +11,7 @@ const P0001_CODES: readonly DocTemplateErrorCode[] = [
   "stale_revision",
   "already_done",
   "job_closed",
+  "item_not_pending",
   "job_expired",
   "template_archived",
   "not_published",

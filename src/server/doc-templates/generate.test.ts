@@ -141,6 +141,7 @@ function deps(over: Partial<GenDeps> = {}, rec: EmployeeRecord | null = record()
     loadLogo: vi.fn(async () => ({ logo: null, warning: null })),
     blocks: vi.fn(async () => ({})),
     rateLimit: vi.fn(async () => true),
+    auditDecrypt: vi.fn(async () => {}),
     ...over,
   };
   return d;
@@ -191,6 +192,67 @@ describe("generateDocument", () => {
       generateDocument(ctx(db, a), { ...base, mode: "sign", sign: { expiresInDays: 30 } }, d),
     ).rejects.toMatchObject({ code: "forbidden" });
     expect(d.loadEmployees).not.toHaveBeenCalled();
+  });
+
+  it("sensitive: field values and missing data are checked before decrypting", async () => {
+    const t = tables({ sensitive: true, body: "<p>{{cuil}} {{campo_monto}}</p>" });
+    (t.document_template_versions[0] as Raw).custom_fields = [
+      { key: "campo_monto", label: "Monto", type: "number", required: true },
+    ];
+    const { db } = fakeDb(t);
+    const d = deps({}, record({ cuil: "20123456786" }));
+    await expect(
+      generateDocument(ctx(db), { ...base, mode: "save", values: { campo_monto: "abc" } }, d),
+    ).rejects.toMatchObject({ code: "invalid" });
+    expect(vi.mocked(d.loadEmployees).mock.calls.map((c) => c[2].sensitive)).toEqual(["presence"]);
+    const { db: db2 } = fakeDb(t);
+    const d2 = deps({}, record({ cuil: null }));
+    await expect(
+      generateDocument(ctx(db2), { ...base, mode: "save", values: { campo_monto: "1" } }, d2),
+    ).rejects.toMatchObject({ code: "missing_values", detail: ["cuil"] });
+    expect(vi.mocked(d2.loadEmployees).mock.calls.map((c) => c[2].sensitive)).toEqual(["presence"]);
+    expect(d2.auditDecrypt).not.toHaveBeenCalled();
+  });
+
+  it("sensitive: a decryption that does not reach document.generated is audited", async () => {
+    const t = tables({ sensitive: true, body: "<p>{{cuil}}</p>" });
+    const { db } = fakeDb(t, {
+      register_generated_document: () => ({
+        data: null,
+        error: { code: "P0001", message: "rate_limited" },
+      }),
+    });
+    const d = deps({}, record({ cuil: "20123456786" }, { decrypted: true }));
+    await expect(generateDocument(ctx(db), { ...base, mode: "save" }, d)).rejects.toMatchObject({
+      code: "rate_limited",
+    });
+    expect(vi.mocked(d.loadEmployees).mock.calls.map((c) => c[2].sensitive)).toEqual([
+      "presence",
+      "decrypt",
+    ]);
+    expect(d.auditDecrypt).toHaveBeenCalledWith(expect.anything(), EMP, {
+      versionId: VER,
+      mode: "save",
+      outcome: "rate_limited",
+    });
+    // Success: document.generated (written by the RPC) is the audit event.
+    const { db: db2 } = fakeDb(t);
+    const d2 = deps({}, record({ cuil: "20123456786" }, { decrypted: true }));
+    await generateDocument(ctx(db2), { ...base, mode: "save" }, d2);
+    expect(d2.auditDecrypt).not.toHaveBeenCalled();
+  });
+
+  it("sensitive: an employee missing from the decrypt load is never rendered", async () => {
+    const { db } = fakeDb(tables({ sensitive: true, body: "<p>{{cuil}}</p>" }));
+    const d = deps();
+    vi.mocked(d.loadEmployees)
+      .mockImplementationOnce(async () => new Map([[EMP, record({ cuil: "00000000000" })]]))
+      .mockImplementationOnce(async () => new Map());
+    await expect(generateDocument(ctx(db), { ...base, mode: "save" }, d)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    expect(d.render).not.toHaveBeenCalled();
+    expect(d.upload).not.toHaveBeenCalled();
   });
 
   it("documents:edit without records:view → forbidden (the AND)", async () => {
@@ -346,6 +408,94 @@ describe("runGenerationChunk", () => {
       () => t,
     );
     expect(res.items.map((i) => i.status)).toEqual(["sent", "pending", "pending"]);
+  });
+
+  it("a job cancelled meanwhile reports skipped items, never generated/sent", async () => {
+    const t = jobTables([item(1), item(2), item(3)]);
+    const { db, calls } = fakeDb(t, {
+      send_generated_document_for_signature: () => {
+        // Another tab cancels the job while this chunk runs.
+        t.document_generation_jobs[0].status = "cancelled";
+        t.document_generation_items = [item(1, "skipped"), item(2, "skipped"), item(3, "skipped")];
+        return { data: null, error: { code: "P0001", message: "job_closed" } };
+      },
+    });
+    const d = deps();
+    const res = await runGenerationChunk(
+      ctx(db),
+      { jobId: JOB, items: [1, 2, 3].map((n) => ({ itemId: item(n).id })) },
+      d,
+    );
+    expect(res.items.map((i) => i.status)).toEqual(["skipped", "skipped", "skipped"]);
+    expect(d.render).toHaveBeenCalledTimes(1);
+    expect(calls.rpcs.some((c) => c.fn === "mark_generation_item_failed")).toBe(false);
+  });
+
+  it("item_not_pending (failed elsewhere) reports the item's real state", async () => {
+    const t = jobTables([item(1)]);
+    const { db } = fakeDb(t, {
+      send_generated_document_for_signature: () => {
+        t.document_generation_items = [{ ...item(1, "failed"), error_code: "layout_failed" }];
+        return { data: null, error: { code: "P0001", message: "item_not_pending" } };
+      },
+    });
+    const res = await runGenerationChunk(
+      ctx(db),
+      { jobId: JOB, items: [{ itemId: item(1).id }] },
+      deps(),
+    );
+    expect(res.items[0]).toMatchObject({ status: "failed", errorCode: "layout_failed" });
+  });
+
+  it("already_done reads the item instead of assuming generated/sent", async () => {
+    const t = jobTables([item(1)]);
+    const { db } = fakeDb(t, {
+      send_generated_document_for_signature: () => {
+        t.document_generation_items = [item(1, "sent")];
+        return { data: null, error: { code: "P0001", message: "already_done" } };
+      },
+    });
+    const res = await runGenerationChunk(
+      ctx(db),
+      { jobId: JOB, items: [{ itemId: item(1).id }] },
+      deps(),
+    );
+    expect(res.items[0]).toMatchObject({ status: "sent", errorCode: null });
+  });
+
+  it("sensitive chunk: only items that are generated get decrypted", async () => {
+    const t = {
+      ...jobTables([item(1), item(2), item(3)]),
+      ...tables({ sensitive: true, body: "<p>{{cuil}}</p>" }),
+    };
+    const { db } = fakeDb(t, {
+      send_generated_document_for_signature: () => ({
+        data: { documentId: "d", outboxIds: [] },
+        error: null,
+      }),
+    });
+    let now = 0;
+    const d = deps(
+      {
+        render: vi.fn(async () => {
+          now += 30_000;
+          return { bytes: new Uint8Array([1]), pages: 1, warnings: [] };
+        }),
+      },
+      record({ cuil: "20123456786" }),
+    );
+    const res = await runGenerationChunk(
+      ctx(db),
+      { jobId: JOB, items: [1, 2, 3].map((n) => ({ itemId: item(n).id })) },
+      d,
+      () => now,
+    );
+    expect(res.items.map((i) => i.status)).toEqual(["sent", "pending", "pending"]);
+    const modes = vi.mocked(d.loadEmployees).mock.calls.map((c) => [c[1], c[2].sensitive]);
+    expect(modes).toEqual([
+      [[item(1).employee_id, item(2).employee_id, item(3).employee_id], "presence"],
+      [[item(1).employee_id], "decrypt"],
+    ]);
   });
 
   it("items that are not pending are reported, not regenerated", async () => {
