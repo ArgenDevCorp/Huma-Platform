@@ -42,7 +42,7 @@ import {
   type OAuthProvider,
   type OAuthState,
 } from "./oauth-state";
-import { PORTAL_TOKEN } from "./portal-accept";
+import { PORTAL_TOKEN, portalLinkIssued } from "./portal-accept";
 import { safeRedirect } from "./redirect";
 import { getSession, loadSessionReadOnly, type Session } from "./session";
 import { finishSignIn } from "./sign-in";
@@ -129,6 +129,8 @@ async function portalPreview(tokenHash: string): Promise<PortalPreview | null> {
   });
   const r = (data ?? {}) as Record<string, unknown>;
   if (error || r.status !== "ok" || typeof r.email !== "string") return null;
+  // Only an invitation whose nonce re-derives this hash (a records:edit caller cannot plant one).
+  if (!(await portalLinkIssued(r, tokenHash, () => serverEnv.linkSigningSecret))) return null;
   return { email: r.email.toLowerCase() };
 }
 

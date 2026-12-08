@@ -4,9 +4,12 @@
  * signed-in session of another address, createUser or the existing account's password,
  * compensation if the link cannot be written, sign-in), but the link is an employee account,
  * not a membership. Only `sha256(token)` reaches the `service_role`-only RPCs; tokens and
- * hashes are never logged.
+ * hashes are never logged. The invitation is honoured only if its stored nonce re-derives the
+ * token with LINK_SIGNING_SECRET: `create_portal_invitations` is callable by a records:edit
+ * member, who must not be able to plant a token of their choosing.
  */
-import { hashLinkToken } from "../links";
+import { serverEnv } from "../env";
+import { hashLinkToken, isIssuedLinkHash } from "../links";
 import { clientIp } from "../request-ip";
 import { createAdminClient } from "../supabase";
 import { failAttempt, guardAttempt, type GuardedResult, type LimitError } from "./actions";
@@ -28,6 +31,8 @@ type Rpc = (
 
 export type PortalAcceptDeps = {
   rpc: Rpc;
+  /** LINK_SIGNING_SECRET (B4 decision 3). */
+  linkSecret: () => string;
   createUser: (input: {
     email: string;
     password: string;
@@ -54,6 +59,7 @@ export const defaultPortalAcceptDeps = (): PortalAcceptDeps => ({
     const { data, error } = await createAdminClient().rpc(fn, args);
     return { data, error };
   },
+  linkSecret: () => serverEnv.linkSigningSecret,
   createUser: async ({ email, password, firstName, lastName }) => {
     const { data, error } = await createAdminClient().auth.admin.createUser({
       email,
@@ -84,14 +90,31 @@ export const defaultPortalAcceptDeps = (): PortalAcceptDeps => ({
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
+/** The preview's nonce must re-derive the hash: otherwise the link was not issued by us. */
+export async function portalLinkIssued(
+  preview: Record<string, unknown>,
+  tokenHash: string,
+  linkSecret: () => string,
+): Promise<boolean> {
+  let secret: string;
+  try {
+    secret = linkSecret();
+  } catch {
+    console.error("portal_accept.link_secret_missing");
+    return false;
+  }
+  return isIssuedLinkHash("portal_invite", preview.tokenNonce, tokenHash, secret);
+}
+
 export async function previewPortalInvitation(
   token: string,
-  deps: Pick<PortalAcceptDeps, "rpc"> = defaultPortalAcceptDeps(),
+  deps: Pick<PortalAcceptDeps, "rpc" | "linkSecret"> = defaultPortalAcceptDeps(),
   ip: string | null = clientIp(),
 ): Promise<PortalInvitationPreview> {
   if (!PORTAL_TOKEN.test(token)) return { status: "invalid" };
+  const tokenHash = await hashLinkToken(token);
   const { data, error } = await deps.rpc("portal_invitation_preview", {
-    p_token_hash: await hashLinkToken(token),
+    p_token_hash: tokenHash,
     p_ip: ip,
   });
   if (error) {
@@ -101,6 +124,7 @@ export async function previewPortalInvitation(
   const r = (data ?? {}) as Record<string, unknown>;
   if (r.status === "rate_limited") return { status: "rate_limited" };
   if (r.status !== "ok") return { status: "invalid" };
+  if (!(await portalLinkIssued(r, tokenHash, deps.linkSecret))) return { status: "invalid" };
   return {
     status: "ok",
     email: str(r.email),
@@ -153,6 +177,9 @@ export async function acceptPortalInvitationUnguarded(
   const p = (preview.data ?? {}) as Record<string, unknown>;
   if (preview.error || p.status !== "ok") {
     if (p.status === "rate_limited") return { ok: false, error: "rate_limited" };
+    return { ok: false, error: "invalid_invitation" };
+  }
+  if (!(await portalLinkIssued(p, tokenHash, deps.linkSecret))) {
     return { ok: false, error: "invalid_invitation" };
   }
   const email = str(p.email).toLowerCase();

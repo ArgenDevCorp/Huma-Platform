@@ -3,6 +3,7 @@ import {
   deriveLinkToken,
   generateLinkNonce,
   hashLinkToken,
+  isIssuedLinkHash,
   isLinkNonce,
   newDerivedLink,
 } from "./index";
@@ -50,5 +51,24 @@ describe("derived links (design §3 fixed vectors)", () => {
     expect(link.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(link.token).toBe(await deriveLinkToken(SECRET, "preboarding", link.nonce));
     expect(link.tokenHash).toBe(await hashLinkToken(link.token));
+  });
+});
+
+describe("isIssuedLinkHash (a caller-chosen hash never passes)", () => {
+  it("accepts the hash the server derives for the nonce", async () => {
+    const hash = await hashLinkToken(await deriveLinkToken(SECRET, "portal_invite", NONCE));
+    expect(await isIssuedLinkHash("portal_invite", NONCE, hash, SECRET)).toBe(true);
+  });
+
+  it("rejects a planted token hash, another purpose, a bad nonce or no secret", async () => {
+    const planted = await hashLinkToken("AttackerChosenToken_0123456789abcdefghijklm");
+    expect(await isIssuedLinkHash("portal_invite", NONCE, planted, SECRET)).toBe(false);
+    const other = await hashLinkToken(await deriveLinkToken(SECRET, "survey", NONCE));
+    expect(await isIssuedLinkHash("portal_invite", NONCE, other, SECRET)).toBe(false);
+    const hash = await hashLinkToken(await deriveLinkToken(SECRET, "portal_invite", NONCE));
+    expect(await isIssuedLinkHash("portal_invite", "short", hash, SECRET)).toBe(false);
+    expect(await isIssuedLinkHash("portal_invite", undefined, hash, SECRET)).toBe(false);
+    expect(await isIssuedLinkHash("portal_invite", NONCE, hash, "")).toBe(false);
+    expect(await isIssuedLinkHash("portal_invite", NONCE, "x".repeat(64), SECRET)).toBe(false);
   });
 });

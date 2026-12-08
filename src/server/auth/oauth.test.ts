@@ -94,7 +94,10 @@ vi.mock("./credential-reset", () => ({
 }));
 vi.mock("./mfa", () => ({ getMfaState: async () => ({ step: "ok" }) }));
 vi.mock("./sign-in", () => ({ finishSignIn: s.finish }));
-vi.mock("./portal-accept", () => ({ PORTAL_TOKEN: /^[A-Za-z0-9_-]{43}$/ }));
+vi.mock("./portal-accept", () => ({
+  PORTAL_TOKEN: /^[A-Za-z0-9_-]{43}$/,
+  portalLinkIssued: async () => true,
+}));
 
 import { buildAuthorizeUrl, handleOAuthCallback, startOAuth } from "./oauth";
 

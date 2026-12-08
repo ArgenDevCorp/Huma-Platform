@@ -63,6 +63,26 @@ export async function hashLinkToken(token: string): Promise<string> {
   return toHex(new Uint8Array(digest));
 }
 
+/**
+ * True only if `tokenHash` is the hash of the token the server derives for `nonce`. RPCs that
+ * an authenticated caller can reach store whatever nonce and hash they are given; without
+ * LINK_SIGNING_SECRET a caller cannot produce a pair that passes, so a link is honoured only
+ * if this server issued it.
+ */
+export async function isIssuedLinkHash(
+  purpose: LinkPurpose,
+  nonce: unknown,
+  tokenHash: string,
+  secret: string,
+): Promise<boolean> {
+  if (!secret || !isLinkNonce(nonce) || !/^[0-9a-f]{64}$/.test(tokenHash)) return false;
+  const expected = await hashLinkToken(await deriveLinkToken(secret, purpose, nonce));
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++)
+    diff |= expected.charCodeAt(i) ^ tokenHash.charCodeAt(i);
+  return diff === 0;
+}
+
 /** New nonce, its token (with LINK_SIGNING_SECRET) and the hash the RPC stores. */
 export async function newDerivedLink(
   purpose: LinkPurpose,

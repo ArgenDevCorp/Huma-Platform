@@ -9,6 +9,14 @@ create extension if not exists pgtap with schema extensions;
 select plan(14);
 
 do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
+-- Run time: the next 13:00 UTC after now() (10:00 in Buenos Aires, 22:00 in Tokyo). Relative to
+-- now() so "dispatched 8 days ago" and "expired a minute ago" keep their meaning on any date.
+do $$
+declare t timestamptz := (date_trunc('day', now() at time zone 'UTC') + interval '13 hours') at time zone 'UTC';
+begin
+  if t <= now() then t := t + interval '1 day'; end if;
+  perform set_config('test.at', t::text, true);
+end $$;
 
 create or replace function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
@@ -103,9 +111,9 @@ update public.signature_links set expires_at = now() - interval '1 minute'
 where recipient_id = (select recipient_id from public.payslip_batch_items
                       where employee_id = '50000000-0000-0000-0000-0000000000e2');
 
--- 13:00 UTC = 10:00 in Buenos Aires, 22:00 in Tokyo.
+-- test.at: 13:00 UTC = 10:00 in Buenos Aires, 22:00 in Tokyo.
 reset role;
-select ok(public.run_payslip_reminders('2026-12-07 13:00:00+00') >= 2, 'the run sends at the local hour');
+select ok(public.run_payslip_reminders(current_setting('test.at')::timestamptz) >= 2, 'the run sends at the local hour');
 select is(pg_temp.mails('payslip_remind:'), 2::bigint, 'two reminders in org1 (e1 and e3), none for the expired link');
 select is((select count(*)::int from public.email_outbox where idempotency_key like 'payslip_remind:%'
   and (params ->> 'step')::int = 2 and (params ->> 'payslip')::boolean), 2, 'only the last due step (2), with params.payslip');
@@ -115,8 +123,8 @@ select is(pg_temp.mails('payslip_escalation:'), 1::bigint, 'one escalation (acti
 select is((select to_address::text from public.email_outbox where idempotency_key like 'payslip_escalation:%'),
   'm1@pr-one.com', 'the escalation goes to the leader work mail');
 
-select is(public.run_payslip_reminders('2026-12-07 13:00:00+00'), 0, 'a second run sends nothing (one per step and leader)');
-select is(public.run_payslip_reminders('2026-12-07 14:00:00+00'), 0, 'outside the local hour nothing is sent');
+select is(public.run_payslip_reminders(current_setting('test.at')::timestamptz), 0, 'a second run sends nothing (one per step and leader)');
+select is(public.run_payslip_reminders(current_setting('test.at')::timestamptz + interval '1 hour'), 0, 'outside the local hour nothing is sent');
 
 select is((select public.payslip_escalation_render_vars(id) -> 'names' from public.email_outbox
   where idempotency_key like 'payslip_escalation:%'), '["Eva <b>Uno</b>", "Leo Dos"]'::jsonb,
@@ -128,7 +136,7 @@ select ok((select not (public.payslip_escalation_render_vars(id) ?| array['decli
 reset role;
 update public.payslip_batch_items set dispatched_at = now() - interval '15 days';
 reset role;
-select is(public.run_payslip_reminders('2026-12-07 13:00:00+00', 1), 1, 'the run stops at its cap');
+select is(public.run_payslip_reminders(current_setting('test.at')::timestamptz, 1), 1, 'the run stops at its cap');
 
 -- nothing pending -> render vars null (worker suppresses with nothing_pending)
 reset role;
@@ -143,7 +151,7 @@ reset role;
 update public.payslip_batches set status = 'cancelled', cancelled_at = now() where id = pg_temp.id('b1');
 update public.payslip_batch_items set dispatched_at = now() - interval '30 days';
 reset role;
-select is(public.run_payslip_reminders('2026-12-07 13:00:00+00'), 0, 'a cancelled batch gets no reminders');
+select is(public.run_payslip_reminders(current_setting('test.at')::timestamptz), 0, 'a cancelled batch gets no reminders');
 
 -- sandbox: payslip mails are outbox rows, so the org sandbox policy applies to them
 reset role;
