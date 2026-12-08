@@ -186,15 +186,16 @@ select is((select array_agg(k order by k) from jsonb_object_keys(public.coverage
   '10000000-0000-0000-0000-000000000001', pg_temp.type_id('vacation'), pg_temp.wd(2), pg_temp.wd(2))) k),
   array['belowMinimum', 'blackouts', 'blocked'], 'notice returns only blackouts, belowMinimum and blocked');
 select is((public.coverage_request_notice('10000000-0000-0000-0000-000000000001', pg_temp.type_id('vacation'),
-  pg_temp.wd(2), pg_temp.wd(2)) ->> 'belowMinimum')::boolean, true, 'notice: below the minimum');
+  pg_temp.wd(2), pg_temp.wd(2)) ->> 'belowMinimum')::boolean, false,
+  'notice: area of 4 is below the k-anonymity threshold (5 scheduled), belowMinimum never true');
 select is(public.coverage_request_notice('10000000-0000-0000-0000-000000000001', pg_temp.type_id('vacation'),
   pg_temp.wd(5), pg_temp.wd(5)) -> 'blackouts',
   jsonb_build_array(jsonb_build_object('name', 'Cierre anual', 'startOn', pg_temp.wd(5), 'endOn', pg_temp.wd(5),
     'mode', 'block_requests')), 'notice: key date without note nor id');
 select is((public.coverage_request_notice('10000000-0000-0000-0000-000000000001', pg_temp.type_id('vacation'),
   pg_temp.wd(5), pg_temp.wd(5)) ->> 'blocked')::boolean, true, 'notice: blocked for vacation');
-select is((public.coverage_request_notice('10000000-0000-0000-0000-000000000001', pg_temp.type_id('sick'),
-  pg_temp.wd(5), pg_temp.wd(5)) ->> 'blocked')::boolean, false, 'notice: not blocked for sick');
+select throws_ok(format($$select public.coverage_request_notice('10000000-0000-0000-0000-000000000001', %L, %L, %L)$$,
+  pg_temp.type_id('sick'), pg_temp.wd(5), pg_temp.wd(5)), '22023', null, 'notice: only request types (sick is 22023)');
 select ok(public.coverage_request_notice('10000000-0000-0000-0000-000000000001', pg_temp.type_id('vacation'),
   pg_temp.wd(1), pg_temp.wd(5))::text !~ '(Pia|Sol|Leo|nota|[0-9]\.[0-9])', 'notice: no names, notes nor numbers');
 select throws_ok(format($$select public.coverage_request_notice('10000000-0000-0000-0000-000000000001', %L, %L, %L)$$,
