@@ -100,7 +100,7 @@ begin
   return t;
 end $$;
 
-select plan(41);
+select plan(42);
 
 select pg_temp.login('00000000-0000-0000-0000-0000000017a1');
 select set_config('test.ta', pg_temp.mk('Constancia', '<p>Hola {{nombre}}</p>')::text, true);
@@ -182,10 +182,17 @@ select throws_ok($$ select public.register_generated_document('10000000-0000-000
 
 -- 6. Sign mode with documents:edit + records:view.
 select pg_temp.login('00000000-0000-0000-0000-0000000017a5');
+select set_config('test.l1', pg_temp.link()::text, true);
 select set_config('test.s1', public.send_generated_document_for_signature('10000000-0000-0000-0000-000000001701', gen_random_uuid(),
   current_setting('test.va')::uuid, 'es', '50000000-0000-0000-0000-000000001701', 'Constancia Ana', '{nombre}',
-  pg_temp.doc_file(), pg_temp.link(), '{"expiresInDays": 30}', null)::text, true);
+  pg_temp.doc_file(), current_setting('test.l1')::jsonb, '{"expiresInDays": 30}', null)::text, true);
 select pg_temp.logout();
+-- Planted link (20270121000000_link_hash_verification.sql): the pair the caller chose is stored as
+-- is; the Worker reads that nonce, cannot re-derive the hash and answers /sign invalid
+-- (link_hash_verification.test.sql, src/server/signatures/planted-link.test.ts).
+select is(public.link_token_nonce('signature', current_setting('test.l1')::jsonb ->> 'tokenHash'),
+  jsonb_build_object('found', true, 'nonce', current_setting('test.l1')::jsonb ->> 'tokenNonce'),
+  'the Worker reads the nonce the caller passed to send_generated_document_for_signature');
 select ok((select d.signature_required from public.documents d where d.id = (current_setting('test.s1')::jsonb ->> 'documentId')::uuid),
   'sign creates a signature_required document');
 select is((select count(*)::int from public.document_recipients r where r.document_id = (current_setting('test.s1')::jsonb ->> 'documentId')::uuid),
