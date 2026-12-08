@@ -5,6 +5,7 @@
  */
 import type { EmergencyContact } from "../src/lib/people/types";
 import { documentHmac } from "../src/server/crypto/blind-index";
+import { resealAmount } from "../src/server/crypto/compensation";
 import { envelopeVersion, isEnvelope, open, seal, valueAad } from "../src/server/crypto/envelope";
 import { masterWrappersFrom, type MasterWrappers } from "../src/server/crypto/keys";
 import type { OrgKeyring } from "../src/server/crypto/org-keys";
@@ -271,6 +272,32 @@ export async function planDraftRotation(
     expected[key] = raw;
   }
   return Object.keys(values).length === 0 ? null : { draftId: draft.id, expected, values };
+}
+
+export type AmountPlan = { id: string; expected: string; amount: string };
+
+/**
+ * Salary amounts to re-seal with the active DEK. A row that cannot be opened (missing key,
+ * wrong tag) is reported in `unreadable` instead of aborting the rotation: the caller skips it
+ * and the retired key stays (delete_retired_org_key refuses it while the row uses it).
+ */
+export async function planCompensationRotation(
+  ring: OrgKeyring,
+  rows: { id: string; amount: string }[],
+): Promise<{ plans: AmountPlan[]; unreadable: string[] }> {
+  const plans: AmountPlan[] = [];
+  const unreadable: string[] = [];
+  for (const row of rows) {
+    let next: string | null;
+    try {
+      next = await resealAmount(ring, ring.organizationId, row.id, row.amount);
+    } catch {
+      unreadable.push(row.id);
+      continue;
+    }
+    if (next) plans.push({ id: row.id, expected: row.amount, amount: next });
+  }
+  return { plans, unreadable };
 }
 
 /**

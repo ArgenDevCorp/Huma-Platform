@@ -102,11 +102,11 @@ select ok((select exit_type is null and exit_reason is null and rehire_eligible 
 select is((select count(*)::int from public.employee_personal), 1, 'records:view: employee_personal unchanged');
 select is((select count(*)::int from public.employee_files), 0, 'records:view: employee_files readable (no rows here)');
 select is((select count(*)::int from public.employee_sensitive), 0, 'records:view: employee_sensitive still needs records:edit');
--- Known residual risk (decision 13, not fixed in B22): the exit type stays readable in the
--- offboarding_started event. If this ever changes, update the B22 plan and B19.
+-- Residual risk of decision 13 closed by the B19 security fixes: the exit type is stripped from
+-- offboarding_started events on insert (and redacted from stored ones).
 select is((select changes -> 'to' ->> 'exitType' from public.employment_lifecycle_events
-  where event_type = 'offboarding_started'), 'resignation',
-  'records:view: residual risk, exitType still readable in lifecycle events (decision 13)');
+  where event_type = 'offboarding_started'), null,
+  'records:view: no exitType in lifecycle events');
 
 -- payroll, offboarding and analytics view read the row.
 select pg_temp.login('00000000-0000-0000-0000-0000000b22a2');

@@ -76,42 +76,62 @@ create or replace function pg_temp.today() returns date language sql as $$
   select private.org_today('10000000-0000-0000-0000-000000000001');
 $$;
 
-select plan(30);
+select plan(41);
 
--- record
-select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
-select throws_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e1', gen_random_uuid(), %L)$$, pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))),
-  '42501', null, 'payroll:view cannot record');
-select pg_temp.login('00000000-0000-0000-0000-0000000000a4');
-select throws_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e1', gen_random_uuid(), %L)$$, pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))),
-  '42501', null, 'records:edit cannot record');
+-- record: service_role only (the Worker), actor explicit; the user's JWT goes through
+-- authorize_compensation_write first.
+create or replace function pg_temp.rec(actor text, emp text, id text, e jsonb) returns text language sql as $$
+  select format('select public.record_compensation(%L, %L, %s, %L, %L)', '10000000-0000-0000-0000-000000000001',
+    emp, coalesce(quote_literal(id), 'gen_random_uuid()'), e, actor);
+$$;
+select hasnt_function('public', 'record_compensation', array['uuid', 'uuid', 'uuid', 'jsonb', 'inet'],
+  'the authenticated 5-argument signature is gone');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
-select throws_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000b1', gen_random_uuid(), %L)$$, pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))),
-  'P0002', null, 'employee of another org: P0002');
-select throws_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e1', gen_random_uuid(), %L)$$, pg_temp.entry('2021-01-01', '1500000')),
-  '23514', null, 'plaintext amount rejected by the check');
-select throws_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e1', gen_random_uuid(), %L)$$, pg_temp.entry('2019-12-31', pg_temp.env(1, 'A'))),
-  '22023', null, 'before hire fails');
-select throws_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e1', gen_random_uuid(), %L)$$, pg_temp.entry(pg_temp.today() + 367, pg_temp.env(1, 'A'))),
-  '22023', null, 'more than 366 days ahead fails');
-select throws_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e2', gen_random_uuid(), %L)$$, pg_temp.entry('2024-01-02', pg_temp.env(1, 'A'))),
-  '22023', null, 'after exit_date fails');
-select lives_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e1', '60000000-0000-0000-0000-0000000000a1', %L)$$, pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))),
-  'payroll:edit records');
-select lives_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e1', '60000000-0000-0000-0000-0000000000a3', %L)$$, pg_temp.entry(pg_temp.today() + 30, pg_temp.env(1, 'D'))),
-  'scheduled raise records');
-select throws_like(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e1', gen_random_uuid(), %L)$$, pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))),
+select throws_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))), '42501', null,
+  'authenticated (payroll:edit) cannot call record_compensation directly');
+select lives_ok($q$select public.authorize_compensation_write('10000000-0000-0000-0000-000000000001')$q$,
+  'payroll:edit passes the gate');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select throws_ok($q$select public.authorize_compensation_write('10000000-0000-0000-0000-000000000001')$q$,
+  '42501', null, 'payroll:view fails the gate');
+select pg_temp.as_service();
+select throws_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a2', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))), '42501', null, 'actor with payroll:view cannot record');
+select throws_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a4', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))), '42501', null, 'actor with records:edit cannot record');
+select throws_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000b1', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))), '42501', null, 'owner of another org cannot record');
+select throws_ok(format($q$select public.record_compensation('10000000-0000-0000-0000-000000000001',
+  '50000000-0000-0000-0000-0000000000e1', gen_random_uuid(), %L, null)$q$, pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))),
+  '42501', null, 'without actor fails');
+select throws_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000b1', null,
+  pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))), 'P0002', null, 'employee of another org: P0002');
+select throws_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2021-01-01', '1500000')), '22023', null, 'plaintext amount rejected');
+select throws_like(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2021-01-01', pg_temp.env(999, 'A'))), '%unknown_key%', 'envelope of a key version that does not exist');
+select throws_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2019-12-31', pg_temp.env(1, 'A'))), '22023', null, 'before hire fails');
+select throws_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry(pg_temp.today() + 367, pg_temp.env(1, 'A'))), '22023', null, 'more than 366 days ahead fails');
+select throws_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e2', null,
+  pg_temp.entry('2024-01-02', pg_temp.env(1, 'A'))), '22023', null, 'after exit_date fails');
+select lives_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1',
+  '60000000-0000-0000-0000-0000000000a1', pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))), 'payroll:edit actor records');
+select lives_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-0000000000e1',
+  '60000000-0000-0000-0000-0000000000a3', pg_temp.entry(pg_temp.today() + 30, pg_temp.env(1, 'D'))),
+  'owner actor records a scheduled raise');
+select throws_like(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2021-01-01', pg_temp.env(1, 'A'))),
   '%employee_compensations_one_per_day%', 'two live rows the same day: 23505 one_per_day');
+select pg_temp.logout();
+select ok((select recorded_by = '00000000-0000-0000-0000-0000000000a3' from public.employee_compensations
+  where id = '60000000-0000-0000-0000-0000000000a1'), 'recorded_by is the actor');
+select ok((select actor_user_id = '00000000-0000-0000-0000-0000000000a3' from public.audit_log
+  where action = 'employee_compensation.recorded' and metadata ->> 'compensationId' = '60000000-0000-0000-0000-0000000000a1'),
+  'the audit entry carries the actor');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
 
 -- RLS
 select is((select count(*)::int from public.employee_compensations), 2, 'payroll:edit reads its org rows only');
@@ -130,8 +150,9 @@ select throws_like($$select public.void_compensation('10000000-0000-0000-0000-00
   '60000000-0000-0000-0000-0000000000a1', 'Again')$$, '%already_voided%', 'void twice: already_voided');
 select throws_ok($$select public.void_compensation('10000000-0000-0000-0000-000000000001',
   '60000000-0000-0000-0000-0000000000b1', 'x')$$, 'P0002', null, 'row of another org: P0002');
-select lives_ok(format($$select public.record_compensation('10000000-0000-0000-0000-000000000001',
-  '50000000-0000-0000-0000-0000000000e1', '60000000-0000-0000-0000-0000000000a2', %L)$$, pg_temp.entry('2021-01-01', pg_temp.env(1, 'E'))),
+select pg_temp.as_service();
+select lives_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1',
+  '60000000-0000-0000-0000-0000000000a2', pg_temp.entry('2021-01-01', pg_temp.env(1, 'E'))),
   'after voiding, the same day can be recorded again');
 select pg_temp.logout();
 
@@ -169,6 +190,11 @@ select ok(public.reseal_compensation_row('10000000-0000-0000-0000-000000000001',
   and public.reseal_compensation_row('10000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-0000000000a3',
   pg_temp.env(1, 'D'), pg_temp.env(2, 'D'), 'rotated'), 'reseal with the right expected value works (even voided rows)');
 select ok(public.delete_retired_org_key('10000000-0000-0000-0000-000000000001', 'data', 1), 'then the retired key is deleted');
+select throws_like(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2022-01-01', pg_temp.env(1, 'F'))), '%unknown_key%',
+  'an envelope sealed with the deleted key is rejected (rotation race)');
+select lives_ok(pg_temp.rec('00000000-0000-0000-0000-0000000000a3', '50000000-0000-0000-0000-0000000000e1', null,
+  pg_temp.entry('2022-01-01', pg_temp.env(2, 'F'))), 'the active key is accepted');
 select pg_temp.logout();
 
 -- audit and events
@@ -176,7 +202,7 @@ select ok((select count(*) > 0 and bool_and(not (metadata ? 'amount') and metada
   from public.audit_log where action like 'employee_compensation.%'
     and organization_id = '10000000-0000-0000-0000-000000000001'), 'audit never carries the amount');
 select is((select count(*)::int from public.audit_log where action = 'employee_compensation.recorded'
-  and organization_id = '10000000-0000-0000-0000-000000000001'), 3, 'recorded audited');
+  and organization_id = '10000000-0000-0000-0000-000000000001'), 4, 'recorded audited');
 select is((select count(*)::int from public.employment_lifecycle_events where employee_id = '50000000-0000-0000-0000-0000000000e1'), 0,
   'no lifecycle events written');
 

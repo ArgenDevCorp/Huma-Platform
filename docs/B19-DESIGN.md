@@ -17,6 +17,9 @@ valores "por defecto si no decidís": sueldos **sí**, cifrados (sobre B10) y vi
 - **Compensación** (`20270106000100_compensation.sql`): `employee_compensations` con el monto
   en sobre B10 (`v1.<ver>.<iv>.<ct>`, AAD por fila), `record_compensation`, `void_compensation`
   y `reseal_compensation_row` para la rotación. Ver `docs/B10-ENCRYPTION.md` sección 12.
+  Desde `20270117000000_b19_security_fixes.sql`, `record_compensation` es solo `service_role`
+  (el Worker, con el actor explícito) y el tipo de baja ya no se guarda en los eventos
+  `offboarding_started` (se lee de `exit_details`).
 - **Lecturas de la línea de tiempo** (`20270106000200_timeline_reads.sql`):
   `employee_survey_invitations` (solo campaña e invitación, nunca respuestas).
 - **Servidor** `src/server/timeline/` (fusión de fuentes, sanitizado y vista a una fecha),

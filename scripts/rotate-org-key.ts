@@ -17,7 +17,6 @@ import { KEY_BYTES, keyAad, type KeyPurpose, type MasterWrappers } from "../src/
 import { KEY_CACHE_TTL_MS, type OrgKeyRow } from "../src/server/crypto/org-keys";
 import { adminClient, envFileOption, fail, loadEnv } from "./env";
 import { remoteGuardError, targetHost } from "./seed-guard";
-import { resealAmount } from "../src/server/crypto/compensation";
 import {
   compensationRows,
   draftRows,
@@ -28,6 +27,7 @@ import {
 } from "./sensitive-io";
 import {
   documentCollisions,
+  planCompensationRotation,
   planDataRotation,
   planDraftRotation,
   planReindex,
@@ -138,17 +138,22 @@ async function main() {
         p_reason: "rotated",
       });
     }
-    // B19: salary amounts (compare-and-swap like the sensitive rows).
-    for (const comp of await compensationRows(db, org)) {
-      const next = await resealAmount(ring, org, comp.id, comp.amount);
-      if (!next) continue;
+    // B19: salary amounts (compare-and-swap like the sensitive rows). An amount that cannot be
+    // opened is reported and skipped; it keeps its key from being deleted below.
+    const amounts = await planCompensationRotation(ring, await compensationRows(db, org));
+    for (const id of amounts.unreadable) {
+      console.error(
+        `org ${org}: amount ${id} cannot be opened: skipped (void it or restore its key)`,
+      );
+    }
+    for (const plan of amounts.plans) {
       amountsDone += 1;
       if (dryRun) continue;
       await rpc(db, "reseal_compensation_row", {
         p_org: org,
-        p_id: comp.id,
-        p_expected: comp.amount,
-        p_amount: next,
+        p_id: plan.id,
+        p_expected: plan.expected,
+        p_amount: plan.amount,
         p_reason: "rotated",
       });
     }

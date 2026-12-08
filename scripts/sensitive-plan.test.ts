@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isEnvelope } from "../src/server/crypto/envelope";
+import { openAmount, sealAmount } from "../src/server/crypto/compensation";
+import { envelopeVersion, isEnvelope } from "../src/server/crypto/envelope";
 import { keyAad, secretKeyWrapper, type MasterWrappers } from "../src/server/crypto/keys";
 import { keyringFromRows, type OrgKeyring, type OrgKeyRow } from "../src/server/crypto/org-keys";
 import { openDraft, openSensitiveRow } from "../src/server/crypto/sensitive";
 import {
   documentCollisions,
+  planCompensationRotation,
   planDataRotation,
   planDraft,
   planReindex,
@@ -188,5 +190,29 @@ describe("wrappersFromEnv", () => {
     await expect(wrappersFromEnv({})).rejects.toThrow("encryption_unavailable");
     const w = await wrappersFromEnv({ DATA_MASTER_KEY: btoa(String.fromCharCode(...bytes(1))) });
     expect(w.current.id).toBe("k1");
+  });
+});
+
+describe("planCompensationRotation", () => {
+  it("re-seals old amounts, skips current ones and reports the unreadable ones", async () => {
+    const old = await ring(ORG, { data: [1], index: [1] });
+    const now = await ring(ORG, { data: [1, 2], index: [1] });
+    const ID1 = "60000000-0000-4000-8000-000000000001";
+    const ID2 = "60000000-0000-4000-8000-000000000002";
+    const ID3 = "60000000-0000-4000-8000-000000000003";
+    const ID4 = "60000000-0000-4000-8000-000000000004";
+    const rows = [
+      { id: ID1, amount: await sealAmount(old, ORG, ID1, "1500000") },
+      { id: ID2, amount: await sealAmount(now, ORG, ID2, "2000000") },
+      // Forged: valid shape, unknown key version / wrong tag on an existing one.
+      { id: ID3, amount: "v1.999.AAAAAAAAAAAAAAAA.ZZZZZZZZZZZZZZZZZZZZZZ" },
+      { id: ID4, amount: "v1.1.AAAAAAAAAAAAAAAA.ZZZZZZZZZZZZZZZZZZZZZZ" },
+    ];
+    const { plans, unreadable } = await planCompensationRotation(now, rows);
+    expect(unreadable).toEqual([ID3, ID4]);
+    expect(plans.map((p) => p.id)).toEqual([ID1]);
+    expect(plans[0].expected).toBe(rows[0].amount);
+    expect(envelopeVersion(plans[0].amount)).toBe(2);
+    expect(await openAmount((v) => now.dataKey(v), ORG, ID1, plans[0].amount)).toBe("1500000.00");
   });
 });
