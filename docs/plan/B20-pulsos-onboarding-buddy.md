@@ -485,6 +485,9 @@ no se suma ningún módulo.
       `employee_id`**: "Hay check-ins de onboarding que necesitan atención", con link al panel.
       Si dijeran el nombre, cualquiera con `view` (también un líder con ese permiso) sabría a
       quién se refiere la señal;
+      además, desde los fixes de seguridad de B20 solo los ve quien tiene `onboarding:edit`
+      (`org_notifications.min_access = 'edit'`): con `view`, la hora del aviso y el `respondedAt`
+      del estado de los pulsos alcanzaban para saber quién había respondido en ese tick;
     - los de `overdue_tasks` y `no_buddy` (datos de proceso que `view` ya ve en el panel) sí
       llevan el nombre.
     - `params`: `{reason: 'check_in' | 'overdue_tasks' | 'no_buddy', employeeName?}`. Nunca
