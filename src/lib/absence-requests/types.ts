@@ -39,7 +39,10 @@ export type RequestBalance = {
 };
 
 export type RequestPreview = {
+  /** Days of the request in the unit of its start year's period (min_request_days check). */
   days: number;
+  /** Days it takes from the balance (ledger imputations; may land in an older period). */
+  balanceDays: number;
   unit: DayUnit;
   warnings: VacationWarning[];
   balance: RequestBalance | null;

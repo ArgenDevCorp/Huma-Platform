@@ -223,7 +223,15 @@ export function previewRequest(input: {
         })
       : [];
   if (!input.countsAgainstBalance) {
-    return { days, unit, warnings, balance: null, availableAfter: null, exceeds: false };
+    return {
+      days,
+      balanceDays: days,
+      unit,
+      warnings,
+      balance: null,
+      availableAfter: null,
+      exceeds: false,
+    };
   }
   const balance = requestBalance(inputs, year, input.today, exclude);
   const p = previewAgainstLedger({
@@ -244,5 +252,5 @@ export function previewRequest(input: {
   const availableAfter = balance ? round2(balance.available - taken) : null;
   const exceeds = p.exceeds || (availableAfter !== null && availableAfter < 0);
   if (exceeds) warnings.push("exceeds_balance");
-  return { days, unit, warnings, balance, availableAfter, exceeds };
+  return { days, balanceDays: taken || days, unit, warnings, balance, availableAfter, exceeds };
 }

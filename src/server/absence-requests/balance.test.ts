@@ -49,7 +49,7 @@ describe("previewRequest: request days follow the period's tier (parity with SQL
       minRequestDays: 7,
       vacationWarningsOn: false,
     });
-    expect(p).toMatchObject({ days: 7, unit: "calendar" });
+    expect(p).toMatchObject({ days: 7, balanceDays: 7, unit: "calendar" });
   });
 
   it("15 years at December 31 (14 at the start): 5 business days, unit business", () => {

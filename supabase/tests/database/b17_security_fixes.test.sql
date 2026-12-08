@@ -63,6 +63,8 @@ select is(private.absence_request_days('10000000-0000-0000-0000-00000b170001', '
   '15 years at December 31 (14 at the start): business days, like the ledger');
 
 -- ---------------------------------------------------------------- 2. balance inputs for the manager
+-- Fixed start year, whatever the trigger gave the company.
+update public.org_time_off_settings set ledger_start_year = 2026 where organization_id = '10000000-0000-0000-0000-00000b170001';
 insert into public.absence_types (id, organization_id, name, counts_against_balance, counts_as_worked) values
   ('70000000-0000-0000-0000-00000b170001', '10000000-0000-0000-0000-00000b170001', 'Vacaciones B17S', true, true),
   ('70000000-0000-0000-0000-00000b170002', '10000000-0000-0000-0000-00000b170001', 'Suspensión disciplinaria', false, false);

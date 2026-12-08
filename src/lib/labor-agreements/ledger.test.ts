@@ -191,6 +191,23 @@ describe("vacationLedger", () => {
     expect(r.periods.find((p) => p.year === 2027)).toMatchObject({ used: 0, usedFromCarry: 0 });
   });
 
+  it("half a calendar carry-over day on a Saturday of a business period: the rest is not charged", () => {
+    // 2026 (calendar) leaves 0.5 day of carry-over into 2027 (business). On a Saturday the
+    // carry-over counts the day, takes its 0.5 and the other half does not count in business days.
+    const r = vacationLedger({
+      periods: [period(2026, 14, { carryoverMaxRatio: 1 }), period(2027, 14, { unit: "business" })],
+      absences: [vac("a", "2026-11-02", "2026-11-15", "end"), vac("s", "2027-06-05", "2027-06-05")],
+      adjustments: [],
+      counts: countsWith(),
+      today: "2027-07-01",
+      ledgerStart: 2026,
+    });
+    expect(r.imputations.filter((i) => i.absenceId === "s")).toEqual([
+      { absenceId: "s", year: 2027, days: 0.5, unit: "calendar", fromCarry: true },
+    ]);
+    expect(r.periods.find((p) => p.year === 2027)).toMatchObject({ used: 0, usedFromCarry: 0.5 });
+  });
+
   it("without balance the day goes negative on the newest period", () => {
     const r = vacationLedger({
       periods: [period(2026, 2)],
