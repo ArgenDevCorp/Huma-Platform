@@ -1,20 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
+import { deriveLinkToken, hashLinkToken } from "../links";
 import { buddyKitFileUrl, resolveBuddyKit, type KitPublicDeps } from "./public";
 
 vi.mock("../supabase", () => ({ createAdminClient: () => ({}) }));
 
-const TOKEN = "a".repeat(43);
+const SECRET = "kit-secret";
+const NONCE = "n".repeat(22);
+const TOKEN = await deriveLinkToken(SECRET, "buddy_kit", NONCE);
 
-function deps(data: unknown): KitPublicDeps & { calls: unknown[] } {
+/** `calls` holds the kit RPCs; the nonce lookup answers `nonce` (the issued one by default). */
+function deps(data: unknown, nonce: string | null = NONCE): KitPublicDeps & { calls: unknown[] } {
   const calls: unknown[] = [];
   return {
     calls,
     rpc: async (fn, args) => {
+      if (fn === "link_token_nonce") {
+        return { data: nonce ? { found: true, nonce } : { found: false }, error: null };
+      }
       calls.push([fn, args]);
       return { data, error: null };
     },
     logoUrl: (p) => (p ? `https://cdn/${p}` : null),
     sign: async (path, name) => ({ url: `https://storage/${path}?n=${name}`, expiresAt: "x" }),
+    linkSecret: () => SECRET,
   };
 }
 
@@ -49,6 +57,22 @@ describe("public buddy kit", () => {
       org: { displayName: "Acme", logoUrl: "https://cdn/logo.png" },
       kit: { links: [{ label: "ok", url: "https://wiki.example.com" }] },
     });
+  });
+
+  it("rejects a planted hash (nonce that does not re-derive it) before the kit RPCs", async () => {
+    // assign_onboarding_buddy stores any pair: a member plants the hash of a token they chose.
+    const planted = "P".repeat(43);
+    const d = deps({ status: "ok", objectPath: "o/x" }, NONCE);
+    expect(await resolveBuddyKit(planted, null, d)).toEqual({ status: "invalid" });
+    expect(await buddyKitFileUrl(planted, "f1", null, d)).toEqual({ status: "invalid" });
+    const unknown = deps({ status: "ok" }, null);
+    expect(await resolveBuddyKit(TOKEN, null, unknown)).toEqual({ status: "invalid" });
+    const noSecret = { ...deps({ status: "ok" }), linkSecret: () => "" };
+    expect(await resolveBuddyKit(TOKEN, null, noSecret)).toEqual({ status: "invalid" });
+    expect(d.calls).toHaveLength(0);
+    expect(unknown.calls).toHaveLength(0);
+    expect(noSecret.calls).toHaveLength(0);
+    expect(await hashLinkToken(planted)).not.toBe(await hashLinkToken(TOKEN));
   });
 
   it("maps every non-ok status to invalid except rate_limited", async () => {

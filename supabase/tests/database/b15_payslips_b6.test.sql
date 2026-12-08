@@ -8,7 +8,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(64);
+select plan(66);
 
 do $$ begin perform set_config('test.run', substr(replace(gen_random_uuid()::text, '-', ''), 1, 12), true); end $$;
 
@@ -383,6 +383,18 @@ select '10000000-0000-0000-0000-000000000001', 'signature_request', 'signature_r
 from generate_series(1, 600) g;
 select ok(private.email_daily_cap('10000000-0000-0000-0000-000000000001') >= 1100,
   'signature mails do not consume the daily cap');
+
+-- Planted links (20270121000000_link_hash_verification.sql): dispatch_payslip_items and
+-- reissue_payslip_links stored the pairs the caller chose; the Worker reads those nonces, cannot
+-- re-derive the hashes from them and answers /sign invalid (link_hash_verification.test.sql,
+-- src/server/signatures/planted-link.test.ts).
+select pg_temp.as_service();
+select is(public.link_token_nonce('signature', pg_temp.h(pg_temp.id('i1')::text)),
+  jsonb_build_object('found', true, 'nonce', pg_temp.n(pg_temp.id('i1')::text)),
+  'the Worker reads the nonce the caller passed to dispatch_payslip_items');
+select is(public.link_token_nonce('signature', pg_temp.h('re2')), jsonb_build_object('found', true, 'nonce', pg_temp.n('re2')),
+  'the Worker reads the nonce the caller passed to reissue_payslip_links');
+reset role;
 
 select * from finish();
 rollback;

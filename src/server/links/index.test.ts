@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkIssuedLink,
   deriveLinkToken,
   generateLinkNonce,
   hashLinkToken,
@@ -70,5 +71,53 @@ describe("isIssuedLinkHash (a caller-chosen hash never passes)", () => {
     expect(await isIssuedLinkHash("portal_invite", undefined, hash, SECRET)).toBe(false);
     expect(await isIssuedLinkHash("portal_invite", NONCE, hash, "")).toBe(false);
     expect(await isIssuedLinkHash("portal_invite", NONCE, "x".repeat(64), SECRET)).toBe(false);
+  });
+});
+
+describe("checkIssuedLink (use-time check before the public RPCs)", () => {
+  const lookup = (data: unknown, error: { code?: string } | null = null) => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const rpc = async (fn: string, args: Record<string, unknown>) => {
+      calls.push([fn, args]);
+      return { data, error };
+    };
+    return { rpc, calls };
+  };
+
+  it("is issued only when the stored nonce re-derives the hash", async () => {
+    const token = await deriveLinkToken(SECRET, "signature", NONCE);
+    const hash = await hashLinkToken(token);
+    const ok = lookup({ found: true, nonce: NONCE });
+    expect(await checkIssuedLink(ok.rpc, "signature", hash, () => SECRET)).toBe("issued");
+    expect(ok.calls).toEqual([
+      ["link_token_nonce", { p_purpose: "signature", p_token_hash: hash }],
+    ]);
+    // Planted: the hash of a caller-chosen token stored next to any nonce.
+    const planted = await hashLinkToken("AttackerChosenToken_0123456789abcdefghijklm");
+    expect(await checkIssuedLink(ok.rpc, "signature", planted, () => SECRET)).toBe("rejected");
+    // Same nonce, other purpose (survey token used on a signature link).
+    const survey = await hashLinkToken(await deriveLinkToken(SECRET, "survey", NONCE));
+    expect(await checkIssuedLink(ok.rpc, "signature", survey, () => SECRET)).toBe("rejected");
+  });
+
+  it("fails closed: unknown hash, null nonce, missing secret; failed on a database error", async () => {
+    const hash = await hashLinkToken(await deriveLinkToken(SECRET, "buddy_kit", NONCE));
+    const secret = () => SECRET;
+    expect(await checkIssuedLink(lookup({ found: false }).rpc, "buddy_kit", hash, secret)).toBe(
+      "rejected",
+    );
+    expect(await checkIssuedLink(lookup(null).rpc, "buddy_kit", hash, secret)).toBe("rejected");
+    expect(
+      await checkIssuedLink(lookup({ found: true, nonce: null }).rpc, "buddy_kit", hash, secret),
+    ).toBe("rejected");
+    const missing = () => {
+      throw new Error("link_secret_missing");
+    };
+    expect(
+      await checkIssuedLink(lookup({ found: true, nonce: NONCE }).rpc, "buddy_kit", hash, missing),
+    ).toBe("rejected");
+    expect(
+      await checkIssuedLink(lookup(null, { code: "XX000" }).rpc, "buddy_kit", hash, secret),
+    ).toBe("failed");
   });
 });

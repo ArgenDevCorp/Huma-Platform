@@ -111,7 +111,7 @@ create or replace function pg_temp.checklist(done boolean) returns jsonb languag
     'hiddenStepIds', jsonb_build_array(3), 'hiddenPhaseIds', jsonb_build_array());
 $$;
 
-select plan(58);
+select plan(59);
 
 -- ---------------------------------------------------------------- structure
 select ok((select bool_and(relrowsecurity and relforcerowsecurity) from pg_class
@@ -311,6 +311,14 @@ select pg_temp.logout();
 select ok(pg_temp.live() = 0 and pg_temp.audits('onboarding_buddy.assigned') = 2 and pg_temp.audits('onboarding_buddy.ended') = 1
   and pg_temp.audits('onboarding_buddy_kit.saved') = 1 and pg_temp.audits('onboarding_buddy_kit.file_added') = 1
   and pg_temp.audits('onboarding_buddy_kit.file_downloaded') = 1, 'every write is audited');
+
+-- Planted link (20270121000000_link_hash_verification.sql): assign_onboarding_buddy stored the
+-- pair the caller chose; the Worker reads that nonce, cannot re-derive the hash from it and
+-- answers /k invalid (link_hash_verification.test.sql, src/server/buddy/public.test.ts).
+select pg_temp.as_service();
+select is(public.link_token_nonce('buddy_kit', pg_temp.h('tok2')), jsonb_build_object('found', true, 'nonce', pg_temp.n(2)),
+  'the Worker reads the nonce the caller passed to assign_onboarding_buddy');
+reset role;
 
 select * from finish();
 rollback;

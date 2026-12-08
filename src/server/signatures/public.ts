@@ -27,7 +27,7 @@ import { logoPublicUrl } from "../admin/branding";
 import { sendSoon } from "../email/send-now";
 import { serverEnv } from "../env";
 import { signDownload } from "../files/storage";
-import { hashLinkToken } from "../links";
+import { checkIssuedLink, hashLinkToken } from "../links";
 import { hashSignatureOtp, newSignatureOtp } from "../links/otp";
 import { createAdminClient } from "../supabase";
 import { SignatureError } from "./errors";
@@ -77,14 +77,27 @@ async function call(
   return obj(data);
 }
 
+/**
+ * The stored nonce must re-derive this hash: send_document_for_signature, issue_signature_link,
+ * send_generated_document_for_signature and dispatch/reissue of payslips are callable by
+ * `authenticated` and store any hash they are given. Checked before every public RPC.
+ */
+async function issued(deps: PublicDeps, tokenHash: string): Promise<boolean> {
+  const check = await checkIssuedLink(deps.rpc, "signature", tokenHash, deps.linkSecret);
+  if (check === "failed") throw new SignatureError("failed");
+  return check === "issued";
+}
+
 export async function resolveSignature(
   token: string,
   ip: string | null,
   deps: PublicDeps = defaultPublicDeps(),
 ): Promise<ResolvedSignature> {
   if (!SIGNATURE_TOKEN.test(token)) return { status: "invalid" };
+  const tokenHash = await hashLinkToken(token);
+  if (!(await issued(deps, tokenHash))) return { status: "invalid" };
   const r = await call(deps, "signature_resolve", {
-    p_token_hash: await hashLinkToken(token),
+    p_token_hash: tokenHash,
     p_ip: ip,
   });
   const status = str(r.status);
@@ -141,8 +154,10 @@ export async function viewSignatureDocument(
   deps: PublicDeps = defaultPublicDeps(),
 ): Promise<ViewDocumentResult> {
   if (!SIGNATURE_TOKEN.test(token)) return { status: "invalid" };
+  const tokenHash = await hashLinkToken(token);
+  if (!(await issued(deps, tokenHash))) return { status: "invalid" };
   const r = await call(deps, "signature_view_document", {
-    p_token_hash: await hashLinkToken(token),
+    p_token_hash: tokenHash,
     p_ip: client.ip,
     p_user_agent: ua(client.userAgent),
   });
@@ -161,8 +176,10 @@ export async function downloadSignatureEvidence(
   deps: PublicDeps = defaultPublicDeps(),
 ): Promise<EvidenceDownloadResult> {
   if (!SIGNATURE_TOKEN.test(token)) return { status: "invalid" };
+  const tokenHash = await hashLinkToken(token);
+  if (!(await issued(deps, tokenHash))) return { status: "invalid" };
   const r = await call(deps, "signature_evidence_file", {
-    p_token_hash: await hashLinkToken(token),
+    p_token_hash: tokenHash,
     p_ip: client.ip,
   });
   const status = str(r.status);
@@ -198,6 +215,7 @@ export async function requestSignatureOtp(
     return { status: "link_secret_missing" };
   }
   const tokenHash = await hashLinkToken(token);
+  if (!(await issued(deps, tokenHash))) return { status: "invalid" };
   const otp = await newSignatureOtp(secret, tokenHash);
   const r = await call(deps, "signature_request_otp", {
     p_token_hash: tokenHash,
@@ -234,6 +252,7 @@ export async function verifySignatureOtp(
 ): Promise<VerifyOtpResult> {
   if (!SIGNATURE_TOKEN.test(token)) return { status: "invalid" };
   const tokenHash = await hashLinkToken(token);
+  if (!(await issued(deps, tokenHash))) return { status: "invalid" };
   const r = await call(deps, "signature_verify_otp", {
     p_token_hash: tokenHash,
     p_otp_hash: await hashSignatureOtp(tokenHash, code),
@@ -276,7 +295,8 @@ export async function signDocument(
 ): Promise<SignResult> {
   if (!SIGNATURE_TOKEN.test(input.token)) return { status: "invalid" };
   // Rebuild the consent text from database values with the same function as the page: what is
-  // stored is exactly what was shown, never a text the client made up.
+  // stored is exactly what was shown, never a text the client made up. resolveSignature also
+  // rejects a link whose stored nonce does not re-derive the hash (issued()).
   const resolved = await resolveSignature(input.token, client.ip, deps);
   if (resolved.status !== "pending") return { status: resolved.status };
   // B15: text and version follow the kind read from the database (decision 29).
@@ -333,8 +353,10 @@ export async function declineDocument(
   deps: PublicDeps = defaultPublicDeps(),
 ): Promise<DeclineResult> {
   if (!SIGNATURE_TOKEN.test(token)) return { status: "invalid" };
+  const tokenHash = await hashLinkToken(token);
+  if (!(await issued(deps, tokenHash))) return { status: "invalid" };
   const r = await call(deps, "signature_decline", {
-    p_token_hash: await hashLinkToken(token),
+    p_token_hash: tokenHash,
     p_reason: reason,
     p_ip: client.ip,
     p_user_agent: ua(client.userAgent),
