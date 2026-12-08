@@ -246,7 +246,7 @@ select ok(not exists (select 1 from public.audit_log where action like 'coverage
 -- ---------------------------------------------------------------- 6. private functions
 select ok(not has_function_privilege('authenticated', 'private.coverage_grid(uuid, date, date, public.coverage_group_kind, uuid, uuid, uuid, uuid)', 'execute')
   and not has_function_privilege('anon', 'private.coverage_off_days(uuid, date, date, uuid[])', 'execute')
-  and not has_function_privilege('authenticated', 'private.coverage_absence_impact(uuid, uuid, date, date, public.absence_half_day, uuid, uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'private.coverage_absence_impact(uuid, uuid, date, date, public.absence_half_day, uuid, uuid, boolean)', 'execute')
   and not has_function_privilege('authenticated', 'private.coverage_blocking_blackouts(uuid, uuid, uuid, date, date)', 'execute'),
   'private.coverage_* not executable by authenticated or anon');
 

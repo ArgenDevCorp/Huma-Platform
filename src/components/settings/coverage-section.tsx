@@ -498,6 +498,8 @@ function BlackoutDialog({
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
+            // Enter while saving must not create the key date twice.
+            if (save.isPending) return;
             setError(null);
             if (badRange || tooLong) return;
             if (!d.all && d.departmentIds.length === 0)

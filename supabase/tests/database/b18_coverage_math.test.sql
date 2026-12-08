@@ -22,8 +22,11 @@ insert into public.organizations (id, name, slug) values
 insert into public.memberships (id, organization_id, user_id, role) values
   ('20000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'owner'),
   ('20000000-0000-0000-0000-0000000000a4', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a4', 'member');
+-- a4 also holds calendar:view: a writer only (records:edit alone) gets the employee's own
+-- absences hidden (b18_security_fixes), and the math below checks already_absent.
 insert into public.module_permissions (membership_id, module, access) values
-  ('20000000-0000-0000-0000-0000000000a4', 'records', 'edit');
+  ('20000000-0000-0000-0000-0000000000a4', 'records', 'edit'),
+  ('20000000-0000-0000-0000-0000000000a4', 'calendar', 'view');
 
 -- Departments A..F and S (simulation), ten people each: employee id 5000..00<dept><nn>.
 insert into public.departments (id, organization_id, name)
