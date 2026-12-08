@@ -53,6 +53,7 @@ import {
   type OrgRecord,
   type SensitiveMode,
 } from "./data";
+import { writeAudit } from "../auth/audit";
 import { DocTemplateError, failDoc, resetDocResponseStatus } from "./errors";
 import { cleanBody, getDocTemplateVersion, liveBlocks, getGenerationJob } from "./service";
 
@@ -82,6 +83,12 @@ export type GenDeps = {
   loadLogo: (path: string | null) => Promise<LogoResult>;
   blocks: (ctx: PeopleContext) => Promise<Record<string, string>>;
   rateLimit: (scope: string, subject: string, max: number) => Promise<boolean>;
+  /** Decision 11: a decryption that did not reach `document.generated` is still audited. */
+  auditDecrypt: (
+    ctx: PeopleContext,
+    employeeId: string,
+    meta: { versionId: string; mode: GenerationMode; outcome: string },
+  ) => Promise<void>;
 };
 
 function linkSecret(): string {
@@ -108,6 +115,15 @@ export const defaultGenDeps: GenDeps = {
   blocks: liveBlocks,
   rateLimit: (scope, subject, max) =>
     consumeRateLimit(createAdminClient(), scope, subject, [{ max, windowSeconds: 3600 }]),
+  auditDecrypt: (ctx, employeeId, meta) =>
+    writeAudit({
+      organizationId: ctx.orgId,
+      actorUserId: ctx.userId,
+      action: "employee_sensitive.viewed",
+      targetType: "employee",
+      targetId: employeeId,
+      metadata: { source: "document_generation", ...meta },
+    }),
 };
 
 // ---------------------------------------------------------------------------
@@ -428,7 +444,12 @@ export type GenerateOneResult = {
   pages: number;
 };
 
-/** Generates and registers one document. `g` and `rec` come preloaded in a chunk. */
+/**
+ * Generates and registers one document. `g` and `rec` come preloaded in a chunk; `rec` never
+ * carries decrypted values (presence only): DNI/CUIL are opened here, per document, after every
+ * check that presence data can answer (decision 11), and a decryption that does not end in
+ * `document.generated` leaves `employee_sensitive.viewed`.
+ */
 export async function generateOne(
   ctx: PeopleContext,
   input: GenerateOneInput,
@@ -448,72 +469,107 @@ export async function generateOne(
   const fieldValues = checkFieldValues(g.version, input.values, allowBlank);
   const content = contentFor(g.version, input.locale);
   const used = usedKeys(content, g.blocks);
-  const values = employeeValues(rec, g.org, g.version, input.locale, used, g.today, fieldValues);
-  const missing = findMissing(used, values);
-  if (missing.length && !allowBlank) throw new DocTemplateError("missing_values", missing);
-  const unsupported = findUnsupported(used, values, unsupportedChars);
-  if (unsupported.length) throw new DocTemplateError("unsupported_characters", unsupported);
+  const checked = (r: EmployeeRecord) => {
+    const vals = employeeValues(r, g.org, g.version, input.locale, used, g.today, fieldValues);
+    const miss = findMissing(used, vals);
+    if (miss.length && !allowBlank) throw new DocTemplateError("missing_values", miss);
+    const unsupported = findUnsupported(used, vals, unsupportedChars);
+    if (unsupported.length) throw new DocTemplateError("unsupported_characters", unsupported);
+    return { values: vals, missing: miss };
+  };
+  // Presence data first: DNI and CUIL are ASCII, so missing / unsupported answer the same.
+  let { values, missing } = checked(rec);
 
-  const docId = input.requestId ?? crypto.randomUUID();
-  const title = fillTitle(content.title, values).slice(0, 200) || g.template.name;
-  const pdf = await render(
-    deps,
-    renderInput(g, input.locale, docId, title, values, new Set(missing), input.mode),
-  );
-  const upload: ValidatedUpload = {
-    id: crypto.randomUUID(),
-    bytes: pdf.bytes,
-    type: "pdf",
-    mime: "application/pdf",
-    ext: "pdf",
-    originalName: sanitizeFileName(title, "pdf"),
-    sizeBytes: pdf.bytes.length,
-    sha256: await sha256Hex(pdf.bytes),
-    scanStatus: "skipped",
-  };
-  const variables = used.filter((k) => variableClass(k) !== "unknown").slice(0, 60);
-  const path =
-    input.mode === "save"
-      ? employeeObjectPath(ctx.orgId, rec.id, upload.id)
-      : documentObjectPath(ctx.orgId, upload.id);
-  const common = {
-    p_org: ctx.orgId,
-    p_id: docId,
-    p_version: g.version.id,
-    p_locale: input.locale,
-    p_employee: rec.id,
-    p_title: title,
-    p_variables: variables,
-    p_file: rpcFile(upload),
-    p_job_item: input.jobItemId ?? null,
-    p_ip: ctx.ip,
-  };
-  const link = input.mode === "sign" ? await deps.newLink() : null;
-  try {
-    const result = await storeThenCommit(deps, upload, path, async () => {
-      if (input.mode === "save") {
-        const { error } = await ctx.db.rpc("register_generated_document", common);
-        if (error) failDoc(error, "register_generated_document");
-        return { documentId: null as string | null, outboxIds: [] as string[] };
-      }
-      const { data, error } = await ctx.db.rpc("send_generated_document_for_signature", {
-        ...common,
-        p_link: { tokenNonce: link!.nonce, tokenHash: link!.tokenHash },
-        p_sign: input.jobItemId ? null : (input.sign ?? null),
-      });
-      if (error) failDoc(error, "send_generated_document_for_signature");
-      const out = (data ?? {}) as { documentId?: string; outboxIds?: string[] };
-      return { documentId: out.documentId ?? null, outboxIds: out.outboxIds ?? [] };
+  let full = rec;
+  if (g.version.usesSensitive) {
+    const opened = await deps.loadEmployees(ctx, [rec.id], {
+      personal: needsPersonal(g.version, g.blocks),
+      sensitive: "decrypt",
     });
-    // Individual sign: send the mail now. Batches leave it to the cron drain (decision 27).
-    if (!input.jobItemId && result.outboxIds[0]) await deps.sendSoon(result.outboxIds[0]);
-    return { id: docId, documentId: result.documentId, alreadyDone: false, pages: pdf.pages };
-  } catch (error) {
-    if (error instanceof DocTemplateError && error.code === "already_done" && input.requestId) {
-      resetDocResponseStatus();
-      return { id: docId, documentId: null, alreadyDone: true, pages: pdf.pages };
+    full = opened.get(rec.id) ?? rec;
+  }
+  let outcome = "failed";
+  let committed = false;
+  try {
+    if (full !== rec) {
+      if (full.decryptErrors.length) {
+        console.error("doctemplates.decrypt_failed", { employeeId: rec.id });
+        throw new DocTemplateError("decrypt_failed");
+      }
+      ({ values, missing } = checked(full));
     }
+
+    const docId = input.requestId ?? crypto.randomUUID();
+    const title = fillTitle(content.title, values).slice(0, 200) || g.template.name;
+    const pdf = await render(
+      deps,
+      renderInput(g, input.locale, docId, title, values, new Set(missing), input.mode),
+    );
+    const upload: ValidatedUpload = {
+      id: crypto.randomUUID(),
+      bytes: pdf.bytes,
+      type: "pdf",
+      mime: "application/pdf",
+      ext: "pdf",
+      originalName: sanitizeFileName(title, "pdf"),
+      sizeBytes: pdf.bytes.length,
+      sha256: await sha256Hex(pdf.bytes),
+      scanStatus: "skipped",
+    };
+    const variables = used.filter((k) => variableClass(k) !== "unknown").slice(0, 60);
+    const path =
+      input.mode === "save"
+        ? employeeObjectPath(ctx.orgId, rec.id, upload.id)
+        : documentObjectPath(ctx.orgId, upload.id);
+    const common = {
+      p_org: ctx.orgId,
+      p_id: docId,
+      p_version: g.version.id,
+      p_locale: input.locale,
+      p_employee: rec.id,
+      p_title: title,
+      p_variables: variables,
+      p_file: rpcFile(upload),
+      p_job_item: input.jobItemId ?? null,
+      p_ip: ctx.ip,
+    };
+    const link = input.mode === "sign" ? await deps.newLink() : null;
+    try {
+      const result = await storeThenCommit(deps, upload, path, async () => {
+        if (input.mode === "save") {
+          const { error } = await ctx.db.rpc("register_generated_document", common);
+          if (error) failDoc(error, "register_generated_document");
+          return { documentId: null as string | null, outboxIds: [] as string[] };
+        }
+        const { data, error } = await ctx.db.rpc("send_generated_document_for_signature", {
+          ...common,
+          p_link: { tokenNonce: link!.nonce, tokenHash: link!.tokenHash },
+          p_sign: input.jobItemId ? null : (input.sign ?? null),
+        });
+        if (error) failDoc(error, "send_generated_document_for_signature");
+        const out = (data ?? {}) as { documentId?: string; outboxIds?: string[] };
+        return { documentId: out.documentId ?? null, outboxIds: out.outboxIds ?? [] };
+      });
+      // The RPC wrote `document.generated` (with usesSensitive) in the same transaction.
+      committed = true;
+      // Individual sign: send the mail now. Batches leave it to the cron drain (decision 27).
+      if (!input.jobItemId && result.outboxIds[0]) await deps.sendSoon(result.outboxIds[0]);
+      return { id: docId, documentId: result.documentId, alreadyDone: false, pages: pdf.pages };
+    } catch (error) {
+      if (error instanceof DocTemplateError && error.code === "already_done" && input.requestId) {
+        outcome = "already_done";
+        resetDocResponseStatus();
+        return { id: docId, documentId: null, alreadyDone: true, pages: pdf.pages };
+      }
+      throw error;
+    }
+  } catch (error) {
+    if (error instanceof DocTemplateError) outcome = error.code;
     throw error;
+  } finally {
+    if (full.decrypted && !committed) {
+      await deps.auditDecrypt(ctx, rec.id, { versionId: g.version.id, mode: input.mode, outcome });
+    }
   }
 }
 
@@ -530,9 +586,10 @@ export async function generateDocument(
   const g = await genContext(ctx, input.versionId, deps, { logo: true });
   if (g.template.archived) throw new DocTemplateError("template_archived");
   if (g.template.currentVersionId !== g.version.id) throw new DocTemplateError("not_published");
+  // Presence only: generateOne opens DNI/CUIL after the checks (decision 11).
   const records = await deps.loadEmployees(ctx, [input.employeeId], {
     personal: needsPersonal(g.version, g.blocks),
-    sensitive: sensitiveMode(g.version, true),
+    sensitive: sensitiveMode(g.version, false),
   });
   return generateOne(
     ctx,
@@ -578,6 +635,14 @@ export type ChunkItemResult = {
   errorCode: string | null;
 };
 
+/** RPC answers about the item's or job's state, not about this attempt (private.doc_lock_item). */
+const STATE_CODES: ReadonlySet<string> = new Set([
+  "already_done",
+  "item_not_pending",
+  "job_closed",
+  "job_expired",
+]);
+
 export async function runGenerationChunk(
   ctx: PeopleContext,
   input: { jobId: string; items: ChunkItemInput[]; allowBlank?: boolean },
@@ -596,10 +661,23 @@ export async function runGenerationChunk(
     .map((c) => byId.get(c.itemId))
     .filter((i) => i?.status === "pending")
     .map((i) => i!.employeeId);
+  // Presence only: generateOne opens DNI/CUIL per item, so an item left for the next chunk
+  // (time budget) is never decrypted (decision 11).
   const records = await deps.loadEmployees(ctx, pendingIds, {
     personal: needsPersonal(g.version, g.blocks),
-    sensitive: sensitiveMode(g.version, true),
+    sensitive: sensitiveMode(g.version, false),
   });
+  // The item's real state after the RPC refused it (another tab or person cancelled the job,
+  // marked the item failed or generated it): read once per change, never assumed.
+  let fresh: Map<string, (typeof job.items)[number]> | null = null;
+  const currentItem = async (id: string) => {
+    if (!fresh) {
+      const again = await getGenerationJob(ctx, input.jobId);
+      fresh = new Map(again.items.map((i) => [i.id, i]));
+    }
+    return fresh.get(id);
+  };
+  let closed = false;
   const start = now();
   const out: ChunkItemResult[] = [];
   for (const c of chunk) {
@@ -610,6 +688,16 @@ export async function runGenerationChunk(
     }
     if (item.status !== "pending") {
       out.push({ itemId: item.id, status: item.status, errorCode: item.errorCode });
+      continue;
+    }
+    if (closed) {
+      // The job closed during this chunk: report, do not generate.
+      const cur = await currentItem(item.id);
+      out.push({
+        itemId: item.id,
+        status: cur?.status ?? "pending",
+        errorCode: cur?.errorCode ?? null,
+      });
       continue;
     }
     if (now() - start > CHUNK_BUDGET_MS) {
@@ -640,11 +728,16 @@ export async function runGenerationChunk(
       });
     } catch (error) {
       const code = error instanceof DocTemplateError ? error.code : "failed";
-      if (code === "already_done") {
+      if (STATE_CODES.has(code)) {
+        // Not a failure of this item: the RPC found it already handled or the job closed.
+        if (code === "job_closed" || code === "job_expired") closed = true;
+        fresh = null;
+        const cur = await currentItem(item.id);
+        const status = cur?.status ?? "pending";
         out.push({
           itemId: item.id,
-          status: job.mode === "save" ? "generated" : "sent",
-          errorCode: null,
+          status,
+          errorCode: status === "pending" ? code : (cur?.errorCode ?? null),
         });
         continue;
       }
@@ -656,8 +749,17 @@ export async function runGenerationChunk(
         p_code: code,
         p_ip: ctx.ip,
       });
-      if (markError)
+      if (markError) {
         console.error("doctemplates.mark_failed_error", { itemId: item.id, code: markError.code });
+        // Not marked (job closed meanwhile, or handled elsewhere): report what the job says.
+        fresh = null;
+        const cur = await currentItem(item.id);
+        if (cur && cur.status !== "pending") {
+          if (cur.status === "skipped") closed = true;
+          out.push({ itemId: item.id, status: cur.status, errorCode: cur.errorCode });
+          continue;
+        }
+      }
       out.push({ itemId: item.id, status: "failed", errorCode: code });
     }
   }

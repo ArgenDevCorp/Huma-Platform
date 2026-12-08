@@ -44,6 +44,8 @@ export default {
   continue: "Continue",
   cancelJob: "Cancel batch",
   done: "Done: {ok} generated, {failed} failed.",
+  doneSkipped:
+    "Done: {ok} generated, {failed} failed, {skipped} not generated because the batch was cancelled.",
   expired: "The batch expired: create a new one.",
   openJobs: "Unfinished batches",
   close: "Close",
