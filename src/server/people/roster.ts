@@ -84,7 +84,8 @@ export function toSensitive(r: Raw): EmployeeSensitive {
 
 /**
  * Reads every page of a query (PostgREST caps responses at `max_rows`). `page(from, to)`
- * must apply a stable order. Stops on a short page; throws past `cap` rows.
+ * must apply a stable order. Stops on a short page; returns up to `cap` rows and throws only
+ * when there are more (the last request asks for at most one row past `cap`).
  */
 export async function fetchAllPages<T>(
   page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
@@ -92,15 +93,16 @@ export async function fetchAllPages<T>(
 ): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
+    const to = Math.min(from + PAGE - 1, cap);
+    const { data, error } = await page(from, to);
     if (error) failDb(error as Parameters<typeof failDb>[0], "paged read");
     const rows = data ?? [];
     out.push(...rows);
-    if (rows.length < PAGE) return out;
-    if (out.length >= cap) {
+    if (out.length > cap) {
       console.error("people: roster hard cap reached", cap);
       throw new PeopleError("failed");
     }
+    if (rows.length < to - from + 1) return out;
   }
 }
 

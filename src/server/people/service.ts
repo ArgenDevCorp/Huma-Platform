@@ -34,7 +34,7 @@ import type {
   RosterRow,
 } from "@/lib/people/types";
 import { orgToday } from "@/lib/org-today";
-import { writeAudit } from "../auth/audit";
+import { writeAudit, writeAuditOrFail } from "../auth/audit";
 import { appUrl } from "../invitations/service";
 import { generateInviteToken, hashInviteToken } from "../invitations/tokens";
 import { sendSoon } from "../email/send-now";
@@ -277,17 +277,27 @@ export async function listPeoplePage(ctx: PeopleContext, input: z.output<typeof 
   return { ...page, rows: page.rows.map((r) => redactRosterRow(r, v)) };
 }
 
+/**
+ * Audit for reads that hand data to the caller (decrypted values, CSV): fail closed, so the data
+ * is never returned without its audit_log entry (B22 security fixes).
+ */
+async function auditDataRead(entry: Parameters<typeof writeAuditOrFail>[0]): Promise<void> {
+  try {
+    await writeAuditOrFail(entry);
+  } catch {
+    throw new PeopleError("failed");
+  }
+}
+
 /** B22 CSV rows (decision 20): redacted and audited without personal data. */
 export async function exportPeople(ctx: PeopleContext, input: PeopleQuery) {
   const v = peopleVisibility(ctx.access);
   assertPeopleQueryAllowed(input, v);
-  const rows = (await readSorted(ctx, input, EXPORT_CAP))
-    .slice(0, EXPORT_CAP)
-    .map((r) => redactRosterRow(r, v));
+  const rows = (await readSorted(ctx, input, EXPORT_CAP)).map((r) => redactRosterRow(r, v));
   const filters = Object.entries(input.filters)
     .filter(([, value]) => value !== undefined && value !== "")
     .map(([key]) => key);
-  await writeAudit({
+  await auditDataRead({
     organizationId: ctx.orgId,
     actorUserId: ctx.userId,
     action: "people.exported",
@@ -449,7 +459,7 @@ export async function getEmployeeDetail(
     }
   }
   if (sensitiveOut) {
-    await writeAudit({
+    await auditDataRead({
       organizationId: ctx.orgId,
       actorUserId: ctx.userId,
       action: "employee_sensitive.viewed",
@@ -706,10 +716,14 @@ function withoutEncryptedDraftKeys(payload: DraftPayload): DraftPayload {
   return out;
 }
 
+/** Draft keys the pending-drafts list shows; the rest only travel through getDraft. */
+const DRAFT_SUMMARY_KEYS = ["firstName", "lastName", "role"] as const;
+
+/**
+ * Pending drafts as summaries (B22 security fixes): name and role only. Never opens envelopes
+ * nor returns sensitive keys (not even legacy plaintext); resuming one goes through getDraft.
+ */
 export async function listDrafts(ctx: PeopleContext): Promise<{ drafts: DraftRow[] }> {
-  const canSeeSensitive = meets(ctx.access, ["records"], "edit");
-  // `payload` is not readable through the table: the RPC strips the sensitive keys itself
-  // for callers without records:edit (sanitizeDraft below is a second pass).
   const rows = await fetchAllPages<Raw>(
     (from, to) =>
       ctx.db.rpc("list_employee_drafts", { p_org: ctx.orgId }).range(from, to) as PromiseLike<{
@@ -717,34 +731,63 @@ export async function listDrafts(ctx: PeopleContext): Promise<{ drafts: DraftRow
         error: unknown;
       }>,
   );
-  // Envelopes are opened only for records editors (the RPC already removed them for the rest)
-  // and never reach the browser: without keys, those keys are dropped.
-  let ring: Promise<OrgKeyring | null> | null = null;
-  let unavailable = false;
-  const drafts: DraftRow[] = [];
-  for (const r of rows) {
-    const id = String(r.id);
-    let payload = sanitizeDraft((r.payload ?? {}) as DraftPayload, canSeeSensitive);
-    if (draftHasEnvelopes(payload)) {
-      if (!unavailable) {
-        try {
-          ring ??= orgKeyring(ctx);
-          payload = await openDraft(ctx.orgId, id, payload, reloadingLookup(ctx, await ring));
-        } catch (error) {
-          if (!isEncryptionUnavailable(error)) throw error;
-          unavailable = true;
-        }
-      }
-      if (unavailable) payload = withoutEncryptedDraftKeys(payload);
+  const drafts = rows.map((r) => {
+    const stored = (r.payload ?? {}) as DraftPayload;
+    const payload: DraftPayload = {};
+    for (const k of DRAFT_SUMMARY_KEYS) {
+      if (typeof stored[k] === "string") payload[k] = stored[k];
     }
-    drafts.push({
-      id,
+    return {
+      id: String(r.id),
       payload,
       createdAt: String(r.created_at),
       updatedAt: String(r.updated_at),
+    };
+  });
+  return { drafts };
+}
+
+/**
+ * One whole draft, to resume it in the wizard. `payload` is not readable through the table: the
+ * RPC checks access, scopes to the org and strips the sensitive keys for callers without
+ * records:edit (sanitizeDraft below is a second pass). Envelopes are opened only for records
+ * editors and each opening writes `employee_draft.viewed` (field names only) before returning.
+ */
+export async function getDraft(ctx: PeopleContext, id: string): Promise<DraftRow> {
+  const canSeeSensitive = meets(ctx.access, ["records"], "edit");
+  const { data: r, error } = await (ctx.db
+    .rpc("list_employee_drafts", { p_org: ctx.orgId })
+    .eq("id", id)
+    .maybeSingle() as PromiseLike<{ data: Raw | null; error: unknown }>);
+  if (error) failDb(error as Parameters<typeof failDb>[0], "list_employee_drafts");
+  if (!r) throw new PeopleError("not_found");
+  let payload = sanitizeDraft((r.payload ?? {}) as DraftPayload, canSeeSensitive);
+  if (draftHasEnvelopes(payload)) {
+    try {
+      const ring = await orgKeyring(ctx);
+      payload = await openDraft(ctx.orgId, id, payload, reloadingLookup(ctx, ring));
+    } catch (error) {
+      if (!isEncryptionUnavailable(error)) throw error;
+      payload = withoutEncryptedDraftKeys(payload);
+    }
+  }
+  const fields = ENCRYPTED_DRAFT_KEYS.filter((k) => emptyToNull(payload[k]) !== null);
+  if (canSeeSensitive && fields.length > 0) {
+    await auditDataRead({
+      organizationId: ctx.orgId,
+      actorUserId: ctx.userId,
+      action: "employee_draft.viewed",
+      targetType: "employee_draft",
+      targetId: id,
+      metadata: { fields },
     });
   }
-  return { drafts };
+  return {
+    id: String(r.id),
+    payload,
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  };
 }
 
 export async function saveDraft(

@@ -139,6 +139,12 @@ type Form = {
 /** A saved wizard draft (server row): the form without file blobs, plus its id. */
 export type Draft = Form & { id: string; updatedAt: string };
 
+/** A pending-drafts list entry: the server only sends name and role. */
+type DraftSummary = Partial<Pick<Form, "firstName" | "lastName" | "role">> & {
+  id: string;
+  updatedAt: string;
+};
+
 /** Who may do what in the wizard (design 2.2: sensitive data needs records:edit). */
 function wizardAccess(access: ModuleAccess) {
   return {
@@ -1478,11 +1484,13 @@ export function PendingDrafts() {
 function PendingDraftsList() {
   const { t } = useT();
   const actions = usePeopleActions();
-  const { drafts } = useEmployeeDrafts<Draft>();
+  // The list only carries name and role (B22 security fixes); "Continue" loads the whole draft.
+  const { drafts } = useEmployeeDrafts<DraftSummary>();
   const [editing, setEditing] = useState<Draft | null>(null);
-  const [removing, setRemoving] = useState<Draft | null>(null);
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<DraftSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const draftName = (d: Draft) =>
+  const draftName = (d: DraftSummary) =>
     `${d.firstName ?? ""} ${d.lastName ?? ""}`.trim() || t("newHire.drafts.noName");
   if (!drafts.length && !editing) return null;
   return (
@@ -1509,7 +1517,25 @@ function PendingDraftsList() {
                   size="sm"
                   variant="outline"
                   className="gap-1.5"
-                  onClick={() => setEditing(d)}
+                  disabled={loadingId !== null}
+                  onClick={async () => {
+                    // Wait for the whole draft: saving from the summary would drop its sensitive keys.
+                    setLoadingId(d.id);
+                    try {
+                      const full = await actions.loadDraft(d.id);
+                      setEditing({
+                        ...full.payload,
+                        id: full.id,
+                        updatedAt: full.updatedAt,
+                      } as Draft);
+                    } catch (error) {
+                      const code =
+                        error instanceof PeopleActionError ? error.code : peopleErrorCode(error);
+                      toast.error(t(`people.errors.${code}`));
+                    } finally {
+                      setLoadingId(null);
+                    }
+                  }}
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   {t("newHire.drafts.continue")}

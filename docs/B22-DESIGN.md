@@ -134,3 +134,21 @@ solo, Líder con `payroll:view` + `absences:view`, usuario de dos empresas).
   por API con `records:view`; `birth_date` y `gender` para cualquier módulo de personas; el CSV sin
   rate limit (auditado). El diálogo de edición guarda el detalle descifrado en la caché de React
   Query hasta `gcTime` (5 min) después de cerrarse (anterior a B22, se borra al cambiar de usuario).
+
+### 8.1 Arreglos de la segunda revisión de seguridad (2026-12-08)
+
+- Borradores del alta: la lista Personas descifraba DNI, CUIL y contactos de emergencia de todos
+  los borradores al montar (y en cada refetch o invalidación), sin auditar, para mostrar solo
+  nombres. Ahora `listDrafts` devuelve solo `firstName`, `lastName` y `role` y no toca claves;
+  "Continuar" llama a `getDraftFn` (POST, sin caché), que abre un solo borrador y, si devuelve
+  sensibles, escribe `employee_draft.viewed` con los nombres de campo.
+- Auditoría que falla cerrado: `employee_sensitive.viewed`, `people.exported` y
+  `employee_draft.viewed` usan `writeAuditOrFail`; si el insert falla, la respuesta es `failed`
+  y los datos no salen.
+- `fetchAllPages` devolvía `failed` con exactamente `cap` filas (10.000 en el CSV); ahora pide como
+  mucho una fila más allá del tope y solo falla si existe.
+- Aceptado y documentado (sin cambio de código): `people.exported` es una señal de intención del
+  botón CSV, no un control contra la extracción. `listRosterFn` (cualquier miembro, usado por el
+  loader de `/dashboard` y los KPIs) y `listPeoplePageFn` (hasta 100 filas por página) devuelven las
+  mismas filas redactadas sin registro. Convertirlo en control exige sacar la lista Personas de
+  `usePayrollModel` y achicar el roster global (fuera del alcance de este arreglo).

@@ -11,6 +11,7 @@ import {
   completeOffboardingFn,
   completeOnboardingFn,
   deleteDraftFn,
+  getDraftFn,
   hireEmployeeFn,
   issuePreboardingLinkFn,
   preboardingLinkStatusFn,
@@ -109,6 +110,14 @@ export function usePeopleActions() {
       saveDraft: (payload: DraftPayload, draftId?: string) =>
         run(() => saveDraftFn({ data: { id: draftId, payload } })),
       removeDraft: (id: string) => run(() => deleteDraftFn({ data: { id } })),
+      /** Whole draft to resume it (audited decrypt): a read, so nothing is invalidated. */
+      loadDraft: async (id: string) => {
+        try {
+          return await getDraftFn({ data: { id } });
+        } catch (error) {
+          throw new PeopleActionError(peopleErrorCode(error), { cause: error });
+        }
+      },
       /**
        * Issues a new preboarding link (older live links keep working, up to 5).
        * `collectSensitive` omitted = the server default (issuer has records:edit); `send` also
