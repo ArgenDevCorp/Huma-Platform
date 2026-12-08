@@ -8,8 +8,10 @@
 import { countDays, dayNumber, type DaySet } from "@/lib/holidays/day-set";
 import type { HalfDay } from "@/lib/absences/vacation-balance";
 import {
+  periodRule,
   personLedger,
   previewAgainstLedger,
+  type NonWorkedByYear,
   type PersonAbsence,
   type PersonInput,
 } from "@/lib/absences/period-balance";
@@ -45,7 +47,27 @@ export type BalanceInputs = {
   pending: Pending[];
   ledgerStart: number;
   daysOff: DaySet;
+  /** Not-worked days per year and ISO weekday (art. 151), without the dated rows. */
+  nonWorkedByYear?: NonWorkedByYear;
 };
+
+function parseNonWorked(v: unknown): NonWorkedByYear | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = new Map<number, number[]>();
+  for (const row of v as Raw[]) {
+    const year = Number(row.year);
+    const weekday = Number(row.weekday);
+    const days = Number(row.days);
+    if (!Number.isInteger(year) || !Number.isInteger(weekday) || weekday < 1 || weekday > 7) {
+      continue;
+    }
+    if (!Number.isFinite(days)) continue;
+    const arr = out.get(year) ?? [0, 0, 0, 0, 0, 0, 0, 0];
+    arr[weekday] = round2(arr[weekday] + days);
+    out.set(year, arr);
+  }
+  return out;
+}
 
 export function parseBalanceInputs(raw: unknown): BalanceInputs | null {
   if (!raw || typeof raw !== "object") return null;
@@ -94,6 +116,7 @@ export function parseBalanceInputs(raw: unknown): BalanceInputs | null {
     person,
     daysOff,
     ledgerStart: Number(r.ledgerStartYear ?? 2026),
+    nonWorkedByYear: parseNonWorked(r.nonWorked),
     absences: arr(r.absences).map((a) => ({
       id: String(a.id),
       startOn: String(a.startOn),
@@ -136,6 +159,7 @@ function ledgerFor(
     ledgerStart: inp.ledgerStart,
     toYear,
     today,
+    nonWorkedByYear: inp.nonWorkedByYear,
   });
 }
 
@@ -183,8 +207,11 @@ export function previewRequest(input: {
   const agreement = inputs.person.agreementOn(request.startOn);
   const rules = agreement?.rules ?? LCT_RULES;
   const year = Number(request.startOn.slice(0, 4));
-  const unit: DayUnit = rules.tiers[0]?.unit ?? "calendar";
-  const days = countDays(request, unit, inputs.daysOff, rules.businessWeekdays);
+  // Days of the request in the unit of its start year's period, the same rule as
+  // private.absence_request_days (the server's min_request_days check).
+  const period = periodRule(inputs.person, year);
+  const unit: DayUnit = period.unit;
+  const days = countDays(request, unit, inputs.daysOff, period.rules.businessWeekdays);
   const warnings: VacationWarning[] =
     input.countsAgainstBalance && input.vacationWarningsOn
       ? requestWarnings({
@@ -196,7 +223,15 @@ export function previewRequest(input: {
         })
       : [];
   if (!input.countsAgainstBalance) {
-    return { days, unit, warnings, balance: null, availableAfter: null, exceeds: false };
+    return {
+      days,
+      balanceDays: days,
+      unit,
+      warnings,
+      balance: null,
+      availableAfter: null,
+      exceeds: false,
+    };
   }
   const balance = requestBalance(inputs, year, input.today, exclude);
   const p = previewAgainstLedger({
@@ -210,11 +245,12 @@ export function previewRequest(input: {
     today: input.today,
     request,
     excludeAbsenceId: null,
+    nonWorkedByYear: inputs.nonWorkedByYear,
   });
   const taken = round2(p.imputations.reduce((acc, i) => acc + i.days, 0));
   if (p.advance) warnings.push("advance");
   const availableAfter = balance ? round2(balance.available - taken) : null;
   const exceeds = p.exceeds || (availableAfter !== null && availableAfter < 0);
   if (exceeds) warnings.push("exceeds_balance");
-  return { days: taken || days, unit, warnings, balance, availableAfter, exceeds };
+  return { days, balanceDays: taken || days, unit, warnings, balance, availableAfter, exceeds };
 }
