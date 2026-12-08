@@ -68,7 +68,18 @@ Nómina y Legajos (las rutas viejas redirigen con 307). Se entra con `payroll:vi
 - Datos personales (`employee_personal`) y documentos: `records:view`. Sensibles: `records:edit`,
   solo a pedido ("Mostrar datos sensibles") y auditados (`employee_sensitive.viewed`).
 - El CSV escribe `people.exported` en `audit_log` (vista, cantidad de filas y nombres de los
-  filtros; nunca valores ni datos personales).
+  filtros; nunca valores ni datos personales). Es una señal de intención del botón, no un control
+  contra la extracción masiva: las mismas filas redactadas se pueden leer sin ese registro por
+  `listRosterFn` (que cualquier miembro usa para el roster) y por `listPeoplePageFn` página por
+  página. Quien las lee ya tiene permiso para verlas.
+- Los registros que acompañan datos devueltos (`employee_sensitive.viewed`, `people.exported`,
+  `employee_draft.viewed`) fallan cerrado: si no se puede escribir en `audit_log`, el servidor
+  responde `failed` y no devuelve los datos (`writeAuditOrFail`). El resto de los eventos sigue
+  siendo tolerante (`writeAudit`).
+- Borradores del alta: la lista de pendientes trae solo nombre y puesto, sin abrir sobres.
+  "Continuar" pide el borrador entero (`getDraftFn`, POST, `payroll` o `records` edit); los
+  sensibles se descifran solo con `records:edit` y cada apertura escribe `employee_draft.viewed`
+  (nombres de campo, nunca valores).
 - Historia del legajo (B19): pestaña con `records:view` o `payroll:view`; cada fuente se filtra
   en el servidor con el permiso de su módulo. Sueldos y su pestaña: solo `payroll:edit`. Alta
   y anulación de cambios históricos: `records:edit` o `payroll:edit`.

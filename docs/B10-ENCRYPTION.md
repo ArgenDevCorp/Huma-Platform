@@ -54,8 +54,9 @@ Hoy el payload guarda en claro `docNumber`, `cuil` y `emergency` (las claves de
 dentro del JSON (el valor de la clave es el string del sobre; `emergency` se cifra como JSON).
 `docType` queda en claro, igual que en la tabla. Las RPCs de borradores no cambian: solo
 mueven claves, nunca miran valores. El Worker cifra al guardar (`saveDraft`) y descifra al
-listar (`listDrafts`) solo para quien tiene `records:edit` (el RPC ya saca esas claves para el
-resto).
+retomar un borrador (`getDraft`, uno por vez y auditado con `employee_draft.viewed`) solo para
+quien tiene `records:edit` (el RPC ya saca esas claves para el resto). Desde los arreglos de
+seguridad de B22, `listDrafts` ya no descifra: devuelve solo nombre y puesto.
 
 ### 1.3 Validación
 
