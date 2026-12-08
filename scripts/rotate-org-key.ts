@@ -17,7 +17,6 @@ import { KEY_BYTES, keyAad, type KeyPurpose, type MasterWrappers } from "../src/
 import { KEY_CACHE_TTL_MS, type OrgKeyRow } from "../src/server/crypto/org-keys";
 import { adminClient, envFileOption, fail, loadEnv } from "./env";
 import { remoteGuardError, targetHost } from "./seed-guard";
-import { resealAmount } from "../src/server/crypto/compensation";
 import {
   compensationRows,
   draftRows,
@@ -28,6 +27,8 @@ import {
 } from "./sensitive-io";
 import {
   documentCollisions,
+  pinnedKeyVersions,
+  planCompensationRotation,
   planDataRotation,
   planDraftRotation,
   planReindex,
@@ -138,17 +139,20 @@ async function main() {
         p_reason: "rotated",
       });
     }
-    // B19: salary amounts (compare-and-swap like the sensitive rows).
-    for (const comp of await compensationRows(db, org)) {
-      const next = await resealAmount(ring, org, comp.id, comp.amount);
-      if (!next) continue;
+    // B19: salary amounts (compare-and-swap like the sensitive rows). An amount that cannot be
+    // opened is reported and skipped; it keeps its key from being deleted below.
+    const amounts = await planCompensationRotation(ring, await compensationRows(db, org));
+    for (const id of amounts.unreadable) {
+      console.error(`org ${org}: amount ${id} cannot be opened: skipped (its key version is kept)`);
+    }
+    for (const plan of amounts.plans) {
       amountsDone += 1;
       if (dryRun) continue;
       await rpc(db, "reseal_compensation_row", {
         p_org: org,
-        p_id: comp.id,
-        p_expected: comp.amount,
-        p_amount: next,
+        p_id: plan.id,
+        p_expected: plan.expected,
+        p_amount: plan.amount,
         p_reason: "rotated",
       });
     }
@@ -209,17 +213,28 @@ async function main() {
     }
   }
   let pending = 0;
+  let pinned = new Set<number>();
   if (purpose === "data") {
     for (const row of await sensitiveRows(db, org))
       if (await planDataRotation(ring, row)) pending += 1;
     for (const d of await draftRows(db, org)) if (await planDraftRotation(ring, d)) pending += 1;
-    for (const c of await compensationRows(db, org))
-      if (c.amount.split(".")[1] !== String(ring.data.version)) pending += 1;
+    // Readable amounts on an old key are pending; unreadable ones are not (no run can re-seal
+    // them) but they pin the key version they name.
+    const comps = await compensationRows(db, org);
+    const amounts = await planCompensationRotation(ring, comps);
+    pending += amounts.plans.length;
+    pinned = pinnedKeyVersions(comps, amounts.unreadable);
   } else {
     for (const row of await sensitiveRows(db, org)) if (await planReindex(ring, row)) pending += 1;
   }
   if (pending > 0) fail(`${pending} rows/drafts still use the old key: run again`);
   for (const r of (await keyRows(db, org, purpose)).filter((k) => k.status === "retired")) {
+    if (pinned.has(r.version)) {
+      console.error(
+        `org ${org}: retired ${purpose} v${r.version} kept: unreadable amounts still use it`,
+      );
+      continue;
+    }
     await rpc(db, "delete_retired_org_key", {
       p_org: org,
       p_purpose: purpose,

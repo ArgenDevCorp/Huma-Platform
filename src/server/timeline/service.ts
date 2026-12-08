@@ -7,7 +7,7 @@
  */
 import { jobChanges, jobStateAt } from "@/lib/job-history/fold";
 import { JOB_FIELDS, type JobField, type JobHistoryRow } from "@/lib/job-history/types";
-import { orgToday } from "@/lib/org-today";
+import { addDays, orgDayStart, orgToday } from "@/lib/org-today";
 import { derivedMilestones, isLegacyJobEvent, sortTimeline } from "@/lib/timeline/merge";
 import {
   canEditJobHistory,
@@ -1024,7 +1024,7 @@ export async function getEmployeeSnapshot(
           .eq("organization_id", org)
           .eq("employee_id", employeeId)
           .in("source", ["record", "preboarding"])
-          .lt("created_at", `${on}T23:59:59.999Z`);
+          .lt("created_at", orgDayStart(ctx.timezone, addDays(on, 1)).toISOString());
         if (error) failDb(error, "employee_files");
         out.files = count ?? 0;
       })(),

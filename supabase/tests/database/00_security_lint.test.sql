@@ -46,6 +46,10 @@ insert into sec_porg_exceptions values ('reseal_sensitive_row'), ('reseal_draft'
   ('rewrap_org_key'), ('delete_retired_org_key');
 -- B19: service_role only (asserted in b19_compensation.test.sql).
 insert into sec_porg_exceptions values ('reseal_compensation_row');
+-- B19 security fixes: the Worker inserts salary amounts with the secret key after the user's
+-- JWT passes authorize_compensation_write; the RPC re-checks the explicit actor with
+-- private.actor_can_access. service_role only (asserted in b19_compensation.test.sql).
+insert into sec_porg_exceptions values ('record_compensation');
 -- B15 security fixes: the Worker reserves a payslip upload with the secret key after its own
 -- permission check; service_role only (asserted in b15_security_fixes.test.sql).
 insert into sec_porg_exceptions values ('payslip_reserve_upload');
