@@ -25,8 +25,11 @@ import { readTokens, writeActiveOrg, writePortalOrg } from "./cookies";
 import { resetCredentialsAfterLink, resetPending } from "./credential-reset";
 import { failAttempt, guardAttempt, type LimitError } from "./guard";
 import {
+  IDENTITIES_ACK_KEY,
   linkedToExistingUser,
+  nextAcknowledged,
   readClaims,
+  unacknowledgedLink,
   SUPABASE_PROVIDER,
   type ProviderClaims,
   type RawIdentity,
@@ -337,11 +340,10 @@ export async function handleOAuthCallback(url: URL, deps: CallbackDeps = {}): Pr
     await revoke(tokens.access_token);
     return fail("sso_failed");
   }
-  const claimsResult = readClaims(
-    (full.user.identities ?? []) as RawIdentity[],
-    state.provider,
-    full.user.email,
-  );
+  const identities = (full.user.identities ?? []) as RawIdentity[];
+  // Bound to the identity this flow used (newest across providers, used after startedAt): an
+  // edited authorize URL must not satisfy the SSO of another provider with old claims.
+  const claimsResult = readClaims(identities, state.provider, full.user.email, state.startedAt);
   if (!claimsResult.ok) {
     await revoke(tokens.access_token);
     await dropPlaceholder(state);
@@ -361,8 +363,10 @@ export async function handleOAuthCallback(url: URL, deps: CallbackDeps = {}): Pr
     return loginError("email_mismatch", "test");
   }
 
-  // Decision 21 bis: identity created in this flow on a user that existed before it, or a
-  // reset that an earlier callback started and could not finish (the mark survives the retry).
+  // Decision 21 bis: identity created in this flow on a user that existed before it, a reset
+  // that an earlier callback started and could not finish (the mark survives the retry), or a
+  // provider identity linked earlier that no successful callback reviewed yet (Supabase links it
+  // before HUMA's callback runs, so a callback that failed early must not skip the reset).
   const pendingReset = resetPending(full.user.app_metadata);
   const reset =
     state.initiatorUserId !== userId &&
@@ -371,6 +375,11 @@ export async function handleOAuthCallback(url: URL, deps: CallbackDeps = {}): Pr
         identityCreatedAt: claims.identityCreatedAt,
         userCreatedAt: full.user.created_at,
         startedAt: state.startedAt,
+      }) ||
+      unacknowledgedLink({
+        identities,
+        appMetadata: full.user.app_metadata,
+        userCreatedAt: full.user.created_at,
       }));
 
   let target = state.redirect;
@@ -458,6 +467,16 @@ export async function handleOAuthCallback(url: URL, deps: CallbackDeps = {}): Pr
       return fail("sso_failed");
     }
     target = "/dashboard/account?notice=credentials_reset";
+  }
+
+  // Only after the reset (if any) worked: these identities are reviewed. A failed write only
+  // repeats the reset on the next sign-in.
+  const acked = nextAcknowledged(identities, full.user.app_metadata);
+  if (acked) {
+    const { error: ackError } = await createAdminClient().auth.admin.updateUserById(userId, {
+      app_metadata: { [IDENTITIES_ACK_KEY]: acked },
+    });
+    if (ackError) console.error("auth.oauth.identities_ack_failed");
   }
 
   const finished = await finishSignIn(tokens, { method: state.provider });

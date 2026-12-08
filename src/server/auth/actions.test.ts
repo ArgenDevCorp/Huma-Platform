@@ -12,7 +12,10 @@ vi.mock("../supabase", () => ({
     rpc: async () => ({ data: true, error: null }),
   }),
 }));
-vi.mock("./audit", () => ({ writeAudit: vi.fn(async () => undefined) }));
+const writeAudit = vi.fn(async (_entry: Record<string, unknown>) => undefined);
+const clearPasskeys = vi.fn(async (_userId: string) => ({ removed: 0, ok: true }));
+vi.mock("./audit", () => ({ writeAudit }));
+vi.mock("./passkeys", () => ({ clearUserPasskeysChecked: clearPasskeys }));
 vi.mock("./session", () => ({ getSession: vi.fn() }));
 vi.mock("./cookies", () => ({
   writeTokens,
@@ -39,5 +42,25 @@ describe("resetPassword", () => {
     expect(result).toEqual({ ok: true });
     expect(signOut).toHaveBeenCalledWith("at-new", "others");
     expect(writeTokens).toHaveBeenCalledWith(session);
+    expect(clearPasskeys).toHaveBeenCalledWith("u1");
+  });
+
+  it("audits a failed passkey clean-up instead of swallowing it", async () => {
+    clearPasskeys.mockResolvedValueOnce({ removed: 1, ok: false });
+    const { resetPassword } = await import("./actions");
+    expect(await resetPassword({ password: "new-password-123", tokenHash: "h" })).toEqual({
+      ok: true,
+    });
+    const actions = writeAudit.mock.calls.map((c) => c[0].action);
+    expect(actions).toContain("auth.passkeys_cleared");
+    expect(actions).toContain("auth.passkeys_clear_failed");
+  });
+
+  it("a thrown clean-up is audited too", async () => {
+    clearPasskeys.mockRejectedValueOnce(new Error("boom"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { resetPassword } = await import("./actions");
+    await resetPassword({ password: "new-password-123", tokenHash: "h" });
+    expect(writeAudit.mock.calls.map((c) => c[0].action)).toContain("auth.passkeys_clear_failed");
   });
 });

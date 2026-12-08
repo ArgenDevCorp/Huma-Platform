@@ -23,7 +23,7 @@ insert into auth.sessions (id, user_id, created_at, updated_at, aal, user_agent,
   ('30000000-0000-0000-0000-00000021e503', '00000000-0000-0000-0000-00000021e5a2', now(), now(), 'aal1', 'Other', '198.51.100.1'),
   ('30000000-0000-0000-0000-00000021e504', '00000000-0000-0000-0000-00000021e5a2', now(), now(), 'aal2', 'Other 2', null);
 
-select plan(14);
+select plan(16);
 
 select ok(not has_function_privilege('anon', 'public.list_my_sessions()', 'execute'), 'anon cannot list sessions');
 select ok(not has_function_privilege('anon', 'public.revoke_my_session(uuid, inet)', 'execute'), 'anon cannot revoke sessions');
@@ -42,6 +42,12 @@ select is((select count(*)::int from auth.sessions where id in ('30000000-0000-0
 select is((select count(*)::int from auth.sessions where id = '30000000-0000-0000-0000-00000021e503'), 1, 'other user''s session untouched');
 select is((select count(*)::int from public.audit_log where action = 'auth.session_revoked'
   and actor_user_id = '00000000-0000-0000-0000-00000021e5a1' and organization_id is null), 1, 'revocation audited without organization');
+
+-- The token of a closed session can no longer list or close the user's other sessions.
+select pg_temp.login('00000000-0000-0000-0000-00000021e5a1', '30000000-0000-0000-0000-00000021e502', 'aal1');
+select throws_ok($$ select * from public.list_my_sessions() $$, '42501', 'forbidden', 'a revoked session cannot list sessions');
+select throws_ok($$ select public.revoke_my_session('30000000-0000-0000-0000-00000021e501', null) $$, '42501', 'forbidden', 'a revoked session cannot close the others');
+reset role;
 
 -- With a verified TOTP factor, aal1 cannot list or revoke.
 insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)

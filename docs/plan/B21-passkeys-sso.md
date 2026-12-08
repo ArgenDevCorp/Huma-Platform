@@ -286,7 +286,9 @@ Notas que la tabla no dice y que cambian el diseño:
   existir y, como máximo, a los 30 días (`sso_purge_stale`, job diario de T9;
   `purge_session_meta`, job diario de T3, que sale con la parte A). `user_sso_identities` se
   borra con
-  la conexión, con la empresa o con "Reiniciar vínculo". `audit_log` sigue la retención de
+  la conexión, con la empresa o con "Reiniciar vínculo", y `sso_purge_stale` borra los vínculos
+  y las pruebas de quien ya no tiene fila de membresía ni cuenta del portal viva en esa empresa
+  (la membresía suspendida los conserva, para no perder el vínculo si se reactiva). `audit_log` sigue la retención de
   siempre, sin IP cruda en `metadata`.
 - **Exportación:** las tablas nuevas van a `EXCLUDED_TABLES` (con motivo) o a `EXPORT_TABLES`
   de `scripts/org-lifecycle.ts` (ver cada tarea).
@@ -891,7 +893,10 @@ Auditoría nueva (`audit_log.action`):
 - `invitation.accepted` con `metadata.method`;
 - `auth.placeholder_created`, `auth.placeholder_purged`;
 - `auth.identity_linked` (con `metadata.credentials_reset`) y `auth.passkeys_cleared` (reset
-  de contraseña o vínculo nuevo, decisión 21 bis).
+  de contraseña o vínculo nuevo, decisión 21 bis); `auth.passkeys_clear_failed` si el reset de
+  contraseña no pudo borrar todas las passkeys (soporte corre `--delete-passkeys`).
+- `sso.connection_saved` y `sso.connection_disabled` llevan los dominios o el tenant de antes y
+  de después; `sso.connection_activated`, los que quedaron activos.
 
 Nunca se auditan tokens, códigos ni credenciales, ni IP cruda o mail en `metadata` de eventos
 sin organización (fallos de passkey, sesiones).
