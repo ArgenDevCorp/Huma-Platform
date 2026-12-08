@@ -249,6 +249,66 @@ describe("org mail sandbox", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  // MAIL security fix: the copy mirrors the real outcome (no copy of a mail that would fail).
+  it("fails like the real path when the link is gone or the code is not live", async () => {
+    let q = fakeQueue({ ...inviteCtx, link: null }, [], sandbox);
+    expect(await processRow(deps(q), row())).toBe("failed");
+    expect(q.markFailed).toHaveBeenCalledWith("o1", "link_invalid", true);
+    expect(q.markSandboxed).not.toHaveBeenCalled();
+    q = fakeQueue(
+      { ...inviteCtx, link: { ...inviteCtx.link, purpose: "preboarding" } },
+      [],
+      sandbox,
+    );
+    expect(await processRow(deps(q), row())).toBe("failed");
+    expect(q.markSandboxed).not.toHaveBeenCalled();
+    q = fakeQueue({ kind: "signature_otp", org: { displayName: "Acme" }, otp: null }, [], sandbox);
+    const r = row({ kind: "signature_otp", link_id: null, link_table: null, link_purpose: null });
+    expect(await processRow(deps(q), r)).toBe("failed");
+    expect(q.markFailed).toHaveBeenCalledWith("o1", "link_unavailable", true);
+    expect(q.markSandboxed).not.toHaveBeenCalled();
+  });
+
+  it("renders the no-link variant when the row carries no link", async () => {
+    const params = {
+      requesterName: "Eva Uno",
+      requestKind: "request",
+      typeName: "Vacaciones",
+      startOn: "2027-03-01",
+      endOn: "2027-03-07",
+      halfDay: "none",
+    };
+    const ctx = { kind: "absence_request_pending", params, org: { displayName: "Acme" } };
+    const base = {
+      kind: "absence_request_pending",
+      link_table: null,
+      link_id: null,
+      link_purpose: null,
+    };
+    let q = fakeQueue(ctx, [], sandbox);
+    expect(await processRow(deps(q), row(base))).toBe("suppressed");
+    let text = q.markSandboxed.mock.calls[0][2];
+    expect(text).not.toContain("/enlace-simulado");
+    expect(text).toContain("/portal/team");
+    q = fakeQueue(
+      {
+        ...ctx,
+        link: { purpose: "absence_action", nonce: NONCE, expiresAt: "2027-03-01T00:00:00Z" },
+      },
+      [],
+      sandbox,
+    );
+    const linked = {
+      ...base,
+      link_table: "absence_action_links",
+      link_id: "l1",
+      link_purpose: "absence_action",
+    };
+    expect(await processRow(deps(q), row(linked))).toBe("suppressed");
+    text = q.markSandboxed.mock.calls[0][2];
+    expect(text).toContain("/enlace-simulado");
+  });
+
   it("retries (never sends) when the policy cannot be read", async () => {
     const q = fakeQueue();
     q.sandboxPolicy.mockRejectedValueOnce(new Error("db down"));
