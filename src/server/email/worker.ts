@@ -83,17 +83,41 @@ async function fail(deps: WorkerDeps, row: OutboxRow, code: string, permanent: b
 export const SANDBOX_LINK_PATH = "/enlace-simulado";
 const SANDBOX_OTP = "000000";
 
+/**
+ * Link of the row as the real path sees it: `null` when the row has no link, an error code when
+ * the link is gone (revoked, expired, used) or does not match the row. Shared by the real and the
+ * simulated path so a sandboxed copy is only kept when the real mail would have gone out.
+ */
+function rowLink(
+  row: OutboxRow,
+  ctx: RenderContext,
+): { ok: true; link: { purpose: LinkPurpose; nonce: string } | null } | { ok: false } {
+  if (!row.link_id) return { ok: true, link: null };
+  const link = ctx.link;
+  const purpose = link?.purpose as LinkPurpose | undefined;
+  if (!link || !purpose || !LINK_PURPOSES.includes(purpose) || purpose !== row.link_purpose) {
+    return { ok: false };
+  }
+  return { ok: true, link: { purpose, nonce: link.nonce } };
+}
+
 async function simulate(
   deps: WorkerDeps,
   row: OutboxRow,
   ctx: RenderContext,
 ): Promise<ProcessOutcome> {
+  // Same outcome as the real path: no copy of a mail that would never be sent, and the
+  // placeholder link only where the real mail would carry one (the absence mails pick their
+  // variant from it).
+  const link = rowLink(row, ctx);
+  if (!link.ok) return fail(deps, row, "link_invalid", true);
+  if (row.kind === "signature_otp" && !ctx.otp) return fail(deps, row, "link_unavailable", true);
   let rendered;
   try {
     const logoUrl = ctx.org?.logoPath && deps.logoUrl ? deps.logoUrl(ctx.org.logoPath) : null;
     rendered = renderEmail(ctx, {
       appUrl: deps.appUrl,
-      linkUrl: new URL(SANDBOX_LINK_PATH, deps.appUrl).toString(),
+      linkUrl: link.link ? new URL(SANDBOX_LINK_PATH, deps.appUrl).toString() : null,
       logoUrl,
       otpCode: row.kind === "signature_otp" ? SANDBOX_OTP : null,
     });
@@ -144,12 +168,10 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
   }
 
   let linkUrl: string | null = null;
-  if (row.link_id) {
-    const link = ctx.link;
-    const purpose = link?.purpose as LinkPurpose | undefined;
-    if (!link || !purpose || !LINK_PURPOSES.includes(purpose) || purpose !== row.link_purpose) {
-      return fail(deps, row, "link_invalid", true);
-    }
+  const checked = rowLink(row, ctx);
+  if (!checked.ok) return fail(deps, row, "link_invalid", true);
+  if (checked.link) {
+    const { purpose, nonce } = checked.link;
     let secret: string;
     try {
       secret = deps.linkSecret();
@@ -158,11 +180,7 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
       return fail(deps, row, "link_secret_missing", false);
     }
     try {
-      linkUrl = linkUrlFor(
-        purpose,
-        deps.appUrl,
-        await deriveLinkToken(secret, purpose, link.nonce),
-      );
+      linkUrl = linkUrlFor(purpose, deps.appUrl, await deriveLinkToken(secret, purpose, nonce));
     } catch {
       return fail(deps, row, "link_invalid", true);
     }
