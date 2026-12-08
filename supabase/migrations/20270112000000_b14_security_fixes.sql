@@ -7,7 +7,7 @@
 --    (on_behalf_of), never from the delegate, and never return to the delegate.
 -- 3. Approval links (/r/) remember the address they were sent to and die if the approver's work
 --    mail changes; the reminder only re-sends the live link to that same address. Locks in
---    absence_link_live follow the request -> assignment -> link order of the other paths.
+--    absence_link_live follow the request -> assignment -> link order of the app and HR paths.
 -- 4. The employee cannot cancel an approved absence whose dates in force (possibly moved by HR)
 --    already started.
 --
@@ -138,8 +138,9 @@ where l.sent_to is null;
 
 -- Live link status: 'ok' or 'invalid' (unknown, expired, consumed, assignment closed, request not
 -- pending, approver gone or without the work mail the link went to). With p_lock the rows are
--- locked in the same order as every other decision path (request, then assignment, then link),
--- so deciding by mail never deadlocks with the app, HR or the cron.
+-- locked in the same order as the app and HR paths (request, then assignment, then link), so
+-- deciding by mail does not deadlock with them. The cron locks the assignment first; a clash with
+-- it fails that cron row, which is retried on the next run.
 create or replace function private.absence_link_live(p_hash text, p_lock boolean)
 returns table (link_id uuid, organization_id uuid, assignment_id uuid, request_id uuid, approver uuid)
 language plpgsql volatile security definer set search_path = ''
