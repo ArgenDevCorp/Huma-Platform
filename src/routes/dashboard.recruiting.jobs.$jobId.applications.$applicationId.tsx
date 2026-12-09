@@ -288,6 +288,7 @@ function ApplicationDetail() {
             applicationId={applicationId}
             userId={session.user.id}
             canEdit={editable}
+            interviewerOptions={vacancy.team}
           />
         </TabsContent>
       </Tabs>

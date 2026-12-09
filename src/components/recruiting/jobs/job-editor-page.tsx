@@ -1,3 +1,4 @@
+import { PostingEditor } from "@/components/recruiting/jobs/posting-editor";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -259,6 +260,16 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
         }}
         onBack={back}
       />
+      {job && editable && (
+        <PostingEditor
+          key={job.id}
+          orgId={orgId}
+          jobId={job.id}
+          userId={session.user.id}
+          defaultTitle={job.title}
+          canPublish={job.status === "open"}
+        />
+      )}
     </>
   );
 }

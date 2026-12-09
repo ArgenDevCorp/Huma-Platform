@@ -6,6 +6,7 @@ import {
   candidateName,
 } from "@/components/recruiting/application/application-ui";
 import { NewHireWizard } from "@/components/new-hire-wizard";
+import { PreboardingLinkDialog } from "@/components/onboarding/preboarding-link-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,7 +40,7 @@ function HirePage() {
 function HireContent() {
   const { jobId, applicationId } = Route.useParams();
   const { session } = Route.useRouteContext();
-  const { lang } = useT();
+  const { lang, t } = useT();
   const labels = applicationLabels(lang);
   const spanish = lang === "es";
   const copy = spanish
@@ -74,6 +75,7 @@ function HireContent() {
   const canRead = validScope && (access.recruiting === "view" || access.recruiting === "edit");
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [preboardingOpen, setPreboardingOpen] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [result, setResult] = useState<Result>();
   const expectedVersion = useRef<number | undefined>(undefined);
@@ -105,6 +107,7 @@ function HireContent() {
   const restricted = [job.error, detail.error].some(
     (error) => error && ["forbidden", "not_found"].includes(peopleErrorCode(error)),
   );
+  const canManagePreboarding = access.onboarding === "edit" || access.payroll === "edit";
   const canReadRecord =
     access.records === "view" ||
     access.records === "edit" ||
@@ -223,6 +226,11 @@ function HireContent() {
               {copy.fileNumber} · {result.fileNumber}
             </p>
           )}
+          {canManagePreboarding && (
+            <Button variant="outline" onClick={() => setPreboardingOpen(true)}>
+              {t("onboarding.checklist.preboardingLink")}
+            </Button>
+          )}
           {canReadRecord && (
             <Button asChild variant="outline">
               <Link to="/dashboard/people/$employeeId" params={{ employeeId: confirmedEmployeeId }}>
@@ -242,6 +250,14 @@ function HireContent() {
         </Button>
       ) : (
         <p role="status">{copy.unavailable}</p>
+      )}
+      {confirmedEmployeeId && canManagePreboarding && preboardingOpen && (
+        <PreboardingLinkDialog
+          key={confirmedEmployeeId}
+          employeeId={confirmedEmployeeId}
+          onClose={() => setPreboardingOpen(false)}
+          separateDelivery
+        />
       )}
       {open && canHire && (
         <NewHireWizard

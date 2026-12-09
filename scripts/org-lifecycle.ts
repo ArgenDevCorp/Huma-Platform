@@ -38,6 +38,7 @@ export type ExportTable = {
 
 export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "recruiting_jobs", scope: "org", orderBy: ["id"] },
+  { table: "recruiting_job_postings", scope: "org", orderBy: ["id"] },
   { table: "recruiting_stages", scope: "org", orderBy: ["job_id", "id"] },
   { table: "recruiting_job_team", scope: "org", orderBy: ["job_id", "user_id"] },
   { table: "recruiting_candidates", scope: "org", orderBy: ["id"] },

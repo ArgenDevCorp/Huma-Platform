@@ -60,6 +60,9 @@ export default {
     preboardingLink: "Link de pre-boarding",
     preboardingCopied: "Link de pre-boarding generado y copiado",
     preboardingDialog: {
+      currentLink: "Link de pre-boarding",
+      confirmExistingBody: "Se enviará el link vigente al mail personal del ingresante.",
+      mailQueuedPending: "El envío por mail quedó en cola.",
       title: "Link de pre-boarding",
       description:
         "El ingresante completa sus datos desde este link, sin cuenta en HUMA. Vence a los 14 días.",

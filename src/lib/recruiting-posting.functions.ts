@@ -1,0 +1,65 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { authMiddleware } from "@/lib/auth.functions";
+import { validateRecruitingInput } from "@/lib/recruiting/validate";
+
+const scope = z.object({ orgId: z.string().uuid(), jobId: z.string().uuid() });
+const draft = scope.extend({
+  slug: z
+    .string()
+    .max(120)
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(20000),
+  published: z.boolean(),
+  expectedVersion: z.number().int().min(0),
+});
+const posting = z.object({
+  slug: z.string(),
+  title: z.string(),
+  description: z.string(),
+  published: z.boolean(),
+  version: z.number().int(),
+});
+const columns = "slug,title,description,published,version";
+
+export const getRecruitingPostingFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(scope))
+  .handler(async ({ context, data }) => {
+    const { requireRecruiting } = await import("@/server/recruiting/context");
+    const { failDb } = await import("@/server/people/context");
+    const { db, orgId } = await requireRecruiting(context.session, data.orgId, "view");
+    const { data: row, error } = await db
+      .from("recruiting_job_postings")
+      .select(columns)
+      .eq("organization_id", orgId)
+      .eq("job_id", data.jobId)
+      .maybeSingle();
+    if (error) failDb(error, "recruiting posting");
+    return row ? posting.parse(row) : null;
+  });
+
+export const saveRecruitingPostingFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(draft))
+  .handler(async ({ context, data }) => {
+    const { requireRecruiting } = await import("@/server/recruiting/context");
+    const { failDb } = await import("@/server/people/context");
+    const { db, orgId } = await requireRecruiting(context.session, data.orgId, "edit");
+    const { data: row, error } = await db
+      .rpc("recruiting_save_job_posting", {
+        p_org: orgId,
+        p_job: data.jobId,
+        p_expected_version: data.expectedVersion,
+        p_slug: data.slug,
+        p_title: data.title,
+        p_description: data.description,
+        p_published: data.published,
+      })
+      .select(columns)
+      .single();
+    if (error?.code === "40001") return { kind: "conflict" } as const;
+    if (error) failDb(error, "save recruiting posting");
+    return { kind: "ok", posting: posting.parse(row) } as const;
+  });
