@@ -132,7 +132,7 @@ async function sendPasswordReset(email: string): Promise<void> {
 export async function sendOwnPasswordSetup(
   session: Session,
 ): Promise<Result<"rate_limited" | "failed">> {
-  let allowed = false;
+  let allowed: boolean;
   try {
     allowed = await consumeRateLimit(createAdminClient(), "auth-own-reset", session.user.id, [
       { max: 3, windowSeconds: 3600 },

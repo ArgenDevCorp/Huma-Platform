@@ -24,7 +24,7 @@ export const consentPreboardingFn = createServerFn({ method: "POST" })
   .validator(validateFiles(consentPreboardingInput))
   .handler(async ({ data }) => {
     const { getRequestHeader } = await import("@tanstack/react-start/server");
-    let userAgent: string | null = null;
+    let userAgent: string | null;
     try {
       userAgent = getRequestHeader("user-agent") ?? null;
     } catch {

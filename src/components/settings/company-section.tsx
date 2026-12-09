@@ -80,7 +80,7 @@ function diff(before: Form, after: Form): OrganizationSettingsPatch {
 }
 
 function timeZones(current: string): string[] {
-  let zones: string[] = [];
+  let zones: string[];
   try {
     zones = Intl.supportedValuesOf("timeZone");
   } catch {
