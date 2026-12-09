@@ -223,7 +223,7 @@ function DateField({
               (min !== undefined && dayOf(d) < dayOf(min)) ||
               (max !== undefined && dayOf(d) > dayOf(max))
             }
-            initialFocus
+            autoFocus
             className="p-3 pointer-events-auto"
           />
         </PopoverContent>
