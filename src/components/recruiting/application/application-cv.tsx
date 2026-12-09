@@ -131,7 +131,7 @@ function ApplicationCvContent({
             {labels.retry}
           </Button>
         )}
-        {current?.scanStatus === "clean" && (
+        {current && current.scanStatus !== "pending" && current.scanStatus !== "infected" && (
           <Button
             type="button"
             variant="outline"

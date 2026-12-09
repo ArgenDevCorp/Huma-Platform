@@ -5,10 +5,10 @@ export default {
   retry: "Try again",
   empty: "There is no resume attached yet.",
   statuses: {
-    clean: "Ready to download",
+    clean: "No threats found",
     pending: "Scan in progress",
     infected: "File rejected by the scanner",
-    not_scanned: "File awaiting a scan",
+    not_scanned: "Not scanned by an antivirus",
     skipped: "Scan skipped",
   },
   file: "Choose a PDF",

@@ -107,16 +107,16 @@ reset role;
 
 update public.stored_files set scan_status = 'not_scanned' where id = current_setting('test.cv_file')::uuid;
 set local role authenticated;
-select throws_ok($$select public.authorize_recruiting_cv_download(current_setting('test.cv_org')::uuid,
-  current_setting('test.cv_job')::uuid, current_setting('test.cv_application')::uuid)$$,
-  'P0001', 'file_not_ready', 'not_scanned blocks download');
+select is((select download_name from public.authorize_recruiting_cv_download(current_setting('test.cv_org')::uuid,
+  current_setting('test.cv_job')::uuid, current_setting('test.cv_application')::uuid)) is not null, true,
+  'not_scanned downloads like every other file when no scanner is configured');
 reset role;
 
 update public.stored_files set scan_status = 'skipped' where id = current_setting('test.cv_file')::uuid;
 set local role authenticated;
-select throws_ok($$select public.authorize_recruiting_cv_download(current_setting('test.cv_org')::uuid,
-  current_setting('test.cv_job')::uuid, current_setting('test.cv_application')::uuid)$$,
-  'P0001', 'file_not_ready', 'skipped blocks download');
+select is((select download_name from public.authorize_recruiting_cv_download(current_setting('test.cv_org')::uuid,
+  current_setting('test.cv_job')::uuid, current_setting('test.cv_application')::uuid)) is not null, true,
+  'skipped downloads too');
 reset role;
 
 set local request.jwt.claims = '{"role":"service_role"}';
