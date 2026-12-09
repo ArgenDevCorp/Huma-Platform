@@ -45,8 +45,14 @@ select throws_ok($$select public.recruiting_add_application('10000000-0000-0000-
   '42501', 'forbidden', 'foreign organization is denied before vacancy lookup');
 select throws_ok($$select public.recruiting_add_application('10000000-0000-0000-0000-0000000b0601', '40000000-0000-0000-0000-0000000b0603', '70000000-0000-0000-0000-0000000b0601', 'Jamie', 'North', 'jamie@example.invalid')$$,
   'P0002', 'not_found', 'job edit requires assigned vacancy scope');
-select throws_ok($$select public.recruiting_add_application('10000000-0000-0000-0000-0000000b0601', '40000000-0000-0000-0000-0000000b0601', '70000000-0000-0000-0000-0000000b0601', 'Jamie', 'North', 'hidden@example.invalid')$$,
-  '40001', 'conflict', 'a restricted email match gives a generic error');
+-- Review L1: an address known only to a vacancy out of scope creates a separate candidate
+-- instead of answering "conflict" (which disclosed the other application).
+select is((public.recruiting_add_application('10000000-0000-0000-0000-0000000b0601', '40000000-0000-0000-0000-0000000b0601', '70000000-0000-0000-0000-0000000b0609', 'Jamie', 'North', 'hidden@example.invalid')).status::text,
+  'active', 'a restricted email match is not disclosed');
+reset role;
+delete from public.recruiting_candidates c where c.email = 'hidden@example.invalid'
+  and not exists (select 1 from public.recruiting_applications a where a.candidate_id = c.id and a.job_id <> '40000000-0000-0000-0000-0000000b0601');
+set local role authenticated;
 select throws_ok($$select public.recruiting_add_application('10000000-0000-0000-0000-0000000b0601', '40000000-0000-0000-0000-0000000b0601', '70000000-0000-0000-0000-0000000b0601', 'Jamie', 'North', 'bad email')$$,
   '22023', 'invalid', 'rejects malformed email');
 

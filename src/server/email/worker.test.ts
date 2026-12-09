@@ -226,7 +226,7 @@ describe("processRow", () => {
     expect(await processRow(deps(q, { name: "resend", send }), interviewRow)).toBe("suppressed");
     expect(q.markSandboxed).toHaveBeenCalledWith(
       "o1",
-      "Invitación a entrevista",
+      "Invitación a una entrevista",
       expect.any(String),
     );
     expect(send).not.toHaveBeenCalled();

@@ -9,8 +9,12 @@ const address = z.object({ orgSlug: slug, jobSlug: slug });
 const tokenInput = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
 
 export const getPublicApplyDefinitionFn = createServerFn({ method: "GET" })
-  .validator((input: z.input<typeof address>) => address.parse(input))
+  .validator((input: z.input<typeof address>) => {
+    const parsed = address.safeParse(input);
+    return parsed.success ? parsed.data : null;
+  })
   .handler(async ({ data }) => {
+    if (!data) return null;
     const { getDefinition } = await import("@/server/recruiting/public-apply");
     return getDefinition(data.orgSlug, data.jobSlug);
   });

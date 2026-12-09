@@ -10,10 +10,40 @@ export default {
     greetingNoName: "Hola:",
   },
   recruitingApplyVerification: {
-    subject: "Confirmá tu correo para postularte",
-    body: "Recibimos una solicitud de postulación. Confirmá tu correo para completar el proceso.",
+    subject: "Confirmá tu correo para postularte en {company}",
+    body: "Recibimos tu postulación a {job} en {company}. Confirmá tu correo para completar el proceso.",
+    bodyNoJob:
+      "Recibimos una solicitud de postulación. Confirmá tu correo para completar el proceso.",
     cta: "Revisar y confirmar",
     note: "Si no solicitaste la postulación, podés ignorar este correo.",
+  },
+  recruitingInterview: {
+    subject: {
+      invited: "Entrevista con {company}",
+      rescheduled: "Cambió el horario de tu entrevista con {company}",
+      cancelled: "Se canceló tu entrevista con {company}",
+    },
+    subjectNoCompany: {
+      invited: "Invitación a una entrevista",
+      rescheduled: "Cambió el horario de tu entrevista",
+      cancelled: "Se canceló tu entrevista",
+    },
+    intro: {
+      invited: "{company} te invita a una entrevista por la búsqueda {job}.",
+      rescheduled: "{company} cambió el horario de tu entrevista por la búsqueda {job}.",
+      cancelled: "{company} canceló tu entrevista por la búsqueda {job}.",
+    },
+    introNoJob: {
+      invited: "Te invitamos a una entrevista.",
+      rescheduled: "Cambió el horario de tu entrevista.",
+      cancelled: "Se canceló tu entrevista.",
+    },
+    time: "Fecha y hora",
+    previousTime: "Horario que tenía",
+    duration: "Duración: {minutes} minutos.",
+    location: "Lugar",
+    calendarNote: "Adjuntamos la invitación para que la agregues a tu calendario.",
+    cancelledNote: "Si tu calendario tenía la entrevista, el adjunto la quita.",
   },
   invitation: {
     subject: "{company} te invita a HUMA",

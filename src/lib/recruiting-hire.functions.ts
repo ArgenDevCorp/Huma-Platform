@@ -12,8 +12,9 @@ export const confirmRecruitingHireFn = createServerFn({ method: "POST" })
     throw new PeopleError("invalid");
   })
   .handler(async ({ context, data }) => {
-    const { requireModule } = await import("@/server/people/context");
-    const scope = await requireModule(context.session, ["recruiting"], "edit");
+    // Same gate as the rest of the ATS: the pilot flag and the organization of the request.
+    const { requireRecruiting } = await import("@/server/recruiting/context");
+    const scope = await requireRecruiting(context.session, data.orgId, "edit");
     const { confirmHire } = await import("@/server/recruiting/hire");
     return confirmHire(scope, data);
   });

@@ -16,12 +16,33 @@ const posting = z.object({
   closes_at: z.string().nullable(),
 });
 
+/**
+ * Public careers portal. A malformed slug is just "not found" (the route answers 404 instead
+ * of a 500 with the validation detail), and reads are rate limited per IP (review L3).
+ */
 export const getCareerPostings = createServerFn({ method: "GET" })
-  .validator((raw: z.input<typeof input>) => input.parse(raw))
+  .validator((raw: unknown) => {
+    const parsed = input.safeParse(raw);
+    return parsed.success ? parsed.data : null;
+  })
   .handler(async ({ data }) => {
-    if (data.orgSlug === "confirm") return [];
-    const { createAdminClient } = await import("@/server/supabase");
-    const { data: rows, error } = await createAdminClient().rpc("recruiting_public_postings", {
+    if (!data || data.orgSlug === "confirm") return [];
+    const [{ createAdminClient }, { serverEnv }, { clientIp }, { consumeRateLimit, hashIp }] =
+      await Promise.all([
+        import("@/server/supabase"),
+        import("@/server/env"),
+        import("@/server/request-ip"),
+        import("@/server/security/rate-limit"),
+      ]);
+    const db = createAdminClient();
+    const subject = await hashIp(clientIp(), serverEnv.linkSigningSecret);
+    if (!(await consumeRateLimit(db, "careers.read", subject, [{ max: 120, windowSeconds: 60 }]))) {
+      const { setResponseStatus, setResponseHeader } = await import("@tanstack/react-start/server");
+      setResponseStatus(429);
+      setResponseHeader("Retry-After", "60");
+      throw new Error("rate_limited");
+    }
+    const { data: rows, error } = await db.rpc("recruiting_public_postings", {
       p_org_slug: data.orgSlug,
       p_job_slug: data.jobSlug ?? null,
     });

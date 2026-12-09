@@ -59,8 +59,18 @@ export const interviewMailRevisionSchema = interviewSchema
     locale: z.enum(["es", "en"]),
     organizerEmail: address,
     recipientEmail: address,
+    // Added after the first payloads were stored: optional so stored snapshots still parse.
+    timezone: z.string().max(64).nullish(),
+    companyName: z.string().max(200).nullish(),
+    jobTitle: z.string().max(200).nullish(),
+    location: z.string().max(210).nullish(),
   })
   .strict();
+
+/** RFC 5545 TEXT escaping (backslash, semicolon, comma, newline). */
+function calendarText(value: string) {
+  return value.replace(/[\\;,]/g, (character) => `\\${character}`).replace(/\r?\n/g, "\\n");
+}
 
 function mailto(address: string): string {
   const [localPart, domain] = address.split("@");
@@ -88,7 +98,9 @@ export function prepareCandidateInterviewMail(input: z.input<typeof interviewMai
   const revision = interviewMailRevisionSchema.parse(input);
   const { filename, uid, sequence } = calendarIdentity(revision);
   const cancelled = revision.cancelledAt !== null;
-  const summary = revision.locale === "es" ? "Entrevista de selección" : "Interview";
+  const base = revision.locale === "es" ? "Entrevista" : "Interview";
+  const about = [revision.jobTitle, revision.companyName].filter(Boolean).join(" · ");
+  const summary = calendarText(about ? `${base}: ${about}` : base);
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -103,6 +115,7 @@ export function prepareCandidateInterviewMail(input: z.input<typeof interviewMai
     `ORGANIZER:${mailto(revision.organizerEmail)}`,
     `ATTENDEE:${mailto(revision.recipientEmail)}`,
     `SUMMARY:${summary}`,
+    ...(revision.location ? [`LOCATION:${calendarText(revision.location)}`] : []),
     `STATUS:${cancelled ? "CANCELLED" : "CONFIRMED"}`,
     "END:VEVENT",
     "END:VCALENDAR",

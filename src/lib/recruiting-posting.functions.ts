@@ -60,6 +60,9 @@ export const saveRecruitingPostingFn = createServerFn({ method: "POST" })
       .select(columns)
       .single();
     if (error?.code === "40001") return { kind: "conflict" } as const;
+    // A slug in use (even by another vacancy's draft) gets a generic answer: the database
+    // detail would echo the other posting's slug (review low).
+    if (error?.code === "23505") return { kind: "slug_taken" } as const;
     if (error) failDb(error, "save recruiting posting");
     return { kind: "ok", posting: posting.parse(row) } as const;
   });

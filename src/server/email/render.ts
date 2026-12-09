@@ -67,7 +67,7 @@ export function headerSafe(value: string, max = 200): string {
   );
 }
 
-function interpolate(text: string, vars: Record<string, string>): string {
+export function interpolate(text: string, vars: Record<string, string>): string {
   return text.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? "");
 }
 
@@ -179,14 +179,21 @@ function systemParts(
   const tz = ctx.org?.timezone ?? null;
   const expires = formatDate(ctx.link?.expiresAt ?? null, lang, tz);
   switch (ctx.kind) {
-    case "recruiting_apply_verification":
+    case "recruiting_apply_verification": {
       if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      // Review: the mail names the company and the vacancy (it read "HUMA vía HUMA" before).
+      const job = headerSafe(str(ctx.params.jobTitle), 120);
       return {
-        subject: c.recruitingApplyVerification.subject,
-        paragraphs: [c.recruitingApplyVerification.body],
+        subject: interpolate(c.recruitingApplyVerification.subject, { company }),
+        paragraphs: [
+          job
+            ? interpolate(c.recruitingApplyVerification.body, { company, job })
+            : c.recruitingApplyVerification.bodyNoJob,
+        ],
         cta: { label: c.recruitingApplyVerification.cta, url: opts.linkUrl },
         note: c.recruitingApplyVerification.note,
       };
+    }
     case "invitation":
       if (!opts.linkUrl) throw new RenderError("render_missing_link");
       return {

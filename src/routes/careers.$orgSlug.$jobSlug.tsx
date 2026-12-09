@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n";
 import { getCareerPostings } from "@/lib/recruiting-careers.functions";
 import { getPublicApplyDefinitionFn } from "@/lib/recruiting-public-apply.functions";
 import { readApplyDefinition } from "@/lib/recruiting/public-apply-view";
+import { translate } from "@/lib/i18n";
 
 export const Route = createFileRoute("/careers/$orgSlug/$jobSlug")({
   loader: async ({ params }) => {
@@ -21,7 +22,13 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug")({
     return { ...job, acceptsApplications };
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: loaderData ? `${loaderData.title} · ${loaderData.org_name}` : "Vacante" }],
+    meta: [
+      {
+        title: loaderData
+          ? `${loaderData.title} · ${loaderData.org_name}`
+          : translate("ats.careers.portal"),
+      },
+    ],
   }),
   component: CareerPosting,
 });

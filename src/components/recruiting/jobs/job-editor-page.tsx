@@ -17,7 +17,7 @@ import { recruitingJobKeys, useRecruitingJobCommand } from "@/lib/recruiting/job
 import { recruitingJobInputSchema, type RecruitingJobCommand } from "@/lib/recruiting/job-schemas";
 import { atsJobEditor as en } from "@/locales/en/atsJobEditor";
 import { atsJobEditor as es } from "@/locales/es/atsJobEditor";
-import type { Session } from "@/server/auth/session";
+import type { ClientSession } from "@/lib/auth.functions";
 
 type Detail = Awaited<ReturnType<typeof getRecruitingJobFn>>;
 
@@ -66,7 +66,7 @@ function toCommand(orgId: string, command: JobEditorCommand): RecruitingJobComma
 }
 
 type Props = {
-  session: Pick<Session, "user" | "profile" | "activeOrganizationId">;
+  session: Pick<ClientSession, "user" | "profile" | "activeOrganizationId" | "memberships">;
   jobId?: string;
 };
 type Draft = { value: JobEditorValue; version?: number };
@@ -260,6 +260,9 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
           orgId={orgId}
           jobId={job.id}
           userId={session.user.id}
+          orgSlug={
+            session.memberships.find((member) => member.organizationId === orgId)?.organizationSlug
+          }
           defaultTitle={job.title}
           canPublish={job.status === "open"}
         />
