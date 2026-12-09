@@ -71,13 +71,33 @@ export const recruitingJobCommandSchema = z.discriminatedUnion("action", [
 ]);
 
 export const recruitingJobSchema = jobSchema.extend({ version });
+const count = z.number().int().nonnegative();
+/** List figures computed by recruiting_job_summaries; absent when they could not be read. */
+export const recruitingJobSummarySchema = z.object({
+  filled: count,
+  active: count,
+  newApplications: count,
+  ownerName: z.string().nullable(),
+  myAccess: teamAccess,
+  onTeam: z.boolean(),
+});
+export const recruitingJobListItemSchema = recruitingJobSchema.extend({
+  summary: recruitingJobSummarySchema.optional(),
+});
 export const recruitingJobDetailSchema = jobDetailSchema.extend({
   version,
-  team: z.array(z.object({ userId: id, role: teamRole, access: teamAccess })),
+  myAccess: teamAccess,
+  team: z.array(
+    z.object({ userId: id, role: teamRole, access: teamAccess, displayName: z.string() }),
+  ),
+  /** Members who could join the team; empty for readers. */
+  candidates: z.array(z.object({ userId: id, displayName: z.string() })),
 });
 export const recruitingJobPageSchema = jobPageSchema.extend({
-  items: z.array(recruitingJobSchema),
+  items: z.array(recruitingJobListItemSchema),
 });
 
 export type RecruitingJobsInput = z.infer<typeof recruitingJobsInputSchema>;
 export type RecruitingJobCommand = z.infer<typeof recruitingJobCommandSchema>;
+export type RecruitingJobDetailView = z.infer<typeof recruitingJobDetailSchema>;
+export type RecruitingJobListItem = z.infer<typeof recruitingJobListItemSchema>;

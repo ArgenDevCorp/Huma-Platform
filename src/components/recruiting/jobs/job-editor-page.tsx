@@ -110,13 +110,7 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
   const dirty = Object.keys(baseline).some(
     (field) => value[field as keyof JobEditorValue] !== baseline[field as keyof JobEditorValue],
   );
-  const editable =
-    !revoked &&
-    !!orgId &&
-    access === "edit" &&
-    (!jobId ||
-      job?.team.some((member) => member.userId === session.user.id && member.access === "edit") ===
-        true);
+  const editable = !revoked && !!orgId && access === "edit" && (!jobId || job?.myAccess === "edit");
   useBlocker({
     shouldBlockFn: () =>
       editable && (dirty || running.current) && !window.confirm(labels.discardDescription),
@@ -160,13 +154,12 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
   if (jobId && !job) return <Skeleton className="mx-auto h-72 max-w-4xl" />;
 
   function project(confirmed: Detail) {
-    const self = [session.profile?.firstName, session.profile?.lastName].filter(Boolean).join(" ");
     return {
       job: confirmed,
       version: confirmed.version,
       team: confirmed.team.map((member) => ({
         ...member,
-        label: (member.userId === session.user.id ? self : "") || member.userId.slice(-8),
+        label: member.displayName,
         canRemove: member.userId !== session.user.id,
       })),
     };
@@ -235,6 +228,7 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
         value={value}
         snapshot={job ? project(job) : undefined}
         conflict={conflict ? project(conflict) : undefined}
+        members={job?.candidates.map(({ userId, displayName }) => ({ userId, label: displayName }))}
         editable={editable}
         canManageTeam={editable}
         canOpen={editable}

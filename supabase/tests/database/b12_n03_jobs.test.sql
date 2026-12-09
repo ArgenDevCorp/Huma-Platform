@@ -96,7 +96,7 @@ reset role;
 
 set local request.jwt.claims = '{"sub":"20000000-0000-0000-0000-0000000b1204","role":"authenticated"}';
 set local role authenticated;
-select is((select count(*) from public.recruiting_jobs), 0::bigint, 'tenant owner also needs job scope');
+select is((select count(*) from public.recruiting_jobs), 2::bigint, 'tenant owner sees every vacancy of its organization');
 reset role;
 
 update public.memberships set status = 'suspended' where id = '30000000-0000-0000-0000-0000000b1201';

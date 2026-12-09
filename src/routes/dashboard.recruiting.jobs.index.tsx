@@ -4,7 +4,7 @@ import { useDeferredValue, useState } from "react";
 import { JobList, type JobListFilters } from "@/components/recruiting/jobs/job-list";
 import { listRecruitingJobsFn } from "@/lib/recruiting-jobs.functions";
 import { jobStatusSchema, type JobListInput } from "@/lib/recruiting/contracts";
-import { recruitingJobKeys } from "@/lib/recruiting/job-queries";
+import { recruitingJobKeys, useRecruitingJobCommand } from "@/lib/recruiting/job-queries";
 import { useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
@@ -21,14 +21,16 @@ function JobsPage() {
   const { session } = Route.useRouteContext();
   const { status } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { lang } = useT();
+  const { lang, t } = useT();
   const access = useModuleAccess().recruiting;
   const orgId = session.activeOrganizationId;
   const member = session.memberships.find((membership) => membership.organizationId === orgId);
-  const [scope, setScope] = useState<JobListFilters["scope"]>("assigned");
+  const [scope, setScope] = useState<JobListFilters["scope"]>("all");
   const [search, setSearch] = useState("");
+  const [operating, setOperating] = useState<{ id: string; error?: string }>();
+  const command = useRecruitingJobCommand();
   const searchTerm = useDeferredValue(search.trim());
-  const filters: JobListInput = { status, search: searchTerm || undefined };
+  const filters: JobListInput = { status, search: searchTerm || undefined, scope };
   const canList = Boolean(orgId) && (access === "view" || access === "edit");
   const jobs = useInfiniteQuery({
     queryKey: [...recruitingJobKeys.list(orgId ?? "", filters), "infinite", session.user.id],
@@ -61,17 +63,56 @@ function JobsPage() {
       state={state}
       rows={
         state === "ready"
-          ? [...uniqueJobs.values()].map((job) => ({
-              job,
-              href: `/dashboard/recruiting/jobs/${job.id}/applications`,
-            }))
+          ? [...uniqueJobs.values()].map((job) => {
+              const canEdit = access === "edit" && job.summary?.myAccess === "edit";
+              return {
+                job,
+                href: `/dashboard/recruiting/jobs/${job.id}/applications`,
+                editHref: canEdit ? `/dashboard/recruiting/jobs/${job.id}/edit` : undefined,
+                filledCapacity: job.summary?.filled,
+                newApplications: job.summary?.newApplications,
+                activeApplications: job.summary?.active,
+                ownerName: job.summary?.ownerName ?? undefined,
+                operations: !canEdit
+                  ? []
+                  : job.status === "open"
+                    ? (["pause", "close"] as const)
+                    : job.status === "paused"
+                      ? (["close"] as const)
+                      : [],
+                pending: operating?.id === job.id && command.isPending,
+                error: operating?.id === job.id ? operating.error : undefined,
+              };
+            })
           : []
       }
+      onOperate={(id, operation) => {
+        const job = uniqueJobs.get(id);
+        if (!job || !orgId || command.isPending) return;
+        setOperating({ id });
+        command.mutate(
+          {
+            orgId,
+            action: "set_status",
+            jobId: id,
+            expectedVersion: job.version,
+            status: operation === "pause" ? "paused" : "closed",
+          },
+          {
+            onSuccess: (result) =>
+              setOperating(
+                result.kind === "conflict"
+                  ? { id, error: t("ats.jobs.operationConflict") }
+                  : undefined,
+              ),
+            onError: () => setOperating({ id, error: t("ats.jobs.operationError") }),
+          },
+        );
+      }}
       filters={{ scope, search, status }}
       createHref={!denied && access === "edit" ? "/dashboard/recruiting/jobs/new" : undefined}
       refreshing={jobs.isFetching && !jobs.isPending}
       onFiltersChange={(next) => {
-        // For the pilot every visible job belongs to the actor's explicit team scope.
         setScope(next.scope);
         setSearch(next.search);
         if (next.status !== status)

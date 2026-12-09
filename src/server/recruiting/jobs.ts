@@ -7,6 +7,7 @@ import {
 } from "@/lib/recruiting/job-schemas";
 import { failDb, PeopleError, type PeopleContext } from "@/server/people/context";
 import { escapeLike } from "@/server/people/service";
+import { z } from "zod";
 
 const jobColumns = "id, organization_id, title, status, capacity, updated_at, description, version";
 
@@ -29,14 +30,37 @@ function mapJob(row: JobRow) {
   });
 }
 
+const summaryRowSchema = z.object({
+  job_id: z.guid(),
+  filled: z.number(),
+  active: z.number(),
+  new_applications: z.number(),
+  owner_name: z.string().nullable(),
+  my_access: z.enum(["view", "edit"]),
+  on_team: z.boolean(),
+});
+
+async function jobSummaries(context: PeopleContext, jobIds: string[]) {
+  if (jobIds.length === 0) return new Map<string, z.infer<typeof summaryRowSchema>>();
+  const { data, error } = await context.db.rpc("recruiting_job_summaries", {
+    p_org: context.orgId,
+    p_jobs: jobIds,
+  });
+  if (error) failDb(error, "recruiting job summaries");
+  const rows = z.array(summaryRowSchema).parse(data ?? []);
+  return new Map(rows.map((row) => [row.job_id, row]));
+}
+
 export async function listJobs(context: PeopleContext, input: RecruitingJobsInput) {
+  const assigned = input.scope === "assigned";
   let query = context.db
     .from("recruiting_jobs")
-    .select(jobColumns)
+    .select(assigned ? `${jobColumns}, mine:recruiting_job_team!inner(user_id)` : jobColumns)
     .eq("organization_id", context.orgId)
     .order("updated_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(input.limit + 1);
+  if (assigned) query = query.eq("mine.user_id", context.userId);
   if (input.status) query = query.eq("status", input.status);
   if (input.search) query = query.ilike("title", `%${escapeLike(input.search)}%`);
   if (input.cursor) {
@@ -46,8 +70,28 @@ export async function listJobs(context: PeopleContext, input: RecruitingJobsInpu
 
   const { data, error } = await query;
   if (error) failDb(error, "recruiting jobs");
-  const rows = data ?? [];
-  const items = rows.slice(0, input.limit).map(mapJob);
+  const rows = (data ?? []) as unknown as JobRow[];
+  const jobs = rows.slice(0, input.limit).map(mapJob);
+  const summaries = await jobSummaries(
+    context,
+    jobs.map((job) => job.id),
+  );
+  const items = jobs.map((job) => {
+    const summary = summaries.get(job.id);
+    return summary
+      ? {
+          ...job,
+          summary: {
+            filled: summary.filled,
+            active: summary.active,
+            newApplications: summary.new_applications,
+            ownerName: summary.owner_name,
+            myAccess: summary.my_access,
+            onTeam: summary.on_team,
+          },
+        }
+      : job;
+  });
   const last = items.at(-1);
   return recruitingJobPageSchema.parse({
     items,
@@ -56,21 +100,49 @@ export async function listJobs(context: PeopleContext, input: RecruitingJobsInpu
   });
 }
 
+const personRowSchema = z.object({
+  user_id: z.guid(),
+  display_name: z.string(),
+  team_role: z.enum(["recruiter", "hiring_manager"]).nullable(),
+  team_access: z.enum(["view", "edit"]).nullable(),
+});
+
 export async function getJob(context: PeopleContext, jobId: string) {
   const { data, error } = await context.db
     .from("recruiting_jobs")
-    .select(
-      `${jobColumns}, stages:recruiting_stages(id,jobId:job_id,name,type,position), team:recruiting_job_team(userId:user_id,role,access)`,
-    )
+    .select(`${jobColumns}, stages:recruiting_stages(id,jobId:job_id,name,type,position)`)
     .eq("organization_id", context.orgId)
     .eq("id", jobId)
     .maybeSingle();
   if (error) failDb(error, "recruiting job");
   if (!data) throw new PeopleError("not_found");
+  const [people, summaries] = await Promise.all([
+    context.db.rpc("recruiting_job_people", { p_org: context.orgId, p_job: jobId }),
+    jobSummaries(context, [jobId]),
+  ]);
+  if (people.error) failDb(people.error, "recruiting job people");
+  const summary = summaries.get(jobId);
+  if (!summary) throw new PeopleError("not_found");
+  const rows = z.array(personRowSchema).parse(people.data ?? []);
   const job = recruitingJobDetailSchema.parse({
-    ...mapJob(data),
+    ...mapJob(data as JobRow),
     stages: data.stages,
-    team: data.team,
+    myAccess: summary.my_access,
+    team: rows.flatMap((row) =>
+      row.team_role && row.team_access
+        ? [
+            {
+              userId: row.user_id,
+              role: row.team_role,
+              access: row.team_access,
+              displayName: row.display_name,
+            },
+          ]
+        : [],
+    ),
+    candidates: rows
+      .filter((row) => !row.team_role)
+      .map((row) => ({ userId: row.user_id, displayName: row.display_name })),
   });
   return { ...job, stages: job.stages.sort((a, b) => a.position - b.position) };
 }

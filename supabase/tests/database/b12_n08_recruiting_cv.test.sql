@@ -15,8 +15,13 @@ insert into public.organizations (id, name, slug)
 values (current_setting('test.cv_org')::uuid, 'N08 North', 'n08-north');
 insert into auth.users (id, email, aud, role)
 values (current_setting('test.cv_actor')::uuid, 'n08@example.invalid', 'authenticated', 'authenticated');
+-- A member with recruiting edit: owners and admins see every vacancy (b12_owner_admin_access).
 insert into public.memberships (organization_id, user_id, role)
-values (current_setting('test.cv_org')::uuid, current_setting('test.cv_actor')::uuid, 'owner');
+values (current_setting('test.cv_org')::uuid, current_setting('test.cv_actor')::uuid, 'member');
+insert into public.module_permissions (membership_id, module, access)
+select m.id, 'recruiting', 'edit' from public.memberships m
+where m.user_id = current_setting('test.cv_actor')::uuid
+on conflict (membership_id, module) do update set access = excluded.access;
 insert into private.recruiting_settings (organization_id, enabled)
 values (current_setting('test.cv_org')::uuid, true);
 insert into public.recruiting_jobs (id, organization_id, title)

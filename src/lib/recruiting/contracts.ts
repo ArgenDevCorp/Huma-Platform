@@ -116,6 +116,8 @@ export const jobListInputSchema = z
     ...pagination,
     status: jobStatusSchema.optional(),
     search: label.max(120).optional(),
+    // "assigned" keeps the vacancies where the actor is on the team ("Mis vacantes").
+    scope: z.enum(["assigned", "all"]).optional(),
   })
   .strict();
 

@@ -33,7 +33,21 @@ describe("recruiting vacancy service", () => {
         error: null,
       }),
     };
-    const db = { from: vi.fn().mockReturnValue(query) };
+    const rpc = vi.fn().mockResolvedValue({
+      data: [
+        {
+          job_id: jobId,
+          filled: 0,
+          active: 2,
+          new_applications: 1,
+          owner_name: "Ana Owner",
+          my_access: "edit",
+          on_team: false,
+        },
+      ],
+      error: null,
+    });
+    const db = { from: vi.fn().mockReturnValue(query), rpc };
     const context = { db, orgId } as unknown as PeopleContext;
     const result = await listJobs(context, {
       orgId: otherOrgId,
@@ -57,7 +71,32 @@ describe("recruiting vacancy service", () => {
     );
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({ id: jobId, orgId, version: 1 });
+    expect(rpc).toHaveBeenCalledWith("recruiting_job_summaries", { p_org: orgId, p_jobs: [jobId] });
+    expect(result.items[0].summary).toEqual({
+      filled: 0,
+      active: 2,
+      newApplications: 1,
+      ownerName: "Ana Owner",
+      myAccess: "edit",
+      onTeam: false,
+    });
     expect(result.nextCursor).toEqual({ id: jobId, updatedAt });
+  });
+
+  it("keeps only the actor's team vacancies for the assigned scope", async () => {
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
+    };
+    const db = { from: vi.fn().mockReturnValue(query), rpc: vi.fn() };
+    const context = { db, orgId, userId: laterJobId } as unknown as PeopleContext;
+    await listJobs(context, { orgId, limit: 25, scope: "assigned" });
+    expect(query.select.mock.calls[0][0]).toContain("recruiting_job_team!inner");
+    expect(query.eq).toHaveBeenCalledWith("mine.user_id", laterJobId);
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it("returns a stable version conflict and binds the RPC to the session organization", async () => {
