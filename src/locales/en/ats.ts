@@ -109,6 +109,35 @@ export default {
     conflict: "The application changed. Review its current stage before confirming again.",
     capacity: "The job has no openings left. You can return to the application.",
   },
+  settings: {
+    sectionTitle: "Recruiting",
+    sectionDescription:
+      "Careers portal, public applications, rejection email, retention and rejection reasons.",
+    careers: "Careers portal",
+    careersHint: "Publishes open postings at {url}.",
+    apply: "Apply from the portal",
+    applyHint: "People apply with a form and confirm their email. Needs the portal on.",
+    rejectionMail: "Email on rejection",
+    rejectionMailHint:
+      "Tells the person they are no longer in the process. It never includes the reason or the internal note.",
+    retention: "Retention in days",
+    retentionHint:
+      "People with no active application and no hire are deleted after this period from their last change. Empty: {days} days.",
+    retentionInvalid: "Enter a number of days from 30 to 3650, or leave it empty.",
+    saveError: "The changes could not be saved. Try again.",
+    saved: "Changes saved.",
+    save: "Save",
+    reasonsTitle: "Rejection reasons",
+    reasonsDescription:
+      "The list the team picks from when rejecting. It shows why applications close.",
+    reasonsLoadError: "The reasons could not be loaded.",
+    customReason: "Own reason",
+    reasonActive: "Available",
+    addReason: "Add reason",
+    reasonsHint:
+      'You can rename HUMA\'s reasons, reorder and deactivate them. "Other" is always available.',
+    saveReasons: "Save reasons",
+  },
   careers: {
     openings: "Open positions",
     portal: "Careers portal",

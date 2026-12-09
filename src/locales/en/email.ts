@@ -44,6 +44,13 @@ export default {
     calendarNote: "The attached invitation adds it to your calendar.",
     cancelledNote: "If the interview was in your calendar, the attachment removes it.",
   },
+  recruitingRejection: {
+    subject: "Your application at {company}",
+    body: "Thank you for applying to {job} at {company}. We reviewed your application and decided to move forward with other people this time.",
+    bodyNoJob:
+      "Thank you for applying at {company}. We reviewed your application and decided to move forward with other people this time.",
+    closing: "Thank you for your time and interest. This is an automatic email: no need to reply.",
+  },
   invitation: {
     subject: "{company} invited you to HUMA",
     body: "{company} invited you to join their HUMA workspace. To accept the invitation and create your password, open the link below.",

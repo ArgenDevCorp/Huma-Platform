@@ -398,3 +398,25 @@ describe("security mails (B21 T2b)", () => {
     expect(out.text).toContain("Se registró una passkey nueva en tu cuenta de HUMA.");
   });
 });
+
+describe("recruiting mails (B12 review)", () => {
+  it("rejection names company and vacancy, never a reason", () => {
+    const out = renderEmail(
+      ctx({ kind: "recruiting_rejection", params: { jobTitle: "Analista", applicationId: "x" } }),
+      { appUrl: APP },
+    );
+    expect(out.subject).toBe("Tu postulación en Acme <b>SA</b>");
+    expect(out.text).toContain("Gracias por postularte a Analista en Acme <b>SA</b>.");
+    expect(out.html).not.toContain("<b>SA</b>");
+    expect(out.text).not.toMatch(/motivo|nota/i);
+  });
+
+  it("apply verification names company and vacancy", () => {
+    const out = renderEmail(
+      ctx({ kind: "recruiting_apply_verification", params: { jobTitle: "Analista" } }),
+      { appUrl: APP, linkUrl: `${APP}/careers/confirm?t=x` },
+    );
+    expect(out.subject).toBe("Confirmá tu correo para postularte en Acme <b>SA</b>");
+    expect(out.text).toContain("Recibimos tu postulación a Analista en Acme <b>SA</b>.");
+  });
+});

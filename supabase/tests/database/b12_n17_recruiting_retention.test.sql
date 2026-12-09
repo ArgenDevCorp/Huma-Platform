@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(18);
 
 insert into public.organizations (id, name, slug)
 values ('10000000-0000-4000-8000-0000000b1701', 'North', 'b12-n17-north'), ('10000000-0000-4000-8000-0000000b1702', 'South', 'b12-n17-south'),
@@ -48,7 +48,9 @@ select is((select count(*) from private.recruiting_retention_preview('10000000-0
 select is((select count(*) from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1702', '2030-01-31T00:00:00Z')), 0::bigint, 'South has longer retention');
 select is((select candidate_id from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1702', '2030-04-01T00:00:00Z')),
   '60000000-0000-4000-8000-0000000b1705'::uuid, 'South has only its own eligible candidate');
-select is((select count(*) from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1703', '2040-01-01T00:00:00Z')), 0::bigint, 'unset retention is opt-out');
+-- Review: unset retention uses the default period (365 days) instead of keeping data forever.
+select is((select count(*) from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1703', '2030-12-31T00:00:00Z')), 0::bigint, 'unset retention keeps data within the default period');
+select is((select count(*) from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1703', '2031-01-01T00:00:00Z')), 1::bigint, 'unset retention uses the default period');
 select is((select application_ids from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1701', '2030-01-31T00:00:00Z') where candidate_id = '60000000-0000-4000-8000-0000000b1701'),
   array['70000000-0000-4000-8000-0000000b1701'::uuid], 'returns application IDs');
 select is((select cv_file_ids from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1701', '2030-01-31T00:00:00Z') where candidate_id = '60000000-0000-4000-8000-0000000b1701'),
@@ -61,7 +63,30 @@ select throws_ok($$select * from private.recruiting_retention_preview('10000000-
   '22023', 'invalid', 'rejects oversized batch');
 select is((select count(*) from public.recruiting_candidates where organization_id = '10000000-0000-4000-8000-0000000b1701'),
   4::bigint, 'selection never deletes candidates');
+reset role;
 
+-- The purge (dates are in 2030: move them back so now() is past expiry).
+set local session_replication_role = replica; -- keep the updated_at triggers out of the fixture
+update public.recruiting_candidates set updated_at = updated_at - interval '10 years';
+update public.recruiting_applications set updated_at = updated_at - interval '10 years';
+set local session_replication_role = origin;
+insert into public.recruiting_candidates (id, organization_id, first_name, last_name, updated_at)
+values ('60000000-0000-4000-8000-0000000b1709', '10000000-0000-4000-8000-0000000b1702', 'Hired', 'South', now() - interval '10 years');
+insert into public.recruiting_applications (id, organization_id, job_id, candidate_id, stage_id, status, updated_at)
+values ('70000000-0000-4000-8000-0000000b1709', '10000000-0000-4000-8000-0000000b1702', '40000000-0000-4000-8000-0000000b1703',
+  '60000000-0000-4000-8000-0000000b1709', '50000000-0000-4000-8000-0000000b1703', 'hired', now() - interval '10 years');
+set local role service_role;
+select is(public.recruiting_purge_expired(200), 5, 'purges every expired candidate, pilot on or off');
+reset role;
+select is((select array_agg(first_name order by first_name) from public.recruiting_candidates
+  where organization_id in ('10000000-0000-4000-8000-0000000b1701', '10000000-0000-4000-8000-0000000b1702', '10000000-0000-4000-8000-0000000b1703')),
+  array['Active', 'Hired'], 'active and hired people stay');
+select is((select count(*) from public.stored_files where organization_id = '10000000-0000-4000-8000-0000000b1701'), 0::bigint,
+  'CV rows are deleted');
+select is((select count(*) from private.recruiting_object_trash where organization_id = '10000000-0000-4000-8000-0000000b1701'), 2::bigint,
+  'CV objects wait in the trash for Storage');
+set local role authenticated;
+select throws_ok($$select public.recruiting_purge_expired(10)$$, '42501', null, 'only the service purges');
 reset role;
 select * from finish();
 rollback;

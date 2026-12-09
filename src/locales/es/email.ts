@@ -45,6 +45,14 @@ export default {
     calendarNote: "Adjuntamos la invitación para que la agregues a tu calendario.",
     cancelledNote: "Si tu calendario tenía la entrevista, el adjunto la quita.",
   },
+  recruitingRejection: {
+    subject: "Tu postulación en {company}",
+    body: "Gracias por postularte a {job} en {company}. Revisamos tu postulación y en esta oportunidad decidimos avanzar con otras personas.",
+    bodyNoJob:
+      "Gracias por postularte en {company}. Revisamos tu postulación y en esta oportunidad decidimos avanzar con otras personas.",
+    closing:
+      "Te agradecemos el tiempo y el interés. Este correo es automático: no hace falta responderlo.",
+  },
   invitation: {
     subject: "{company} te invita a HUMA",
     body: "{company} te invitó a sumarte a su espacio en HUMA. Para aceptar la invitación y crear tu contraseña, entrá al link de abajo.",

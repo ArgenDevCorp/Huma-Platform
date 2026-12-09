@@ -194,6 +194,19 @@ function systemParts(
         note: c.recruitingApplyVerification.note,
       };
     }
+    case "recruiting_rejection": {
+      // Optional per company. Never states the reason or the internal note (B12 decision 2).
+      const job = headerSafe(str(ctx.params.jobTitle), 120);
+      return {
+        subject: interpolate(c.recruitingRejection.subject, { company }),
+        paragraphs: [
+          job
+            ? interpolate(c.recruitingRejection.body, { company, job })
+            : interpolate(c.recruitingRejection.bodyNoJob, { company }),
+          c.recruitingRejection.closing,
+        ],
+      };
+    }
     case "invitation":
       if (!opts.linkUrl) throw new RenderError("render_missing_link");
       return {

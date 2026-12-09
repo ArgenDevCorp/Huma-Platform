@@ -16,6 +16,7 @@ import { EmailSandboxSection } from "@/components/settings/email-sandbox-section
 import { CoverageSection } from "@/components/settings/coverage-section";
 import { HolidaysSection } from "@/components/settings/holidays-section";
 import { LaborAgreementsSection } from "@/components/settings/labor-agreements-section";
+import { RecruitingSettingsSection } from "@/components/settings/recruiting-settings-section";
 
 export const Route = createFileRoute("/dashboard/settings")({
   head: () => humaHead(translate("settings.meta.title"), translate("settings.meta.description")),
@@ -42,6 +43,25 @@ function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+/** B12: shown to owners and admins only while the recruiting pilot is on for the company. */
+function RecruitingSettingsBlock({ orgId, userId }: { orgId: string; userId: string }) {
+  const { t } = useT();
+  return (
+    <RecruitingSettingsSection
+      orgId={orgId}
+      userId={userId}
+      frame={(children) => (
+        <Section
+          title={t("ats.settings.sectionTitle")}
+          description={t("ats.settings.sectionDescription")}
+        >
+          {children}
+        </Section>
+      )}
+    />
   );
 }
 
@@ -98,6 +118,8 @@ function Settings() {
           <LeaderAlertsSection />
         </Section>
       )}
+
+      {isOrgAdmin && orgId && <RecruitingSettingsBlock orgId={orgId} userId={session.user.id} />}
 
       {role === "owner" && (
         <Section

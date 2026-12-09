@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { cronJobs } from "@/server/cron/jobs";
-import { purgePublicCaptures, recruitingCronJobs } from "./cron";
+import { purgeExpiredCandidates, purgePublicCaptures, recruitingCronJobs } from "./cron";
 
 describe("recruiting cron", () => {
   it("is registered in the cron tick", () => {
@@ -27,5 +27,24 @@ describe("recruiting cron", () => {
   it("fails loudly when the database refuses", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "boom" } });
     await expect(purgePublicCaptures({ rpc })).rejects.toThrow("recruiting_purge_captures_failed");
+  });
+
+  it("purges expired candidates daily and empties the trash only for confirmed objects", async () => {
+    const job = recruitingCronJobs.find((entry) => entry.name === "recruiting.purge_expired");
+    expect(job?.shouldRun(new Date("2030-01-01T04:23:00Z"))).toBe(true);
+    expect(job?.shouldRun(new Date("2030-01-01T05:23:00Z"))).toBe(false);
+    const rpc = vi.fn(async (fn: string) => {
+      if (fn === "recruiting_purge_expired") return { data: 2, error: null };
+      if (fn === "recruiting_trash_pending")
+        return { data: [{ object_path: "a" }, { object_path: "b" }], error: null };
+      return { data: 1, error: null };
+    });
+    const removeMany = vi.fn(async () => ["a"]);
+    await expect(purgeExpiredCandidates({ rpc, removeMany })).resolves.toEqual({
+      candidates: 2,
+      objects: 1,
+    });
+    expect(removeMany).toHaveBeenCalledWith(["a", "b"]);
+    expect(rpc).toHaveBeenCalledWith("recruiting_trash_done", { p_paths: ["a"] });
   });
 });

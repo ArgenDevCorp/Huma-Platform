@@ -109,6 +109,36 @@ export default {
     conflict: "La postulación cambió. Revisá su etapa actual antes de confirmar el alta.",
     capacity: "La vacante ya completó sus cupos. Podés volver a la postulación.",
   },
+  settings: {
+    sectionTitle: "Selección",
+    sectionDescription:
+      "Portal de empleos, postulaciones públicas, correo de rechazo, retención y motivos de rechazo.",
+    careers: "Portal de empleos",
+    careersHint: "Publica los avisos abiertos en {url}.",
+    apply: "Postulación desde el portal",
+    applyHint:
+      "Las personas se postulan con un formulario y confirman su correo. Necesita el portal activo.",
+    rejectionMail: "Correo al rechazar",
+    rejectionMailHint:
+      "Avisa a la persona que no sigue en el proceso. Nunca incluye el motivo ni la nota interna.",
+    retention: "Retención en días",
+    retentionHint:
+      "Las personas sin postulaciones activas ni contratadas se borran pasado este plazo desde su último cambio. Vacío: {days} días.",
+    retentionInvalid: "Ingresá un número de días entre 30 y 3650, o dejalo vacío.",
+    saveError: "No se pudieron guardar los cambios. Volvé a intentar.",
+    saved: "Cambios guardados.",
+    save: "Guardar",
+    reasonsTitle: "Motivos de rechazo",
+    reasonsDescription:
+      "La lista que elige el equipo al rechazar. Sirve para medir por qué se cierran las postulaciones.",
+    reasonsLoadError: "No se pudieron cargar los motivos.",
+    customReason: "Motivo propio",
+    reasonActive: "Disponible",
+    addReason: "Agregar motivo",
+    reasonsHint:
+      'Podés renombrar los motivos de HUMA, ordenarlos y desactivarlos. "Otro" queda siempre disponible.',
+    saveReasons: "Guardar motivos",
+  },
   careers: {
     openings: "Vacantes abiertas",
     portal: "Portal de empleos",
