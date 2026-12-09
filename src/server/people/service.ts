@@ -645,7 +645,7 @@ export async function updateSensitive(
       .maybeSingle<Raw>();
     if (current.error) failDb(current.error, "employee_sensitive");
     const ring = await writeKeyring(ctx);
-    let opened: Awaited<ReturnType<typeof openSensitiveRow>> | null = null;
+    let opened: Awaited<ReturnType<typeof openSensitiveRow>> | null;
     try {
       opened = current.data
         ? await openSensitiveRow(ctx.orgId, employeeId, current.data, reloadingLookup(ctx, ring))

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { HALF_DAYS } from "@/lib/absences/types";
 import { REQUEST_STATUSES } from "./types";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const year = z.number().int().min(2000).max(2100);
 

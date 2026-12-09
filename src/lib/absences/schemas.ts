@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { ABSENT_PERIODS, HALF_DAYS } from "./types";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const absenceInput = z

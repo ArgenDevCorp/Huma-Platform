@@ -10,7 +10,7 @@ export const listMySessionsFn = createServerFn({ method: "GET" })
 
 export const revokeMySessionFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((d: unknown) => z.object({ sessionId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ sessionId: z.guid() }).parse(d))
   .handler(async ({ data, context }) => sessions.revokeMySession(context.session, data.sessionId));
 
 export const revokeOtherSessionsFn = createServerFn({ method: "POST" })

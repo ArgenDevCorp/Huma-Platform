@@ -46,7 +46,7 @@ async function withAdmin<T>(
   return run(service, ctx);
 }
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const email = z.string().trim().toLowerCase().email().max(254);
 
 export const listPortalAccessFn = createServerFn({ method: "GET" })

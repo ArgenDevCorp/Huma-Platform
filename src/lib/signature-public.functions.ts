@@ -18,7 +18,7 @@ const service = () => import("@/server/signatures/public");
 async function client() {
   const { clientIp } = await import("@/server/request-ip");
   const { getRequest } = await import("@tanstack/react-start/server");
-  let userAgent: string | null = null;
+  let userAgent: string | null;
   try {
     userAgent = getRequest().headers.get("user-agent");
   } catch {

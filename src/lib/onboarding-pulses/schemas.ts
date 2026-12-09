@@ -25,9 +25,9 @@ export const pulseSettingsPatch = z
   .refine((p) => Object.keys(p).length > 0, "empty patch");
 export type PulseSettingsPatch = z.infer<typeof pulseSettingsPatch>;
 
-export const pulseStatusInput = z.object({ employeeId: z.string().uuid().optional() });
-export const pulseEmployeeInput = z.object({ employeeId: z.string().uuid() });
-export const revokePulseInput = z.object({ invitationId: z.string().uuid() });
+export const pulseStatusInput = z.object({ employeeId: z.guid().optional() });
+export const pulseEmployeeInput = z.object({ employeeId: z.guid() });
+export const revokePulseInput = z.object({ invitationId: z.guid() });
 
 export const resolvePulseInput = z.object({ token: z.string().max(100) });
 export const submitPulseInput = z.object({

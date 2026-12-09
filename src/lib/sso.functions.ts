@@ -37,7 +37,7 @@ export const saveSsoConnectionFn = createServerFn({ method: "POST" })
       .object({
         provider,
         googleDomains: z.array(z.string().trim().toLowerCase().max(253)).max(10).default([]),
-        microsoftTenantId: z.string().uuid().nullable().default(null),
+        microsoftTenantId: z.guid().nullable().default(null),
       })
       .parse(d),
   )
@@ -69,7 +69,7 @@ export const setSsoEnforcementFn = createServerFn({ method: "POST" })
 
 export const resetSsoIdentityFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ userId: z.guid() }).parse(d))
   .handler(async ({ data, context }) =>
     sso.resetIdentity(context.session, activeOrg(context.session, true), data.userId),
   );
@@ -84,7 +84,7 @@ export const resolveEntraTenantFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     activeOrg(context.session, true);
     if (tokenAal(context.session.accessToken) !== "aal2") failAuth("FORBIDDEN");
-    let allowed = false;
+    let allowed: boolean;
     try {
       allowed = await consumeRateLimit(
         createAdminClient(),

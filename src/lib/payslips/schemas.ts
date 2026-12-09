@@ -4,7 +4,7 @@ import { isoDate } from "@/lib/people/schemas";
 import { MATCH_CHUNK } from "./limits";
 import { PAYSLIP_BATCH_KINDS } from "./types";
 
-export const uuid = z.string().uuid();
+export const uuid = z.guid();
 const period = isoDate.refine((v) => v.endsWith("-01"), "period must be a first day");
 const reminderDays = z.array(z.number().int().min(1).max(60)).max(5);
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/);

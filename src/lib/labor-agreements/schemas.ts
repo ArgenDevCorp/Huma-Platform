@@ -58,7 +58,7 @@ export const agreementRulesSchema = z
   })
   .strict();
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** Payload of upsert_labor_agreement (every key optional on update). */
