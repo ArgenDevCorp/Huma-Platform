@@ -7,6 +7,7 @@ import {
   commandRecruitingInterviewFn,
   getRecruitingInterviewCalendarFn,
   listRecruitingInterviewActivityFn,
+  submitRecruitingInterviewEvaluationFn,
 } from "@/lib/recruiting-interviews.functions";
 
 type Props = {
@@ -18,10 +19,15 @@ type Props = {
 };
 type Action =
   | { kind: "note"; body: string }
-  | { kind: "schedule"; startsAt: string; durationMinutes: number };
+  | { kind: "schedule"; startsAt: string; durationMinutes: number }
+  | { kind: "cancel"; interviewId: string; expectedVersion: number }
+  | { kind: "evaluate"; interviewId: string; score: number; feedback: string };
 
 export function ApplicationInterviews({ orgId, jobId, applicationId, userId, canEdit }: Props) {
   const { lang } = useT();
+  const es = lang === "es";
+  const cancel = es ? "Cancelar entrevista" : "Cancel interview";
+  const evaluation = es ? "Enviar evaluación" : "Submit assessment";
   const labels =
     lang === "es"
       ? {
@@ -69,7 +75,7 @@ export function ApplicationInterviews({ orgId, jobId, applicationId, userId, can
     mutationFn: async (action: Action) => {
       if (action.kind === "note") {
         await addRecruitingInterviewNoteFn({ data: { ...scope, body: action.body } });
-      } else {
+      } else if (action.kind === "schedule") {
         const result = await commandRecruitingInterviewFn({
           data: {
             ...scope,
@@ -81,11 +87,31 @@ export function ApplicationInterviews({ orgId, jobId, applicationId, userId, can
           },
         });
         if (result.kind !== "ok") throw new Error("conflict");
+      } else if (action.kind === "cancel") {
+        const result = await commandRecruitingInterviewFn({
+          data: {
+            ...scope,
+            action: "cancel",
+            interviewId: action.interviewId,
+            expectedVersion: action.expectedVersion,
+          },
+        });
+        if (result.kind !== "ok") throw new Error("conflict");
+      } else {
+        const result = await submitRecruitingInterviewEvaluationFn({
+          data: {
+            orgId,
+            interviewId: action.interviewId,
+            score: action.score,
+            feedback: action.feedback,
+          },
+        });
+        if (result.kind !== "ok") throw new Error("conflict");
       }
     },
     onSuccess: async (_, action) => {
       if (action.kind === "note") setNote("");
-      else setDate("");
+      if (action.kind === "schedule") setDate("");
       await activity.refetch();
     },
   });
@@ -160,16 +186,83 @@ export function ApplicationInterviews({ orgId, jobId, applicationId, userId, can
         )}
         <ul className="grid gap-2">
           {activity.data.interviews.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center gap-3 rounded border p-3">
-              <time dateTime={row.startsAt}>{dateFormat.format(new Date(row.startsAt))}</time>
-              <span>{row.durationMinutes} min</span>
-              {row.cancelledAt ? (
-                <span>{labels.cancelled}</span>
-              ) : (
+            <li key={row.id} className="rounded border p-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <time dateTime={row.startsAt}>{dateFormat.format(new Date(row.startsAt))}</time>
+                <span>{row.durationMinutes} min</span>
+                {row.cancelledAt && <span>{labels.cancelled}</span>}
                 <Button type="button" variant="outline" onClick={() => void download(row.id)}>
                   {labels.calendar}
                 </Button>
-              )}
+                {canEdit && !row.cancelledAt && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={mutation.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(es ? "¿Cancelar esta entrevista?" : "Cancel this interview?")
+                      )
+                        mutation.mutate({
+                          kind: "cancel",
+                          interviewId: row.id,
+                          expectedVersion: row.version,
+                        });
+                    }}
+                  >
+                    {cancel}
+                  </Button>
+                )}
+              </div>
+              {!row.cancelledAt &&
+                row.interviewerUserId === userId &&
+                !activity.data.evaluations.some(
+                  (entry) => entry.interviewId === row.id && entry.authorUserId === userId,
+                ) && (
+                  <details className="mt-3 text-sm">
+                    <summary>{evaluation}</summary>
+                    <form
+                      className="mt-2 grid gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const fields = new FormData(event.currentTarget);
+                        mutation.mutate({
+                          kind: "evaluate",
+                          interviewId: row.id,
+                          score: Number(fields.get("score")),
+                          feedback: String(fields.get("feedback") ?? ""),
+                        });
+                      }}
+                    >
+                      <label className="grid gap-1">
+                        {es ? "Puntaje (1 a 5)" : "Score (1 to 5)"}
+                        <input
+                          name="score"
+                          type="number"
+                          min={1}
+                          max={5}
+                          required
+                          className="w-24 rounded border bg-background p-2"
+                        />
+                      </label>
+                      <label className="grid gap-1">
+                        {es ? "Comentarios" : "Feedback"}
+                        <textarea
+                          name="feedback"
+                          maxLength={4000}
+                          className="rounded border bg-background p-2"
+                        />
+                      </label>
+                      <Button
+                        className="justify-self-start"
+                        type="submit"
+                        disabled={mutation.isPending}
+                      >
+                        {evaluation}
+                      </Button>
+                    </form>
+                  </details>
+                )}
             </li>
           ))}
         </ul>
