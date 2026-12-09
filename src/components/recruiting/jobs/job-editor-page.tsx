@@ -1,4 +1,5 @@
 import { PostingEditor } from "@/components/recruiting/jobs/posting-editor";
+import { PublicFormEditor } from "@/components/recruiting/jobs/public-form-editor";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -265,6 +266,14 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
           }
           defaultTitle={job.title}
           canPublish={job.status === "open"}
+        />
+      )}
+      {job && editable && (
+        <PublicFormEditor
+          key={`form-${job.id}`}
+          orgId={orgId}
+          jobId={job.id}
+          userId={session.user.id}
         />
       )}
     </>

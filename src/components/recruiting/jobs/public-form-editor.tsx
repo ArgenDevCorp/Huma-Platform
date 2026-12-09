@@ -1,0 +1,342 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/lib/i18n";
+import {
+  getRecruitingPublicFormFn,
+  saveRecruitingPublicFormFn,
+  type PublicForm,
+  type PublicQuestion,
+  type PublicQuestionType,
+} from "@/lib/recruiting-public-form.functions";
+
+type Props = { orgId: string; jobId: string; userId: string };
+type DraftQuestion = Omit<PublicQuestion, "options"> & { options: string };
+
+const TYPES: PublicQuestionType[] = ["short_text", "long_text", "single_choice", "yes_no"];
+const MAX_QUESTIONS = 20;
+
+function toDraft(form: PublicForm | null | undefined) {
+  return {
+    questionsVersion: form?.questionsVersion ?? 0,
+    privacyVersion: form?.privacyVersion ?? 0,
+    privacyNotice: form?.privacyNotice ?? "",
+    questions: (form?.questions ?? []).map(
+      (question): DraftQuestion => ({ ...question, options: (question.options ?? []).join("\n") }),
+    ),
+  };
+}
+
+function nextId(questions: readonly DraftQuestion[]) {
+  const used = new Set(questions.map(({ id }) => id));
+  let index = questions.length + 1;
+  while (used.has(`q${index}`)) index += 1;
+  return `q${index}`;
+}
+
+function toQuestion(draft: DraftQuestion): PublicQuestion {
+  const options = draft.options
+    .split("\n")
+    .map((option) => option.trim())
+    .filter(Boolean);
+  return {
+    id: draft.id,
+    label: draft.label.trim(),
+    ...(draft.help?.trim() ? { help: draft.help.trim() } : {}),
+    required: draft.required,
+    type: draft.type,
+    ...(draft.type === "single_choice" ? { options: [...new Set(options)] } : {}),
+  };
+}
+
+/**
+ * Questions and privacy notice of the public application form, per posting. Each saved change
+ * makes a new version; answers are always shown with the questions of their version.
+ */
+export function PublicFormEditor({ orgId, jobId, userId }: Props) {
+  const { t } = useT();
+  const prefix = useId();
+  const [draft, setDraft] = useState<ReturnType<typeof toDraft>>();
+  const [problem, setProblem] = useState<"conflict" | "posting_required">();
+  const [saved, setSaved] = useState(false);
+  const query = useQuery({
+    queryKey: ["recruiting-public-form", orgId, jobId, userId],
+    queryFn: () => getRecruitingPublicFormFn({ data: { orgId, jobId } }),
+    retry: false,
+    gcTime: 0,
+  });
+  const value = draft ?? toDraft(query.data);
+  const change = (next: Partial<ReturnType<typeof toDraft>>) => {
+    setSaved(false);
+    setDraft({ ...value, ...next });
+  };
+  const changeQuestion = (index: number, next: Partial<DraftQuestion>) =>
+    change({
+      questions: value.questions.map((question, at) =>
+        at === index ? { ...question, ...next } : question,
+      ),
+    });
+  const move = (index: number, offset: number) => {
+    const questions = [...value.questions];
+    const [question] = questions.splice(index, 1);
+    questions.splice(index + offset, 0, question);
+    change({ questions });
+  };
+  const save = useMutation({
+    mutationFn: () =>
+      saveRecruitingPublicFormFn({
+        data: {
+          orgId,
+          jobId,
+          expectedQuestionsVersion: value.questionsVersion,
+          expectedPrivacyVersion: value.privacyVersion,
+          privacyNotice: value.privacyNotice,
+          questions: value.questions.map(toQuestion),
+        },
+      }),
+    onSuccess: async (result) => {
+      if (result.kind === "ok") {
+        setDraft(toDraft(result.form));
+        setProblem(undefined);
+        setSaved(true);
+      } else setProblem(result.kind);
+      await query.refetch();
+    },
+  });
+
+  return (
+    <section
+      aria-labelledby={`${prefix}-title`}
+      className="mx-auto mt-6 grid max-w-4xl gap-4 rounded-lg border p-5"
+    >
+      <div className="space-y-1">
+        <h2 id={`${prefix}-title`} className="text-lg font-semibold">
+          {t("ats.publicForm.title")}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t("ats.publicForm.description")}</p>
+      </div>
+      {query.isPending ? (
+        <p role="status">{t("ats.common.loading")}</p>
+      ) : query.isError ? (
+        <p role="alert">{t("ats.publicForm.loadError")}</p>
+      ) : (
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (problem !== "conflict" && !save.isPending) save.mutate();
+          }}
+        >
+          {value.questionsVersion > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {t("ats.publicForm.versions", {
+                questions: String(value.questionsVersion),
+                privacy: String(value.privacyVersion),
+              })}
+            </p>
+          )}
+          {value.questions.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t("ats.publicForm.noQuestions")}</p>
+          )}
+          <ol className="grid gap-3">
+            {value.questions.map((question, index) => {
+              const id = `${prefix}-q-${question.id}`;
+              return (
+                <li key={question.id} className="grid gap-3 rounded-md border p-3">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={`${id}-label`}>
+                      {t("ats.publicForm.question", { number: String(index + 1) })}
+                    </Label>
+                    <Input
+                      id={`${id}-label`}
+                      required
+                      maxLength={300}
+                      value={question.label}
+                      onChange={(event) => changeQuestion(index, { label: event.target.value })}
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`${id}-type`}>{t("ats.publicForm.type")}</Label>
+                      <Select
+                        value={question.type}
+                        onValueChange={(type) =>
+                          changeQuestion(index, { type: type as PublicQuestionType })
+                        }
+                      >
+                        <SelectTrigger id={`${id}-type`} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {TYPES.map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {t(`ats.publicForm.types.${type}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-2 sm:pt-6">
+                      <Checkbox
+                        id={`${id}-required`}
+                        checked={question.required}
+                        onCheckedChange={(checked) =>
+                          changeQuestion(index, { required: checked === true })
+                        }
+                      />
+                      <Label htmlFor={`${id}-required`}>{t("ats.publicForm.required")}</Label>
+                    </div>
+                  </div>
+                  {question.type === "single_choice" && (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`${id}-options`}>{t("ats.publicForm.options")}</Label>
+                      <Textarea
+                        id={`${id}-options`}
+                        required
+                        rows={3}
+                        aria-describedby={`${id}-options-hint`}
+                        value={question.options}
+                        onChange={(event) => changeQuestion(index, { options: event.target.value })}
+                      />
+                      <p id={`${id}-options-hint`} className="text-xs text-muted-foreground">
+                        {t("ats.publicForm.optionsHint")}
+                      </p>
+                    </div>
+                  )}
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={`${id}-help`}>{t("ats.publicForm.help")}</Label>
+                    <Input
+                      id={`${id}-help`}
+                      maxLength={500}
+                      value={question.help ?? ""}
+                      onChange={(event) => changeQuestion(index, { help: event.target.value })}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      <ArrowUp aria-hidden="true" />
+                      {t("ats.publicForm.moveUp")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={index === value.questions.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      <ArrowDown aria-hidden="true" />
+                      {t("ats.publicForm.moveDown")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        change({ questions: value.questions.filter((_, at) => at !== index) })
+                      }
+                    >
+                      <Trash2 aria-hidden="true" />
+                      {t("ats.publicForm.remove")}
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={value.questions.length >= MAX_QUESTIONS}
+              onClick={() =>
+                change({
+                  questions: [
+                    ...value.questions,
+                    {
+                      id: nextId(value.questions),
+                      label: "",
+                      required: false,
+                      type: "short_text",
+                      options: "",
+                    },
+                  ],
+                })
+              }
+            >
+              <Plus aria-hidden="true" />
+              {t("ats.publicForm.add")}
+            </Button>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${prefix}-privacy`}>{t("ats.publicForm.privacy")}</Label>
+            <Textarea
+              id={`${prefix}-privacy`}
+              required
+              rows={6}
+              maxLength={20000}
+              aria-describedby={`${prefix}-privacy-hint`}
+              value={value.privacyNotice}
+              onChange={(event) => change({ privacyNotice: event.target.value })}
+            />
+            <p id={`${prefix}-privacy-hint`} className="text-xs text-muted-foreground">
+              {t("ats.publicForm.privacyHint")}
+            </p>
+          </div>
+          {problem === "conflict" && (
+            <div role="alert" className="space-y-2 text-sm">
+              <p>{t("ats.publicForm.conflict")}</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setDraft(undefined);
+                  setProblem(undefined);
+                }}
+              >
+                {t("ats.posting.reload")}
+              </Button>
+            </div>
+          )}
+          {problem === "posting_required" && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("ats.publicForm.postingRequired")}
+            </p>
+          )}
+          {save.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("ats.publicForm.saveError")}
+            </p>
+          )}
+          {saved && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("ats.publicForm.saved")}
+            </p>
+          )}
+          <div>
+            <Button type="submit" disabled={problem === "conflict" || save.isPending}>
+              {t("ats.publicForm.save")}
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

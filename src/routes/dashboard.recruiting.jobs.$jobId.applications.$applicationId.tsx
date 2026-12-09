@@ -1,5 +1,6 @@
 import { ApplicationInterviews } from "@/components/recruiting/application/application-interviews";
 import { ApplicationCv } from "@/components/recruiting/application/application-cv";
+import { ApplicationIntake } from "@/components/recruiting/application/application-intake";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -258,6 +259,12 @@ function ApplicationDetail() {
             applicationId={applicationId}
             userId={session.user.id}
             canEdit={editable}
+          />
+          <ApplicationIntake
+            orgId={orgId}
+            jobId={jobId}
+            applicationId={applicationId}
+            userId={session.user.id}
           />
           <dl className="grid gap-4 text-sm sm:grid-cols-3">
             <div className="min-w-0">
