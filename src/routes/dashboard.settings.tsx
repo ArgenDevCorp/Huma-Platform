@@ -30,13 +30,15 @@ function Section({
   title,
   description,
   children,
+  id,
 }: {
   title: string;
   description: string;
   children: ReactNode;
+  id?: string;
 }) {
   return (
-    <section className="space-y-4">
+    <section id={id} className="scroll-mt-6 space-y-4">
       <div>
         <h2 className="text-2xl font-black uppercase tracking-tight">{title}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
@@ -58,6 +60,7 @@ function RecruitingSettingsBlock({ orgId, userId }: { orgId: string; userId: str
       userId={userId}
       frame={(children) => (
         <Section
+          id="recruiting"
           title={t("ats.settings.sectionTitle")}
           description={t("ats.settings.sectionDescription")}
         >
