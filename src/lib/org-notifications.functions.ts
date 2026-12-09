@@ -20,7 +20,7 @@ export const markOrgNotificationsFn = createServerFn({ method: "POST" })
   .validator(
     validateFiles(
       z.object({
-        ids: z.array(z.string().uuid()).min(1).max(100).optional(),
+        ids: z.array(z.guid()).min(1).max(100).optional(),
         action: z.enum(["read", "dismiss"]),
       }),
     ),

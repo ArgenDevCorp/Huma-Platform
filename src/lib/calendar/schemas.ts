@@ -33,10 +33,10 @@ export type CompanyEventInput = z.input<typeof companyEventInput>;
 
 export const createCompanyEventInput = z.object({ event: companyEventInput });
 export const updateCompanyEventInput = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   event: companyEventInput,
 });
-export const deleteCompanyEventInput = z.object({ id: z.string().uuid() });
+export const deleteCompanyEventInput = z.object({ id: z.guid() });
 export const importCompanyEventsInput = z.object({
   events: z.array(companyEventInput).min(1).max(MAX_IMPORT),
 });

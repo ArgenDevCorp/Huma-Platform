@@ -10,7 +10,7 @@ import { formDataValidator } from "@/lib/files/form-data";
 import { validateFiles, withFilesContext } from "@/lib/files/server-fn";
 import { isoDate } from "@/lib/people/schemas";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const documentService = () => import("@/server/documents/service");
 
 export const listDocumentsFn = createServerFn({ method: "GET" })

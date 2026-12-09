@@ -11,7 +11,7 @@ import type { AppModule } from "@/lib/people/types";
 
 type Service = typeof import("@/server/onboarding-health/service");
 
-const healthInput = z.object({ departmentId: z.string().uuid().optional() });
+const healthInput = z.object({ departmentId: z.guid().optional() });
 const digestInput = z.object({ enabled: z.boolean() });
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const participationInput = z.object({ from: isoDate, to: isoDate });

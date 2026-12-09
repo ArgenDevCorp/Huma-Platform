@@ -46,7 +46,7 @@ const saveLeaderAlertInput = z
     sendHourLocal: z.number().int().min(0).max(23).optional(),
     template: z
       .union([
-        z.object({ templateId: z.string().uuid() }).strict(),
+        z.object({ templateId: z.guid() }).strict(),
         z.object({ sourceKey: z.string().regex(/^leader_[a-z_]{1,40}$/) }).strict(),
         z.null(),
       ])
@@ -81,7 +81,7 @@ export const setProbationMonthsFn = createServerFn({ method: "POST" })
 
 export const getEmployeeProbationFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(validate(z.object({ employeeId: z.string().uuid() }).strict()))
+  .validator(validate(z.object({ employeeId: z.guid() }).strict()))
   .handler(({ data, context }) =>
     withLeaderAlerts(context.session, RECORD_READERS, "view", (s, ctx) =>
       s.getEmployeeProbation(ctx, data.employeeId),
@@ -90,9 +90,7 @@ export const getEmployeeProbationFn = createServerFn({ method: "GET" })
 
 export const setEmployeeProbationFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(
-    validate(z.object({ employeeId: z.string().uuid(), date: isoDate.nullable() }).strict()),
-  )
+  .validator(validate(z.object({ employeeId: z.guid(), date: isoDate.nullable() }).strict()))
   .handler(({ data, context }) =>
     withLeaderAlerts(context.session, RECORD_READERS, "edit", (s, ctx) =>
       s.setEmployeeProbation(ctx, data.employeeId, data.date),

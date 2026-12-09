@@ -106,8 +106,8 @@ export const cancelAbsenceFn = createServerFn({ method: "POST" })
   );
 
 const proofFields = z.object({
-  absenceId: z.string().uuid(),
-  employeeId: z.string().uuid(),
+  absenceId: z.guid(),
+  employeeId: z.guid(),
   name: z.string().trim().min(1).max(200),
 });
 

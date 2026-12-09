@@ -12,7 +12,7 @@ import { safeRedirect } from "@/server/auth/redirect";
 const credential = z
   .record(z.string(), z.unknown())
   .refine((value) => JSON.stringify(value).length <= 16_384, "credential_too_large");
-const challengeId = z.string().uuid();
+const challengeId = z.guid();
 const friendlyName = z.string().trim().min(1).max(120);
 
 export const passkeyLoginOptionsFn = createServerFn({ method: "POST" }).handler(async () =>
@@ -52,12 +52,12 @@ export const listPasskeysFn = createServerFn({ method: "GET" })
 
 export const renamePasskeyFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((d: unknown) => z.object({ passkeyId: z.string().uuid(), friendlyName }).parse(d))
+  .validator((d: unknown) => z.object({ passkeyId: z.guid(), friendlyName }).parse(d))
   .handler(async ({ data, context }) =>
     passkeys.renamePasskey(context.session, data.passkeyId, data.friendlyName),
   );
 
 export const deletePasskeyFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((d: unknown) => z.object({ passkeyId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ passkeyId: z.guid() }).parse(d))
   .handler(async ({ data, context }) => passkeys.deletePasskey(context.session, data.passkeyId));

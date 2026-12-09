@@ -10,7 +10,7 @@ import { DOC_CATEGORY_SLUGS } from "@/lib/doc-categories";
 import { formDataValidator } from "@/lib/files/form-data";
 import { validateFiles, withFilesContext } from "@/lib/files/server-fn";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 
 const fileService = () => import("@/server/files/service");
 

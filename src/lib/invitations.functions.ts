@@ -4,7 +4,7 @@ import { permissionMatrix } from "@/lib/admin/schemas";
 import type { AdminContext } from "@/server/invitations/context";
 
 const role = z.enum(["owner", "admin", "leader", "member"]);
-const membershipId = z.string().uuid();
+const membershipId = z.guid();
 
 type Service = typeof import("@/server/invitations/service");
 
@@ -40,17 +40,17 @@ export const createInvitation = createServerFn({ method: "POST" })
   .handler(({ data }) => withAdmin((s, ctx) => s.createInvitation(ctx, data)));
 
 export const revokeInvitation = createServerFn({ method: "POST" })
-  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ id: z.guid() }).parse(d))
   .handler(({ data }) => withAdmin((s, ctx) => s.revokeInvitation(ctx, data.id)));
 
 /** Re-sends the mail of a pending invitation (rate limited in the database). */
 export const resendInvitation = createServerFn({ method: "POST" })
-  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ id: z.guid() }).parse(d))
   .handler(({ data }) => withAdmin((s, ctx) => s.resendInvitation(ctx, data.id)));
 
 /** Recomputes the link of a pending invitation so the admin can copy it again. */
 export const getInvitationLink = createServerFn({ method: "POST" })
-  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ id: z.guid() }).parse(d))
   .handler(({ data }) => withAdmin((s, ctx) => s.getInvitationLink(ctx, data.id)));
 
 export const changeMemberRole = createServerFn({ method: "POST" })
