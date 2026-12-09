@@ -122,7 +122,12 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
     enableBeforeUnload: editable && (dirty || mutation.isPending),
   });
 
-  const back = () => void navigate({ to: "/dashboard/recruiting/jobs", ignoreBlocker: true });
+  const back = () =>
+    void navigate({
+      to: "/dashboard/recruiting/jobs",
+      search: { status: undefined },
+      ignoreBlocker: true,
+    });
   let viewError: string | undefined;
   if (!orgId || revoked || (jobId ? !canRead : !editable))
     viewError = lang === "es" ? "Recurso no disponible." : "Resource unavailable.";
@@ -145,7 +150,9 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
           </Button>
         )}
         <Button variant="outline" asChild>
-          <Link to="/dashboard/recruiting/jobs">{labels.back}</Link>
+          <Link to="/dashboard/recruiting/jobs" search={{ status: undefined }}>
+            {labels.back}
+          </Link>
         </Button>
       </section>
     );
