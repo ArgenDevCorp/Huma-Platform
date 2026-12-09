@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate, useRouteContext, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   LayoutDashboard,
@@ -22,6 +22,7 @@ import {
   Network,
   IdCard,
   Receipt,
+  BriefcaseBusiness,
 } from "lucide-react";
 import {
   Sheet,
@@ -55,6 +56,7 @@ import { migrateMenuOrder, type MenuItem } from "@/lib/menu-order";
 import type { ModuleAccess } from "@/lib/people/types";
 import { setNotificationScope } from "@/lib/notification-store";
 import { usePayslipsAvailable } from "@/lib/payslips/hooks";
+import { recruitingPilotQuery } from "@/lib/recruiting/pilot-query";
 import { clearPeopleCache, scopePeopleCacheToUser } from "@/lib/people/cache-scope";
 
 type NavItem = { id: string; to: string; labelKey: string; icon: LucideIcon; exact: boolean };
@@ -78,6 +80,13 @@ const NAV_DEFAULT: NavItem[] = [
     to: "/dashboard/people",
     labelKey: "shell.nav.people",
     icon: Users,
+    exact: false,
+  },
+  {
+    id: "recruiting",
+    to: "/dashboard/recruiting/jobs",
+    labelKey: "shell.nav.recruiting",
+    icon: BriefcaseBusiness,
     exact: false,
   },
   {
@@ -172,6 +181,7 @@ function isNavVisible(id: string, access: ModuleAccess, isOrgAdmin: boolean): bo
   if (id === "admin") return isOrgAdmin;
   if (id === "org-chart") return canFollowLink(access, "/dashboard/org-chart");
   if (id === "people") return canFollowLink(access, "/dashboard/people");
+  if (id === "recruiting") return access.recruiting === "view" || access.recruiting === "edit";
   const level = access[id as keyof ModuleAccess];
   return level !== undefined && level !== "none";
 }
@@ -205,6 +215,10 @@ export function DashboardShell() {
   const { data: orgSettings } = useOrganizationSettings();
   const [loggingOut, setLoggingOut] = useState(false);
   const activeOrgId = session.activeOrganizationId ?? null;
+  const recruitingPilot = useQuery(
+    recruitingPilotQuery(session.user.id, activeOrgId, access.recruiting),
+  );
+  const recruitingOn = recruitingPilot.isSuccess && recruitingPilot.data === true;
   // Notifications are stored per organization (design 6.1).
   useEffect(() => {
     setNotificationScope(activeOrgId);
@@ -279,6 +293,7 @@ export function DashboardShell() {
     nav
       .filter((n) => isNavVisible(n.id, access, isOrgAdmin))
       .filter((n) => n.id !== "payslips" || payslipsOn)
+      .filter((n) => n.id !== "recruiting" || recruitingOn)
       .map((n) => {
         const active = n.exact ? pathname === n.to : pathname.startsWith(n.to);
         return (

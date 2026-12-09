@@ -1,0 +1,504 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useT } from "@/lib/i18n";
+import {
+  listRejectionReasonsFn,
+  saveRejectionReasonsFn,
+} from "@/lib/recruiting-applications.functions";
+import {
+  deleteRecruitingSubjectFn,
+  exportRecruitingSubjectFn,
+  getRecruitingSettingsFn,
+  saveRecruitingSettingsFn,
+  type RecruitingSettings,
+} from "@/lib/recruiting-settings.functions";
+import { recruitingApplicationKeys } from "@/lib/recruiting/application-queries";
+import type { RejectionReason } from "@/lib/recruiting/application-schemas";
+import atsApplicationEn from "@/locales/en/atsApplication";
+import atsApplicationEs from "@/locales/es/atsApplication";
+
+type Props = {
+  orgId: string;
+  userId: string;
+  /** Section frame (title and description), rendered only when there is something to show. */
+  frame: (children: ReactNode) => ReactNode;
+};
+
+/**
+ * Selección settings for owners and admins. The pilot switch itself is managed by HUMA during
+ * the pilot. With the pilot off only the data requests stay, and only while the company still
+ * has Selección data (it is kept until the retention purge).
+ */
+export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
+  const { t } = useT();
+  const settings = useQuery({
+    queryKey: ["recruiting-settings", orgId, userId],
+    queryFn: () => getRecruitingSettingsFn({ data: { orgId } }),
+    retry: false,
+  });
+  if (settings.isPending || settings.isError || !settings.data) return null;
+  if (!settings.data.enabled) {
+    if (!settings.data.hasData) return null;
+    return frame(
+      <div className="space-y-4">
+        <p className="max-w-2xl text-sm text-muted-foreground">{t("ats.settings.pilotOff")}</p>
+        <DataRequests orgId={orgId} />
+      </div>,
+    );
+  }
+  return frame(
+    <div className="space-y-8">
+      <GeneralSettings key={JSON.stringify(settings.data)} orgId={orgId} initial={settings.data} />
+      <RejectionReasonsEditor orgId={orgId} />
+      <DataRequests orgId={orgId} />
+    </div>,
+  );
+}
+
+function GeneralSettings({ orgId, initial }: { orgId: string; initial: RecruitingSettings }) {
+  const { t } = useT();
+  const prefix = useId();
+  const queryClient = useQueryClient();
+  const [value, setValue] = useState({
+    publicCareersEnabled: initial.publicCareersEnabled,
+    publicApplyEnabled: initial.publicApplyEnabled,
+    rejectionMailEnabled: initial.rejectionMailEnabled,
+    retentionDays: initial.retentionDays === null ? "" : String(initial.retentionDays),
+  });
+  const [saved, setSaved] = useState(false);
+  const days = value.retentionDays.trim() === "" ? null : Number(value.retentionDays);
+  const daysValid = days === null || (Number.isInteger(days) && days >= 30 && days <= 3650);
+  const save = useMutation({
+    mutationFn: () =>
+      saveRecruitingSettingsFn({
+        data: {
+          orgId,
+          publicCareersEnabled: value.publicCareersEnabled,
+          publicApplyEnabled: value.publicCareersEnabled && value.publicApplyEnabled,
+          rejectionMailEnabled: value.rejectionMailEnabled,
+          retentionDays: days,
+        },
+      }),
+    onSuccess: async () => {
+      setSaved(true);
+      await queryClient.invalidateQueries({ queryKey: ["recruiting-settings", orgId] });
+    },
+  });
+  const toggle = (key: "publicCareersEnabled" | "publicApplyEnabled" | "rejectionMailEnabled") =>
+    function onChange(checked: boolean) {
+      setSaved(false);
+      setValue((current) => ({ ...current, [key]: checked }));
+    };
+
+  return (
+    <form
+      className="grid max-w-2xl gap-5 rounded-lg border p-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (daysValid && !save.isPending) save.mutate();
+      }}
+    >
+      <SwitchRow
+        id={`${prefix}-careers`}
+        label={t("ats.settings.careers")}
+        hint={t("ats.settings.careersHint", { url: `/careers/${initial.orgSlug}` })}
+        checked={value.publicCareersEnabled}
+        onChange={toggle("publicCareersEnabled")}
+      />
+      <SwitchRow
+        id={`${prefix}-apply`}
+        label={t("ats.settings.apply")}
+        hint={t("ats.settings.applyHint")}
+        checked={value.publicCareersEnabled && value.publicApplyEnabled}
+        disabled={!value.publicCareersEnabled}
+        onChange={toggle("publicApplyEnabled")}
+      />
+      <SwitchRow
+        id={`${prefix}-mail`}
+        label={t("ats.settings.rejectionMail")}
+        hint={t("ats.settings.rejectionMailHint")}
+        checked={value.rejectionMailEnabled}
+        onChange={toggle("rejectionMailEnabled")}
+      />
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${prefix}-retention`}>{t("ats.settings.retention")}</Label>
+        <Input
+          id={`${prefix}-retention`}
+          inputMode="numeric"
+          className="max-w-40"
+          placeholder={String(initial.defaultRetentionDays)}
+          aria-describedby={`${prefix}-retention-hint`}
+          aria-invalid={!daysValid}
+          value={value.retentionDays}
+          onChange={(event) => {
+            setSaved(false);
+            setValue((current) => ({ ...current, retentionDays: event.target.value }));
+          }}
+        />
+        <p id={`${prefix}-retention-hint`} className="text-xs text-muted-foreground">
+          {t("ats.settings.retentionHint", { days: String(initial.defaultRetentionDays) })}
+        </p>
+      </div>
+      {!daysValid && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("ats.settings.retentionInvalid")}
+        </p>
+      )}
+      {save.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("ats.settings.saveError")}
+        </p>
+      )}
+      {saved && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("ats.settings.saved")}
+        </p>
+      )}
+      <div>
+        <Button type="submit" disabled={save.isPending || !daysValid}>
+          {t("ats.settings.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function SwitchRow(props: {
+  id: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="space-y-1">
+        <Label htmlFor={props.id}>{props.label}</Label>
+        <p id={`${props.id}-hint`} className="text-xs text-muted-foreground">
+          {props.hint}
+        </p>
+      </div>
+      <Switch
+        id={props.id}
+        aria-describedby={`${props.id}-hint`}
+        checked={props.checked}
+        disabled={props.disabled}
+        onCheckedChange={props.onChange}
+      />
+    </div>
+  );
+}
+
+type DraftReason = { code: string; label: string; active: boolean; builtin: boolean };
+
+function RejectionReasonsEditor({ orgId }: { orgId: string }) {
+  const { t, lang } = useT();
+  const prefix = useId();
+  const queryClient = useQueryClient();
+  const builtinLabels = (lang === "es" ? atsApplicationEs : atsApplicationEn).reasons as Record<
+    string,
+    string
+  >;
+  const reasons = useQuery({
+    queryKey: recruitingApplicationKeys.rejectionReasons(orgId),
+    queryFn: () => listRejectionReasonsFn({ data: { orgId } }),
+    retry: false,
+  });
+  const [draft, setDraft] = useState<DraftReason[]>();
+  const [saved, setSaved] = useState(false);
+  const toDraft = (rows: readonly RejectionReason[]): DraftReason[] =>
+    rows.map((row) => ({
+      code: row.code,
+      label: row.label ?? "",
+      active: row.active,
+      builtin: row.builtin,
+    }));
+  const value = draft ?? toDraft(reasons.data ?? []);
+  const change = (next: DraftReason[]) => {
+    setSaved(false);
+    setDraft(next);
+  };
+  const move = (index: number, offset: number) => {
+    const next = [...value];
+    const [row] = next.splice(index, 1);
+    next.splice(index + offset, 0, row);
+    change(next);
+  };
+  const valid = value.every((row) => row.builtin || row.label.trim().length > 0);
+  const save = useMutation({
+    mutationFn: () =>
+      saveRejectionReasonsFn({
+        data: {
+          orgId,
+          reasons: value.map((row) => ({
+            code: row.code,
+            label: row.label.trim() || null,
+            active: row.code === "other" ? true : row.active,
+          })),
+        },
+      }),
+    onSuccess: async () => {
+      setDraft(undefined);
+      setSaved(true);
+      await queryClient.invalidateQueries({
+        queryKey: recruitingApplicationKeys.rejectionReasons(orgId),
+      });
+    },
+  });
+
+  return (
+    <section
+      aria-labelledby={`${prefix}-title`}
+      className="max-w-2xl space-y-4 rounded-lg border p-5"
+    >
+      <div className="space-y-1">
+        <h3 id={`${prefix}-title`} className="text-lg font-semibold">
+          {t("ats.settings.reasonsTitle")}
+        </h3>
+        <p className="text-sm text-muted-foreground">{t("ats.settings.reasonsDescription")}</p>
+      </div>
+      {reasons.isPending && <p role="status">{t("ats.common.loading")}</p>}
+      {reasons.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("ats.settings.reasonsLoadError")}
+        </p>
+      )}
+      {reasons.isSuccess && (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (valid && !save.isPending) save.mutate();
+          }}
+        >
+          <ol className="grid gap-3">
+            {value.map((row, index) => {
+              const id = `${prefix}-${row.code}`;
+              return (
+                <li key={row.code} className="grid gap-2 rounded-md border p-3">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={`${id}-label`}>
+                      {row.builtin ? builtinLabels[row.code] : t("ats.settings.customReason")}
+                    </Label>
+                    <Input
+                      id={`${id}-label`}
+                      maxLength={120}
+                      required={!row.builtin}
+                      placeholder={row.builtin ? builtinLabels[row.code] : undefined}
+                      value={row.label}
+                      onChange={(event) =>
+                        change(
+                          value.map((entry, at) =>
+                            at === index ? { ...entry, label: event.target.value } : entry,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        id={`${id}-active`}
+                        checked={row.code === "other" || row.active}
+                        disabled={row.code === "other"}
+                        onCheckedChange={(active) =>
+                          change(
+                            value.map((entry, at) => (at === index ? { ...entry, active } : entry)),
+                          )
+                        }
+                      />
+                      <Label htmlFor={`${id}-active`}>{t("ats.settings.reasonActive")}</Label>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      <ArrowUp aria-hidden="true" />
+                      {t("ats.publicForm.moveUp")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={index === value.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      <ArrowDown aria-hidden="true" />
+                      {t("ats.publicForm.moveDown")}
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={value.length >= 30}
+            onClick={() => {
+              let index = 1;
+              while (value.some((row) => row.code === `custom_${index}`)) index += 1;
+              change([
+                ...value,
+                { code: `custom_${index}`, label: "", active: true, builtin: false },
+              ]);
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {t("ats.settings.addReason")}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t("ats.settings.reasonsHint")}</p>
+          {save.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("ats.settings.saveError")}
+            </p>
+          )}
+          {saved && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("ats.settings.saved")}
+            </p>
+          )}
+          <Button type="submit" disabled={save.isPending || !valid}>
+            {t("ats.settings.saveReasons")}
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+/** Access and deletion requests of a candidate, by email (owners and admins). */
+function DataRequests({ orgId }: { orgId: string }) {
+  const { t } = useT();
+  const prefix = useId();
+  const [email, setEmail] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [message, setMessage] = useState<string>();
+  const address = email.trim().toLowerCase();
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
+  const exportData = useMutation({
+    mutationFn: () => exportRecruitingSubjectFn({ data: { orgId, email: address } }),
+    onSuccess: (json) => {
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `seleccion-datos-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setMessage(t("ats.dataRequests.exported"));
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteRecruitingSubjectFn({ data: { orgId, email: address } }),
+    onSuccess: (result) => {
+      setConfirming(false);
+      setEmail("");
+      setMessage(
+        t("ats.dataRequests.deleted", {
+          candidates: String(result.candidates),
+          files: String(result.files),
+        }),
+      );
+    },
+  });
+  const busy = exportData.isPending || remove.isPending;
+
+  return (
+    <section
+      aria-labelledby={`${prefix}-title`}
+      className="max-w-2xl space-y-4 rounded-lg border p-5"
+    >
+      <div className="space-y-1">
+        <h3 id={`${prefix}-title`} className="text-lg font-semibold">
+          {t("ats.dataRequests.title")}
+        </h3>
+        <p className="text-sm text-muted-foreground">{t("ats.dataRequests.description")}</p>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${prefix}-email`}>{t("ats.dataRequests.email")}</Label>
+        <Input
+          id={`${prefix}-email`}
+          type="email"
+          autoComplete="off"
+          maxLength={254}
+          value={email}
+          onChange={(event) => {
+            setMessage(undefined);
+            setEmail(event.target.value);
+          }}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!valid || busy}
+          onClick={() => exportData.mutate()}
+        >
+          {t("ats.dataRequests.export")}
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={!valid || busy}
+          onClick={() => setConfirming(true)}
+        >
+          {t("ats.dataRequests.delete")}
+        </Button>
+      </div>
+      {(exportData.isError || remove.isError) && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("ats.dataRequests.error")}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {message}
+        </p>
+      )}
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("ats.dataRequests.confirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("ats.dataRequests.confirmBody", { email: address })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>
+              {t("ats.dataRequests.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={remove.isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                remove.mutate();
+              }}
+            >
+              {t("ats.dataRequests.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { isTemplateContext, mergeTemplateExtras } from "./queue";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { describe, expect, it, vi } from "vitest";
+import { isTemplateContext, mergeTemplateExtras, supabaseQueue } from "./queue";
 
 describe("mergeTemplateExtras (B16)", () => {
   it("only applies to template kinds", () => {
@@ -23,5 +24,19 @@ describe("mergeTemplateExtras (B16)", () => {
   });
   it("tolerates an empty extras answer", () => {
     expect(mergeTemplateExtras({ kind: "automation" }, {})).toMatchObject({ blocks: {} });
+  });
+});
+
+describe("renderContext routing (B12 rejection mail)", () => {
+  it("reads the rejection context from its own RPC, which checks the application", async () => {
+    const superseded = { kind: "recruiting_rejection", params: { superseded: true } };
+    const rpc = vi.fn(async (name: string) => ({
+      data:
+        name === "email_render_context" ? { kind: "recruiting_rejection", params: {} } : superseded,
+      error: null,
+    }));
+    const queue = supabaseQueue({ rpc } as unknown as SupabaseClient);
+    expect(await queue.renderContext("o1")).toEqual(superseded);
+    expect(rpc).toHaveBeenCalledWith("email_recruiting_rejection_context", { p_id: "o1" });
   });
 });

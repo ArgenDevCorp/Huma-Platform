@@ -1,0 +1,48 @@
+import type { atsJobs as spanishJobs } from "../es/atsJobs";
+
+export const atsJobs = {
+  title: "Jobs",
+  create: "New job",
+  myInterviews: "My interviews",
+  scope: "Scope",
+  assigned: "My jobs",
+  all: "All jobs I can see",
+  any: "Any",
+  search: "Search job titles",
+  filters: "Filters",
+  clear: "Clear filters",
+  position: "Job title",
+  status: "Status",
+  statuses: {
+    draft: "Draft",
+    open: "Open",
+    paused: "Paused",
+    closed: "Closed",
+    archived: "Archived",
+  },
+  department: "Department",
+  location: "Location",
+  capacity: "Filled positions",
+  newApplications: "New applications",
+  owner: "Hiring lead",
+  activity: "Last activity",
+  actions: "Actions",
+  edit: "Edit",
+  pause: "Pause",
+  close: "Close",
+  cancel: "Cancel",
+  pauseDescription: "The job will be paused. Existing applications will be retained.",
+  closeDescription:
+    "The job will be closed. Existing applications will remain available according to your permissions.",
+  activeApplications: "Active applications",
+  loading: "Loading jobs…",
+  refreshing: "Updating jobs…",
+  empty: "There are no jobs in this view yet.",
+  noMatches: "No jobs match the selected filters.",
+  forbidden: "You don't have access to jobs in this organization.",
+  listError: "We couldn't load jobs.",
+  retry: "Retry",
+  more: "Load more",
+} satisfies typeof spanishJobs;
+
+export default atsJobs;

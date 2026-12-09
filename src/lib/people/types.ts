@@ -94,6 +94,7 @@ export const APP_MODULES = [
   "surveys",
   "templates",
   "absences",
+  "recruiting",
   "admin",
   "settings",
 ] as const;

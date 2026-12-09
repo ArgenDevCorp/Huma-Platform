@@ -27,6 +27,7 @@ export default {
     templates: "Plantillas",
     absences: "Ausencias",
     payslips: "Recibos de sueldo",
+    recruiting: "Selección",
     admin: "Administración",
     settings: "Ajustes",
   },

@@ -12,6 +12,7 @@ export default {
     templates: "Plantillas",
     absences: "Ausencias",
     payslips: "Recibos",
+    recruiting: "Selección",
     admin: "Administración",
     people: "Personas",
     orgChart: "Organigrama",

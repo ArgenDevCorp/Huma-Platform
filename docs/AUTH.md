@@ -311,3 +311,13 @@ señal ni respuestas.
 - `module_permissions` se aplica en los módulos de personas (lectura y edición por
   módulo, en la base y en la UI) y se administra desde Administración → Usuarios e invitaciones
   (`setMemberPermissionsFn`).
+
+## Selección (B12, piloto)
+
+- El módulo existe solo si HUMA activó el piloto para la empresa (`recruiting_settings.enabled`).
+- Owners y admins ven y editan todas las vacantes. El resto necesita `recruiting` en su matriz
+  **y** estar en el equipo de la vacante con `view` o `edit`; solo se suman al equipo miembros con
+  Selección habilitada.
+- La configuración de Selección, los motivos de rechazo y los pedidos de datos personales son
+  solo para owners y admins.
+- Lo público (`/careers/...`) no tiene sesión: límite por IP, Turnstile y confirmación por mail.

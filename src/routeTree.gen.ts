@@ -48,12 +48,24 @@ import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
+import { Route as CareersOrgSlugIndexRouteImport } from './routes/careers.$orgSlug.index'
+import { Route as CareersOrgSlugJobSlugRouteImport } from './routes/careers.$orgSlug.$jobSlug'
+import { Route as CareersConfirmTokenRouteImport } from './routes/careers.confirm.$token'
 import { Route as DashboardDocumentTemplatesTemplateIdRouteImport } from './routes/dashboard.document-templates.$templateId'
 import { Route as DashboardPayslipsIndexRouteImport } from './routes/dashboard.payslips.index'
 import { Route as DashboardPayslipsBatchIdRouteImport } from './routes/dashboard.payslips.$batchId'
 import { Route as DashboardPayslipsNewRouteImport } from './routes/dashboard.payslips.new'
 import { Route as DashboardPeopleIndexRouteImport } from './routes/dashboard.people.index'
 import { Route as DashboardPeopleEmployeeIdRouteImport } from './routes/dashboard.people.$employeeId'
+import { Route as DashboardRecruitingIndexRouteImport } from './routes/dashboard.recruiting.index'
+import { Route as DashboardRecruitingInterviewsRouteImport } from './routes/dashboard.recruiting.interviews'
+import { Route as CareersOrgSlugJobSlugApplyRouteImport } from './routes/careers.$orgSlug.$jobSlug_.apply'
+import { Route as DashboardRecruitingJobsIndexRouteImport } from './routes/dashboard.recruiting.jobs.index'
+import { Route as DashboardRecruitingJobsNewRouteImport } from './routes/dashboard.recruiting.jobs.new'
+import { Route as DashboardRecruitingJobsJobIdEditRouteImport } from './routes/dashboard.recruiting.jobs.$jobId.edit'
+import { Route as DashboardRecruitingJobsJobIdApplicationsIndexRouteImport } from './routes/dashboard.recruiting.jobs.$jobId.applications.index'
+import { Route as DashboardRecruitingJobsJobIdApplicationsApplicationIdRouteImport } from './routes/dashboard.recruiting.jobs.$jobId.applications.$applicationId'
+import { Route as DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRouteImport } from './routes/dashboard.recruiting.jobs.$jobId.applications.$applicationId_.hire'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -251,6 +263,21 @@ const ApiWebhooksEmailRoute = ApiWebhooksEmailRouteImport.update({
   path: '/api/webhooks/email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CareersOrgSlugIndexRoute = CareersOrgSlugIndexRouteImport.update({
+  id: '/careers/$orgSlug/',
+  path: '/careers/$orgSlug/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CareersOrgSlugJobSlugRoute = CareersOrgSlugJobSlugRouteImport.update({
+  id: '/careers/$orgSlug/$jobSlug',
+  path: '/careers/$orgSlug/$jobSlug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CareersConfirmTokenRoute = CareersConfirmTokenRouteImport.update({
+  id: '/careers/confirm/$token',
+  path: '/careers/confirm/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardDocumentTemplatesTemplateIdRoute =
   DashboardDocumentTemplatesTemplateIdRouteImport.update({
     id: '/document-templates/$templateId',
@@ -282,6 +309,60 @@ const DashboardPeopleEmployeeIdRoute =
   DashboardPeopleEmployeeIdRouteImport.update({
     id: '/people/$employeeId',
     path: '/people/$employeeId',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingIndexRoute =
+  DashboardRecruitingIndexRouteImport.update({
+    id: '/recruiting/',
+    path: '/recruiting/',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingInterviewsRoute =
+  DashboardRecruitingInterviewsRouteImport.update({
+    id: '/recruiting/interviews',
+    path: '/recruiting/interviews',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const CareersOrgSlugJobSlugApplyRoute =
+  CareersOrgSlugJobSlugApplyRouteImport.update({
+    id: '/careers/$orgSlug/$jobSlug_/apply',
+    path: '/careers/$orgSlug/$jobSlug/apply',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DashboardRecruitingJobsIndexRoute =
+  DashboardRecruitingJobsIndexRouteImport.update({
+    id: '/recruiting/jobs/',
+    path: '/recruiting/jobs/',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingJobsNewRoute =
+  DashboardRecruitingJobsNewRouteImport.update({
+    id: '/recruiting/jobs/new',
+    path: '/recruiting/jobs/new',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingJobsJobIdEditRoute =
+  DashboardRecruitingJobsJobIdEditRouteImport.update({
+    id: '/recruiting/jobs/$jobId/edit',
+    path: '/recruiting/jobs/$jobId/edit',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingJobsJobIdApplicationsIndexRoute =
+  DashboardRecruitingJobsJobIdApplicationsIndexRouteImport.update({
+    id: '/recruiting/jobs/$jobId/applications/',
+    path: '/recruiting/jobs/$jobId/applications/',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute =
+  DashboardRecruitingJobsJobIdApplicationsApplicationIdRouteImport.update({
+    id: '/recruiting/jobs/$jobId/applications/$applicationId',
+    path: '/recruiting/jobs/$jobId/applications/$applicationId',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRoute =
+  DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRouteImport.update({
+    id: '/recruiting/jobs/$jobId/applications/$applicationId_/hire',
+    path: '/recruiting/jobs/$jobId/applications/$applicationId/hire',
     getParentRoute: () => DashboardRoute,
   } as any)
 
@@ -325,12 +406,24 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
+  '/careers/confirm/$token': typeof CareersConfirmTokenRoute
   '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
   '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
   '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/recruiting/interviews': typeof DashboardRecruitingInterviewsRoute
+  '/careers/$orgSlug/': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
+  '/dashboard/recruiting/': typeof DashboardRecruitingIndexRoute
+  '/careers/$orgSlug/$jobSlug/apply': typeof CareersOrgSlugJobSlugApplyRoute
+  '/dashboard/recruiting/jobs/new': typeof DashboardRecruitingJobsNewRoute
+  '/dashboard/recruiting/jobs/': typeof DashboardRecruitingJobsIndexRoute
+  '/dashboard/recruiting/jobs/$jobId/edit': typeof DashboardRecruitingJobsJobIdEditRoute
+  '/dashboard/recruiting/jobs/$jobId/applications/$applicationId': typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute
+  '/dashboard/recruiting/jobs/$jobId/applications/': typeof DashboardRecruitingJobsJobIdApplicationsIndexRoute
+  '/dashboard/recruiting/jobs/$jobId/applications/$applicationId/hire': typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -370,12 +463,24 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardIndexRoute
   '/portal': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
+  '/careers/confirm/$token': typeof CareersConfirmTokenRoute
   '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
   '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
   '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/recruiting/interviews': typeof DashboardRecruitingInterviewsRoute
+  '/careers/$orgSlug': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips': typeof DashboardPayslipsIndexRoute
   '/dashboard/people': typeof DashboardPeopleIndexRoute
+  '/dashboard/recruiting': typeof DashboardRecruitingIndexRoute
+  '/careers/$orgSlug/$jobSlug/apply': typeof CareersOrgSlugJobSlugApplyRoute
+  '/dashboard/recruiting/jobs/new': typeof DashboardRecruitingJobsNewRoute
+  '/dashboard/recruiting/jobs': typeof DashboardRecruitingJobsIndexRoute
+  '/dashboard/recruiting/jobs/$jobId/edit': typeof DashboardRecruitingJobsJobIdEditRoute
+  '/dashboard/recruiting/jobs/$jobId/applications/$applicationId': typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute
+  '/dashboard/recruiting/jobs/$jobId/applications': typeof DashboardRecruitingJobsJobIdApplicationsIndexRoute
+  '/dashboard/recruiting/jobs/$jobId/applications/$applicationId/hire': typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -418,12 +523,24 @@ export interface FileRoutesById {
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
+  '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
+  '/careers/confirm/$token': typeof CareersConfirmTokenRoute
   '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
   '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
   '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/recruiting/interviews': typeof DashboardRecruitingInterviewsRoute
+  '/careers/$orgSlug/': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
+  '/dashboard/recruiting/': typeof DashboardRecruitingIndexRoute
+  '/careers/$orgSlug/$jobSlug_/apply': typeof CareersOrgSlugJobSlugApplyRoute
+  '/dashboard/recruiting/jobs/new': typeof DashboardRecruitingJobsNewRoute
+  '/dashboard/recruiting/jobs/': typeof DashboardRecruitingJobsIndexRoute
+  '/dashboard/recruiting/jobs/$jobId/edit': typeof DashboardRecruitingJobsJobIdEditRoute
+  '/dashboard/recruiting/jobs/$jobId/applications/$applicationId': typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute
+  '/dashboard/recruiting/jobs/$jobId/applications/': typeof DashboardRecruitingJobsJobIdApplicationsIndexRoute
+  '/dashboard/recruiting/jobs/$jobId/applications/$applicationId_/hire': typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -467,12 +584,24 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/portal/'
     | '/api/webhooks/email'
+    | '/careers/$orgSlug/$jobSlug'
+    | '/careers/confirm/$token'
     | '/dashboard/document-templates/$templateId'
     | '/dashboard/payslips/$batchId'
     | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/recruiting/interviews'
+    | '/careers/$orgSlug/'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
+    | '/dashboard/recruiting/'
+    | '/careers/$orgSlug/$jobSlug/apply'
+    | '/dashboard/recruiting/jobs/new'
+    | '/dashboard/recruiting/jobs/'
+    | '/dashboard/recruiting/jobs/$jobId/edit'
+    | '/dashboard/recruiting/jobs/$jobId/applications/$applicationId'
+    | '/dashboard/recruiting/jobs/$jobId/applications/'
+    | '/dashboard/recruiting/jobs/$jobId/applications/$applicationId/hire'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -512,12 +641,24 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/portal'
     | '/api/webhooks/email'
+    | '/careers/$orgSlug/$jobSlug'
+    | '/careers/confirm/$token'
     | '/dashboard/document-templates/$templateId'
     | '/dashboard/payslips/$batchId'
     | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/recruiting/interviews'
+    | '/careers/$orgSlug'
     | '/dashboard/payslips'
     | '/dashboard/people'
+    | '/dashboard/recruiting'
+    | '/careers/$orgSlug/$jobSlug/apply'
+    | '/dashboard/recruiting/jobs/new'
+    | '/dashboard/recruiting/jobs'
+    | '/dashboard/recruiting/jobs/$jobId/edit'
+    | '/dashboard/recruiting/jobs/$jobId/applications/$applicationId'
+    | '/dashboard/recruiting/jobs/$jobId/applications'
+    | '/dashboard/recruiting/jobs/$jobId/applications/$applicationId/hire'
   id:
     | '__root__'
     | '/'
@@ -559,12 +700,24 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/portal/'
     | '/api/webhooks/email'
+    | '/careers/$orgSlug/$jobSlug'
+    | '/careers/confirm/$token'
     | '/dashboard/document-templates/$templateId'
     | '/dashboard/payslips/$batchId'
     | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/recruiting/interviews'
+    | '/careers/$orgSlug/'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
+    | '/dashboard/recruiting/'
+    | '/careers/$orgSlug/$jobSlug_/apply'
+    | '/dashboard/recruiting/jobs/new'
+    | '/dashboard/recruiting/jobs/'
+    | '/dashboard/recruiting/jobs/$jobId/edit'
+    | '/dashboard/recruiting/jobs/$jobId/applications/$applicationId'
+    | '/dashboard/recruiting/jobs/$jobId/applications/'
+    | '/dashboard/recruiting/jobs/$jobId/applications/$applicationId_/hire'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -588,6 +741,10 @@ export interface RootRouteChildren {
   STokenRoute: typeof STokenRoute
   SignTokenRoute: typeof SignTokenRoute
   ApiWebhooksEmailRoute: typeof ApiWebhooksEmailRoute
+  CareersOrgSlugJobSlugRoute: typeof CareersOrgSlugJobSlugRoute
+  CareersConfirmTokenRoute: typeof CareersConfirmTokenRoute
+  CareersOrgSlugIndexRoute: typeof CareersOrgSlugIndexRoute
+  CareersOrgSlugJobSlugApplyRoute: typeof CareersOrgSlugJobSlugApplyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -865,6 +1022,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/careers/$orgSlug/': {
+      id: '/careers/$orgSlug/'
+      path: '/careers/$orgSlug'
+      fullPath: '/careers/$orgSlug/'
+      preLoaderRoute: typeof CareersOrgSlugIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/careers/$orgSlug/$jobSlug': {
+      id: '/careers/$orgSlug/$jobSlug'
+      path: '/careers/$orgSlug/$jobSlug'
+      fullPath: '/careers/$orgSlug/$jobSlug'
+      preLoaderRoute: typeof CareersOrgSlugJobSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/careers/confirm/$token': {
+      id: '/careers/confirm/$token'
+      path: '/careers/confirm/$token'
+      fullPath: '/careers/confirm/$token'
+      preLoaderRoute: typeof CareersConfirmTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard/document-templates/$templateId': {
       id: '/dashboard/document-templates/$templateId'
       path: '/document-templates/$templateId'
@@ -907,6 +1085,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardPeopleEmployeeIdRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/recruiting/': {
+      id: '/dashboard/recruiting/'
+      path: '/recruiting'
+      fullPath: '/dashboard/recruiting/'
+      preLoaderRoute: typeof DashboardRecruitingIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recruiting/interviews': {
+      id: '/dashboard/recruiting/interviews'
+      path: '/recruiting/interviews'
+      fullPath: '/dashboard/recruiting/interviews'
+      preLoaderRoute: typeof DashboardRecruitingInterviewsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/careers/$orgSlug/$jobSlug_/apply': {
+      id: '/careers/$orgSlug/$jobSlug_/apply'
+      path: '/careers/$orgSlug/$jobSlug/apply'
+      fullPath: '/careers/$orgSlug/$jobSlug/apply'
+      preLoaderRoute: typeof CareersOrgSlugJobSlugApplyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/recruiting/jobs/': {
+      id: '/dashboard/recruiting/jobs/'
+      path: '/recruiting/jobs'
+      fullPath: '/dashboard/recruiting/jobs/'
+      preLoaderRoute: typeof DashboardRecruitingJobsIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recruiting/jobs/new': {
+      id: '/dashboard/recruiting/jobs/new'
+      path: '/recruiting/jobs/new'
+      fullPath: '/dashboard/recruiting/jobs/new'
+      preLoaderRoute: typeof DashboardRecruitingJobsNewRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recruiting/jobs/$jobId/edit': {
+      id: '/dashboard/recruiting/jobs/$jobId/edit'
+      path: '/recruiting/jobs/$jobId/edit'
+      fullPath: '/dashboard/recruiting/jobs/$jobId/edit'
+      preLoaderRoute: typeof DashboardRecruitingJobsJobIdEditRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recruiting/jobs/$jobId/applications/': {
+      id: '/dashboard/recruiting/jobs/$jobId/applications/'
+      path: '/recruiting/jobs/$jobId/applications'
+      fullPath: '/dashboard/recruiting/jobs/$jobId/applications/'
+      preLoaderRoute: typeof DashboardRecruitingJobsJobIdApplicationsIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recruiting/jobs/$jobId/applications/$applicationId': {
+      id: '/dashboard/recruiting/jobs/$jobId/applications/$applicationId'
+      path: '/recruiting/jobs/$jobId/applications/$applicationId'
+      fullPath: '/dashboard/recruiting/jobs/$jobId/applications/$applicationId'
+      preLoaderRoute: typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recruiting/jobs/$jobId/applications/$applicationId_/hire': {
+      id: '/dashboard/recruiting/jobs/$jobId/applications/$applicationId_/hire'
+      path: '/recruiting/jobs/$jobId/applications/$applicationId/hire'
+      fullPath: '/dashboard/recruiting/jobs/$jobId/applications/$applicationId/hire'
+      preLoaderRoute: typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRouteImport
+      parentRoute: typeof DashboardRoute
+    }
   }
 }
 
@@ -931,8 +1172,16 @@ interface DashboardRouteChildren {
   DashboardPayslipsBatchIdRoute: typeof DashboardPayslipsBatchIdRoute
   DashboardPayslipsNewRoute: typeof DashboardPayslipsNewRoute
   DashboardPeopleEmployeeIdRoute: typeof DashboardPeopleEmployeeIdRoute
+  DashboardRecruitingInterviewsRoute: typeof DashboardRecruitingInterviewsRoute
   DashboardPayslipsIndexRoute: typeof DashboardPayslipsIndexRoute
   DashboardPeopleIndexRoute: typeof DashboardPeopleIndexRoute
+  DashboardRecruitingIndexRoute: typeof DashboardRecruitingIndexRoute
+  DashboardRecruitingJobsNewRoute: typeof DashboardRecruitingJobsNewRoute
+  DashboardRecruitingJobsIndexRoute: typeof DashboardRecruitingJobsIndexRoute
+  DashboardRecruitingJobsJobIdEditRoute: typeof DashboardRecruitingJobsJobIdEditRoute
+  DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute: typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute
+  DashboardRecruitingJobsJobIdApplicationsIndexRoute: typeof DashboardRecruitingJobsJobIdApplicationsIndexRoute
+  DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRoute: typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRoute
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
@@ -957,8 +1206,19 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardPayslipsBatchIdRoute: DashboardPayslipsBatchIdRoute,
   DashboardPayslipsNewRoute: DashboardPayslipsNewRoute,
   DashboardPeopleEmployeeIdRoute: DashboardPeopleEmployeeIdRoute,
+  DashboardRecruitingInterviewsRoute: DashboardRecruitingInterviewsRoute,
   DashboardPayslipsIndexRoute: DashboardPayslipsIndexRoute,
   DashboardPeopleIndexRoute: DashboardPeopleIndexRoute,
+  DashboardRecruitingIndexRoute: DashboardRecruitingIndexRoute,
+  DashboardRecruitingJobsNewRoute: DashboardRecruitingJobsNewRoute,
+  DashboardRecruitingJobsIndexRoute: DashboardRecruitingJobsIndexRoute,
+  DashboardRecruitingJobsJobIdEditRoute: DashboardRecruitingJobsJobIdEditRoute,
+  DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute:
+    DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute,
+  DashboardRecruitingJobsJobIdApplicationsIndexRoute:
+    DashboardRecruitingJobsJobIdApplicationsIndexRoute,
+  DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRoute:
+    DashboardRecruitingJobsJobIdApplicationsApplicationIdHireRoute,
 }
 
 const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
@@ -1001,6 +1261,10 @@ const rootRouteChildren: RootRouteChildren = {
   STokenRoute: STokenRoute,
   SignTokenRoute: SignTokenRoute,
   ApiWebhooksEmailRoute: ApiWebhooksEmailRoute,
+  CareersOrgSlugJobSlugRoute: CareersOrgSlugJobSlugRoute,
+  CareersConfirmTokenRoute: CareersConfirmTokenRoute,
+  CareersOrgSlugIndexRoute: CareersOrgSlugIndexRoute,
+  CareersOrgSlugJobSlugApplyRoute: CareersOrgSlugJobSlugApplyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -14,7 +14,8 @@ export type LinkPurpose =
   | "buddy_kit"
   | "portal_invite"
   | "absence_action"
-  | "pulse";
+  | "pulse"
+  | "recruiting_public_apply";
 
 const NONCE = /^[A-Za-z0-9_-]{22}$/;
 

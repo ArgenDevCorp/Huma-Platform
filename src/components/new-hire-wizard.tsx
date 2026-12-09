@@ -248,14 +248,23 @@ function Field({
   );
 }
 
+export type RecruitingHireWorkflow = {
+  initial: Pick<Form, "firstName" | "lastName" | "personalEmail" | "role">;
+  canStartOnboarding: boolean;
+  confirm: (input: HireInput) => Promise<{ id: string; fileNumber: string }>;
+  describeError: (error: unknown) => string;
+};
+
 export function NewHireWizard({
   open,
   onOpenChange,
   draft,
+  recruiting,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   draft?: Draft | null;
+  recruiting?: RecruitingHireWorkflow;
 }) {
   const { t } = useT();
   const today = useOrgToday();
@@ -265,11 +274,14 @@ export function NewHireWizard({
   const { canEdit, canSensitive } = wizardAccess(useModuleAccess());
   const { all, active } = usePayrollModel();
   const catalog = useOrgCatalog();
+  const initialForm = () =>
+    draft ? formFromDraft(draft) : { ...emptyForm(today), ...recruiting?.initial };
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState<Form>(() => (draft ? formFromDraft(draft) : emptyForm(today)));
+  const [form, setForm] = useState<Form>(initialForm);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [discardOpen, setDiscardOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [recruitingError, setRecruitingError] = useState<string>();
   // Values the server rejected as duplicates; the error shows while the field still holds them.
   const [dupEmail, setDupEmail] = useState("");
   const [dupDoc, setDupDoc] = useState("");
@@ -388,7 +400,7 @@ export function NewHireWizard({
         form.birthday &&
         form.nationality &&
         form.country &&
-        form.personalEmail
+        (form.personalEmail || recruiting)
       ) &&
       !errors.docNumber &&
       !errors.birthday &&
@@ -419,7 +431,7 @@ export function NewHireWizard({
             [
               [t("newHire.fields.firstName"), form.firstName],
               [t("newHire.fields.lastName"), form.lastName],
-              [t("newHire.fields.personalEmail"), form.personalEmail],
+              [t("newHire.fields.personalEmail"), form.personalEmail || recruiting],
               ...(form.selfComplete
                 ? []
                 : ([
@@ -443,15 +455,17 @@ export function NewHireWizard({
           : false,
   );
 
-  const hasData = JSON.stringify(form) !== JSON.stringify(emptyForm(today));
+  const hasData =
+    JSON.stringify(form) !== JSON.stringify(recruiting ? initialForm() : emptyForm(today));
 
   const reset = () => {
     setStep(1);
-    setForm(draft ? formFromDraft(draft) : emptyForm(today));
+    setForm(initialForm());
     setMailPreboarding(true);
     setTouched({});
     setDupEmail("");
     setDupDoc("");
+    setRecruitingError(undefined);
   };
 
   const requestClose = (v: boolean) => {
@@ -536,7 +550,7 @@ export function NewHireWizard({
             emergencyContacts: emergencyContacts(),
           }
         : undefined,
-      startOnboarding: form.startOnboarding,
+      startOnboarding: form.startOnboarding && (!recruiting || recruiting.canStartOnboarding),
     };
   };
 
@@ -544,7 +558,7 @@ export function NewHireWizard({
     error instanceof PeopleActionError ? error.code : peopleErrorCode(error);
 
   const saveDraft = async () => {
-    if (busy) return;
+    if (busy || recruiting) return;
     setBusy(true);
     try {
       await actions.saveDraft(toDraftPayload(), draft?.id);
@@ -585,10 +599,11 @@ export function NewHireWizard({
       return false;
     }
     const input = toHireInput();
+    setRecruitingError(undefined);
     setBusy(true);
     let hired: { id: string; fileNumber: string };
     try {
-      hired = await actions.hire(input);
+      hired = await (recruiting ? recruiting.confirm(input) : actions.hire(input));
     } catch (error) {
       setBusy(false);
       const code = errorCode(error);
@@ -602,10 +617,18 @@ export function NewHireWizard({
         setTouched((t) => ({ ...t, docNumber: true }));
         setStep(2);
         toast.error(t("newHire.errors.duplicateDoc"));
+      } else if (recruiting) {
+        setRecruitingError(recruiting.describeError(error));
       } else {
         toast.error(t(`people.errors.${code}`));
       }
       return false;
+    }
+    if (recruiting) {
+      setBusy(false);
+      reset();
+      onOpenChange(false);
+      return true;
     }
     const name = fullName();
     // Self-complete hires have no document yet, so emergency contacts go in a second call.
@@ -772,7 +795,7 @@ export function NewHireWizard({
             </DialogTitle>
             <DialogDescription>
               {t("newHire.wizard.description", {
-                step,
+                step: recruiting && step === 5 ? 4 : step,
                 stepName: t(STEPS[step - 1]),
                 fileNumber,
               })}
@@ -781,19 +804,21 @@ export function NewHireWizard({
 
           {/* progress bar */}
           <div className="flex gap-1.5">
-            {STEPS.map((s, i) => (
-              <div key={s} className="flex-1">
-                <div className={cn("h-1.5 rounded-full", i < step ? "bg-primary" : "bg-muted")} />
-                <p
-                  className={cn(
-                    "mt-1 text-[10px] leading-tight",
-                    i + 1 === step ? "font-semibold text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  {t(s)}
-                </p>
-              </div>
-            ))}
+            {STEPS.map((s, i) =>
+              recruiting && i === 3 ? null : (
+                <div key={s} className="flex-1">
+                  <div className={cn("h-1.5 rounded-full", i < step ? "bg-primary" : "bg-muted")} />
+                  <p
+                    className={cn(
+                      "mt-1 text-[10px] leading-tight",
+                      i + 1 === step ? "font-semibold text-foreground" : "text-muted-foreground",
+                    )}
+                  >
+                    {t(s)}
+                  </p>
+                </div>
+              ),
+            )}
           </div>
 
           {step === 1 && (
@@ -891,15 +916,17 @@ export function NewHireWizard({
 
           {step === 2 && (
             <div className="space-y-4">
-              <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
-                <span className="text-sm font-medium">
-                  {t("newHire.wizard.selfCompleteToggle")}
-                </span>
-                <Switch
-                  checked={form.selfComplete}
-                  onCheckedChange={(v) => set("selfComplete", v)}
-                />
-              </label>
+              {!recruiting && (
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+                  <span className="text-sm font-medium">
+                    {t("newHire.wizard.selfCompleteToggle")}
+                  </span>
+                  <Switch
+                    checked={form.selfComplete}
+                    onCheckedChange={(v) => set("selfComplete", v)}
+                  />
+                </label>
+              )}
               {form.selfComplete && (
                 <p className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
                   {t("newHire.wizard.selfCompleteHint")}
@@ -932,7 +959,7 @@ export function NewHireWizard({
                 </Field>
                 <Field
                   label={t("newHire.fields.personalEmail")}
-                  required
+                  required={!recruiting}
                   error={err("personalEmail")}
                 >
                   <Input
@@ -1304,66 +1331,86 @@ export function NewHireWizard({
 
           {step === 5 && (
             <div className="space-y-4">
-              {reviewBlocks.map((b) => (
-                <div key={b.title} className="rounded-xl border border-border p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-sm font-bold uppercase tracking-wider">{b.title}</p>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={() => setStep(b.step)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" /> {t("newHire.review.edit")}
-                    </Button>
+              {reviewBlocks
+                .filter((block) => !recruiting || block.step !== 4)
+                .map((b) => (
+                  <div key={b.title} className="rounded-xl border border-border p-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="text-sm font-bold uppercase tracking-wider">{b.title}</p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => setStep(b.step)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> {t("newHire.review.edit")}
+                      </Button>
+                    </div>
+                    <dl className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+                      {b.rows
+                        .filter(([, v]) => v)
+                        .map(([k, v]) => (
+                          <div key={k} className="flex justify-between gap-3 text-sm">
+                            <dt className="text-muted-foreground">{k}</dt>
+                            <dd className="text-right font-medium">{v}</dd>
+                          </div>
+                        ))}
+                    </dl>
                   </div>
-                  <dl className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
-                    {b.rows
-                      .filter(([, v]) => v)
-                      .map(([k, v]) => (
-                        <div key={k} className="flex justify-between gap-3 text-sm">
-                          <dt className="text-muted-foreground">{k}</dt>
-                          <dd className="text-right font-medium">{v}</dd>
-                        </div>
-                      ))}
-                  </dl>
-                </div>
-              ))}
-              <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
-                <span className="text-sm font-medium">{t("newHire.review.startOnboarding")}</span>
-                <Switch
-                  checked={form.startOnboarding}
-                  onCheckedChange={(v) => set("startOnboarding", v)}
-                />
-              </label>
+                ))}
+              {(!recruiting || recruiting.canStartOnboarding) && (
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+                  <span className="text-sm font-medium">{t("newHire.review.startOnboarding")}</span>
+                  <Switch
+                    checked={form.startOnboarding}
+                    onCheckedChange={(v) => set("startOnboarding", v)}
+                  />
+                </label>
+              )}
             </div>
           )}
 
+          {recruitingError && (
+            <p role="alert" className="text-sm text-destructive">
+              {recruitingError}
+            </p>
+          )}
           <DialogFooter className="gap-2 sm:justify-between">
             <div className="flex gap-2">
               <Button
                 variant="ghost"
-                onClick={() => (step === 1 ? requestClose(false) : setStep(step - 1))}
+                onClick={() =>
+                  step === 1
+                    ? requestClose(false)
+                    : setStep(recruiting && step === 5 ? 3 : step - 1)
+                }
               >
                 {step === 1 ? t("newHire.wizard.cancel") : t("newHire.wizard.back")}
               </Button>
-              <Button
-                variant="outline"
-                disabled={busy || !canEdit}
-                onClick={() => void saveDraft()}
-              >
-                {t("newHire.wizard.saveDraft")}
-              </Button>
+              {!recruiting && (
+                <Button
+                  variant="outline"
+                  disabled={busy || !canEdit}
+                  onClick={() => void saveDraft()}
+                >
+                  {t("newHire.wizard.saveDraft")}
+                </Button>
+              )}
             </div>
             {step < 5 ? (
               <div className="flex flex-col items-end gap-1">
-                <Button disabled={!canNext} onClick={() => setStep(step + 1)}>
+                <Button
+                  disabled={!canNext}
+                  onClick={() => setStep(recruiting && step === 3 ? 5 : step + 1)}
+                >
                   {t("newHire.wizard.next")}
                 </Button>
                 {!canNext && (
                   <p className="max-w-xs text-right text-[11px] text-muted-foreground">
                     {missing.length
-                      ? t("newHire.wizard.missing", { fields: missing.join(", ") })
+                      ? t("newHire.wizard.missing", {
+                          fields: missing.join(", "),
+                        })
                       : invalid.length
                         ? t("newHire.wizard.checkRed")
                         : ""}
@@ -1372,7 +1419,7 @@ export function NewHireWizard({
               </div>
             ) : (
               <div className="flex gap-2">
-                {form.startOnboarding && (
+                {!recruiting && form.startOnboarding && (
                   <Button
                     variant="outline"
                     disabled={busy || !canEdit}
@@ -1409,16 +1456,18 @@ export function NewHireWizard({
             <Button variant="ghost" onClick={() => setDiscardOpen(false)}>
               {t("newHire.discard.back")}
             </Button>
-            <Button
-              variant="outline"
-              disabled={busy || !canEdit}
-              onClick={() => {
-                setDiscardOpen(false);
-                void saveDraft();
-              }}
-            >
-              {t("newHire.wizard.saveDraft")}
-            </Button>
+            {!recruiting && (
+              <Button
+                variant="outline"
+                disabled={busy || !canEdit}
+                onClick={() => {
+                  setDiscardOpen(false);
+                  void saveDraft();
+                }}
+              >
+                {t("newHire.wizard.saveDraft")}
+              </Button>
+            )}
             <Button
               className="bg-rose-600 text-white hover:bg-rose-700"
               onClick={() => {

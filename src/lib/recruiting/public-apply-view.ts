@@ -1,0 +1,185 @@
+import { z } from "zod";
+import type {
+  ApplyDefinition,
+  ApplyErrorCode,
+  ApplyFieldErrors,
+  ApplyFormStatus,
+  ApplySubmission,
+  ApplyValue,
+} from "@/components/recruiting/careers/apply/apply-model";
+import type { PublicApplyConfirmationState } from "@/components/recruiting/careers/apply/public-apply-confirmation";
+
+const fieldCode = z.enum(["required", "invalid", "email", "pdf", "file_too_large"]);
+const questionId = z
+  .string()
+  .min(1)
+  .max(100)
+  .refine((key) => !Object.hasOwn(Object.prototype, key));
+const questionCommon = {
+  id: questionId,
+  label: z.string().min(1).max(4000),
+  help: z.string().max(4000).optional(),
+  required: z.boolean().default(false),
+};
+const publishedQuestion = z.discriminatedUnion("type", [
+  z.object({ ...questionCommon, type: z.literal("short_text") }),
+  z.object({ ...questionCommon, type: z.literal("long_text") }),
+  z.object({
+    ...questionCommon,
+    type: z.literal("single_choice"),
+    options: z.array(z.string().min(1).max(4000)).min(1),
+  }),
+  z.object({ ...questionCommon, type: z.literal("yes_no") }),
+]);
+const publishedDefinition = z.object({
+  questionsVersion: z.number().int().positive(),
+  privacyVersion: z.number().int().positive(),
+  privacyNotice: z.string().trim().min(1),
+  questions: z
+    .array(publishedQuestion)
+    .refine((questions) => new Set(questions.map(({ id }) => id)).size === questions.length),
+  turnstileSiteKey: z.string().min(1).nullish(),
+});
+const confirmationResponse = z.object({
+  status: z.enum(["ready", "link_unavailable", "confirmed", "job_closed"]),
+  confirmedAt: z.string().optional(),
+  organizationName: z.string().optional(),
+  jobTitle: z.string().optional(),
+});
+
+export function readApplyDefinition(input: unknown) {
+  const result = publishedDefinition.safeParse(input);
+  if (!result.success) return null;
+  const data = result.data;
+  const definition: ApplyDefinition = {
+    questionsVersion: data.questionsVersion,
+    privacyVersion: data.privacyVersion,
+    privacyText: data.privacyNotice,
+    questions: data.questions.map((question) => {
+      if (question.type === "short_text") return { ...question, maxLength: 300 };
+      if (question.type === "long_text") return { ...question, maxLength: 4000 };
+      if (question.type === "single_choice") {
+        return {
+          ...question,
+          options: [...new Set(question.options)].map((option) => ({ id: option, label: option })),
+        };
+      }
+      return question;
+    }),
+  };
+  return { definition, siteKey: data.turnstileSiteKey ?? null };
+}
+
+export function retainCompatibleAnswers(
+  value: ApplyValue,
+  previous: ApplyDefinition,
+  current: ApplyDefinition,
+): ApplyValue {
+  const answers: Record<string, string> = {};
+  for (const question of current.questions) {
+    const original = previous.questions.find(({ id }) => id === question.id);
+    const answer = value.answers[question.id];
+    if (!answer || original?.type !== question.type) continue;
+    if (question.type === "single_choice" && !question.options.some(({ id }) => id === answer))
+      continue;
+    if (question.type === "yes_no" && answer !== "yes" && answer !== "no") continue;
+    if ("maxLength" in question && answer.trim().length > question.maxLength) continue;
+    answers[question.id] = answer;
+  }
+  return { ...value, answers, cv: null, acceptedPrivacy: false };
+}
+
+export function captureFormData(
+  orgSlug: string,
+  jobSlug: string,
+  submission: ApplySubmission,
+  definition: ApplyDefinition,
+) {
+  const form = new FormData();
+  const questionTypes = new Map(definition.questions.map(({ id, type }) => [id, type]));
+  const answers = Object.fromEntries(
+    submission.answers.map(({ questionId, value }) => [
+      questionId,
+      questionTypes.get(questionId) === "yes_no" ? value === "yes" : value,
+    ]),
+  );
+  for (const [key, value] of Object.entries({
+    orgSlug,
+    jobSlug,
+    requestId: submission.requestId,
+    firstName: submission.firstName,
+    lastName: submission.lastName,
+    email: submission.email,
+    questionsVersion: submission.questionsVersion,
+    privacyVersion: submission.privacyVersion,
+    privacyAccepted: submission.acceptedPrivacy,
+    answers: JSON.stringify(answers),
+    turnstileToken: submission.captchaToken,
+  })) {
+    if (value !== undefined) form.set(key, String(value));
+  }
+  return form;
+}
+
+const captureResponse = z.object({
+  status: z.string(),
+  fields: z.record(z.string(), z.unknown()).optional(),
+  retryAfterSeconds: z.number().finite().positive().optional(),
+});
+
+export function captureState(
+  input: unknown,
+  definition: ApplyDefinition,
+): ApplyFormStatus | { kind: "check_email" } {
+  const result = captureResponse.safeParse(input);
+  if (!result.success) return { kind: "failed" };
+  switch (result.data.status) {
+    case "captcha_error":
+      return { kind: "captcha_required" };
+    case "check_email":
+    case "captcha_required":
+    case "form_changed":
+    case "job_closed":
+    case "file_too_large":
+      return { kind: result.data.status };
+    case "form_unavailable":
+      return { kind: "job_closed" };
+    case "rate_limited":
+      return { kind: "rate_limited", retryAfterSeconds: result.data.retryAfterSeconds };
+    case "invalid": {
+      const fields: ApplyFieldErrors = {};
+      const candidates: readonly (keyof ApplyFieldErrors)[] = [
+        "firstName",
+        "lastName",
+        "email",
+        "privacy",
+        ...definition.questions.map(({ id }) => `question:${id}` as const),
+      ];
+      for (const field of candidates) {
+        const code = fieldCode.safeParse(result.data.fields?.[field]);
+        if (code.success) fields[field] = code.data satisfies ApplyErrorCode;
+      }
+      return Object.keys(fields).length ? { kind: "invalid", fields } : { kind: "failed" };
+    }
+    default:
+      return { kind: "failed" };
+  }
+}
+
+export function confirmationState(
+  input: unknown,
+  retry: "view" | "confirm",
+): PublicApplyConfirmationState {
+  const response = confirmationResponse.safeParse(input);
+  if (!response.success) return { kind: "failed", retry };
+  const { status, confirmedAt, organizationName, jobTitle } = response.data;
+  return status === "confirmed"
+    ? { kind: status, confirmedAt, company: organizationName, jobTitle }
+    : { kind: status };
+}
+
+export function maskApplyEmail(email: string) {
+  const [local, domain] = email.split("@");
+  const initial = Array.from(local)[0];
+  return initial && domain ? `${initial}***@${domain}` : undefined;
+}

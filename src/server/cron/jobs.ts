@@ -18,6 +18,7 @@ import { defaultAbsenceJobDeps, runAbsenceRequestsJob } from "../absence-request
 import { onboardingTickJob } from "../onboarding-pulses/job";
 import { defaultJanitorDeps, purgeStalePlaceholders } from "../auth/placeholder-janitor";
 import { purgeStaleSsoSessions } from "../auth/sso-policy";
+import { recruitingCronJobs } from "../recruiting/cron";
 
 export type CronJob = {
   name: string;
@@ -108,4 +109,6 @@ export const cronJobs: CronJob[] = [
     budgetMs: 10_000,
     run: () => purgeStaleSsoSessions(),
   },
+  // B12: expired public captures and candidate retention.
+  ...recruitingCronJobs,
 ];

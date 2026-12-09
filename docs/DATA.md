@@ -337,3 +337,20 @@ base IndexedDB `huma-files`: su contenido era de demo, sin organización, así q
 - **Columnas de Nómina sin orden.** El servidor no ordena por modalidad, cumpleaños, líder,
   emails, tipo de baja, motivo, recontratable ni estado; esos encabezados no se pueden
   ordenar.
+
+## Selección (B12, piloto)
+
+Tablas públicas por empresa (RLS por vacante): `recruiting_jobs`, `recruiting_stages`,
+`recruiting_job_team`, `recruiting_job_postings`, `recruiting_candidates`,
+`recruiting_applications`, `recruiting_application_history` (con `reason_code` y `note` en los
+rechazos), `recruiting_application_notes`, `recruiting_interviews`,
+`recruiting_interview_evaluations` y `recruiting_rejection_reasons` (lista de motivos de la
+empresa; sin filas usa la de HUMA). Entran en la exportación de la empresa.
+
+Privadas (solo funciones de la base): configuración (`recruiting_settings`), formulario público y
+sus versiones (`recruiting_public_forms`, `recruiting_public_form_versions`), postulaciones
+públicas sin confirmar (`recruiting_public_captures`, vencen a las 48 h), respuestas confirmadas
+(`recruiting_public_application_intake`), vínculo de CV (`recruiting_application_files`) y
+papelera de objetos (`recruiting_object_trash`).
+
+Retención y pedidos de datos: ver [`B12-RETENTION.md`](./B12-RETENTION.md).
