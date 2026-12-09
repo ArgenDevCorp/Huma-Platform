@@ -84,7 +84,7 @@ export const resolveEntraTenantFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     activeOrg(context.session, true);
     if (tokenAal(context.session.accessToken) !== "aal2") failAuth("FORBIDDEN");
-    let allowed = false;
+    let allowed: boolean;
     try {
       allowed = await consumeRateLimit(
         createAdminClient(),

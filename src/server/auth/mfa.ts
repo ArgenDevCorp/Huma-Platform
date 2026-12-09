@@ -183,7 +183,7 @@ async function authFetch(
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  let data: Record<string, unknown> | null = null;
+  let data: Record<string, unknown> | null;
   try {
     data = (await res.json()) as Record<string, unknown>;
   } catch {

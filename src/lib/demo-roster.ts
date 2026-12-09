@@ -231,7 +231,7 @@ function person(ref: string) {
     ["Hombre", 48],
     ["No binario", 3],
   ] as const) as Gender;
-  let name = "";
+  let name: string;
   do {
     const first = gender === "Mujer" ? pick(FEMALE) : gender === "Hombre" ? pick(MALE) : pick(NB);
     name = `${first} ${pick(LAST)}`;
