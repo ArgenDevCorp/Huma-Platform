@@ -63,7 +63,7 @@ function JobsPage() {
         state === "ready"
           ? [...uniqueJobs.values()].map((job) => ({
               job,
-              href: `/dashboard/recruiting/jobs/${job.id}/edit`,
+              href: `/dashboard/recruiting/jobs/${job.id}/applications`,
             }))
           : []
       }

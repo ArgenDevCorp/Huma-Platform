@@ -58,3 +58,5 @@ export const atsJobEditor = {
   chooseMember: "Select a team member",
   unknown: "—",
 } satisfies typeof spanish;
+
+export default atsJobEditor;

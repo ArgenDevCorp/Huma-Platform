@@ -43,3 +43,5 @@ export const atsJobs = {
   retry: "Retry",
   more: "Load more",
 } satisfies typeof spanishJobs;
+
+export default atsJobs;

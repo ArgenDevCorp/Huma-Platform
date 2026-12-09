@@ -1,0 +1,22 @@
+export default {
+  title: "CV",
+  loading: "Consultando el CV…",
+  unavailable: "No se pudo consultar el CV.",
+  retry: "Volver a intentar",
+  empty: "Todavía no hay un CV adjunto.",
+  statuses: {
+    clean: "Listo para descargar",
+    pending: "Escaneo en curso",
+    infected: "Archivo rechazado por el escáner",
+    not_scanned: "Archivo sin escanear",
+    skipped: "Escaneo omitido",
+  },
+  file: "Elegir PDF",
+  fileHint: "PDF de hasta 10 MiB.",
+  upload: "Adjuntar",
+  replace: "Reemplazar",
+  uploading: "Subiendo…",
+  download: "Descargar CV",
+  downloading: "Preparando descarga…",
+  fileNotReady: "El CV todavía no está disponible para descargar.",
+};

@@ -41,3 +41,5 @@ export const atsJobs = {
   retry: "Reintentar",
   more: "Cargar más",
 };
+
+export default atsJobs;

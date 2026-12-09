@@ -495,10 +495,8 @@ export async function previewNextFileNumber(ctx: PeopleContext) {
 // Lifecycle writes
 // ---------------------------------------------------------------------------
 
-export async function hireEmployee(
-  ctx: PeopleContext,
-  input: z.output<typeof hireInput>,
-): Promise<{ id: string; fileNumber: string; stage: EmployeeStage }> {
+/** Prepare the People hire arguments for commands that create an employee in one transaction. */
+export async function prepareHireRpcArgs(ctx: PeopleContext, input: z.output<typeof hireInput>) {
   if (input.sensitive && !meets(ctx.access, ["records"], "edit")) {
     throw new PeopleError("forbidden");
   }
@@ -516,7 +514,7 @@ export async function hireEmployee(
     sensitive = { documentType, ...(await sealSensitive(ring, id, plain, documentType)) };
     employee = { ...input.employee, id };
   }
-  const { data, error } = await ctx.db.rpc("hire_employee", {
+  return {
     p_org: ctx.orgId,
     p_employee: employee,
     p_personal: input.personal,
@@ -524,7 +522,14 @@ export async function hireEmployee(
     p_start_onboarding: input.startOnboarding,
     p_draft_id: input.draftId ?? null,
     p_ip: ctx.ip,
-  });
+  };
+}
+
+export async function hireEmployee(
+  ctx: PeopleContext,
+  input: z.output<typeof hireInput>,
+): Promise<{ id: string; fileNumber: string; stage: EmployeeStage }> {
+  const { data, error } = await ctx.db.rpc("hire_employee", await prepareHireRpcArgs(ctx, input));
   if (error) failDb(error, "hire_employee");
   const row = (data as { id: string; file_number: number }[] | null)?.[0];
   if (!row) throw new PeopleError("failed");

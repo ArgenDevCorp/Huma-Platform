@@ -59,3 +59,5 @@ export const atsJobEditor = {
   chooseMember: "Selecciona un integrante",
   unknown: "—",
 };
+
+export default atsJobEditor;
