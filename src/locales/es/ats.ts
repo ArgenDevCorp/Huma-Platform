@@ -97,6 +97,7 @@ export default {
     cancelConfirm: "¿Cancelar esta entrevista?",
     evaluation: "Enviar evaluación",
     score: "Puntaje (1 a 5)",
+    formerMember: "Ex integrante o fuera del equipo",
     feedback: "Comentarios",
   },
   hire: {
@@ -165,6 +166,15 @@ export default {
     evaluated: "Evaluada",
     open: "Abrir postulación",
     noAccess: "Pedí acceso a la vacante para ver la postulación.",
+  },
+  titles: {
+    description: "Selección de personal en HUMA.",
+    jobs: "Vacantes",
+    newJob: "Nueva vacante",
+    editJob: "Vacante",
+    applications: "Postulaciones",
+    application: "Postulación",
+    hire: "Preparar alta",
   },
   careers: {
     openings: "Vacantes abiertas",

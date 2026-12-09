@@ -1,3 +1,4 @@
+import { humaHead } from "@/lib/page-head";
 import { ApplicationInterviews } from "@/components/recruiting/application/application-interviews";
 import { ApplicationCv } from "@/components/recruiting/application/application-cv";
 import { ApplicationIntake } from "@/components/recruiting/application/application-intake";
@@ -16,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useT } from "@/lib/i18n";
+import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
 import { getRecruitingApplicationFn } from "@/lib/recruiting-applications.functions";
@@ -31,6 +32,7 @@ import { recruitingJobQuery } from "@/lib/recruiting/job-queries";
 export const Route = createFileRoute(
   "/dashboard/recruiting/jobs/$jobId/applications/$applicationId",
 )({
+  head: () => humaHead(translate("ats.titles.application"), translate("ats.titles.description")),
   validateSearch: (raw: Record<string, unknown>) => ({
     stageId: typeof raw.stageId === "string" ? raw.stageId : undefined,
     status:

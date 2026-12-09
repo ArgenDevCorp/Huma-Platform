@@ -1,3 +1,4 @@
+import { humaHead } from "@/lib/page-head";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useId, useRef, useState } from "react";
@@ -16,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useT } from "@/lib/i18n";
+import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
 import { listRecruitingApplicationsFn } from "@/lib/recruiting-applications.functions";
@@ -32,6 +33,7 @@ import {
 const ANY = "any";
 
 export const Route = createFileRoute("/dashboard/recruiting/jobs/$jobId/applications/")({
+  head: () => humaHead(translate("ats.titles.applications"), translate("ats.titles.description")),
   validateSearch: (raw: Record<string, unknown>) => ({
     stageId: typeof raw.stageId === "string" ? raw.stageId : undefined,
     status:

@@ -1,3 +1,4 @@
+import { humaHead } from "@/lib/page-head";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
@@ -5,11 +6,12 @@ import { JobList, type JobListFilters } from "@/components/recruiting/jobs/job-l
 import { listRecruitingJobsFn } from "@/lib/recruiting-jobs.functions";
 import { jobStatusSchema, type JobListInput } from "@/lib/recruiting/contracts";
 import { recruitingJobKeys, useRecruitingJobCommand } from "@/lib/recruiting/job-queries";
-import { useT } from "@/lib/i18n";
+import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
 
 export const Route = createFileRoute("/dashboard/recruiting/jobs/")({
+  head: () => humaHead(translate("ats.titles.jobs"), translate("ats.titles.description")),
   validateSearch: (search: Record<string, unknown>) => {
     const status = jobStatusSchema.safeParse(search.status);
     return { status: status.success ? status.data : undefined };

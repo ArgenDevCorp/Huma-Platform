@@ -1,3 +1,4 @@
+import { humaHead } from "@/lib/page-head";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -10,7 +11,7 @@ import { PreboardingLinkDialog } from "@/components/onboarding/preboarding-link-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useT } from "@/lib/i18n";
+import { translate, useT } from "@/lib/i18n";
 import atsEn from "@/locales/en/ats";
 import atsEs from "@/locales/es/ats";
 import { useModuleAccess } from "@/lib/people/hooks";
@@ -28,6 +29,7 @@ type Result = Awaited<ReturnType<typeof confirmRecruitingHireFn>>;
 export const Route = createFileRoute(
   "/dashboard/recruiting/jobs/$jobId/applications/$applicationId_/hire",
 )({
+  head: () => humaHead(translate("ats.titles.hire"), translate("ats.titles.description")),
   component: HirePage,
 });
 

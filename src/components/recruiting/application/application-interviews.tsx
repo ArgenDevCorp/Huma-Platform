@@ -91,6 +91,12 @@ export function ApplicationInterviews({
   const [downloadError, setDownloadError] = useState(false);
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const availableInterviewers = new Map([[userId, labels.self]]);
+  // Notes and assessments name their author (review UX): team names, "Yo" or a former member.
+  const authorName = (authorId: string | null) =>
+    authorId === userId
+      ? labels.self
+      : (interviewerOptions.find((member) => member.userId === authorId)?.label ??
+        labels.formerMember);
   for (const member of interviewerOptions) {
     if (member.userId !== userId) {
       availableInterviewers.set(
@@ -210,9 +216,10 @@ export function ApplicationInterviews({
         <ul className="grid gap-2">
           {activity.data.notes.map((row) => (
             <li key={row.id} className="rounded border p-3">
-              <time className="text-xs text-muted-foreground" dateTime={row.createdAt}>
-                {dateFormat.format(new Date(row.createdAt))}
-              </time>
+              <p className="text-xs text-muted-foreground">
+                {authorName(row.authorUserId)} ·{" "}
+                <time dateTime={row.createdAt}>{dateFormat.format(new Date(row.createdAt))}</time>
+              </p>
               <p className="whitespace-pre-wrap wrap-anywhere">{row.body}</p>
             </li>
           ))}
@@ -542,8 +549,14 @@ export function ApplicationInterviews({
           <h3 className="font-semibold">{labels.ratings}</h3>
           <ul>
             {activity.data.evaluations.map((row) => (
-              <li key={row.interviewId}>
-                {row.score}/5 {row.feedback}
+              <li key={row.interviewId} className="grid gap-1 border-b py-2 last:border-0">
+                <span className="text-xs text-muted-foreground">
+                  {authorName(row.authorUserId)}
+                </span>
+                <span>
+                  {row.score}/5
+                  {row.feedback ? ` · ${row.feedback}` : ""}
+                </span>
               </li>
             ))}
           </ul>

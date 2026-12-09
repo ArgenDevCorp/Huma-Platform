@@ -97,6 +97,7 @@ export default {
     cancelConfirm: "Cancel this interview?",
     evaluation: "Submit assessment",
     score: "Score (1 to 5)",
+    formerMember: "Former or non-team member",
     feedback: "Feedback",
   },
   hire: {
@@ -164,6 +165,15 @@ export default {
     evaluated: "Assessed",
     open: "Open application",
     noAccess: "Ask for access to the job to see the application.",
+  },
+  titles: {
+    description: "Recruiting in HUMA.",
+    jobs: "Jobs",
+    newJob: "New job",
+    editJob: "Job",
+    applications: "Applications",
+    application: "Application",
+    hire: "Prepare hire",
   },
   careers: {
     openings: "Open positions",
