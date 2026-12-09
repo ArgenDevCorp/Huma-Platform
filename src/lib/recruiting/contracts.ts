@@ -89,7 +89,10 @@ export const applicationHistorySchema = z.discriminatedUnion("type", [
     type: z.literal("application.stage_changed"),
     fromStageId: uuid,
     toStageId: uuid,
-    reason: z.string().nullable().optional(),
+    /** Rejection reason code (company list); null for moves and reopenings. */
+    reasonCode: z.string().nullable().optional(),
+    /** Internal note of the team; never shown to the candidate. */
+    note: z.string().nullable().optional(),
   }),
   historyBaseSchema.extend({
     type: z.literal("hire.confirmed"),

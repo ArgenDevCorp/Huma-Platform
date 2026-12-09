@@ -26,6 +26,7 @@ import {
   recruitingApplicationsQuery,
   useAddRecruitingApplication,
   useTransitionRecruitingApplication,
+  rejectionReasonsQuery,
 } from "@/lib/recruiting/application-queries";
 
 const ANY = "any";
@@ -90,6 +91,7 @@ function Pipeline() {
     retry: false,
     gcTime: 0,
   });
+  const reasons = useQuery({ ...rejectionReasonsQuery(orgId), enabled: canRead, retry: false });
   const scope = recruitingApplicationsQuery(orgId, filters);
   const query = useInfiniteQuery({
     queryKey: [...scope.queryKey, "pipeline", session.user.id],
@@ -423,6 +425,7 @@ function Pipeline() {
                     stages={vacancy.stages}
                     labels={labels}
                     pending={Boolean(pendingId)}
+                    reasons={reasons.data}
                     onTransition={(target, command) => void move(target, command)}
                   />
                 )

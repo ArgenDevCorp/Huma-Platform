@@ -3,6 +3,7 @@ import {
   addRecruitingApplicationFn,
   getRecruitingApplicationFn,
   listRecruitingApplicationsFn,
+  listRejectionReasonsFn,
   transitionRecruitingApplicationFn,
 } from "@/lib/recruiting-applications.functions";
 import type {
@@ -17,7 +18,15 @@ export const recruitingApplicationKeys = {
     [...recruitingApplicationKeys.job(orgId, jobId), "list", filters] as const,
   detail: (orgId: string, jobId: string, applicationId: string) =>
     [...recruitingApplicationKeys.job(orgId, jobId), "detail", applicationId] as const,
+  rejectionReasons: (orgId: string) => ["recruiting-rejection-reasons", orgId] as const,
 };
+
+export const rejectionReasonsQuery = (orgId: string) =>
+  queryOptions({
+    queryKey: recruitingApplicationKeys.rejectionReasons(orgId),
+    queryFn: () => listRejectionReasonsFn({ data: { orgId } }),
+    staleTime: 5 * 60_000,
+  });
 
 export const recruitingApplicationsQuery = (orgId: string, filters: ApplicationListInput) =>
   queryOptions({

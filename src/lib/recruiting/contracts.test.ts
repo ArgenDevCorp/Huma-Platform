@@ -81,8 +81,6 @@ describe("recruiting contracts", () => {
     expect(application).not.toHaveProperty("employeeId");
     expect(applicationSchema.parse({ ...application, employeeId: null }).employeeId).toBeNull();
     expect(candidate).not.toHaveProperty("email");
-    expect(applicationHistorySchema.parse(recruitingFixtureHistory[1])).not.toHaveProperty(
-      "reason",
-    );
+    expect(applicationHistorySchema.parse(recruitingFixtureHistory[1])).not.toHaveProperty("note");
   });
 });

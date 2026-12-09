@@ -21,6 +21,7 @@ import { peopleErrorCode } from "@/lib/people/types";
 import { getRecruitingApplicationFn } from "@/lib/recruiting-applications.functions";
 import {
   recruitingApplicationKeys,
+  rejectionReasonsQuery,
   useTransitionRecruitingApplication,
 } from "@/lib/recruiting/application-queries";
 import { recruitingApplicationInputSchema } from "@/lib/recruiting/application-schemas";
@@ -68,6 +69,7 @@ function ApplicationDetail() {
     retry: false,
     gcTime: 0,
   });
+  const reasons = useQuery({ ...rejectionReasonsQuery(orgId), enabled: canRead, retry: false });
   const detail = useQuery({
     queryKey: [...recruitingApplicationKeys.detail(orgId, jobId, applicationId), session.user.id],
     queryFn: () => getRecruitingApplicationFn({ data: { orgId, jobId, applicationId } }),
@@ -227,6 +229,7 @@ function ApplicationDetail() {
               stages={vacancy.stages}
               labels={labels}
               pending={operation.isPending}
+              reasons={reasons.data}
               onTransition={(application, command) => void move(application, command)}
             />
           )}
@@ -279,6 +282,7 @@ function ApplicationDetail() {
             stages={vacancy.stages}
             labels={labels}
             locale={lang}
+            reasons={reasons.data}
           />
         </TabsContent>
         <TabsContent value="interviews" className="rounded-lg border p-5">

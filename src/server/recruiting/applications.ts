@@ -5,7 +5,9 @@ import {
   type RecruitingApplicationsInput,
   type TransitionRecruitingApplicationInput,
 } from "@/lib/recruiting/application-schemas";
+import { rejectionReasonSchema, type RejectionReason } from "@/lib/recruiting/application-schemas";
 import { applicationSchema } from "@/lib/recruiting/contracts";
+import { z } from "zod";
 import { failDb, PeopleError, type PeopleContext } from "@/server/people/context";
 import { escapeLike } from "@/server/people/service";
 
@@ -13,7 +15,7 @@ const applicationColumns =
   "id,orgId:organization_id,jobId:job_id,candidateId:candidate_id,stageId:stage_id,status,version,updatedAt:updated_at,source";
 const applicationWithCandidate = `${applicationColumns},candidate:recruiting_candidates!inner(id,orgId:organization_id,firstName:first_name,lastName:last_name,email)`;
 const historyColumns =
-  "id,applicationId:application_id,applicationVersion:application_version,type,fromStageId:from_stage_id,toStageId:to_stage_id,reason,employeeId:employee_id,occurredAt:occurred_at";
+  "id,applicationId:application_id,applicationVersion:application_version,type,fromStageId:from_stage_id,toStageId:to_stage_id,reasonCode:reason_code,note,employeeId:employee_id,occurredAt:occurred_at";
 
 function searchPattern(search: string) {
   // Escape both the LIKE pattern and the quoted string in the PostgREST filter.
@@ -109,11 +111,32 @@ export async function transitionApplication(
       p_expected_version: input.expectedVersion,
       p_action: input.action,
       p_to_stage: input.toStageId ?? null,
-      p_reason: input.reason ?? null,
+      p_reason_code: input.action === "reject" ? input.reasonCode : null,
+      p_note: input.note ?? null,
     })
     .select(applicationColumns)
     .single();
   if (error?.code === "40001") return { kind: "conflict" } as const;
   if (error) failDb(error, "recruiting transition application");
   return { kind: "ok", application: applicationSchema.parse(data) } as const;
+}
+
+export async function listRejectionReasons(context: PeopleContext): Promise<RejectionReason[]> {
+  const { data, error } = await context.db.rpc("recruiting_rejection_reasons_for", {
+    p_org: context.orgId,
+  });
+  if (error) failDb(error, "recruiting rejection reasons");
+  return z.array(rejectionReasonSchema).parse(data ?? []);
+}
+
+export async function saveRejectionReasons(
+  context: PeopleContext,
+  reasons: { code: string; label: string | null; active: boolean }[],
+) {
+  const { error } = await context.db.rpc("recruiting_save_rejection_reasons", {
+    p_org: context.orgId,
+    p_reasons: reasons,
+  });
+  if (error) failDb(error, "recruiting save rejection reasons");
+  return listRejectionReasons(context);
 }

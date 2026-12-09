@@ -74,7 +74,7 @@ select throws_ok($$select public.recruiting_transition_application('10000000-000
   1, 'move', '50000000-0000-0000-0000-0000000b0705')$$,
   '22023', 'invalid', 'hiring is not a generic move');
 select is((public.recruiting_transition_application('10000000-0000-0000-0000-0000000b0701', '40000000-0000-0000-0000-0000000b0701', current_setting('test.n07_application')::uuid,
-  1, 'move', '50000000-0000-0000-0000-0000000b0703', 'synthetic note')).version, 2,
+  1, 'move', '50000000-0000-0000-0000-0000000b0703', null, 'synthetic note')).version, 2,
   'adjacent active move succeeds even with rejected stage between positions');
 select throws_ok($$select public.recruiting_transition_application('10000000-0000-0000-0000-0000000b0701', '40000000-0000-0000-0000-0000000b0701', current_setting('test.n07_application')::uuid,
   1, 'move', '50000000-0000-0000-0000-0000000b0703')$$,
@@ -92,22 +92,22 @@ select ok(not exists (
   select 1 from private.recruiting_events e
   where e.application_id = current_setting('test.n07_application')::uuid
     and pg_catalog.to_jsonb(e)::text like '%synthetic note%'
-), 'reason text remains outside the durable events');
+), 'note text remains outside the durable events');
 
 set local role authenticated;
 select throws_ok($$select public.recruiting_transition_application('10000000-0000-0000-0000-0000000b0701', '40000000-0000-0000-0000-0000000b0701', current_setting('test.n07_application')::uuid,
   2, 'reject', '50000000-0000-0000-0000-0000000b0702', '   ')$$,
-  '22023', 'invalid', 'reject requires a reason');
+  '22023', 'invalid', 'reject requires a reason code');
 select is((public.recruiting_transition_application('10000000-0000-0000-0000-0000000b0701', '40000000-0000-0000-0000-0000000b0701', current_setting('test.n07_application')::uuid,
-  2, 'reject', '50000000-0000-0000-0000-0000000b0702', 'Synthetic rejection')).status::text, 'rejected', 'reject uses the rejected stage');
+  2, 'reject', '50000000-0000-0000-0000-0000000b0702', 'other', 'Synthetic rejection')).status::text, 'rejected', 'reject uses the rejected stage');
 select throws_ok($$select public.recruiting_transition_application('10000000-0000-0000-0000-0000000b0701', '40000000-0000-0000-0000-0000000b0701', current_setting('test.n07_application')::uuid,
   3, 'move', '50000000-0000-0000-0000-0000000b0703')$$,
   '22023', 'invalid', 'rejected app must be reopened');
 select throws_ok($$select public.recruiting_transition_application('10000000-0000-0000-0000-0000000b0701', '40000000-0000-0000-0000-0000000b0701', current_setting('test.n07_application')::uuid,
-  3, 'reopen', '50000000-0000-0000-0000-0000000b0701', 'Another review')$$,
+  3, 'reopen', '50000000-0000-0000-0000-0000000b0701', null, 'Another review')$$,
   '22023', 'invalid', 'reopen cannot redirect to a different stage');
 select is((public.recruiting_transition_application('10000000-0000-0000-0000-0000000b0701', '40000000-0000-0000-0000-0000000b0701', current_setting('test.n07_application')::uuid,
-  3, 'reopen', null, 'Another review')).stage_id, '50000000-0000-0000-0000-0000000b0703'::uuid,
+  3, 'reopen', null, null, 'Another review')).stage_id, '50000000-0000-0000-0000-0000000b0703'::uuid,
   'reopen restores the last active stage');
 select is((select status::text from public.recruiting_applications
   where id = current_setting('test.n07_application')::uuid), 'active', 'reopened application is active');

@@ -4,6 +4,8 @@ import {
   addRecruitingApplicationSchema,
   recruitingApplicationInputSchema,
   recruitingApplicationsInputSchema,
+  rejectionReasonsInputSchema,
+  saveRejectionReasonsSchema,
   transitionRecruitingApplicationSchema,
 } from "@/lib/recruiting/application-schemas";
 import { validateRecruitingInput } from "@/lib/recruiting/validate";
@@ -58,5 +60,31 @@ export const transitionRecruitingApplicationFn = createServerFn({
     return transitionApplication(
       await requireRecruiting(context.session, data.orgId, "edit"),
       data,
+    );
+  });
+
+export const listRejectionReasonsFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(rejectionReasonsInputSchema))
+  .handler(async ({ context, data }) => {
+    const [{ requireRecruiting }, { listRejectionReasons }] = await Promise.all([
+      import("@/server/recruiting/context"),
+      import("@/server/recruiting/applications"),
+    ]);
+    return listRejectionReasons(await requireRecruiting(context.session, data.orgId, "view"));
+  });
+
+/** Owners and admins only (checked by the RPC). */
+export const saveRejectionReasonsFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(saveRejectionReasonsSchema))
+  .handler(async ({ context, data }) => {
+    const [{ requireRecruiting }, { saveRejectionReasons }] = await Promise.all([
+      import("@/server/recruiting/context"),
+      import("@/server/recruiting/applications"),
+    ]);
+    return saveRejectionReasons(
+      await requireRecruiting(context.session, data.orgId, "edit"),
+      data.reasons,
     );
   });

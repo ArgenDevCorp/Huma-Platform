@@ -11,7 +11,8 @@ import {
 const id = z.guid();
 const scope = { orgId: id, jobId: id };
 const label = z.string().trim().min(1).max(120);
-const requiredReason = z.string().trim().min(1).max(500);
+const note = z.string().trim().min(1).max(500);
+export const rejectionReasonCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{1,39}$/);
 
 export const recruitingApplicationsInputSchema = applicationListInputSchema.extend({ orgId: id });
 export const recruitingApplicationInputSchema = z.object({ ...scope, applicationId: id }).strict();
@@ -33,19 +34,47 @@ export const transitionRecruitingApplicationSchema = z.discriminatedUnion("actio
   transition.extend({
     action: z.literal("move"),
     toStageId: id,
-    reason: requiredReason.nullish(),
+    note: note.nullish(),
   }),
   transition.extend({
     action: z.literal("reject"),
     toStageId: id,
-    reason: requiredReason,
+    reasonCode: rejectionReasonCodeSchema,
+    note: note.nullish(),
   }),
   transition.extend({
     action: z.literal("reopen"),
     toStageId: id.nullish(),
-    reason: requiredReason,
+    note,
   }),
 ]);
+
+export const rejectionReasonSchema = z.object({
+  code: rejectionReasonCodeSchema,
+  /** Null for built-in codes: the app translates them (atsApplication.reasons.<code>). */
+  label: z.string().nullable(),
+  active: z.boolean(),
+  builtin: z.boolean(),
+});
+export const rejectionReasonsInputSchema = z.object({ orgId: id }).strict();
+export const saveRejectionReasonsSchema = z
+  .object({
+    orgId: id,
+    reasons: z
+      .array(
+        z
+          .object({
+            code: rejectionReasonCodeSchema,
+            label: z.string().trim().min(1).max(120).nullable(),
+            active: z.boolean(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(30),
+  })
+  .strict();
+export type RejectionReason = z.infer<typeof rejectionReasonSchema>;
 
 export const recruitingApplicationListItemSchema = applicationSchema.extend({
   candidate: candidateSchema,

@@ -19,6 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
@@ -34,6 +41,7 @@ import type {
   RecruitingCandidate,
   RecruitingStage,
 } from "@/lib/recruiting/contracts";
+import type { RejectionReason } from "@/lib/recruiting/application-schemas";
 import { atsApplication as spanish } from "@/locales/es/atsApplication";
 import { atsApplication as english } from "@/locales/en/atsApplication";
 
@@ -61,7 +69,15 @@ type TransitionChoice =
   | { action: "reopen"; toStageId?: undefined };
 export type Transition =
   | Extract<TransitionChoice, { action: "move" }>
-  | (Exclude<TransitionChoice, { action: "move" }> & { reason: string });
+  | (Extract<TransitionChoice, { action: "reject" }> & { reasonCode: string; note?: string })
+  | (Extract<TransitionChoice, { action: "reopen" }> & { note: string });
+
+/** Label of a rejection reason: the company's own, or the translated built-in one. */
+export function reasonLabel(labels: Labels, code: string, reasons?: readonly RejectionReason[]) {
+  const custom = reasons?.find((reason) => reason.code === code)?.label;
+  if (custom) return custom;
+  return (labels.reasons as Record<string, string>)[code] ?? labels.reasons.other;
+}
 export const candidateName = (row: ApplicationRow) =>
   `${row.candidate.firstName} ${row.candidate.lastName}`;
 
@@ -148,23 +164,30 @@ export function ApplicationActions({
   stages,
   labels,
   pending,
+  reasons,
   onTransition,
 }: {
   row: ApplicationRow;
   stages: readonly RecruitingStage[];
   labels: Labels;
   pending?: boolean;
+  /** The company's active rejection reasons; rejecting is unavailable until they load. */
+  reasons?: readonly RejectionReason[];
   onTransition: (row: ApplicationRow, transition: Transition) => void;
 }) {
   const [choice, setChoice] = useState<TransitionChoice>();
   const [reason, setReason] = useState("");
+  const [reasonCode, setReasonCode] = useState("");
   const reasonId = useId();
+  const codeId = useId();
+  const warningId = useId();
+  const activeReasons = (reasons ?? []).filter(({ active }) => active);
   const triggerId = useId();
   const regular = stages.filter(({ type }) => type !== "hired" && type !== "rejected");
   const current = regular.findIndex(({ id }) => id === row.stageId);
   const destinations =
     current < 0 ? [] : regular.filter((_stage, index) => Math.abs(current - index) === 1);
-  const rejected = stages.filter(({ type }) => type === "rejected");
+  const rejected = activeReasons.length ? stages.filter(({ type }) => type === "rejected") : [];
   if (
     row.status === "hired" ||
     (row.status === "active" && !destinations.length && !rejected.length)
@@ -172,8 +195,13 @@ export function ApplicationActions({
     return null;
   const choose = (transition: TransitionChoice) => {
     setReason("");
+    setReasonCode("");
     setChoice(transition);
   };
+  const ready =
+    choice?.action === "move" ||
+    (choice?.action === "reject" && Boolean(reasonCode)) ||
+    (choice?.action === "reopen" && Boolean(reason.trim()));
   const dialogTitle = choice ? labels[choice.action] : "";
   const stageName = (id?: string) =>
     stages.find((stage) => stage.id === id)?.name ?? labels.unknownStage;
@@ -252,24 +280,52 @@ export function ApplicationActions({
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!choice || pending || (choice.action !== "move" && !reason.trim())) return;
+              if (!choice || pending || !ready) return;
+              const note = reason.trim();
               onTransition(
                 row,
-                choice.action === "move" ? choice : { ...choice, reason: reason.trim() },
+                choice.action === "move"
+                  ? choice
+                  : choice.action === "reject"
+                    ? { ...choice, reasonCode, note: note || undefined }
+                    : { ...choice, note },
               );
               setChoice(undefined);
             }}
           >
-            {choice?.action !== "move" && (
+            {choice?.action === "reject" && (
               <div className="grid gap-1.5">
-                <Label htmlFor={reasonId}>{labels.reason}</Label>
+                <Label htmlFor={codeId}>{labels.reasonCode}</Label>
+                <Select value={reasonCode} onValueChange={setReasonCode}>
+                  <SelectTrigger id={codeId} className="w-full" aria-required="true">
+                    <SelectValue placeholder={labels.reasonPlaceholder} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeReasons.map((entry) => (
+                      <SelectItem key={entry.code} value={entry.code}>
+                        {reasonLabel(labels, entry.code, reasons)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {choice && choice.action !== "move" && (
+              <div className="grid gap-1.5">
+                <Label htmlFor={reasonId}>
+                  {choice.action === "reject" ? labels.noteOptional : labels.reopenNote}
+                </Label>
                 <Textarea
                   id={reasonId}
-                  required
+                  required={choice.action === "reopen"}
                   maxLength={500}
+                  aria-describedby={warningId}
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
                 />
+                <p id={warningId} className="text-sm text-muted-foreground">
+                  {labels.noteWarning}
+                </p>
               </div>
             )}
             <DialogFooter>
@@ -278,10 +334,7 @@ export function ApplicationActions({
                   {labels.cancel}
                 </Button>
               </DialogClose>
-              <Button
-                type="submit"
-                disabled={pending || (choice?.action !== "move" && !reason.trim())}
-              >
+              <Button type="submit" disabled={pending || !ready}>
                 {labels.confirm}
               </Button>
             </DialogFooter>
@@ -383,11 +436,13 @@ export function ApplicationActivity({
   stages,
   labels,
   locale,
+  reasons,
 }: {
   history: readonly ApplicationHistoryEntry[];
   stages: readonly RecruitingStage[];
   labels: Labels;
   locale: "es" | "en";
+  reasons?: readonly RejectionReason[];
 }) {
   const formatter = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
@@ -409,9 +464,21 @@ export function ApplicationActivity({
                 : labels.hired}
           </p>
           {event.type === "application.stage_changed" && (
-            <p className="text-sm">
-              {stageName(event.fromStageId)} → {stageName(event.toStageId)}
-            </p>
+            <>
+              <p className="text-sm">
+                {stageName(event.fromStageId)} → {stageName(event.toStageId)}
+              </p>
+              {event.reasonCode && (
+                <p className="text-sm">
+                  {labels.reasonCode}: {reasonLabel(labels, event.reasonCode, reasons)}
+                </p>
+              )}
+              {event.note && (
+                <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+                  {labels.note}: {event.note}
+                </p>
+              )}
+            </>
           )}
           <time dateTime={event.occurredAt} className="text-sm text-muted-foreground">
             {formatter.format(new Date(event.occurredAt))}
