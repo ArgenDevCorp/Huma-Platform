@@ -1,0 +1,230 @@
+openapi: 3.1.0
+info:
+  title: HUMA Recruiting API
+  version: 1.0.0-draft
+  description: Draft contract for the server-to-server ATS API. Deployment and credentials are pending.
+servers:
+  - url: /api/v1
+security:
+  - organizationKey: []
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      x-required-scope: jobs:read
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: A page of vacancies visible to the credential.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Job" } }
+                  next_cursor: { type: [string, "null"] }
+        default: { $ref: "#/components/responses/Error" }
+  /jobs/{jobId}/stages:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listJobStages
+      x-required-scope: jobs:read
+      responses:
+        "200":
+          description: Recruitment stages in their current order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Stage" } }
+        default: { $ref: "#/components/responses/Error" }
+  /applications:
+    get:
+      operationId: listApplications
+      x-required-scope: applications:read
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: job_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: A page of authorized applications, without contact data or CVs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Application" } }
+                  next_cursor: { type: [string, "null"] }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createApplication
+      x-required-scope: applications:write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [job_id, first_name, last_name]
+              properties:
+                job_id: { type: string, format: uuid }
+                first_name: { type: string, minLength: 1, maxLength: 120 }
+                last_name: { type: string, minLength: 1, maxLength: 120 }
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        "201": { $ref: "#/components/responses/Application" }
+        default: { $ref: "#/components/responses/Error" }
+  /applications/{applicationId}/stage-transitions:
+    parameters:
+      - $ref: "#/components/parameters/ApplicationId"
+    post:
+      operationId: transitionApplication
+      x-required-scope: applications:move
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, expected_version]
+              properties:
+                action: { enum: [move, reject, reopen] }
+                expected_version: { type: integer, minimum: 1 }
+                to_stage_id: { type: string, format: uuid }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "200": { $ref: "#/components/responses/Application" }
+        default: { $ref: "#/components/responses/Error" }
+  /applications/{applicationId}/assessments:
+    parameters:
+      - $ref: "#/components/parameters/ApplicationId"
+    post:
+      operationId: requestAssessment
+      x-required-scope: assessments:write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [connection_id, assessment_code]
+              properties:
+                connection_id: { type: string, format: uuid }
+                assessment_code: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        "202": { $ref: "#/components/responses/Assessment" }
+        default: { $ref: "#/components/responses/Error" }
+  /assessments/{assessmentId}:
+    parameters:
+      - name: assessmentId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getAssessment
+      x-required-scope: assessments:read
+      responses:
+        "200": { $ref: "#/components/responses/Assessment" }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    organizationKey:
+      type: http
+      scheme: bearer
+      description: Expiring key scoped to an organization and permitted operations.
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string, maxLength: 300 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 128 }
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Application:
+      description: Application at the confirmed version.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Application" }
+    Assessment:
+      description: Assessment request and state, without personal data or reports.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Assessment" }
+    Error:
+      description: Invalid credential, insufficient scope, missing resource, conflict, invalid input or rate limit.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, request_id]
+            properties:
+              code: { type: string }
+              request_id: { type: string }
+  schemas:
+    Job:
+      type: object
+      required: [id, title, status, version, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        status: { enum: [draft, open, paused, closed, archived] }
+        version: { type: integer, minimum: 1 }
+        updated_at: { type: string, format: date-time }
+    Stage:
+      type: object
+      required: [id, name, type, position]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { enum: [applied, screening, interview, offer, hired, rejected] }
+        position: { type: integer, minimum: 0 }
+    Application:
+      type: object
+      required: [id, job_id, stage_id, status, version, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        stage_id: { type: string, format: uuid }
+        status: { enum: [active, rejected, hired] }
+        version: { type: integer, minimum: 1 }
+        updated_at: { type: string, format: date-time }
+    Assessment:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { enum: [queued, sent, completed, failed, cancelled] }
