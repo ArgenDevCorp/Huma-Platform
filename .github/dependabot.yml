@@ -47,6 +47,16 @@ updates:
       # only-export-components warnings. Upgrade manually when tackling them.
       - dependency-name: "eslint-plugin-react-refresh"
         versions: [">=0.5.0"]
+      # TanStack router/start trio stays on react-router 1.170.41,
+      # react-start 1.168.60 and router-plugin 1.168.42 (PRs #113 and #124):
+      # react-start >= 1.170.0 breaks `bun run build` ("Could not resolve entry
+      # module index.html"). Bump the three together, manually, once fixed.
+      - dependency-name: "@tanstack/react-router"
+        versions: [">1.170.41"]
+      - dependency-name: "@tanstack/react-start"
+        versions: [">1.168.60"]
+      - dependency-name: "@tanstack/router-plugin"
+        versions: [">1.168.42"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
