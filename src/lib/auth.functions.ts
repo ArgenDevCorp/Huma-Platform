@@ -232,7 +232,7 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
 
 export const switchOrganizationFn = createServerFn({ method: "POST" })
   .middleware([sessionMiddleware])
-  .validator((d: unknown) => z.object({ organizationId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ organizationId: z.guid() }).parse(d))
   .handler(async ({ data }) => ({ ok: await actions.switchOrganization(data.organizationId) }));
 
 // ---------------------------------------------------------------------------
@@ -294,7 +294,7 @@ export const mfaVerifyFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
       .object({
-        factorId: z.string().uuid(),
+        factorId: z.guid(),
         code: z.string().trim().max(6),
         redirect: z.string().max(2048).optional(),
       })
@@ -307,14 +307,12 @@ export const mfaVerifyFn = createServerFn({ method: "POST" })
 
 export const mfaUnenrollFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((d: unknown) => z.object({ factorId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ factorId: z.guid() }).parse(d))
   .handler(async ({ data, context }) => mfa.unenroll(context.session, data.factorId));
 
 export const setMfaEnforcementFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((d: unknown) =>
-    z.object({ organizationId: z.string().uuid(), enabled: z.boolean() }).parse(d),
-  )
+  .validator((d: unknown) => z.object({ organizationId: z.guid(), enabled: z.boolean() }).parse(d))
   .handler(async ({ data, context }) =>
     mfa.setEnforcement(context.session, data.organizationId, data.enabled),
   );

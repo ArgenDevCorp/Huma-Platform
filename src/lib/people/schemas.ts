@@ -25,7 +25,7 @@ export const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine(realDate, "invalid date");
-export const uuid = z.string().uuid();
+export const uuid = z.guid();
 const email = z.string().trim().toLowerCase().email().max(255);
 const text = (max: number) => z.string().trim().max(max);
 
@@ -307,7 +307,7 @@ export type PeoplePageInput = z.input<typeof peoplePageInput>;
 export const SENSITIVE_DRAFT_KEYS = ["docType", "docNumber", "cuil", "emergency"] as const;
 
 export const draftPayload = z
-  .record(z.unknown())
+  .record(z.string(), z.unknown())
   .refine((p) => JSON.stringify(p).length <= 32_000, "draft too large");
 
 export const saveDraftInput = z.object({ id: uuid.optional(), payload: draftPayload });

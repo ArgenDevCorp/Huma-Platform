@@ -6,7 +6,7 @@ import { z } from "zod";
 import { HALF_DAYS } from "@/lib/absences/types";
 import { COVERAGE_BLACKOUT_MODES, COVERAGE_GROUP_KINDS } from "./types";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** Max days per grid call (decision 7); the RPC checks it again. */

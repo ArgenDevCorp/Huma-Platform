@@ -41,7 +41,7 @@ const fields = z
   }));
 
 const ref = z.union([
-  z.object({ templateId: z.string().uuid() }).strict(),
+  z.object({ templateId: z.guid() }).strict(),
   z.object({ sourceKey: z.string().regex(/^[a-z0-9_.-]{1,64}$/) }).strict(),
 ]);
 
@@ -88,7 +88,7 @@ export const sendEmailTemplateFn = createServerFn({ method: "POST" })
       z.object({
         ref,
         recipients: z
-          .array(z.object({ type: z.enum(["employee", "member"]), id: z.string().uuid() }).strict())
+          .array(z.object({ type: z.enum(["employee", "member"]), id: z.guid() }).strict())
           .min(1)
           .max(50),
         params: z
@@ -120,7 +120,7 @@ export const listEmailHistoryFn = createServerFn({ method: "GET" })
 /** B16: saved versions of a template (last 50), newest first. */
 export const listEmailTemplateVersionsFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(validate(z.object({ templateId: z.string().uuid() })))
+  .validator(validate(z.object({ templateId: z.guid() })))
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["templates"], "view", async (ctx) =>
       (await service()).listEmailTemplateVersions(ctx, data.templateId),
@@ -129,7 +129,7 @@ export const listEmailTemplateVersionsFn = createServerFn({ method: "GET" })
 
 export const getEmailTemplateVersionFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(validate(z.object({ versionId: z.string().uuid() })))
+  .validator(validate(z.object({ versionId: z.guid() })))
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["templates"], "view", async (ctx) =>
       (await service()).getEmailTemplateVersion(ctx, data.versionId),
@@ -139,7 +139,7 @@ export const getEmailTemplateVersionFn = createServerFn({ method: "GET" })
 /** B16: the saved template to the caller's own mail only ("[Prueba]", 10 per hour). */
 export const sendEmailTemplateTestFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(validate(z.object({ templateId: z.string().uuid() })))
+  .validator(validate(z.object({ templateId: z.guid() })))
   .handler(({ data, context }) =>
     withFilesContext(context.session, ["templates"], "edit", async (ctx) =>
       (await service()).sendEmailTemplateTest(ctx, data.templateId),
