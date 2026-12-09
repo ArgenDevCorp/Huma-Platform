@@ -1,27 +1,75 @@
-# Dependabot: security alerts + weekly version updates (free on GitHub).
-# Security updates also need "Dependabot security updates" enabled in the repo settings.
+# Dependabot: monthly version updates against develop + security updates.
+#
+# Version updates:
+# - Pull requests target `develop` (branches -> develop -> main), never `main`.
+# - They run once a month. `monthly` runs on the 1st of the month: `schedule.day`
+#   only applies to `weekly`, and a "first Monday" cron is not documented
+#   reliably enough to depend on.
+# - Minor and patch updates are grouped into a single PR per ecosystem.
+# - Major updates are ignored for every dependency: majors are done manually,
+#   each in its own PR, after reading the changelog and testing.
+#
+# Security updates are separate: they are turned on in the repo settings
+# ("Dependabot security updates") and still open right away, not monthly.
+# They always target the default branch (`main`), and because `target-branch`
+# is set, the ignore rules and groups below do not apply to them.
+#
+# Note: Dependabot reads this file from the default branch, so changes here
+# take effect once develop is promoted to main.
 version: 2
 updates:
   - package-ecosystem: "bun"
     directory: "/"
+    target-branch: "develop"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
+      time: "09:00"
       timezone: "America/Argentina/Buenos_Aires"
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
     ignore:
+      # Majors are done manually, in a dedicated PR.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
       # @types/node must track the Node API surface of the Workers runtime
-      # (nodejs_compat ~ Node 22), not the latest Node major.
+      # (nodejs_compat ~ Node 22), not the latest Node major. Already covered
+      # by the rule above; kept explicit so nobody removes it by accident.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # prettier is pinned to 3.8.x (PR #113): 3.10 reformats existing code
+      # (~70 lint errors). The bump plus reformat goes in a dedicated manual PR.
+      # Patches within 3.8 still come through.
+      - dependency-name: "prettier"
+        update-types: ["version-update:semver-minor"]
+      # eslint-plugin-react-refresh stays on 0.4.x (PR #113): 0.5 adds ~110
+      # only-export-components warnings. Upgrade manually when tackling them.
+      - dependency-name: "eslint-plugin-react-refresh"
+        versions: [">=0.5.0"]
+      # TanStack router/start trio stays on react-router 1.170.41,
+      # react-start 1.168.60 and router-plugin 1.168.42 (PRs #113 and #124):
+      # react-start >= 1.170.0 breaks `bun run build` ("Could not resolve entry
+      # module index.html"). Bump the three together, manually, once fixed.
+      - dependency-name: "@tanstack/react-router"
+        versions: [">1.170.41"]
+      - dependency-name: "@tanstack/react-start"
+        versions: [">1.168.60"]
+      - dependency-name: "@tanstack/router-plugin"
+        versions: [">1.168.42"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "develop"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
+      time: "09:00"
       timezone: "America/Argentina/Buenos_Aires"
     open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # Majors are done manually, in a dedicated PR.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
