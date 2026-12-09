@@ -1,3 +1,4 @@
+import { ApplicationInterviews } from "@/components/recruiting/application/application-interviews";
 import { ApplicationCv } from "@/components/recruiting/application/application-cv";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -243,6 +244,9 @@ function ApplicationDetail() {
         <TabsList>
           <TabsTrigger value="summary">{labels.summary}</TabsTrigger>
           <TabsTrigger value="activity">{labels.activity}</TabsTrigger>
+          <TabsTrigger value="interviews">
+            {lang === "es" ? "Entrevistas" : "Interviews"}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="summary" className="rounded-lg border p-5">
           <ApplicationCv
@@ -275,6 +279,15 @@ function ApplicationDetail() {
             stages={vacancy.stages}
             labels={labels}
             locale={lang}
+          />
+        </TabsContent>
+        <TabsContent value="interviews" className="rounded-lg border p-5">
+          <ApplicationInterviews
+            orgId={orgId}
+            jobId={jobId}
+            applicationId={applicationId}
+            userId={session.user.id}
+            canEdit={editable}
           />
         </TabsContent>
       </Tabs>
