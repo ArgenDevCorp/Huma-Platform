@@ -47,8 +47,6 @@ import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$toke
 import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
-import { Route as ApiV1ApplicationsRouteImport } from './routes/api.v1.applications'
-import { Route as ApiV1JobsRouteImport } from './routes/api.v1.jobs'
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
 import { Route as CareersOrgSlugIndexRouteImport } from './routes/careers.$orgSlug.index'
 import { Route as CareersOrgSlugJobSlugRouteImport } from './routes/careers.$orgSlug.$jobSlug'
@@ -63,7 +61,6 @@ import { Route as DashboardRecruitingIndexRouteImport } from './routes/dashboard
 import { Route as CareersOrgSlugJobSlugApplyRouteImport } from './routes/careers.$orgSlug.$jobSlug_.apply'
 import { Route as DashboardRecruitingJobsIndexRouteImport } from './routes/dashboard.recruiting.jobs.index'
 import { Route as DashboardRecruitingJobsNewRouteImport } from './routes/dashboard.recruiting.jobs.new'
-import { Route as ApiV1JobsJobIdStagesRouteImport } from './routes/api.v1.jobs.$jobId.stages'
 import { Route as DashboardRecruitingJobsJobIdEditRouteImport } from './routes/dashboard.recruiting.jobs.$jobId.edit'
 import { Route as DashboardRecruitingJobsJobIdApplicationsIndexRouteImport } from './routes/dashboard.recruiting.jobs.$jobId.applications.index'
 import { Route as DashboardRecruitingJobsJobIdApplicationsApplicationIdRouteImport } from './routes/dashboard.recruiting.jobs.$jobId.applications.$applicationId'
@@ -260,16 +257,6 @@ const SignTokenRoute = SignTokenRouteImport.update({
   path: '/sign/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1ApplicationsRoute = ApiV1ApplicationsRouteImport.update({
-  id: '/api/v1/applications',
-  path: '/api/v1/applications',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiV1JobsRoute = ApiV1JobsRouteImport.update({
-  id: '/api/v1/jobs',
-  path: '/api/v1/jobs',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiWebhooksEmailRoute = ApiWebhooksEmailRouteImport.update({
   id: '/api/webhooks/email',
   path: '/api/webhooks/email',
@@ -347,11 +334,6 @@ const DashboardRecruitingJobsNewRoute =
     path: '/recruiting/jobs/new',
     getParentRoute: () => DashboardRoute,
   } as any)
-const ApiV1JobsJobIdStagesRoute = ApiV1JobsJobIdStagesRouteImport.update({
-  id: '/$jobId/stages',
-  path: '/$jobId/stages',
-  getParentRoute: () => ApiV1JobsRoute,
-} as any)
 const DashboardRecruitingJobsJobIdEditRoute =
   DashboardRecruitingJobsJobIdEditRouteImport.update({
     id: '/recruiting/jobs/$jobId/edit',
@@ -416,8 +398,6 @@ export interface FileRoutesByFullPath {
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
-  '/api/v1/applications': typeof ApiV1ApplicationsRoute
-  '/api/v1/jobs': typeof ApiV1JobsRouteWithChildren
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
   '/careers/confirm/$token': typeof CareersConfirmTokenRoute
@@ -432,7 +412,6 @@ export interface FileRoutesByFullPath {
   '/careers/$orgSlug/$jobSlug/apply': typeof CareersOrgSlugJobSlugApplyRoute
   '/dashboard/recruiting/jobs/new': typeof DashboardRecruitingJobsNewRoute
   '/dashboard/recruiting/jobs/': typeof DashboardRecruitingJobsIndexRoute
-  '/api/v1/jobs/$jobId/stages': typeof ApiV1JobsJobIdStagesRoute
   '/dashboard/recruiting/jobs/$jobId/edit': typeof DashboardRecruitingJobsJobIdEditRoute
   '/dashboard/recruiting/jobs/$jobId/applications/$applicationId': typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute
   '/dashboard/recruiting/jobs/$jobId/applications/': typeof DashboardRecruitingJobsJobIdApplicationsIndexRoute
@@ -475,8 +454,6 @@ export interface FileRoutesByTo {
   '/sign/$token': typeof SignTokenRoute
   '/dashboard': typeof DashboardIndexRoute
   '/portal': typeof PortalIndexRoute
-  '/api/v1/applications': typeof ApiV1ApplicationsRoute
-  '/api/v1/jobs': typeof ApiV1JobsRouteWithChildren
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
   '/careers/confirm/$token': typeof CareersConfirmTokenRoute
@@ -491,7 +468,6 @@ export interface FileRoutesByTo {
   '/careers/$orgSlug/$jobSlug/apply': typeof CareersOrgSlugJobSlugApplyRoute
   '/dashboard/recruiting/jobs/new': typeof DashboardRecruitingJobsNewRoute
   '/dashboard/recruiting/jobs': typeof DashboardRecruitingJobsIndexRoute
-  '/api/v1/jobs/$jobId/stages': typeof ApiV1JobsJobIdStagesRoute
   '/dashboard/recruiting/jobs/$jobId/edit': typeof DashboardRecruitingJobsJobIdEditRoute
   '/dashboard/recruiting/jobs/$jobId/applications/$applicationId': typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute
   '/dashboard/recruiting/jobs/$jobId/applications': typeof DashboardRecruitingJobsJobIdApplicationsIndexRoute
@@ -537,8 +513,6 @@ export interface FileRoutesById {
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
-  '/api/v1/applications': typeof ApiV1ApplicationsRoute
-  '/api/v1/jobs': typeof ApiV1JobsRouteWithChildren
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
   '/careers/confirm/$token': typeof CareersConfirmTokenRoute
@@ -553,7 +527,6 @@ export interface FileRoutesById {
   '/careers/$orgSlug/$jobSlug_/apply': typeof CareersOrgSlugJobSlugApplyRoute
   '/dashboard/recruiting/jobs/new': typeof DashboardRecruitingJobsNewRoute
   '/dashboard/recruiting/jobs/': typeof DashboardRecruitingJobsIndexRoute
-  '/api/v1/jobs/$jobId/stages': typeof ApiV1JobsJobIdStagesRoute
   '/dashboard/recruiting/jobs/$jobId/edit': typeof DashboardRecruitingJobsJobIdEditRoute
   '/dashboard/recruiting/jobs/$jobId/applications/$applicationId': typeof DashboardRecruitingJobsJobIdApplicationsApplicationIdRoute
   '/dashboard/recruiting/jobs/$jobId/applications/': typeof DashboardRecruitingJobsJobIdApplicationsIndexRoute
@@ -600,8 +573,6 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/dashboard/'
     | '/portal/'
-    | '/api/v1/applications'
-    | '/api/v1/jobs'
     | '/api/webhooks/email'
     | '/careers/$orgSlug/$jobSlug'
     | '/careers/confirm/$token'
@@ -616,7 +587,6 @@ export interface FileRouteTypes {
     | '/careers/$orgSlug/$jobSlug/apply'
     | '/dashboard/recruiting/jobs/new'
     | '/dashboard/recruiting/jobs/'
-    | '/api/v1/jobs/$jobId/stages'
     | '/dashboard/recruiting/jobs/$jobId/edit'
     | '/dashboard/recruiting/jobs/$jobId/applications/$applicationId'
     | '/dashboard/recruiting/jobs/$jobId/applications/'
@@ -659,8 +629,6 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/dashboard'
     | '/portal'
-    | '/api/v1/applications'
-    | '/api/v1/jobs'
     | '/api/webhooks/email'
     | '/careers/$orgSlug/$jobSlug'
     | '/careers/confirm/$token'
@@ -675,7 +643,6 @@ export interface FileRouteTypes {
     | '/careers/$orgSlug/$jobSlug/apply'
     | '/dashboard/recruiting/jobs/new'
     | '/dashboard/recruiting/jobs'
-    | '/api/v1/jobs/$jobId/stages'
     | '/dashboard/recruiting/jobs/$jobId/edit'
     | '/dashboard/recruiting/jobs/$jobId/applications/$applicationId'
     | '/dashboard/recruiting/jobs/$jobId/applications'
@@ -720,8 +687,6 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/dashboard/'
     | '/portal/'
-    | '/api/v1/applications'
-    | '/api/v1/jobs'
     | '/api/webhooks/email'
     | '/careers/$orgSlug/$jobSlug'
     | '/careers/confirm/$token'
@@ -736,7 +701,6 @@ export interface FileRouteTypes {
     | '/careers/$orgSlug/$jobSlug_/apply'
     | '/dashboard/recruiting/jobs/new'
     | '/dashboard/recruiting/jobs/'
-    | '/api/v1/jobs/$jobId/stages'
     | '/dashboard/recruiting/jobs/$jobId/edit'
     | '/dashboard/recruiting/jobs/$jobId/applications/$applicationId'
     | '/dashboard/recruiting/jobs/$jobId/applications/'
@@ -763,8 +727,6 @@ export interface RootRouteChildren {
   RTokenRoute: typeof RTokenRoute
   STokenRoute: typeof STokenRoute
   SignTokenRoute: typeof SignTokenRoute
-  ApiV1ApplicationsRoute: typeof ApiV1ApplicationsRoute
-  ApiV1JobsRoute: typeof ApiV1JobsRouteWithChildren
   ApiWebhooksEmailRoute: typeof ApiWebhooksEmailRoute
   CareersOrgSlugJobSlugRoute: typeof CareersOrgSlugJobSlugRoute
   CareersConfirmTokenRoute: typeof CareersConfirmTokenRoute
@@ -1040,20 +1002,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/applications': {
-      id: '/api/v1/applications'
-      path: '/api/v1/applications'
-      fullPath: '/api/v1/applications'
-      preLoaderRoute: typeof ApiV1ApplicationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/jobs': {
-      id: '/api/v1/jobs'
-      path: '/api/v1/jobs'
-      fullPath: '/api/v1/jobs'
-      preLoaderRoute: typeof ApiV1JobsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/webhooks/email': {
       id: '/api/webhooks/email'
       path: '/api/webhooks/email'
@@ -1151,13 +1099,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/recruiting/jobs/new'
       preLoaderRoute: typeof DashboardRecruitingJobsNewRouteImport
       parentRoute: typeof DashboardRoute
-    }
-    '/api/v1/jobs/$jobId/stages': {
-      id: '/api/v1/jobs/$jobId/stages'
-      path: '/$jobId/stages'
-      fullPath: '/api/v1/jobs/$jobId/stages'
-      preLoaderRoute: typeof ApiV1JobsJobIdStagesRouteImport
-      parentRoute: typeof ApiV1JobsRoute
     }
     '/dashboard/recruiting/jobs/$jobId/edit': {
       id: '/dashboard/recruiting/jobs/$jobId/edit'
@@ -1277,18 +1218,6 @@ const PortalRouteChildren: PortalRouteChildren = {
 const PortalRouteWithChildren =
   PortalRoute._addFileChildren(PortalRouteChildren)
 
-interface ApiV1JobsRouteChildren {
-  ApiV1JobsJobIdStagesRoute: typeof ApiV1JobsJobIdStagesRoute
-}
-
-const ApiV1JobsRouteChildren: ApiV1JobsRouteChildren = {
-  ApiV1JobsJobIdStagesRoute: ApiV1JobsJobIdStagesRoute,
-}
-
-const ApiV1JobsRouteWithChildren = ApiV1JobsRoute._addFileChildren(
-  ApiV1JobsRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DashboardRoute: DashboardRouteWithChildren,
@@ -1309,8 +1238,6 @@ const rootRouteChildren: RootRouteChildren = {
   RTokenRoute: RTokenRoute,
   STokenRoute: STokenRoute,
   SignTokenRoute: SignTokenRoute,
-  ApiV1ApplicationsRoute: ApiV1ApplicationsRoute,
-  ApiV1JobsRoute: ApiV1JobsRouteWithChildren,
   ApiWebhooksEmailRoute: ApiWebhooksEmailRoute,
   CareersOrgSlugJobSlugRoute: CareersOrgSlugJobSlugRoute,
   CareersConfirmTokenRoute: CareersConfirmTokenRoute,

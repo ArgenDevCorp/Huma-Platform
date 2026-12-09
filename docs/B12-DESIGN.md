@@ -18,7 +18,6 @@ Integrar solo en `feat/b12-ats`. Usar datos sintéticos y stack local. Los cambi
 
 - [Base técnica y verificación operativa](./B12-BASELINE.md)
 - [Matriz y recorridos F1](./B12-UX-F1.md)
-- [Contrato preliminar de evaluaciones](./B12-PDA-CONTRACT.md)
 
 N01 reserva 20270122000000 para el enum y 20270122000001 para permisos.
 N02 define DTOs camelCase, versiones positivas y cursor compuesto fecha/ID.
