@@ -34,7 +34,11 @@ export function documentObjectPath(orgId: string, fileId: string): string {
   return `${segment(orgId)}/documents/${segment(fileId)}`;
 }
 
-type StorageErrorLike = { message?: string; statusCode?: string | number; status?: number };
+type StorageErrorLike = {
+  message?: string;
+  statusCode?: string | number;
+  status?: number;
+};
 
 function storageStatus(error: StorageErrorLike): number {
   const raw = error.statusCode ?? error.status;
@@ -103,4 +107,9 @@ export async function signDownload(
 /** B15: payslip PDFs (decision 44), outside the employee record until signed. */
 export function payslipObjectPath(orgId: string, fileId: string): string {
   return `${segment(orgId)}/payslips/${segment(fileId)}`;
+}
+
+/** B12: the CV attachment belongs to recruiting, outside any employee record. */
+export function recruitingCvObjectPath(orgId: string, fileId: string): string {
+  return `${segment(orgId)}/recruiting/${segment(fileId)}`;
 }

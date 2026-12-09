@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { deriveLinkToken } from "../links";
+import { deriveLinkToken, hashLinkToken } from "../links";
 import type { OutboxRow } from "./context";
 import type { OutboxQueue } from "./queue";
 import type { Transport } from "./transport";
@@ -25,13 +25,20 @@ const inviteCtx = {
   kind: "invitation",
   org: { displayName: "Acme", replyTo: "rrhh@acme.com" },
   recipient: { firstName: "Ana" },
-  link: { purpose: "invitation", nonce: NONCE, expiresAt: "2026-12-12T00:00:00Z" },
+  link: {
+    purpose: "invitation",
+    nonce: NONCE,
+    expiresAt: "2026-12-12T00:00:00Z",
+  },
 };
 
 function fakeQueue(
   context: unknown = inviteCtx,
   batches: OutboxRow[][] = [],
-  sandbox: { enabled: boolean; allowlist: string[] } = { enabled: false, allowlist: [] },
+  sandbox: { enabled: boolean; allowlist: string[] } = {
+    enabled: false,
+    allowlist: [],
+  },
 ) {
   const q = {
     claimBatch: vi.fn(async () => batches.shift() ?? []),
@@ -77,6 +84,169 @@ describe("linkUrlFor", () => {
 });
 
 describe("processRow", () => {
+  const applyRow = row({
+    kind: "recruiting_apply_verification",
+    link_id: null,
+    link_table: null,
+    link_purpose: null,
+    idempotency_key: "recruiting.apply:application-capture-id:1",
+  });
+
+  it("derives a portal verification URL from the nonce and hash", async () => {
+    const token = await deriveLinkToken(SECRET, "recruiting_public_apply", NONCE);
+    const ctx = {
+      kind: "recruiting_apply_verification",
+      recipient: { locale: "es" },
+      params: { tokenHash: await hashLinkToken(token) },
+      link: {
+        purpose: "recruiting_public_apply",
+        nonce: NONCE,
+        expiresAt: "2030-01-12T00:00:00Z",
+      },
+    };
+    const q = fakeQueue(ctx);
+    const send = vi.fn<Transport["send"]>().mockResolvedValue({ ok: true, messageId: "m_apply" });
+    expect(await processRow(deps(q, { name: "resend", send }), applyRow)).toBe("sent");
+    expect(send.mock.calls[0][0].html).toContain(`/careers/confirm/${token}`);
+    expect(send.mock.calls[0][0].html).not.toContain(NONCE);
+    expect(q.markSent).toHaveBeenCalledWith("o1", "m_apply");
+  });
+
+  it("suppresses rotated verification links and blocks mismatched hashes", async () => {
+    const send = vi.fn<Transport["send"]>();
+    const superseded = fakeQueue({
+      kind: "recruiting_apply_verification",
+      params: { superseded: true },
+    });
+    expect(await processRow(deps(superseded, { name: "resend", send }), applyRow)).toBe(
+      "suppressed",
+    );
+    expect(superseded.markSuppressed).toHaveBeenCalledWith(
+      "o1",
+      "suppressed",
+      "apply_link_unavailable",
+    );
+
+    const mismatch = fakeQueue({
+      kind: "recruiting_apply_verification",
+      params: { tokenHash: "a".repeat(64) },
+      link: { purpose: "recruiting_public_apply", nonce: NONCE },
+    });
+    expect(await processRow(deps(mismatch, { name: "resend", send }), applyRow)).toBe("failed");
+    expect(mismatch.markFailed).toHaveBeenCalledWith("o1", "link_invalid", true);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps the verification token out of a sandbox copy", async () => {
+    const token = await deriveLinkToken(SECRET, "recruiting_public_apply", NONCE);
+    const q = fakeQueue(
+      {
+        kind: "recruiting_apply_verification",
+        params: { tokenHash: await hashLinkToken(token) },
+        link: { purpose: "recruiting_public_apply", nonce: NONCE },
+      },
+      [],
+      { enabled: true, allowlist: [] },
+    );
+    const send = vi.fn<Transport["send"]>();
+    expect(await processRow(deps(q, { name: "resend", send }), applyRow)).toBe("suppressed");
+    const [, , text] = q.markSandboxed.mock.calls[0];
+    expect(text).toContain("/enlace-simulado");
+    expect(text).not.toContain(token);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  const interviewId = "10000000-0000-4000-8000-000000000001";
+  const interviewRow = row({
+    kind: "recruiting_interview",
+    link_id: null,
+    link_table: null,
+    link_purpose: null,
+    idempotency_key: `recruiting.interview:${interviewId}:1:candidate`,
+  });
+  const interviewRevision = {
+    id: interviewId,
+    startsAt: "2030-01-10T09:00:00-03:00",
+    durationMinutes: 45,
+    cancelledAt: null,
+    version: 1,
+    revisionAt: "2030-01-09T12:00:00Z",
+    locale: "es",
+    organizerEmail: "no-reply@mail.sekai.com.ar",
+    recipientEmail: "ana@sekai.com.ar",
+  };
+
+  it("persists the interview message before transport and retries it with identical payload", async () => {
+    const ctx = {
+      kind: "recruiting_interview",
+      params: { revision: interviewRevision, prepared: null as unknown },
+    };
+    const q = {
+      ...fakeQueue(ctx),
+      storeInterviewPayload: vi.fn(async (_id: string, prepared: object) => {
+        ctx.params.prepared = prepared;
+        return prepared;
+      }),
+    };
+    const send = vi
+      .fn<Transport["send"]>()
+      .mockResolvedValueOnce({
+        ok: false,
+        permanent: false,
+        code: "provider_timeout",
+      })
+      .mockResolvedValueOnce({ ok: true, messageId: "re_interview" });
+    const worker = deps(q, { name: "resend", send });
+    expect(await processRow(worker, interviewRow)).toBe("retry");
+    expect(await processRow(worker, interviewRow)).toBe("sent");
+    expect(q.storeInterviewPayload).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toEqual(send.mock.calls[1][0]);
+    expect(send.mock.calls[0][0].calendarAttachment?.content).toContain("METHOD:REQUEST");
+    expect(q.markSent).toHaveBeenCalledWith("o1", "re_interview");
+  });
+
+  it("suppresses a rejection mail whose application was reopened or deleted", async () => {
+    const q = fakeQueue({ kind: "recruiting_rejection", params: { superseded: true } });
+    const send = vi.fn<Transport["send"]>();
+    const rejectionRow = row({
+      kind: "recruiting_rejection",
+      link_id: null,
+      link_table: null,
+      link_purpose: null,
+      idempotency_key: "recruiting.rejection:application-id:2",
+    });
+    expect(await processRow(deps(q, { name: "resend", send }), rejectionRow)).toBe("suppressed");
+    expect(q.markSuppressed).toHaveBeenCalledWith("o1", "suppressed", "rejection_superseded");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("suppresses an obsolete interview revision before transport", async () => {
+    const q = fakeQueue({
+      kind: "recruiting_interview",
+      params: { superseded: true },
+    });
+    const send = vi.fn<Transport["send"]>();
+    expect(await processRow(deps(q, { name: "resend", send }), interviewRow)).toBe("suppressed");
+    expect(q.markSuppressed).toHaveBeenCalledWith("o1", "suppressed", "interview_superseded");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("retains a sandbox copy without transporting an interview", async () => {
+    const q = fakeQueue(
+      { kind: "recruiting_interview", params: { revision: interviewRevision } },
+      [],
+      { enabled: true, allowlist: [] },
+    );
+    const send = vi.fn<Transport["send"]>();
+    expect(await processRow(deps(q, { name: "resend", send }), interviewRow)).toBe("suppressed");
+    expect(q.markSandboxed).toHaveBeenCalledWith(
+      "o1",
+      "Invitación a una entrevista",
+      expect.any(String),
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("derives the link, renders and marks sent", async () => {
     const q = fakeQueue();
     const send = vi.fn(async () => ({ ok: true as const, messageId: "re_1" }));
@@ -112,7 +282,10 @@ describe("processRow", () => {
     q = fakeQueue({ ...inviteCtx, link: null });
     expect(await processRow(deps(q), row())).toBe("failed");
     expect(q.markFailed).toHaveBeenCalledWith("o1", "link_invalid", true);
-    q = fakeQueue({ ...inviteCtx, link: { ...inviteCtx.link, purpose: "preboarding" } });
+    q = fakeQueue({
+      ...inviteCtx,
+      link: { ...inviteCtx.link, purpose: "preboarding" },
+    });
     expect(await processRow(deps(q), row())).toBe("failed");
   });
 
@@ -142,14 +315,22 @@ describe("processRow", () => {
     expect(
       await processRow(
         deps(q),
-        row({ kind: "template", link_id: null, link_table: null, link_purpose: null }),
+        row({
+          kind: "template",
+          link_id: null,
+          link_table: null,
+          link_purpose: null,
+        }),
       ),
     ).toBe("sent");
   });
 });
 
 describe("org mail sandbox", () => {
-  const sandbox = { enabled: true, allowlist: ["*@staging-mail.sekai.com.ar", "owner@real.io"] };
+  const sandbox = {
+    enabled: true,
+    allowlist: ["*@staging-mail.sekai.com.ar", "owner@real.io"],
+  };
 
   it("simulates non-allowlisted mails: no transport, rendered copy without the token", async () => {
     const q = fakeQueue(inviteCtx, [], sandbox);
@@ -175,11 +356,20 @@ describe("org mail sandbox", () => {
 
   it("masks the signing code", async () => {
     const q = fakeQueue(
-      { kind: "signature_otp", org: { displayName: "Acme" }, otp: { nonce: NONCE } },
+      {
+        kind: "signature_otp",
+        org: { displayName: "Acme" },
+        otp: { nonce: NONCE },
+      },
       [],
       sandbox,
     );
-    const r = row({ kind: "signature_otp", link_id: null, link_table: null, link_purpose: null });
+    const r = row({
+      kind: "signature_otp",
+      link_id: null,
+      link_table: null,
+      link_purpose: null,
+    });
     expect(await processRow(deps(q), r)).toBe("suppressed");
     const text = q.markSandboxed.mock.calls[0][2];
     expect(text).toContain("000000");
@@ -187,7 +377,9 @@ describe("org mail sandbox", () => {
 
   it("delivers allowlisted recipients, still subject to the env guards", async () => {
     let q = fakeQueue(inviteCtx, [], sandbox);
-    const d = deps(q, undefined, { allowlist: ["*@staging-mail.sekai.com.ar"] });
+    const d = deps(q, undefined, {
+      allowlist: ["*@staging-mail.sekai.com.ar"],
+    });
     expect(await processRow(d, row({ to_address: "a@staging-mail.sekai.com.ar" }))).toBe("sent");
     expect(q.markSandboxed).not.toHaveBeenCalled();
     q = fakeQueue(inviteCtx, [], sandbox);
@@ -205,12 +397,19 @@ describe("org mail sandbox", () => {
           kind,
           params: { payslip: true, documentName: "Recibo Nov" },
           org: { displayName: "Acme", locale: "es" },
-          link: { purpose: "signature", nonce: NONCE, expiresAt: "2026-12-12T00:00:00Z" },
+          link: {
+            purpose: "signature",
+            nonce: NONCE,
+            expiresAt: "2026-12-12T00:00:00Z",
+          },
         },
         [],
         sandbox,
       );
-      const send = vi.fn(async () => ({ ok: true as const, messageId: "re_1" }));
+      const send = vi.fn(async () => ({
+        ok: true as const,
+        messageId: "re_1",
+      }));
       const r = row({
         kind,
         link_table: "signature_links",
@@ -228,7 +427,12 @@ describe("org mail sandbox", () => {
   it("simulates payslip escalations, and suppresses them when nothing is pending", async () => {
     const ctx = {
       kind: "payslip_escalation",
-      params: { batchId: "b", managerEmployeeId: "m", names: ["Eva Uno"], documentName: "Recibo" },
+      params: {
+        batchId: "b",
+        managerEmployeeId: "m",
+        names: ["Eva Uno"],
+        documentName: "Recibo",
+      },
       org: { displayName: "Acme", locale: "es" },
       recipient: { firstName: "Marta" },
     };
@@ -263,7 +467,12 @@ describe("org mail sandbox", () => {
     expect(await processRow(deps(q), row())).toBe("failed");
     expect(q.markSandboxed).not.toHaveBeenCalled();
     q = fakeQueue({ kind: "signature_otp", org: { displayName: "Acme" }, otp: null }, [], sandbox);
-    const r = row({ kind: "signature_otp", link_id: null, link_table: null, link_purpose: null });
+    const r = row({
+      kind: "signature_otp",
+      link_id: null,
+      link_table: null,
+      link_purpose: null,
+    });
     expect(await processRow(deps(q), r)).toBe("failed");
     expect(q.markFailed).toHaveBeenCalledWith("o1", "link_unavailable", true);
     expect(q.markSandboxed).not.toHaveBeenCalled();
@@ -278,7 +487,11 @@ describe("org mail sandbox", () => {
       endOn: "2027-03-07",
       halfDay: "none",
     };
-    const ctx = { kind: "absence_request_pending", params, org: { displayName: "Acme" } };
+    const ctx = {
+      kind: "absence_request_pending",
+      params,
+      org: { displayName: "Acme" },
+    };
     const base = {
       kind: "absence_request_pending",
       link_table: null,
@@ -293,7 +506,11 @@ describe("org mail sandbox", () => {
     q = fakeQueue(
       {
         ...ctx,
-        link: { purpose: "absence_action", nonce: NONCE, expiresAt: "2027-03-01T00:00:00Z" },
+        link: {
+          purpose: "absence_action",
+          nonce: NONCE,
+          expiresAt: "2027-03-01T00:00:00Z",
+        },
       },
       [],
       sandbox,

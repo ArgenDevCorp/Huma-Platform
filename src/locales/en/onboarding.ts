@@ -60,6 +60,9 @@ export default {
     preboardingLink: "Pre-boarding link",
     preboardingCopied: "Pre-boarding link generated and copied",
     preboardingDialog: {
+      currentLink: "Preboarding link",
+      confirmExistingBody: "The current link will go to the new hire’s personal email.",
+      mailQueuedPending: "The email is queued for delivery.",
       title: "Pre-boarding link",
       description:
         "The new hire fills in their details from this link, without a HUMA account. It expires after 14 days.",

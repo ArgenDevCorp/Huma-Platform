@@ -9,6 +9,50 @@ export default {
     greeting: "Hola {name}:",
     greetingNoName: "Hola:",
   },
+  recruitingApplyVerification: {
+    subject: "Confirmá tu correo para postularte en {company}",
+    body: "Recibimos tu postulación a {job} en {company}. Confirmá tu correo para completar el proceso.",
+    bodyNoJob:
+      "Recibimos una solicitud de postulación. Confirmá tu correo para completar el proceso.",
+    cta: "Revisar y confirmar",
+    note: "Si no solicitaste la postulación, podés ignorar este correo.",
+  },
+  recruitingInterview: {
+    subject: {
+      invited: "Entrevista con {company}",
+      rescheduled: "Cambió el horario de tu entrevista con {company}",
+      cancelled: "Se canceló tu entrevista con {company}",
+    },
+    subjectNoCompany: {
+      invited: "Invitación a una entrevista",
+      rescheduled: "Cambió el horario de tu entrevista",
+      cancelled: "Se canceló tu entrevista",
+    },
+    intro: {
+      invited: "{company} te invita a una entrevista por la búsqueda {job}.",
+      rescheduled: "{company} cambió el horario de tu entrevista por la búsqueda {job}.",
+      cancelled: "{company} canceló tu entrevista por la búsqueda {job}.",
+    },
+    introNoJob: {
+      invited: "Te invitamos a una entrevista.",
+      rescheduled: "Cambió el horario de tu entrevista.",
+      cancelled: "Se canceló tu entrevista.",
+    },
+    time: "Fecha y hora",
+    previousTime: "Horario que tenía",
+    duration: "Duración: {minutes} minutos.",
+    location: "Lugar",
+    calendarNote: "Adjuntamos la invitación para que la agregues a tu calendario.",
+    cancelledNote: "Si tu calendario tenía la entrevista, el adjunto la quita.",
+  },
+  recruitingRejection: {
+    subject: "Tu postulación en {company}",
+    body: "Gracias por postularte a {job} en {company}. Revisamos tu postulación y en esta oportunidad decidimos avanzar con otras personas.",
+    bodyNoJob:
+      "Gracias por postularte en {company}. Revisamos tu postulación y en esta oportunidad decidimos avanzar con otras personas.",
+    closing:
+      "Te agradecemos el tiempo y el interés. Este correo es automático: no hace falta responderlo.",
+  },
   invitation: {
     subject: "{company} te invita a HUMA",
     body: "{company} te invitó a sumarte a su espacio en HUMA. Para aceptar la invitación y crear tu contraseña, entrá al link de abajo.",

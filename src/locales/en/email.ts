@@ -9,6 +9,48 @@ export default {
     greeting: "Hi {name},",
     greetingNoName: "Hi,",
   },
+  recruitingApplyVerification: {
+    subject: "Confirm your email to apply at {company}",
+    body: "We received your application to {job} at {company}. Confirm your email to complete the process.",
+    bodyNoJob: "We received an application request. Confirm your email to complete the process.",
+    cta: "Review and confirm",
+    note: "If you did not request an application, you can ignore this email.",
+  },
+  recruitingInterview: {
+    subject: {
+      invited: "Interview with {company}",
+      rescheduled: "Your interview with {company} was rescheduled",
+      cancelled: "Your interview with {company} was cancelled",
+    },
+    subjectNoCompany: {
+      invited: "Interview invitation",
+      rescheduled: "Your interview was rescheduled",
+      cancelled: "Your interview was cancelled",
+    },
+    intro: {
+      invited: "{company} invites you to an interview for the {job} position.",
+      rescheduled: "{company} changed the time of your interview for the {job} position.",
+      cancelled: "{company} cancelled your interview for the {job} position.",
+    },
+    introNoJob: {
+      invited: "You are invited to an interview.",
+      rescheduled: "The time of your interview changed.",
+      cancelled: "Your interview was cancelled.",
+    },
+    time: "Date and time",
+    previousTime: "Previous time",
+    duration: "Duration: {minutes} minutes.",
+    location: "Location",
+    calendarNote: "The attached invitation adds it to your calendar.",
+    cancelledNote: "If the interview was in your calendar, the attachment removes it.",
+  },
+  recruitingRejection: {
+    subject: "Your application at {company}",
+    body: "Thank you for applying to {job} at {company}. We reviewed your application and decided to move forward with other people this time.",
+    bodyNoJob:
+      "Thank you for applying at {company}. We reviewed your application and decided to move forward with other people this time.",
+    closing: "Thank you for your time and interest. This is an automatic email: no need to reply.",
+  },
   invitation: {
     subject: "{company} invited you to HUMA",
     body: "{company} invited you to join their HUMA workspace. To accept the invitation and create your password, open the link below.",

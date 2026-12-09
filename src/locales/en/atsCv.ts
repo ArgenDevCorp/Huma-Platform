@@ -1,0 +1,22 @@
+export default {
+  title: "Resume",
+  loading: "Checking the resume…",
+  unavailable: "Could not load the resume.",
+  retry: "Try again",
+  empty: "There is no resume attached yet.",
+  statuses: {
+    clean: "No threats found",
+    pending: "Scan in progress",
+    infected: "File rejected by the scanner",
+    not_scanned: "Not scanned by an antivirus",
+    skipped: "Scan skipped",
+  },
+  file: "Choose a PDF",
+  fileHint: "PDF up to 10 MiB.",
+  upload: "Attach",
+  replace: "Replace",
+  uploading: "Uploading…",
+  download: "Download resume",
+  downloading: "Preparing download…",
+  fileNotReady: "The resume is unavailable for download.",
+};

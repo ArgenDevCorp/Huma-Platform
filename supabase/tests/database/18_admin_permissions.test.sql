@@ -55,7 +55,7 @@ insert into public.module_permissions (membership_id, module, access) values
   ('18100000-0000-0000-0000-0000000000a3', 'calendar', 'view'),
   ('18100000-0000-0000-0000-0000000000a5', 'records', 'edit');
 
-select plan(46);
+select plan(51);
 
 -- ---------------------------------------------------------------------------
 -- module_permissions: no direct writes, not even for owner/admin
@@ -192,6 +192,22 @@ select is((select email || '|' || first_name || '|' || status::text || '|' || pe
   'member18-' || current_setting('test.run') || '@test.local|Mia|active|{"calendar": "edit"}', 'returns email, names, status and matrix');
 select is((select permissions from public.list_org_members('18000000-0000-0000-0000-00000000000a') where role = 'owner'),
   '{}'::jsonb, 'owners have an empty matrix');
+select pg_temp.logout();
+
+-- B12: legacy membership keeps calendar, and recruiting can be granted and revoked.
+select pg_temp.login('00000000-0000-0000-0000-0000000018a3');
+select ok(private.can_access('18000000-0000-0000-0000-00000000000a', 'calendar', 'view'),
+  'legacy leader keeps existing access');
+select ok(not private.can_access('18000000-0000-0000-0000-00000000000a', 'recruiting', 'view'),
+  'legacy leader starts without recruiting access');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000018a2');
+select is(public.set_member_permissions('18000000-0000-0000-0000-00000000000a', '18100000-0000-0000-0000-0000000000a4',
+  '{"calendar":"edit","recruiting":"view"}'), '{"calendar":"edit","recruiting":"view"}'::jsonb, 'saves and reads recruiting view');
+select is(public.set_member_permissions('18000000-0000-0000-0000-00000000000a', '18100000-0000-0000-0000-0000000000a4',
+  '{"calendar":"edit","recruiting":"edit"}'), '{"calendar":"edit","recruiting":"edit"}'::jsonb, 'saves and reads recruiting edit');
+select is(public.set_member_permissions('18000000-0000-0000-0000-00000000000a', '18100000-0000-0000-0000-0000000000a4',
+  '{"calendar":"edit","recruiting":"none"}'), '{"calendar":"edit"}'::jsonb, 'recruiting none clears the grant');
 select pg_temp.logout();
 
 select * from finish();

@@ -723,6 +723,21 @@ Planes escritos y revisados el 2026-12-05. Nada de esto bloquea el desarrollo sa
 indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las marcadas
 **(revisión)** las cambió el revisor del plan respecto del borrador: confirmalas.
 
+### B12 — Piloto de Selección (ATS)
+
+1. **Estimación de costo de ClamAV en Cloudflare Containers: pendiente.** La pediste y todavía no
+   está hecha; se hace con los precios vigentes de Cloudflare, no de memoria. Hasta configurar el
+   escáner (`AV_SCANNER_URL` / `AV_SCANNER_TOKEN`, sección B10 C3) la subida anónima de CV
+   desde el portal queda cerrada.
+2. **Activar el piloto por empresa** (lo hace HUMA, no la empresa): fila en
+   `private.recruiting_settings` con `enabled = true` (por SQL con rol de servicio). Después,
+   owners y admins configuran el resto en Configuración → Selección.
+3. **Mail de entrevistas:** opcional por empresa, fila en
+   `private.recruiting_interview_mail_settings` con un `no-reply@` del dominio de envío.
+4. **Con el abogado (B10):** el aviso de privacidad modelo del formulario público, el plazo de
+   retención por defecto (365 días) y el texto del correo de rechazo.
+5. **API v1, credenciales y PDA:** bloque aparte en la rama `feat/b12-api-pda`.
+
 ### B22 — Personas (unificación de Legajos y Nómina)
 
 - ¿Aprobás una sola pantalla "Personas" con ficha por pestañas (opción A) y ese nombre?
