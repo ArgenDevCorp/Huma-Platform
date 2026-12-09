@@ -18,10 +18,10 @@ const text = z
 
 export const evidenceContextSchema = z.object({
   status: z.literal("ok"),
-  recipientId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  employeeId: z.string().uuid(),
-  evidenceFileId: z.string().uuid().nullish(),
+  recipientId: z.guid(),
+  organizationId: z.guid(),
+  employeeId: z.guid(),
+  evidenceFileId: z.guid().nullish(),
   org: z.object({
     name: text,
     displayName: text,

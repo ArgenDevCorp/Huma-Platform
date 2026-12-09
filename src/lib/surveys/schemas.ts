@@ -8,7 +8,7 @@ import { z } from "zod";
 import { CATEGORY_KEYS, DIMENSION_KEYS, QUESTION_TYPES } from "./dimensions";
 import type { SurveyQuestion } from "./types";
 
-export const uuid = z.string().uuid();
+export const uuid = z.guid();
 
 export const QUESTION_ID = /^[a-z0-9_-]{1,40}$/;
 export const HUMA_KEY = /^[a-z0-9_-]{1,40}$/;

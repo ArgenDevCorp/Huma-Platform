@@ -84,7 +84,7 @@ type WaitUntilRequest = Request & { waitUntil?: (promise: Promise<unknown>) => v
 
 /** Generates the constancia after the response when the runtime allows it (like sendSoon). */
 export async function storeEvidenceSoon(recipientId: string, timeoutMs = 8_000): Promise<void> {
-  let request: WaitUntilRequest | null = null;
+  let request: WaitUntilRequest | null;
   try {
     request = (getRequest() as WaitUntilRequest | undefined) ?? null;
   } catch {

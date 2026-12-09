@@ -47,7 +47,7 @@ export async function healthzResponse(
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response(null, { status: 405, headers: { ...headers, allow: "GET, HEAD" } });
   }
-  let ok = false;
+  let ok: boolean;
   try {
     ok = await probeDatabase(deps);
   } catch {

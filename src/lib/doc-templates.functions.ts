@@ -29,7 +29,7 @@ function validate<S extends z.ZodTypeAny>(schema: S) {
   };
 }
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const mode = z.enum(["save", "sign"]);
 const employeeIds = z.array(uuid).min(1).max(200);
 

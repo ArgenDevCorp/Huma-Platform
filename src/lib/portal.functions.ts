@@ -43,7 +43,7 @@ export const getPortalMeFn = createServerFn({ method: "GET" })
 /** Switches the portal organization; only to one with a live portal account. */
 export const switchPortalOrganizationFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((d: unknown) => z.object({ organizationId: z.string().uuid() }).parse(d))
+  .validator((d: unknown) => z.object({ organizationId: z.guid() }).parse(d))
   .handler(async ({ data, context }) => {
     if (!context.session.employeeAccounts.some((a) => a.organizationId === data.organizationId)) {
       return { ok: false as const };

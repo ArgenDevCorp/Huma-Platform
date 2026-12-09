@@ -27,7 +27,7 @@ const saveInput = z
     enabled: z.boolean().optional(),
     template: z
       .union([
-        z.object({ templateId: z.string().uuid() }).strict(),
+        z.object({ templateId: z.guid() }).strict(),
         z.object({ sourceKey: z.string().regex(/^[a-z0-9_.-]{1,64}$/) }).strict(),
         z.null(),
       ])

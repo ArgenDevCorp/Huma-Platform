@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { MAX_KIT_BODY, MAX_KIT_LINKS, MAX_KIT_TITLE } from "./types";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 
 /** https only, no spaces, no userinfo in the host (same rule as save_onboarding_buddy_kit). */
 const KIT_URL = /^https:\/\/[^\s/?#@]+\S*$/;

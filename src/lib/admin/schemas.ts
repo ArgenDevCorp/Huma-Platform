@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { ACCESS_LEVELS, MATRIX_MODULES, ORG_LOCALES, type PermissionMatrix } from "./types";
 
-export const uuid = z.string().uuid();
+export const uuid = z.guid();
 
 const level = z.enum(ACCESS_LEVELS);
 

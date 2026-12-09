@@ -52,7 +52,7 @@ export function defaultEmailCodeDeps(): EmailCodeDeps {
     fail: failAttempt,
     background: (work) => {
       const safe = work.catch(() => console.error("auth.email_code.send_failed"));
-      let request: WaitUntilRequest | null = null;
+      let request: WaitUntilRequest | null;
       try {
         request = (getRequest() as WaitUntilRequest | undefined) ?? null;
       } catch {

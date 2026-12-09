@@ -30,7 +30,7 @@ export const declineInput = z.object({
   reason: z.string().trim().min(3).max(1000),
 });
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 
 export const previewRecipientsInput = z.object({ employeeIds: z.array(uuid).min(1).max(200) });
 

@@ -292,6 +292,29 @@ Orden sugerido, cuando A, B y C estén mergeadas:
    `/auth/callback` (B21, bajo `/auth/*`) y `/ics/*` (B8). Mientras siga Access, esas páginas
    solo se prueban con casillas autorizadas.
 
+## Compliance: qué van a pedir los clientes y cuándo
+
+Rescatado del PR #3 (evaluación de infraestructura del 2026-12-04). Lo marcado con (verificar)
+hay que confirmarlo contra el proveedor o la norma vigente.
+
+| Etapa                                    | Qué piden                                                        | Qué hacemos                                                                                     |
+| ---------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Primeros clientes PyME (AR)              | Que los datos estén seguros; a veces un cuestionario corto       | DPA, lista pública de subencargados, políticas escritas, `security.txt`, MFA, backups probados  |
+| Empresas medianas y grandes (AR/LatAm)   | Cuestionario (CAIQ o SIG Lite), pentest reciente, SSO, audit log | Pentest externo antes del ATS público (B12) y un cuestionario precompletado                     |
+| Multinacionales o con casa matriz afuera | **SOC 2 Type II** (EE.UU.) o **ISO 27001** (Europa/LatAm)        | Recién cuando un deal lo exija: plataforma tipo Vanta o Drata + auditor; 6–12 meses (verificar) |
+
+- **SLA:** ni Supabase Pro/Team ni Workers dan SLA fuera de Enterprise. A los clientes se les
+  ofrece un SLO, o un SLA modesto con créditos acotados asumiendo el riesgo.
+- **Residencia de datos:** la base queda en Brasil y los logs pueden salir de la región; se
+  cubre por contrato (DPA y cláusulas de transferencia de la AAIP, verificar la resolución
+  vigente).
+- **Brasil:** si hay clientes allá, la **LGPD** exige notificar brechas en pocos días hábiles
+  (verificar plazo).
+- **GDPR / AI Act:** solo si hay empleados, candidatos o clientes en la UE.
+- **Base de los proveedores:** Cloudflare y Supabase tienen SOC 2 Type II (el reporte de
+  Supabase se pide desde el plan Team, verificar). No declarar ISO 27001 de Supabase sin
+  confirmarla.
+
 ## Costos mensuales estimados al lanzar
 
 | Concepto                            | Costo                                     |

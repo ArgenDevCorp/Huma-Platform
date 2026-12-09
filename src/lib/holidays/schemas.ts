@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const country = z.string().regex(/^[A-Z]{2}$/);
 const subdivision = z.string().regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/);
