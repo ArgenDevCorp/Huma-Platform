@@ -17,11 +17,13 @@ import {
 import { MATRIX_MODULES, adminErrorCode } from "./types";
 
 describe("permission presets", () => {
-  it("read only is view on every module except payslips (B15 decision 36)", () => {
+  it("read only excludes payslips and recruiting", () => {
     const m = presetMatrix("read_only");
     expect(Object.keys(m)).toEqual([...MATRIX_MODULES]);
     expect(m.payslips).toBe("none");
-    expect(MATRIX_MODULES.filter((k) => k !== "payslips").every((k) => m[k] === "view")).toBe(true);
+    expect(m.recruiting).toBe("none");
+    const visible = MATRIX_MODULES.filter((k) => k !== "payslips" && k !== "recruiting");
+    expect(visible.every((k) => m[k] === "view")).toBe(true);
   });
   it("hr edits the people modules and views the rest", () => {
     expect(presetMatrix("hr")).toEqual({
@@ -37,6 +39,7 @@ describe("permission presets", () => {
       surveys: "view",
       templates: "view",
       absences: "edit",
+      recruiting: "none",
     });
   });
   it("leader views home, calendar and payroll only", () => {
@@ -63,6 +66,17 @@ describe("permission presets", () => {
 });
 
 describe("matrix mapping", () => {
+  it("preserves a legacy matrix and defaults recruiting to none", () => {
+    const legacy = { home: "view", records: "edit" };
+    expect(permissionMatrix.parse(legacy)).toEqual(legacy);
+    expect(compactMatrix(toFullMatrix(legacy))).toEqual(legacy);
+    expect(toFullMatrix(legacy).recruiting).toBe("none");
+  });
+
+  it.each(["none", "view", "edit"] as const)("round-trips recruiting:%s", (level) => {
+    const matrix = permissionMatrix.parse({ recruiting: level });
+    expect(toFullMatrix(compactMatrix(matrix)).recruiting).toBe(level);
+  });
   it("fills missing modules with none and drops unknown keys and levels", () => {
     const m = toFullMatrix({ home: "view", admin: "edit", payroll: "owner", records: "edit" });
     expect(m.home).toBe("view");

@@ -27,6 +27,7 @@ export default {
     templates: "Templates",
     absences: "Absences",
     payslips: "Payslips",
+    recruiting: "Recruiting",
     admin: "Administration",
     settings: "Settings",
   },

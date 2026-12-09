@@ -7,7 +7,7 @@ import type { AccessLevel, AppModule } from "@/lib/people/types";
 export type MemberRole = "owner" | "admin" | "leader" | "member";
 export type MemberStatus = "active" | "suspended";
 
-/** The 12 modules of the permission matrix: every module except `admin` and `settings`. */
+/** The modules of the permission matrix: every module except `admin` and `settings`. */
 export const MATRIX_MODULES = [
   "home",
   "onboarding",
@@ -21,6 +21,7 @@ export const MATRIX_MODULES = [
   "surveys",
   "templates",
   "absences",
+  "recruiting",
 ] as const satisfies readonly AppModule[];
 export type MatrixModule = (typeof MATRIX_MODULES)[number];
 
