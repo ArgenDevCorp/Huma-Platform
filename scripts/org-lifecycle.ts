@@ -37,6 +37,12 @@ export type ExportTable = {
 };
 
 export const EXPORT_TABLES: readonly ExportTable[] = [
+  { table: "recruiting_jobs", scope: "org", orderBy: ["id"] },
+  { table: "recruiting_stages", scope: "org", orderBy: ["job_id", "id"] },
+  { table: "recruiting_job_team", scope: "org", orderBy: ["job_id", "user_id"] },
+  { table: "recruiting_candidates", scope: "org", orderBy: ["id"] },
+  { table: "recruiting_applications", scope: "org", orderBy: ["id"] },
+  { table: "recruiting_application_history", scope: "org", orderBy: ["id"] },
   { table: "organizations", scope: "self", orderBy: ["id"] },
   { table: "memberships", scope: "org", orderBy: ["id"] },
   { table: "module_permissions", scope: "membership", orderBy: ["membership_id", "module"] },
