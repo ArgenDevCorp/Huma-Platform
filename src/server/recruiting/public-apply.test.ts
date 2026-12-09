@@ -117,4 +117,27 @@ describe("public apply", () => {
     rpc.mockResolvedValue({ data: null, error: null });
     await expect(getDefinition("acme", "closed")).resolves.toBeNull();
   });
+
+  it("rate limits the form definition per IP before querying (review round 3)", async () => {
+    consumeRateLimit.mockResolvedValueOnce(false);
+    await expect(getDefinition("acme", "analista")).resolves.toBeNull();
+    expect(consumeRateLimit).toHaveBeenCalledWith(
+      expect.anything(),
+      "careers.definition",
+      "f".repeat(64),
+      [{ max: 120, windowSeconds: 60 }],
+    );
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("caps verification mails per IP and day, not only per minute and hour", async () => {
+    rpc.mockResolvedValue({ data: { status: "check_email" }, error: null });
+    await captureApplication(form());
+    expect(consumeRateLimit).toHaveBeenCalledWith(
+      expect.anything(),
+      "careers.apply",
+      "f".repeat(64),
+      expect.arrayContaining([{ max: 20, windowSeconds: 86400 }]),
+    );
+  });
 });

@@ -186,6 +186,28 @@ PDA.
 - Mis entrevistas, títulos de página, autor en notas y evaluaciones, voseo y textos en el
   catálogo.
 
+**Revisión 3 (dos revisiones independientes del piloto, migración `20270123001200`)**
+
+- Retención: una postulación activa en una vacante cerrada o archivada ya no retiene a la
+  persona para siempre; su plazo corre desde el cierre. El purge toma los locks por correo y
+  revalida antes de borrar; la auditoría ya no cuenta un archivo de más.
+- Pedido de borrado: cancela los mails de Selección en cola y borra destinatario y parámetros en
+  `email_outbox`. El mail de rechazo se verifica al enviarse (si la postulación se reabrió o se
+  borró, se suprime) y ya no sale con los motivos "retiró postulación" ni "no se presentó".
+- Los miembros sin nombre en el perfil ya no muestran su correo a quien no es owner ni admin
+  ("Miembro" + id corto).
+- La confirmación pública solo reutiliza una fila de candidato ya postulada a esa vacante.
+- Slug: solo los avisos publicados lo ocupan; guardar un borrador no revela slugs de vacantes
+  ocultas.
+- Límite por IP en la definición del formulario público y tope diario por IP de mails de
+  verificación (20 por día).
+- Motivos de rechazo: la tabla se lee solo por su RPC. Exportación con preguntas y aviso de
+  privacidad. Con el piloto apagado siguen los pedidos de datos. Voseo en el formulario.
+- Diferido: un atacante con muchas IPs todavía puede llenar el tope diario por empresa de mails
+  de verificación (300); hace falta detección de abuso y aviso a la empresa. La lista de
+  miembros elegibles para el equipo sigue visible para quien edita la vacante, porque el
+  selector la necesita.
+
 **Decisión documentada (L2):** los mails a candidatos (verificación, entrevista, rechazo)
 aparecen en el historial de mails de la empresa (`list_email_outbox`) con destinatario, tipo y
 estado, sin cuerpo ni parámetros. Solo lo ven owners y admins, que ya ven toda la Selección, así

@@ -139,6 +139,8 @@ export default {
     reasonsHint:
       'Podés renombrar los motivos de HUMA, ordenarlos y desactivarlos. "Otro" queda siempre disponible.',
     saveReasons: "Guardar motivos",
+    pilotOff:
+      "Selección está apagada para la empresa. Sus datos se conservan hasta el plazo de retención: podés seguir respondiendo pedidos de acceso o borrado.",
   },
   dataRequests: {
     title: "Pedidos de datos personales",

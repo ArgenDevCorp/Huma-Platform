@@ -75,11 +75,31 @@ function captchaConfig() {
   });
 }
 
+/**
+ * Verification mails per sender IP and 24-hour window, on top of the per-minute and
+ * per-hour limits: the daily caps per posting and per company in the database are shared, so
+ * one sender must not be able to fill them alone (review round 3).
+ */
+const MAIL_RULES_PER_IP_DAY = { max: 20, windowSeconds: 86400 };
+
 export async function getDefinition(orgSlug: string, jobSlug: string) {
   preventCaching();
   const config = captchaConfig();
   if (config.status !== "enabled") return null;
-  const { data, error } = await createAdminClient().rpc("recruiting_public_apply_definition", {
+  const db = createAdminClient();
+  try {
+    // Public GET that runs the posting-acceptance query: throttled like the careers list.
+    const subject = await hashIp(clientIp(), serverEnv.linkSigningSecret);
+    if (
+      !(await consumeRateLimit(db, "careers.definition", subject, [
+        { max: 120, windowSeconds: 60 },
+      ]))
+    )
+      return null;
+  } catch {
+    return null;
+  }
+  const { data, error } = await db.rpc("recruiting_public_apply_definition", {
     p_org_slug: orgSlug,
     p_job_slug: jobSlug,
   });
@@ -115,6 +135,7 @@ export async function captureApplication(form: FormData) {
       !(await consumeRateLimit(db, "careers.apply", ipHash, [
         { max: 10, windowSeconds: 60 },
         { max: 60, windowSeconds: 3600 },
+        MAIL_RULES_PER_IP_DAY,
       ]))
     ) {
       return { status: "rate_limited", retryAfterSeconds: 60 } as const;
@@ -176,7 +197,12 @@ export async function resendApplication(token: string) {
   try {
     const db = createAdminClient();
     const subject = await hashIp(clientIp(), serverEnv.linkSigningSecret);
-    if (!(await consumeRateLimit(db, "careers.resend", subject, [{ max: 5, windowSeconds: 60 }]))) {
+    if (
+      !(await consumeRateLimit(db, "careers.resend", subject, [
+        { max: 5, windowSeconds: 60 },
+        MAIL_RULES_PER_IP_DAY,
+      ]))
+    ) {
       return { status: "rate_limited", retryAfterSeconds: 60 } as const;
     }
     const replacement = await newDerivedLink("recruiting_public_apply");

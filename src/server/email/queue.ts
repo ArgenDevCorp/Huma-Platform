@@ -98,6 +98,15 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
       ) {
         return call<unknown>("email_recruiting_apply_verification_context", { p_id: id });
       }
+      // Rejection mail: suppressed when the application is gone, reopened or rejected again.
+      if (
+        base &&
+        typeof base === "object" &&
+        "kind" in base &&
+        base.kind === "recruiting_rejection"
+      ) {
+        return call<unknown>("email_recruiting_rejection_context", { p_id: id });
+      }
       if (
         base &&
         typeof base === "object" &&

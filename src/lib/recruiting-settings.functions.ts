@@ -11,6 +11,8 @@ export const recruitingSettingsSchema = z.object({
   retentionDays: z.number().int().nullable(),
   defaultRetentionDays: z.number().int(),
   orgSlug: z.string(),
+  /** The company has Selección data (candidates or pending public applications). */
+  hasData: z.boolean().default(false),
 });
 export type RecruitingSettings = z.infer<typeof recruitingSettingsSchema>;
 

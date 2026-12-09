@@ -205,6 +205,21 @@ describe("processRow", () => {
     expect(q.markSent).toHaveBeenCalledWith("o1", "re_interview");
   });
 
+  it("suppresses a rejection mail whose application was reopened or deleted", async () => {
+    const q = fakeQueue({ kind: "recruiting_rejection", params: { superseded: true } });
+    const send = vi.fn<Transport["send"]>();
+    const rejectionRow = row({
+      kind: "recruiting_rejection",
+      link_id: null,
+      link_table: null,
+      link_purpose: null,
+      idempotency_key: "recruiting.rejection:application-id:2",
+    });
+    expect(await processRow(deps(q, { name: "resend", send }), rejectionRow)).toBe("suppressed");
+    expect(q.markSuppressed).toHaveBeenCalledWith("o1", "suppressed", "rejection_superseded");
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("suppresses an obsolete interview revision before transport", async () => {
     const q = fakeQueue({
       kind: "recruiting_interview",

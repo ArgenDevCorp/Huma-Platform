@@ -40,8 +40,9 @@ type Props = {
 };
 
 /**
- * Selección settings for owners and admins. Hidden while the pilot is off for the company: the
- * pilot switch itself is managed by HUMA during the pilot.
+ * Selección settings for owners and admins. The pilot switch itself is managed by HUMA during
+ * the pilot. With the pilot off only the data requests stay, and only while the company still
+ * has Selección data (it is kept until the retention purge).
  */
 export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
   const { t } = useT();
@@ -50,7 +51,16 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
     queryFn: () => getRecruitingSettingsFn({ data: { orgId } }),
     retry: false,
   });
-  if (settings.isPending || settings.isError || !settings.data?.enabled) return null;
+  if (settings.isPending || settings.isError || !settings.data) return null;
+  if (!settings.data.enabled) {
+    if (!settings.data.hasData) return null;
+    return frame(
+      <div className="space-y-4">
+        <p className="max-w-2xl text-sm text-muted-foreground">{t("ats.settings.pilotOff")}</p>
+        <DataRequests orgId={orgId} />
+      </div>,
+    );
+  }
   return frame(
     <div className="space-y-8">
       <GeneralSettings key={JSON.stringify(settings.data)} orgId={orgId} initial={settings.data} />

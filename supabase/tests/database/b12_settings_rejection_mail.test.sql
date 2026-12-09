@@ -42,7 +42,8 @@ reset role;
 insert into public.recruiting_jobs (id, organization_id, title, status) values
   ('40000000-0000-4000-8000-0000000c0901', '10000000-0000-4000-8000-0000000c0901', 'Analista', 'open');
 insert into public.recruiting_stages (id, organization_id, job_id, name, type, position) values
-  ('50000000-0000-4000-8000-0000000c0901', '10000000-0000-4000-8000-0000000c0901', '40000000-0000-4000-8000-0000000c0901', 'Applied', 'applied', 0);
+  ('50000000-0000-4000-8000-0000000c0901', '10000000-0000-4000-8000-0000000c0901', '40000000-0000-4000-8000-0000000c0901', 'Applied', 'applied', 0),
+  ('50000000-0000-4000-8000-0000000c0902', '10000000-0000-4000-8000-0000000c0901', '40000000-0000-4000-8000-0000000c0901', 'Rejected', 'rejected', 1);
 insert into public.recruiting_candidates (id, organization_id, first_name, last_name, email) values
   ('60000000-0000-4000-8000-0000000c0901', '10000000-0000-4000-8000-0000000c0901', 'Ada', 'One', 'ada-reject@qa.huma-test.ar'),
   ('60000000-0000-4000-8000-0000000c0902', '10000000-0000-4000-8000-0000000c0901', 'Bo', 'Two', 'bo-reject@qa.huma-test.ar');
@@ -52,18 +53,24 @@ insert into public.recruiting_applications (id, organization_id, job_id, candida
   ('70000000-0000-4000-8000-0000000c0902', '10000000-0000-4000-8000-0000000c0901', '40000000-0000-4000-8000-0000000c0901',
    '60000000-0000-4000-8000-0000000c0902', '50000000-0000-4000-8000-0000000c0901');
 
-update public.recruiting_applications set status = 'rejected', version = version + 1
-where id = '70000000-0000-4000-8000-0000000c0901';
+-- Queued by the rejection command (review round 3), not by a status trigger.
+set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000c0901","role":"authenticated"}';
+set local role authenticated;
+select public.recruiting_transition_application('10000000-0000-4000-8000-0000000c0901', '40000000-0000-4000-8000-0000000c0901',
+  '70000000-0000-4000-8000-0000000c0901', 1, 'reject', '50000000-0000-4000-8000-0000000c0902', 'profile_mismatch');
+reset role;
 select is((select count(*) from public.email_outbox where kind = 'recruiting_rejection'
   and organization_id = '10000000-0000-4000-8000-0000000c0901'), 1::bigint, 'a rejection queues one mail when enabled');
-select is((select params - 'applicationId' from public.email_outbox where kind = 'recruiting_rejection'
+select is((select params - 'applicationId' - 'version' from public.email_outbox where kind = 'recruiting_rejection'
   and organization_id = '10000000-0000-4000-8000-0000000c0901'), '{"jobTitle":"Analista"}'::jsonb,
   'the mail carries the vacancy and never a reason or note');
 
 update private.recruiting_settings set rejection_mail_enabled = false
 where organization_id = '10000000-0000-4000-8000-0000000c0901';
-update public.recruiting_applications set status = 'rejected', version = version + 1
-where id = '70000000-0000-4000-8000-0000000c0902';
+set local role authenticated;
+select public.recruiting_transition_application('10000000-0000-4000-8000-0000000c0901', '40000000-0000-4000-8000-0000000c0901',
+  '70000000-0000-4000-8000-0000000c0902', 1, 'reject', '50000000-0000-4000-8000-0000000c0902', 'profile_mismatch');
+reset role;
 select is((select count(*) from public.email_outbox where kind = 'recruiting_rejection'
   and organization_id = '10000000-0000-4000-8000-0000000c0901'), 1::bigint, 'nothing is queued when it is off');
 select is((select count(*) from private.recruiting_settings where organization_id = '10000000-0000-4000-8000-0000000c0901'

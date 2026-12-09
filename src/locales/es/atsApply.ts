@@ -27,7 +27,7 @@ export const atsApply = {
   invalidEmail: "Ingresá una dirección de correo válida.",
   invalidPdf: "Seleccioná un archivo PDF.",
   fileTooLarge: "El archivo supera el tamaño permitido.",
-  fileTooLargeHelp: "Quita el archivo o elige un PDF más pequeño antes de reintentar.",
+  fileTooLargeHelp: "Quitá el archivo o elegí un PDF más chico antes de reintentar.",
   captcha: "Completá la verificación de seguridad y volvé a intentar.",
   rateLimited: "Esperá un momento antes de volver a intentar.",
   retryWait: "Podrás reintentar en {seconds} s.",

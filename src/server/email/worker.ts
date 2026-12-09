@@ -168,6 +168,10 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
     await deps.queue.markSuppressed(row.id, "suppressed", "apply_link_unavailable");
     return "suppressed";
   }
+  if (row.kind === "recruiting_rejection" && ctx.params.superseded === true) {
+    await deps.queue.markSuppressed(row.id, "suppressed", "rejection_superseded");
+    return "suppressed";
+  }
 
   // Org mail sandbox (test companies): checked before the environment guards so the copy is
   // kept even for demo addresses. The org allowlist never widens delivery: allowlisted

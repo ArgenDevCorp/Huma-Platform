@@ -138,6 +138,8 @@ export default {
     reasonsHint:
       'You can rename HUMA\'s reasons, reorder and deactivate them. "Other" is always available.',
     saveReasons: "Save reasons",
+    pilotOff:
+      "Recruiting is off for the company. Its data is kept until the retention period ends: you can still answer access or deletion requests.",
   },
   dataRequests: {
     title: "Personal data requests",

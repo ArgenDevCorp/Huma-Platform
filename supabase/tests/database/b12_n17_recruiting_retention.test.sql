@@ -43,7 +43,8 @@ select throws_ok($$select * from private.recruiting_retention_preview('10000000-
 reset role;
 set local role service_role;
 select is((select array_agg(candidate_id order by candidate_id) from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1701', '2030-01-31T00:00:00Z')),
-  array['60000000-0000-4000-8000-0000000b1701'::uuid, '60000000-0000-4000-8000-0000000b1702'::uuid], 'returns both rows at expiry even with pilot off');
+  array['60000000-0000-4000-8000-0000000b1701'::uuid, '60000000-0000-4000-8000-0000000b1702'::uuid, '60000000-0000-4000-8000-0000000b1703'::uuid],
+  'returns the rows at expiry even with pilot off (an active application on a closed vacancy does not keep them)');
 select is((select count(*) from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1701', '2030-01-30T23:59:59Z')), 0::bigint, 'one instant before expiry is not eligible');
 select is((select count(*) from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1702', '2030-01-31T00:00:00Z')), 0::bigint, 'South has longer retention');
 select is((select candidate_id from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1702', '2030-04-01T00:00:00Z')),
@@ -58,7 +59,7 @@ select is((select cv_file_ids from private.recruiting_retention_preview('1000000
 select is((select candidate_id from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1701', '2030-01-31T00:00:00Z', 1,
   '2030-01-31T00:00:00Z', '60000000-0000-4000-8000-0000000b1701')), '60000000-0000-4000-8000-0000000b1702'::uuid, 'keyset cursor handles tied expiries');
 select is((select count(*) from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1701', '2040-01-01T00:00:00Z') where candidate_id = '60000000-0000-4000-8000-0000000b1703'),
-  0::bigint, 'active application protects shared candidate even in closed vacancy');
+  1::bigint, 'an active application left on a closed vacancy does not keep the person forever (review round 3)');
 select throws_ok($$select * from private.recruiting_retention_preview('10000000-0000-4000-8000-0000000b1701', now(), 201)$$,
   '22023', 'invalid', 'rejects oversized batch');
 select is((select count(*) from public.recruiting_candidates where organization_id = '10000000-0000-4000-8000-0000000b1701'),
