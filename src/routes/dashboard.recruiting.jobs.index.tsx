@@ -13,11 +13,8 @@ import {
   getRecruitingPublicLinksFn,
   listRecruitingPostingLinksFn,
 } from "@/lib/recruiting-links.functions";
-import {
-  CareersPortalNotice,
-  postingPath,
-  postingVisibility,
-} from "@/components/recruiting/public-link";
+import { CareersPortalNotice } from "@/components/recruiting/public-link";
+import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
 
 export const Route = createFileRoute("/dashboard/recruiting/jobs/")({
   head: () => humaHead(translate("ats.titles.jobs"), translate("ats.titles.description")),

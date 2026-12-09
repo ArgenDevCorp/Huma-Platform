@@ -40,7 +40,8 @@ import { JOB_STATUSES, type RecruitingJob } from "@/lib/recruiting/contracts";
 import { atsJobs as en } from "@/locales/en/atsJobs";
 import { atsJobs as es } from "@/locales/es/atsJobs";
 import { cn } from "@/lib/utils";
-import { PublicLinkActions, type PostingVisibility } from "@/components/recruiting/public-link";
+import { PublicLinkActions } from "@/components/recruiting/public-link";
+import type { PostingVisibility } from "@/lib/recruiting/public-links";
 
 type JobStatus = RecruitingJob["status"];
 type Operation = "pause" | "close";

@@ -10,12 +10,8 @@ import {
   saveRecruitingPostingFn,
 } from "@/lib/recruiting-posting.functions";
 import { getRecruitingPublicLinksFn } from "@/lib/recruiting-links.functions";
-import {
-  CareersPortalNotice,
-  PublicLinkField,
-  postingPath,
-  postingVisibility,
-} from "@/components/recruiting/public-link";
+import { CareersPortalNotice, PublicLinkField } from "@/components/recruiting/public-link";
+import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
 
 type Props = {
   orgId: string;

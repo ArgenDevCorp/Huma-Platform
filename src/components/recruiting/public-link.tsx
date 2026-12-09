@@ -2,39 +2,10 @@ import { useId } from "react";
 import { Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
-import type { RecruitingPostingLink, RecruitingPublicLinks } from "@/lib/recruiting-links.functions";
-
-/** Absolute URL of a public path in the current deployment (staging and production differ). */
-export function absoluteUrl(path: string): string {
-  if (typeof window === "undefined") return path;
-  return new URL(path, window.location.origin).toString();
-}
-
-export const careersPath = (orgSlug: string) => `/careers/${orgSlug}`;
-export const postingPath = (orgSlug: string, jobSlug: string) => `/careers/${orgSlug}/${jobSlug}`;
-
-/** Why a vacancy's posting is (not) public. Mirrors public.recruiting_public_postings. */
-export type PostingVisibility = "public" | "portal_off" | "not_published" | "not_open" | "expired";
-
-export function postingVisibility(
-  links: Pick<RecruitingPublicLinks, "publicCareersEnabled"> | undefined,
-  posting: Pick<RecruitingPostingLink, "published" | "closesAt"> | undefined,
-  jobStatus: string,
-  now = Date.now(),
-): PostingVisibility {
-  if (!posting?.published) return "not_published";
-  if (jobStatus !== "open") return "not_open";
-  if (posting.closesAt && Date.parse(posting.closesAt) <= now) return "expired";
-  if (!links?.publicCareersEnabled) return "portal_off";
-  return "public";
-}
+import type { RecruitingPublicLinks } from "@/lib/recruiting-links.functions";
+import { absoluteUrl, careersPath } from "@/lib/recruiting/public-links";
 
 async function copy(url: string, t: (key: string) => string) {
   try {
@@ -61,38 +32,38 @@ export function PublicLinkActions({
   if (compact) {
     return (
       <TooltipProvider>
-      <div className="flex items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8"
-              aria-label={`${t("ats.links.copy")} — ${name}`}
-              onClick={() => void copy(url, t)}
-            >
-              <Copy aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("ats.links.copy")}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button asChild variant="ghost" size="icon" className="size-8">
-              <a
-                href={path}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`${t("ats.links.openNewTab")} — ${name}`}
+        <div className="flex items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                aria-label={`${t("ats.links.copy")} — ${name}`}
+                onClick={() => void copy(url, t)}
               >
-                <ExternalLink aria-hidden="true" />
-              </a>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("ats.links.openNewTab")}</TooltipContent>
-        </Tooltip>
-      </div>
+                <Copy aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("ats.links.copy")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button asChild variant="ghost" size="icon" className="size-8">
+                <a
+                  href={path}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`${t("ats.links.openNewTab")} — ${name}`}
+                >
+                  <ExternalLink aria-hidden="true" />
+                </a>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("ats.links.openNewTab")}</TooltipContent>
+          </Tooltip>
+        </div>
       </TooltipProvider>
     );
   }

@@ -39,7 +39,8 @@ export default {
     careersOff: "El portal de empleos está apagado: los avisos no se ven fuera de HUMA.",
     careersOffAdmin: "Activalo en Ajustes → Selección → Portal de empleos.",
     careersOffMember: "Pedile a una persona administradora que lo active en Ajustes → Selección.",
-    careersEnableHint: "Prendé el portal y guardá: vas a ver acá su dirección pública para copiarla.",
+    careersEnableHint:
+      "Prendé el portal y guardá: vas a ver acá su dirección pública para copiarla.",
     goToSettings: "Ir a Ajustes de Selección",
     notPublished: "Sin publicar",
     notOpen: "Vacante no abierta",

@@ -16,7 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
-import { PublicLinkField, careersPath } from "@/components/recruiting/public-link";
+import { PublicLinkField } from "@/components/recruiting/public-link";
+import { careersPath } from "@/lib/recruiting/public-links";
 import {
   listRejectionReasonsFn,
   saveRejectionReasonsFn,

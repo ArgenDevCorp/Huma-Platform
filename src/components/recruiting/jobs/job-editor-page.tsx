@@ -79,6 +79,8 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
   const navigate = useNavigate();
   const access = useModuleAccess().recruiting;
   const orgId = session.activeOrganizationId ?? "";
+  const memberRole = session.memberships.find((member) => member.organizationId === orgId)?.role;
+  const isOrgAdmin = memberRole === "owner" || memberRole === "admin";
   const validTarget = Boolean(
     jobId && recruitingJobInputSchema.safeParse({ orgId, jobId }).success,
   );
@@ -153,11 +155,18 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
     return {
       job: confirmed,
       version: confirmed.version,
-      team: confirmed.team.map((member) => ({
-        ...member,
-        label: member.displayName,
-        canRemove: member.userId !== session.user.id,
-      })),
+      team: confirmed.team.map((member) => {
+        const isSelf = member.userId === session.user.id;
+        // Same rule as recruiting_set_job_team_member: only owners and admins may remove
+        // themselves or lower their own access.
+        return {
+          ...member,
+          label: member.displayName,
+          isSelf,
+          canRemove: !isSelf || isOrgAdmin,
+          canChangeAccess: !isSelf || isOrgAdmin,
+        };
+      }),
     };
   }
 
@@ -262,9 +271,7 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
           defaultTitle={job.title}
           canPublish={job.status === "open"}
           jobStatus={job.status}
-          canConfigure={["owner", "admin"].includes(
-            session.memberships.find((member) => member.organizationId === orgId)?.role ?? "",
-          )}
+          canConfigure={isOrgAdmin}
         />
       )}
       {job && editable && (
