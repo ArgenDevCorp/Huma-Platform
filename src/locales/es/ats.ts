@@ -139,6 +139,22 @@ export default {
       'Podés renombrar los motivos de HUMA, ordenarlos y desactivarlos. "Otro" queda siempre disponible.',
     saveReasons: "Guardar motivos",
   },
+  dataRequests: {
+    title: "Pedidos de datos personales",
+    description:
+      "Cuando una persona pide ver o borrar sus datos de Selección, buscala por correo. Incluye todas sus postulaciones, también las de vacantes confidenciales.",
+    email: "Correo de la persona",
+    export: "Descargar sus datos",
+    delete: "Borrar sus datos",
+    exported: "Se descargó el archivo con sus datos.",
+    deleted: "Se borraron {candidates} registros de candidatos y {files} archivos.",
+    error: "No se pudo completar el pedido. Revisá el correo y volvé a intentar.",
+    confirmTitle: "¿Borrar los datos de esta persona?",
+    confirmBody:
+      "Se borran de Selección todas las postulaciones, notas, entrevistas, respuestas y CV de {email}. No se puede deshacer. Si fue contratada, su legajo en Personas no cambia.",
+    cancel: "Cancelar",
+    confirm: "Borrar definitivamente",
+  },
   careers: {
     openings: "Vacantes abiertas",
     portal: "Portal de empleos",

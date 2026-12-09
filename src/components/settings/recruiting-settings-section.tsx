@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +21,8 @@ import {
   saveRejectionReasonsFn,
 } from "@/lib/recruiting-applications.functions";
 import {
+  deleteRecruitingSubjectFn,
+  exportRecruitingSubjectFn,
   getRecruitingSettingsFn,
   saveRecruitingSettingsFn,
   type RecruitingSettings,
@@ -43,6 +55,7 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
     <div className="space-y-8">
       <GeneralSettings key={JSON.stringify(settings.data)} orgId={orgId} initial={settings.data} />
       <RejectionReasonsEditor orgId={orgId} />
+      <DataRequests orgId={orgId} />
     </div>,
   );
 }
@@ -359,6 +372,123 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
           </Button>
         </form>
       )}
+    </section>
+  );
+}
+
+/** Access and deletion requests of a candidate, by email (owners and admins). */
+function DataRequests({ orgId }: { orgId: string }) {
+  const { t } = useT();
+  const prefix = useId();
+  const [email, setEmail] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [message, setMessage] = useState<string>();
+  const address = email.trim().toLowerCase();
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
+  const exportData = useMutation({
+    mutationFn: () => exportRecruitingSubjectFn({ data: { orgId, email: address } }),
+    onSuccess: (json) => {
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `seleccion-datos-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setMessage(t("ats.dataRequests.exported"));
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteRecruitingSubjectFn({ data: { orgId, email: address } }),
+    onSuccess: (result) => {
+      setConfirming(false);
+      setEmail("");
+      setMessage(
+        t("ats.dataRequests.deleted", {
+          candidates: String(result.candidates),
+          files: String(result.files),
+        }),
+      );
+    },
+  });
+  const busy = exportData.isPending || remove.isPending;
+
+  return (
+    <section
+      aria-labelledby={`${prefix}-title`}
+      className="max-w-2xl space-y-4 rounded-lg border p-5"
+    >
+      <div className="space-y-1">
+        <h3 id={`${prefix}-title`} className="text-lg font-semibold">
+          {t("ats.dataRequests.title")}
+        </h3>
+        <p className="text-sm text-muted-foreground">{t("ats.dataRequests.description")}</p>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${prefix}-email`}>{t("ats.dataRequests.email")}</Label>
+        <Input
+          id={`${prefix}-email`}
+          type="email"
+          autoComplete="off"
+          maxLength={254}
+          value={email}
+          onChange={(event) => {
+            setMessage(undefined);
+            setEmail(event.target.value);
+          }}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!valid || busy}
+          onClick={() => exportData.mutate()}
+        >
+          {t("ats.dataRequests.export")}
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={!valid || busy}
+          onClick={() => setConfirming(true)}
+        >
+          {t("ats.dataRequests.delete")}
+        </Button>
+      </div>
+      {(exportData.isError || remove.isError) && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("ats.dataRequests.error")}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {message}
+        </p>
+      )}
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("ats.dataRequests.confirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("ats.dataRequests.confirmBody", { email: address })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>
+              {t("ats.dataRequests.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={remove.isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                remove.mutate();
+              }}
+            >
+              {t("ats.dataRequests.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

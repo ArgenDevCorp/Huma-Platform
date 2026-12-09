@@ -138,6 +138,22 @@ export default {
       'You can rename HUMA\'s reasons, reorder and deactivate them. "Other" is always available.',
     saveReasons: "Save reasons",
   },
+  dataRequests: {
+    title: "Personal data requests",
+    description:
+      "When a person asks to see or delete their Recruiting data, look them up by email. It covers all their applications, confidential vacancies included.",
+    email: "Person's email",
+    export: "Download their data",
+    delete: "Delete their data",
+    exported: "The file with their data was downloaded.",
+    deleted: "{candidates} candidate records and {files} files were deleted.",
+    error: "The request could not be completed. Check the email and try again.",
+    confirmTitle: "Delete this person's data?",
+    confirmBody:
+      "Every application, note, interview, answer and CV of {email} is deleted from Recruiting. This cannot be undone. If they were hired, their employee record in People does not change.",
+    cancel: "Cancel",
+    confirm: "Delete permanently",
+  },
   careers: {
     openings: "Open positions",
     portal: "Careers portal",

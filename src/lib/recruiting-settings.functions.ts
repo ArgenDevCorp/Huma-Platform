@@ -53,3 +53,44 @@ export const saveRecruitingSettingsFn = createServerFn({ method: "POST" })
     if (error) failDb(error, "save recruiting settings");
     return recruitingSettingsSchema.parse(settings);
   });
+
+const subjectInput = scope.extend({ email: z.string().trim().toLowerCase().email().max(254) });
+
+/** Access request (Ley 25.326 art. 14): everything Selección holds about an address. */
+export const exportRecruitingSubjectFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(subjectInput))
+  .handler(async ({ context, data }) => {
+    const { requireModule, PeopleError, failDb } = await import("@/server/people/context");
+    const { db, orgId } = await requireModule(context.session, ["recruiting"], "view");
+    if (orgId !== data.orgId.toLowerCase()) throw new PeopleError("forbidden");
+    const { data: report, error } = await db.rpc("recruiting_subject_export", {
+      p_org: orgId,
+      p_email: data.email,
+    });
+    if (error) failDb(error, "recruiting subject export");
+    // Returned as JSON text: the browser saves it as the answer to the request.
+    return JSON.stringify(report, null, 2);
+  });
+
+/** Deletion request (art. 16): removes every candidate row of the address and its data. */
+export const deleteRecruitingSubjectFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(subjectInput))
+  .handler(async ({ context, data }) => {
+    const { requireModule, PeopleError, failDb } = await import("@/server/people/context");
+    const { db, orgId } = await requireModule(context.session, ["recruiting"], "view");
+    if (orgId !== data.orgId.toLowerCase()) throw new PeopleError("forbidden");
+    const { data: result, error } = await db.rpc("recruiting_subject_delete", {
+      p_org: orgId,
+      p_email: data.email,
+    });
+    if (error) failDb(error, "recruiting subject delete");
+    return z
+      .object({
+        candidates: z.number().int(),
+        files: z.number().int(),
+        pendingApplications: z.number().int(),
+      })
+      .parse(result);
+  });
