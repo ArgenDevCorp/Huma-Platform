@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Ellipsis, Plus, SlidersHorizontal } from "lucide-react";
 import {
   AlertDialog,
@@ -40,6 +40,7 @@ import { JOB_STATUSES, type RecruitingJob } from "@/lib/recruiting/contracts";
 import { atsJobs as en } from "@/locales/en/atsJobs";
 import { atsJobs as es } from "@/locales/es/atsJobs";
 import { cn } from "@/lib/utils";
+import { PublicLinkActions, type PostingVisibility } from "@/components/recruiting/public-link";
 
 type JobStatus = RecruitingJob["status"];
 type Operation = "pause" | "close";
@@ -68,6 +69,8 @@ export type JobListRow = {
   operations?: readonly Operation[];
   pending?: boolean;
   error?: string;
+  /** Public posting state; `path` only when it is visible on the careers portal. */
+  publicLink?: { visibility: PostingVisibility; path?: string; label: string };
 };
 
 export type JobListProps = {
@@ -83,6 +86,8 @@ export type JobListProps = {
     owners?: readonly Option[];
   };
   createHref?: string;
+  /** Shown under the title: the careers portal address or how to turn it on. */
+  banner?: ReactNode;
   onFiltersChange: (filters: JobListFilters) => void;
   onRetry?: () => void;
   onLoadMore?: () => void;
@@ -223,6 +228,7 @@ export function JobList({
   filters,
   options,
   createHref,
+  banner,
   onFiltersChange,
   onRetry,
   onLoadMore,
@@ -250,6 +256,8 @@ export function JobList({
     labels.owner,
     labels.activity,
   ];
+  const hasPublic = rows.some((row) => row.publicLink);
+  const publicLabel = labels.publicPosting;
   const hasActions = rows.some((row) => row.editHref || (onOperate && row.operations?.length));
   const clearFilters = () => onFiltersChange({ scope: filters.scope, search: "" });
   const capacity = (row: JobListRow) => `${row.filledCapacity ?? "—"} / ${row.job.capacity}`;
@@ -261,6 +269,14 @@ export function JobList({
       {row.job.title}
     </a>
   );
+  const publicCell = (row: JobListRow) =>
+    !row.publicLink ? (
+      "—"
+    ) : row.publicLink.path ? (
+      <PublicLinkActions path={row.publicLink.path} name={row.job.title} compact />
+    ) : (
+      <span className="text-sm text-muted-foreground">{row.publicLink.label}</span>
+    );
   const status = (job: RecruitingJob) => (
     <Badge variant={job.status === "open" ? "secondary" : "outline"}>
       {labels.statuses[job.status]}
@@ -289,6 +305,7 @@ export function JobList({
           )}
         </div>
       </header>
+      {state !== "forbidden" && banner}
       {state !== "forbidden" && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -429,6 +446,7 @@ export function JobList({
                           {column}
                         </TableHead>
                       ))}
+                      {hasPublic && <TableHead scope="col">{publicLabel}</TableHead>}
                       {hasActions && (
                         <TableHead scope="col">
                           <span className="sr-only">{labels.actions}</span>
@@ -452,6 +470,7 @@ export function JobList({
                         <TableCell>{row.newApplications ?? "—"}</TableCell>
                         <TableCell>{row.ownerName ?? "—"}</TableCell>
                         <TableCell>{activity(row.job)}</TableCell>
+                        {hasPublic && <TableCell>{publicCell(row)}</TableCell>}
                         {hasActions && (
                           <TableCell className="text-right">
                             <JobRowActions {...{ row, labels, onOperate }} />
@@ -489,6 +508,12 @@ export function JobList({
                         <dt className="text-muted-foreground">{labels.activity}</dt>
                         <dd>{activity(row.job)}</dd>
                       </div>
+                      {row.publicLink && (
+                        <div className="col-span-2">
+                          <dt className="text-muted-foreground">{publicLabel}</dt>
+                          <dd>{publicCell(row)}</dd>
+                        </div>
+                      )}
                     </dl>
                     {row.error && (
                       <p role="alert" className="text-sm text-destructive">

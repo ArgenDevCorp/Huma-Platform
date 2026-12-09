@@ -1,5 +1,5 @@
 import { humaHead } from "@/lib/page-head";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
 import { JobList, type JobListFilters } from "@/components/recruiting/jobs/job-list";
@@ -9,6 +9,15 @@ import { recruitingJobKeys, useRecruitingJobCommand } from "@/lib/recruiting/job
 import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
+import {
+  getRecruitingPublicLinksFn,
+  listRecruitingPostingLinksFn,
+} from "@/lib/recruiting-links.functions";
+import {
+  CareersPortalNotice,
+  postingPath,
+  postingVisibility,
+} from "@/components/recruiting/public-link";
 
 export const Route = createFileRoute("/dashboard/recruiting/jobs/")({
   head: () => humaHead(translate("ats.titles.jobs"), translate("ats.titles.description")),
@@ -57,6 +66,28 @@ function JobsPage() {
   const uniqueJobs = new Map(
     (jobs.data?.pages ?? []).flatMap(({ items }) => items.map((job) => [job.id, job] as const)),
   );
+  const jobIds = [...uniqueJobs.keys()].sort();
+  const links = useQuery({
+    queryKey: ["recruiting-public-links", orgId, session.user.id],
+    queryFn: () => getRecruitingPublicLinksFn({ data: { orgId: orgId ?? "" } }),
+    enabled: canList,
+    retry: false,
+  });
+  const postings = useQuery({
+    queryKey: ["recruiting-posting-links", orgId, session.user.id, jobIds],
+    queryFn: () => listRecruitingPostingLinksFn({ data: { orgId: orgId ?? "", jobIds } }),
+    enabled: canList && jobIds.length > 0 && jobIds.length <= 200,
+    retry: false,
+  });
+  const postingByJob = new Map((postings.data ?? []).map((posting) => [posting.jobId, posting]));
+  const canConfigure = member?.role === "owner" || member?.role === "admin";
+  const visibilityLabel = {
+    portal_off: t("ats.links.portalOff"),
+    not_published: t("ats.links.notPublished"),
+    not_open: t("ats.links.notOpen"),
+    expired: t("ats.links.expired"),
+    public: "",
+  } as const;
 
   return (
     <JobList
@@ -84,6 +115,19 @@ function JobsPage() {
                       : [],
                 pending: operating?.id === job.id && command.isPending,
                 error: operating?.id === job.id ? operating.error : undefined,
+                publicLink: (() => {
+                  if (!links.data || !postings.isSuccess) return undefined;
+                  const posting = postingByJob.get(job.id);
+                  const visibility = postingVisibility(links.data, posting, job.status);
+                  return {
+                    visibility,
+                    label: visibilityLabel[visibility],
+                    path:
+                      visibility === "public" && posting
+                        ? postingPath(links.data.orgSlug, posting.slug)
+                        : undefined,
+                  };
+                })(),
               };
             })
           : []
@@ -112,6 +156,11 @@ function JobsPage() {
         );
       }}
       filters={{ scope, search, status }}
+      banner={
+        links.data?.enabled ? (
+          <CareersPortalNotice links={links.data} canConfigure={canConfigure} />
+        ) : undefined
+      }
       createHref={!denied && access === "edit" ? "/dashboard/recruiting/jobs/new" : undefined}
       refreshing={jobs.isFetching && !jobs.isPending}
       onFiltersChange={(next) => {

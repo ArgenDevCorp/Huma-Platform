@@ -261,6 +261,10 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
           }
           defaultTitle={job.title}
           canPublish={job.status === "open"}
+          jobStatus={job.status}
+          canConfigure={["owner", "admin"].includes(
+            session.memberships.find((member) => member.organizationId === orgId)?.role ?? "",
+          )}
         />
       )}
       {job && editable && (

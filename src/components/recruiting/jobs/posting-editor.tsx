@@ -1,6 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +9,13 @@ import {
   getRecruitingPostingFn,
   saveRecruitingPostingFn,
 } from "@/lib/recruiting-posting.functions";
+import { getRecruitingPublicLinksFn } from "@/lib/recruiting-links.functions";
+import {
+  CareersPortalNotice,
+  PublicLinkField,
+  postingPath,
+  postingVisibility,
+} from "@/components/recruiting/public-link";
 
 type Props = {
   orgId: string;
@@ -19,10 +25,23 @@ type Props = {
   orgSlug?: string;
   defaultTitle: string;
   canPublish: boolean;
+  /** Vacancy status: a posting is public only while the vacancy is open. */
+  jobStatus: string;
+  /** Owners and admins: may change the careers portal setting. */
+  canConfigure: boolean;
 };
 type Fields = { slug: string; title: string; description: string; version: number };
 
-export function PostingEditor({ orgId, jobId, userId, orgSlug, defaultTitle, canPublish }: Props) {
+export function PostingEditor({
+  orgId,
+  jobId,
+  userId,
+  orgSlug,
+  defaultTitle,
+  canPublish,
+  jobStatus,
+  canConfigure,
+}: Props) {
   const { t } = useT();
   const prefix = useId();
   const [draft, setDraft] = useState<Fields>();
@@ -56,9 +75,20 @@ export function PostingEditor({ orgId, jobId, userId, orgSlug, defaultTitle, can
       await query.refetch();
     },
   });
+  const links = useQuery({
+    queryKey: ["recruiting-public-links", orgId, userId],
+    queryFn: () => getRecruitingPublicLinksFn({ data: { orgId } }),
+    retry: false,
+  });
   const published = query.data?.published === true;
+  const visibility = postingVisibility(
+    links.data,
+    query.data ? { published: query.data.published, closesAt: null } : undefined,
+    jobStatus,
+  );
+  const slug = links.data?.orgSlug ?? orgSlug;
   const publicPath =
-    published && orgSlug && query.data ? `/careers/${orgSlug}/${query.data.slug}` : undefined;
+    visibility === "public" && slug && query.data ? postingPath(slug, query.data.slug) : undefined;
 
   return (
     <section
@@ -86,15 +116,18 @@ export function PostingEditor({ orgId, jobId, userId, orgSlug, defaultTitle, can
             {!canPublish && !published && ` · ${t("ats.posting.openFirst")}`}
           </p>
           {publicPath && (
-            <a
-              className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-              href={publicPath}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("ats.posting.viewPublic")}
-              <ExternalLink aria-hidden="true" className="size-3.5" />
-            </a>
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <PublicLinkField label={t("ats.links.jobUrl")} path={publicPath} />
+            </div>
+          )}
+          {links.data && !links.data.publicCareersEnabled && (
+            <CareersPortalNotice links={links.data} canConfigure={canConfigure} />
+          )}
+          {links.data && published && visibility === "not_open" && (
+            <p className="text-sm text-muted-foreground">{t("ats.links.jobNotOpen")}</p>
+          )}
+          {links.data && !published && (
+            <p className="text-sm text-muted-foreground">{t("ats.links.jobNotPublished")}</p>
           )}
           <div className="grid gap-1.5">
             <Label htmlFor={`${prefix}-slug`}>{t("ats.posting.slug")}</Label>
