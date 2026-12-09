@@ -14,7 +14,7 @@ const slug = z
 const input = z.object({
   orgSlug: slug,
   jobSlug: slug,
-  requestId: z.string().uuid(),
+  requestId: z.guid(),
   firstName: z.string().min(1).max(120),
   lastName: z.string().min(1).max(120),
   email: z.string().email().max(254),
@@ -22,7 +22,7 @@ const input = z.object({
   privacyVersion: z.coerce.number().int().positive(),
   privacyAccepted: z.enum(["true", "false"]).transform((value) => value === "true"),
   turnstileToken: z.string().max(2048).optional(),
-  answers: z.record(z.union([z.string().max(4000), z.boolean(), z.null()])),
+  answers: z.record(z.string(), z.union([z.string().max(4000), z.boolean(), z.null()])),
 });
 
 const definition = z.object({
@@ -53,7 +53,7 @@ const status = z.object({
     "rate_limited",
     "unavailable",
   ]),
-  fields: z.record(z.string()).optional(),
+  fields: z.record(z.string(), z.string()).optional(),
   retryAfter: z.number().int().positive().optional(),
   confirmedAt: z.string().optional(),
   jobTitle: z.string().optional(),

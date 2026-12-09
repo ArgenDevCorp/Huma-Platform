@@ -20,7 +20,7 @@ export const RECRUITING_ERROR_CODES = [
   "file_not_ready",
 ] as const;
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const timestamp = z.string().datetime({ offset: true });
 const label = z.string().trim().min(1);
 const version = z.number().int().positive().safe();

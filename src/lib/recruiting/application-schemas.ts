@@ -8,7 +8,7 @@ import {
   candidateSchema,
 } from "./contracts";
 
-const id = z.string().uuid();
+const id = z.guid();
 const scope = { orgId: id, jobId: id };
 const label = z.string().trim().min(1).max(120);
 const requiredReason = z.string().trim().min(1).max(500);

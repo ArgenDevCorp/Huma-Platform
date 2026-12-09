@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { recruitingApplicationInputSchema } from "./application-schemas";
 
-const id = z.string().uuid();
+const id = z.guid();
 const instant = z.string().datetime({ offset: true });
 const duration = z.number().int().min(5).max(240);
 const timezone = z

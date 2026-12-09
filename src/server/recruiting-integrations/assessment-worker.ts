@@ -7,7 +7,7 @@ import type {
   ProviderReconcileResult,
 } from "./contract";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const opaqueRef = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/);
 const lease = z.object({
   request_id: uuid,

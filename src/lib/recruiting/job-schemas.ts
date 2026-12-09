@@ -7,7 +7,7 @@ import {
   stageTypeSchema,
 } from "./contracts";
 
-const id = z.string().uuid();
+const id = z.guid();
 const version = z.number().int().min(1).max(2_147_483_647);
 const label = z.string().trim().min(1).max(120);
 const org = { orgId: id };

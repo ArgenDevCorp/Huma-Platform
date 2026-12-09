@@ -16,7 +16,7 @@ import { createAdminClient } from "@/server/supabase";
 type ApplicationRef = { jobId: string; applicationId: string };
 
 const cvRowSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   scan_status: z.enum(FILE_SCAN_STATUSES),
 });
 

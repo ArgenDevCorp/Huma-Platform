@@ -145,7 +145,9 @@ function HireContent() {
         if (!latest.isError && current?.status === "active") {
           expectedVersion.current = current.version;
           const stage = vacancy?.stages.find((entry) => entry.id === current.stageId)?.name;
-          throw new Error(stage ? `${copy.conflict} ${labels.stages} · ${stage}` : copy.conflict);
+          throw new Error(stage ? `${copy.conflict} ${labels.stages} · ${stage}` : copy.conflict, {
+            cause: error,
+          });
         }
       }
       if (code === "forbidden" || code === "not_found") {

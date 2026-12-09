@@ -4,7 +4,7 @@ import { serverEnv } from "@/server/env";
 import { createAdminClient } from "@/server/supabase";
 import { consumeRateLimit } from "@/server/security/rate-limit";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 const credential = z.object({
   credential_id: uuid,
   organization_id: uuid,

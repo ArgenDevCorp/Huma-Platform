@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authMiddleware } from "@/lib/auth.functions";
 import { validateRecruitingInput } from "@/lib/recruiting/validate";
 
-const pilotInput = z.object({ orgId: z.string().uuid() }).strict();
+const pilotInput = z.object({ orgId: z.guid() }).strict();
 
 export const getRecruitingPilotEnabledFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

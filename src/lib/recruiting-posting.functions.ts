@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authMiddleware } from "@/lib/auth.functions";
 import { validateRecruitingInput } from "@/lib/recruiting/validate";
 
-const scope = z.object({ orgId: z.string().uuid(), jobId: z.string().uuid() });
+const scope = z.object({ orgId: z.guid(), jobId: z.guid() });
 const draft = scope.extend({
   slug: z
     .string()
