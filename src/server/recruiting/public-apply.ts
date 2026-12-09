@@ -92,6 +92,8 @@ export async function captureApplication(form: FormData) {
   preventCaching();
   const fields = Object.fromEntries(form);
   const file = fields.file ?? fields.cv;
+  // Anonymous CV uploads stay off in the pilot: without a scanner they would be stored as
+  // not_scanned and downloadable. They open once the ClamAV adapter (B10 C3) is configured.
   if (file instanceof File && file.size > 0)
     return { status: "invalid", fields: { cv: "unavailable" } } as const;
   let answers: unknown;

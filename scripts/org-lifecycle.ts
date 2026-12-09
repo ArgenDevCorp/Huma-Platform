@@ -47,6 +47,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "recruiting_application_notes", scope: "org", orderBy: ["id"] },
   { table: "recruiting_interviews", scope: "org", orderBy: ["id"] },
   { table: "recruiting_interview_evaluations", scope: "org", orderBy: ["interview_id"] },
+  { table: "recruiting_rejection_reasons", scope: "org", orderBy: ["position", "code"] },
   { table: "organizations", scope: "self", orderBy: ["id"] },
   { table: "memberships", scope: "org", orderBy: ["id"] },
   { table: "module_permissions", scope: "membership", orderBy: ["membership_id", "module"] },

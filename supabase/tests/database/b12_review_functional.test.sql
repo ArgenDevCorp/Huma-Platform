@@ -2,7 +2,7 @@
 -- interviews are cancelled after a hire, mails carry company and vacancy.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(10);
 
 insert into public.organizations (id, name, slug) values ('10000000-0000-0000-0000-0000000c0201', 'Func Co', 'b12-func');
 insert into auth.users (id, email, aud, role) values
@@ -12,8 +12,8 @@ insert into public.memberships (id, organization_id, user_id, role) values
 insert into public.module_permissions (membership_id, module, access) values
   ('30000000-0000-0000-0000-0000000c0201', 'recruiting', 'edit')
 on conflict (membership_id, module) do update set access = excluded.access;
-insert into private.recruiting_settings (organization_id, enabled, public_careers_enabled) values
-  ('10000000-0000-0000-0000-0000000c0201', true, true);
+insert into private.recruiting_settings (organization_id, enabled, public_careers_enabled, public_apply_enabled) values
+  ('10000000-0000-0000-0000-0000000c0201', true, true, true);
 insert into public.recruiting_jobs (id, organization_id, title, status) values
   ('40000000-0000-0000-0000-0000000c0201', '10000000-0000-0000-0000-0000000c0201', 'Visible', 'open'),
   ('40000000-0000-0000-0000-0000000c0202', '10000000-0000-0000-0000-0000000c0201', 'Confidential', 'open');
@@ -48,6 +48,18 @@ select lives_ok($$select public.recruiting_add_application('10000000-0000-0000-0
 reset role;
 select is((select count(*) from public.recruiting_applications where job_id = '40000000-0000-0000-0000-0000000c0201'),
   1::bigint, 'the visible candidate is reused');
+
+-- Two candidate rows share the address now: a public application still confirms, on the row
+-- already applied to that vacancy.
+insert into public.recruiting_job_postings (id, organization_id, job_id, slug, title, description, published, published_at)
+values ('80000000-0000-0000-0000-0000000c0202', '10000000-0000-0000-0000-0000000c0201', '40000000-0000-0000-0000-0000000c0202',
+  'confidential', 'Confidential', 'Detail', true, now());
+insert into private.recruiting_public_forms (posting_id, questions_version, privacy_version, privacy_notice)
+values ('80000000-0000-0000-0000-0000000c0202', 1, 1, 'Synthetic notice');
+select is(public.recruiting_capture_public_application('b12-func', 'confidential', '90000000-0000-0000-0000-0000000c0209',
+  repeat('d', 64), 'Secret', 'Person', 'secret@example.invalid', 1, 1, true, '{}') ->> 'status', 'check_email', 'capture accepted');
+select is(public.recruiting_confirm_public_application(repeat('d', 64)) ->> 'status', 'confirmed',
+  'confirmation works with two candidate rows for one address');
 
 -- Hire cancels upcoming interviews.
 insert into public.recruiting_interviews (id, organization_id, job_id, application_id, interviewer_user_id, starts_at, duration_minutes, timezone)
