@@ -54,6 +54,10 @@ import { Route as DashboardPayslipsBatchIdRouteImport } from './routes/dashboard
 import { Route as DashboardPayslipsNewRouteImport } from './routes/dashboard.payslips.new'
 import { Route as DashboardPeopleIndexRouteImport } from './routes/dashboard.people.index'
 import { Route as DashboardPeopleEmployeeIdRouteImport } from './routes/dashboard.people.$employeeId'
+import { Route as DashboardRecruitingIndexRouteImport } from './routes/dashboard.recruiting.index'
+import { Route as DashboardRecruitingJobsIndexRouteImport } from './routes/dashboard.recruiting.jobs.index'
+import { Route as DashboardRecruitingJobsNewRouteImport } from './routes/dashboard.recruiting.jobs.new'
+import { Route as DashboardRecruitingJobsJobIdEditRouteImport } from './routes/dashboard.recruiting.jobs.$jobId.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -284,6 +288,30 @@ const DashboardPeopleEmployeeIdRoute =
     path: '/people/$employeeId',
     getParentRoute: () => DashboardRoute,
   } as any)
+const DashboardRecruitingIndexRoute =
+  DashboardRecruitingIndexRouteImport.update({
+    id: '/recruiting/',
+    path: '/recruiting/',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingJobsIndexRoute =
+  DashboardRecruitingJobsIndexRouteImport.update({
+    id: '/recruiting/jobs/',
+    path: '/recruiting/jobs/',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingJobsNewRoute =
+  DashboardRecruitingJobsNewRouteImport.update({
+    id: '/recruiting/jobs/new',
+    path: '/recruiting/jobs/new',
+    getParentRoute: () => DashboardRoute,
+  } as any)
+const DashboardRecruitingJobsJobIdEditRoute =
+  DashboardRecruitingJobsJobIdEditRouteImport.update({
+    id: '/recruiting/jobs/$jobId/edit',
+    path: '/recruiting/jobs/$jobId/edit',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -331,6 +359,10 @@ export interface FileRoutesByFullPath {
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
+  '/dashboard/recruiting/': typeof DashboardRecruitingIndexRoute
+  '/dashboard/recruiting/jobs/new': typeof DashboardRecruitingJobsNewRoute
+  '/dashboard/recruiting/jobs/': typeof DashboardRecruitingJobsIndexRoute
+  '/dashboard/recruiting/jobs/$jobId/edit': typeof DashboardRecruitingJobsJobIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -376,6 +408,10 @@ export interface FileRoutesByTo {
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
   '/dashboard/payslips': typeof DashboardPayslipsIndexRoute
   '/dashboard/people': typeof DashboardPeopleIndexRoute
+  '/dashboard/recruiting': typeof DashboardRecruitingIndexRoute
+  '/dashboard/recruiting/jobs/new': typeof DashboardRecruitingJobsNewRoute
+  '/dashboard/recruiting/jobs': typeof DashboardRecruitingJobsIndexRoute
+  '/dashboard/recruiting/jobs/$jobId/edit': typeof DashboardRecruitingJobsJobIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -424,6 +460,10 @@ export interface FileRoutesById {
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
+  '/dashboard/recruiting/': typeof DashboardRecruitingIndexRoute
+  '/dashboard/recruiting/jobs/new': typeof DashboardRecruitingJobsNewRoute
+  '/dashboard/recruiting/jobs/': typeof DashboardRecruitingJobsIndexRoute
+  '/dashboard/recruiting/jobs/$jobId/edit': typeof DashboardRecruitingJobsJobIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -473,6 +513,10 @@ export interface FileRouteTypes {
     | '/dashboard/people/$employeeId'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
+    | '/dashboard/recruiting/'
+    | '/dashboard/recruiting/jobs/new'
+    | '/dashboard/recruiting/jobs/'
+    | '/dashboard/recruiting/jobs/$jobId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -518,6 +562,10 @@ export interface FileRouteTypes {
     | '/dashboard/people/$employeeId'
     | '/dashboard/payslips'
     | '/dashboard/people'
+    | '/dashboard/recruiting'
+    | '/dashboard/recruiting/jobs/new'
+    | '/dashboard/recruiting/jobs'
+    | '/dashboard/recruiting/jobs/$jobId/edit'
   id:
     | '__root__'
     | '/'
@@ -565,6 +613,10 @@ export interface FileRouteTypes {
     | '/dashboard/people/$employeeId'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
+    | '/dashboard/recruiting/'
+    | '/dashboard/recruiting/jobs/new'
+    | '/dashboard/recruiting/jobs/'
+    | '/dashboard/recruiting/jobs/$jobId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -907,6 +959,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardPeopleEmployeeIdRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/recruiting/': {
+      id: '/dashboard/recruiting/'
+      path: '/recruiting'
+      fullPath: '/dashboard/recruiting/'
+      preLoaderRoute: typeof DashboardRecruitingIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recruiting/jobs/': {
+      id: '/dashboard/recruiting/jobs/'
+      path: '/recruiting/jobs'
+      fullPath: '/dashboard/recruiting/jobs/'
+      preLoaderRoute: typeof DashboardRecruitingJobsIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recruiting/jobs/new': {
+      id: '/dashboard/recruiting/jobs/new'
+      path: '/recruiting/jobs/new'
+      fullPath: '/dashboard/recruiting/jobs/new'
+      preLoaderRoute: typeof DashboardRecruitingJobsNewRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recruiting/jobs/$jobId/edit': {
+      id: '/dashboard/recruiting/jobs/$jobId/edit'
+      path: '/recruiting/jobs/$jobId/edit'
+      fullPath: '/dashboard/recruiting/jobs/$jobId/edit'
+      preLoaderRoute: typeof DashboardRecruitingJobsJobIdEditRouteImport
+      parentRoute: typeof DashboardRoute
+    }
   }
 }
 
@@ -933,6 +1013,10 @@ interface DashboardRouteChildren {
   DashboardPeopleEmployeeIdRoute: typeof DashboardPeopleEmployeeIdRoute
   DashboardPayslipsIndexRoute: typeof DashboardPayslipsIndexRoute
   DashboardPeopleIndexRoute: typeof DashboardPeopleIndexRoute
+  DashboardRecruitingIndexRoute: typeof DashboardRecruitingIndexRoute
+  DashboardRecruitingJobsNewRoute: typeof DashboardRecruitingJobsNewRoute
+  DashboardRecruitingJobsIndexRoute: typeof DashboardRecruitingJobsIndexRoute
+  DashboardRecruitingJobsJobIdEditRoute: typeof DashboardRecruitingJobsJobIdEditRoute
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
@@ -959,6 +1043,10 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardPeopleEmployeeIdRoute: DashboardPeopleEmployeeIdRoute,
   DashboardPayslipsIndexRoute: DashboardPayslipsIndexRoute,
   DashboardPeopleIndexRoute: DashboardPeopleIndexRoute,
+  DashboardRecruitingIndexRoute: DashboardRecruitingIndexRoute,
+  DashboardRecruitingJobsNewRoute: DashboardRecruitingJobsNewRoute,
+  DashboardRecruitingJobsIndexRoute: DashboardRecruitingJobsIndexRoute,
+  DashboardRecruitingJobsJobIdEditRoute: DashboardRecruitingJobsJobIdEditRoute,
 }
 
 const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
