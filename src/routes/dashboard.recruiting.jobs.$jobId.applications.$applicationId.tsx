@@ -56,7 +56,7 @@ function ApplicationDetail() {
   const { jobId, applicationId } = Route.useParams();
   const { session } = Route.useRouteContext();
   const search = Route.useSearch();
-  const { lang } = useT();
+  const { lang, t } = useT();
   const labels = applicationLabels(lang);
   const modules = useModuleAccess();
   const access = modules.recruiting;
@@ -220,7 +220,7 @@ function ApplicationDetail() {
                   to="/dashboard/recruiting/jobs/$jobId/applications/$applicationId/hire"
                   params={{ jobId, applicationId }}
                 >
-                  {lang === "es" ? "Preparar alta" : "Prepare hire"}
+                  {t("ats.hire.title")}
                 </Link>
               </Button>
             )}
@@ -248,9 +248,7 @@ function ApplicationDetail() {
         <TabsList>
           <TabsTrigger value="summary">{labels.summary}</TabsTrigger>
           <TabsTrigger value="activity">{labels.activity}</TabsTrigger>
-          <TabsTrigger value="interviews">
-            {lang === "es" ? "Entrevistas" : "Interviews"}
-          </TabsTrigger>
+          <TabsTrigger value="interviews">{t("ats.interviews.interviews")}</TabsTrigger>
         </TabsList>
         <TabsContent value="summary" className="rounded-lg border p-5">
           <ApplicationCv

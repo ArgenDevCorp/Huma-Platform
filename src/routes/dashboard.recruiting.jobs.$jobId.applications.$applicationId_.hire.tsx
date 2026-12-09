@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n";
+import atsEn from "@/locales/en/ats";
+import atsEs from "@/locales/es/ats";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleKeys } from "@/lib/people/queries";
 import type { HireInput } from "@/lib/people/schemas";
@@ -42,29 +44,7 @@ function HireContent() {
   const { session } = Route.useRouteContext();
   const { lang, t } = useT();
   const labels = applicationLabels(lang);
-  const spanish = lang === "es";
-  const copy = spanish
-    ? {
-        title: "Preparar alta",
-        start: "Abrir asistente de alta",
-        complete: "Alta confirmada",
-        record: "Ver legajo",
-        fileNumber: "Legajo",
-        unavailable: "El alta no está disponible para esta postulación.",
-        conflict:
-          "La postulación cambió. Revisa su etapa actual antes de confirmar el alta nuevamente.",
-        capacity: "La vacante ya completó sus cupos. Puedes regresar a la postulación.",
-      }
-    : {
-        title: "Prepare hire",
-        start: "Open hire wizard",
-        complete: "Hire confirmed",
-        record: "View employee record",
-        fileNumber: "Employee number",
-        unavailable: "Hiring is unavailable for this application.",
-        conflict: "The application changed. Review its current stage before confirming again.",
-        capacity: "The job has no openings left. You can return to the application.",
-      };
+  const copy = (lang === "es" ? atsEs : atsEn).hire;
   const access = useModuleAccess();
   const orgId = session.activeOrganizationId ?? "";
   const validScope = recruitingApplicationInputSchema.safeParse({

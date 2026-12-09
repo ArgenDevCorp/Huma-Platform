@@ -12,6 +12,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n";
+import atsEn from "@/locales/en/ats";
+import atsEs from "@/locales/es/ats";
 import {
   addRecruitingInterviewNoteFn,
   commandRecruitingInterviewFn,
@@ -75,62 +77,8 @@ export function ApplicationInterviews({
   interviewerOptions = [],
 }: Props) {
   const { lang } = useT();
-  const es = lang === "es";
-  const cancel = es ? "Cancelar entrevista" : "Cancel interview";
-  const evaluation = es ? "Enviar evaluación" : "Submit assessment";
-  const labels =
-    lang === "es"
-      ? {
-          notes: "Notas internas",
-          add: "Guardar nota",
-          interviews: "Entrevistas",
-          date: "Fecha y hora local",
-          duration: "Duración en minutos",
-          schedule: "Agendar entrevista",
-          self: "Yo",
-          interviewer: "Entrevistador",
-          teammate: "Integrante",
-          reschedule: "Reprogramar entrevista",
-          previous: "Horario confirmado",
-          cancelEdit: "Volver",
-          conflict: "La entrevista cambió. Revisa el horario confirmado antes de volver a guardar.",
-          review: "Usar la versión actual",
-          invalidTime:
-            "Ingresa una fecha y hora local válida y una duración entre 5 y 240 minutos.",
-          updated: "Entrevista reprogramada.",
-          empty: "Sin actividad registrada",
-          error: "No se pudo completar la operación.",
-          retry: "Reintentar",
-          loading: "Cargando…",
-          calendar: "Descargar calendario",
-          cancelled: "Cancelada",
-          ratings: "Evaluaciones",
-        }
-      : {
-          notes: "Internal notes",
-          add: "Save note",
-          interviews: "Interviews",
-          date: "Local date and time",
-          duration: "Duration in minutes",
-          schedule: "Schedule interview",
-          self: "Me",
-          interviewer: "Interviewer",
-          teammate: "Team member",
-          reschedule: "Reschedule interview",
-          previous: "Confirmed time",
-          cancelEdit: "Back",
-          conflict: "The interview changed. Review the confirmed time before saving again.",
-          review: "Use current version",
-          invalidTime: "Enter a valid local date and time and a duration from 5 to 240 minutes.",
-          updated: "Interview rescheduled.",
-          empty: "No activity recorded",
-          error: "The operation could not be completed.",
-          retry: "Retry",
-          loading: "Loading…",
-          calendar: "Download calendar",
-          cancelled: "Cancelled",
-          ratings: "Assessments",
-        };
+  const labels = (lang === "es" ? atsEs : atsEn).interviews;
+  const { cancel, evaluation } = labels;
   const scope = { orgId, jobId, applicationId };
   const [note, setNote] = useState("");
   const [date, setDate] = useState("");
@@ -453,11 +401,7 @@ export function ApplicationInterviews({
                       variant="outline"
                       disabled={mutation.isPending}
                       onClick={() => {
-                        if (
-                          window.confirm(
-                            es ? "¿Cancelar esta entrevista?" : "Cancel this interview?",
-                          )
-                        )
+                        if (window.confirm(labels.cancelConfirm))
                           mutation.mutate({
                             kind: "cancel",
                             interviewId: row.id,
@@ -490,7 +434,7 @@ export function ApplicationInterviews({
                         }}
                       >
                         <label className="grid gap-1">
-                          {es ? "Puntaje (1 a 5)" : "Score (1 to 5)"}
+                          {labels.score}
                           <input
                             name="score"
                             type="number"
@@ -501,7 +445,7 @@ export function ApplicationInterviews({
                           />
                         </label>
                         <label className="grid gap-1">
-                          {es ? "Comentarios" : "Feedback"}
+                          {labels.feedback}
                           <textarea
                             name="feedback"
                             maxLength={4000}

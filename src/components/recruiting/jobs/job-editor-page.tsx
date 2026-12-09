@@ -73,9 +73,9 @@ type Props = {
 type Draft = { value: JobEditorValue; version?: number };
 
 export function RecruitingJobEditorPage({ session, jobId }: Props) {
-  const { lang } = useT();
+  const { lang, t } = useT();
   const labels = lang === "es" ? es : en;
-  const retry = lang === "es" ? "Reintentar" : "Try again";
+  const retry = t("ats.common.retry");
   const navigate = useNavigate();
   const access = useModuleAccess().recruiting;
   const orgId = session.activeOrganizationId ?? "";
@@ -125,16 +125,11 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
       ignoreBlocker: true,
     });
   let viewError: string | undefined;
-  if (!orgId || revoked || (jobId ? !canRead : !editable))
-    viewError = lang === "es" ? "Recurso no disponible." : "Resource unavailable.";
+  if (!orgId || revoked || (jobId ? !canRead : !editable)) viewError = t("ats.common.unavailable");
   else if (detail.isError) {
     const code = peopleErrorCode(detail.error);
     viewError =
-      code === "not_found" || code === "forbidden"
-        ? lang === "es"
-          ? "Recurso no disponible."
-          : "Resource unavailable."
-        : labels.error;
+      code === "not_found" || code === "forbidden" ? t("ats.common.unavailable") : labels.error;
   }
   if (viewError)
     return (

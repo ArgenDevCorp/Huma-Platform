@@ -36,7 +36,7 @@ export const atsJobs = {
   refreshing: "Actualizando vacantes…",
   empty: "Todavía no hay vacantes en esta vista.",
   noMatches: "No hay vacantes que coincidan con los filtros.",
-  forbidden: "No tienes acceso a las vacantes en esta empresa.",
+  forbidden: "No tenés acceso a las vacantes en esta empresa.",
   listError: "No pudimos cargar las vacantes.",
   retry: "Reintentar",
   more: "Cargar más",
