@@ -14,3 +14,18 @@ La configuración interna `private.recruiting_settings.retention_days` acepta de
 | B3        | `stored_files` de área `recruiting` y objetos del bucket `org-files`                                                                                                              | CV actual y reemplazados. La eliminación futura debe verificar la pertenencia, el vínculo y la ruta, y tratar la eliminación del objeto como recuperable |
 
 Esta ficha entrega selección sin escrituras, sin cron ni cambios en exportación. Antes de cualquier limpieza efectiva se requiere revalidar estado y alcance en la transacción correspondiente, preservar el legajo vinculado y completar el inventario de las fases que se integren después.
+
+## Desde la revisión del piloto (migración `20270123000900`)
+
+- Sin plazo propio la empresa usa el plazo por defecto de **365 días**
+  (`private.recruiting_default_retention_days()`); ya no hay "sin plazo = no se borra". Owners y
+  admins eligen entre 30 y 3650 días en Configuración → Selección.
+- Un candidato con una postulación activa **o contratada** nunca entra en la selección.
+- `public.recruiting_purge_expired(limit)` (solo rol de servicio) borra los candidatos vencidos
+  de todas las empresas que usaron Selección, con el piloto prendido o apagado. Sus
+  postulaciones, historial, notas, entrevistas, respuestas del formulario y filas de CV se van
+  en cascada; los objetos de CV pasan a `private.recruiting_object_trash`. El cron
+  `recruiting.purge_expired` corre todos los días a las 04:23 UTC y vacía la papelera solo con
+  los objetos que Storage confirmó. La auditoría guarda cantidades, nunca datos.
+- Pedidos de una persona por correo: `public.recruiting_subject_export` y
+  `public.recruiting_subject_delete` (owners y admins) cubren todas sus filas de candidato.

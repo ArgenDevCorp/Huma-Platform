@@ -137,3 +137,64 @@ según la referencia del 2026-11-03 (verificarlos antes de decidir):
 8. ¿IA sí o no? ¿Con qué proveedor?
 9. ¿El ATS está incluido en algún plan o es un add-on?
 10. ¿El portal tiene que estar en inglés además de español?
+
+## Estado: piloto (PR #128, rama `feat/b12-ats-pilot`)
+
+El piloto está construido con el flag apagado por empresa (`private.recruiting_settings.enabled`,
+lo activa HUMA). Los planes de Codex que guiaron el trabajo quedan en [`b12/`](./b12/):
+plan de ejecución, tareas del ATS completo, pantallas, auditoría y el bloque posterior de API y
+PDA.
+
+**Decisiones tuyas aplicadas**
+
+1. **API v1, credenciales y PDA salen de este PR** y pasan al bloque posterior (rama
+   `feat/b12-api-pda`, tareas en [`b12/B12-tareas-piloto-api-pda.md`](./b12/B12-tareas-piloto-api-pda.md)).
+   Sus migraciones se vuelven a numerar cuando se retomen.
+2. **Motivos de rechazo: lista fija por empresa + nota interna.** Por defecto: perfil no se
+   ajusta, experiencia insuficiente, expectativa salarial fuera de rango, retiró postulación o
+   aceptó otra oferta, no se presentó a la entrevista, posición cubierta con otro candidato y
+   otro. El código es obligatorio al rechazar y queda en `recruiting_application_history.reason_code`
+   (indexado para analítica). La nota es opcional, con el aviso "No escribas datos personales ni
+   opiniones sobre la persona". Los motivos libres que ya existían pasaron a nota con código
+   `other`. Owners y admins renombran, ordenan, desactivan o agregan motivos en Configuración.
+3. **Antivirus:** ClamAV con el adaptador de B10 C3, sin infraestructura nueva. Los CV siguen la
+   misma regla que el resto de los archivos: solo `pending` e `infected` bloquean la descarga;
+   sin escáner quedan `not_scanned` y se descargan como adjunto. **La subida anónima de CV desde
+   el portal sigue cerrada** hasta configurar el escáner. Queda pendiente la estimación de costo
+   con Cloudflare Containers (ver `PENDIENTES-USUARIO.md`).
+
+**Qué se hizo en la revisión**
+
+- Owners y admins ven y editan todas las vacantes; el equipo de una vacante solo se arma con
+  miembros habilitados para Selección; resumen por vacante (cupos, activas, nuevas, responsable).
+- Borrar una empresa borra su Selección (antes fallaba por claves foráneas).
+- Tope propio para el mail de verificación de postulaciones públicas (por empresa, aviso y
+  dirección), sin consumir el cupo diario de la empresa.
+- Funcionales y bajos: sin revelar postulaciones a vacantes confidenciales al cargar por mail
+  (L1), slug ocupado con respuesta genérica, límite por IP y 404 en el portal (L3), cerrar una
+  vacante despublica el aviso, contratar cancela las entrevistas futuras, el alta usa el mismo
+  control que el resto del ATS, mails con empresa, vacante, sede y hora en la zona de la
+  entrevista.
+- Formulario público editable por vacante (preguntas y aviso de privacidad versionados) y
+  respuestas visibles en la postulación.
+- Configuración de Selección (owners y admins): portal, postulación pública, correo al rechazar
+  (apagado por defecto, nunca dice el motivo), retención y motivos de rechazo.
+- Retención real: un cron diario borra a quien no tiene postulaciones activas ni fue contratado,
+  pasado el plazo (365 días si la empresa no eligió otro). Los objetos de CV pasan por una
+  papelera que solo se vacía cuando Storage confirma.
+- Pedidos de datos personales: descargar o borrar todo lo de un correo (todas sus filas).
+- Mis entrevistas, títulos de página, autor en notas y evaluaciones, voseo y textos en el
+  catálogo.
+
+**Diferido, con motivo**
+
+- Lectura de la postulación para entrevistadores fuera del equipo de la vacante: cambia el
+  modelo de acceso; hoy ven la entrevista en Mis entrevistas sin abrir la postulación.
+- Preset de permisos "RR.HH." con Selección: la decisión vigente es otorgar Selección de forma
+  explícita; se revisa al salir del piloto.
+- Loaders SSR del dashboard: las pantallas del ATS cargan del lado del cliente como el resto del
+  dashboard; solo el portal público tiene loaders (ya los tenía).
+- Campos de área, sede y responsable en el editor de vacantes y el breadcrumb de la postulación:
+  mejoras de UX sin impacto en datos, para la próxima iteración.
+- Textos legales (aviso de privacidad modelo, plazo de retención, correo de rechazo): se
+  revisan con el abogado en B10.
