@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PublicApplyConfirmation } from "@/components/recruiting/careers/apply/public-apply-confirmation";
 import { useT } from "@/lib/i18n";
 import {
   confirmPublicApplicationFn,
   inspectPublicApplicationFn,
+  resendPublicApplicationFn,
 } from "@/lib/recruiting-public-apply.functions";
 import { confirmationState } from "@/lib/recruiting/public-apply-view";
 
@@ -41,7 +42,25 @@ function ConfirmRoute() {
 function ConfirmPage({ token }: { token: string }) {
   const initial = Route.useLoaderData();
   const [state, setState] = useState(initial);
+  const [resendCooldown, setResendCooldown] = useState<{
+    deadline?: number;
+    retryAfterSeconds?: number;
+  }>();
   const { lang } = useT();
+
+  const deadline = resendCooldown?.deadline;
+  useEffect(() => {
+    if (deadline === undefined || state.kind !== "ready") return;
+    const timer = window.setInterval(() => {
+      const remaining = Math.ceil((deadline - Date.now()) / 1000);
+      if (remaining <= 0) {
+        setResendCooldown(undefined);
+      } else {
+        setResendCooldown({ deadline, retryAfterSeconds: remaining });
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [deadline, state.kind]);
 
   async function confirm() {
     setState({ kind: "confirming" });
@@ -53,11 +72,42 @@ function ConfirmPage({ token }: { token: string }) {
     }
   }
 
+  async function resend() {
+    if (state.kind !== "ready" || (deadline !== undefined && deadline > Date.now())) return;
+    setResendCooldown(undefined);
+    const response = await resendPublicApplicationFn({ data: { token } });
+    switch (response.status) {
+      case "check_email":
+        setState({ kind: "check_email", reemitted: true });
+        return;
+      case "rate_limited": {
+        const seconds = response.retryAfterSeconds;
+        if (typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0) {
+          setResendCooldown({
+            deadline: Date.now() + seconds * 1000,
+            retryAfterSeconds: Math.ceil(seconds),
+          });
+        } else {
+          setResendCooldown({});
+        }
+        return;
+      }
+      case "job_closed":
+      case "link_unavailable":
+        setState({ kind: response.status });
+        return;
+      case "unavailable":
+        throw new Error("unavailable");
+    }
+  }
+
   return (
     <PublicApplyConfirmation
       locale={lang}
       state={state}
       onConfirm={confirm}
+      onResend={state.kind === "ready" ? resend : undefined}
+      resendCooldown={resendCooldown}
       onRetryView={async () => setState(await inspect(token))}
     />
   );

@@ -35,3 +35,10 @@ export const confirmPublicApplicationFn = createServerFn({ method: "POST" })
     const { confirmApplication } = await import("@/server/recruiting/public-apply");
     return confirmApplication(data.token);
   });
+
+export const resendPublicApplicationFn = createServerFn({ method: "POST" })
+  .validator((input: z.input<typeof tokenInput>) => tokenInput.parse(input))
+  .handler(async ({ data }) => {
+    const { resendApplication } = await import("@/server/recruiting/public-apply");
+    return resendApplication(data.token);
+  });

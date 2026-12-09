@@ -168,3 +168,34 @@ async function resolveApplicationLink(token: string, confirm: boolean) {
 
 export const inspectApplication = (token: string) => resolveApplicationLink(token, false);
 export const confirmApplication = (token: string) => resolveApplicationLink(token, true);
+
+export async function resendApplication(token: string) {
+  preventCaching();
+  try {
+    const db = createAdminClient();
+    const subject = await hashIp(clientIp(), serverEnv.linkSigningSecret);
+    if (!(await consumeRateLimit(db, "careers.resend", subject, [{ max: 5, windowSeconds: 60 }]))) {
+      return { status: "rate_limited", retryAfterSeconds: 60 } as const;
+    }
+    const replacement = await newDerivedLink("recruiting_public_apply");
+    const { data, error } = await db.rpc("recruiting_rotate_public_application_token_with_mail", {
+      p_token_hash: await hashLinkToken(token),
+      p_new_token_hash: replacement.tokenHash,
+      p_nonce: replacement.nonce,
+    });
+    if (error) return unavailable;
+    const result = status.parse(data);
+    switch (result.status) {
+      case "check_email":
+      case "link_unavailable":
+      case "job_closed":
+        return { status: result.status };
+      case "rate_limited":
+        return { status: result.status, retryAfterSeconds: result.retryAfter ?? 60 };
+      default:
+        return unavailable;
+    }
+  } catch {
+    return unavailable;
+  }
+}

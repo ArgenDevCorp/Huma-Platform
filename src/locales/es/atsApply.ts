@@ -53,7 +53,7 @@ export const atsApply = {
   confirmedBody: "Si la empresa necesita coordinar el próximo paso, te contactará por correo.",
   unavailable: "Enlace no disponible",
   unavailableBody:
-    "Este enlace no se puede usar. Si la vacante sigue abierta, solicita otro enlace o vuelve a postularte.",
+    "Este enlace no se puede usar. Si la vacante sigue abierta, puedes volver a postularte desde el aviso.",
   confirmationClosed: "La vacante cerró antes de que se confirmara tu postulación.",
   retry: "Reintentar",
   retryEmail: "Volver a revisar el correo",

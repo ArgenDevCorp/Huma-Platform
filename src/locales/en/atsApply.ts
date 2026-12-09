@@ -54,7 +54,7 @@ export const atsApply = {
   confirmedBody: "The employer will contact you by email if they need to arrange the next step.",
   unavailable: "Link unavailable",
   unavailableBody:
-    "This link can't be used. If the job is still open, request another link or apply again.",
+    "This link can't be used. If the job is still open, you can apply again from the job posting.",
   confirmationClosed: "The job closed before your application was confirmed.",
   retry: "Try again",
   retryEmail: "Check your email again",

@@ -26,6 +26,7 @@ export type PublicApplyConfirmationProps = {
   jobHref?: string;
   onConfirm?: () => Promise<void>;
   onResend?: () => Promise<void>;
+  resendCooldown?: { retryAfterSeconds?: number };
   onRetryView?: () => Promise<void>;
 };
 
@@ -36,6 +37,7 @@ export function PublicApplyConfirmation({
   jobHref,
   onConfirm,
   onResend,
+  resendCooldown,
   onRetryView,
 }: PublicApplyConfirmationProps) {
   const labels = applyLabels(locale);
@@ -44,10 +46,7 @@ export function PublicApplyConfirmation({
   const [pending, setPending] = useState<"confirm" | "resend" | "view">();
   const [failure, setFailure] = useState(false);
   const stateKind = state.kind;
-  const retryAfter =
-    stateKind === "check_email" || stateKind === "link_unavailable"
-      ? state.retryAfterSeconds
-      : undefined;
+  const retryAfter = resendCooldown?.retryAfterSeconds;
   useEffect(() => {
     heading.current?.focus();
     setFailure(false);
@@ -80,9 +79,7 @@ export function PublicApplyConfirmation({
             : stateKind === "failed"
               ? labels.tryAgain
               : labels.confirm;
-  const canResend = Boolean(
-    onResend && (stateKind === "check_email" || stateKind === "link_unavailable"),
-  );
+  const canResend = Boolean(onResend && stateKind === "ready");
   const busy = Boolean(pending || stateKind === "confirming");
   const date =
     stateKind === "confirmed" && state.confirmedAt ? new Date(state.confirmedAt) : undefined;
@@ -183,6 +180,11 @@ export function PublicApplyConfirmation({
           >
             {pending === "resend" ? labels.resending : labels.resend}
           </Button>
+          {resendCooldown && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {labels.rateLimited}
+            </p>
+          )}
           {retryAfter !== undefined && retryAfter > 0 && (
             <p className="text-sm text-muted-foreground">
               {labels.resendWait.replace("{seconds}", String(Math.ceil(retryAfter)))}
