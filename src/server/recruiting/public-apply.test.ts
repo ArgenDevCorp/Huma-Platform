@@ -130,14 +130,30 @@ describe("public apply", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("caps verification mails per IP and day, not only per minute and hour", async () => {
+  it("caps verification mails per IP, company and day once the captcha passes", async () => {
     rpc.mockResolvedValue({ data: { status: "check_email" }, error: null });
     await captureApplication(form());
     expect(consumeRateLimit).toHaveBeenCalledWith(
       expect.anything(),
-      "careers.apply",
+      "careers.apply.mail",
       "f".repeat(64),
-      expect.arrayContaining([{ max: 20, windowSeconds: 86400 }]),
+      [{ max: 20, windowSeconds: 86400 }],
     );
+
+    consumeRateLimit.mockClear();
+    verifyTurnstile.mockResolvedValueOnce({ ok: false });
+    await expect(captureApplication(form())).resolves.toEqual({ status: "captcha_error" });
+    expect(consumeRateLimit).not.toHaveBeenCalledWith(
+      expect.anything(),
+      "careers.apply.mail",
+      expect.anything(),
+      expect.anything(),
+    );
+
+    consumeRateLimit.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await expect(captureApplication(form())).resolves.toEqual({
+      status: "rate_limited",
+      retryAfterSeconds: 3600,
+    });
   });
 });

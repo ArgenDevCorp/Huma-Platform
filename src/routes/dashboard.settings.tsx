@@ -46,7 +46,10 @@ function Section({
   );
 }
 
-/** B12: shown to owners and admins only while the recruiting pilot is on for the company. */
+/**
+ * B12: owners and admins only. With the pilot off the section shows only the data requests,
+ * and only while the company still has Selección data.
+ */
 function RecruitingSettingsBlock({ orgId, userId }: { orgId: string; userId: string }) {
   const { t } = useT();
   return (

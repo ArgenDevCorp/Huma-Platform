@@ -76,11 +76,12 @@ function captchaConfig() {
 }
 
 /**
- * Verification mails per sender IP and 24-hour window, on top of the per-minute and
+ * Verification mails per sender IP, company and 24-hour window, on top of the per-minute and
  * per-hour limits: the daily caps per posting and per company in the database are shared, so
- * one sender must not be able to fill them alone (review round 3).
+ * one sender must not be able to fill them alone (review round 3). Counted only after the
+ * captcha passes, and per company so a shared IP is not locked out everywhere.
  */
-const MAIL_RULES_PER_IP_DAY = { max: 20, windowSeconds: 86400 };
+const MAIL_RULE_PER_IP_DAY = { max: 20, windowSeconds: 86400 };
 
 export async function getDefinition(orgSlug: string, jobSlug: string) {
   preventCaching();
@@ -135,7 +136,6 @@ export async function captureApplication(form: FormData) {
       !(await consumeRateLimit(db, "careers.apply", ipHash, [
         { max: 10, windowSeconds: 60 },
         { max: 60, windowSeconds: 3600 },
-        MAIL_RULES_PER_IP_DAY,
       ]))
     ) {
       return { status: "rate_limited", retryAfterSeconds: 60 } as const;
@@ -147,6 +147,10 @@ export async function captureApplication(form: FormData) {
       remoteIp: ip,
     });
     if (!verification.ok) return { status: "captcha_error" } as const;
+    const mailSubject = await hashIp(`${ip ?? ""}#${payload.orgSlug}`, serverEnv.linkSigningSecret);
+    if (!(await consumeRateLimit(db, "careers.apply.mail", mailSubject, [MAIL_RULE_PER_IP_DAY]))) {
+      return { status: "rate_limited", retryAfterSeconds: 3600 } as const;
+    }
 
     const link = await newDerivedLink("recruiting_public_apply");
     const { data, error } = await db.rpc("recruiting_capture_public_application_with_mail", {
@@ -200,7 +204,7 @@ export async function resendApplication(token: string) {
     if (
       !(await consumeRateLimit(db, "careers.resend", subject, [
         { max: 5, windowSeconds: 60 },
-        MAIL_RULES_PER_IP_DAY,
+        MAIL_RULE_PER_IP_DAY,
       ]))
     ) {
       return { status: "rate_limited", retryAfterSeconds: 60 } as const;
