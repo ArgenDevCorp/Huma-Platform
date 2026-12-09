@@ -154,6 +154,17 @@ export default {
     cancel: "Cancel",
     confirm: "Delete permanently",
   },
+  myInterviews: {
+    title: "My interviews",
+    description: "Interviews assigned to you: upcoming ones and those of the last 14 days.",
+    backToJobs: "View jobs",
+    error: "Your interviews could not be loaded.",
+    empty: "You have no interviews assigned.",
+    minutes: "{minutes} min",
+    evaluated: "Assessed",
+    open: "Open application",
+    noAccess: "Ask for access to the job to see the application.",
+  },
   careers: {
     openings: "Open positions",
     portal: "Careers portal",

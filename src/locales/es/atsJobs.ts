@@ -1,6 +1,7 @@
 export const atsJobs = {
   title: "Vacantes",
   create: "Nueva vacante",
+  myInterviews: "Mis entrevistas",
   scope: "Alcance",
   assigned: "Mis vacantes",
   all: "Todas las que puedo ver",

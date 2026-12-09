@@ -58,6 +58,7 @@ import { Route as DashboardPayslipsNewRouteImport } from './routes/dashboard.pay
 import { Route as DashboardPeopleIndexRouteImport } from './routes/dashboard.people.index'
 import { Route as DashboardPeopleEmployeeIdRouteImport } from './routes/dashboard.people.$employeeId'
 import { Route as DashboardRecruitingIndexRouteImport } from './routes/dashboard.recruiting.index'
+import { Route as DashboardRecruitingInterviewsRouteImport } from './routes/dashboard.recruiting.interviews'
 import { Route as CareersOrgSlugJobSlugApplyRouteImport } from './routes/careers.$orgSlug.$jobSlug_.apply'
 import { Route as DashboardRecruitingJobsIndexRouteImport } from './routes/dashboard.recruiting.jobs.index'
 import { Route as DashboardRecruitingJobsNewRouteImport } from './routes/dashboard.recruiting.jobs.new'
@@ -316,6 +317,12 @@ const DashboardRecruitingIndexRoute =
     path: '/recruiting/',
     getParentRoute: () => DashboardRoute,
   } as any)
+const DashboardRecruitingInterviewsRoute =
+  DashboardRecruitingInterviewsRouteImport.update({
+    id: '/recruiting/interviews',
+    path: '/recruiting/interviews',
+    getParentRoute: () => DashboardRoute,
+  } as any)
 const CareersOrgSlugJobSlugApplyRoute =
   CareersOrgSlugJobSlugApplyRouteImport.update({
     id: '/careers/$orgSlug/$jobSlug_/apply',
@@ -405,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
   '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/recruiting/interviews': typeof DashboardRecruitingInterviewsRoute
   '/careers/$orgSlug/': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
@@ -461,6 +469,7 @@ export interface FileRoutesByTo {
   '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
   '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/recruiting/interviews': typeof DashboardRecruitingInterviewsRoute
   '/careers/$orgSlug': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips': typeof DashboardPayslipsIndexRoute
   '/dashboard/people': typeof DashboardPeopleIndexRoute
@@ -520,6 +529,7 @@ export interface FileRoutesById {
   '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
   '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
+  '/dashboard/recruiting/interviews': typeof DashboardRecruitingInterviewsRoute
   '/careers/$orgSlug/': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
@@ -580,6 +590,7 @@ export interface FileRouteTypes {
     | '/dashboard/payslips/$batchId'
     | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/recruiting/interviews'
     | '/careers/$orgSlug/'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
@@ -636,6 +647,7 @@ export interface FileRouteTypes {
     | '/dashboard/payslips/$batchId'
     | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/recruiting/interviews'
     | '/careers/$orgSlug'
     | '/dashboard/payslips'
     | '/dashboard/people'
@@ -694,6 +706,7 @@ export interface FileRouteTypes {
     | '/dashboard/payslips/$batchId'
     | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
+    | '/dashboard/recruiting/interviews'
     | '/careers/$orgSlug/'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
@@ -1079,6 +1092,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRecruitingIndexRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/recruiting/interviews': {
+      id: '/dashboard/recruiting/interviews'
+      path: '/recruiting/interviews'
+      fullPath: '/dashboard/recruiting/interviews'
+      preLoaderRoute: typeof DashboardRecruitingInterviewsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/careers/$orgSlug/$jobSlug_/apply': {
       id: '/careers/$orgSlug/$jobSlug_/apply'
       path: '/careers/$orgSlug/$jobSlug/apply'
@@ -1152,6 +1172,7 @@ interface DashboardRouteChildren {
   DashboardPayslipsBatchIdRoute: typeof DashboardPayslipsBatchIdRoute
   DashboardPayslipsNewRoute: typeof DashboardPayslipsNewRoute
   DashboardPeopleEmployeeIdRoute: typeof DashboardPeopleEmployeeIdRoute
+  DashboardRecruitingInterviewsRoute: typeof DashboardRecruitingInterviewsRoute
   DashboardPayslipsIndexRoute: typeof DashboardPayslipsIndexRoute
   DashboardPeopleIndexRoute: typeof DashboardPeopleIndexRoute
   DashboardRecruitingIndexRoute: typeof DashboardRecruitingIndexRoute
@@ -1185,6 +1206,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardPayslipsBatchIdRoute: DashboardPayslipsBatchIdRoute,
   DashboardPayslipsNewRoute: DashboardPayslipsNewRoute,
   DashboardPeopleEmployeeIdRoute: DashboardPeopleEmployeeIdRoute,
+  DashboardRecruitingInterviewsRoute: DashboardRecruitingInterviewsRoute,
   DashboardPayslipsIndexRoute: DashboardPayslipsIndexRoute,
   DashboardPeopleIndexRoute: DashboardPeopleIndexRoute,
   DashboardRecruitingIndexRoute: DashboardRecruitingIndexRoute,

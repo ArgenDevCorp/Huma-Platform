@@ -3,6 +3,7 @@ import type { atsJobs as spanishJobs } from "../es/atsJobs";
 export const atsJobs = {
   title: "Jobs",
   create: "New job",
+  myInterviews: "My interviews",
   scope: "Scope",
   assigned: "My jobs",
   all: "All jobs I can see",

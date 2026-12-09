@@ -273,14 +273,21 @@ export function JobList({
         <h1 id={titleId} className="text-2xl font-semibold tracking-tight">
           {labels.title}
         </h1>
-        {state !== "forbidden" && createHref && (
-          <Button asChild>
-            <a href={createHref}>
-              <Plus aria-hidden="true" />
-              {labels.create}
-            </a>
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {state !== "forbidden" && (
+            <Button asChild variant="outline">
+              <a href="/dashboard/recruiting/interviews">{labels.myInterviews}</a>
+            </Button>
+          )}
+          {state !== "forbidden" && createHref && (
+            <Button asChild>
+              <a href={createHref}>
+                <Plus aria-hidden="true" />
+                {labels.create}
+              </a>
+            </Button>
+          )}
+        </div>
       </header>
       {state !== "forbidden" && (
         <div className="space-y-3">

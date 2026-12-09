@@ -155,6 +155,17 @@ export default {
     cancel: "Cancelar",
     confirm: "Borrar definitivamente",
   },
+  myInterviews: {
+    title: "Mis entrevistas",
+    description: "Las entrevistas que tenés asignadas: las próximas y las de los últimos 14 días.",
+    backToJobs: "Ver vacantes",
+    error: "No se pudieron cargar tus entrevistas.",
+    empty: "No tenés entrevistas asignadas.",
+    minutes: "{minutes} min",
+    evaluated: "Evaluada",
+    open: "Abrir postulación",
+    noAccess: "Pedí acceso a la vacante para ver la postulación.",
+  },
   careers: {
     openings: "Vacantes abiertas",
     portal: "Portal de empleos",
