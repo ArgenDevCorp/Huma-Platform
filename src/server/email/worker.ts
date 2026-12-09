@@ -4,7 +4,7 @@
  * transport → mark. Logs carry only the outbox id, kind and error code (no PII).
  */
 import { acceptInviteLink } from "../invitations/tokens";
-import { deriveLinkToken, type LinkPurpose } from "../links";
+import { deriveLinkToken, hashLinkToken, type LinkPurpose } from "../links";
 import { deriveSignatureOtp } from "../links/otp";
 import type { AppEnv } from "../env";
 import { renderContextSchema, type OutboxRow, type RenderContext } from "./context";
@@ -70,6 +70,9 @@ export function linkUrlFor(purpose: LinkPurpose, appUrl: string, token: string):
   if (purpose === "pulse") {
     return new URL(`/p/${encodeURIComponent(token)}`, appUrl).toString();
   }
+  if (purpose === "recruiting_public_apply") {
+    return new URL(`/careers/confirm/${encodeURIComponent(token)}`, appUrl).toString();
+  }
   throw new Error("link_purpose_unsupported");
 }
 
@@ -97,6 +100,12 @@ function rowLink(
   row: OutboxRow,
   ctx: RenderContext,
 ): { ok: true; link: { purpose: LinkPurpose; nonce: string } | null } | { ok: false } {
+  if (row.kind === "recruiting_apply_verification") {
+    const link = ctx.link;
+    return ctx.kind === row.kind && link?.purpose === "recruiting_public_apply"
+      ? { ok: true, link: { purpose: link.purpose, nonce: link.nonce } }
+      : { ok: false };
+  }
   if (!row.link_id) return { ok: true, link: null };
   const link = ctx.link;
   const purpose = link?.purpose as LinkPurpose | undefined;
@@ -155,6 +164,10 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
     await deps.queue.markSuppressed(row.id, "suppressed", "interview_superseded");
     return "suppressed";
   }
+  if (row.kind === "recruiting_apply_verification" && ctx.params.superseded === true) {
+    await deps.queue.markSuppressed(row.id, "suppressed", "apply_link_unavailable");
+    return "suppressed";
+  }
 
   // Org mail sandbox (test companies): checked before the environment guards so the copy is
   // kept even for demo addresses. The org allowlist never widens delivery: allowlisted
@@ -195,7 +208,14 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
       return fail(deps, row, "link_secret_missing", false);
     }
     try {
-      linkUrl = linkUrlFor(purpose, deps.appUrl, await deriveLinkToken(secret, purpose, nonce));
+      const token = await deriveLinkToken(secret, purpose, nonce);
+      if (
+        purpose === "recruiting_public_apply" &&
+        (await hashLinkToken(token)) !== ctx.params.tokenHash
+      ) {
+        return fail(deps, row, "link_invalid", true);
+      }
+      linkUrl = linkUrlFor(purpose, deps.appUrl, token);
     } catch {
       return fail(deps, row, "link_invalid", true);
     }

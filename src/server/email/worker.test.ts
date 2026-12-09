@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { deriveLinkToken } from "../links";
+import { deriveLinkToken, hashLinkToken } from "../links";
 import type { OutboxRow } from "./context";
 import type { OutboxQueue } from "./queue";
 import type { Transport } from "./transport";
@@ -84,6 +84,78 @@ describe("linkUrlFor", () => {
 });
 
 describe("processRow", () => {
+  const applyRow = row({
+    kind: "recruiting_apply_verification",
+    link_id: null,
+    link_table: null,
+    link_purpose: null,
+    idempotency_key: "recruiting.apply:application-capture-id:1",
+  });
+
+  it("derives a portal verification URL from the nonce and hash", async () => {
+    const token = await deriveLinkToken(SECRET, "recruiting_public_apply", NONCE);
+    const ctx = {
+      kind: "recruiting_apply_verification",
+      recipient: { locale: "es" },
+      params: { tokenHash: await hashLinkToken(token) },
+      link: {
+        purpose: "recruiting_public_apply",
+        nonce: NONCE,
+        expiresAt: "2030-01-12T00:00:00Z",
+      },
+    };
+    const q = fakeQueue(ctx);
+    const send = vi.fn<Transport["send"]>().mockResolvedValue({ ok: true, messageId: "m_apply" });
+    expect(await processRow(deps(q, { name: "resend", send }), applyRow)).toBe("sent");
+    expect(send.mock.calls[0][0].html).toContain(`/careers/confirm/${token}`);
+    expect(send.mock.calls[0][0].html).not.toContain(NONCE);
+    expect(q.markSent).toHaveBeenCalledWith("o1", "m_apply");
+  });
+
+  it("suppresses rotated verification links and blocks mismatched hashes", async () => {
+    const send = vi.fn<Transport["send"]>();
+    const superseded = fakeQueue({
+      kind: "recruiting_apply_verification",
+      params: { superseded: true },
+    });
+    expect(await processRow(deps(superseded, { name: "resend", send }), applyRow)).toBe(
+      "suppressed",
+    );
+    expect(superseded.markSuppressed).toHaveBeenCalledWith(
+      "o1",
+      "suppressed",
+      "apply_link_unavailable",
+    );
+
+    const mismatch = fakeQueue({
+      kind: "recruiting_apply_verification",
+      params: { tokenHash: "a".repeat(64) },
+      link: { purpose: "recruiting_public_apply", nonce: NONCE },
+    });
+    expect(await processRow(deps(mismatch, { name: "resend", send }), applyRow)).toBe("failed");
+    expect(mismatch.markFailed).toHaveBeenCalledWith("o1", "link_invalid", true);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps the verification token out of a sandbox copy", async () => {
+    const token = await deriveLinkToken(SECRET, "recruiting_public_apply", NONCE);
+    const q = fakeQueue(
+      {
+        kind: "recruiting_apply_verification",
+        params: { tokenHash: await hashLinkToken(token) },
+        link: { purpose: "recruiting_public_apply", nonce: NONCE },
+      },
+      [],
+      { enabled: true, allowlist: [] },
+    );
+    const send = vi.fn<Transport["send"]>();
+    expect(await processRow(deps(q, { name: "resend", send }), applyRow)).toBe("suppressed");
+    const [, , text] = q.markSandboxed.mock.calls[0];
+    expect(text).toContain("/enlace-simulado");
+    expect(text).not.toContain(token);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   const interviewId = "10000000-0000-4000-8000-000000000001";
   const interviewRow = row({
     kind: "recruiting_interview",

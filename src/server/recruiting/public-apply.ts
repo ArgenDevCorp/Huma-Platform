@@ -1,0 +1,170 @@
+import { z } from "zod";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import { serverEnv } from "@/server/env";
+import { hashLinkToken, newDerivedLink } from "@/server/links";
+import { clientIp } from "@/server/request-ip";
+import { consumeRateLimit, hashIp } from "@/server/security/rate-limit";
+import { resolveTurnstileConfig, verifyTurnstile } from "@/server/security/turnstile";
+import { createAdminClient } from "@/server/supabase";
+
+const slug = z
+  .string()
+  .max(120)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+const input = z.object({
+  orgSlug: slug,
+  jobSlug: slug,
+  requestId: z.string().uuid(),
+  firstName: z.string().min(1).max(120),
+  lastName: z.string().min(1).max(120),
+  email: z.string().email().max(254),
+  questionsVersion: z.coerce.number().int().positive(),
+  privacyVersion: z.coerce.number().int().positive(),
+  privacyAccepted: z.enum(["true", "false"]).transform((value) => value === "true"),
+  turnstileToken: z.string().max(2048).optional(),
+  answers: z.record(z.union([z.string().max(4000), z.boolean(), z.null()])),
+});
+
+const definition = z.object({
+  questionsVersion: z.number().int().positive(),
+  privacyVersion: z.number().int().positive(),
+  privacyNotice: z.string(),
+  questions: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      required: z.boolean(),
+      type: z.enum(["short_text", "long_text", "single_choice", "yes_no"]),
+      options: z.array(z.string()).optional(),
+    }),
+  ),
+});
+
+const status = z.object({
+  status: z.enum([
+    "check_email",
+    "ready",
+    "confirmed",
+    "link_unavailable",
+    "job_closed",
+    "invalid",
+    "form_changed",
+    "request_conflict",
+    "rate_limited",
+    "unavailable",
+  ]),
+  fields: z.record(z.string()).optional(),
+  retryAfter: z.number().int().positive().optional(),
+  confirmedAt: z.string().optional(),
+  jobTitle: z.string().optional(),
+  organizationName: z.string().optional(),
+});
+const unavailable = { status: "unavailable" } as const;
+
+function preventCaching() {
+  setResponseHeader("Cache-Control", "private, no-store");
+  setResponseHeader("Referrer-Policy", "no-referrer");
+  setResponseHeader("X-Robots-Tag", "noindex, nofollow");
+}
+
+function captchaConfig() {
+  return resolveTurnstileConfig({
+    appEnv: serverEnv.appEnv,
+    siteKey: serverEnv.turnstileSiteKey,
+    secretKey: serverEnv.turnstileSecretKey,
+  });
+}
+
+export async function getDefinition(orgSlug: string, jobSlug: string) {
+  preventCaching();
+  const config = captchaConfig();
+  if (config.status !== "enabled") return null;
+  const { data, error } = await createAdminClient().rpc("recruiting_public_apply_definition", {
+    p_org_slug: orgSlug,
+    p_job_slug: jobSlug,
+  });
+  if (error || !data) return null;
+  const parsed = definition.safeParse(data);
+  return parsed.success ? { ...parsed.data, turnstileSiteKey: config.siteKey } : null;
+}
+
+export async function captureApplication(form: FormData) {
+  preventCaching();
+  const fields = Object.fromEntries(form);
+  const file = fields.file ?? fields.cv;
+  if (file instanceof File && file.size > 0)
+    return { status: "invalid", fields: { cv: "unavailable" } } as const;
+  let answers: unknown;
+  try {
+    if (typeof fields.answers !== "string" || fields.answers.length > 16384)
+      return { status: "invalid" } as const;
+    answers = JSON.parse(fields.answers);
+  } catch {
+    return { status: "invalid" } as const;
+  }
+  const parsed = input.safeParse({ ...fields, answers });
+  if (!parsed.success) return { status: "invalid" } as const;
+  const payload = parsed.data;
+  try {
+    const db = createAdminClient();
+    const ip = clientIp();
+    const ipHash = await hashIp(ip, serverEnv.linkSigningSecret);
+    if (
+      !(await consumeRateLimit(db, "careers.apply", ipHash, [
+        { max: 10, windowSeconds: 60 },
+        { max: 60, windowSeconds: 3600 },
+      ]))
+    ) {
+      return { status: "rate_limited", retryAfterSeconds: 60 } as const;
+    }
+    const config = captchaConfig();
+    if (config.status !== "enabled") return unavailable;
+    const verification = await verifyTurnstile(payload.turnstileToken, {
+      secretKey: config.secretKey,
+      remoteIp: ip,
+    });
+    if (!verification.ok) return { status: "captcha_error" } as const;
+
+    const link = await newDerivedLink("recruiting_public_apply");
+    const { data, error } = await db.rpc("recruiting_capture_public_application_with_mail", {
+      p_org_slug: payload.orgSlug,
+      p_job_slug: payload.jobSlug,
+      p_request_id: payload.requestId,
+      p_token_hash: link.tokenHash,
+      p_nonce: link.nonce,
+      p_first_name: payload.firstName,
+      p_last_name: payload.lastName,
+      p_email: payload.email,
+      p_questions_version: payload.questionsVersion,
+      p_privacy_version: payload.privacyVersion,
+      p_privacy_accepted: payload.privacyAccepted,
+      p_answers: payload.answers,
+    });
+    if (error) return unavailable;
+    const { retryAfter, ...result } = status.parse(data);
+    return { ...result, retryAfterSeconds: retryAfter };
+  } catch {
+    return unavailable;
+  }
+}
+
+async function resolveApplicationLink(token: string, confirm: boolean) {
+  preventCaching();
+  try {
+    const db = createAdminClient();
+    const scope = confirm ? "careers.confirm" : "careers.inspect";
+    const subject = await hashIp(clientIp(), serverEnv.linkSigningSecret);
+    if (!(await consumeRateLimit(db, scope, subject, [{ max: 30, windowSeconds: 60 }])))
+      return { status: "rate_limited" } as const;
+    const { data, error } = await db.rpc(
+      confirm ? "recruiting_confirm_public_application" : "recruiting_inspect_public_application",
+      { p_token_hash: await hashLinkToken(token) },
+    );
+    return error ? unavailable : status.parse(data);
+  } catch {
+    return unavailable;
+  }
+}
+
+export const inspectApplication = (token: string) => resolveApplicationLink(token, false);
+export const confirmApplication = (token: string) => resolveApplicationLink(token, true);

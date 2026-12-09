@@ -179,6 +179,14 @@ function systemParts(
   const tz = ctx.org?.timezone ?? null;
   const expires = formatDate(ctx.link?.expiresAt ?? null, lang, tz);
   switch (ctx.kind) {
+    case "recruiting_apply_verification":
+      if (!opts.linkUrl) throw new RenderError("render_missing_link");
+      return {
+        subject: c.recruitingApplyVerification.subject,
+        paragraphs: [c.recruitingApplyVerification.body],
+        cta: { label: c.recruitingApplyVerification.cta, url: opts.linkUrl },
+        note: c.recruitingApplyVerification.note,
+      };
     case "invitation":
       if (!opts.linkUrl) throw new RenderError("render_missing_link");
       return {

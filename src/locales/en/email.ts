@@ -9,6 +9,12 @@ export default {
     greeting: "Hi {name},",
     greetingNoName: "Hi,",
   },
+  recruitingApplyVerification: {
+    subject: "Confirm your email to apply",
+    body: "We received an application request. Confirm your email to complete the process.",
+    cta: "Review and confirm",
+    note: "If you did not request an application, you can ignore this email.",
+  },
   invitation: {
     subject: "{company} invited you to HUMA",
     body: "{company} invited you to join their HUMA workspace. To accept the invitation and create your password, open the link below.",

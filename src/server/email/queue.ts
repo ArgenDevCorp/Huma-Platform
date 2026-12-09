@@ -94,6 +94,14 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
         base &&
         typeof base === "object" &&
         "kind" in base &&
+        base.kind === "recruiting_apply_verification"
+      ) {
+        return call<unknown>("email_recruiting_apply_verification_context", { p_id: id });
+      }
+      if (
+        base &&
+        typeof base === "object" &&
+        "kind" in base &&
         base.kind === INTERVIEW_EMAIL_KIND
       ) {
         return call<unknown>("email_recruiting_interview_context", {

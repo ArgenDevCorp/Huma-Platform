@@ -19,6 +19,7 @@ const posting = z.object({
 export const getCareerPostings = createServerFn({ method: "GET" })
   .validator((raw: z.input<typeof input>) => input.parse(raw))
   .handler(async ({ data }) => {
+    if (data.orgSlug === "confirm") return [];
     const { createAdminClient } = await import("@/server/supabase");
     const { data: rows, error } = await createAdminClient().rpc("recruiting_public_postings", {
       p_org_slug: data.orgSlug,
