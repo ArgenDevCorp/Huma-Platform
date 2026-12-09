@@ -186,6 +186,11 @@ PDA.
 - Mis entrevistas, títulos de página, autor en notas y evaluaciones, voseo y textos en el
   catálogo.
 
+**Decisión documentada (L2):** los mails a candidatos (verificación, entrevista, rechazo)
+aparecen en el historial de mails de la empresa (`list_email_outbox`) con destinatario, tipo y
+estado, sin cuerpo ni parámetros. Solo lo ven owners y admins, que ya ven toda la Selección, así
+que no se filtra por vacante. Se purgan a los 90 días como el resto del historial.
+
 **Diferido, con motivo**
 
 - Lectura de la postulación para entrevistadores fuera del equipo de la vacante: cambia el
