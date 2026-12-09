@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "../supabase";
 import type { OutboxRow } from "./context";
+import { INTERVIEW_EMAIL_KIND } from "./recruiting-interview-render";
 import { isLeaderAlertContext, mergeLeaderAlertVars } from "./leader-alert-render";
 import { isAbsenceRequestContext, mergeAbsenceRequestVars } from "./absence-request-render";
 import {
@@ -34,6 +35,7 @@ export type OutboxQueue = {
   claimBatch(limit: number, leaseSeconds?: number): Promise<OutboxRow[]>;
   claim(id: string, leaseSeconds?: number): Promise<OutboxRow | null>;
   renderContext(id: string): Promise<unknown>;
+  storeInterviewPayload?(id: string, payload: object): Promise<unknown>;
   markSent(id: string, providerMessageId: string): Promise<void>;
   markFailed(id: string, code: string, permanent: boolean): Promise<void>;
   markSuppressed(
@@ -88,6 +90,16 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
     },
     async renderContext(id) {
       const base = await call<unknown>("email_render_context", { p_id: id });
+      if (
+        base &&
+        typeof base === "object" &&
+        "kind" in base &&
+        base.kind === INTERVIEW_EMAIL_KIND
+      ) {
+        return call<unknown>("email_recruiting_interview_context", {
+          p_id: id,
+        });
+      }
       // B16: template mails add live blocks, razon_social/cuit_empresa and (template_test) the
       // live template, from a separate RPC so email_render_context is not redefined.
       const ctx = isTemplateContext(base)
@@ -107,7 +119,9 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
       if (isAbsenceRequestContext(ctx)) {
         return mergeAbsenceRequestVars(
           ctx,
-          await call<unknown>("absence_request_render_vars", { p_outbox_id: id }),
+          await call<unknown>("absence_request_render_vars", {
+            p_outbox_id: id,
+          }),
         );
       }
       // B20: pulse link and params, and HR mail names/counts (separate RPCs, never answers).
@@ -131,20 +145,37 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
         await call<unknown>("leader_alert_render_vars", { p_id: id }),
       );
     },
+    async storeInterviewPayload(id, payload) {
+      return call<unknown>("email_store_recruiting_interview_payload", {
+        p_id: id,
+        p_payload: payload,
+      });
+    },
     async markSent(id, providerMessageId) {
-      await call("email_mark_sent", { p_id: id, p_provider_message_id: providerMessageId });
+      await call("email_mark_sent", {
+        p_id: id,
+        p_provider_message_id: providerMessageId,
+      });
     },
     async markFailed(id, code, permanent) {
-      await call("email_mark_failed", { p_id: id, p_error_code: code, p_permanent: permanent });
+      await call("email_mark_failed", {
+        p_id: id,
+        p_error_code: code,
+        p_permanent: permanent,
+      });
     },
     async markSuppressed(id, status, reason) {
-      await call("email_mark_suppressed", { p_id: id, p_status: status, p_reason: reason });
+      await call("email_mark_suppressed", {
+        p_id: id,
+        p_status: status,
+        p_reason: reason,
+      });
     },
     async sandboxPolicy(id) {
-      const data = await call<{ enabled?: unknown; allowlist?: unknown } | null>(
-        "email_sandbox_policy",
-        { p_id: id },
-      );
+      const data = await call<{
+        enabled?: unknown;
+        allowlist?: unknown;
+      } | null>("email_sandbox_policy", { p_id: id });
       return {
         enabled: data?.enabled === true,
         allowlist: Array.isArray(data?.allowlist)
@@ -153,7 +184,11 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
       };
     },
     async markSandboxed(id, subject, text) {
-      await call("email_mark_sandboxed", { p_id: id, p_subject: subject, p_text: text });
+      await call("email_mark_sandboxed", {
+        p_id: id,
+        p_subject: subject,
+        p_text: text,
+      });
     },
     async recordEvent(e) {
       const inserted = await call<boolean | null>("email_record_event", {
@@ -189,7 +224,10 @@ export function mergeTemplateExtras(
   const e = asObj(extras) ?? {};
   return {
     ...ctx,
-    variables: { ...(asObj(e.variables) ?? {}), ...(asObj(ctx.variables) ?? {}) },
+    variables: {
+      ...(asObj(e.variables) ?? {}),
+      ...(asObj(ctx.variables) ?? {}),
+    },
     blocks: asObj(e.blocks) ?? {},
     template: ctx.template ?? asObj(e.template) ?? null,
   };

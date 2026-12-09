@@ -11,6 +11,11 @@ import { renderContextSchema, type OutboxRow, type RenderContext } from "./conte
 import { checkRecipient, isAllowlisted } from "./guards";
 import type { OutboxQueue } from "./queue";
 import { companyName, RenderError, renderEmail } from "./render";
+import {
+  INTERVIEW_EMAIL_KIND,
+  preparedInterviewEmailSchema,
+  renderInterviewEmail,
+} from "./recruiting-interview-render";
 import { safeReplyTo, senderFor, type Transport } from "./transport";
 
 export type WorkerDeps = {
@@ -115,12 +120,15 @@ async function simulate(
   let rendered;
   try {
     const logoUrl = ctx.org?.logoPath && deps.logoUrl ? deps.logoUrl(ctx.org.logoPath) : null;
-    rendered = renderEmail(ctx, {
-      appUrl: deps.appUrl,
-      linkUrl: link.link ? new URL(SANDBOX_LINK_PATH, deps.appUrl).toString() : null,
-      logoUrl,
-      otpCode: row.kind === "signature_otp" ? SANDBOX_OTP : null,
-    });
+    rendered =
+      row.kind === INTERVIEW_EMAIL_KIND
+        ? renderInterviewEmail(ctx.params.revision)
+        : renderEmail(ctx, {
+            appUrl: deps.appUrl,
+            linkUrl: link.link ? new URL(SANDBOX_LINK_PATH, deps.appUrl).toString() : null,
+            logoUrl,
+            otpCode: row.kind === "signature_otp" ? SANDBOX_OTP : null,
+          });
   } catch (err) {
     if (err instanceof RenderError && err.code === "nothing_pending") {
       log("suppressed", row, "nothing_pending");
@@ -142,6 +150,10 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
     ctx = parsed.data;
   } catch {
     return fail(deps, row, "context_error", false);
+  }
+  if (row.kind === INTERVIEW_EMAIL_KIND && ctx.params.superseded === true) {
+    await deps.queue.markSuppressed(row.id, "suppressed", "interview_superseded");
+    return "suppressed";
   }
 
   // Org mail sandbox (test companies): checked before the environment guards so the copy is
@@ -165,6 +177,9 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
     log("suppressed", row, verdict.code);
     await deps.queue.markSuppressed(row.id, verdict.status, verdict.code);
     return "suppressed";
+  }
+  if (row.kind === INTERVIEW_EMAIL_KIND) {
+    return sendInterviewRevision(deps, row, ctx, verdict.address);
   }
 
   let linkUrl: string | null = null;
@@ -200,7 +215,12 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
   let rendered;
   try {
     const logoUrl = ctx.org?.logoPath && deps.logoUrl ? deps.logoUrl(ctx.org.logoPath) : null;
-    rendered = renderEmail(ctx, { appUrl: deps.appUrl, linkUrl, logoUrl, otpCode });
+    rendered = renderEmail(ctx, {
+      appUrl: deps.appUrl,
+      linkUrl,
+      logoUrl,
+      otpCode,
+    });
   } catch (err) {
     if (err instanceof RenderError && err.code === "nothing_pending") {
       log("suppressed", row, "nothing_pending");
@@ -220,6 +240,47 @@ export async function processRow(deps: WorkerDeps, row: OutboxRow): Promise<Proc
     html: rendered.html,
     text: rendered.text,
     idempotencyKey: row.idempotency_key,
+  });
+  if (!result.ok) return fail(deps, row, result.code, result.permanent);
+  await deps.queue.markSent(row.id, result.messageId);
+  log("sent", row);
+  return "sent";
+}
+
+async function sendInterviewRevision(
+  deps: WorkerDeps,
+  row: OutboxRow,
+  ctx: RenderContext,
+  to: string,
+): Promise<ProcessOutcome> {
+  let prepared;
+  try {
+    prepared = preparedInterviewEmailSchema.parse(
+      ctx.params.prepared ?? renderInterviewEmail(ctx.params.revision),
+    );
+  } catch {
+    return fail(deps, row, "context_invalid", true);
+  }
+  if (!ctx.params.prepared) {
+    if (!deps.queue.storeInterviewPayload) return fail(deps, row, "context_error", false);
+    try {
+      const stored = await deps.queue.storeInterviewPayload(row.id, prepared);
+      prepared = preparedInterviewEmailSchema.parse(stored);
+    } catch {
+      return fail(deps, row, "context_error", false);
+    }
+  }
+  if (prepared.idempotencyKey !== row.idempotency_key) {
+    return fail(deps, row, "context_invalid", true);
+  }
+  if (deps.transport.name === "resend" && prepared.from.address !== `no-reply@${deps.fromDomain}`) {
+    return fail(deps, row, "interview_sender_mismatch", false);
+  }
+  const result = await deps.transport.send({
+    ...prepared,
+    outboxId: row.id,
+    kind: row.kind,
+    to,
   });
   if (!result.ok) return fail(deps, row, result.code, result.permanent);
   await deps.queue.markSent(row.id, result.messageId);
