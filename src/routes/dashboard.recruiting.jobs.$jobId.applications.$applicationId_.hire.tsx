@@ -102,7 +102,7 @@ function HireContent() {
     application.status === "active" &&
     (access.records === "edit" || access.payroll === "edit") &&
     access.recruiting === "edit" &&
-    vacancy.team.some((entry) => entry.userId === session.user.id && entry.access === "edit"),
+    vacancy.myAccess === "edit",
   );
   const restricted = [job.error, detail.error].some(
     (error) => error && ["forbidden", "not_found"].includes(peopleErrorCode(error)),

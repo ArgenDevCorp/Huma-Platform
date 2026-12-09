@@ -88,7 +88,7 @@ function ApplicationDetail() {
     vacancy &&
     (vacancy.status === "open" || vacancy.status === "paused") &&
     access === "edit" &&
-    vacancy.team.some((member) => member.userId === session.user.id && member.access === "edit"),
+    vacancy.myAccess === "edit",
   );
   const restricted = [job.error, detail.error].some(
     (error) => error && ["forbidden", "not_found"].includes(peopleErrorCode(error)),
@@ -288,7 +288,10 @@ function ApplicationDetail() {
             applicationId={applicationId}
             userId={session.user.id}
             canEdit={editable}
-            interviewerOptions={vacancy.team}
+            interviewerOptions={vacancy.team.map(({ userId, displayName }) => ({
+              userId,
+              label: displayName,
+            }))}
           />
         </TabsContent>
       </Tabs>

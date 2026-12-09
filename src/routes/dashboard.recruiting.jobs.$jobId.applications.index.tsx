@@ -104,11 +104,7 @@ function Pipeline() {
     gcTime: 0,
   });
   const vacancy = job.data;
-  const editable =
-    access === "edit" &&
-    vacancy?.team.some(
-      (member) => member.userId === session.user.id && member.access === "edit",
-    ) === true;
+  const editable = access === "edit" && vacancy?.myAccess === "edit";
   const mutable = editable && (vacancy?.status === "open" || vacancy?.status === "paused");
   const rows = [
     ...new Map(
