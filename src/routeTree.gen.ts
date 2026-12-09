@@ -47,6 +47,7 @@ import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$toke
 import { Route as RTokenRouteImport } from './routes/r.$token'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
+import { Route as ApiV1ApplicationsRouteImport } from './routes/api.v1.applications'
 import { Route as ApiV1JobsRouteImport } from './routes/api.v1.jobs'
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
 import { Route as CareersOrgSlugIndexRouteImport } from './routes/careers.$orgSlug.index'
@@ -257,6 +258,11 @@ const SignTokenRoute = SignTokenRouteImport.update({
   path: '/sign/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ApplicationsRoute = ApiV1ApplicationsRouteImport.update({
+  id: '/api/v1/applications',
+  path: '/api/v1/applications',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1JobsRoute = ApiV1JobsRouteImport.update({
   id: '/api/v1/jobs',
   path: '/api/v1/jobs',
@@ -397,6 +403,7 @@ export interface FileRoutesByFullPath {
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
+  '/api/v1/applications': typeof ApiV1ApplicationsRoute
   '/api/v1/jobs': typeof ApiV1JobsRouteWithChildren
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
@@ -453,6 +460,7 @@ export interface FileRoutesByTo {
   '/sign/$token': typeof SignTokenRoute
   '/dashboard': typeof DashboardIndexRoute
   '/portal': typeof PortalIndexRoute
+  '/api/v1/applications': typeof ApiV1ApplicationsRoute
   '/api/v1/jobs': typeof ApiV1JobsRouteWithChildren
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
@@ -512,6 +520,7 @@ export interface FileRoutesById {
   '/sign/$token': typeof SignTokenRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/portal/': typeof PortalIndexRoute
+  '/api/v1/applications': typeof ApiV1ApplicationsRoute
   '/api/v1/jobs': typeof ApiV1JobsRouteWithChildren
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
@@ -572,6 +581,7 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/dashboard/'
     | '/portal/'
+    | '/api/v1/applications'
     | '/api/v1/jobs'
     | '/api/webhooks/email'
     | '/careers/$orgSlug/$jobSlug'
@@ -628,6 +638,7 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/dashboard'
     | '/portal'
+    | '/api/v1/applications'
     | '/api/v1/jobs'
     | '/api/webhooks/email'
     | '/careers/$orgSlug/$jobSlug'
@@ -686,6 +697,7 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/dashboard/'
     | '/portal/'
+    | '/api/v1/applications'
     | '/api/v1/jobs'
     | '/api/webhooks/email'
     | '/careers/$orgSlug/$jobSlug'
@@ -726,6 +738,7 @@ export interface RootRouteChildren {
   RTokenRoute: typeof RTokenRoute
   STokenRoute: typeof STokenRoute
   SignTokenRoute: typeof SignTokenRoute
+  ApiV1ApplicationsRoute: typeof ApiV1ApplicationsRoute
   ApiV1JobsRoute: typeof ApiV1JobsRouteWithChildren
   ApiWebhooksEmailRoute: typeof ApiWebhooksEmailRoute
   CareersOrgSlugJobSlugRoute: typeof CareersOrgSlugJobSlugRoute
@@ -1000,6 +1013,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/applications': {
+      id: '/api/v1/applications'
+      path: '/api/v1/applications'
+      fullPath: '/api/v1/applications'
+      preLoaderRoute: typeof ApiV1ApplicationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/jobs': {
       id: '/api/v1/jobs'
       path: '/api/v1/jobs'
@@ -1248,6 +1268,7 @@ const rootRouteChildren: RootRouteChildren = {
   RTokenRoute: RTokenRoute,
   STokenRoute: STokenRoute,
   SignTokenRoute: SignTokenRoute,
+  ApiV1ApplicationsRoute: ApiV1ApplicationsRoute,
   ApiV1JobsRoute: ApiV1JobsRouteWithChildren,
   ApiWebhooksEmailRoute: ApiWebhooksEmailRoute,
   CareersOrgSlugJobSlugRoute: CareersOrgSlugJobSlugRoute,

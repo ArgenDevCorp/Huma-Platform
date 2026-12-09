@@ -49,7 +49,11 @@ function decodeCursor(value: string) {
   }
 }
 
-export async function handleRecruitingJobsApi(request: Request, jobId?: string) {
+export async function handleRecruitingJobsApi(
+  request: Request,
+  jobId?: string,
+  applications = false,
+) {
   const requestId = crypto.randomUUID();
   const failure = (status: number, code: string, retryAfter?: number) =>
     json({ code, request_id: requestId }, status, requestId, retryAfter);
@@ -58,7 +62,8 @@ export async function handleRecruitingJobsApi(request: Request, jobId?: string) 
     const db = createAdminClient();
     const access = await authorize(db, request.headers.get("Authorization"));
     if (!access) return failure(401, "invalid_credential");
-    if (!access.scopes.includes("jobs:read")) return failure(403, "insufficient_scope");
+    if (!access.scopes.includes(applications ? "applications:read" : "jobs:read"))
+      return failure(403, "insufficient_scope");
     if (!(await consumeRateLimit(db, "recruiting.api", access.credential_id, rate))) {
       return failure(429, "rate_limited", 60);
     }
@@ -92,18 +97,26 @@ export async function handleRecruitingJobsApi(request: Request, jobId?: string) 
     if (!/^[1-9]\d{0,2}$/.test(limitText) || limit > 100 || after === null) {
       return failure(422, "invalid_input");
     }
+    const applicationJob = applications ? params.get("job_id") : null;
+    if (applicationJob && !uuid.safeParse(applicationJob).success)
+      return failure(422, "invalid_input");
     let query = db
-      .from("recruiting_jobs")
-      .select("id,title,status,version,updated_at")
+      .from(applications ? "recruiting_applications" : "recruiting_jobs")
+      .select(
+        applications
+          ? "id,job_id,stage_id,status,version,updated_at"
+          : "id,title,status,version,updated_at",
+      )
       .eq("organization_id", access.organization_id)
       .order("updated_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(limit + 1);
+    if (applicationJob) query = query.eq("job_id", applicationJob);
     if (after)
       query = query.or(
         `updated_at.lt.${after.at},and(updated_at.eq.${after.at},id.lt.${after.id})`,
       );
-    const { data: rows, error } = await query;
+    const { data: rows, error } = await query.returns<{ id: string; updated_at: string }[]>();
     if (error) throw new Error("job listing failed");
     const page = rows.slice(0, limit);
     const last = page.at(-1);
@@ -111,7 +124,10 @@ export async function handleRecruitingJobsApi(request: Request, jobId?: string) 
       rows.length > limit && last
         ? btoa(
             JSON.stringify(
-              cursor.parse({ at: last.updated_at.replace(/\+00(?::00)?$/, "Z"), id: last.id }),
+              cursor.parse({
+                at: String(last.updated_at).replace(/\+00(?::00)?$/, "Z"),
+                id: last.id,
+              }),
             ),
           )
             .replace(/\+/g, "-")
