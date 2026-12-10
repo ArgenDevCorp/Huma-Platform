@@ -285,7 +285,6 @@ export function PostingEditor({
                 id={`${prefix}-closes`}
                 type="date"
                 className="max-w-48"
-                min={today}
                 aria-describedby={`${prefix}-closes-hint`}
                 aria-invalid={problem === "invalid" && closesPast}
                 value={fields.closesOn}

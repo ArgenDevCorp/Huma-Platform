@@ -803,7 +803,7 @@ export function JobDataSection({
             >
               <SelectTrigger
                 id={`${prefix}-location`}
-                aria-labelledby={`${prefix}-location-label`}
+                aria-label={labels.location}
                 aria-describedby={`${prefix}-location-hint`}
                 className="w-full min-w-0 [&>span]:truncate"
               >
