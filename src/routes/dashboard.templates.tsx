@@ -70,8 +70,15 @@ import { TemplateBodyPreview } from "@/components/templates/template-body-previe
 /** TipTap is only needed to edit: separate chunk, loaded on demand. */
 const RichTemplateEditor = lazy(() => import("@/components/templates/rich-template-editor"));
 
+const TABS = ["templates", "documents", "blocks", "history"] as const;
+type TemplatesTab = (typeof TABS)[number];
+
 export const Route = createFileRoute("/dashboard/templates")({
   head: () => humaHead(translate("templates.head.title"), translate("templates.head.description")),
+  // The tab is in the URL so the document template editor's "Volver" lands on Documentos.
+  validateSearch: (raw: Record<string, unknown>): { tab?: TemplatesTab } => ({
+    tab: TABS.find((tab) => tab !== "templates" && tab === raw.tab),
+  }),
   component: Templates,
 });
 
@@ -128,6 +135,10 @@ function Templates() {
     (m) => m.organizationId === session.activeOrganizationId,
   )?.role;
   const isAdmin = role === "owner" || role === "admin";
+  const { tab: searchTab } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  // History is for owners and admins only: anyone else falls back to the mail templates.
+  const tab = searchTab === "history" && !isAdmin ? "templates" : (searchTab ?? "templates");
 
   useEffect(() => clearLegacyTemplateStorage(), []);
 
@@ -392,7 +403,15 @@ function Templates() {
         <p className="text-sm text-muted-foreground">{tr("templates.subtitle")}</p>
       </div>
 
-      <Tabs defaultValue="templates">
+      <Tabs
+        value={tab}
+        onValueChange={(next) =>
+          void navigate({
+            search: { tab: next === "templates" ? undefined : (next as TemplatesTab) },
+            replace: true,
+          })
+        }
+      >
         <TabsList>
           <TabsTrigger value="templates">{tr("templates.tabs.templates")}</TabsTrigger>
           <TabsTrigger value="documents">{tr("docTemplates.list.tab")}</TabsTrigger>
