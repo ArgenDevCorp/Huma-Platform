@@ -139,7 +139,7 @@ export default {
   settings: {
     sectionTitle: "Selección",
     sectionDescription:
-      "Portal de empleos, postulaciones públicas, correo de rechazo, retención y motivos de rechazo.",
+      "Portal de empleos, postulaciones públicas, correos a candidatos, retención y motivos de rechazo.",
     careers: "Portal de empleos",
     careersHint: "Publica los avisos abiertos en {url}.",
     apply: "Postulación desde el portal",
@@ -148,6 +148,13 @@ export default {
     rejectionMail: "Correo al rechazar",
     rejectionMailHint:
       "Avisa a la persona que no sigue en el proceso. Nunca incluye el motivo ni la nota interna.",
+    interviewMail: "Invitación a entrevistas por correo",
+    interviewMailHint:
+      "Al agendar, reprogramar o cancelar una entrevista, la persona recibe un correo con día, hora, puesto y sede, y la invitación para su calendario. Aplica a las entrevistas que se agenden o cambien después de activarla; al desactivarla no se envían las pendientes, tampoco las cancelaciones.",
+    interviewMailSandbox:
+      "El modo prueba de mails está activo: las invitaciones quedan como simuladas salvo para las direcciones permitidas.",
+    interviewMailStale:
+      "El remitente de las invitaciones cambió. Guardá para actualizarlo; las entrevistas ya agendadas no reciben más correos.",
     retention: "Retención en días",
     retentionHint:
       "Las personas sin postulaciones activas ni contratadas se borran pasado este plazo desde su último cambio. Vacío: {days} días.",

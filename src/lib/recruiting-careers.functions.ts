@@ -14,6 +14,9 @@ const posting = z.object({
   description: z.string().nullable(),
   published_at: z.string(),
   closes_at: z.string().nullable(),
+  /** "City, Country" of the vacancy's location. */
+  location: z.string().nullable(),
+  org_timezone: z.string(),
 });
 
 /**

@@ -12,6 +12,7 @@ import { getCareerPostings } from "@/lib/recruiting-careers.functions";
 import { getPublicApplyDefinitionFn } from "@/lib/recruiting-public-apply.functions";
 import { readApplyDefinition } from "@/lib/recruiting/public-apply-view";
 import { translate } from "@/lib/i18n";
+import { closingDay } from "@/lib/recruiting/posting-dates";
 
 export const Route = createFileRoute("/careers/$orgSlug/$jobSlug")({
   loader: async ({ params }) => {
@@ -56,6 +57,19 @@ function CareerPosting() {
         {labels.portal}
       </Link>
       <h1 className="mt-6 text-3xl font-semibold wrap-anywhere sm:text-4xl">{job.title}</h1>
+      {(job.location || job.closes_at) && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {[
+            job.location && t("atsUi.careers.location", { location: job.location }),
+            job.closes_at &&
+              t("atsUi.careers.closesOn", {
+                date: closingDay(job.closes_at, lang, job.org_timezone),
+              }),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
       {job.acceptsApplications ? (
         <Button asChild className="mt-5 hidden min-h-11 sm:inline-flex">
           <Link to="/careers/$orgSlug/$jobSlug/apply" params={params}>

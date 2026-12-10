@@ -68,7 +68,13 @@ export type JobListRow = {
   pending?: boolean;
   error?: string;
   /** Public posting state; `path` only when it is visible on the careers portal. */
-  publicLink?: { visibility?: PostingVisibility; path?: string; label: string };
+  publicLink?: {
+    visibility?: PostingVisibility;
+    path?: string;
+    label: string;
+    /** Closing date already formatted, while the posting is public. */
+    closesOn?: string;
+  };
 };
 
 export type JobListKpis = {
@@ -266,7 +272,14 @@ export function JobList({
     !row.publicLink ? (
       "—"
     ) : row.publicLink.path ? (
-      <PublicLinkActions path={row.publicLink.path} name={row.job.title} compact />
+      <div className="space-y-1">
+        <PublicLinkActions path={row.publicLink.path} name={row.job.title} compact />
+        {row.publicLink.closesOn && (
+          <p className="text-xs text-muted-foreground">
+            {tr("jobs.closesUntil", locale, { date: row.publicLink.closesOn })}
+          </p>
+        )}
+      </div>
     ) : (
       <span className="text-sm text-muted-foreground">{row.publicLink.label}</span>
     );

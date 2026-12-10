@@ -16,6 +16,7 @@ import {
 import { CareersPortalNotice } from "@/components/recruiting/public-link";
 import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
 import { listMyInterviewsFn } from "@/lib/recruiting-my-interviews.functions";
+import { DEFAULT_TIMEZONE } from "@/lib/org-today";
 
 export const Route = createFileRoute("/dashboard/recruiting/jobs/")({
   head: () => humaHead(translate("ats.titles.jobs"), translate("ats.titles.description")),
@@ -167,6 +168,14 @@ function JobsPage() {
                   return {
                     visibility,
                     label: visibilityLabel[visibility],
+                    closesOn:
+                      visibility === "public" && posting?.closesAt
+                        ? new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
+                            day: "numeric",
+                            month: "short",
+                            timeZone: member?.organizationTimezone ?? DEFAULT_TIMEZONE,
+                          }).format(new Date(Date.parse(posting.closesAt) - 1))
+                        : undefined,
                     path:
                       visibility === "public" && posting
                         ? postingPath(links.data.orgSlug, posting.slug)

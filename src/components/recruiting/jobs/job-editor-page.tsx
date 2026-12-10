@@ -29,7 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
-import { getRecruitingJobFn } from "@/lib/recruiting-jobs.functions";
+import { getRecruitingJobFn, listRecruitingLocationsFn } from "@/lib/recruiting-jobs.functions";
 import { recruitingJobKeys, useRecruitingJobCommand } from "@/lib/recruiting/job-queries";
 import { recruitingJobInputSchema, type RecruitingJobCommand } from "@/lib/recruiting/job-schemas";
 import { atsJobEditor as en } from "@/locales/en/atsJobEditor";
@@ -114,6 +114,12 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
     retry: false,
     gcTime: 0,
   });
+  const locations = useQuery({
+    queryKey: ["recruiting-locations", orgId, session.user.id],
+    queryFn: () => listRecruitingLocationsFn({ data: { orgId } }),
+    enabled: Boolean(orgId) && (access === "view" || access === "edit"),
+    retry: false,
+  });
   const mutation = useRecruitingJobCommand();
   const running = useRef(false);
   const [draft, setDraft] = useState<Draft>();
@@ -126,10 +132,18 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
   const [statusAction, setStatusAction] = useState<"open" | "pause">();
 
   const job = detail.data;
+  // Archived locations are only kept for the vacancy that already has one (like holidays).
+  const locationOptions = locations.data
+    ?.filter((location) => !location.archived || location.id === job?.locationId)
+    .map((location) => ({
+      id: location.id,
+      label: [location.city, location.country].filter(Boolean).join(", "),
+    }));
   const baseline = {
     title: job?.title ?? "",
     description: job?.description ?? "",
     capacity: String(job?.capacity ?? 1),
+    locationId: job?.locationId ?? "",
     appliedStageName:
       job?.stages.find((stage) => stage.type === "applied")?.name ?? labels.stageTypes.applied,
   };
@@ -398,6 +412,8 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
           blocked={blocked}
           error={error}
           conflict={conflictSnapshot}
+          locations={locationOptions}
+          onRetryLocations={locations.isError ? () => void locations.refetch() : undefined}
           onChange={(next) => {
             setDraft((previous) => ({
               value: next,
@@ -451,6 +467,10 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
                 canPublish={job.status === "open"}
                 jobStatus={job.status}
                 canConfigure={isOrgAdmin}
+                timeZone={
+                  session.memberships.find((member) => member.organizationId === orgId)
+                    ?.organizationTimezone
+                }
                 onDirtyChange={setPostingDirty}
                 onGoToForm={() => onTabChange?.("form")}
               />

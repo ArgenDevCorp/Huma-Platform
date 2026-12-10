@@ -17,6 +17,7 @@ import {
 import { getRecruitingPublicLinksFn } from "@/lib/recruiting-links.functions";
 import { CareersPortalNotice, PublicLinkField } from "@/components/recruiting/public-link";
 import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
+import { addDays, DEFAULT_TIMEZONE, orgDayStart, orgToday } from "@/lib/org-today";
 
 type Props = {
   orgId: string;
@@ -30,10 +31,25 @@ type Props = {
   jobStatus: string;
   /** Owners and admins: may change the careers portal setting. */
   canConfigure: boolean;
+  /** Organization time zone: the closing date ends at its midnight. */
+  timeZone?: string;
   onDirtyChange?: (dirty: boolean) => void;
   onGoToForm?: () => void;
 };
-type Fields = { slug: string; title: string; description: string; version: number };
+type Fields = {
+  slug: string;
+  title: string;
+  description: string;
+  version: number;
+  /** Last day that accepts applications (YYYY-MM-DD in the org zone), "" for none. */
+  closesOn: string;
+};
+type Saved = Omit<Fields, "closesOn"> & { closes_at: string | null };
+
+/** closes_at is the first instant after the last day: show that day. */
+function closesOnOf(closesAt: string | null, timeZone: string): string {
+  return closesAt ? orgToday(timeZone, new Date(Date.parse(closesAt) - 1)) : "";
+}
 
 export function PostingEditor({
   orgId,
@@ -44,13 +60,14 @@ export function PostingEditor({
   canPublish,
   jobStatus,
   canConfigure,
+  timeZone = DEFAULT_TIMEZONE,
   onDirtyChange,
   onGoToForm,
 }: Props) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const prefix = useId();
   const [draft, setDraft] = useState<Fields>();
-  const [problem, setProblem] = useState<"conflict" | "slug_taken">();
+  const [problem, setProblem] = useState<"conflict" | "slug_taken" | "invalid">();
   const queryClient = useQueryClient();
   const data = { orgId, jobId };
   const query = useQuery({
@@ -59,8 +76,18 @@ export function PostingEditor({
     retry: false,
     gcTime: 0,
   });
+  const toFields = (saved: Saved): Fields => ({
+    slug: saved.slug,
+    title: saved.title,
+    description: saved.description,
+    version: saved.version,
+    closesOn: closesOnOf(saved.closes_at, timeZone),
+  });
+  const loaded = query.data ? toFields(query.data) : undefined;
   const fields = draft ??
-    query.data ?? { slug: "", title: defaultTitle, description: "", version: 0 };
+    loaded ?? { slug: "", title: defaultTitle, description: "", version: 0, closesOn: "" };
+  const today = orgToday(timeZone);
+  const closesPast = Boolean(fields.closesOn) && fields.closesOn < today;
   const save = useMutation({
     mutationFn: (published: boolean) =>
       saveRecruitingPostingFn({
@@ -71,11 +98,14 @@ export function PostingEditor({
           description: fields.description,
           expectedVersion: fields.version,
           published,
+          closesAt: fields.closesOn
+            ? orgDayStart(timeZone, addDays(fields.closesOn, 1)).toISOString()
+            : null,
         },
       }),
     onSuccess: async (result, publish) => {
       if (result.kind === "ok") {
-        setDraft(result.posting);
+        setDraft(toFields(result.posting));
         setProblem(undefined);
         toast.success(
           publish
@@ -102,12 +132,13 @@ export function PostingEditor({
     retry: false,
     gcTime: 0,
   });
-  const baseline = query.data ?? { slug: "", title: defaultTitle, description: "" };
+  const baseline = loaded ?? { slug: "", title: defaultTitle, description: "", closesOn: "" };
   const dirty =
     Boolean(draft) &&
     (fields.slug !== baseline.slug ||
       fields.title !== baseline.title ||
-      fields.description !== baseline.description);
+      fields.description !== baseline.description ||
+      fields.closesOn !== baseline.closesOn);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   const noForm = form.isSuccess && !form.data;
   const visibility = postingVisibility(
@@ -141,7 +172,12 @@ export function PostingEditor({
           onSubmit={(event) => {
             event.preventDefault();
             const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
-            if (problem !== "conflict" && !save.isPending) save.mutate(action === "publish");
+            const publish = action === "publish";
+            if (publish && closesPast) {
+              setProblem("invalid");
+              return;
+            }
+            if (problem !== "conflict" && !save.isPending) save.mutate(publish);
           }}
         >
           {noForm && (
@@ -184,6 +220,18 @@ export function PostingEditor({
           )}
           {links.data && published && visibility === "not_open" && (
             <p className="text-sm text-muted-foreground">{t("ats.links.jobNotOpen")}</p>
+          )}
+          {links.data && visibility === "public" && loaded?.closesOn && (
+            <p className="text-sm text-muted-foreground">
+              {t("atsUi.posting.closesUntil", {
+                date: new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                  timeZone: "UTC",
+                }).format(new Date(`${loaded.closesOn}T12:00:00Z`)),
+              })}
+            </p>
           )}
           {!canPublish && !published && (
             <p className="text-sm text-muted-foreground">{t("atsUi.posting.openFirst")}</p>
@@ -230,6 +278,45 @@ export function PostingEditor({
               {t("atsUi.posting.descriptionHint")}
             </p>
           </div>
+          <div className="grid max-w-md gap-1.5">
+            <Label htmlFor={`${prefix}-closes`}>{t("atsUi.posting.closesOn")}</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                id={`${prefix}-closes`}
+                type="date"
+                className="max-w-48"
+                aria-describedby={`${prefix}-closes-hint`}
+                aria-invalid={problem === "invalid" && closesPast}
+                value={fields.closesOn}
+                onChange={(event) => {
+                  if (problem === "invalid") setProblem(undefined);
+                  setDraft({ ...fields, closesOn: event.target.value });
+                }}
+              />
+              {fields.closesOn && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (problem === "invalid") setProblem(undefined);
+                    setDraft({ ...fields, closesOn: "" });
+                  }}
+                >
+                  {t("atsUi.posting.clearCloses")}
+                </Button>
+              )}
+            </div>
+            <p id={`${prefix}-closes-hint`} className="text-xs text-muted-foreground">
+              {t("atsUi.posting.closesOnHint")}
+            </p>
+          </div>
+          {problem === "invalid" && (
+            <p role="alert" className="text-sm text-destructive">
+              {/* The database also answers 22023 when the vacancy is no longer open. */}
+              {t(closesPast ? "atsUi.posting.closesPast" : "atsUi.posting.notPublishable")}
+            </p>
+          )}
           {problem === "conflict" && (
             <div role="alert" className="space-y-2 text-sm">
               <p>{t("ats.posting.conflict")}</p>
