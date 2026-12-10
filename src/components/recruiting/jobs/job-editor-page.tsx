@@ -13,6 +13,7 @@ import {
   type EditCommand,
   type JobEditorCommand,
   type JobEditorValue,
+  type JobSnapshot,
 } from "@/components/recruiting/jobs/job-editor";
 import { atsJobs as jobsEn } from "@/locales/en/atsJobs";
 import { atsJobs as jobsEs } from "@/locales/es/atsJobs";
@@ -29,12 +30,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
-import { getRecruitingJobFn, listRecruitingLocationsFn } from "@/lib/recruiting-jobs.functions";
+import {
+  getRecruitingJobFn,
+  listRecruitingDepartmentsFn,
+  listRecruitingLocationsFn,
+} from "@/lib/recruiting-jobs.functions";
 import { recruitingJobKeys, useRecruitingJobCommand } from "@/lib/recruiting/job-queries";
 import { recruitingJobInputSchema, type RecruitingJobCommand } from "@/lib/recruiting/job-schemas";
 import { atsJobEditor as en } from "@/locales/en/atsJobEditor";
 import { atsJobEditor as es } from "@/locales/es/atsJobEditor";
 import type { ClientSession } from "@/lib/auth.functions";
+import { rebaseDraft } from "@/lib/recruiting/job-draft";
 
 type Detail = Awaited<ReturnType<typeof getRecruitingJobFn>>;
 
@@ -92,7 +98,8 @@ type Props = {
 };
 export type EditorTab = "data" | "team" | "stages" | "posting" | "form";
 const CIRCUIT = ["screening", "interview", "offer", "hired", "rejected"] as const;
-type Draft = { value: JobEditorValue; version?: number };
+/** `base`: the saved values the edits started from, to rebase them after a conflict. */
+type Draft = { value: JobEditorValue; version?: number; base?: JobEditorValue };
 
 export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabChange }: Props) {
   const { lang, t } = useT();
@@ -120,6 +127,12 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
     enabled: Boolean(orgId) && (access === "view" || access === "edit"),
     retry: false,
   });
+  const departments = useQuery({
+    queryKey: ["recruiting-departments", orgId, session.user.id],
+    queryFn: () => listRecruitingDepartmentsFn({ data: { orgId } }),
+    enabled: Boolean(orgId) && (access === "view" || access === "edit"),
+    retry: false,
+  });
   const mutation = useRecruitingJobCommand();
   const running = useRef(false);
   const [draft, setDraft] = useState<Draft>();
@@ -139,14 +152,31 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
       id: location.id,
       label: [location.city, location.country].filter(Boolean).join(", "),
     }));
-  const baseline = {
-    title: job?.title ?? "",
-    description: job?.description ?? "",
-    capacity: String(job?.capacity ?? 1),
-    locationId: job?.locationId ?? "",
+  // Same rule for areas: an archived one stays only on the vacancy that has it.
+  const departmentOptions = departments.data
+    ?.filter((department) => !department.archived || department.id === job?.departmentId)
+    .map((department) => ({ id: department.id, label: department.name }));
+  // The owner must be able to see the vacancy: the UI offers its team plus whoever is the owner
+  // now (the database also accepts any owner/admin; add them to the team to pick them here).
+  const ownerOptions = job
+    ? [
+        ...job.team.map((member) => ({ id: member.userId, label: member.displayName })),
+        ...(job.ownerUserId && !job.team.some((member) => member.userId === job.ownerUserId)
+          ? [{ id: job.ownerUserId, label: job.ownerName ?? labels.unknown }]
+          : []),
+      ]
+    : undefined;
+  const editorValue = (source?: JobSnapshot["job"]): JobEditorValue => ({
+    title: source?.title ?? "",
+    description: source?.description ?? "",
+    capacity: String(source?.capacity ?? 1),
+    locationId: source?.locationId ?? "",
+    departmentId: source?.departmentId ?? "",
+    ownerUserId: source?.ownerUserId ?? "",
     appliedStageName:
-      job?.stages.find((stage) => stage.type === "applied")?.name ?? labels.stageTypes.applied,
-  };
+      source?.stages.find((stage) => stage.type === "applied")?.name ?? labels.stageTypes.applied,
+  });
+  const baseline = editorValue(job);
   const value = draft?.value ?? baseline;
   const dirty = Object.keys(baseline).some(
     (field) => value[field as keyof JobEditorValue] !== baseline[field as keyof JobEditorValue],
@@ -201,6 +231,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
     return {
       job: confirmed,
       version: confirmed.version,
+      ownerName: confirmed.ownerName ?? undefined,
       team: confirmed.team.map((member) => {
         const isSelf = member.userId === session.user.id;
         // Same rule as recruiting_set_job_team_member: only owners and admins may remove
@@ -234,32 +265,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
         return;
       }
       if (command.type === "create") {
-        // Suggested circuit, editable later. A failure leaves the vacancy with what was saved.
-        let version = result.job.version;
-        let complete = true;
-        for (const type of CIRCUIT) {
-          try {
-            const step = await mutation.mutateAsync({
-              orgId,
-              action: "save_stage",
-              jobId: result.job.id,
-              expectedVersion: version,
-              stageId: null,
-              name: t(`atsUi.stages.${type}`),
-              type,
-            });
-            if (step.kind !== "ok") {
-              complete = false;
-              break;
-            }
-            version = step.job.version;
-          } catch {
-            complete = false;
-            break;
-          }
-        }
-        if (complete) toast.success(t("atsUi.editor.created"));
-        else toast.warning(t("atsUi.editor.circuitPartial"));
+        toast.success(t("atsUi.editor.created"));
         await navigate({
           to: "/dashboard/recruiting/jobs/$jobId/edit",
           params: { jobId: result.job.id },
@@ -414,10 +420,14 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
           conflict={conflictSnapshot}
           locations={locationOptions}
           onRetryLocations={locations.isError ? () => void locations.refetch() : undefined}
+          departments={departmentOptions}
+          onRetryDepartments={departments.isError ? () => void departments.refetch() : undefined}
+          owners={ownerOptions}
           onChange={(next) => {
             setDraft((previous) => ({
               value: next,
               version: previous?.version ?? job?.version,
+              base: previous?.base ?? baseline,
             }));
           }}
           onSave={(fields) => {
@@ -425,12 +435,26 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
             else
               void handle({
                 type: "create",
-                fields: { ...fields, appliedStageName: t("atsUi.stages.applied") },
+                fields: {
+                  ...fields,
+                  appliedStageName: t("atsUi.stages.applied"),
+                  // Suggested circuit, created with the vacancy (one command) and editable later.
+                  stages: CIRCUIT.map((type) => ({ name: t(`atsUi.stages.${type}`), type })),
+                },
               });
           }}
           onReviewConflict={(reviewed) => {
+            // Keep only what the user changed: fields left alone take the latest values
+            // (another person's new area or owner is not silently reverted).
+            const latest = editorValue(reviewed.job);
             setDraft((previous) =>
-              previous ? { ...previous, version: reviewed.version } : previous,
+              previous
+                ? {
+                    value: rebaseDraft(previous.value, previous.base ?? latest, latest),
+                    version: reviewed.version,
+                    base: latest,
+                  }
+                : previous,
             );
             setConflict(undefined);
             setNeedsReview(false);

@@ -63,6 +63,8 @@ export type JobListRow = {
   filledCapacity?: number;
   newApplications?: number;
   activeApplications?: number;
+  /** Still-open applications of a closed or archived vacancy. */
+  unresolvedApplications?: number;
   ownerName?: string;
   operations?: readonly Operation[];
   pending?: boolean;
@@ -249,7 +251,11 @@ export function JobList({
       total: row.job.capacity,
     });
   const unreviewed = (row: JobListRow) =>
-    row.newApplications === undefined ? (
+    row.unresolvedApplications ? (
+      <ToneBadge tone="neutral">
+        {tr("jobs.unresolvedCount", locale, { count: row.unresolvedApplications })}
+      </ToneBadge>
+    ) : row.newApplications === undefined ? (
       <span className="text-muted-foreground">—</span>
     ) : row.newApplications > 0 ? (
       <ToneBadge tone="brand">
@@ -482,8 +488,10 @@ export function JobList({
                         <span>{capacity(row)}</span>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        {row.newApplications !== undefined &&
-                          `${tr("jobs.unreviewedCount", locale, { count: row.newApplications })} · `}
+                        {row.unresolvedApplications
+                          ? `${tr("jobs.unresolvedCount", locale, { count: row.unresolvedApplications })} · `
+                          : row.newApplications !== undefined &&
+                            `${tr("jobs.unreviewedCount", locale, { count: row.newApplications })} · `}
                         <RelativeTime iso={row.job.updatedAt} timeZone={timeZone} />
                       </p>
                       {row.error && (

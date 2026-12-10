@@ -26,6 +26,11 @@ export default {
     documentDeclinedBody: "{name} rechazó «{document}».",
     payslipBatchSentTitle: "Recibos enviados",
     payslipBatchSentBody: "{label}: {dispatched} enviados, {failed} con error.",
+    recruitingApplyPausedTitle: "Postulaciones del portal en pausa",
+    recruitingApplyPausedBody:
+      "Pausamos las postulaciones desde el portal hasta el {date} por un volumen inusual. Revisalo en Ajustes → Selección.",
+    recruitingApplyPausedBodyNoDate:
+      "Pausamos las postulaciones desde el portal por un volumen inusual. Revisalo en Ajustes → Selección.",
     onboardingAttention: {
       title: "Onboarding: necesita atención",
       checkIn: "Hay check-ins de onboarding que necesitan atención",

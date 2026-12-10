@@ -185,7 +185,15 @@ function ApplicationCvContent({
           >
             <UploadCloud className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
             <span className="font-medium">
-              {selected ? t("atsUi.cv.selected", { name: selected }) : t("atsUi.cv.drop")}
+              {selected ? (
+                t("atsUi.cv.selected", { name: selected })
+              ) : (
+                <>
+                  {/* Touch screens cannot drag files: offer only choosing one. */}
+                  <span className="hidden sm:inline">{t("atsUi.cv.drop")}</span>
+                  <span className="sm:hidden">{t("atsUi.cv.dropMobile")}</span>
+                </>
+              )}
             </span>
             <span id={`${prefix}-hint`} className="text-xs text-muted-foreground">
               {labels.fileHint}

@@ -149,6 +149,7 @@ function JobsPage() {
                 filledCapacity: job.summary?.filled,
                 newApplications: job.summary?.newApplications,
                 activeApplications: job.summary?.active,
+                unresolvedApplications: job.summary?.unresolved,
                 ownerName: job.summary?.ownerName ?? undefined,
                 operations: !canEdit
                   ? []

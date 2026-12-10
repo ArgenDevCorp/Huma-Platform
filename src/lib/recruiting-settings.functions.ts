@@ -7,6 +7,12 @@ export const recruitingSettingsSchema = z.object({
   enabled: z.boolean(),
   publicCareersEnabled: z.boolean(),
   publicApplyEnabled: z.boolean(),
+  /** Set while the abuse protection keeps public applications paused. */
+  publicApplyPausedUntil: z.string().nullable().default(null),
+  /** Why: an unusual volume ("rolling") or the daily mail cap, which reopens at 00:00 UTC. */
+  publicApplyPauseReason: z.enum(["rolling", "daily_cap"]).nullable().catch(null).default(null),
+  /** Company time zone (IANA), to show when the pause ends. */
+  timezone: z.string().nullable().default(null),
   rejectionMailEnabled: z.boolean(),
   retentionDays: z.number().int().nullable(),
   defaultRetentionDays: z.number().int(),
@@ -87,6 +93,21 @@ export const saveRecruitingSettingsFn = createServerFn({ method: "POST" })
     });
     if (mailError) failDb(mailError, "save recruiting interview mail");
     return toView(updated, organizer);
+  });
+
+/** Owners and admins resume public applications paused by the abuse protection. */
+export const resumePublicApplyFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(scope))
+  .handler(async ({ context, data }) => {
+    const { requireModule, PeopleError, failDb } = await import("@/server/people/context");
+    const { db, orgId } = await requireModule(context.session, ["recruiting"], "view");
+    if (orgId !== data.orgId.toLowerCase()) throw new PeopleError("forbidden");
+    const { data: settings, error } = await db.rpc("recruiting_resume_public_apply", {
+      p_org: orgId,
+    });
+    if (error) failDb(error, "resume public apply");
+    return toView(settings, await interviewOrganizer());
   });
 
 const subjectInput = scope.extend({ email: z.string().trim().toLowerCase().email().max(254) });

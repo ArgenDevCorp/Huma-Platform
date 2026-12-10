@@ -8,6 +8,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowLeft, Search, type LucideIcon } from "lucide-react";
 import { PageTitle } from "@/components/page-title";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { translate, useT, type Lang } from "@/lib/i18n";
+import { calendarDayDiff } from "@/lib/recruiting/calendar-days";
 import { cn } from "@/lib/utils";
 
 /** "← Volver a …" link, as in the person header. */
@@ -241,6 +243,10 @@ export function relativeTime(iso: string, lang: Lang, now = Date.now()) {
     numeric: "auto",
     style: "short",
   });
+  // Days by calendar: "ayer" is the previous calendar day, not 24 to 48 hours ago.
+  if (Math.abs(seconds) >= 24 * 3600 && Math.abs(seconds) < 7 * 24 * 3600) {
+    return format.format(calendarDayDiff(new Date(now), new Date(iso)), "day");
+  }
   for (const [unit, size] of UNITS) {
     if (Math.abs(seconds) >= size) return format.format(Math.trunc(seconds / size), unit);
   }
@@ -434,6 +440,38 @@ export function TabPanel({
       hidden={!active}
     >
       {children}
+    </div>
+  );
+}
+
+/**
+ * Save model of Selección: a form that keeps a draft (editor tabs, settings) saves with this
+ * sticky "Guardar cambios" bar, enabled only with unsaved changes, and confirms with a toast;
+ * discrete actions (team members, moves, status) apply at once and confirm with a toast.
+ */
+export function SaveBar({
+  dirty,
+  pending,
+  disabled,
+  label,
+  hint,
+  extra,
+}: {
+  dirty: boolean;
+  pending?: boolean;
+  disabled?: boolean;
+  label: string;
+  hint?: string;
+  extra?: ReactNode;
+}) {
+  // pr-24 keeps the button clear of the floating Humi bubble (fixed, bottom-right).
+  return (
+    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 py-3 pl-4 pr-24 shadow-sm backdrop-blur">
+      {hint && <p className="mr-auto text-sm text-muted-foreground">{hint}</p>}
+      {extra}
+      <Button type="submit" disabled={disabled || pending || !dirty}>
+        {label}
+      </Button>
     </div>
   );
 }

@@ -64,6 +64,9 @@ compartido ni cruce de datos.
   vacante abierta, sin vencer y portal prendido). Si no, dice por qué: Sin publicar, Vacante no
   abierta, Vencido o Portal apagado. Si el aviso tiene fecha de cierre, debajo dice "Hasta el
   <día>".
+- Vacantes cerradas o archivadas con postulaciones activas muestran "N sin resolver" (badge
+  neutro): esas postulaciones no cuentan como activas ni nuevas en el resumen ni en los KPIs
+  (`recruiting_job_summaries.unresolved`). La retención no cambia (ver sección 4).
 - Estados de vacante: `draft` (borrador), `open`, `paused` y `closed`. `archived` existe en la
   base, pero ninguna acción lleva a ese estado y el filtro lo excluye. Los borradores
   muestran "Abrir vacante". Cerrar una vacante despublica su aviso; una vacante cerrada no se
@@ -75,15 +78,26 @@ Pestañas Datos, Equipo, Etapas, Aviso público y Formulario (`?tab=`). El estad
 Abrir/Pausar están en el encabezado y hay un bloqueo por cambios sin guardar en todas las
 pestañas.
 
+**Modelo de guardado (todo Selección):** los formularios con borrador (Datos, Aviso público,
+Formulario, Configuración y Motivos de rechazo) usan la barra fija "Guardar cambios" (`SaveBar`
+en `recruiting-ui.tsx`) que avisa "Tenés cambios sin guardar" y confirma con un toast. Las
+acciones puntuales (equipo, mover de etapa, estado de la vacante, reanudar postulaciones) se
+aplican al instante y también confirman con toast.
+
 1. **Datos:** título, descripción, cupos y **sede** (opcional, de las sedes de la empresa que
    cargan owners y admins en Ajustes → Estructura; la lista sale de `recruiting_locations`, así que
    la ve quien tiene Selección aunque no tenga Personas). La base valida que la sede sea de la
    empresa y no esté archivada (la vacante conserva la que ya tenía aunque se archive). La sede se muestra en el portal y en el mail de entrevistas. Los **cupos** solo se
-   cambian mientras la vacante es borrador (regla de la base; la UI lo avisa).
+   cambian mientras la vacante es borrador (regla de la base; la UI lo avisa). **Área**
+   (opcional, de las áreas de la empresa vía `recruiting_departments`; una archivada solo se
+   conserva si ya estaba) y **Responsable** (solo al editar; al crear queda quien la crea). La
+   base valida que el área sea de la empresa y que el responsable sea elegible para Selección y
+   sea owner/admin o esté en el equipo de la vacante; el responsable no da acceso por sí solo.
 2. **Equipo:** grilla Integrante / Rol / Acceso. Rol y acceso se guardan al cambiarlos; "Quitar
    del equipo" pide confirmación.
 3. **Etapas:** al crear se arma el circuito sugerido: Recibida, Preselección, Entrevista, Oferta,
-   Contratada y Descartada. Se pueden renombrar y reordenar; el tipo de etapa (`applied`,
+   Contratada y Descartada, en la misma transacción que la vacante (`recruiting_create_job` con
+   `p_stages`; ya no hay circuito a medias). Se pueden renombrar y reordenar; el tipo de etapa (`applied`,
    `screening`, `interview`, `offer`, `hired`, `rejected`) es de solo lectura. Se pueden agregar
    etapas eligiendo el tipo, salvo Recibida.
 4. **Aviso público:** título público, identificador de la URL y descripción. Solo se publica con
@@ -110,6 +124,10 @@ pestañas.
 
 - Embudo por etapa clickeable, vista **Lista** o **Tablero**, búsqueda por nombre y filtros de
   etapa y estado (`active`, `rejected`, `hired`).
+- **Días en la etapa** en la lista (columna "En la etapa"), las tarjetas del tablero y mobile.
+  Sale de `recruiting_applications.stage_entered_at`, que un trigger actualiza al cambiar de
+  etapa; se cuenta por día calendario en la zona horaria del navegador.
+- En una vacante cerrada o archivada, las postulaciones activas llevan el badge "Sin resolver".
 - "Agregar postulante" carga a alguien a mano. No se reutiliza un candidato que solo figura en
   vacantes que vos no ves, y la respuesta no lo revela. La fuente se elige en este diálogo.
 - Mover de etapa registra el cambio en el historial de la postulación. Solo se mueven
@@ -121,7 +139,8 @@ pestañas.
 
 ![Detalle de la postulación (Resumen)](./img/ats/postulacion-entrevista.png)
 
-- Encabezado tipo legajo, pestañas, fuente (solo lectura), CV y respuestas del formulario público.
+- Encabezado tipo legajo, pestañas (`?tab=summary|interviews|notes|activity`, sobrevive a la
+  recarga; el viejo `#interviews` sigue andando), fuente (solo lectura), CV y respuestas del formulario público.
 - **Notas** con autor.
 - **Entrevistas:** agendar, reprogramar o cancelar (con confirmación). La hora se carga con zona
   horaria y se muestra legible ("Hora de Buenos Aires"). Si el mail de entrevistas está activo
@@ -165,6 +184,18 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 - **Correo al rechazar.**
 - **Invitación a entrevistas por correo:** prende o apaga el mail de entrevistas (ver sección 5).
 - **Retención:** de 30 a 3650 días; si no se elige, 365.
+- **Pausa por abuso de la postulación pública:** si llega un volumen inusual de postulaciones
+  (umbral móvil por empresa, o el tope diario de mails de verificación), la base pausa la
+  postulación pública, avisa a owners y admins (notificación en la app y mail
+  `recruiting_apply_paused`, con fecha y hora de fin) y lo audita (`recruiting.public_apply.paused`,
+  con el motivo). Mientras dure, el portal responde el mismo "probá más tarde" que cualquier límite,
+  sin revelar umbrales. Acá se ve un banner con la hora de fin en la zona de la empresa.
+  - Por umbral móvil: la pausa dura unas horas y el banner ofrece "Reanudar postulaciones"
+    (`recruiting_resume_public_apply`, auditado como `recruiting.public_apply.resumed`); al
+    reanudar, el umbral móvil cuenta de cero.
+  - Por tope diario: la pausa dura hasta las 00:00 UTC, cuando se renueva el cupo, y el banner no
+    ofrece reanudar (el tope seguiría rechazando). Pausa y avisa una sola vez por día UTC.
+    Los umbrales viven en `private.recruiting_apply_abuse_policy()`.
 - **Motivos de rechazo:** una fila por motivo para renombrar, ordenar, desactivar o agregar. "Otro"
   no se puede desactivar.
 - **Pedidos de datos personales:** descargar o borrar todo lo de un correo (ver sección 4).
@@ -172,8 +203,10 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 ### Portal público
 
 - `/careers/<empresa>`: avisos vigentes de la empresa con su cabecera y el pie "Con tecnología
-  de HUMA". Si no hay avisos muestra el estado vacío "No hay vacantes abiertas", pero con HTTP
-  404, igual que una empresa inexistente.
+  de HUMA". Si no hay avisos muestra el estado vacío "No hay vacantes abiertas" con HTTP 200
+  con el nombre de la empresa en la cabecera y el título (`recruiting_public_portal_enabled`
+  devuelve solo ese nombre si el portal está prendido, o null). Una empresa
+  inexistente, sin Selección o con el portal apagado sigue dando 404.
 - `/careers/<empresa>/<aviso>`: descripción del aviso (párrafos y listas a partir de texto
   plano), sede y fecha de cierre si las tiene, y "Postularme" (fijo en mobile). Las fechas se
   muestran en la zona horaria de la empresa. Borradores, avisos pausados, cerrados, vencidos o sin
@@ -229,6 +262,7 @@ Todos pasan por la cola de B4 (`email_outbox`).
 | `recruiting_apply_verification` | Postulación pública enviada o link reenviado | Link de confirmación de 48 h; topes propios                     |
 | `recruiting_interview`          | Entrevista creada, reprogramada o cancelada  | Con `.ics`; solo si la empresa tiene activo el mail (ver abajo) |
 | `recruiting_rejection`          | Rechazo, si la empresa prendió el correo     | Nunca dice el motivo                                            |
+| `recruiting_apply_paused`       | Pausa automática de la postulación pública   | A owners y admins activos; uno por pausa                        |
 
 El mail de entrevistas depende de una fila en `private.recruiting_interview_mail_settings` (el
 remitente-organizador del `.ics`). Owners y admins la prenden o apagan en Configuración →
@@ -270,7 +304,7 @@ funciones del servidor. Todas tienen `organization_id` salvo `platform_admins`,
 
 - Vacantes: `recruiting_create_job`, `recruiting_update_job`, `recruiting_set_job_status`,
   `recruiting_set_job_team_member`, `recruiting_save_stage`, `recruiting_reorder_stages`,
-  `recruiting_job_summaries`, `recruiting_job_people`.
+  `recruiting_job_summaries`, `recruiting_job_people`, `recruiting_departments`.
 - Vacantes (sede): `recruiting_locations`.
 - Aviso y formulario: `recruiting_save_job_posting`, `recruiting_save_public_form`,
   `recruiting_public_links`, `recruiting_public_postings`, `recruiting_public_form`,
@@ -283,9 +317,9 @@ funciones del servidor. Todas tienen `organization_id` salvo `platform_admins`,
 - Contratación: `recruiting_confirm_hire`.
 - Público: `recruiting_capture_public_application_with_mail`,
   `recruiting_inspect_public_application`, `recruiting_confirm_public_application`,
-  `recruiting_rotate_public_application_token_with_mail`.
+  `recruiting_rotate_public_application_token_with_mail`, `recruiting_public_portal_enabled`.
 - Configuración y datos: `recruiting_settings_view`, `recruiting_save_settings`,
-  `recruiting_save_interview_mail`,
+  `recruiting_save_interview_mail`, `recruiting_resume_public_apply`,
   `recruiting_rejection_reasons_for`, `recruiting_save_rejection_reasons`,
   `recruiting_subject_export`, `recruiting_subject_delete`.
 - Retención: `recruiting_purge_expired`, `recruiting_purge_public_captures`,
@@ -299,15 +333,19 @@ cuarto de hora).
 
 **Migraciones:** `supabase/migrations/20270122000000` a `20270122000021` (piloto) y
 `20270123000000` a `20270123001300` (revisión, retención, pedidos de datos, revisión 3 y switch
-de plataforma) y `20270124000100_ats_gaps` (sede, vencimiento y mail de entrevistas).
+de plataforma) y `20270124000100_ats_gaps` (sede, vencimiento y mail de entrevistas) y `20270125000000` /
+`20270125000100_ats_deferred` (portal vacío, pausa por abuso, sin resolver, días en etapa, área y
+responsable, circuito atómico).
 
 **Tests.** pgTAP en `supabase/tests/database/b12_*.test.sql` y
-`platform_admin_recruiting.test.sql` y `ats_gaps.test.sql`. Vitest en `src/lib/recruiting/*.test.ts` (contratos,
+`platform_admin_recruiting.test.sql`, `ats_gaps.test.sql` y `ats_deferred.test.sql`. Vitest en `src/lib/recruiting/*.test.ts` (contratos,
 formato del aviso, links públicos) y `src/server/recruiting/*.test.ts` (cron, archivos, alta,
 calendario de entrevistas, vacantes y postulación pública).
 
 **Flags** (en `private.recruiting_settings`, por empresa): `enabled` (piloto, solo plataforma),
-`public_careers_enabled`, `public_apply_enabled`, `rejection_mail_enabled` y `retention_days`.
+`public_careers_enabled`, `public_apply_enabled`, `rejection_mail_enabled`, `retention_days` y
+`public_apply_paused_until` / `public_apply_resumed_at` / `public_apply_paused_at` /
+`public_apply_pause_reason` (pausa por abuso).
 Además, el mail de entrevistas depende de `private.recruiting_interview_mail_settings` (se
 configura en Configuración → Selección) y la
 postulación pública de la configuración de Turnstile del entorno.
@@ -316,21 +354,17 @@ postulación pública de la configuración de Turnstile del entorno.
 
 - **API v1 y PDA:** fuera del piloto, en la rama `feat/b12-api-pda`
   ([tareas](../plan/b12/B12-tareas-piloto-api-pda.md)); sus migraciones se renumeran al retomar.
-- **Portal sin avisos:** muestra el estado vacío pero responde 404.
-- **Tope diario por empresa (300 mails de verificación):** se puede llenar con muchas IPs; falta
-  detección de abuso y aviso a la empresa.
-- **Postulaciones de vacantes cerradas:** siguen figurando como activas (también en el conteo de
-  activas del resumen); solo se corrigió la retención.
 - **Subida de CV desde el portal y antivirus:** cerrada hasta configurar ClamAV; decisión tomada:
   sin antivirus hasta el primer cliente y después un Cloudflare Container que duerme solo (unos
   USD 6 por mes; estimación en `plan/PENDIENTES-USUARIO.md`, sección B10 C3).
 - **Diferidos del PR #132:** columna "Vacantes abiertas" en Plataforma (el RPC no devuelve el
   conteo); vacante y empresa en la confirmación antes de confirmar y link "Ver vacantes
   abiertas" en `/careers/confirm`; autor en la actividad (el historial no guarda actor); próxima
-  entrevista en las tarjetas del tablero; captura de Plataforma con MFA.
+  entrevista en las tarjetas del tablero; captura de Plataforma con MFA; avatar junto a la
+  vacante; doble aviso de estado en borrador; KPI de entrevistas por semana calendario y KPIs
+  que respeten los filtros.
 - **Otros diferidos del piloto:** lectura de la postulación para entrevistadores fuera del
   equipo (la lista de miembros elegibles sigue visible para quien edita la vacante), preset
-  "RR.HH." con Selección, loaders SSR del dashboard, área y responsable en
-  el editor y breadcrumb de la postulación, cambio de destinatario u organizador de una
+  "RR.HH." con Selección, loaders SSR del dashboard, breadcrumb de la postulación, cambio de destinatario u organizador de una
   entrevista, reencolado de mails de entrevista rechazados por cuota, y textos legales (aviso
   modelo, plazo de retención, correo de rechazo) con el abogado en B10.

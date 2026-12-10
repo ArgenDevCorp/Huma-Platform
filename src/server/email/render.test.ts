@@ -419,4 +419,30 @@ describe("recruiting mails (B12 review)", () => {
     expect(out.subject).toBe("Confirmá tu correo para postularte en Acme <b>SA</b>");
     expect(out.text).toContain("Recibimos tu postulación a Analista en Acme <b>SA</b>.");
   });
+
+  it("public-apply pause alert links to the settings and never states thresholds", () => {
+    const out = renderEmail(
+      ctx({ kind: "recruiting_apply_paused", params: { pausedUntil: "2026-12-10T18:00:00Z" } }),
+      { appUrl: APP },
+    );
+    expect(out.subject).toBe("Pausamos las postulaciones del portal de Acme <b>SA</b>");
+    expect(out.text).toContain("quedaron en pausa hasta el");
+    expect(out.text).toContain(`${APP}/dashboard/settings#recruiting`);
+    expect(out.text).not.toMatch(/\b(150|300|100)\b/);
+    // A pause of hours: the time and its zone, not just the day.
+    expect(out.text).toContain("15:00");
+    expect(out.text).toContain("podés reanudarlas desde Ajustes → Selección");
+  });
+
+  it("public-apply pause by the daily cap does not offer a resume that would not reopen", () => {
+    const out = renderEmail(
+      ctx({
+        kind: "recruiting_apply_paused",
+        params: { pausedUntil: "2026-12-11T00:00:00Z", reason: "daily_cap" },
+      }),
+      { appUrl: APP },
+    );
+    expect(out.text).toContain("cuando se renueva el cupo del día");
+    expect(out.text).not.toContain("podés reanudarlas");
+  });
 });
