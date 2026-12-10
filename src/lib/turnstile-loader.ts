@@ -19,6 +19,7 @@ export type TurnstileApi = {
       "expired-callback": () => void;
       "error-callback": () => void;
       language?: string;
+      theme?: "light" | "dark" | "auto";
     },
   ) => string;
   reset: (id: string) => void;

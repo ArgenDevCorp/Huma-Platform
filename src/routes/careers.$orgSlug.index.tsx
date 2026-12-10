@@ -1,4 +1,6 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
+import { CareersNotFound, CareersShell } from "@/components/recruiting/careers/careers-layout";
 import { getCareerPostings } from "@/lib/recruiting-careers.functions";
 import { translate, useT } from "@/lib/i18n";
 
@@ -16,29 +18,62 @@ export const Route = createFileRoute("/careers/$orgSlug/")({
     ],
   }),
   component: CareerPostings,
+  // Same answer for an unknown company and one without postings (existence is not revealed).
+  notFoundComponent: () => <CareersEmpty />,
 });
+
+function CareersEmpty() {
+  const { t } = useT();
+  return (
+    <CareersShell>
+      <div className="mx-auto max-w-md space-y-3 py-16 text-center">
+        <h1 className="text-2xl font-semibold">{t("atsUi.careers.emptyTitle")}</h1>
+        <p className="text-muted-foreground">{t("atsUi.careers.emptyBody")}</p>
+      </div>
+    </CareersShell>
+  );
+}
 
 function CareerPostings() {
   const jobs = Route.useLoaderData();
   const { orgSlug } = Route.useParams();
-  const { t } = useT();
+  const { t, lang } = useT();
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }).format(new Date(iso));
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8">
-      <p className="mb-2 text-sm text-muted-foreground">{jobs[0]?.org_name}</p>
+    <CareersShell company={jobs[0]?.org_name}>
       <h1 className="text-3xl font-semibold sm:text-4xl">{t("ats.careers.openings")}</h1>
-      <ul className="mt-8 divide-y border-y">
+      <ul className="mt-8 grid gap-3">
         {jobs.map((job) => (
           <li key={job.job_slug}>
             <Link
-              className="block py-5 font-medium underline-offset-4 hover:underline"
+              className="group flex items-center gap-4 rounded-xl border bg-card p-5 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               to="/careers/$orgSlug/$jobSlug"
               params={{ orgSlug, jobSlug: job.job_slug }}
             >
-              {job.title}
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="font-semibold wrap-anywhere">{job.title}</p>
+                <p className="text-sm text-muted-foreground">
+                  {t("atsUi.careers.publishedOn", { date: date(job.published_at) })}
+                  {job.closes_at &&
+                    ` · ${t("atsUi.careers.closesOn", { date: date(job.closes_at) })}`}
+                </p>
+              </div>
+              <span className="hidden text-sm font-medium sm:inline">
+                {t("atsUi.careers.viewPosting")}
+              </span>
+              <ChevronRight
+                className="h-5 w-5 shrink-0 text-muted-foreground group-hover:text-foreground"
+                aria-hidden="true"
+              />
             </Link>
           </li>
         ))}
       </ul>
-    </main>
+    </CareersShell>
   );
 }

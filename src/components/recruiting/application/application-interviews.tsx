@@ -175,7 +175,10 @@ function useNames(userId: string, interviewerOptions: Props["interviewerOptions"
   const available = new Map([[userId, labels.self]]);
   for (const member of interviewerOptions) {
     if (member.userId !== userId)
-      available.set(member.userId, member.label || `${labels.teammate} · ${member.userId.slice(-8)}`);
+      available.set(
+        member.userId,
+        member.label || `${labels.teammate} · ${member.userId.slice(-8)}`,
+      );
   }
   // Notes and assessments name their author: team names, "Yo" or a former member.
   const authorName = (authorId: string | null) =>
@@ -775,7 +778,10 @@ export function ApplicationInterviews(props: Props) {
         )}
       </Dialog>
 
-      <AlertDialog open={Boolean(cancelling)} onOpenChange={(open) => !open && setCancelling(undefined)}>
+      <AlertDialog
+        open={Boolean(cancelling)}
+        onOpenChange={(open) => !open && setCancelling(undefined)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{labels.cancelConfirm}</AlertDialogTitle>

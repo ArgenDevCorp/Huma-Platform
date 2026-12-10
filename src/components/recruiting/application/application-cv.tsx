@@ -121,7 +121,10 @@ function ApplicationCvContent({
         {labels.title}
       </h2>
       <div className="flex flex-wrap items-center gap-3">
-        <div role="status" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+        <div
+          role="status"
+          className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground"
+        >
           {current && <FileText className="h-5 w-5 shrink-0 text-ciruela" aria-hidden="true" />}
           {cv.isPending && labels.loading}
           {cv.isError && labels.unavailable}

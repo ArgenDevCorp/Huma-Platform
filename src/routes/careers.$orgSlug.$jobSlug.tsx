@@ -1,5 +1,11 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  CareersNotFound,
+  CareersShell,
+  PostingDescription,
+} from "@/components/recruiting/careers/careers-layout";
 import { applyLabels } from "@/components/recruiting/careers/apply/apply-model";
 import { useT } from "@/lib/i18n";
 import { getCareerPostings } from "@/lib/recruiting-careers.functions";
@@ -31,33 +37,48 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug")({
     ],
   }),
   component: CareerPosting,
+  notFoundComponent: () => <CareersNotFound orgSlug={Route.useParams().orgSlug} />,
 });
 
 function CareerPosting() {
   const job = Route.useLoaderData();
   const params = Route.useParams();
-  const labels = applyLabels(useT().lang);
+  const { t, lang } = useT();
+  const labels = applyLabels(lang);
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8">
+    <CareersShell company={job.org_name}>
       <Link
-        className="inline-block text-sm underline"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         to="/careers/$orgSlug"
         params={{ orgSlug: params.orgSlug }}
       >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         {labels.portal}
       </Link>
-      <p className="mt-8 text-sm text-muted-foreground">{job.org_name}</p>
-      <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">{job.title}</h1>
-      {job.acceptsApplications && (
-        <Button asChild className="mt-5 min-h-11 w-full sm:w-auto">
+      <h1 className="mt-6 text-3xl font-semibold wrap-anywhere sm:text-4xl">{job.title}</h1>
+      {job.acceptsApplications ? (
+        <Button asChild className="mt-5 hidden min-h-11 sm:inline-flex">
           <Link to="/careers/$orgSlug/$jobSlug/apply" params={params}>
             {labels.apply}
           </Link>
         </Button>
+      ) : (
+        <p role="status" className="mt-5 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+          {t("atsUi.careers.noApply")}
+        </p>
       )}
-      <div className="mt-8 whitespace-pre-wrap wrap-anywhere leading-relaxed">
-        {job.description}
+      <div className="mt-8 pb-24 sm:pb-0">
+        <PostingDescription text={job.description} />
       </div>
-    </main>
+      {job.acceptsApplications && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 p-4 backdrop-blur sm:hidden">
+          <Button asChild className="min-h-11 w-full">
+            <Link to="/careers/$orgSlug/$jobSlug/apply" params={params}>
+              {labels.apply}
+            </Link>
+          </Button>
+        </div>
+      )}
+    </CareersShell>
   );
 }

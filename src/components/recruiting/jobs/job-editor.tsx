@@ -528,7 +528,11 @@ function StageRow({
       </div>
       <div className="col-span-2 sm:col-span-1">
         {stage ? (
-          <ToneBadge tone={stage.type === "rejected" ? "danger" : stage.type === "hired" ? "success" : "info"}>
+          <ToneBadge
+            tone={
+              stage.type === "rejected" ? "danger" : stage.type === "hired" ? "success" : "info"
+            }
+          >
             {tr(locale, `stages.${stage.type}`)}
           </ToneBadge>
         ) : (

@@ -159,7 +159,9 @@ function MyInterviews() {
         title={t("atsUi.myInterviews.title")}
         subtitle={t("atsUi.myInterviews.subtitle")}
       />
-      {!canRead && <EmptyState role="alert" icon={CalendarClock} title={t("ats.common.unavailable")} />}
+      {!canRead && (
+        <EmptyState role="alert" icon={CalendarClock} title={t("ats.common.unavailable")} />
+      )}
       {canRead && query.isPending && <p role="status">{t("ats.common.loading")}</p>}
       {canRead && query.isError && (
         <EmptyState
@@ -183,7 +185,11 @@ function MyInterviews() {
       {groups
         .filter((group) => group.items.length > 0)
         .map((group) => (
-          <section key={group.id} className="space-y-3" aria-labelledby={`my-interviews-${group.id}`}>
+          <section
+            key={group.id}
+            className="space-y-3"
+            aria-labelledby={`my-interviews-${group.id}`}
+          >
             <h2
               id={`my-interviews-${group.id}`}
               className="flex items-center gap-2 text-lg font-semibold"

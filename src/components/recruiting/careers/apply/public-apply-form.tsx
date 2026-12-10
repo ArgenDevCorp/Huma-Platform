@@ -1,3 +1,4 @@
+import { translate } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,8 +69,12 @@ export function PublicApplyForm({
     pdf: labels.invalidPdf,
     file_too_large: labels.fileTooLarge,
   } satisfies Record<ApplyErrorCode, string>;
+  const fieldMessage = (field: ApplyField, code: ApplyErrorCode) =>
+    field === "privacy" && code === "required"
+      ? translate("atsUi.careers.acceptPrivacy", undefined, locale)
+      : messageName[code];
   const errors = Object.entries(fieldErrors).flatMap(([field, code]) =>
-    code ? [[field as ApplyField, messageName[code]] as const] : [],
+    code ? [[field as ApplyField, fieldMessage(field as ApplyField, code)] as const] : [],
   );
   const errorSignal = JSON.stringify(errors);
   const busy = pending || status.kind === "submitting";
@@ -106,7 +111,7 @@ export function PublicApplyForm({
   const showError = (field: ApplyField) =>
     fieldErrors[field] && (
       <p id={`${id(field)}-error`} className="text-sm text-destructive">
-        {messageName[fieldErrors[field]]}
+        {fieldMessage(field, fieldErrors[field])}
       </p>
     );
 
@@ -152,15 +157,20 @@ export function PublicApplyForm({
   }
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-5 py-8 sm:px-8 sm:py-12">
-      <a href={jobHref} className="text-sm underline underline-offset-4">
+    <div className="mx-auto w-full max-w-2xl">
+      <a
+        href={jobHref}
+        className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+      >
         {labels.backToJob}
       </a>
       <header className="my-7 space-y-2">
-        <p className="text-sm text-muted-foreground">{company}</p>
         <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
-          {labels.apply} · {jobTitle}
+          {translate("atsUi.careers.applyTitle", undefined, locale)}
         </h1>
+        <p className="text-muted-foreground wrap-anywhere">
+          {jobTitle} · {company}
+        </p>
       </header>
       {(notice || errors.length > 0) && (
         <div
@@ -389,6 +399,6 @@ export function PublicApplyForm({
           {busy ? labels.submitting : labels.submit}
         </Button>
       </form>
-    </main>
+    </div>
   );
 }

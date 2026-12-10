@@ -57,7 +57,12 @@ export function RecruitingPageHeader({
       {back}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-full space-y-2">
-          <PageTitle id={headingId} headingRef={headingRef} focusable={Boolean(headingRef)} size={size}>
+          <PageTitle
+            id={headingId}
+            headingRef={headingRef}
+            focusable={Boolean(headingRef)}
+            size={size}
+          >
             {title}
           </PageTitle>
           {subtitle && <div className="pt-1 text-sm text-muted-foreground">{subtitle}</div>}
@@ -90,7 +95,10 @@ export function ToneBadge({
   className?: string;
 }) {
   return (
-    <Badge variant="outline" className={cn("whitespace-nowrap font-medium", TONES[tone], className)}>
+    <Badge
+      variant="outline"
+      className={cn("whitespace-nowrap font-medium", TONES[tone], className)}
+    >
       {children}
     </Badge>
   );
@@ -127,7 +135,9 @@ export function ApplicationStatusBadge({
 
 /** Badge of the stage an application is in, coloured by the application's status. */
 export function StageBadge({ status, name }: { status: ApplicationStatus; name: string }) {
-  return <ToneBadge tone={status === "active" ? "info" : APPLICATION_TONE[status]}>{name}</ToneBadge>;
+  return (
+    <ToneBadge tone={status === "active" ? "info" : APPLICATION_TONE[status]}>{name}</ToneBadge>
+  );
 }
 
 /** Icon, title, text and main action. */
@@ -188,7 +198,11 @@ export function InitialsAvatar({
       aria-hidden="true"
       className={cn(
         "grid shrink-0 place-items-center rounded-full bg-rosa font-semibold text-ciruela",
-        size === "sm" ? "h-7 w-7 text-[11px]" : size === "lg" ? "h-12 w-12 text-base" : "h-9 w-9 text-xs",
+        size === "sm"
+          ? "h-7 w-7 text-[11px]"
+          : size === "lg"
+            ? "h-12 w-12 text-base"
+            : "h-9 w-9 text-xs",
         className,
       )}
     >
@@ -378,7 +392,8 @@ export function UnderlineTabs<T extends string>({
           onKeyDown={(event) => {
             if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
             const index = tabs.findIndex((entry) => entry.id === value);
-            const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+            const next =
+              tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
             onChange(next.id);
             document.getElementById(`${idPrefix}-tab-${next.id}`)?.focus();
           }}

@@ -98,7 +98,8 @@ function JobsPage() {
   const weekAhead = Date.now() + 7 * 24 * 3600 * 1000;
   const loaded = [...uniqueJobs.values()];
   // Sums over the loaded pages only: without a complete list a count would be misleading.
-  const complete = state === "ready" && !jobs.hasNextPage && !status && !searchTerm && scope === "all";
+  const complete =
+    state === "ready" && !jobs.hasNextPage && !status && !searchTerm && scope === "all";
   const sum = (pick: (job: (typeof loaded)[number]) => number | undefined) => {
     if (!complete) return undefined;
     let total = 0;

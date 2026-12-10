@@ -232,7 +232,8 @@ export function JobList({
   onOperate,
 }: JobListProps) {
   const labels = locale === "es" ? es : en;
-  const hasFilters = Boolean(filters.status) || filters.search.trim().length > 0 || filters.scope !== "all";
+  const hasFilters =
+    Boolean(filters.status) || filters.search.trim().length > 0 || filters.scope !== "all";
   const clearFilters = () => onFiltersChange({ scope: "all", search: "" });
   const hasPublic = rows.some((row) => row.publicLink);
   const hasActions = rows.some((row) => row.canEdit || (onOperate && row.operations?.length));
@@ -348,9 +349,7 @@ export function JobList({
           ))}
         </div>
       )}
-      {state === "forbidden" && (
-        <EmptyState icon={Briefcase} title={labels.forbidden} />
-      )}
+      {state === "forbidden" && <EmptyState icon={Briefcase} title={labels.forbidden} />}
       {state === "error" && (
         <EmptyState
           role="alert"
@@ -458,7 +457,11 @@ export function JobList({
               </div>
               <ul className="divide-y overflow-hidden rounded-xl border bg-card lg:hidden">
                 {rows.map((row) => (
-                  <li key={row.job.id} className="flex items-start gap-2 p-4" aria-busy={row.pending}>
+                  <li
+                    key={row.job.id}
+                    className="flex items-start gap-2 p-4"
+                    aria-busy={row.pending}
+                  >
                     <div className="min-w-0 flex-1 space-y-1.5">
                       {jobLink(row, "block")}
                       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

@@ -116,7 +116,11 @@ function Pipeline() {
   });
   // Unfiltered first page: stage counts for the funnel and filled openings for the header.
   const overview = useQuery({
-    queryKey: [...recruitingApplicationsQuery(orgId, { jobId }).queryKey, "overview", session.user.id],
+    queryKey: [
+      ...recruitingApplicationsQuery(orgId, { jobId }).queryKey,
+      "overview",
+      session.user.id,
+    ],
     queryFn: () => listRecruitingApplicationsFn({ data: { orgId, jobId, limit: 100 } }),
     enabled: canRead && job.isSuccess,
     retry: false,
@@ -511,7 +515,11 @@ function Pipeline() {
               <>
                 <Button onClick={() => setAddOpen(true)}>{labels.add}</Button>
                 <Button variant="outline" asChild>
-                  <Link to="/dashboard/recruiting/jobs/$jobId/edit" params={{ jobId }} search={{ tab: "posting" }}>
+                  <Link
+                    to="/dashboard/recruiting/jobs/$jobId/edit"
+                    params={{ jobId }}
+                    search={{ tab: "posting" }}
+                  >
                     <Share2 aria-hidden="true" />
                     {t("atsUi.pipeline.shareJob")}
                   </Link>

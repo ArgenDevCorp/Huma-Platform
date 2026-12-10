@@ -266,7 +266,9 @@ function HireContent() {
       ) : (
         <div className="grid max-w-4xl gap-4 md:grid-cols-2">
           <Card className="space-y-4 p-6">
-            <h2 className="text-sm font-bold uppercase tracking-wider">{t("atsUi.hire.summary")}</h2>
+            <h2 className="text-sm font-bold uppercase tracking-wider">
+              {t("atsUi.hire.summary")}
+            </h2>
             <div className="flex items-center gap-3">
               <InitialsAvatar name={name} size="lg" />
               <div className="min-w-0">

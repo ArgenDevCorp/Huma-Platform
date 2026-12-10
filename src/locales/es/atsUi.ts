@@ -59,7 +59,8 @@ export default {
   editor: {
     newTitle: "Nueva vacante",
     create: "Crear vacante",
-    newSubtitle: "Completá los datos del puesto. Después vas a poder sumar al equipo y publicar el aviso.",
+    newSubtitle:
+      "Completá los datos del puesto. Después vas a poder sumar al equipo y publicar el aviso.",
     tabs: {
       data: "Datos",
       team: "Equipo",
@@ -284,7 +285,6 @@ export default {
     noApply: "Este aviso no recibe postulaciones desde el portal.",
     checkEmailBody: "Te enviamos un enlace a {email}. Abrilo para confirmar tu postulación.",
     checkEmailGeneric: "Te enviamos un enlace por correo. Abrilo para confirmar tu postulación.",
-    expires: "El enlace vence en 48 horas.",
     confirmFor: "Vas a confirmar tu postulación a {job} en {company}.",
     acceptPrivacy: "Tenés que aceptar el aviso de privacidad.",
   },

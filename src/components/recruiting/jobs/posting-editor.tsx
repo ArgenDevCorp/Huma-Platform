@@ -263,7 +263,11 @@ export function PostingEditor({
               type="submit"
               value="draft"
               variant="outline"
-              disabled={problem === "conflict" || save.isPending || (!published && !dirty && Boolean(query.data))}
+              disabled={
+                problem === "conflict" ||
+                save.isPending ||
+                (!published && !dirty && Boolean(query.data))
+              }
             >
               {published ? t("atsUi.posting.unpublish") : t("atsUi.posting.saveUnpublished")}
             </Button>

@@ -85,8 +85,7 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange }: Props)
     gcTime: 0,
   });
   const value = draft ?? toDraft(query.data);
-  const dirty =
-    Boolean(draft) && JSON.stringify(draft) !== JSON.stringify(toDraft(query.data));
+  const dirty = Boolean(draft) && JSON.stringify(draft) !== JSON.stringify(toDraft(query.data));
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   const change = (next: Partial<ReturnType<typeof toDraft>>) => {
     setDraft({ ...value, ...next });

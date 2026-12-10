@@ -305,10 +305,7 @@ export function ApplicationActions({
     controls = (
       <>
         {active && next && !hidePrimary && (
-          <Button
-            disabled={pending}
-            onClick={() => choose({ action: "move", toStageId: next.id })}
-          >
+          <Button disabled={pending} onClick={() => choose({ action: "move", toStageId: next.id })}>
             {tr(labels, "application.advance", { stage: next.name })}
             <ArrowRight aria-hidden="true" />
           </Button>
@@ -345,7 +342,10 @@ export function ApplicationActions({
   } else {
     const items = [
       active && next && (
-        <DropdownMenuItem key="next" onSelect={() => choose({ action: "move", toStageId: next.id })}>
+        <DropdownMenuItem
+          key="next"
+          onSelect={() => choose({ action: "move", toStageId: next.id })}
+        >
           <MoveRight aria-hidden="true" />
           {tr(labels, "application.advance", { stage: next.name })}
         </DropdownMenuItem>
@@ -522,7 +522,9 @@ function CandidateCell({
       <span className="min-w-0">
         {renderName(row)}
         {showEmail && row.candidate.email && (
-          <span className="block truncate text-xs text-muted-foreground">{row.candidate.email}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {row.candidate.email}
+          </span>
         )}
       </span>
     </span>
@@ -572,7 +574,10 @@ export function ApplicationRows({
                 {inStage.length ? (
                   <ul className="space-y-2">
                     {inStage.map((row) => (
-                      <li key={row.id} className="space-y-2 rounded-lg border bg-card p-3 shadow-xs">
+                      <li
+                        key={row.id}
+                        className="space-y-2 rounded-lg border bg-card p-3 shadow-xs"
+                      >
                         <div className="flex items-start justify-between gap-1">
                           <CandidateCell row={row} renderName={renderName} showEmail={false} />
                           {renderActions?.(row)}
@@ -645,7 +650,9 @@ export function ApplicationRows({
                 <TableCell className="text-muted-foreground">
                   <RelativeTime iso={row.updatedAt} />
                 </TableCell>
-                <TableCell className="text-muted-foreground">{sourceLabel(labels, row.source)}</TableCell>
+                <TableCell className="text-muted-foreground">
+                  {sourceLabel(labels, row.source)}
+                </TableCell>
                 <TableCell className="w-12 text-right">{renderActions?.(row)}</TableCell>
               </TableRow>
             ))}

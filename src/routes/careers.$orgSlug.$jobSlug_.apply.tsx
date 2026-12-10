@@ -9,6 +9,7 @@ import {
 } from "@/components/recruiting/careers/apply/apply-model";
 import { PublicApplyConfirmation } from "@/components/recruiting/careers/apply/public-apply-confirmation";
 import { PublicApplyForm } from "@/components/recruiting/careers/apply/public-apply-form";
+import { CareersNotFound, CareersShell } from "@/components/recruiting/careers/careers-layout";
 import { useT } from "@/lib/i18n";
 import { getCareerPostings } from "@/lib/recruiting-careers.functions";
 import {
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug_/apply")({
     ],
   }),
   component: ApplyRoute,
+  notFoundComponent: () => <CareersNotFound orgSlug={Route.useParams().orgSlug} />,
 });
 
 function ApplyRoute() {
@@ -139,18 +141,20 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
 
   if (receipt)
     return (
-      <PublicApplyConfirmation
-        locale={lang}
-        portalHref={portalHref}
-        jobHref={jobHref}
-        state={{ kind: "check_email", ...receipt }}
-      />
+      <CareersShell company={company}>
+        <PublicApplyConfirmation
+          locale={lang}
+          portalHref={portalHref}
+          jobHref={jobHref}
+          state={{ kind: "check_email", ...receipt }}
+        />
+      </CareersShell>
     );
 
   const displayedStatus =
     status.kind === "rate_limited" ? { ...status, retryAfterSeconds: remaining } : status;
   return (
-    <>
+    <CareersShell company={company}>
       {reviewError && (
         <p role="alert" className="mx-auto max-w-2xl px-5 pt-5 text-sm text-destructive">
           {labels.tryAgain}
@@ -184,6 +188,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
                     siteKey={form.siteKey}
                     resetKey={resetKey}
                     onToken={setCaptchaToken}
+                    theme="light"
                   />
                 ),
               }
@@ -192,6 +197,6 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
         onSubmit={submit}
         onReviewUpdatedForm={() => void reviewUpdatedForm()}
       />
-    </>
+    </CareersShell>
   );
 }

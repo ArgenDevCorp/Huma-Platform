@@ -340,7 +340,10 @@ function ApplicationDetail() {
         </div>
       )}
       {row.status === "hired" && (
-        <div role="status" className="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+        <div
+          role="status"
+          className="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+        >
           <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p className="font-semibold">{t("atsUi.application.hiredAlert")}</p>
         </div>
@@ -365,7 +368,10 @@ function ApplicationDetail() {
             <dl className="grid gap-4">
               <Field label={t("atsUi.application.email")}>
                 {row.candidate.email ? (
-                  <a className="text-primary hover:underline" href={`mailto:${row.candidate.email}`}>
+                  <a
+                    className="text-primary hover:underline"
+                    href={`mailto:${row.candidate.email}`}
+                  >
                     {row.candidate.email}
                   </a>
                 ) : (

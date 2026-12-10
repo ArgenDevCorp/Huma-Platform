@@ -291,7 +291,14 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
     if (!snapshot || blocked) return;
     void handle({ ...command, jobId: snapshot.job.id, expectedVersion: snapshot.version });
   };
-  const sectionProps = { locale: lang, snapshot, editable, pending: mutation.isPending, blocked, dispatch };
+  const sectionProps = {
+    locale: lang,
+    snapshot,
+    editable,
+    pending: mutation.isPending,
+    blocked,
+    dispatch,
+  };
   const status = job?.status;
   const tabs = (
     [
@@ -315,12 +322,16 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
         title={job ? job.title : t("atsUi.editor.newTitle")}
         size={job ? "md" : "lg"}
         subtitle={
-          job && status
-            ? t(`atsUi.editor.status.${status}`)
-            : t("atsUi.editor.newSubtitle")
+          job && status ? t(`atsUi.editor.status.${status}`) : t("atsUi.editor.newSubtitle")
         }
         badges={
-          job && status && <JobStatusBadge status={status} label={(lang === "es" ? jobsEs : jobsEn).statuses[status]} />
+          job &&
+          status && (
+            <JobStatusBadge
+              status={status}
+              label={(lang === "es" ? jobsEs : jobsEn).statuses[status]}
+            />
+          )
         }
         actions={
           job && (
@@ -336,7 +347,11 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
                 </Link>
               </Button>
               {editable && status === "open" && (
-                <Button variant="outline" disabled={blocked} onClick={() => setStatusAction("pause")}>
+                <Button
+                  variant="outline"
+                  disabled={blocked}
+                  onClick={() => setStatusAction("pause")}
+                >
                   <Pause aria-hidden="true" />
                   {t("atsUi.editor.pause")}
                 </Button>
