@@ -38,6 +38,11 @@ export const Route = createFileRoute("/careers/confirm/$token")({
   component: ConfirmRoute,
 });
 
+function postingOf(state: ConfirmationPosting): ConfirmationPosting | undefined {
+  const { company, jobTitle, orgSlug, logoUrl } = state;
+  return company || jobTitle ? { company, jobTitle, orgSlug, logoUrl } : undefined;
+}
+
 function ConfirmRoute() {
   const { token } = Route.useParams();
   return <ConfirmPage key={token} token={token} />;
@@ -47,13 +52,14 @@ function ConfirmPage({ token }: { token: string }) {
   const initial = Route.useLoaderData();
   const [state, setState] = useState(initial);
   // Vacancy and company of the live link: kept while confirming and after (P0.9).
+  // Initialized from the loader for both live states so the server render already has the header.
   const [posting, setPosting] = useState<ConfirmationPosting | undefined>(() =>
-    initial.kind === "ready" ? initial : undefined,
+    initial.kind === "ready" || initial.kind === "confirmed" ? postingOf(initial) : undefined,
   );
   useEffect(() => {
     if (state.kind === "ready" || state.kind === "confirmed") {
-      const { company, jobTitle, orgSlug, logoUrl } = state;
-      if (company || jobTitle) setPosting({ company, jobTitle, orgSlug, logoUrl });
+      const next = postingOf(state);
+      if (next) setPosting(next);
     }
   }, [state]);
   const [resendCooldown, setResendCooldown] = useState<{

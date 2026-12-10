@@ -323,7 +323,6 @@ export default {
     jobs: "Jobs",
     aboutTitle: "About {company}",
     aboutBody: "See their other open positions.",
-    logoAlt: "{company} logo",
     portalDescription: "See the open jobs at {company} and apply online.",
     ctaTitle: "Interested in this job?",
     ctaBody: "Fill in the form in a few minutes.",

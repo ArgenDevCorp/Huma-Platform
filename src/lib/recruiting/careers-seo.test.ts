@@ -36,7 +36,10 @@ describe("JSON-LD", () => {
       title: "</script><script>alert(1)</script>",
       description: "Hola </script><img src=x onerror=alert(1)> <!-- & \u2028",
       company: "A</script>",
+      city: "</script>",
+      country: "AR</script>",
     });
+    expect(payload).not.toBeNull();
     const json = serializeJsonLd(payload);
     expect(json).not.toMatch(/[<>]/);
     expect(json.toLowerCase()).not.toContain("</script");
@@ -55,14 +58,22 @@ describe("JSON-LD", () => {
     expect(postingDescriptionHtml('a & b "c"')).toBe("<p>a &amp; b &quot;c&quot;</p>");
   });
 
+  it("emits nothing for a posting without a location (Google requires jobLocation)", () => {
+    expect(jobPostingJsonLd(base)).toBeNull();
+    expect(jobPostingJsonLd({ ...base, city: "Córdoba" })).toBeNull();
+  });
+
   it("leaves optional fields out without data", () => {
-    const data = jobPostingJsonLd(base);
+    const data = jobPostingJsonLd({ ...base, country: "Argentina" });
     expect(data).not.toHaveProperty("validThrough");
-    expect(data).not.toHaveProperty("jobLocation");
+    expect(data?.jobLocation).toEqual({
+      "@type": "Place",
+      address: { "@type": "PostalAddress", addressCountry: "Argentina" },
+    });
     expect(data).not.toHaveProperty("directApply");
-    expect(data.hiringOrganization).toEqual({ "@type": "Organization", name: "Andina" });
+    expect(data?.hiringOrganization).toEqual({ "@type": "Organization", name: "Andina" });
     expect(data).not.toHaveProperty("employmentType");
-    expect(data.identifier).toEqual({
+    expect(data?.identifier).toEqual({
       "@type": "PropertyValue",
       name: "Andina",
       value: "analista",
@@ -78,8 +89,8 @@ describe("JSON-LD", () => {
       logoUrl: "https://cdn.test/logo.png",
       directApply: true,
     });
-    expect(data.validThrough).toBe("2026-12-31T03:00:00.000Z");
-    expect(data.jobLocation).toEqual({
+    expect(data?.validThrough).toBe("2026-12-31T03:00:00.000Z");
+    expect(data?.jobLocation).toEqual({
       "@type": "Place",
       address: {
         "@type": "PostalAddress",
@@ -87,8 +98,8 @@ describe("JSON-LD", () => {
         addressLocality: "Córdoba",
       },
     });
-    expect(data.directApply).toBe(true);
-    expect(data.hiringOrganization).toMatchObject({ logo: "https://cdn.test/logo.png" });
+    expect(data?.directApply).toBe(true);
+    expect(data?.hiringOrganization).toMatchObject({ logo: "https://cdn.test/logo.png" });
   });
 });
 

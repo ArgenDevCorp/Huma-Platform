@@ -226,18 +226,19 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 - **Origen (`?source=`):** lista cerrada `linkedin`, `whatsapp`, `copy`, `email`, `referral`,
   `other`; cualquier otro valor se descarta sin error (cliente, servidor y SQL). Cada enlace de
   Compartir lleva el suyo (la hoja nativa usa `other`). Se conserva del portal al aviso y al
-  formulario, viaja con la captura (`private.recruiting_public_captures.source`, fuera de la
+  formulario (también en el enlace de la cabecera y en "Volver al aviso"), viaja con la captura (`private.recruiting_public_captures.source`, fuera de la
   huella del pedido: un reintento conserva el primero) y al confirmar la postulación nueva se
   guarda como `careers:<origen>` (o `careers` sin origen). Una postulación que ya existía
   conserva su fuente. En el tablero se lee "Portal de empleos (LinkedIn)".
-- **Metadatos (SEO):** `<html lang>` según el idioma que se muestra (`es` en el SSR), `meta
-description` (≈155 letras del texto plano del aviso o una frase fija del portal),
+- **Metadatos (SEO):** `<html lang>` según el idioma que se muestra (`es` en el SSR),
+  `meta description` (≈155 letras del texto plano del aviso o una frase fija del portal),
   `og:title/description/type/url/image`, `twitter:card=summary` y `canonical` absoluto sin
   query, con base `APP_URL` (el origen del pedido solo en local). `og:image` es el logo; sin
   logo, `public/og-huma.png`. El aviso suma JSON-LD `JobPosting` (título, descripción en HTML
   armado y escapado desde los bloques del parser, `datePosted`, `validThrough`,
-  `hiringOrganization` con logo, `jobLocation` con ciudad y país si hay sede, `identifier` con
-  el slug y `directApply` solo si hay formulario). Se serializa reemplazando `<`, `>`, `&`,
+  `hiringOrganization` con logo, `jobLocation` con ciudad y país, `identifier` con el slug y
+  `directApply` solo si hay formulario). Google exige `jobLocation`, así que un aviso sin sede
+  no emite JSON-LD (los remotos, con `jobLocationType=TELECOMMUTE`, esperan a P1.1). Se serializa reemplazando `<`, `>`, `&`,
   U+2028 y U+2029 por su escape `\uXXXX`, así ningún texto puede cerrar el `<script>`
   (`careers-seo.test.ts`). Los 404, `/apply` y `/careers/confirm` no llevan canonical ni
   JSON-LD; `/apply` y `/confirm` siguen con `noindex`.
@@ -250,10 +251,14 @@ description` (≈155 letras del texto plano del aviso o una frase fija del porta
 - Al enviar, la respuesta es siempre "Revisá tu correo" (paso 2 de 3, con el correo enmascarado y
   "¿No llegó? Revisá la carpeta de spam…"), sin revelar
   si la persona ya existía. El link de confirmación vence a las 48 horas de la postulación original; se puede reenviar
-  (como mucho una vez por minuto), pero el reenvío no extiende el plazo.
+  (como mucho una vez por minuto) desde `/careers/confirm/<token>`, pero el reenvío no extiende
+  el plazo. "Revisá tu correo" no ofrece reenviar: el navegador no tiene el token (solo viaja
+  por mail) y reenviar sin él exige guardar el formulario en el cliente. Queda diferido.
 - `/careers/confirm/<token>` solo muestra la pantalla, con la vacante, la empresa y su logo
   antes del botón (`recruiting_inspect_public_application` los devuelve solo para un enlace
-  vigente; uno desconocido o vencido responde igual que antes) y "Ver vacantes abiertas"; la
+  vigente de un aviso que sigue recibiendo postulaciones; si el aviso se despublicó, cerró o el
+  portal se apagó, responde `ready` sin datos y confirmar da `job_closed`; uno desconocido o
+  vencido responde igual que antes) y "Ver vacantes abiertas"; la
   confirmación ocurre al apretar el botón (un clic automático del cliente de mail no confirma). Ahí se crea o vincula el candidato
   y su postulación, revalidando que el aviso siga abierto.
 

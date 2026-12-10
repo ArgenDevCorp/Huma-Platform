@@ -155,7 +155,8 @@ export function PublicApplyConfirmation({
                   "atsUi.careers.confirmFor",
                   { job: shown.jobTitle, company: shown.company },
                   locale,
-                )}
+                  // A company name ending in a period ("S.A.") must not end the sentence in "..".
+                ).replace(/\.\.$/, ".")}
               </p>
             ) : (
               <p>{labels.confirmBody}</p>

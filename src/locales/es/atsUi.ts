@@ -320,7 +320,6 @@ export default {
     jobs: "Vacantes",
     aboutTitle: "Sobre {company}",
     aboutBody: "Conocé sus otras búsquedas abiertas.",
-    logoAlt: "Logo de {company}",
     portalDescription: "Conocé las vacantes abiertas de {company} y postulate en línea.",
     ctaTitle: "¿Te interesa esta vacante?",
     ctaBody: "Completá el formulario en pocos minutos.",

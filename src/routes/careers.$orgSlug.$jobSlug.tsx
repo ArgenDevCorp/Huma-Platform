@@ -63,28 +63,22 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug")({
       image,
       type: "article",
     });
+    const jsonLd = jobPostingJsonLd({
+      title: job.title,
+      description: job.description,
+      publishedAt: job.published_at,
+      closesAt: job.closes_at,
+      company: job.org_name,
+      logoUrl,
+      city: job.city,
+      country: job.country,
+      url,
+      jobSlug: job.job_slug,
+      directApply: acceptsApplications,
+    });
     return {
       ...head,
-      scripts: [
-        {
-          type: "application/ld+json",
-          children: serializeJsonLd(
-            jobPostingJsonLd({
-              title: job.title,
-              description: job.description,
-              publishedAt: job.published_at,
-              closesAt: job.closes_at,
-              company: job.org_name,
-              logoUrl,
-              city: job.city,
-              country: job.country,
-              url,
-              jobSlug: job.job_slug,
-              directApply: acceptsApplications,
-            }),
-          ),
-        },
-      ],
+      scripts: jsonLd ? [{ type: "application/ld+json", children: serializeJsonLd(jsonLd) }] : [],
     };
   },
   component: CareerPosting,
@@ -142,7 +136,12 @@ function CareerPosting() {
     </Button>
   );
   return (
-    <CareersShell company={job.org_name} logoUrl={logoUrl} orgSlug={params.orgSlug}>
+    <CareersShell
+      company={job.org_name}
+      logoUrl={logoUrl}
+      orgSlug={params.orgSlug}
+      source={search.source}
+    >
       <nav aria-label={t("atsUi.careers.breadcrumb")}>
         <ol className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
           <li className="shrink-0">

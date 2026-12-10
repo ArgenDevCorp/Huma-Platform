@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
+import type { CareersSource } from "@/lib/recruiting/careers-seo";
 import { parsePostingDescription } from "@/lib/recruiting/posting-format";
 
 /**
@@ -49,12 +50,15 @@ export function CareersShell({
   company,
   logoUrl,
   orgSlug,
+  source,
   children,
 }: {
   company?: string;
   logoUrl?: string | null;
   /** Makes the company line a link to its portal. */
   orgSlug?: string;
+  /** Origin (?source=) kept on the link back to the portal (P0.7). */
+  source?: CareersSource;
   children: ReactNode;
 }) {
   const { t } = useT();
@@ -73,6 +77,7 @@ export function CareersShell({
               <Link
                 to="/careers/$orgSlug"
                 params={{ orgSlug }}
+                search={source ? { source } : {}}
                 className="flex min-w-0 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {brand}

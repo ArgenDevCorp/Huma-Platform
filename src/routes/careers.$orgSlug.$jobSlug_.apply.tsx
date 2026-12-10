@@ -153,7 +153,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
 
   if (receipt)
     return (
-      <CareersShell company={company} logoUrl={logoUrl} orgSlug={orgSlug}>
+      <CareersShell company={company} logoUrl={logoUrl} orgSlug={orgSlug} source={source}>
         <PublicApplyConfirmation
           locale={lang}
           portalHref={portalHref}
@@ -166,7 +166,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
   const displayedStatus =
     status.kind === "rate_limited" ? { ...status, retryAfterSeconds: remaining } : status;
   return (
-    <CareersShell company={company} logoUrl={logoUrl} orgSlug={orgSlug}>
+    <CareersShell company={company} logoUrl={logoUrl} orgSlug={orgSlug} source={source}>
       {reviewError && (
         <p role="alert" className="mx-auto max-w-2xl px-5 pt-5 text-sm text-destructive">
           {labels.tryAgain}

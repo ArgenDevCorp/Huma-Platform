@@ -105,15 +105,20 @@ grant execute on function public.recruiting_capture_public_application_with_mail
 
 -- ---------------------------------------------------------------------------------------------
 -- P0.9 The confirmation screen shows the vacancy and the company before the button. Only for a
--- live token: an unknown or expired one answers exactly as before.
+-- live token: an unknown or expired one answers exactly as before. Only while the posting still
+-- takes public applications (the same check as confirming): once it is unpublished, closed or the
+-- portal is off, the row may carry a draft title, so a live link answers the bare "ready" it
+-- answered before P0.9 and confirming says job_closed.
 -- ---------------------------------------------------------------------------------------------
 create or replace function public.recruiting_inspect_public_application(p_token_hash text)
 returns jsonb
-language sql stable security definer set search_path = ''
+language sql volatile security definer set search_path = ''
 as $$
   select coalesce((
-    select coalesce(c.receipt, jsonb_build_object('status', 'ready', 'jobTitle', p.title,
-      'organizationName', o.name, 'orgSlug', o.slug, 'logoPath', o.logo_path))
+    select coalesce(c.receipt, case when private.recruiting_posting_accepts_public_apply(c.posting_id)
+      then jsonb_build_object('status', 'ready', 'jobTitle', p.title,
+        'organizationName', o.name, 'orgSlug', o.slug, 'logoPath', o.logo_path)
+      else '{"status":"ready"}'::jsonb end)
     from private.recruiting_public_captures c
     join public.recruiting_job_postings p on p.id = c.posting_id
     join public.organizations o on o.id = c.organization_id

@@ -108,8 +108,13 @@ export type JobPostingInput = {
   directApply: boolean;
 };
 
-/** schema.org JobPosting of a public posting (P0.3). Optional fields only when there is data. */
-export function jobPostingJsonLd(input: JobPostingInput): Record<string, unknown> {
+/**
+ * schema.org JobPosting of a public posting (P0.3). Optional fields only when there is data.
+ * Google requires jobLocation (remote postings use jobLocationType instead, which needs P1.1), so
+ * a posting without a location gets no JSON-LD at all rather than an invalid one.
+ */
+export function jobPostingJsonLd(input: JobPostingInput): Record<string, unknown> | null {
+  if (!input.country) return null;
   const hiringOrganization: Record<string, unknown> = {
     "@type": "Organization",
     name: input.company,
@@ -126,14 +131,12 @@ export function jobPostingJsonLd(input: JobPostingInput): Record<string, unknown
     url: input.url,
   };
   if (input.closesAt) data.validThrough = input.closesAt;
-  if (input.country) {
-    const address: Record<string, string> = {
-      "@type": "PostalAddress",
-      addressCountry: input.country,
-    };
-    if (input.city) address.addressLocality = input.city;
-    data.jobLocation = { "@type": "Place", address };
-  }
+  const address: Record<string, string> = {
+    "@type": "PostalAddress",
+    addressCountry: input.country,
+  };
+  if (input.city) address.addressLocality = input.city;
+  data.jobLocation = { "@type": "Place", address };
   if (input.directApply) data.directApply = true;
   return data;
 }

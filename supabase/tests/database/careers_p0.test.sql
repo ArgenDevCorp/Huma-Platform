@@ -3,7 +3,7 @@
 -- application; vacancy and company on the confirmation screen before confirming.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(32);
 
 insert into public.organizations (id, name, slug, logo_path) values
   ('10000000-0000-4000-8000-0000000ca001', 'Careers P0 QA', 'careers-p0',
@@ -107,6 +107,44 @@ select is(public.recruiting_confirm_public_application(repeat('a', 64)) ->> 'org
 select is((select a.source from public.recruiting_applications a
   join public.recruiting_candidates c on c.id = a.candidate_id where c.email = 'ada@example.invalid'),
   'careers:linkedin', 'the application records the portal and the origin');
+
+-- An application that already existed keeps its own source.
+insert into public.recruiting_candidates (id, organization_id, first_name, last_name, email) values
+  ('60000000-0000-4000-8000-0000000ca001', '10000000-0000-4000-8000-0000000ca001', 'Cid', 'Sintético',
+   'cid@example.invalid');
+insert into public.recruiting_applications (organization_id, job_id, candidate_id, stage_id, source)
+select '10000000-0000-4000-8000-0000000ca001', '40000000-0000-4000-8000-0000000ca001',
+  '60000000-0000-4000-8000-0000000ca001', s.id, 'referral'
+from public.recruiting_stages s where s.job_id = '40000000-0000-4000-8000-0000000ca001';
+set local role service_role;
+select is(public.recruiting_capture_public_application_with_mail('careers-p0', 'dev',
+  '50000000-0000-4000-8000-0000000ca003', repeat('d', 64), 'Cid', 'Sintético', 'cid@example.invalid',
+  1, 1, true, '{}', repeat('d', 22), 'linkedin'), '{"status":"check_email"}'::jsonb,
+  'a known candidate can apply again with an origin');
+select is(public.recruiting_confirm_public_application(repeat('d', 64)) ->> 'status', 'confirmed',
+  'and confirm');
+reset role;
+select is((select array_agg(a.source) from public.recruiting_applications a
+  where a.candidate_id = '60000000-0000-4000-8000-0000000ca001'), array['referral'],
+  'the existing application keeps its source and no second one is created');
+
+-- A posting that no longer takes applications shows nothing before confirming.
+update public.recruiting_job_postings set published = false, title = 'Borrador interno'
+  where id = '41000000-0000-4000-8000-0000000ca001';
+set local role service_role;
+select is(public.recruiting_inspect_public_application(repeat('c', 64)), '{"status":"ready"}'::jsonb,
+  'an unpublished posting shows neither its draft title nor the company');
+select is(public.recruiting_confirm_public_application(repeat('c', 64)), '{"status":"job_closed"}'::jsonb,
+  'and confirming says it is closed');
+reset role;
+update public.recruiting_job_postings set published = true, title = 'Desarrolladora'
+  where id = '41000000-0000-4000-8000-0000000ca001';
+update private.recruiting_settings set public_careers_enabled = false
+  where organization_id = '10000000-0000-4000-8000-0000000ca001';
+set local role service_role;
+select is(public.recruiting_inspect_public_application(repeat('c', 64)), '{"status":"ready"}'::jsonb,
+  'a portal turned off shows neither the vacancy nor the company');
+reset role;
 
 select * from finish();
 rollback;
