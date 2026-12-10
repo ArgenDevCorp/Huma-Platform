@@ -194,7 +194,8 @@ export function ApplyBlockedNotice({
       className="flex flex-wrap items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <p className="min-w-0 flex-1">
+      {/* basis: on a phone the button drops below instead of squeezing the text. */}
+      <p className="min-w-0 flex-1 basis-60">
         <span className="font-medium">{t("ats.links.noApply")}</span>: {reason}{" "}
         {!canConfigure && block === "apply_off" && t("ats.links.noApplyMember")}
       </p>

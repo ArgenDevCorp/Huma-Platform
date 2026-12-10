@@ -373,11 +373,8 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange, onGoToPo
             </div>
           )}
           {problem === "posting_required" && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center gap-3 text-sm text-destructive"
-            >
-              <p>{t("ats.publicForm.postingRequired")}</p>
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+              <p className="text-destructive">{t("ats.publicForm.postingRequired")}</p>
               {onGoToPosting && (
                 <Button type="button" size="sm" variant="outline" onClick={onGoToPosting}>
                   {t("ats.publicForm.goToPosting")}
