@@ -17,7 +17,11 @@ export type PortalFilters = {
   /** Work modes, any of them (checkboxes). */
   mode?: WorkMode[];
 };
-export type PortalSearch = PortalFilters & { source?: CareersSource };
+/**
+ * The URL form: the modes as one comma list ("hybrid,remote"), so the router writes them back
+ * exactly as they came (an array would be re-serialized as JSON and redirect).
+ */
+export type PortalSearch = Omit<PortalFilters, "mode"> & { mode?: string; source?: CareersSource };
 
 function text(raw: unknown, max: number): string | undefined {
   if (typeof raw !== "string" && typeof raw !== "number") return undefined;
@@ -25,7 +29,7 @@ function text(raw: unknown, max: number): string | undefined {
   return value || undefined;
 }
 
-function modes(raw: unknown): WorkMode[] | undefined {
+export function readModes(raw: unknown): WorkMode[] | undefined {
   const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
   const picked = WORK_MODES.filter((mode) => list.includes(mode));
   return picked.length ? picked : undefined;
@@ -37,7 +41,7 @@ export function portalSearch(search: Record<string, unknown>): PortalSearch {
   const q = text(search.q, QUERY_MAX);
   const area = text(search.area, VALUE_MAX);
   const loc = text(search.loc, VALUE_MAX);
-  const mode = modes(search.mode);
+  const mode = readModes(search.mode)?.join(",");
   const source = readCareersSource(search.source);
   if (q) out.q = q;
   if (area) out.area = area;
@@ -47,9 +51,18 @@ export function portalSearch(search: Record<string, unknown>): PortalSearch {
   return out;
 }
 
+/** Filters as the page uses them (modes as a list). */
+export function searchFilters(search: PortalSearch): PortalFilters {
+  const { source: _source, mode, ...rest } = search;
+  const modes = readModes(mode);
+  return modes ? { ...rest, mode: modes } : rest;
+}
+
 /** Search params for a link: the mode list travels as "remote,hybrid". */
-export function portalSearchParams(search: PortalSearch): Record<string, string> {
-  const out: Record<string, string> = {};
+export function portalSearchParams(
+  search: PortalFilters & { source?: CareersSource },
+): PortalSearch {
+  const out: PortalSearch = {};
   if (search.q) out.q = search.q;
   if (search.area) out.area = search.area;
   if (search.loc) out.loc = search.loc;

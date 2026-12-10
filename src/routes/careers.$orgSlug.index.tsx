@@ -19,6 +19,7 @@ import {
   filterPostings,
   portalSearch,
   portalSearchParams,
+  searchFilters,
   type PortalFilters,
 } from "@/lib/recruiting/portal-filters";
 import {
@@ -77,7 +78,7 @@ function CareerPostings() {
   const { t, lang } = useT();
   const [tab, setTab] = useState<"jobs" | "about">("jobs");
   const source = search.source;
-  const filtered = filterPostings(jobs, search, lang);
+  const filtered = filterPostings(jobs, searchFilters(search), lang);
   const onFilters = useCallback(
     (next: PortalFilters) =>
       void navigate({

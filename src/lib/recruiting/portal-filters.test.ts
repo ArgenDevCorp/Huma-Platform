@@ -4,6 +4,7 @@ import {
   foldText,
   portalSearch,
   portalSearchParams,
+  searchFilters,
   type FilterableJob,
 } from "./portal-filters";
 
@@ -42,11 +43,15 @@ describe("portal search params", () => {
     ).toEqual({
       q: `dev ${"x".repeat(96)}`,
       area: "Tecnología",
-      mode: ["hybrid", "remote"],
+      mode: "hybrid,remote",
       source: "linkedin",
     });
     expect(portalSearch({ mode: "office", source: "evil", q: "   " })).toEqual({});
-    expect(portalSearch({ mode: ["remote"] })).toEqual({ mode: ["remote"] });
+    expect(portalSearch({ mode: ["remote"] })).toEqual({ mode: "remote" });
+    expect(searchFilters({ q: "dev", mode: "remote,office", source: "copy" })).toEqual({
+      q: "dev",
+      mode: ["remote"],
+    });
   });
 
   it("writes the modes as one comma list", () => {
@@ -56,7 +61,7 @@ describe("portal search params", () => {
       source: "copy",
     });
     expect(portalSearch(portalSearchParams({ mode: ["onsite", "remote"] }))).toEqual({
-      mode: ["onsite", "remote"],
+      mode: "onsite,remote",
     });
   });
 });

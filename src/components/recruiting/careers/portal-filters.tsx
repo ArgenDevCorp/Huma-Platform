@@ -99,7 +99,7 @@ export function PortalFilterBar({ filters, facets, results, active, onChange, ac
         </div>
       )}
       {facets.mode.length > 1 && (
-        <fieldset className="grid gap-1.5">
+        <fieldset className="grid gap-1.5 sm:col-span-full">
           <legend className="mb-1.5 text-sm font-medium">{t("careersPortal.filters.mode")}</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {facets.mode.map((option) => {
@@ -179,9 +179,7 @@ export function PortalFilterBar({ filters, facets, results, active, onChange, ac
         )}
       </form>
       {hasFacets && (
-        <div className="hidden gap-4 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] sm:items-end">
-          {controls("bar")}
-        </div>
+        <div className="hidden gap-4 sm:grid sm:grid-cols-2 sm:items-end">{controls("bar")}</div>
       )}
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
         <p role="status" aria-live="polite" className="text-sm font-medium">

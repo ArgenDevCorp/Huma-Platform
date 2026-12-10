@@ -217,6 +217,21 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
     Los umbrales viven en `private.recruiting_apply_abuse_policy()`.
 - **Motivos de rechazo:** una fila por motivo para renombrar, ordenar, desactivar o agregar. "Otro"
   no se puede desactivar.
+- **Portal** (P1.3, P1.7, P1.8; formulario y consulta propios, `recruiting-portal-settings.tsx`):
+  portada (PNG, JPG o WEBP de hasta 512 KB en `org-branding`, como el logo: el servidor valida
+  tamaño y bytes mágicos, sube `{org}/cover-{uuid}.{ext}` y `recruiting_set_portal_cover`
+  comprueba ruta, tamaño y tipo en `storage.objects`; quitar o reemplazar borra el objeto
+  anterior), **un** color de acento con el contraste en vivo y control AA en el servidor
+  (`accentPassesAA`: al menos 4,5:1 con texto blanco, sobre el fondo crema, el blanco de las
+  tarjetas y el tinte del 10 %; si no da, el servidor rechaza el guardado y, como defensa
+  extra, el portal vuelve a chequearlo en cada lectura y usa el primario de HUMA), frase de
+  bienvenida (hasta 140 caracteres, una línea), "Sobre nosotros" (texto plano hasta 1500),
+  sitio web (`https`) y LinkedIn (`https://…linkedin.com/…`), y tiempo de respuesta habitual
+  (1 a 90 días; se lee "Solemos responder en unas 2 semanas" si son semanas enteras). Nada de
+  HTML ni CSS libre. Guarda `recruiting_save_portal_settings`, que audita qué campos quedaron
+  cargados, nunca su texto (`recruiting.portal.save`, `recruiting.portal.cover_updated`,
+  `recruiting.portal.cover_removed`). Muestra el **sitemap** de la empresa para cargarlo en
+  Search Console y avisa qué correo de respuesta usa la ayuda del portal.
 - **API de Selección:** switch "API habilitada" y credenciales (ver sección 6 bis).
 - **Pedidos de datos personales:** descargar o borrar todo lo de un correo (ver sección 4).
 
@@ -228,9 +243,35 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   "Nuevo" durante 7 días y "Cierra el…" solo si faltan 7 días o menos. La cabecera muestra el
   logo de la empresa (B9, bucket público `org-branding`) o el cuadrado con la inicial si no hay
   o no carga. Si no hay avisos muestra el estado vacío "No hay vacantes abiertas" con HTTP 200,
-  nombre y logo (`recruiting_public_portal_profile` devuelve `{name, logoPath}` si el portal
-  está prendido, o null). Una empresa inexistente, sin Selección o con el portal apagado sigue
-  dando el mismo 404.
+  nombre y logo (`recruiting_public_portal_profile` devuelve nombre, logo, la marca, el tiempo
+  de respuesta y el correo de respuesta si el portal está prendido, o null). Una empresa
+  inexistente, sin Selección o con el portal apagado sigue dando el mismo 404.
+  - **Marca (P1.3):** banda de portada (140 px en mobile, 240 px en escritorio, decorativa: no
+    lleva texto encima), frase de bienvenida bajo el H1 (también es la `meta description`) y el
+    acento aplicado como `--primary` solo en el tema claro (`.careers-accent`); el anillo de
+    foco sigue con el color de HUMA. "Sobre {empresa}" (texto, tiempo de respuesta, sitio web y
+    LinkedIn, que abren en otra pestaña con `noopener noreferrer`) va como columna lateral desde
+    `lg` y como pestaña "Sobre nosotros" en pantallas angostas; sin datos no aparece.
+  - **Búsqueda y filtros (P1.2):** texto (título, área y sede, sin tildes ni mayúsculas), área,
+    ubicación y modalidad, en la URL (`?q=&area=&loc=&mode=hybrid,remote`; texto hasta 100
+    caracteres, modos de la lista cerrada, el resto se descarta), con contador por opción
+    según los demás filtros, "Limpiar filtros", `<select>` y checkbox nativos y el resultado
+    anunciado con `aria-live="polite"`. En mobile, "Filtros (n)" abre una hoja con los
+    controles. Se filtra en el cliente sobre lo que trajo el SSR (la RPC devuelve como mucho
+    100 avisos), sin RPC ni lectura nueva: cambiar la búsqueda no vuelve a leer (`staleTime`).
+    Un enlace con filtros se renderiza filtrado en el servidor; los filtros que no apuntan a
+    nada en la página se ignoran. El canonical nunca lleva la query, y las tarjetas pasan al
+    aviso solo `?source=`.
+  - **Ayuda al candidato (P1.9):** en el pie del portal, el aviso y el formulario: cómo
+    postularse, qué pasa después y cómo pedir o borrar los datos, con el correo de respuesta
+    de la empresa (`organizations.reply_to_email`) como `mailto:`; sin correo, pide escribirle
+    a la empresa. La frase "HUMA no decide la contratación" está marcada `DRAFT_LEGAL` (B10). El
+    pie suma el enlace a Privacidad.
+- `/careers/<empresa>/sitemap.xml` (P1.8): el portal y sus avisos vigentes (`lastmod` = día de
+  publicación), con base `APP_URL`. Cuenta contra el mismo límite de lectura (`careers.read`,
+  429 con `Retry-After`) y da el mismo 404 de texto para una empresa inexistente, un portal
+  apagado o un slug mal formado. Un portal prendido sin avisos da un sitemap válido con solo el
+  portal. No hay sitemap global ni índice de empresas, y `robots.txt` no lista sitemaps.
 - `/careers/<empresa>/<aviso>`: migas `Vacantes › {título}` (`nav` con `aria-label`), área ·
   sede · modalidad, chips de jornada y seniority, "Publicado hace N días · Cierra el…",
   descripción (párrafos y listas a partir de texto plano), secciones **Requisitos** y
@@ -241,9 +282,10 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   trae), "Postularme" arriba y abajo, fijo en mobile y, en escritorio, una barra fija que
   aparece cuando el botón de arriba sale de pantalla (`IntersectionObserver`), se oculta cuando
   se ve el de abajo (no tapa el pie) y con menos de 500 px de alto; mientras se ve, la página
-  usa `scroll-padding-bottom`. Bloque "Sobre {empresa}" con logo y enlace al portal. Desde
+  usa `scroll-padding-bottom`. Bloque "Sobre {empresa}" con logo, enlace al portal y al sitio
+  web si lo hay. Desde
   `lg` el aviso tiene dos columnas: el cuerpo y la ficha lateral **Sobre el puesto** (área,
-  sede, modalidad, jornada y seniority; el tiempo de respuesta llega con P1.7), fija al hacer
+  sede, modalidad, jornada, seniority y el tiempo de respuesta de la empresa), fija al hacer
   scroll; más angosto la ficha no se muestra, porque la línea de datos y los chips dicen lo
   mismo.
   **Compartir:** "Copiar enlace", LinkedIn y WhatsApp como enlaces simples (sin SDK ni scripts
@@ -263,7 +305,7 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   query, con base `APP_URL` (el origen del pedido solo en local). `og:image` es el logo; sin
   logo, `public/og-huma.png`. El aviso suma JSON-LD `JobPosting` (título, descripción en HTML
   armado y escapado desde los bloques del parser, `datePosted`, `validThrough`,
-  `hiringOrganization` con logo, `jobLocation` con ciudad y país, `identifier` con el slug y
+  `hiringOrganization` con logo y `sameAs` = sitio web de la empresa si lo cargó, `jobLocation` con ciudad y país, `identifier` con el slug y
   `directApply` solo si hay formulario). La descripción suma Requisitos y Beneficios bajo su
   título. `employmentType` usa el enum de Google (`contract` → `CONTRACTOR`, `internship` →
   `INTERN`). Un aviso **remoto** lleva `jobLocationType=TELECOMMUTE` y
@@ -285,6 +327,14 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   (Turnstile) y "Enviar postulación" con "Te vamos a mandar un correo para confirmarla". Da 404 si el aviso no tiene formulario, si la postulación pública está
   apagada, si Turnstile no está configurado o si se superó el límite de lectura. "No disponible"
   aparece solo al enviar el formulario.
+- **Autoguardado local (P1.11):** lo escrito se guarda en `sessionStorage` de esa pestaña
+  (`huma.careers.draft:<empresa>/<aviso>`) medio segundo después de cada cambio, con un aviso
+  discreto "Borrador guardado en este dispositivo" y "Borrar borrador". Nunca guarda el CV, la
+  aceptación de privacidad, el captcha ni el `requestId`; nada va al servidor antes de enviar.
+  Se lee después del montaje (no en el SSR), se valida con zod, caduca a las 24 horas y se
+  reconcilia con la versión actual del formulario con `retainCompatibleAnswers` (guarda los
+  ids y tipos de las preguntas con las que se escribió). Se borra al enviar y, al confirmar,
+  todos los borradores de esa empresa en la pestaña.
 - Al enviar, la respuesta es siempre "Revisá tu correo" (paso 2 de 3, con el correo enmascarado y
   "¿No llegó? Revisá la carpeta de spam…"), sin revelar
   si la persona ya existía. El link de confirmación vence a las 48 horas de la postulación original; se puede reenviar
@@ -298,6 +348,11 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   vencido responde igual que antes) y "Ver vacantes abiertas"; la
   confirmación ocurre al apretar el botón (un clic automático del cliente de mail no confirma). Ahí se crea o vincula el candidato
   y su postulación, revalidando que el aviso siga abierto.
+- **"Listo" (P1.7):** después de confirmar, la pantalla suma "Qué pasa ahora" (la empresa revisa,
+  el tiempo de respuesta habitual si lo cargó, el contacto por correo y que puede no haber otro
+  mensaje), "Tus datos" (cómo pedir verlos o borrarlos, con el correo de respuesta de la
+  empresa) y "Ver otras vacantes en {empresa}". El servidor agrega acento, tiempo de respuesta
+  y correo leyendo el perfil del portal; con el portal apagado la pantalla queda como antes.
 
 ## 4. Privacidad y datos
 
@@ -404,6 +459,9 @@ funciones del servidor. Todas tienen `organization_id` salvo `platform_admins`,
 - Público: `recruiting_capture_public_application_with_mail`,
   `recruiting_inspect_public_application`, `recruiting_confirm_public_application`,
   `recruiting_rotate_public_application_token_with_mail`, `recruiting_public_portal_profile`.
+- Portal (owners y admins, `authenticated`): `recruiting_portal_settings_view`,
+  `recruiting_save_portal_settings` y `recruiting_set_portal_cover`. Las lecturas públicas
+  comparten `src/server/recruiting/careers-read.ts` (límite `careers.read`, postings y perfil).
 - Configuración y datos: `recruiting_settings_view`, `recruiting_save_settings`,
   `recruiting_save_interview_mail`, `recruiting_resume_public_apply`,
   `recruiting_rejection_reasons_for`, `recruiting_save_rejection_reasons`,
@@ -431,12 +489,14 @@ de plataforma) y `20270124000100_ats_gaps` (sede, vencimiento y mail de entrevis
 responsable, circuito atómico), `20270126000000_ats_api_v1` (API pública v1) y
 `20270127000000_careers_p0` (portal: logo, área, ciudad y país, perfil del portal, origen de la
 postulación y vacante en la confirmación) y `20270128000000_careers_p1_data` (ficha, requisitos,
-beneficios y salario del aviso; datos de contacto del formulario).
+beneficios y salario del aviso; datos de contacto del formulario) y
+`20270129000000_careers_p1_portal` (marca del portal, tiempo de respuesta y contacto en el perfil).
 
 **Tests.** pgTAP en `supabase/tests/database/b12_*.test.sql` y
-`platform_admin_recruiting.test.sql`, `ats_gaps.test.sql`, `ats_deferred.test.sql`, `careers_p0.test.sql` y `careers_p1_data.test.sql`. Vitest en `src/lib/recruiting/*.test.ts` (contratos,
-formato del aviso, links públicos, metadatos y JSON-LD del portal) y `src/server/recruiting/*.test.ts` (cron, archivos, alta,
-calendario de entrevistas, vacantes y postulación pública).
+`platform_admin_recruiting.test.sql`, `ats_gaps.test.sql`, `ats_deferred.test.sql`, `careers_p0.test.sql`, `careers_p1_data.test.sql` y `careers_p1_portal.test.sql`. Vitest en `src/lib/recruiting/*.test.ts` (contratos,
+formato del aviso, links públicos, metadatos y JSON-LD del portal, contraste del acento, filtros,
+sitemap y borrador local) y `src/server/recruiting/*.test.ts` (cron, archivos, alta,
+calendario de entrevistas, vacantes, postulación pública, lectura del portal y sitemap).
 
 **Flags** (en `private.recruiting_settings`, por empresa): `enabled` (piloto, solo plataforma),
 `public_careers_enabled`, `public_apply_enabled`, `rejection_mail_enabled`, `retention_days` y
@@ -557,10 +617,11 @@ rechazar, switch de plataforma, tope de credenciales y purga) y
 - **Subida de CV desde el portal y antivirus:** cerrada hasta configurar ClamAV; decisión tomada:
   sin antivirus hasta el primer cliente y después un Cloudflare Container que duerme solo (unos
   USD 6 por mes; estimación en `plan/PENDIENTES-USUARIO.md`, sección B10 C3).
-- **Portal, P1 pendiente:** búsqueda y filtros (P1.2), marca por empresa (P1.3), página "Listo"
-  (P1.7), sitemap (P1.8), ayuda al candidato (P1.9), autoguardado local (P1.11), "Otras
-  vacantes" y mejora del mail de verificación. El CV en el portal (P1.10) sigue bloqueado por
-  antivirus y pentest. El salario no está en la API v1.
+- **Portal, P1 pendiente:** "Otras vacantes" en el aviso y mejora del mail de verificación. El CV
+  en el portal (P1.10) sigue bloqueado por antivirus y pentest. El salario no está en la API v1.
+  La frase "HUMA no decide la contratación" de la ayuda espera la revisión legal (B10). Si una
+  empresa supera los 100 avisos, filtros y sitemap pasan a paginar en el servidor. Sumar al
+  pentest la superficie pública nueva (sitemap y filtros en la URL).
 - **Diferidos del PR #132:** columna "Vacantes abiertas" en Plataforma (el RPC no devuelve el
   conteo); autor en la actividad (el historial no guarda actor); próxima
   entrevista en las tarjetas del tablero; captura de Plataforma con MFA; avatar junto a la
