@@ -19,6 +19,7 @@ import {
   useOnboardingHealth,
 } from "@/lib/onboarding-health/hooks";
 import { formatDays, formatPct, healthCsv } from "@/lib/onboarding-health/format";
+import { formatDate } from "@/lib/people/display";
 import type { HealthPerson, OnboardingHealth } from "@/lib/onboarding-health/types";
 import { usePulseSettings } from "@/lib/onboarding-pulses/hooks";
 import { PersonCheckins } from "./person-checkins";
@@ -261,8 +262,8 @@ export function HealthPanel({ canEdit }: { canEdit: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {t("onboardingHealth.window", {
-            from: h.window.from,
-            to: h.window.to,
+            from: formatDate(h.window.from, t("payroll.locale")),
+            to: formatDate(h.window.to, t("payroll.locale")),
             days: h.window.days,
           })}
         </p>

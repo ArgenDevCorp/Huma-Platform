@@ -1466,6 +1466,10 @@ Todo con los tres perfiles del brief. El reporte lleva evidencia.
 
 **T13. Cierre — coordinador**
 
+> **Estado 2026-12-10:** smoke en local hecho y motor medido en Node (constancia 2,2 ms,
+> contrato de 3 páginas 10,9 ms, primer PDF del proceso unos 180 ms). Falta medir `exceededCpu`
+> en staging ([`CIERRES-2026-12-10.md`](./CIERRES-2026-12-10.md), secciones 3 y 4).
+
 Checks, `db reset` + `test db` + `db lint` en stack privado, `docs/DATA.md` (tablas nuevas,
 política de variables, `body_format`), `docs/B16-DESIGN.md` con los desvíos, tachar B16 en
 `docs/plan/README.md` (la fila de B16 ya está en la tabla de bloques), PR, merge y smoke test en staging como admin
