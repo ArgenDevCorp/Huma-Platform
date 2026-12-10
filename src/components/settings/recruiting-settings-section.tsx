@@ -256,9 +256,9 @@ function PublicApplyPause({ orgId, until }: { orgId: string; until: string }) {
   return (
     <div
       role="status"
-      className="ml-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+      className="ml-4 flex flex-col items-start gap-3 rounded-lg border border-amber-300 sm:flex-row sm:items-center bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
     >
-      <p className="min-w-0 flex-1">{t("ats.settings.applyPaused", { date })}</p>
+      <p className="min-w-0 sm:flex-1">{t("ats.settings.applyPaused", { date })}</p>
       <Button
         type="button"
         size="sm"

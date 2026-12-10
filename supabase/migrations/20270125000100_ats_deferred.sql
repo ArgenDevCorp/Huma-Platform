@@ -126,8 +126,12 @@ begin
       where o.organization_id = v_capture.organization_id and o.created_at >= v_day
         and o.kind = 'recruiting_apply_verification'
         and o.status in ('queued', 'sending', 'sent', 'failed')) >= v_caps.per_org then
+    -- The cap still refuses after a manual resume, but does not pause (and alert) again the
+    -- same UTC day: the owner already decided to reopen.
     raise exception 'email_quota_exceeded' using errcode = 'P0001',
-      detail = v_capture.organization_id::text, hint = 'recruiting_apply_trip:daily_cap';
+      detail = v_capture.organization_id::text,
+      hint = case when v_settings.public_apply_resumed_at >= v_day then 'recruiting_apply_cap'
+                  else 'recruiting_apply_trip:daily_cap' end;
   end if;
   if (select count(*) from private.recruiting_public_capture_mail m
       join private.recruiting_public_captures c on c.id = m.capture_id
@@ -341,11 +345,14 @@ grant execute on function public.recruiting_job_summaries(uuid, uuid[]) to authe
 --    one trigger keeps the date; existing rows take their last move into the current stage.
 -- ---------------------------------------------------------------------------------------------
 alter table public.recruiting_applications add column stage_entered_at timestamptz;
+-- The backfill must not look like activity: keep updated_at (last activity, retention clock).
+alter table public.recruiting_applications disable trigger recruiting_applications_set_updated_at;
 update public.recruiting_applications a
    set stage_entered_at = coalesce((
      select max(h.occurred_at) from public.recruiting_application_history h
      where (h.organization_id, h.job_id, h.application_id) = (a.organization_id, a.job_id, a.id)
        and h.to_stage_id = a.stage_id), a.created_at);
+alter table public.recruiting_applications enable trigger recruiting_applications_set_updated_at;
 alter table public.recruiting_applications
   alter column stage_entered_at set default now(),
   alter column stage_entered_at set not null;

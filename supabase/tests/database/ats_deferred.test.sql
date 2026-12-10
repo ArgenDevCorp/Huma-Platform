@@ -2,7 +2,7 @@
 -- stage, area and owner of the vacancy, and the suggested pipeline created with it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(50);
 
 insert into public.organizations (id, name, slug, timezone) values
   ('10000000-0000-4000-8000-0000000cd001', 'Deferred QA', 'ats-deferred', 'UTC'),
@@ -243,6 +243,21 @@ select is((select count(*) from public.audit_log
 select is(public.recruiting_capture_public_application_with_mail('ats-deferred', 'publica', gen_random_uuid(),
   repeat('9', 64), 'Gala', 'Cinco', 'gala@qa.huma-test.ar', 1, 1, true, '{}', repeat('g', 22)) ->> 'status',
   'check_email', 'after the resume applications flow again');
+
+-- After a resume the daily cap still refuses, but it does not pause or alert again that day.
+insert into public.email_outbox (organization_id, kind, recipient_type, to_address, status, sent_at, idempotency_key, created_at)
+select '10000000-0000-4000-8000-0000000cd001', 'recruiting_apply_verification', 'invitee',
+  'day' || g || '@qa.huma-test.ar', 'sent', now(), 'ats-deferred-day-' || g,
+  date_trunc('day', now() at time zone 'utc') at time zone 'utc'
+from generate_series(1, 300) g;
+select is(public.recruiting_capture_public_application_with_mail('ats-deferred', 'publica', gen_random_uuid(),
+  repeat('8', 64), 'Hugo', 'Seis', 'hugo@qa.huma-test.ar', 1, 1, true, '{}', repeat('h', 22)) ->> 'status',
+  'rate_limited', 'the daily cap still refuses after the resume');
+select is((select public_apply_paused_until from private.recruiting_settings
+  where organization_id = '10000000-0000-4000-8000-0000000cd001'), null, 'without a new pause');
+select is((select count(*) from public.email_outbox
+  where organization_id = '10000000-0000-4000-8000-0000000cd001' and kind = 'recruiting_apply_paused'),
+  1::bigint, 'nor a new alert');
 
 select * from finish();
 rollback;

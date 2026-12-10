@@ -464,8 +464,9 @@ export function SaveBar({
   hint?: string;
   extra?: ReactNode;
 }) {
+  // pr-24 keeps the button clear of the floating Humi bubble (fixed, bottom-right).
   return (
-    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
+    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 py-3 pl-4 pr-24 shadow-sm backdrop-blur">
       {hint && <p className="mr-auto text-sm text-muted-foreground">{hint}</p>}
       {extra}
       <Button type="submit" disabled={disabled || pending || !dirty}>
