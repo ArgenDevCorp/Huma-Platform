@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, UserMinus, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, Plus, UserMinus, UserPlus } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,9 +9,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -23,7 +29,9 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { InitialsAvatar, ToneBadge } from "@/components/recruiting/recruiting-ui";
 import { STAGE_TYPES, type RecruitingJobDetail } from "@/lib/recruiting/contracts";
+import { translate } from "@/lib/i18n";
 import { atsJobEditor as en } from "@/locales/en/atsJobEditor";
 import { atsJobEditor as es } from "@/locales/es/atsJobEditor";
 
@@ -42,7 +50,7 @@ type TeamMember = {
   /** False on your own row unless you are owner/admin: the database rejects lowering it. */
   canChangeAccess?: boolean;
 };
-type JobSnapshot = {
+export type JobSnapshot = {
   job: RecruitingJobDetail;
   version: number;
   ownerName?: string;
@@ -61,9 +69,10 @@ type JobFields = {
   description: string | null;
   capacity: number;
 };
-type EditCommand =
+export type EditCommand =
   | { type: "update"; fields: JobFields }
   | { type: "open" }
+  | { type: "pause" }
   | {
       type: "saveStage";
       stageId?: string;
@@ -78,45 +87,41 @@ export type JobEditorCommand =
   | { type: "create"; fields: JobFields & { appliedStageName: string } }
   | (EditCommand & { jobId: string; expectedVersion: number });
 
-export type JobEditorProps = {
+export type JobEditorTab = "data" | "team" | "stages";
+
+type SectionProps = {
   locale: "es" | "en";
-  value: JobEditorValue;
   snapshot?: JobSnapshot;
-  conflict?: JobSnapshot;
-  members?: readonly { userId: string; label: string }[];
   editable: boolean;
-  canManageTeam?: boolean;
-  canOpen?: boolean;
-  dirty: boolean;
   pending?: boolean;
-  saved?: boolean;
-  error?: string;
-  onChange: (value: JobEditorValue) => void;
-  onCommand: (command: JobEditorCommand) => void;
-  // Adopt the current version only after the user explicitly reviews it.
-  // Keep local form input and send the next command only after another gesture.
-  onReviewConflict?: (snapshot: JobSnapshot) => void;
-  onBack: () => void;
+  blocked: boolean;
+  dispatch: (command: EditCommand) => void;
 };
 
-function ConfirmAction({
-  trigger,
+const tr = (locale: "es" | "en", key: string, vars?: Record<string, string | number>) =>
+  translate(`atsUi.${key}`, vars, locale);
+
+export function ConfirmAction({
+  open,
+  onOpenChange,
   title,
   description,
   action,
   cancel,
   onConfirm,
+  destructive,
 }: {
-  trigger: ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
   action: string;
   cancel: string;
   onConfirm: () => void;
+  destructive?: boolean;
 }) {
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -124,20 +129,24 @@ function ConfirmAction({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{cancel}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{action}</AlertDialogAction>
+          <AlertDialogAction
+            className={
+              destructive
+                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                : undefined
+            }
+            onClick={onConfirm}
+          >
+            {action}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );
 }
 
-const TEAM_GRID =
-  "grid gap-3 md:grid-cols-[minmax(10rem,1fr)_15rem_9rem_7.5rem] md:items-center md:gap-4 md:px-3";
-const STAGE_GRID =
-  "grid gap-3 md:grid-cols-[minmax(10rem,1fr)_12rem_11rem] md:items-center md:gap-4";
-
-/** Select with a label that is visible on mobile and read by screen readers on desktop. */
-function GridChoice({
+/** Compact select: the label is only for screen readers (rows are read as a whole). */
+function RowChoice({
   label,
   value,
   choices,
@@ -145,6 +154,7 @@ function GridChoice({
   placeholder,
   disabled,
   describedBy,
+  className,
 }: {
   label: string;
   value: string;
@@ -152,191 +162,26 @@ function GridChoice({
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
-  /** Id of a text that explains why the select is disabled. */
   describedBy?: string;
+  className?: string;
 }) {
-  const id = useId();
   return (
-    <div className="grid min-w-0 gap-1.5">
-      <Label htmlFor={id} className="md:sr-only">
-        {label}
-      </Label>
-      <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger
-          id={id}
-          aria-describedby={describedBy}
-          className="w-full min-w-0 [&>span]:truncate"
-        >
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {choices.map((choice) => (
-            <SelectItem key={choice.value} value={choice.value}>
-              {choice.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-function StageEditor({
-  stage,
-  labels,
-  disabled,
-  earlier,
-  later,
-  onSave,
-}: {
-  stage?: Stage;
-  labels: Labels;
-  disabled: boolean;
-  earlier?: () => void;
-  later?: () => void;
-  onSave: (name: string, type: Stage["type"]) => void;
-}) {
-  const [name, setName] = useState(stage?.name ?? "");
-  const [type, setType] = useState<Stage["type"]>(stage?.type ?? "screening");
-  const id = useId();
-  const valid = name.trim().length > 0;
-  const dirty = name.trim() !== (stage?.name ?? "");
-  return (
-    <fieldset disabled={disabled} className={`${STAGE_GRID} py-3`}>
-      <legend className="sr-only">{stage?.name ?? labels.addStage}</legend>
-      <div className="grid min-w-0 gap-1.5">
-        <Label htmlFor={id} className="md:sr-only">
-          {labels.stageName}
-        </Label>
-        <Input
-          id={id}
-          value={name}
-          maxLength={120}
-          placeholder={stage ? undefined : labels.stageName}
-          onChange={(event) => setName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            if (valid && dirty) onSave(name.trim(), type);
-          }}
-        />
-      </div>
-      {stage ? (
-        <p className="text-sm text-muted-foreground">
-          <span className="md:sr-only">{labels.stageType}: </span>
-          {labels.stageTypes[stage.type]}
-        </p>
-      ) : (
-        <GridChoice
-          label={labels.stageType}
-          value={type}
-          choices={STAGE_TYPES.filter((entry) => entry !== "applied").map((value) => ({
-            value,
-            label: labels.stageTypes[value],
-          }))}
-          onChange={(value) => {
-            const selected = STAGE_TYPES.find((entry) => entry === value);
-            if (selected) setType(selected);
-          }}
-        />
-      )}
-      <div className="flex items-center gap-1 md:justify-end">
-        {stage && (
-          <>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={`${labels.up} — ${stage.name}`}
-              disabled={!earlier}
-              onClick={earlier}
-            >
-              <ArrowUp aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={`${labels.down} — ${stage.name}`}
-              disabled={!later}
-              onClick={later}
-            >
-              <ArrowDown aria-hidden="true" />
-            </Button>
-          </>
-        )}
-        {(!stage || dirty) && (
-          <Button
-            type="button"
-            variant={stage ? "default" : "outline"}
-            size="sm"
-            disabled={!valid || !dirty}
-            onClick={() => onSave(name.trim(), type)}
-          >
-            {stage ? labels.saveStage : labels.addStage}
-          </Button>
-        )}
-      </div>
-    </fieldset>
-  );
-}
-
-function RemoveMemberButton({
-  member,
-  labels,
-  onRemove,
-  blockedId,
-}: {
-  member: TeamMember;
-  labels: Labels;
-  onRemove?: () => void;
-  /** Id of the text that explains why the member cannot be removed. */
-  blockedId?: string;
-}) {
-  const name = `${labels.removeTeam} — ${member.label}`;
-  if (!onRemove) {
-    return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            {/* aria-disabled instead of disabled: it stays focusable, so the reason is reachable. */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-disabled="true"
-              aria-label={name}
-              aria-describedby={blockedId}
-              className="cursor-not-allowed opacity-50"
-              onClick={(event) => event.preventDefault()}
-            >
-              <UserMinus aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-64">{labels.removeSelfBlocked}</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    );
-  }
-  return (
-    <ConfirmAction
-      trigger={
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={name}
-          className="text-muted-foreground hover:text-destructive"
-        >
-          <UserMinus aria-hidden="true" />
-        </Button>
-      }
-      title={labels.removeQuestion}
-      description={`${member.label}. ${labels.removeDescription}`}
-      action={labels.removeTeam}
-      cancel={labels.cancel}
-      onConfirm={onRemove}
-    />
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger
+        aria-label={label}
+        aria-describedby={describedBy}
+        className={`w-full min-w-0 [&>span]:truncate ${className ?? ""}`}
+      >
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {choices.map((choice) => (
+          <SelectItem key={choice.value} value={choice.value}>
+            {choice.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -349,64 +194,123 @@ const accessChoices = (labels: Labels) => [
   { value: "edit", label: labels.accessOptions.edit },
 ];
 
-/** An existing team member: every change is saved at once (one command per change). */
+const TEAM_GRID =
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(10rem,1fr)_13rem_8rem_2.5rem] sm:items-center sm:gap-3";
+
 function TeamRow({
   member,
   labels,
+  locale,
   disabled,
   onSave,
   onRemove,
 }: {
   member: TeamMember;
   labels: Labels;
+  locale: "es" | "en";
   disabled: boolean;
   onSave: (role: TeamRole, access: TeamAccess) => void;
   onRemove?: () => void;
 }) {
   const blockedId = useId();
+  const [confirm, setConfirm] = useState(false);
   const blocked = !onRemove || member.canChangeAccess === false;
   return (
     <fieldset disabled={disabled} className={`${TEAM_GRID} py-3`}>
+      <legend className="sr-only">{member.label}</legend>
       {blocked && (
         <span id={blockedId} className="sr-only">
           {labels.removeSelfBlocked}
         </span>
       )}
-      <legend className="sr-only">{member.label}</legend>
-      <p className="min-w-0 truncate text-sm font-medium" title={member.label}>
-        {member.label}
+      <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
+        <InitialsAvatar name={member.label} size="sm" />
+        <span className="truncate" title={member.label}>
+          {member.label}
+        </span>
         {member.isSelf && (
-          <span className="ml-1.5 font-normal text-muted-foreground">({labels.you})</span>
+          <span className="shrink-0 font-normal text-muted-foreground">({labels.you})</span>
         )}
       </p>
-      <GridChoice
-        label={labels.role}
-        value={member.role}
-        choices={roleChoices(labels)}
-        onChange={(value) => {
-          if ((value === "recruiter" || value === "hiring_manager") && value !== member.role)
-            onSave(value, member.access);
-        }}
-      />
-      <GridChoice
-        label={labels.access}
-        value={member.access}
-        disabled={member.canChangeAccess === false}
-        describedBy={member.canChangeAccess === false ? blockedId : undefined}
-        choices={accessChoices(labels)}
-        onChange={(value) => {
-          if ((value === "view" || value === "edit") && value !== member.access)
-            onSave(member.role, value);
-        }}
-      />
-      <div className="flex md:justify-end">
-        <RemoveMemberButton
-          member={member}
-          labels={labels}
-          onRemove={onRemove}
-          blockedId={blocked ? blockedId : undefined}
+      <div className="row-span-1 flex justify-end sm:order-last">
+        {onRemove ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={tr(locale, "editor.memberActions", { name: member.label })}
+              >
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                className="text-red-700 focus:text-red-800"
+                onSelect={() => setConfirm(true)}
+              >
+                <UserMinus aria-hidden="true" />
+                {tr(locale, "editor.removeFromTeam")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-disabled="true"
+                  aria-label={tr(locale, "editor.memberActions", { name: member.label })}
+                  aria-describedby={blockedId}
+                  className="cursor-not-allowed opacity-50"
+                  onClick={(event) => event.preventDefault()}
+                >
+                  <Ellipsis aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64">{labels.removeSelfBlocked}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+      </div>
+      <div className="col-span-2 grid grid-cols-2 gap-2 sm:contents">
+        <RowChoice
+          label={`${labels.role} — ${member.label}`}
+          value={member.role}
+          choices={roleChoices(labels)}
+          onChange={(value) => {
+            if ((value === "recruiter" || value === "hiring_manager") && value !== member.role)
+              onSave(value, member.access);
+          }}
+        />
+        <RowChoice
+          label={`${labels.access} — ${member.label}`}
+          value={member.access}
+          disabled={member.canChangeAccess === false}
+          describedBy={member.canChangeAccess === false ? blockedId : undefined}
+          choices={accessChoices(labels)}
+          onChange={(value) => {
+            if ((value === "view" || value === "edit") && value !== member.access)
+              onSave(member.role, value);
+          }}
         />
       </div>
+      {onRemove && (
+        <ConfirmAction
+          open={confirm}
+          onOpenChange={setConfirm}
+          title={labels.removeQuestion}
+          description={`${member.label}. ${labels.removeDescription}`}
+          action={labels.removeTeam}
+          cancel={labels.cancel}
+          onConfirm={onRemove}
+          destructive
+        />
+      )}
     </fieldset>
   );
 }
@@ -417,7 +321,7 @@ function AddTeamMember({
   disabled,
   onSave,
 }: {
-  members: NonNullable<JobEditorProps["members"]>;
+  members: readonly { userId: string; label: string }[];
   labels: Labels;
   disabled: boolean;
   onSave: (userId: string, role: TeamRole, access: TeamAccess) => void;
@@ -426,36 +330,39 @@ function AddTeamMember({
   const [role, setRole] = useState<TeamRole>("recruiter");
   const [access, setAccess] = useState<TeamAccess>("view");
   return (
-    <fieldset disabled={disabled} className={`${TEAM_GRID} rounded-md bg-muted/30 px-3 py-3`}>
+    <fieldset
+      disabled={disabled}
+      className="grid gap-2 rounded-xl bg-muted/40 p-3 sm:grid-cols-[minmax(10rem,1fr)_13rem_8rem_auto] sm:items-center sm:gap-3"
+    >
       <legend className="sr-only">{labels.addTeamTitle}</legend>
-      <GridChoice
+      <RowChoice
         label={labels.teamMember}
         value={user}
         placeholder={labels.chooseMember}
         choices={members.map(({ userId, label }) => ({ value: userId, label }))}
         onChange={setUser}
       />
-      <GridChoice
-        label={labels.role}
-        value={role}
-        choices={roleChoices(labels)}
-        onChange={(value) => {
-          if (value === "recruiter" || value === "hiring_manager") setRole(value);
-        }}
-      />
-      <GridChoice
-        label={labels.access}
-        value={access}
-        choices={accessChoices(labels)}
-        onChange={(value) => {
-          if (value === "view" || value === "edit") setAccess(value);
-        }}
-      />
+      <div className="grid grid-cols-2 gap-2 sm:contents">
+        <RowChoice
+          label={labels.role}
+          value={role}
+          choices={roleChoices(labels)}
+          onChange={(value) => {
+            if (value === "recruiter" || value === "hiring_manager") setRole(value);
+          }}
+        />
+        <RowChoice
+          label={labels.access}
+          value={access}
+          choices={accessChoices(labels)}
+          onChange={(value) => {
+            if (value === "view" || value === "edit") setAccess(value);
+          }}
+        />
+      </div>
       <Button
         type="button"
         variant="outline"
-        size="sm"
-        className="md:justify-self-end"
         disabled={!user}
         onClick={() => {
           onSave(user, role, access);
@@ -469,46 +376,276 @@ function AddTeamMember({
   );
 }
 
-export function JobEditor({
+/** Team tab: every change is saved at once (one command per change). */
+export function JobTeamSection({
+  locale,
+  snapshot,
+  editable,
+  blocked,
+  dispatch,
+  members,
+}: SectionProps & { members?: readonly { userId: string; label: string }[] }) {
+  const labels = locale === "es" ? es : en;
+  if (!snapshot)
+    return <p className="text-sm text-muted-foreground">{tr(locale, "editor.noTeamYet")}</p>;
+  const assigned = new Set(snapshot.team.map(({ userId }) => userId));
+  const available = members?.filter(({ userId }) => !assigned.has(userId)) ?? [];
+  return (
+    <Card className="space-y-4 p-5">
+      <p className="text-sm text-muted-foreground">{labels.teamHint}</p>
+      {editable ? (
+        <>
+          <div
+            aria-hidden="true"
+            className={`${TEAM_GRID} hidden border-b pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sm:grid`}
+          >
+            <span>{labels.teamMember}</span>
+            <span>{labels.role}</span>
+            <span>{labels.access}</span>
+            <span />
+          </div>
+          <ul className="divide-y">
+            {snapshot.team.map((member) => (
+              <li key={member.userId}>
+                <TeamRow
+                  member={member}
+                  labels={labels}
+                  locale={locale}
+                  disabled={blocked}
+                  onSave={(role, access) =>
+                    dispatch({ type: "setTeam", userId: member.userId, role, access })
+                  }
+                  onRemove={
+                    member.canRemove
+                      ? () => dispatch({ type: "removeTeam", userId: member.userId })
+                      : undefined
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+          {available.length > 0 && (
+            <AddTeamMember
+              members={available}
+              labels={labels}
+              disabled={blocked}
+              onSave={(userId, role, access) => dispatch({ type: "setTeam", userId, role, access })}
+            />
+          )}
+        </>
+      ) : (
+        <ul className="divide-y">
+          {snapshot.team.map((member) => (
+            <li key={member.userId} className="flex items-center gap-2 py-2 text-sm">
+              <InitialsAvatar name={member.label} size="sm" />
+              <span className="font-medium">{member.label}</span>
+              <span className="text-muted-foreground">
+                · {labels.roles[member.role]} · {labels.accessOptions[member.access]}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function StageRow({
+  stage,
+  locale,
+  disabled,
+  earlier,
+  later,
+  onSave,
+}: {
+  stage?: Stage;
+  locale: "es" | "en";
+  disabled: boolean;
+  earlier?: () => void;
+  later?: () => void;
+  onSave: (name: string, type: Stage["type"]) => void;
+}) {
+  const labels = locale === "es" ? es : en;
+  const [name, setName] = useState(stage?.name ?? "");
+  const [type, setType] = useState<Stage["type"]>(stage?.type ?? "screening");
+  const valid = name.trim().length > 0;
+  const dirty = name.trim() !== (stage?.name ?? "");
+  return (
+    <fieldset
+      disabled={disabled}
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3 sm:grid-cols-[minmax(10rem,1fr)_11rem_auto] sm:gap-3"
+    >
+      <legend className="sr-only">{stage?.name ?? labels.addStage}</legend>
+      <Input
+        aria-label={stage ? `${labels.stageName} — ${stage.name}` : labels.stageName}
+        value={name}
+        maxLength={120}
+        placeholder={stage ? undefined : labels.stageName}
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          if (valid && dirty) onSave(name.trim(), type);
+        }}
+      />
+      <div className="flex items-center justify-end gap-1 sm:order-last">
+        {(!stage || dirty) && (
+          <Button
+            type="button"
+            variant={stage ? "default" : "outline"}
+            size="sm"
+            disabled={!valid || !dirty}
+            onClick={() => onSave(name.trim(), type)}
+          >
+            {stage ? labels.saveStage : <Plus aria-hidden="true" />}
+            {!stage && labels.addStage}
+          </Button>
+        )}
+        {stage && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={tr(locale, "editor.stageActions", { name: stage.name })}
+              >
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={!earlier} onSelect={() => earlier?.()}>
+                <ArrowUp aria-hidden="true" />
+                {tr(locale, "editor.moveUp")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!later} onSelect={() => later?.()}>
+                <ArrowDown aria-hidden="true" />
+                {tr(locale, "editor.moveDown")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      <div className="col-span-2 sm:col-span-1">
+        {stage ? (
+          <ToneBadge tone={stage.type === "rejected" ? "danger" : stage.type === "hired" ? "success" : "info"}>
+            {tr(locale, `stages.${stage.type}`)}
+          </ToneBadge>
+        ) : (
+          <RowChoice
+            label={labels.stageType}
+            value={type}
+            choices={STAGE_TYPES.filter((entry) => entry !== "applied").map((value) => ({
+              value,
+              label: tr(locale, `stages.${value}`),
+            }))}
+            onChange={(value) => {
+              const selected = STAGE_TYPES.find((entry) => entry === value);
+              if (selected) setType(selected);
+            }}
+          />
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Stages tab: names, order and new stages, saved at once. */
+export function JobStagesSection({ locale, snapshot, editable, blocked, dispatch }: SectionProps) {
+  const labels = locale === "es" ? es : en;
+  if (!snapshot)
+    return <p className="text-sm text-muted-foreground">{tr(locale, "editor.noStagesYet")}</p>;
+  const closed = snapshot.job.status === "closed" || snapshot.job.status === "archived";
+  const stages = [...snapshot.job.stages].sort((a, b) => a.position - b.position);
+  const move = (index: number, offset: number) => {
+    const stageIds = stages.map(({ id }) => id);
+    const destination = index + offset;
+    [stageIds[index], stageIds[destination]] = [stageIds[destination], stageIds[index]];
+    dispatch({ type: "reorderStages", stageIds });
+  };
+  const canEdit = editable && !closed;
+  return (
+    <Card className="space-y-3 p-5">
+      {canEdit && <p className="text-sm text-muted-foreground">{labels.stageTypeFixed}</p>}
+      <ol className="divide-y">
+        {stages.map((stage, index) => (
+          <li key={stage.id}>
+            {canEdit ? (
+              <StageRow
+                key={stage.name}
+                stage={stage}
+                locale={locale}
+                disabled={blocked}
+                earlier={index > 0 ? () => move(index, -1) : undefined}
+                later={index < stages.length - 1 ? () => move(index, 1) : undefined}
+                onSave={(name, stageType) =>
+                  dispatch({ type: "saveStage", stageId: stage.id, name, stageType })
+                }
+              />
+            ) : (
+              <p className="flex items-center justify-between gap-2 py-2 text-sm">
+                {stage.name}
+                <ToneBadge tone="neutral">{tr(locale, `stages.${stage.type}`)}</ToneBadge>
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      {canEdit && (
+        <div className="rounded-xl bg-muted/40 px-3">
+          <StageRow
+            key={stages.length}
+            locale={locale}
+            disabled={blocked}
+            onSave={(name, stageType) => dispatch({ type: "saveStage", name, stageType })}
+          />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Data tab: the only form with explicit save ("Guardar cambios" bar). */
+export function JobDataSection({
   locale,
   value,
   snapshot,
-  conflict,
-  members,
   editable,
-  canManageTeam,
-  canOpen,
   dirty,
   pending,
-  saved,
+  blocked,
   error,
+  conflict,
   onChange,
-  onCommand,
+  onSave,
   onReviewConflict,
-  onBack,
-}: JobEditorProps) {
+}: {
+  locale: "es" | "en";
+  value: JobEditorValue;
+  snapshot?: JobSnapshot;
+  editable: boolean;
+  dirty: boolean;
+  pending?: boolean;
+  blocked: boolean;
+  error?: string;
+  conflict?: JobSnapshot;
+  onChange: (value: JobEditorValue) => void;
+  onSave: (fields: JobFields) => void;
+  onReviewConflict?: (snapshot: JobSnapshot) => void;
+}) {
   const labels = locale === "es" ? es : en;
   const prefix = useId();
   const feedbackRef = useRef<HTMLDivElement>(null);
   const [submitted, setSubmitted] = useState(false);
-  const blocked = !editable || pending || Boolean(conflict);
   const closed = snapshot?.job.status === "closed" || snapshot?.job.status === "archived";
-  const stages = [...(snapshot?.job.stages ?? [])].sort(
-    (first, next) => first.position - next.position,
-  );
-  const assigned = new Set(snapshot?.team.map(({ userId }) => userId));
-  const availableMembers = members?.filter(({ userId }) => !assigned.has(userId));
   const capacity = Number(value.capacity);
   const capacityLocked = Boolean(snapshot && snapshot.job.status !== "draft");
   const invalidTitle = !value.title.trim() || value.title.trim().length > 120;
   const invalidCapacity = !/^\d+$/.test(value.capacity) || capacity < 1 || capacity > 2147483647;
-  const invalidStage =
-    !snapshot && (!value.appliedStageName.trim() || value.appliedStageName.trim().length > 120);
   const errors = submitted
     ? [
         invalidTitle && { field: "title", text: labels.invalidTitle },
         invalidCapacity && { field: "capacity", text: labels.invalidCapacity },
-        invalidStage && { field: "stageName", text: labels.invalidStage },
       ].filter((entry) => entry !== false)
     : [];
 
@@ -516,57 +653,32 @@ export function JobEditor({
     if (conflict || error) feedbackRef.current?.focus();
   }, [conflict, error]);
 
-  function dispatch(command: EditCommand) {
-    if (snapshot && !blocked) {
-      onCommand({
-        ...command,
-        jobId: snapshot.job.id,
-        expectedVersion: snapshot.version,
-      });
-    }
-  }
-
   function save() {
     if (blocked || closed) return;
-    if (invalidTitle || invalidCapacity || invalidStage) {
+    if (invalidTitle || invalidCapacity) {
       setSubmitted(true);
       requestAnimationFrame(() => feedbackRef.current?.focus());
       return;
     }
     setSubmitted(false);
-    const fields = {
-      title: value.title.trim(),
-      description: value.description.trim() || null,
-      capacity,
-    };
-    if (snapshot) dispatch({ type: "update", fields });
-    else
-      onCommand({
-        type: "create",
-        fields: { ...fields, appliedStageName: value.appliedStageName.trim() },
-      });
-  }
-
-  function move(index: number, offset: number) {
-    const stageIds = stages.map(({ id }) => id);
-    const destination = index + offset;
-    [stageIds[index], stageIds[destination]] = [stageIds[destination], stageIds[index]];
-    dispatch({ type: "reorderStages", stageIds });
+    onSave({ title: value.title.trim(), description: value.description.trim() || null, capacity });
   }
 
   return (
-    <section aria-labelledby={`${prefix}-heading`} className="mx-auto max-w-4xl space-y-6">
-      <header className="space-y-2">
-        <h1 id={`${prefix}-heading`} className="text-2xl font-semibold tracking-tight">
-          {snapshot ? labels.edit : labels.create}
-        </h1>
-        {!editable && <p className="text-sm text-muted-foreground">{labels.readOnly}</p>}
-      </header>
+    <form
+      noValidate
+      aria-busy={pending}
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
       {(conflict || error || errors.length > 0) && (
         <div
           ref={feedbackRef}
           tabIndex={-1}
-          className="space-y-2 rounded-lg border border-destructive p-4"
+          className="space-y-2 rounded-xl border border-destructive bg-card p-4 text-sm"
           role="alert"
         >
           {error && <p>{error}</p>}
@@ -586,31 +698,18 @@ export function JobEditor({
               <p>{labels.conflict}</p>
               <details>
                 <summary>{labels.latest}</summary>
-                <dl className="mt-2 grid gap-2 text-sm">
+                <dl className="mt-2 grid gap-2">
                   <div>
-                    <dt>{labels.title}</dt>
+                    <dt className="text-muted-foreground">{labels.title}</dt>
                     <dd>{conflict.job.title}</dd>
                   </div>
                   <div>
-                    <dt>{labels.description}</dt>
+                    <dt className="text-muted-foreground">{labels.description}</dt>
                     <dd>{conflict.job.description || labels.unknown}</dd>
                   </div>
                   <div>
-                    <dt>{labels.capacity}</dt>
+                    <dt className="text-muted-foreground">{labels.capacity}</dt>
                     <dd>{conflict.job.capacity}</dd>
-                  </div>
-                  <div>
-                    <dt>{labels.stages}</dt>
-                    <dd>
-                      {[...conflict.job.stages]
-                        .sort((a, b) => a.position - b.position)
-                        .map(({ name }) => name)
-                        .join(", ")}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{labels.team}</dt>
-                    <dd>{conflict.team.map(({ label }) => label).join(", ") || labels.unknown}</dd>
                   </div>
                 </dl>
               </details>
@@ -623,20 +722,9 @@ export function JobEditor({
           )}
         </div>
       )}
-      <p role="status" className={pending || saved ? "text-sm text-muted-foreground" : "sr-only"}>
-        {pending ? labels.pending : saved ? labels.saved : ""}
-      </p>
-      <form
-        noValidate
-        aria-busy={pending}
-        className="space-y-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          save();
-        }}
-      >
-        <fieldset disabled={blocked || closed} className="grid gap-4 border-t pt-4">
-          <legend className="pr-3 font-semibold">{labels.data}</legend>
+      <Card className="p-5">
+        <fieldset disabled={blocked || closed || !editable} className="grid gap-4">
+          <legend className="sr-only">{labels.data}</legend>
           <div className="grid gap-1.5">
             <Label htmlFor={`${prefix}-title`}>{labels.title}</Label>
             <Input
@@ -652,13 +740,11 @@ export function JobEditor({
             <Label htmlFor={`${prefix}-description`}>{labels.description}</Label>
             <Textarea
               id={`${prefix}-description`}
+              rows={5}
               value={value.description}
               onChange={(event) => onChange({ ...value, description: event.target.value })}
             />
           </div>
-        </fieldset>
-        <fieldset className="grid gap-4 border-t pt-4">
-          <legend className="pr-3 font-semibold">{labels.team}</legend>
           <div className="grid max-w-md gap-1.5">
             <Label htmlFor={`${prefix}-capacity`}>{labels.capacity}</Label>
             <Input
@@ -681,189 +767,49 @@ export function JobEditor({
                 : labels.capacityHint}
             </p>
           </div>
-          {snapshot ? (
-            <>
-              {snapshot.ownerName && (
-                <p className="text-sm">
-                  {labels.owner} · {snapshot.ownerName}
-                </p>
-              )}
-              {canManageTeam && editable ? (
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">{labels.teamHint}</p>
-                  <div
-                    aria-hidden="true"
-                    className={`${TEAM_GRID} hidden border-b pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground md:grid`}
-                  >
-                    <span>{labels.teamMember}</span>
-                    <span>{labels.role}</span>
-                    <span>{labels.access}</span>
-                    <span className="sr-only">{labels.actions}</span>
-                  </div>
-                  <ul className="divide-y">
-                    {snapshot.team.map((member) => (
-                      <li key={member.userId}>
-                        <TeamRow
-                          member={member}
-                          labels={labels}
-                          disabled={blocked}
-                          onSave={(role, access) =>
-                            dispatch({ type: "setTeam", userId: member.userId, role, access })
-                          }
-                          onRemove={
-                            member.canRemove
-                              ? () => dispatch({ type: "removeTeam", userId: member.userId })
-                              : undefined
-                          }
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                  {Boolean(availableMembers?.length) && (
-                    <AddTeamMember
-                      members={availableMembers ?? []}
-                      labels={labels}
-                      disabled={blocked}
-                      onSave={(userId, role, access) =>
-                        dispatch({ type: "setTeam", userId, role, access })
-                      }
-                    />
-                  )}
-                </div>
-              ) : (
-                <ul className="divide-y">
-                  {snapshot.team.map((member) => (
-                    <li key={member.userId} className="py-2 text-sm">
-                      {member.label} · {labels.roles[member.role]} ·{" "}
-                      {labels.accessOptions[member.access]}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">{labels.newTeam}</p>
+          {!snapshot && (
+            <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+              {tr(locale, "editor.circuitHint")}
+            </p>
           )}
         </fieldset>
-        <fieldset className="grid gap-3 border-t pt-4">
-          <legend className="pr-3 font-semibold">{labels.stages}</legend>
-          {snapshot ? (
-            <>
-              {editable && !closed && (
-                <>
-                  <p className="text-xs text-muted-foreground">{labels.stageTypeFixed}</p>
-                  <div
-                    aria-hidden="true"
-                    className={`${STAGE_GRID} hidden border-b pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground md:grid`}
-                  >
-                    <span>{labels.stageName}</span>
-                    <span>{labels.stageType}</span>
-                    <span className="sr-only">{labels.actions}</span>
-                  </div>
-                </>
-              )}
-              <ol className="divide-y">
-                {stages.map((stage, index) => (
-                  <li key={stage.id}>
-                    {editable && !closed ? (
-                      <StageEditor
-                        key={stage.name}
-                        stage={stage}
-                        labels={labels}
-                        disabled={blocked}
-                        earlier={index > 0 ? () => move(index, -1) : undefined}
-                        later={index < stages.length - 1 ? () => move(index, 1) : undefined}
-                        onSave={(name, stageType) =>
-                          dispatch({
-                            type: "saveStage",
-                            stageId: stage.id,
-                            name,
-                            stageType,
-                          })
-                        }
-                      />
-                    ) : (
-                      <p className="py-2 text-sm">
-                        {stage.name} · {labels.stageTypes[stage.type]}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ol>
-              {editable && !closed && (
-                <StageEditor
-                  key={stages.length}
-                  labels={labels}
-                  disabled={blocked}
-                  onSave={(name, stageType) => dispatch({ type: "saveStage", name, stageType })}
-                />
-              )}
-            </>
-          ) : (
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${prefix}-stageName`}>
-                {labels.stageName} · {labels.stageTypes.applied}
-              </Label>
-              <Input
-                id={`${prefix}-stageName`}
-                required
-                maxLength={120}
-                value={value.appliedStageName}
-                disabled={blocked}
-                aria-invalid={submitted && invalidStage}
-                onChange={(event) => onChange({ ...value, appliedStageName: event.target.value })}
-              />
-            </div>
-          )}
-        </fieldset>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          {dirty ? (
-            <ConfirmAction
-              trigger={
-                <Button type="button" variant="ghost" disabled={pending}>
-                  {labels.back}
-                </Button>
-              }
-              title={labels.discardQuestion}
-              description={labels.discardDescription}
-              action={labels.discard}
-              cancel={labels.cancel}
-              onConfirm={onBack}
-            />
-          ) : (
-            <Button type="button" variant="ghost" disabled={pending} onClick={onBack}>
-              {labels.back}
-            </Button>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {editable && !closed && (
-              <Button type="submit" disabled={blocked || Boolean(snapshot && !dirty)}>
-                {!snapshot || snapshot.job.status === "draft" ? labels.saveDraft : labels.save}
-              </Button>
-            )}
-            {editable &&
-              canOpen &&
-              snapshot &&
-              ["draft", "paused"].includes(snapshot.job.status) && (
-                <ConfirmAction
-                  trigger={
-                    <Button type="button" variant="outline" disabled={blocked || dirty}>
-                      {labels.open}
-                    </Button>
-                  }
-                  title={labels.open}
-                  description={labels.confirmOpen}
-                  action={labels.open}
-                  cancel={labels.cancel}
-                  onConfirm={() => dispatch({ type: "open" })}
-                />
-              )}
-          </div>
-          {editable && canOpen && snapshot?.job.status === "draft" && dirty && (
-            <p className="basis-full text-sm text-muted-foreground">{labels.openingNote}</p>
-          )}
-        </div>
-      </form>
-    </section>
+      </Card>
+      {editable && !closed && (
+        <SaveBar
+          dirty={dirty || !snapshot}
+          pending={pending}
+          disabled={blocked}
+          label={snapshot ? tr(locale, "common.saveChanges") : tr(locale, "editor.create")}
+          hint={snapshot && dirty ? tr(locale, "common.unsaved") : undefined}
+        />
+      )}
+    </form>
+  );
+}
+
+/** Sticky "Guardar cambios" bar shared by the editor tabs that keep a draft. */
+export function SaveBar({
+  dirty,
+  pending,
+  disabled,
+  label,
+  hint,
+  extra,
+}: {
+  dirty: boolean;
+  pending?: boolean;
+  disabled?: boolean;
+  label: string;
+  hint?: string;
+  extra?: ReactNode;
+}) {
+  return (
+    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
+      {hint && <p className="mr-auto text-sm text-muted-foreground">{hint}</p>}
+      {extra}
+      <Button type="submit" disabled={disabled || pending || !dirty}>
+        {label}
+      </Button>
+    </div>
   );
 }

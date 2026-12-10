@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ToneBadge } from "@/components/recruiting/recruiting-ui";
+import { getRecruitingPublicFormFn } from "@/lib/recruiting-public-form.functions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,6 +30,8 @@ type Props = {
   jobStatus: string;
   /** Owners and admins: may change the careers portal setting. */
   canConfigure: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+  onGoToForm?: () => void;
 };
 type Fields = { slug: string; title: string; description: string; version: number };
 
@@ -37,6 +44,8 @@ export function PostingEditor({
   canPublish,
   jobStatus,
   canConfigure,
+  onDirtyChange,
+  onGoToForm,
 }: Props) {
   const { t } = useT();
   const prefix = useId();
@@ -64,10 +73,15 @@ export function PostingEditor({
           published,
         },
       }),
-    onSuccess: async (result) => {
+    onSuccess: async (result, publish) => {
       if (result.kind === "ok") {
         setDraft(result.posting);
         setProblem(undefined);
+        toast.success(
+          publish
+            ? t(published ? "atsUi.posting.saved" : "atsUi.posting.publishedToast")
+            : t(published ? "atsUi.posting.unpublishedToast" : "atsUi.posting.saved"),
+        );
       } else setProblem(result.kind);
       // The jobs list reads its "public posting" column from this cache.
       await Promise.all([
@@ -82,6 +96,20 @@ export function PostingEditor({
     retry: false,
   });
   const published = query.data?.published === true;
+  const form = useQuery({
+    queryKey: ["recruiting-public-form", orgId, jobId, userId],
+    queryFn: () => getRecruitingPublicFormFn({ data: { orgId, jobId } }),
+    retry: false,
+    gcTime: 0,
+  });
+  const baseline = query.data ?? { slug: "", title: defaultTitle, description: "" };
+  const dirty =
+    Boolean(draft) &&
+    (fields.slug !== baseline.slug ||
+      fields.title !== baseline.title ||
+      fields.description !== baseline.description);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  const noForm = form.isSuccess && !form.data;
   const visibility = postingVisibility(
     links.data,
     query.data ? { published: query.data.published, closesAt: query.data.closes_at } : undefined,
@@ -92,42 +120,51 @@ export function PostingEditor({
     visibility === "public" && slug && query.data ? postingPath(slug, query.data.slug) : undefined;
 
   return (
-    <section
-      aria-labelledby={`${prefix}-title`}
-      className="mx-auto mt-6 grid max-w-4xl gap-4 rounded-lg border p-5"
-    >
-      <h2 id={`${prefix}-title`} className="text-lg font-semibold">
-        {t("ats.posting.title")}
-      </h2>
+    <Card aria-labelledby={`${prefix}-title`} role="region" className="grid gap-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={`${prefix}-title`} className="text-lg font-semibold">
+          {t("ats.posting.title")}
+        </h2>
+        {query.isSuccess && (
+          <ToneBadge tone={published ? "success" : "neutral"}>
+            {published ? t("atsUi.posting.published") : t("atsUi.posting.unpublished")}
+          </ToneBadge>
+        )}
+      </div>
       {query.isPending ? (
         <p role="status">{t("ats.common.loading")}</p>
       ) : query.isError ? (
         <p role="alert">{t("ats.posting.loadError")}</p>
       ) : (
         <form
-          className="grid gap-3"
+          className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
             if (problem !== "conflict" && !save.isPending) save.mutate(action === "publish");
           }}
         >
-          <p className="text-sm text-muted-foreground" role="status">
-            {published ? t("ats.posting.published") : t("ats.posting.draft")}
-            {!canPublish && !published && ` · ${t("ats.posting.openFirst")}`}
-          </p>
+          {noForm && (
+            <div
+              role="status"
+              className="flex flex-wrap items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p className="min-w-0 flex-1">{t("atsUi.posting.noForm")}</p>
+              {onGoToForm && (
+                <Button type="button" size="sm" variant="outline" onClick={onGoToForm}>
+                  {t("atsUi.posting.goToForm")}
+                </Button>
+              )}
+            </div>
+          )}
           {publicPath && (
-            <div className="rounded-lg border bg-muted/20 p-3">
+            <div className="rounded-xl border bg-muted/20 p-3">
               <PublicLinkField label={t("ats.links.jobUrl")} path={publicPath} />
             </div>
           )}
           {links.data && !links.data.publicCareersEnabled && (
             <CareersPortalNotice links={links.data} canConfigure={canConfigure} />
-          )}
-          {published && links.isPending && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("ats.common.loading")}
-            </p>
           )}
           {published && links.isError && (
             <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
@@ -148,43 +185,50 @@ export function PostingEditor({
           {links.data && published && visibility === "not_open" && (
             <p className="text-sm text-muted-foreground">{t("ats.links.jobNotOpen")}</p>
           )}
-          {links.data && !published && (
-            <p className="text-sm text-muted-foreground">{t("ats.links.jobNotPublished")}</p>
+          {!canPublish && !published && (
+            <p className="text-sm text-muted-foreground">{t("atsUi.posting.openFirst")}</p>
           )}
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${prefix}-slug`}>{t("ats.posting.slug")}</Label>
-            <Input
-              id={`${prefix}-slug`}
-              required
-              maxLength={120}
-              pattern="[a-z0-9]+(-[a-z0-9]+)*"
-              aria-describedby={`${prefix}-slug-hint`}
-              value={fields.slug}
-              onChange={(event) => setDraft({ ...fields, slug: event.target.value })}
-            />
-            <p id={`${prefix}-slug-hint`} className="text-xs text-muted-foreground">
-              {t("ats.posting.slugHint")}
-            </p>
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${prefix}-public-title`}>{t("ats.posting.publicTitle")}</Label>
-            <Input
-              id={`${prefix}-public-title`}
-              required
-              maxLength={120}
-              value={fields.title}
-              onChange={(event) => setDraft({ ...fields, title: event.target.value })}
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${prefix}-public-title`}>{t("ats.posting.publicTitle")}</Label>
+              <Input
+                id={`${prefix}-public-title`}
+                required
+                maxLength={120}
+                value={fields.title}
+                onChange={(event) => setDraft({ ...fields, title: event.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${prefix}-slug`}>{t("ats.posting.slug")}</Label>
+              <Input
+                id={`${prefix}-slug`}
+                required
+                maxLength={120}
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                aria-describedby={`${prefix}-slug-hint`}
+                value={fields.slug}
+                onChange={(event) => setDraft({ ...fields, slug: event.target.value })}
+              />
+              <p id={`${prefix}-slug-hint`} className="text-xs text-muted-foreground">
+                {t("ats.posting.slugHint")}
+              </p>
+            </div>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor={`${prefix}-description`}>{t("ats.posting.publicDescription")}</Label>
             <Textarea
               id={`${prefix}-description`}
               required
+              rows={12}
               maxLength={20000}
+              aria-describedby={`${prefix}-description-hint`}
               value={fields.description}
               onChange={(event) => setDraft({ ...fields, description: event.target.value })}
             />
+            <p id={`${prefix}-description-hint`} className="text-xs text-muted-foreground">
+              {t("atsUi.posting.descriptionHint")}
+            </p>
           </div>
           {problem === "conflict" && (
             <div role="alert" className="space-y-2 text-sm">
@@ -211,25 +255,30 @@ export function PostingEditor({
               {t("ats.posting.saveError")}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
+            {dirty && (
+              <p className="mr-auto text-sm text-muted-foreground">{t("atsUi.common.unsaved")}</p>
+            )}
             <Button
               type="submit"
               value="draft"
               variant="outline"
-              disabled={problem === "conflict" || save.isPending}
+              disabled={problem === "conflict" || save.isPending || (!published && !dirty && Boolean(query.data))}
             >
-              {published ? t("ats.posting.unpublish") : t("ats.posting.saveDraft")}
+              {published ? t("atsUi.posting.unpublish") : t("atsUi.posting.saveUnpublished")}
             </Button>
             <Button
               type="submit"
               value="publish"
-              disabled={problem === "conflict" || save.isPending || !canPublish}
+              disabled={
+                problem === "conflict" || save.isPending || !canPublish || (published && !dirty)
+              }
             >
-              {t("ats.posting.publish")}
+              {published ? t("atsUi.posting.saveChanges") : t("atsUi.posting.publish")}
             </Button>
           </div>
         </form>
       )}
-    </section>
+    </Card>
   );
 }

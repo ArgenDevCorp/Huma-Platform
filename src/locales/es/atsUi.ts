@@ -58,6 +58,7 @@ export default {
   },
   editor: {
     newTitle: "Nueva vacante",
+    create: "Crear vacante",
     newSubtitle: "Completá los datos del puesto. Después vas a poder sumar al equipo y publicar el aviso.",
     tabs: {
       data: "Datos",
@@ -117,6 +118,8 @@ export default {
     lastSaved: "Última versión guardada: {when}",
     saved: "Formulario guardado.",
     save: "Guardar formulario",
+    savedBadge: "Guardado",
+    unsavedBadge: "Sin guardar",
   },
   pipeline: {
     back: "Volver a Selección",
