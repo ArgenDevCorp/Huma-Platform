@@ -36,3 +36,4 @@ bun run deploy:production
 
 - `docs/ANALISIS-Y-PLAN.md`: estado por módulo y plan de trabajo.
 - `AGENTS.md`: convenciones del código.
+- `docs/modules/`: documentación funcional y técnica por módulo (por ejemplo, [Selección](docs/modules/ats.md)).
