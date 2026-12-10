@@ -71,6 +71,8 @@ export const applicationSchema = z.object({
   status: applicationStatusSchema,
   version,
   updatedAt: timestamp,
+  /** When the application entered its current stage (days in stage). */
+  stageEnteredAt: timestamp.optional(),
   source: label.nullable().optional(),
   employeeId: uuid.nullable().optional(),
 });

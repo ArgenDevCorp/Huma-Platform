@@ -51,7 +51,9 @@ import {
   RelativeTime,
   relativeTime,
   StageBadge,
+  ToneBadge,
 } from "@/components/recruiting/recruiting-ui";
+import { daysInStage } from "@/lib/recruiting/calendar-days";
 import { translate, type Lang } from "@/lib/i18n";
 import type {
   ApplicationHistoryEntry,
@@ -538,6 +540,7 @@ export function ApplicationRows({
   labels,
   renderName,
   renderActions,
+  jobClosed = false,
 }: {
   rows: readonly ApplicationRow[];
   stages: readonly RecruitingStage[];
@@ -545,9 +548,22 @@ export function ApplicationRows({
   labels: Labels;
   renderName: (row: ApplicationRow) => ReactNode;
   renderActions?: (row: ApplicationRow) => ReactNode;
+  /** Closed or archived vacancy: open applications are "unresolved", not active. */
+  jobClosed?: boolean;
 }) {
   const stageOf = (row: ApplicationRow) =>
     stages.find(({ id }) => id === row.stageId)?.name ?? labels.unknownStage;
+  const unresolved = (row: ApplicationRow) =>
+    jobClosed && row.status === "active" ? (
+      <ToneBadge tone="neutral">{tr(labels, "pipeline.unresolved")}</ToneBadge>
+    ) : null;
+  const stageAge = (row: ApplicationRow) => {
+    if (!row.stageEnteredAt || row.status !== "active") return null;
+    const days = daysInStage(row.stageEnteredAt);
+    return days === 0
+      ? tr(labels, "pipeline.inStageToday")
+      : tr(labels, "pipeline.inStageDays", { count: days });
+  };
   if (mode === "board")
     return (
       <div className="relative">
@@ -589,6 +605,10 @@ export function ApplicationRows({
                               label={labels.statuses[row.status]}
                             />
                           )}
+                          {unresolved(row)}
+                          {stageAge(row) && (
+                            <span className="font-medium text-foreground">{stageAge(row)}</span>
+                          )}
                           <span>
                             {tr(labels, "pipeline.lastActivity", {
                               when: relativeTime(row.updatedAt, labels.lang),
@@ -626,6 +646,7 @@ export function ApplicationRows({
             <TableRow className="[&>th]:whitespace-nowrap">
               <TableHead scope="col">{tr(labels, "pipeline.columns.candidate")}</TableHead>
               <TableHead scope="col">{tr(labels, "pipeline.columns.stage")}</TableHead>
+              <TableHead scope="col">{tr(labels, "pipeline.columns.inStage")}</TableHead>
               <TableHead scope="col">{tr(labels, "pipeline.columns.updated")}</TableHead>
               <TableHead scope="col">{tr(labels, "pipeline.columns.source")}</TableHead>
               <TableHead scope="col">
@@ -645,7 +666,11 @@ export function ApplicationRows({
                     {row.status === "hired" && (
                       <ApplicationStatusBadge status="hired" label={labels.statuses.hired} />
                     )}
+                    {unresolved(row)}
                   </span>
+                </TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
+                  {stageAge(row) ?? "—"}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   <RelativeTime iso={row.updatedAt} />
@@ -666,6 +691,8 @@ export function ApplicationRows({
               <CandidateCell row={row} renderName={renderName} />
               <div className="flex flex-wrap items-center gap-2 pl-9 text-xs text-muted-foreground">
                 <StageBadge status={row.status} name={stageOf(row)} />
+                {unresolved(row)}
+                {stageAge(row) && <span>{stageAge(row)}</span>}
                 <RelativeTime iso={row.updatedAt} />
               </div>
             </div>

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { translate, useT, type Lang } from "@/lib/i18n";
+import { calendarDayDiff } from "@/lib/recruiting/calendar-days";
 import { cn } from "@/lib/utils";
 
 /** "← Volver a …" link, as in the person header. */
@@ -242,6 +243,10 @@ export function relativeTime(iso: string, lang: Lang, now = Date.now()) {
     numeric: "auto",
     style: "short",
   });
+  // Days by calendar: "ayer" is the previous calendar day, not 24 to 48 hours ago.
+  if (Math.abs(seconds) >= 24 * 3600 && Math.abs(seconds) < 7 * 24 * 3600) {
+    return format.format(calendarDayDiff(new Date(now), new Date(iso)), "day");
+  }
   for (const [unit, size] of UNITS) {
     if (Math.abs(seconds) >= size) return format.format(Math.trunc(seconds / size), unit);
   }

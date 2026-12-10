@@ -79,6 +79,8 @@ export const recruitingJobSummarySchema = z.object({
   filled: count,
   active: count,
   newApplications: count,
+  /** Applications still open on a closed or archived vacancy (not counted as active). */
+  unresolved: count,
   ownerName: z.string().nullable(),
   myAccess: teamAccess,
   onTeam: z.boolean(),
