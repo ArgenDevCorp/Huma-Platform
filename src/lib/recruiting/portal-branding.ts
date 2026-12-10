@@ -15,11 +15,26 @@ export const AA_CONTRAST = 4.5;
 
 /**
  * Surfaces the accent meets in the light theme: white text on an accent button, and accent text
- * on the cream page, on white cards and on a 10 % accent tint (the "Nuevo" badge). The accent is
- * never applied in the dark theme.
+ * on the cream page, on white cards and on a 10 % accent tint (the "Nuevo" badge). A hovered
+ * button is the accent at 90 % (`hover:bg-primary/90`) over the card or the page, with white text.
+ * The accent is never applied in the dark theme.
  */
 const LIGHT_SURFACES = ["#ffffff", "#fffbf5"] as const;
 const TINT = 0.1;
+const HOVER = 0.9;
+
+/** `color` at `alpha` over `backdrop`, rounded to whole channels like the browser paints it. */
+function over(
+  color: [number, number, number],
+  alpha: number,
+  backdrop: [number, number, number],
+): [number, number, number] {
+  return color.map((value, at) => Math.round(value * alpha + backdrop[at] * (1 - alpha))) as [
+    number,
+    number,
+    number,
+  ];
+}
 
 const HEX = /^#[0-9a-f]{6}$/;
 
@@ -55,14 +70,12 @@ export function contrastRatio(first: string, second: string): number {
 /** The lowest contrast of the accent over every surface it is used on (see LIGHT_SURFACES). */
 export function accentContrast(accent: string): number {
   const color = channels(accent);
-  const tint = color.map((value) => Math.round(255 * (1 - TINT) + value * TINT)) as [
-    number,
-    number,
-    number,
-  ];
+  const white = channels("#ffffff");
+  const tint = over(color, TINT, white);
   return Math.min(
     ...LIGHT_SURFACES.map((surface) => ratio(color, channels(surface))),
     ratio(color, tint),
+    ...LIGHT_SURFACES.map((surface) => ratio(over(color, HOVER, channels(surface)), white)),
   );
 }
 

@@ -1,7 +1,10 @@
 import { careersUrl } from "./careers-seo";
 
 /**
- * sitemap.xml of one company's portal (P1.8): the portal and its live postings, nothing else.
+ * sitemap.xml of one company's portal (P1.8): its live postings, nothing else. The portal page
+ * itself is left out: a sitemap may only list URLs under its own directory (sitemaps.org, "Sitemap
+ * file location"), and `/careers/<org>` is the parent of `/careers/<org>/sitemap.xml`. Crawlers
+ * reach the portal from every posting's links.
  * There is no global sitemap or company index (it would let anyone enumerate the customers), and
  * robots.txt does not list company sitemaps: each company submits its own in Search Console.
  */
@@ -32,15 +35,9 @@ export function careersSitemapXml(
     `  <url><loc>${escapeXml(careersUrl(origin, path))}</loc>${
       lastmod ? `<lastmod>${lastmod}</lastmod>` : ""
     }</url>`;
-  const newest = postings
-    .map((posting) => day(posting.published_at))
-    .filter((value): value is string => Boolean(value))
-    .sort()
-    .at(-1);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    entry(`/careers/${orgSlug}`, newest ?? null),
     ...postings.map((posting) =>
       entry(`/careers/${orgSlug}/${posting.job_slug}`, day(posting.published_at)),
     ),

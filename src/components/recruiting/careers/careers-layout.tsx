@@ -269,7 +269,7 @@ export function PostingDescription({ text }: { text: string | null }) {
 /**
  * Desktop side card of a posting (sección 3): area, location, work mode, employment type and
  * seniority. Response time joins it with P1.7. Hidden on mobile, where the facts line and the
- * chips under the title say the same.
+ * chips under the title say the same and the "Sobre {empresa}" block says the response time.
  */
 export function PostingSideCard({
   job,

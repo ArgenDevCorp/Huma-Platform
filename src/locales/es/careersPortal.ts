@@ -69,7 +69,8 @@ export default {
     description:
       "Cómo se ve tu portal de empleos. Solo texto y una imagen: el portal no acepta HTML ni estilos propios.",
     cover: "Imagen de portada",
-    coverHint: "PNG, JPG o WEBP, hasta 512 KB. Se muestra arriba del portal, recortada a lo ancho.",
+    coverHint:
+      "PNG, JPG o WEBP, hasta 512 KB. Se muestra arriba del portal, recortada a lo ancho. La imagen es pública tal como la subís, con sus datos internos (por ejemplo, la ubicación de una foto de celular): usá una sin datos personales.",
     coverUpload: "Subir portada",
     coverReplace: "Cambiar portada",
     coverRemove: "Quitar portada",
@@ -83,7 +84,7 @@ export default {
     accentReset: "Usar el color de HUMA",
     accentContrast: "Contraste: {ratio}:1",
     accentFails:
-      "Este color no tiene contraste suficiente (mínimo 4,5:1). Elegí uno más oscuro o se usa el color de HUMA.",
+      "Este color no tiene contraste suficiente (mínimo 4,5:1). Para guardar, elegí uno más oscuro o tocá «Usar el color de HUMA».",
     welcome: "Frase de bienvenida",
     welcomeHint: "Se muestra debajo del título del portal. Hasta {max} caracteres.",
     about: "Sobre nosotros",
@@ -102,7 +103,7 @@ export default {
     decimal: ",",
     sitemap: "Mapa del sitio (sitemap)",
     sitemapHint:
-      "Cargalo en Google Search Console para que tus avisos aparezcan antes en las búsquedas. Solo lista tus avisos publicados.",
+      "Solo lista tus avisos publicados. Los buscadores llegan a tus avisos desde el portal; Google Search Console pide verificar el dominio, así que por ahora no hace falta cargarlo.",
     portalOff: "Activá el portal de empleos para que estos datos se vean.",
     saveError: "No pudimos guardar. Revisá los campos marcados.",
     contactHint:

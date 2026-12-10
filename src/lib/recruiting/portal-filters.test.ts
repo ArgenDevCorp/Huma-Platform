@@ -4,6 +4,7 @@ import {
   foldText,
   portalSearch,
   portalSearchParams,
+  searchBoxAfterUrlChange,
   searchFilters,
   type FilterableJob,
 } from "./portal-filters";
@@ -112,5 +113,53 @@ describe("filtering", () => {
 
   it("can leave nothing for a search", () => {
     expect(filterPostings(jobs, { q: "astronauta" }).jobs).toEqual([]);
+  });
+});
+
+describe("search box and URL", () => {
+  /** Replays the component's bookkeeping: what the box shows and what it last sent/adopted. */
+  function box(initial = "") {
+    let text = initial;
+    let lastSent: string | null = initial;
+    return {
+      type: (value: string) => (text = value),
+      send: () => (lastSent = text.trim()),
+      url: (q: string) => {
+        text = searchBoxAfterUrlChange(text, q, lastSent);
+        lastSent = q;
+      },
+      get text() {
+        return text;
+      },
+    };
+  }
+
+  it("keeps a letter typed while its own search was confirming", () => {
+    const b = box();
+    b.type("abc");
+    b.send();
+    b.type("abcd"); // before the router confirms "abc"
+    b.url("abc"); // the echo
+    expect(b.text).toBe("abcd");
+  });
+
+  it("follows back/forward and external clears", () => {
+    const b = box();
+    b.type("abc");
+    b.send();
+    b.url("abc");
+    b.type("abcd");
+    b.send();
+    b.url("abcd");
+    b.url("abc"); // back
+    expect(b.text).toBe("abc");
+    b.url(""); // "Limpiar filtros"
+    expect(b.text).toBe("");
+    b.url("abc"); // back again: the stale value is not an echo any more
+    expect(b.text).toBe("abc");
+  });
+
+  it("keeps trailing spaces of the same query", () => {
+    expect(searchBoxAfterUrlChange("abc ", "abc", null)).toBe("abc ");
   });
 });

@@ -43,7 +43,9 @@ export async function serveCareersSitemap(
     status: 200,
     headers: {
       "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, max-age=900",
+      // Browser-only cache: a shared cache would keep listing a closed posting (or a portal turned
+      // off) after the pages already answer 404.
+      "Cache-Control": "private, max-age=900",
       "X-Content-Type-Options": "nosniff",
     },
   });

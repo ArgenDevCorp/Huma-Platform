@@ -148,7 +148,9 @@ describe("sitemap.xml", () => {
     answer([], profile);
     const response = await serveCareersSitemap(request, "andina");
     expect(response.status).toBe(200);
-    expect((await response.text()).match(/<url>/g)).toHaveLength(1);
+    expect(await response.text()).not.toContain("<url>");
+    // Browser-only cache: a CDN must not keep listing postings after they close.
+    expect(response.headers.get("Cache-Control")).toBe("private, max-age=900");
   });
 
   it("gives the very same 404 for unknown, disabled and malformed companies", async () => {

@@ -75,8 +75,19 @@ export function PortalSettingsSection({ orgId }: { orgId: string }) {
   );
 }
 
-function formKey({ coverUrl: _cover, ...rest }: PortalSettings) {
-  return JSON.stringify(rest);
+/**
+ * Remounts the form only when a saved field of its own changes (after its own save): toggling the
+ * public portal in the general form or changing the cover must not drop unsaved edits.
+ */
+function formKey({
+  accentColor,
+  welcome,
+  about,
+  websiteUrl,
+  linkedinUrl,
+  responseDays,
+}: PortalSettings) {
+  return JSON.stringify([accentColor, welcome, about, websiteUrl, linkedinUrl, responseDays]);
 }
 
 function CoverEditor({ orgId, coverUrl }: { orgId: string; coverUrl: string | null }) {

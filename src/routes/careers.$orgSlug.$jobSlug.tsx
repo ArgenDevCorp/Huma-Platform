@@ -10,6 +10,7 @@ import {
   PostingChips,
   PostingDescription,
   PostingSideCard,
+  responseTimeText,
 } from "@/components/recruiting/careers/careers-layout";
 import { factsLine, salaryText } from "@/lib/recruiting/posting-facts";
 import { PostingShare } from "@/components/recruiting/careers/posting-share";
@@ -265,6 +266,12 @@ function CareerPosting() {
                 <p className="text-sm text-muted-foreground">
                   {t("atsUi.careers.aboutBody", { company: job.org_name })}
                 </p>
+                {branding.responseDays && (
+                  // The side card says it from lg; below, this is the only place (P1.7).
+                  <p className="text-sm text-muted-foreground lg:hidden">
+                    {responseTimeText(branding.responseDays, t)}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-x-5">
                   <Link
                     to="/careers/$orgSlug"

@@ -172,3 +172,19 @@ export function filterPostings<T extends FilterableJob>(
     active,
   };
 }
+
+/**
+ * What the search box shows when the URL's `q` changes. The URL change is either the echo of a
+ * value the box itself sent (`lastSent`), which must not overwrite letters typed while the
+ * navigation was confirming, or a change from elsewhere (back/forward, "Limpiar filtros"), which
+ * the box follows. The caller records in `lastSent` every value it sends and every URL value it
+ * adopts, so a later URL equal to a stale value is never taken for an echo.
+ */
+export function searchBoxAfterUrlChange(
+  current: string,
+  urlQuery: string,
+  lastSent: string | null,
+): string {
+  if (urlQuery === lastSent) return current;
+  return current.trim() === urlQuery ? current : urlQuery;
+}

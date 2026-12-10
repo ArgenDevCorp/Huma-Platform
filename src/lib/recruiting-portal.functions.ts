@@ -4,14 +4,9 @@ import { authMiddleware } from "@/lib/auth.functions";
 import { formDataValidator } from "@/lib/files/form-data";
 import { validateRecruitingInput } from "@/lib/recruiting/validate";
 import {
-  ABOUT_MAX,
-  accentPassesAA,
-  isValidLinkedin,
-  isValidWebsite,
-  normalizeHex,
-  RESPONSE_DAYS_MAX,
-  WELCOME_MAX,
-} from "@/lib/recruiting/portal-branding";
+  portalScope as scope,
+  portalSettingsInput as saveInput,
+} from "@/lib/recruiting/portal-settings-schema";
 
 /** Settings → Selección → Portal (P1.3, P1.7, P1.8). Owners and admins (checked by the RPCs). */
 const view = z.object({
@@ -34,41 +29,6 @@ async function toView(raw: unknown) {
   return { ...rest, coverUrl: logoPublicUrl(coverPath) };
 }
 export type PortalSettings = Awaited<ReturnType<typeof toView>>;
-
-/** Control characters (the database refuses them too); Sobre nosotros keeps its line breaks. */
-function hasControlChars(text: string, allowNewline: boolean): boolean {
-  for (const char of text) {
-    const code = char.charCodeAt(0);
-    if ((code < 32 && !(allowNewline && code === 10)) || code === 127) return true;
-  }
-  return false;
-}
-
-const scope = z.object({ orgId: z.guid() });
-const blank = (max: number) =>
-  z
-    .string()
-    .max(max * 2)
-    .transform((value) => value.trim())
-    .pipe(z.string().max(max));
-const saveInput = scope.extend({
-  accentColor: z
-    .string()
-    .nullable()
-    .transform((value) => (value ? normalizeHex(value) : null))
-    // Server-side WCAG AA check: a colour that fails is refused (the portal keeps the HUMA one).
-    .refine((value) => value === null || accentPassesAA(value)),
-  welcome: blank(WELCOME_MAX).refine((value) => !hasControlChars(value, false)),
-  about: z
-    .string()
-    .max(ABOUT_MAX * 2)
-    .transform((value) => value.replace(/\r\n?/g, "\n").trim())
-    .pipe(z.string().max(ABOUT_MAX))
-    .refine((value) => !hasControlChars(value, true)),
-  websiteUrl: blank(500).refine((value) => value === "" || isValidWebsite(value)),
-  linkedinUrl: blank(500).refine((value) => value === "" || isValidLinkedin(value)),
-  responseDays: z.number().int().min(1).max(RESPONSE_DAYS_MAX).nullable(),
-});
 
 async function context(
   session: Parameters<typeof import("@/server/people/context").requireModule>[0],
@@ -123,6 +83,13 @@ export const uploadPortalCoverFn = createServerFn({ method: "POST" })
     const { validateLogo, coverObjectPath, uploadLogo, removeCover, logoPublicUrl } =
       await import("@/server/admin/branding");
     const { db, orgId } = await context(session, data.orgId);
+    // Owner/admin and Selección on, checked before anything is written to the public bucket (the
+    // RPC below checks again under lock). The same rule as the logo (requireOrgAdminRole).
+    const { data: current, error: viewError } = await db.rpc("recruiting_portal_settings_view", {
+      p_org: orgId,
+    });
+    if (viewError) failDb(viewError, "recruiting portal settings");
+    if (!view.parse(current).enabled) throw new PeopleError("invalid");
     let image: Awaited<ReturnType<typeof validateLogo>>;
     try {
       image = await validateLogo(data.file);

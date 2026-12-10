@@ -60,7 +60,9 @@ secrets o firma legal.
 
 9. Revisión legal (abogado): textos de anonimato de encuestas marcados `DRAFT_LEGAL` (B5),
    plazos de borrado frente a backups (B10 B4), plazos de aviso de incidentes (B10 C5),
-   retención de invitaciones de encuestas. Sigue pendiente (`security.tsx` y `privacy.tsx` no se
+   retención de invitaciones de encuestas, y la frase de la ayuda del portal de empleos "HUMA no
+   decide la contratación" (`careersPortal.help.platform`, es/en, marcada `DRAFT_LEGAL`, B12
+   P1.9). Sigue pendiente (`security.tsx` y `privacy.tsx` no se
    tocan hasta que responda).
 10. Monitor externo gratis de `/healthz` con bypass de Access para esa ruta (B10 C2).
     **Verificar.**

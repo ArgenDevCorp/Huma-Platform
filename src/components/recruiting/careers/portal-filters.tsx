@@ -13,6 +13,7 @@ import {
 import { useT } from "@/lib/i18n";
 import {
   QUERY_MAX,
+  searchBoxAfterUrlChange,
   type PortalFacets,
   type PortalFilters as Filters,
 } from "@/lib/recruiting/portal-filters";
@@ -44,18 +45,29 @@ export function PortalFilterBar({ filters, facets, results, active, onChange, ac
   const [query, setQuery] = useState(filters.q ?? "");
   const latest = useRef(filters);
   latest.current = filters;
+  // Last q the box sent or adopted from the URL: tells the echo of its own search apart.
+  const lastSent = useRef<string | null>(filters.q ?? "");
+  const send = (next: Filters) => {
+    lastSent.current = next.q ?? "";
+    onChange(next);
+  };
+  const sendRef = useRef(send);
+  sendRef.current = send;
   // The URL follows the box after a short pause (typing does not add history entries).
   useEffect(() => {
     if ((latest.current.q ?? "") === query.trim()) return;
     const timer = window.setTimeout(
-      () => onChange({ ...latest.current, q: query.trim() || undefined }),
+      () => sendRef.current({ ...latest.current, q: query.trim() || undefined }),
       250,
     );
     return () => window.clearTimeout(timer);
-  }, [query, onChange]);
-  // Back/forward or "Limpiar filtros" change the URL: the box follows.
+  }, [query]);
+  // Back/forward or "Limpiar filtros" change the URL: the box follows. The echo of its own
+  // search does not, so a letter typed while the navigation confirms is kept.
   useEffect(() => {
-    setQuery((current) => (current.trim() === (filters.q ?? "") ? current : (filters.q ?? "")));
+    const urlQuery = filters.q ?? "";
+    setQuery((current) => searchBoxAfterUrlChange(current, urlQuery, lastSent.current));
+    lastSent.current = urlQuery;
   }, [filters.q]);
   const selects = active - (filters.q ? 1 : 0);
   const hasFacets = facets.area.length > 1 || facets.loc.length > 1 || facets.mode.length > 1;
@@ -141,7 +153,7 @@ export function PortalFilterBar({ filters, facets, results, active, onChange, ac
         className="flex gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          onChange({ ...filters, q: query.trim() || undefined });
+          send({ ...filters, q: query.trim() || undefined });
         }}
       >
         <div className="relative min-w-0 flex-1">
@@ -192,7 +204,7 @@ export function PortalFilterBar({ filters, facets, results, active, onChange, ac
             className="h-11 px-0"
             onClick={() => {
               setQuery("");
-              onChange({});
+              send({});
             }}
           >
             {t("careersPortal.filters.clear")}
@@ -212,6 +224,10 @@ export function PortalFilterBar({ filters, facets, results, active, onChange, ac
                 {t("careersPortal.filters.label")}
               </SheetDescription>
             </SheetHeader>
+            {/* The modal hides the bar's status from screen readers: the sheet announces too. */}
+            <p role="status" aria-live="polite" className="sr-only">
+              {t("careersPortal.filters.results", { count: results })}
+            </p>
             <div className="mt-4 grid gap-4">{controls("sheet")}</div>
             <div className="mt-6 grid gap-2">
               <Button type="button" className="min-h-11" onClick={() => setOpen(false)}>

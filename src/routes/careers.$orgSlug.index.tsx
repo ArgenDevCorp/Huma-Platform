@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -77,6 +77,8 @@ function CareerPostings() {
   const navigate = Route.useNavigate();
   const { t, lang } = useT();
   const [tab, setTab] = useState<"jobs" | "about">("jobs");
+  // From lg the tabs are hidden and both columns show: no tab roles there.
+  const tabs = !useWideLayout();
   const source = search.source;
   const filtered = filterPostings(jobs, searchFilters(search), lang);
   const onFilters = useCallback(
@@ -188,16 +190,16 @@ function CareerPostings() {
           <div className="mt-6 lg:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-12">
             <div
               id="portal-panel-jobs"
-              role="tabpanel"
-              aria-labelledby="portal-tab-jobs"
+              role={tabs ? "tabpanel" : undefined}
+              aria-labelledby={tabs ? "portal-tab-jobs" : undefined}
               className={`min-w-0 ${tab === "jobs" ? "" : "hidden lg:block"}`}
             >
               {list}
             </div>
             <aside
               id="portal-panel-about"
-              role="tabpanel"
-              aria-labelledby="portal-tab-about"
+              role={tabs ? "tabpanel" : undefined}
+              aria-labelledby={tabs ? "portal-tab-about" : "portal-about-title"}
               className={`rounded-2xl border bg-card p-6 lg:sticky lg:top-8 ${
                 tab === "about" ? "" : "hidden lg:block"
               }`}
@@ -210,6 +212,21 @@ function CareerPostings() {
         <div className="mt-8">{list}</div>
       )}
     </CareersShell>
+  );
+}
+
+const WIDE = "(min-width: 1024px)";
+
+/** Whether the lg layout (two columns, no tabs) is on. The server renders the phone layout. */
+function useWideLayout(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(WIDE);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
   );
 }
 

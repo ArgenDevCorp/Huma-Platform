@@ -32,6 +32,13 @@ describe("accent contrast (WCAG AA)", () => {
     expect(accentPassesAA("#767676")).toBe(false);
   });
 
+  it("counts the hovered button (accent at 90 %) with white text", () => {
+    // 4.58:1 at rest, about 4.46:1 when hovered: refused.
+    expect(contrastRatio("#0b6bcb", "#fffbf5")).toBeGreaterThan(4.5);
+    expect(accentContrast("#0b6bcb")).toBeLessThan(4.5);
+    expect(accentPassesAA("#0b6bcb")).toBe(false);
+  });
+
   it("is the lowest ratio over every surface", () => {
     expect(accentContrast("#767676")).toBeLessThan(contrastRatio("#767676", "#ffffff"));
   });

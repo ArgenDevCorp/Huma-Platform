@@ -74,7 +74,7 @@ export default {
       "How your careers portal looks. Text and one image only: the portal takes no HTML or custom styles.",
     cover: "Cover image",
     coverHint:
-      "PNG, JPG or WEBP, up to 512 KB. Shown at the top of the portal, cropped to the width.",
+      "PNG, JPG or WEBP, up to 512 KB. Shown at the top of the portal, cropped to the width. The image is public exactly as uploaded, embedded data included (for example, a phone photo's location): use one without personal data.",
     coverUpload: "Upload cover",
     coverReplace: "Change cover",
     coverRemove: "Remove cover",
@@ -88,7 +88,7 @@ export default {
     accentReset: "Use the HUMA color",
     accentContrast: "Contrast: {ratio}:1",
     accentFails:
-      "This color does not have enough contrast (at least 4.5:1). Pick a darker one, or the HUMA color is used.",
+      "This color does not have enough contrast (at least 4.5:1). To save, pick a darker one or choose “Use the HUMA color”.",
     welcome: "Welcome line",
     welcomeHint: "Shown under the portal title. Up to {max} characters.",
     about: "About us",
@@ -107,7 +107,7 @@ export default {
     decimal: ".",
     sitemap: "Sitemap",
     sitemapHint:
-      "Submit it in Google Search Console so your postings show up sooner in search. It only lists your published postings.",
+      "It only lists your published postings. Search engines reach your postings from the portal; Google Search Console asks to verify the domain, so there is no need to submit it for now.",
     portalOff: "Turn on the careers portal for these details to show.",
     saveError: "We could not save. Check the highlighted fields.",
     contactHint:

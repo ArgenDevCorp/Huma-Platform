@@ -218,20 +218,27 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 - **Motivos de rechazo:** una fila por motivo para renombrar, ordenar, desactivar o agregar. "Otro"
   no se puede desactivar.
 - **Portal** (P1.3, P1.7, P1.8; formulario y consulta propios, `recruiting-portal-settings.tsx`):
-  portada (PNG, JPG o WEBP de hasta 512 KB en `org-branding`, como el logo: el servidor valida
-  tamaño y bytes mágicos, sube `{org}/cover-{uuid}.{ext}` y `recruiting_set_portal_cover`
+  portada (PNG, JPG o WEBP de hasta 512 KB en `org-branding`, como el logo: el servidor
+  comprueba primero que sea dueño o admin con Selección activa (`recruiting_portal_settings_view`)
+  y recién después valida tamaño y bytes mágicos, sube `{org}/cover-{uuid}.{ext}` y `recruiting_set_portal_cover`
   comprueba ruta, tamaño y tipo en `storage.objects`; quitar o reemplazar borra el objeto
-  anterior), **un** color de acento con el contraste en vivo y control AA en el servidor
-  (`accentPassesAA`: al menos 4,5:1 con texto blanco, sobre el fondo crema, el blanco de las
-  tarjetas y el tinte del 10 %; si no da, el servidor rechaza el guardado y, como defensa
+  anterior; se publica tal cual, sin quitar metadatos EXIF/XMP, y la ayuda lo avisa), **un**
+  color de acento con el contraste en vivo y control AA en el servidor
+  (`accentPassesAA`: al menos 4,5:1 con texto blanco, también sobre el botón en hover, que es el
+  acento al 90 %, sobre el fondo crema, el blanco de las tarjetas y el tinte del 10 %; un valor
+  que no es hex se rechaza, no se toma como "sin acento"; si no da, el servidor rechaza el
+  guardado, la pantalla pide otro color o "Usar el color de HUMA" y, como defensa
   extra, el portal vuelve a chequearlo en cada lectura y usa el primario de HUMA), frase de
   bienvenida (hasta 140 caracteres, una línea), "Sobre nosotros" (texto plano hasta 1500),
   sitio web (`https`) y LinkedIn (`https://…linkedin.com/…`), y tiempo de respuesta habitual
   (1 a 90 días; se lee "Solemos responder en unas 2 semanas" si son semanas enteras). Nada de
-  HTML ni CSS libre. Guarda `recruiting_save_portal_settings`, que audita qué campos quedaron
+  HTML ni CSS libre. El contraste se controla solo en el servidor TS (`portal-settings-schema.ts`)
+  y en la lectura pública: la RPC valida el formato hex, no el contraste. Guarda
+  `recruiting_save_portal_settings`, que audita qué campos quedaron
   cargados, nunca su texto (`recruiting.portal.save`, `recruiting.portal.cover_updated`,
-  `recruiting.portal.cover_removed`). Muestra el **sitemap** de la empresa para cargarlo en
-  Search Console y avisa qué correo de respuesta usa la ayuda del portal.
+  `recruiting.portal.cover_removed`). Muestra el enlace al **sitemap** de la empresa (la spec
+  pedía cargarlo en Search Console, pero eso exige verificar el dominio de HUMA; el texto ya no
+  lo pide, a confirmar con producto) y avisa qué correo de respuesta usa la ayuda del portal.
 - **API de Selección:** switch "API habilitada" y credenciales (ver sección 6 bis).
 - **Pedidos de datos personales:** descargar o borrar todo lo de un correo (ver sección 4).
 
@@ -251,13 +258,15 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
     acento aplicado como `--primary` solo en el tema claro (`.careers-accent`); el anillo de
     foco sigue con el color de HUMA. "Sobre {empresa}" (texto, tiempo de respuesta, sitio web y
     LinkedIn, que abren en otra pestaña con `noopener noreferrer`) va como columna lateral desde
-    `lg` y como pestaña "Sobre nosotros" en pantallas angostas; sin datos no aparece.
+    `lg` y como pestaña "Sobre nosotros" en pantallas angostas; sin datos no aparece. Los roles
+    `tablist`/`tabpanel` solo existen debajo de `lg`; desde `lg` la columna es un `aside` común.
   - **Búsqueda y filtros (P1.2):** texto (título, área y sede, sin tildes ni mayúsculas), área,
     ubicación y modalidad, en la URL (`?q=&area=&loc=&mode=hybrid,remote`; texto hasta 100
     caracteres, modos de la lista cerrada, el resto se descarta), con contador por opción
     según los demás filtros, "Limpiar filtros", `<select>` y checkbox nativos y el resultado
-    anunciado con `aria-live="polite"`. En mobile, "Filtros (n)" abre una hoja con los
-    controles. Se filtra en el cliente sobre lo que trajo el SSR (la RPC devuelve como mucho
+    anunciado con `aria-live="polite"` (también dentro de la hoja, porque el modal oculta el
+    resto). En mobile, "Filtros (n)" abre una hoja con los controles. La caja de texto no se pisa
+    con el eco de su propia búsqueda (`searchBoxAfterUrlChange`). Se filtra en el cliente sobre lo que trajo el SSR (la RPC devuelve como mucho
     100 avisos), sin RPC ni lectura nueva: cambiar la búsqueda no vuelve a leer (`staleTime`).
     Un enlace con filtros se renderiza filtrado en el servidor; los filtros que no apuntan a
     nada en la página se ignoran. El canonical nunca lleva la query, y las tarjetas pasan al
@@ -267,11 +276,12 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
     de la empresa (`organizations.reply_to_email`) como `mailto:`; sin correo, pide escribirle
     a la empresa. La frase "HUMA no decide la contratación" está marcada `DRAFT_LEGAL` (B10). El
     pie suma el enlace a Privacidad.
-- `/careers/<empresa>/sitemap.xml` (P1.8): el portal y sus avisos vigentes (`lastmod` = día de
-  publicación), con base `APP_URL`. Cuenta contra el mismo límite de lectura (`careers.read`,
+- `/careers/<empresa>/sitemap.xml` (P1.8): los avisos vigentes (`lastmod` = día de
+  publicación); el portal no va, porque `/careers/<empresa>` queda fuera del directorio del
+  sitemap (sitemaps.org) y se llega a él desde cada aviso. Cache solo del navegador
+  (`private, max-age=900`), así un CDN no sigue listando un aviso cerrado, con base `APP_URL`. Cuenta contra el mismo límite de lectura (`careers.read`,
   429 con `Retry-After`) y da el mismo 404 de texto para una empresa inexistente, un portal
-  apagado o un slug mal formado. Un portal prendido sin avisos da un sitemap válido con solo el
-  portal. No hay sitemap global ni índice de empresas, y `robots.txt` no lista sitemaps.
+  apagado o un slug mal formado. Un portal prendido sin avisos da un `urlset` vacío. No hay sitemap global ni índice de empresas, y `robots.txt` no lista sitemaps.
 - `/careers/<empresa>/<aviso>`: migas `Vacantes › {título}` (`nav` con `aria-label`), área ·
   sede · modalidad, chips de jornada y seniority, "Publicado hace N días · Cierra el…",
   descripción (párrafos y listas a partir de texto plano), secciones **Requisitos** y
@@ -287,7 +297,7 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   `lg` el aviso tiene dos columnas: el cuerpo y la ficha lateral **Sobre el puesto** (área,
   sede, modalidad, jornada, seniority y el tiempo de respuesta de la empresa), fija al hacer
   scroll; más angosto la ficha no se muestra, porque la línea de datos y los chips dicen lo
-  mismo.
+  mismo, y el tiempo de respuesta pasa al bloque "Sobre {empresa}".
   **Compartir:** "Copiar enlace", LinkedIn y WhatsApp como enlaces simples (sin SDK ni scripts
   de terceros) y la hoja nativa (`navigator.share`) en pantallas táctiles que la tengan. Las
   fechas se muestran en la zona horaria de la empresa. Borradores, avisos pausados, cerrados,
@@ -621,7 +631,9 @@ rechazar, switch de plataforma, tope de credenciales y purga) y
   en el portal (P1.10) sigue bloqueado por antivirus y pentest. El salario no está en la API v1.
   La frase "HUMA no decide la contratación" de la ayuda espera la revisión legal (B10). Si una
   empresa supera los 100 avisos, filtros y sitemap pasan a paginar en el servidor. Sumar al
-  pentest la superficie pública nueva (sitemap y filtros en la URL).
+  pentest la superficie pública nueva (sitemap y filtros en la URL) y evaluar quitar los
+  metadatos EXIF/XMP de portada y logo (hoy se avisa en Configuración). Límite de frecuencia
+  propio para subir la portada (hoy solo owners y admins pueden subirla).
 - **Diferidos del PR #132:** columna "Vacantes abiertas" en Plataforma (el RPC no devuelve el
   conteo); autor en la actividad (el historial no guarda actor); próxima
   entrevista en las tarjetas del tablero; captura de Plataforma con MFA; avatar junto a la
