@@ -1,6 +1,7 @@
 /** Building blocks of the settings hub pages: page frame, sections and anchors. */
 import { Navigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ReadOnlyNotice } from "@/components/settings/read-only-notice";
 import { useT } from "@/lib/i18n";
 import { type Gate, type SettingsGroupId, type SettingsSectionId } from "@/lib/settings/groups";
 import { useSettingsGroups } from "@/lib/settings/hooks";
@@ -14,10 +15,16 @@ const SETTINGS_SCROLL_MARGIN = "scroll-mt-24";
 /** A group page: title, description, "En esta página" anchors and its sections. */
 export function SettingsPage({
   group,
+  description,
+  readOnlyNotice,
   anchors = [],
   children,
 }: {
   group: SettingsGroupId;
+  /** Replaces the group description (a narrower view of the group). */
+  description?: string;
+  /** Set when nothing on the page can be edited: says so once, under the description. */
+  readOnlyNotice?: string;
   anchors?: SettingsAnchor[];
   children: ReactNode;
 }) {
@@ -31,9 +38,10 @@ export function SettingsPage({
             {t(`settings.groups.${group}.title`)}
           </h2>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            {t(`settings.groups.${group}.description`)}
+            {description ?? t(`settings.groups.${group}.description`)}
           </p>
         </div>
+        {readOnlyNotice && <ReadOnlyNotice>{readOnlyNotice}</ReadOnlyNotice>}
         {anchors.length > 1 && (
           <nav aria-label={t("settings.onThisPage")} className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -65,11 +73,14 @@ export function SettingsSection({
   id,
   title,
   description,
+  readOnlyNotice,
   children,
 }: {
   id: string;
   title?: string;
   description?: string;
+  /** Set when this section is read-only but others on the page are not. */
+  readOnlyNotice?: string;
   children: ReactNode;
 }) {
   return (
@@ -86,6 +97,7 @@ export function SettingsSection({
           {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
       )}
+      {readOnlyNotice && <ReadOnlyNotice>{readOnlyNotice}</ReadOnlyNotice>}
       {children}
     </section>
   );

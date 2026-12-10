@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { migrateMenuOrder, type MenuItem } from "./menu-order";
+import { migrateMenuOrder, withMissingMenuItems, type MenuItem } from "./menu-order";
 
 const i = (id: string, enabled?: boolean): MenuItem => ({
   id,
@@ -35,6 +35,41 @@ describe("migrateMenuOrder", () => {
   it("drops the old ids when people already exists", () => {
     expect(migrateMenuOrder([i("payroll"), i("people", false), i("records")])).toEqual([
       i("people", false),
+    ]);
+  });
+});
+
+describe("withMissingMenuItems", () => {
+  const defaults = ["overview", "people", "recruiting", "org-chart", "documents", "settings"].map(
+    (id) => ({ id, label: id }),
+  );
+  it("adds items missing from a saved order after their closest default predecessor", () => {
+    const saved = [i("documents"), i("people", false), i("overview"), i("settings")];
+    const merged = withMissingMenuItems(saved, defaults);
+    expect(merged.map((o) => o.id)).toEqual([
+      "documents",
+      "people",
+      "recruiting",
+      "org-chart",
+      "overview",
+      "settings",
+    ]);
+    // New items are visible; saved choices are kept.
+    expect(merged.find((o) => o.id === "recruiting")?.enabled).toBeUndefined();
+    expect(merged.find((o) => o.id === "people")?.enabled).toBe(false);
+  });
+  it("puts a missing first item first and leaves complete orders alone", () => {
+    expect(withMissingMenuItems([i("people")], defaults.slice(0, 2)).map((o) => o.id)).toEqual([
+      "overview",
+      "people",
+    ]);
+    const full = defaults.map((d) => i(d.id));
+    expect(withMissingMenuItems(full, defaults)).toBe(full);
+  });
+  it("keeps saved ids the defaults no longer have", () => {
+    expect(withMissingMenuItems([i("x")], [{ id: "overview" }]).map((o) => o.id)).toEqual([
+      "overview",
+      "x",
     ]);
   });
 });

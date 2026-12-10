@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Navigate, useRouteContext } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -7,6 +8,8 @@ import { SettingsPage, SettingsSection } from "@/components/settings/settings-pa
 import { settingsGroupHead } from "@/lib/settings/head";
 import { useT } from "@/lib/i18n";
 import { useActiveOrg } from "@/lib/people/hooks";
+import { recruitingApiVisible } from "@/lib/recruiting/api-visibility";
+import { recruitingApiQueryOptions } from "@/lib/recruiting/settings-queries";
 import { useSettingsGroups } from "@/lib/settings/hooks";
 
 export const Route = createFileRoute("/dashboard/settings/recruiting")({
@@ -24,6 +27,11 @@ function RecruitingSettings() {
   const { session } = useRouteContext({ from: "/dashboard" });
   const { orgId } = useActiveOrg();
   const { byId, isOrgAdmin, recruitingQuery } = useSettingsGroups();
+  // Same query as the API block: "API" is listed only where that block renders.
+  const api = useQuery({
+    ...recruitingApiQueryOptions(orgId ?? ""),
+    enabled: !!orgId && byId.recruiting.edit,
+  });
   if (!isOrgAdmin || !orgId) return <Navigate to="/dashboard/settings" replace />;
   if (recruitingQuery.isPending) {
     return (
@@ -63,7 +71,7 @@ function RecruitingSettings() {
         { id: "general", label: t("ats.settings.generalTitle") },
         { id: "portal", label: t("careersPortal.settings.title") },
         { id: "reasons", label: t("ats.settings.reasonsTitle") },
-        { id: "api", label: t("atsApi.title") },
+        ...(recruitingApiVisible(api.data) ? [{ id: "api", label: t("atsApi.title") }] : []),
         { id: "data-requests", label: t("ats.dataRequests.title") },
       ]
     : [];

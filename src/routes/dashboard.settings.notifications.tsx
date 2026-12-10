@@ -25,6 +25,10 @@ function NotificationsSettings() {
       {(s) => (
         <SettingsPage
           group="notifications"
+          // Onboarding viewers only get their own preboarding notice opt-in.
+          description={
+            s.leaderAlerts.see ? undefined : t("settings.groups.notifications.descriptionPersonal")
+          }
           anchors={[
             ...(s.automations.see
               ? [{ id: "automations", label: t("settings.sections.automations") }]
@@ -37,7 +41,8 @@ function NotificationsSettings() {
           {s.automations.see && (
             <SettingsSection
               id="automations"
-              title={t("settings.sections.automations")}
+              // Alone on the page (the opt-in only), the group title and description name it.
+              title={s.leaderAlerts.see ? t("settings.sections.automations") : undefined}
               description={t("settings.sections.automationsDescription")}
             >
               <EmailAutomationsSection />

@@ -40,7 +40,11 @@ import {
   type RecruitingSettings,
 } from "@/lib/recruiting-settings.functions";
 import { recruitingApplicationKeys } from "@/lib/recruiting/application-queries";
-import { recruitingSettingsQueryOptions } from "@/lib/recruiting/settings-queries";
+import { recruitingApiVisible } from "@/lib/recruiting/api-visibility";
+import {
+  recruitingApiQueryOptions,
+  recruitingSettingsQueryOptions,
+} from "@/lib/recruiting/settings-queries";
 import type { RejectionReason } from "@/lib/recruiting/application-schemas";
 import atsApplicationEn from "@/locales/en/atsApplication";
 import atsApplicationEs from "@/locales/es/atsApplication";
@@ -63,6 +67,9 @@ const anchorClass = "scroll-mt-24";
 export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
   const { t } = useT();
   const settings = useQuery(recruitingSettingsQueryOptions(orgId, userId));
+  const api = useQuery(recruitingApiQueryOptions(orgId));
+  // The API block (and its #api anchor) only where it renders; its own error stays visible.
+  const showApi = api.isError || recruitingApiVisible(api.data);
   if (settings.isPending || settings.isError || !settings.data) return null;
   const data = settings.data;
   if (!data.enabled) {
@@ -95,9 +102,11 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
       <div id="reasons" className={anchorClass}>
         <RejectionReasonsEditor orgId={orgId} />
       </div>
-      <div id="api" className={anchorClass}>
-        <RecruitingApiSection orgId={orgId} />
-      </div>
+      {showApi && (
+        <div id="api" className={anchorClass}>
+          <RecruitingApiSection orgId={orgId} />
+        </div>
+      )}
       <div id="data-requests" className={anchorClass}>
         <DataRequests orgId={orgId} />
       </div>
@@ -168,7 +177,7 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
 
   return (
     <form
-      className="grid max-w-2xl gap-5 rounded-lg border p-5"
+      className="grid gap-5 rounded-lg border p-5"
       onSubmit={(event) => {
         event.preventDefault();
         if (daysValid && !save.isPending) save.mutate();
@@ -296,7 +305,7 @@ function PublicApplyPause({
   return (
     <div
       role="status"
-      className="flex max-w-2xl flex-col items-start gap-3 rounded-lg border border-amber-300 sm:flex-row sm:items-center bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+      className="flex flex-col items-start gap-3 rounded-lg border border-amber-300 sm:flex-row sm:items-center bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
     >
       <p className="min-w-0 sm:flex-1">
         {t(dailyCap ? "ats.settings.applyPausedDailyCap" : "ats.settings.applyPaused", { date })}
@@ -427,10 +436,7 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
   });
 
   return (
-    <section
-      aria-labelledby={`${prefix}-title`}
-      className="max-w-2xl space-y-4 rounded-lg border p-5"
-    >
+    <section aria-labelledby={`${prefix}-title`} className="space-y-4 rounded-lg border p-5">
       <div className="space-y-1">
         <h3 id={`${prefix}-title`} className="text-lg font-semibold">
           {t("ats.settings.reasonsTitle")}
@@ -604,10 +610,7 @@ function DataRequests({ orgId }: { orgId: string }) {
   const busy = exportData.isPending || remove.isPending;
 
   return (
-    <section
-      aria-labelledby={`${prefix}-title`}
-      className="max-w-2xl space-y-4 rounded-lg border p-5"
-    >
+    <section aria-labelledby={`${prefix}-title`} className="space-y-4 rounded-lg border p-5">
       <div className="space-y-1">
         <h3 id={`${prefix}-title`} className="text-lg font-semibold">
           {t("ats.dataRequests.title")}

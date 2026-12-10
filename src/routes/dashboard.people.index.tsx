@@ -224,7 +224,7 @@ function PeopleList() {
           <p className="text-sm text-muted-foreground">{t("peopleList.subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ModuleSettingsButton group="structure" size="default" />
+          <ModuleSettingsButton group="structure" />
           {/* B14: bulk invitation to the employee portal (records:edit). */}
           {access.records === "edit" && <BulkInviteButton />}
           {canHire && (

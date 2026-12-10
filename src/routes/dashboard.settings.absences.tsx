@@ -23,10 +23,15 @@ function AbsencesSettings() {
       {(s) => (
         <SettingsPage
           group="absences"
+          readOnlyNotice={
+            s.absenceTypes.edit || s.absenceRequests.edit || s.coverage.edit
+              ? undefined
+              : t("settings.readOnly.absences")
+          }
           anchors={[
             { id: "types", label: t("absences.types.title") },
             { id: "requests", label: t("absenceRequestsHr.settings.title") },
-            { id: "coverage", label: t("coverageSettings.rules.title") },
+            { id: "coverage", label: t("coverageSettings.title") },
             { id: "blackouts", label: t("coverageSettings.blackouts.title") },
           ]}
         >

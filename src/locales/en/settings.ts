@@ -7,7 +7,7 @@ export default {
   nav: {
     label: "Settings sections",
     personal: "Personal",
-    company: "Company",
+    company: "Organization",
     modules: "Modules",
   },
   groups: {
@@ -32,7 +32,8 @@ export default {
     notifications: {
       title: "Automatic notices",
       description:
-        "Emails HUMA sends on its own by date: greetings, reminders and alerts to leaders.",
+        "Emails HUMA sends automatically on set dates: greetings, reminders and alerts to leaders.",
+      descriptionPersonal: "Choose whether you get an email when a new hire completes preboarding.",
     },
     absences: {
       title: "Absences",
@@ -56,12 +57,20 @@ export default {
   configureModule: "Configure {module}",
   onThisPage: "On this page",
   retry: "Retry",
+  readOnly: {
+    absences: "Read only: changing these settings requires edit access to Absences.",
+    onboarding: "Read only: changing these settings requires edit access to Onboarding.",
+    holidays: "Read only: changing holidays requires edit access to Calendars or Absences.",
+  },
   preferences: {
     securityHint: "Your password, two-step verification, passkeys and open sessions are in",
     securityLink: "My account",
   },
   menuItems: {
     people: "People",
+    recruiting: "Recruiting",
+    orgChart: "Org chart",
+    payslips: "Payslips",
     overview: "Home",
     onboarding: "Onboarding",
     payroll: "Payroll",
@@ -94,7 +103,7 @@ export default {
       "Drag items to reorder the sidebar and use the switch to show or hide each section.",
     enableSection: "Enable section",
     disableSection: "Disable section",
-    alwaysVisible: "Settings always stays in the menu.",
+    alwaysVisible: "Always shown",
     restoreOrder: "Restore default order",
   },
   company: {
@@ -123,8 +132,7 @@ export default {
     structure: "Structure",
     structureDescription: "Departments and locations used when hiring and in employee records.",
     automations: "Automatic emails",
-    automationsDescription:
-      "Greetings, reminders and notices that HUMA sends on its own. Everything starts off.",
+    automationsDescription: "Each email is turned on separately, and they all start off.",
   },
   companyData: {
     identityTitle: "Identity",

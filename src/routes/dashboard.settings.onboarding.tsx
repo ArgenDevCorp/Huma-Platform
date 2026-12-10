@@ -22,6 +22,9 @@ function OnboardingSettings() {
       {(s) => (
         <SettingsPage
           group="onboarding"
+          readOnlyNotice={
+            s.buddyKit.edit || s.pulses.edit ? undefined : t("settings.readOnly.onboarding")
+          }
           anchors={[
             { id: "buddy-kit", label: t("onboarding.buddyKit.sectionTitle") },
             { id: "pulses", label: t("onboardingPulses.settings.title") },

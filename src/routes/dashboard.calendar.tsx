@@ -694,7 +694,7 @@ function CalendarContent() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageTitle>{t("calendar.pageTitle")}</PageTitle>
         <div className="flex flex-wrap items-center gap-2">
-          <ModuleSettingsButton group="calendar" hash="holidays" size="default" />
+          <ModuleSettingsButton group="calendar" hash="holidays" />
           {canEdit && (
             <Button onClick={() => openNewAt(todayStr)} className="gap-2">
               <Plus className="h-4 w-4" /> {t("calendar.addEvent")}

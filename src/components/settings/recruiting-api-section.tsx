@@ -36,8 +36,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useT } from "@/lib/i18n";
+import { recruitingApiVisible } from "@/lib/recruiting/api-visibility";
+import { recruitingApiQueryOptions } from "@/lib/recruiting/settings-queries";
 import {
-  getRecruitingApiFn,
   issueRecruitingApiCredentialFn,
   revokeRecruitingApiCredentialFn,
   RECRUITING_API_EXPIRY_DAYS,
@@ -65,12 +66,9 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
   const { t, lang } = useT();
   const prefix = useId();
   const queryClient = useQueryClient();
-  const queryKey = ["recruiting-api", orgId];
-  const api = useQuery({
-    queryKey,
-    queryFn: () => getRecruitingApiFn({ data: { orgId } }),
-    retry: false,
-  });
+  const apiQuery = recruitingApiQueryOptions(orgId);
+  const queryKey = apiQuery.queryKey;
+  const api = useQuery(apiQuery);
   const [confirmOn, setConfirmOn] = useState(false);
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<RecruitingApiCredential | null>(null);
@@ -108,13 +106,12 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
         {t("atsApi.loadError")}
       </p>
     );
-  if (!api.data || !api.data.pilotEnabled) return null;
-  const { apiEnabled, mfa, credentials, deployed } = api.data;
-  const now = Date.now();
   // Where the deployment does not serve /api/v1 (staging and production until the pentest) no
   // credentials are minted that would go live when the flag flips. Unrevoked ones left from
   // when it was served (a rollback) are still listed so they can be revoked.
-  if (!deployed && !credentials.some((credential) => !credential.revokedAt)) return null;
+  if (!api.data || !recruitingApiVisible(api.data)) return null;
+  const { apiEnabled, mfa, credentials, deployed } = api.data;
+  const now = Date.now();
   const date = (iso: string) =>
     new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en", { dateStyle: "medium" }).format(
       new Date(iso),
@@ -122,10 +119,7 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
   const busy = toggle.isPending || revoke.isPending;
 
   return (
-    <section
-      aria-labelledby={`${prefix}-title`}
-      className="max-w-4xl space-y-5 rounded-lg border p-5"
-    >
+    <section aria-labelledby={`${prefix}-title`} className="space-y-5 rounded-lg border p-5">
       <div className="space-y-1">
         <h3 id={`${prefix}-title`} className="text-lg font-semibold">
           {t("atsApi.title")}

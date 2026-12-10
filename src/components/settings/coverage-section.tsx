@@ -297,7 +297,7 @@ function RulesTable({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="space-y-3">
-      <h3 className="font-semibold">{t("coverageSettings.rules.title")}</h3>
+      <h4 className="font-semibold">{t("coverageSettings.rules.title")}</h4>
       {withRule.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("coverageSettings.rules.empty")}</p>
       ) : (
@@ -737,7 +737,7 @@ function BlackoutsList({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="space-y-3">
-      <h3 className="font-semibold">{t("coverageSettings.blackouts.title")}</h3>
+      <h4 className="font-semibold">{t("coverageSettings.blackouts.title")}</h4>
       {blackouts.isLoading ? (
         <p className="text-sm text-muted-foreground">{t("coverage.loading")}</p>
       ) : blackouts.isError ? (

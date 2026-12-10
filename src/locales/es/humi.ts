@@ -525,7 +525,7 @@ export default {
         brand: {
           title: "Nombre y logo de la empresa",
           steps: {
-            s1: "Entrá a Ajustes → Empresa (solo owners y administradores).",
+            s1: "Entrá a Ajustes → Empresa (solo propietarios y administradores).",
             s2: 'En "Nombre visible" escribí el nombre que se muestra en el menú y en los mails.',
             s3: 'En "Logo" tocá "Subir logo" (PNG, JPG o WEBP de hasta 512 KB).',
           },

@@ -149,7 +149,7 @@ function AbsencesPage() {
           <p className="mt-3 text-sm text-muted-foreground">{t("absences.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ModuleSettingsButton group="absences" size="default" />
+          <ModuleSettingsButton group="absences" />
           {canWrite && (
             <Button type="button" onClick={() => setDialog({ open: true, absence: null })}>
               <Plus className="mr-1 h-4 w-4" aria-hidden />

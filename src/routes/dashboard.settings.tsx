@@ -65,14 +65,27 @@ function SettingsNav() {
           if (items.length === 0) return null;
           return (
             <div key={section} className="contents lg:block lg:space-y-1">
-              <p className="hidden px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground lg:block">
+              {/* Hidden on mobile, still the list's accessible name. */}
+              <p
+                id={`settings-nav-${section}`}
+                className="hidden px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground lg:block"
+              >
                 {t(`settings.nav.${section}`)}
               </p>
-              {items.map((g) => (
-                <Link key={g.id} to={settingsGroupPath(g.id)} className={LINK} activeProps={ACTIVE}>
-                  {t(`settings.groups.${g.id}.title`)}
-                </Link>
-              ))}
+              {/* role="list": `display: contents` (mobile row) can drop the list semantics. */}
+              <ul
+                role="list"
+                aria-labelledby={`settings-nav-${section}`}
+                className="contents lg:block lg:space-y-1"
+              >
+                {items.map((g) => (
+                  <li key={g.id} className="contents lg:block">
+                    <Link to={settingsGroupPath(g.id)} className={LINK} activeProps={ACTIVE}>
+                      {t(`settings.groups.${g.id}.title`)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
           );
         })}

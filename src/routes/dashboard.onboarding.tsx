@@ -945,11 +945,11 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageTitle>{t("onboarding.pageTitle")}</PageTitle>
           <div className="flex flex-wrap items-center gap-2">
+            <ModuleSettingsButton group="onboarding" />
             {/* B20: onboarding health panel. */}
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="outline">
               <Link to="/dashboard/onboarding-health">{t("onboardingHealth.openButton")}</Link>
             </Button>
-            <ModuleSettingsButton group="onboarding" />
           </div>
         </div>
 

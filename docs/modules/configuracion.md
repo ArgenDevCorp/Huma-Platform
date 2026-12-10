@@ -8,8 +8,8 @@ su grupo.
 
 - `/dashboard/settings` es el layout (`src/routes/dashboard.settings.tsx`). Muestra el título
   "Ajustes", el menú de grupos y la página del grupo elegido.
-  - En escritorio el menú es una columna fija a la izquierda, con los títulos Personal, Empresa
-    y Módulos.
+  - En escritorio el menú es una columna fija a la izquierda, con los títulos Personal,
+    Organización y Módulos. Cada título nombra la lista de sus enlaces (`aria-labelledby`).
   - En el celular son los mismos enlaces en una fila que se desliza de costado.
   - El grupo activo lleva `aria-current="page"`.
 - `/dashboard/settings` sin grupo (`dashboard.settings.index.tsx`) lleva al primer grupo
@@ -36,18 +36,31 @@ Las reglas están en una sola función pura: `src/lib/settings/groups.ts`, con t
 - Son las mismas reglas que tenía la página única.
 - Es solo la interfaz: cada server function vuelve a controlar el rol y el acceso.
 
-| Grupo (ruta)                          | Secciones (anclas)                                                                                                            | Lo ve                                                                      | Lo edita (muestra Configurar)                                                      |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Preferencias (`/preferences`)         | Apariencia, idioma, personalizar menú                                                                                         | Todos                                                                      | Todos (se guarda en el navegador)                                                  |
-| Empresa (`/company`)                  | `#identity`, `#region`, `#fiscal`, `#sandbox` (solo owner)                                                                    | Owner y admin                                                              | Owner y admin                                                                      |
-| Estructura (`/structure`)             | Áreas y sedes                                                                                                                 | Nómina, Legajos, Onboarding u Offboarding distinto de "sin acceso"         | Nómina: edición. La provincia de una sede también se edita con Ausencias: edición. |
-| Calendario laboral (`/calendar`)      | `#holidays` (feriados y regiones), `#agreements` (convenios)                                                                  | Feriados: Calendarios o Ausencias. Convenios: Ausencias, Nómina o Legajos. | Calendarios o Ausencias: edición                                                   |
-| Avisos automáticos (`/notifications`) | `#automations`, `#leader-alerts`                                                                                              | Owner y admin. Quien ve Onboarding ve solo su aviso de preboarding.        | Owner y admin                                                                      |
-| Ausencias (`/absences`)               | Tipos (`#types`), pedidos desde el portal (`#requests`), cobertura mínima por área (`#coverage`), fechas clave (`#blackouts`) | Ausencias distinto de "sin acceso"                                         | Ausencias: edición                                                                 |
-| Onboarding (`/onboarding`)            | Kit de buddy (`#buddy-kit`), check-ins de onboarding (`#pulses`)                                                              | Onboarding distinto de "sin acceso"                                        | Onboarding: edición                                                                |
-| Selección (`/recruiting`)             | Banner de pausa, `#general`, `#portal`, `#reasons`, `#api`, `#data-requests`                                                  | Owner y admin, con el piloto activo o con datos guardados                  | Owner y admin con el piloto activo                                                 |
+| Grupo (ruta)                          | Secciones (anclas)                                                                                                       | Lo ve                                                                      | Lo edita (muestra Configurar)                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Preferencias (`/preferences`)         | Apariencia (`#appearance`), idioma (`#language`), personalizar menú (`#menu`)                                            | Todos                                                                      | Todos (se guarda en el navegador)                                                  |
+| Empresa (`/company`)                  | `#identity`, `#region`, `#fiscal`, `#sandbox` (solo owner)                                                               | Owner y admin                                                              | Owner y admin                                                                      |
+| Estructura (`/structure`)             | Áreas y sedes                                                                                                            | Nómina, Legajos, Onboarding u Offboarding distinto de "sin acceso"         | Nómina: edición. La provincia de una sede también se edita con Ausencias: edición. |
+| Calendario laboral (`/calendar`)      | `#holidays` (feriados y regiones), `#agreements` (convenios)                                                             | Feriados: Calendarios o Ausencias. Convenios: Ausencias, Nómina o Legajos. | Calendarios o Ausencias: edición                                                   |
+| Avisos automáticos (`/notifications`) | `#automations`, `#leader-alerts`                                                                                         | Owner y admin. Quien ve Onboarding ve solo su aviso de preboarding.        | Owner y admin                                                                      |
+| Ausencias (`/absences`)               | Tipos (`#types`), pedidos desde el portal (`#requests`), cobertura del equipo (`#coverage`), fechas clave (`#blackouts`) | Ausencias distinto de "sin acceso"                                         | Ausencias: edición                                                                 |
+| Onboarding (`/onboarding`)            | Kit de buddy (`#buddy-kit`), check-ins de onboarding (`#pulses`)                                                         | Onboarding distinto de "sin acceso"                                        | Onboarding: edición                                                                |
+| Selección (`/recruiting`)             | Banner de pausa, `#general`, `#portal`, `#reasons`, `#api` (solo donde se sirve la API), `#data-requests`                | Owner y admin, con el piloto activo o con datos guardados                  | Owner y admin con el piloto activo                                                 |
 
 Un miembro sin permisos de módulos ve solo Preferencias.
+
+Quien ve un grupo sin poder editarlo lo ve en modo lectura, con un aviso que dice qué permiso
+hace falta (`ReadOnlyNotice`):
+
+- Ausencias y Onboarding: un aviso único debajo de la descripción de la página.
+- Calendario laboral: un aviso por sección (feriados y convenios piden permisos distintos).
+- Estructura: el aviso de la sección (la provincia de una sede puede seguir editable).
+- Avisos automáticos no lleva aviso: quien ve solo Onboarding puede activar su propio aviso de
+  preboarding, y ve una descripción acotada a ese interruptor.
+
+En Selección, `#api` y su enlace aparecen solo donde se muestra la sección de la API: donde el
+despliegue sirve la API o quedan credenciales sin revocar. En staging y producción
+(`RECRUITING_API_ENABLED=false`) no aparecen.
 
 Selección depende de sus datos, así que el menú la muestra recién cuando se cargan.
 
@@ -60,13 +73,17 @@ La seguridad de la cuenta (contraseña, verificación en dos pasos, passkeys y s
 **Mi cuenta** (`/dashboard/account`). Preferencias tiene un enlace a esa página.
 
 El ítem "Ajustes" del menú lateral no se puede ocultar desde Personalizar menú, porque es el
-camino de vuelta a Preferencias.
+camino de vuelta a Preferencias; en su fila dice "Siempre visible". Personalizar menú lista los
+mismos ítems que muestra el menú lateral de esa persona (`src/lib/nav-visibility.ts`), incluidos
+Selección, Organigrama y Recibos cuando están activos. Los ítems nuevos se suman a un orden ya
+guardado detrás de su vecino en el orden por defecto (`withMissingMenuItems`).
 
 ## Botón Configurar en cada módulo
 
 Es un componente compartido: `src/components/settings/module-settings-button.tsx`.
 
 - Muestra un engranaje y el texto "Configurar". Su nombre accesible es "Configurar \<grupo>".
+- Tiene el mismo tamaño en todos los módulos y va primero entre las acciones del encabezado.
 - Aparece solo para quien puede **editar** el grupo. Quien solo lo ve llega igual desde Ajustes,
   en modo lectura.
 - No usa `canFollowLink`, porque ese helper controlaría `access.settings` en lugar de las reglas

@@ -65,7 +65,7 @@ export default {
     privacy: "Privacidad",
   },
   settings: {
-    title: "Portal",
+    title: "Apariencia del portal",
     description:
       "Cómo se ve tu portal de empleos. Solo texto y una imagen: el portal no acepta HTML ni estilos propios.",
     cover: "Imagen de portada",

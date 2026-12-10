@@ -219,9 +219,7 @@ function JobsPage() {
         ) : undefined
       }
       canCreate={!denied && access === "edit"}
-      headerActions={
-        canConfigure ? <ModuleSettingsButton group="recruiting" size="default" /> : undefined
-      }
+      headerActions={canConfigure ? <ModuleSettingsButton group="recruiting" /> : undefined}
       refreshing={jobs.isFetching && !jobs.isPending}
       onFiltersChange={(next) => {
         setScope(next.scope);

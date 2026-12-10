@@ -62,7 +62,6 @@ export default {
     saved: "Configuración guardada",
     save: "Guardar",
     saving: "Guardando…",
-    readOnly: "Solo lectura: para cambiar la configuración hace falta edición de Onboarding.",
     invalidOffsets:
       "Revisá los días: de 1 a 180 (el líder desde 15), en orden, sin repetir, dentro de la ventana y como mucho uno por etapa.",
     identifiedTitle: "Los check-ins no son anónimos",

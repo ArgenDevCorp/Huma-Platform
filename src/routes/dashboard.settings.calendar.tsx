@@ -34,6 +34,7 @@ function CalendarSettings() {
               id="holidays"
               title={t("holidays.sectionTitle")}
               description={t("holidays.sectionDescription")}
+              readOnlyNotice={s.holidays.edit ? undefined : t("settings.readOnly.holidays")}
             >
               <HolidaysSection canEdit={s.holidays.edit} />
             </SettingsSection>
@@ -43,6 +44,7 @@ function CalendarSettings() {
               id="agreements"
               title={t("laborAgreements.sectionTitle")}
               description={t("laborAgreements.sectionDescription")}
+              readOnlyNotice={s.agreements.edit ? undefined : t("laborAgreements.readOnly")}
             >
               <LaborAgreementsSection />
             </SettingsSection>

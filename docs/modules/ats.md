@@ -200,8 +200,11 @@ Página propia del hub de Ajustes: `/dashboard/settings/recruiting`
 (`src/routes/dashboard.settings.recruiting.tsx`; ver [`configuracion.md`](configuracion.md)). Los
 enlaces viejos a `/dashboard/settings#recruiting` (mails ya enviados) siguen llevando acá. La
 lista de vacantes muestra **Configurar** a owners y admins con el piloto activo. Anclas, en orden:
-banner de pausa (arriba de todo, es el destino del aviso), `#general`, `#portal`, `#reasons`, `#api`
-y `#data-requests`; con el piloto apagado, solo `#data-requests`.
+banner de pausa (arriba de todo, es el destino del aviso), `#general`, `#portal` (apariencia del
+portal), `#reasons`, `#api` y `#data-requests`; con el piloto apagado, solo `#data-requests`. `#api`
+(y su enlace en "En esta página") existe solo donde se muestra la sección de la API: donde el
+despliegue sirve la API o quedan credenciales sin revocar (`recruitingApiVisible`). En staging y
+producción, con `RECRUITING_API_ENABLED=false`, no aparece.
 
 Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`):
 

@@ -69,7 +69,7 @@ export default {
     privacy: "Privacy",
   },
   settings: {
-    title: "Portal",
+    title: "Portal appearance",
     description:
       "How your careers portal looks. Text and one image only: the portal takes no HTML or custom styles.",
     cover: "Cover image",

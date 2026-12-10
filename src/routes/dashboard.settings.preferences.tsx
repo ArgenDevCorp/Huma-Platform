@@ -19,7 +19,14 @@ function PreferencesSettings() {
   return (
     <SettingsGroupGate group="preferences">
       {() => (
-        <SettingsPage group="preferences">
+        <SettingsPage
+          group="preferences"
+          anchors={[
+            { id: "appearance", label: t("settings.appearance.title") },
+            { id: "language", label: t("settings.language.title") },
+            { id: "menu", label: t("settings.menu.title") },
+          ]}
+        >
           <p className="text-sm">
             {t("settings.preferences.securityHint")}{" "}
             <Link to="/dashboard/account" className="font-medium text-primary underline">

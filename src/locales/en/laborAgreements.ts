@@ -4,7 +4,7 @@ export default {
     "Collective agreements and vacation policies: seniority scale, rules and union days. Assigned by person, department, location or company.",
   onlyLct: "Everyone uses the Employment Contract Law (default).",
   loadError: "We could not load the agreements. Please try again.",
-  readOnly: "Read only: editing agreements requires editing Absences.",
+  readOnly: "Read only: changing labor agreements requires edit access to Absences.",
   kind: { law: "Law", cct: "Collective agreement", company: "Company policy" },
   needsReview: "To review",
   needsReviewBand:

@@ -9,23 +9,22 @@ import { useSettingsGroups } from "@/lib/settings/hooks";
  * "Configurar" in a module header: opens the module's settings group, and only for people who
  * can edit it (viewers still reach the read-only settings from Ajustes). Same rule as the hub,
  * via `useSettingsGroups`; deliberately not `canFollowLink`, which would check `access.settings`.
+ * One size everywhere, and the first of the header actions so it sits in the same place.
  */
 export function ModuleSettingsButton({
   group,
   hash,
-  size = "sm",
 }: {
   group: SettingsGroupId;
   /** Section of the group page to land on. */
   hash?: string;
-  size?: "sm" | "default";
 }) {
   const { t } = useT();
   // Only the Selección button needs the Selección settings (pilot on); the rest skip the fetch.
   const { byId } = useSettingsGroups({ withRecruiting: group === "recruiting" });
   if (!byId[group].edit) return null;
   return (
-    <Button asChild variant="outline" size={size}>
+    <Button asChild variant="outline">
       <Link
         to={settingsGroupPath(group)}
         hash={hash}

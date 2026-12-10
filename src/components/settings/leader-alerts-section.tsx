@@ -265,15 +265,15 @@ export function LeaderAlertsSection() {
         </div>
       </Card>
       <Card className="space-y-3 p-4">
-        <h3 className="text-sm font-bold uppercase tracking-wider">
+        <h4 className="text-sm font-bold uppercase tracking-wider">
           {t("leaderAlerts.probation.title")}
-        </h3>
+        </h4>
         <ProbationMonths key={view.probationMonths} view={view} />
       </Card>
       <Card className="space-y-3 p-4">
-        <h3 className="text-sm font-bold uppercase tracking-wider">
+        <h4 className="text-sm font-bold uppercase tracking-wider">
           {t("leaderAlerts.recent.title")}
-        </h3>
+        </h4>
         <RecentSends view={view} />
       </Card>
     </div>

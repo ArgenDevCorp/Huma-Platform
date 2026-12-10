@@ -499,7 +499,7 @@ export function HolidaysSection({ canEdit }: { canEdit: boolean }) {
 
       <Card className="space-y-3 p-5">
         <div>
-          <h3 className="text-base font-semibold">{t("holidays.regions.title")}</h3>
+          <h4 className="text-base font-semibold">{t("holidays.regions.title")}</h4>
           <p className="text-xs text-muted-foreground">{t("holidays.regions.help")}</p>
         </div>
         <MissingRegionCount locations={locations} />
