@@ -854,6 +854,9 @@ ficha a 375 px y con el idioma en inglés.
 
 **T12. Cierre — coordinador**
 
+> **Estado 2026-12-10:** el smoke pasó en local (links viejos, Líder, solo Legajos, CSV). Falta
+> repetirlo en staging ([`CIERRES-2026-12-10.md`](./CIERRES-2026-12-10.md), sección 4).
+
 Checks, `db reset` + `test db` + `db lint` (si entró T4), PR, merge y smoke test en staging:
 links viejos guardados, un usuario con perfil Líder y otro con solo Legajos, CSV de cada vista.
 

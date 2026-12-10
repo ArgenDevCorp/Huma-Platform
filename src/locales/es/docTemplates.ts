@@ -204,7 +204,8 @@ export default {
     pickEmployee: "Elegí una persona",
     needsSave: "Guardá los cambios para usar datos reales.",
     noPermission: "Necesitás los permisos de generar para usar datos reales.",
-    downloaded: "PDF descargado ({pages} páginas).",
+    downloaded_one: "PDF descargado ({count} página).",
+    downloaded_other: "PDF descargado ({count} páginas).",
     page: "Página 1 de N",
   },
   history: {

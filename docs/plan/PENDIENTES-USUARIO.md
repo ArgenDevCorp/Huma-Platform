@@ -106,7 +106,9 @@ secrets o firma legal.
 23. B21: pasos U1 a U5 (apps de Google y Microsoft, cuentas de prueba, passkeys en Supabase,
     `AUTH_METHODS`) y el dominio definitivo (U6): el dominio ya es `humateams.com`, falta
     registrarlo donde corresponda (RP ID de las passkeys, redirects de Google y Microsoft).
-24. Smoke test en staging de B16 (medir CPU de generar un PDF), B18, B20 (E2E T11) y B22 (T12).
+24. Smoke test en staging de B3 (T6), B16 (medir CPU de generar un PDF), B18, B20 (E2E T11) y
+    B22 (T12). Ya pasaron en local el 2026-12-10; los pasos exactos para staging están en
+    [`CIERRES-2026-12-10.md`](./CIERRES-2026-12-10.md), sección 4.
 
 **P5: Selección (B12), piloto en `main`**
 

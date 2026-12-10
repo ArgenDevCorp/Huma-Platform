@@ -199,7 +199,8 @@ export default {
     pickEmployee: "Pick a person",
     needsSave: "Save the changes to use real data.",
     noPermission: "You need the generation permissions to use real data.",
-    downloaded: "PDF downloaded ({pages} pages).",
+    downloaded_one: "PDF downloaded ({count} page).",
+    downloaded_other: "PDF downloaded ({count} pages).",
     page: "Page 1 of N",
   },
   history: {

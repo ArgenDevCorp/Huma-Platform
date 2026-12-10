@@ -101,6 +101,10 @@ seguidas y después de `admin:seed-demo` sobre el mismo stack, siempre en verde.
 
 ## T4. Una sola lectura de sesión por request — esfuerzo alto (auth)
 
+> **Estado 2026-12-10:** pasos 1 y 2 hechos (`sessionByRequest` en `session.ts`, test en
+> `session.test.ts`). Paso 3 hecho en local: un solo refresh al recargar `/dashboard` y 4
+> minutos de navegación sin perder la sesión ([`CIERRES-2026-12-10.md`](./CIERRES-2026-12-10.md), sección 2).
+
 **Por qué:** cada carga de `/dashboard` lee la sesión 3 veces (la guarda de la ruta y las dos
 llamadas del loader; `getSession()` en `src/server/auth/session.ts`). Con el access token
 vencido, las tres refrescan con el mismo refresh token. Supabase tolera reusar el refresh token

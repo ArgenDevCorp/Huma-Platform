@@ -191,7 +191,7 @@ export function GenerateDocumentDialog({
           ? t("docGeneration.alreadyDone")
           : mode === "sign"
             ? t("docGeneration.sent")
-            : t("docGeneration.generated", { pages: r.pages }),
+            : t("docGeneration.generated", { count: r.pages }),
       );
       onOpenChange(false);
       reset();
@@ -546,7 +546,7 @@ export function GenerateDocumentDialog({
                 ) : (
                   <>
                     <p className="font-medium">
-                      {t("docGeneration.precheckIssues", { n: issues.length })}
+                      {t("docGeneration.precheckIssues", { count: issues.length })}
                     </p>
                     <ul className="max-h-40 list-disc overflow-y-auto pl-5">
                       {issues.map((r) => (

@@ -1481,6 +1481,9 @@ test de esa lista queda en rojo desde la primera migración).
 
 ### T11. Prueba de punta a punta — esfuerzo medio
 
+> **Estado 2026-12-10:** pasos 1, 2 y 6 pasaron en local; 3 a 5 quedan cubiertos por pgTAP.
+> T12 hecha (#104). Falta la corrida en staging ([`CIERRES-2026-12-10.md`](./CIERRES-2026-12-10.md), secciones 3 y 4).
+
 Con el mail de B4 en modo prueba y la empresa de demo:
 
 1. Activar pulsos y poner la `send_hour_local` en la hora local actual. Crear un ingreso con

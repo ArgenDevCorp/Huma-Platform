@@ -1447,6 +1447,10 @@ Con la empresa de demo en el stack privado y los tres perfiles del brief (owner,
 
 ### T10. Cierre — coordinador
 
+> **Estado 2026-12-10:** T9 hecha (#102) y completada con pruebas en
+> `closures_review.test.sql`. Smoke en local hecho (carga del mes, 375 px). Falta en staging: CPU
+> del mes y el flujo de pedido con fecha clave ([`CIERRES-2026-12-10.md`](./CIERRES-2026-12-10.md), secciones 1, 3 y 4).
+
 - Checks, `db reset` + `test db` + `db lint`.
 - Actualizar `docs/DATA.md` (tablas, la cuenta de la sección A y las costuras con B14 y B17).
 - Sumar la fila de B18 en `docs/plan/README.md` y, si la T6 o la T7 quedaron como seguimiento,
