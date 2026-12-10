@@ -458,7 +458,12 @@ components:
             name: { type: string }
             type: { type: string }
         status: { $ref: "#/components/schemas/ApplicationStatus" }
-        source: { type: [string, "null"] }
+        source:
+          type: [string, "null"]
+          description: >-
+            Free text set on creation. Applications from the careers portal use `careers`, or
+            `careers:<origin>` when the shared link carried one (`linkedin`, `whatsapp`, `copy`,
+            `email`, `referral`, `other`).
         version: { type: integer, description: "Send it as `expected_version` to move or reject." }
         stage_entered_at: { type: [string, "null"], format: date-time }
         created_at: { type: string, format: date-time }

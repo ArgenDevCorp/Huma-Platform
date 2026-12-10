@@ -20,12 +20,17 @@ import {
   type ApplySubmission,
   type ApplyValue,
 } from "./apply-model";
+import { ApplySteps } from "./apply-steps";
+import { CompanyMark } from "../careers-layout";
 
 export type PublicApplyFormProps = {
   locale: ApplyLocale;
   company: string;
   jobTitle: string;
   jobHref: string;
+  /** Compact summary of the vacancy: company logo and location. */
+  logoUrl?: string | null;
+  location?: string | null;
   definition: ApplyDefinition;
   value: ApplyValue;
   status: ApplyFormStatus;
@@ -41,6 +46,8 @@ export function PublicApplyForm({
   company,
   jobTitle,
   jobHref,
+  logoUrl,
+  location,
   definition,
   value,
   status,
@@ -166,13 +173,22 @@ export function PublicApplyForm({
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         {labels.backToJob}
       </a>
-      <header className="my-7 space-y-2">
+      <div className="mt-6">
+        <ApplySteps current={1} locale={locale} />
+      </div>
+      <header className="my-7 space-y-4">
         <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
           {translate("atsUi.careers.applyTitle", undefined, locale)}
         </h1>
-        <p className="text-muted-foreground wrap-anywhere">
-          {jobTitle} · {company}
-        </p>
+        <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
+          <CompanyMark company={company} logoUrl={logoUrl} />
+          <div className="min-w-0">
+            <p className="font-semibold wrap-anywhere">{jobTitle}</p>
+            <p className="text-sm text-muted-foreground wrap-anywhere">
+              {[company, location].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+        </div>
       </header>
       {(notice || errors.length > 0) && (
         <div
@@ -397,9 +413,19 @@ export function PublicApplyForm({
           {showError("privacy")}
         </fieldset>
         {!locked && captcha?.widget}
-        <Button type="submit" disabled={cannotSubmit} className="min-h-11 w-full sm:w-auto">
-          {busy ? labels.submitting : labels.submit}
-        </Button>
+        <div className="space-y-2">
+          <Button
+            type="submit"
+            disabled={cannotSubmit}
+            aria-describedby={`${prefix}-submit-hint`}
+            className="min-h-11 w-full sm:w-auto"
+          >
+            {busy ? labels.submitting : labels.submit}
+          </Button>
+          <p id={`${prefix}-submit-hint`} className="text-sm text-muted-foreground">
+            {translate("atsUi.careers.submitHint", undefined, locale)}
+          </p>
+        </div>
       </form>
     </div>
   );

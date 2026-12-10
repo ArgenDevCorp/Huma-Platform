@@ -11,7 +11,7 @@ import { useEffect } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { useLocalizedDocumentTitle } from "@/lib/document-title";
-import { translate, useT } from "@/lib/i18n";
+import { SERVER_LANG, translate, useT } from "@/lib/i18n";
 
 import appCss from "../styles.css?url";
 
@@ -107,8 +107,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: React.ReactNode }) {
+  // The server always renders in Spanish (the i18n server snapshot); useT() switches the
+  // attribute to the reader's language on the client. Never "en" for Spanish content.
   return (
-    <html lang="en">
+    <html lang={SERVER_LANG}>
       <head>
         <HeadContent />
       </head>
@@ -122,6 +124,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Keeps <html lang> in step with the language actually shown, on every page.
+  useT();
   useLocalizedDocumentTitle();
   useEffect(() => {
     // Applies the theme saved in Settings (light / dark).

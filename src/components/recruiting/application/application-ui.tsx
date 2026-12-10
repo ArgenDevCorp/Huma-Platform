@@ -106,6 +106,9 @@ export function sourceLabel(labels: Labels, source?: string | null) {
   if (!source) return labels.noValue;
   const key = source.trim().toLowerCase();
   if (key === "careers") return tr(labels, "sources.careers");
+  // Public applications with an origin (?source=, closed list): "careers:linkedin".
+  const via = /^careers:(linkedin|whatsapp|copy|email|referral|other)$/.exec(key);
+  if (via) return tr(labels, "sources.careersVia", { channel: tr(labels, `sources.${via[1]}`) });
   if ((SOURCE_CODES as readonly string[]).includes(key)) return tr(labels, `sources.${key}`);
   return source;
 }

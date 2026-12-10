@@ -11,6 +11,7 @@ import { PublicApplyConfirmation } from "@/components/recruiting/careers/apply/p
 import { PublicApplyForm } from "@/components/recruiting/careers/apply/public-apply-form";
 import { CareersNotFound, CareersShell } from "@/components/recruiting/careers/careers-layout";
 import { useT } from "@/lib/i18n";
+import { careersSearch } from "@/lib/recruiting/careers-seo";
 import { getCareerPostings } from "@/lib/recruiting-careers.functions";
 import {
   capturePublicApplicationFn,
@@ -25,14 +26,22 @@ import {
 } from "@/lib/recruiting/public-apply-view";
 
 export const Route = createFileRoute("/careers/$orgSlug/$jobSlug_/apply")({
+  validateSearch: careersSearch,
   loader: async ({ params }) => {
-    const [[posting], raw] = await Promise.all([
+    const [page, raw] = await Promise.all([
       getCareerPostings({ data: params }),
       getPublicApplyDefinitionFn({ data: params }),
     ]);
+    const posting = page?.jobs[0];
     const form = readApplyDefinition(raw);
     if (!posting || !form) throw notFound();
-    return { company: posting.org_name, jobTitle: posting.title, form };
+    return {
+      company: posting.org_name,
+      jobTitle: posting.title,
+      location: posting.location,
+      logoUrl: page.logoUrl,
+      form,
+    };
   },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: ({ loaderData }) => ({
@@ -51,7 +60,8 @@ function ApplyRoute() {
 }
 
 function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
-  const { company, jobTitle, form: initialForm } = Route.useLoaderData();
+  const { company, jobTitle, location, logoUrl, form: initialForm } = Route.useLoaderData();
+  const { source } = Route.useSearch();
   const { lang } = useT();
   const labels = applyLabels(lang);
   const [form, setForm] = useState(initialForm);
@@ -66,7 +76,9 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
   const [remaining, setRemaining] = useState<number>();
   const reviewing = useRef(false);
   const portalHref = `/careers/${encodeURIComponent(orgSlug)}`;
-  const jobHref = `${portalHref}/${encodeURIComponent(jobSlug)}`;
+  // The origin (?source=) stays on the way back too.
+  const query = source ? `?source=${source}` : "";
+  const jobHref = `${portalHref}/${encodeURIComponent(jobSlug)}${query}`;
 
   useEffect(() => {
     if (!retryAt) return;
@@ -88,7 +100,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
     setRemaining(undefined);
     try {
       const response = await capturePublicApplicationFn({
-        data: captureFormData(orgSlug, jobSlug, submission, form.definition),
+        data: captureFormData(orgSlug, jobSlug, submission, form.definition, source),
       });
       const next = captureState(response, form.definition);
       if (next.kind === "check_email") {
@@ -141,7 +153,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
 
   if (receipt)
     return (
-      <CareersShell company={company}>
+      <CareersShell company={company} logoUrl={logoUrl} orgSlug={orgSlug} source={source}>
         <PublicApplyConfirmation
           locale={lang}
           portalHref={portalHref}
@@ -154,7 +166,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
   const displayedStatus =
     status.kind === "rate_limited" ? { ...status, retryAfterSeconds: remaining } : status;
   return (
-    <CareersShell company={company}>
+    <CareersShell company={company} logoUrl={logoUrl} orgSlug={orgSlug} source={source}>
       {reviewError && (
         <p role="alert" className="mx-auto max-w-2xl px-5 pt-5 text-sm text-destructive">
           {labels.tryAgain}
@@ -166,6 +178,8 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
         jobTitle={jobTitle}
         company={company}
         jobHref={jobHref}
+        logoUrl={logoUrl}
+        location={location}
         definition={form.definition}
         cvEnabled={false}
         value={value}

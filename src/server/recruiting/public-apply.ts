@@ -6,6 +6,8 @@ import { clientIp } from "@/server/request-ip";
 import { consumeRateLimit, hashIp } from "@/server/security/rate-limit";
 import { resolveTurnstileConfig, verifyTurnstile } from "@/server/security/turnstile";
 import { createAdminClient } from "@/server/supabase";
+import { logoPublicUrl } from "@/server/admin/branding";
+import { readCareersSource } from "@/lib/recruiting/careers-seo";
 
 const slug = z
   .string()
@@ -23,6 +25,12 @@ const input = z.object({
   privacyAccepted: z.enum(["true", "false"]).transform((value) => value === "true"),
   turnstileToken: z.string().max(2048).optional(),
   answers: z.record(z.string(), z.union([z.string().max(4000), z.boolean(), z.null()])),
+  /** P0.7 origin: a value outside the closed list is dropped, never an error. */
+  source: z
+    .string()
+    .optional()
+    .catch(undefined)
+    .transform((value) => readCareersSource(value)),
 });
 
 const definition = z.object({
@@ -58,6 +66,8 @@ const status = z.object({
   confirmedAt: z.string().optional(),
   jobTitle: z.string().optional(),
   organizationName: z.string().optional(),
+  orgSlug: z.string().optional(),
+  logoPath: z.string().nullish(),
 });
 const unavailable = { status: "unavailable" } as const;
 
@@ -166,6 +176,7 @@ export async function captureApplication(form: FormData) {
       p_privacy_version: payload.privacyVersion,
       p_privacy_accepted: payload.privacyAccepted,
       p_answers: payload.answers,
+      p_source: payload.source ?? null,
     });
     if (error) return unavailable;
     const { retryAfter, ...result } = status.parse(data);
@@ -187,7 +198,10 @@ async function resolveApplicationLink(token: string, confirm: boolean) {
       confirm ? "recruiting_confirm_public_application" : "recruiting_inspect_public_application",
       { p_token_hash: await hashLinkToken(token) },
     );
-    return error ? unavailable : status.parse(data);
+    if (error) return unavailable;
+    // The logo path becomes the public URL of the org-branding object (B9).
+    const { logoPath, ...result } = status.parse(data);
+    return logoPath ? { ...result, logoUrl: logoPublicUrl(logoPath) } : result;
   } catch {
     return unavailable;
   }

@@ -204,24 +204,62 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 
 ### Portal público
 
-- `/careers/<empresa>`: avisos vigentes de la empresa con su cabecera y el pie "Con tecnología
-  de HUMA". Si no hay avisos muestra el estado vacío "No hay vacantes abiertas" con HTTP 200
-  con el nombre de la empresa en la cabecera y el título (`recruiting_public_portal_enabled`
-  devuelve solo ese nombre si el portal está prendido, o null). Una empresa
-  inexistente, sin Selección o con el portal apagado sigue dando 404.
-- `/careers/<empresa>/<aviso>`: descripción del aviso (párrafos y listas a partir de texto
-  plano), sede y fecha de cierre si las tiene, y "Postularme" (fijo en mobile). Las fechas se
-  muestran en la zona horaria de la empresa. Borradores, avisos pausados, cerrados, vencidos o sin
-  portal responden igual que un recurso inexistente.
-- `/careers/<empresa>/<aviso>/apply`: nombre, apellido, correo, preguntas, aceptación del aviso
-  de privacidad y captcha (Turnstile). Da 404 si el aviso no tiene formulario, si la postulación pública está
+- `/careers/<empresa>`: "Trabajá en {empresa}", "N vacantes abiertas" y una tarjeta por aviso
+  vigente con área · sede, "Publicado hoy/ayer/hace N días" (calendario de la zona de la
+  empresa, calculado con la hora del servidor para que SSR y cliente coincidan), la etiqueta
+  "Nuevo" durante 7 días y "Cierra el…" solo si faltan 7 días o menos. La cabecera muestra el
+  logo de la empresa (B9, bucket público `org-branding`) o el cuadrado con la inicial si no hay
+  o no carga. Si no hay avisos muestra el estado vacío "No hay vacantes abiertas" con HTTP 200,
+  nombre y logo (`recruiting_public_portal_profile` devuelve `{name, logoPath}` si el portal
+  está prendido, o null). Una empresa inexistente, sin Selección o con el portal apagado sigue
+  dando el mismo 404.
+- `/careers/<empresa>/<aviso>`: migas `Vacantes › {título}` (`nav` con `aria-label`), área ·
+  sede, "Publicado hace N días · Cierra el…", descripción (párrafos y listas a partir de texto
+  plano), "Postularme" arriba y abajo, fijo en mobile y, en escritorio, una barra fija que
+  aparece cuando el botón de arriba sale de pantalla (`IntersectionObserver`), se oculta cuando
+  se ve el de abajo (no tapa el pie) y con menos de 500 px de alto; mientras se ve, la página
+  usa `scroll-padding-bottom`. Bloque "Sobre {empresa}" con logo y enlace al portal.
+  **Compartir:** "Copiar enlace", LinkedIn y WhatsApp como enlaces simples (sin SDK ni scripts
+  de terceros) y la hoja nativa (`navigator.share`) en pantallas táctiles que la tengan. Las
+  fechas se muestran en la zona horaria de la empresa. Borradores, avisos pausados, cerrados,
+  vencidos o sin portal responden igual que un recurso inexistente.
+- **Origen (`?source=`):** lista cerrada `linkedin`, `whatsapp`, `copy`, `email`, `referral`,
+  `other`; cualquier otro valor se descarta sin error (cliente, servidor y SQL). Cada enlace de
+  Compartir lleva el suyo (la hoja nativa usa `other`). Se conserva del portal al aviso y al
+  formulario (también en el enlace de la cabecera y en "Volver al aviso"), viaja con la captura (`private.recruiting_public_captures.source`, fuera de la
+  huella del pedido: un reintento conserva el primero) y al confirmar la postulación nueva se
+  guarda como `careers:<origen>` (o `careers` sin origen). Una postulación que ya existía
+  conserva su fuente. En el tablero se lee "Portal de empleos (LinkedIn)".
+- **Metadatos (SEO):** `<html lang>` según el idioma que se muestra (`es` en el SSR),
+  `meta description` (≈155 letras del texto plano del aviso o una frase fija del portal),
+  `og:title/description/type/url/image`, `twitter:card=summary` y `canonical` absoluto sin
+  query, con base `APP_URL` (el origen del pedido solo en local). `og:image` es el logo; sin
+  logo, `public/og-huma.png`. El aviso suma JSON-LD `JobPosting` (título, descripción en HTML
+  armado y escapado desde los bloques del parser, `datePosted`, `validThrough`,
+  `hiringOrganization` con logo, `jobLocation` con ciudad y país, `identifier` con el slug y
+  `directApply` solo si hay formulario). Google exige `jobLocation`, así que un aviso sin sede
+  no emite JSON-LD (los remotos, con `jobLocationType=TELECOMMUTE`, esperan a P1.1). Se serializa reemplazando `<`, `>`, `&`,
+  U+2028 y U+2029 por su escape `\uXXXX`, así ningún texto puede cerrar el `<script>`
+  (`careers-seo.test.ts`). Los 404, `/apply` y `/careers/confirm` no llevan canonical ni
+  JSON-LD; `/apply` y `/confirm` siguen con `noindex`.
+- `/careers/<empresa>/<aviso>/apply`: indicador del proceso (1 Postulación, 2 Confirmá tu
+  correo, 3 Listo; no es un asistente), resumen compacto de la vacante (logo, título, empresa y
+  sede), nombre, apellido, correo, preguntas, aceptación del aviso de privacidad, captcha
+  (Turnstile) y "Enviar postulación" con "Te vamos a mandar un correo para confirmarla". Da 404 si el aviso no tiene formulario, si la postulación pública está
   apagada, si Turnstile no está configurado o si se superó el límite de lectura. "No disponible"
   aparece solo al enviar el formulario.
-- Al enviar, la respuesta es siempre "Revisá tu correo" (con el correo enmascarado), sin revelar
+- Al enviar, la respuesta es siempre "Revisá tu correo" (paso 2 de 3, con el correo enmascarado y
+  "¿No llegó? Revisá la carpeta de spam…"), sin revelar
   si la persona ya existía. El link de confirmación vence a las 48 horas de la postulación original; se puede reenviar
-  (como mucho una vez por minuto), pero el reenvío no extiende el plazo.
-- `/careers/confirm/<token>` solo muestra la pantalla; la confirmación ocurre al apretar el
-  botón (un clic automático del cliente de mail no confirma). Ahí se crea o vincula el candidato
+  (como mucho una vez por minuto) desde `/careers/confirm/<token>`, pero el reenvío no extiende
+  el plazo. "Revisá tu correo" no ofrece reenviar: el navegador no tiene el token (solo viaja
+  por mail) y reenviar sin él exige guardar el formulario en el cliente. Queda diferido.
+- `/careers/confirm/<token>` solo muestra la pantalla, con la vacante, la empresa y su logo
+  antes del botón (`recruiting_inspect_public_application` los devuelve solo para un enlace
+  vigente de un aviso que sigue recibiendo postulaciones; si el aviso se despublicó, cerró o el
+  portal se apagó, responde `ready` sin datos y confirmar da `job_closed`; uno desconocido o
+  vencido responde igual que antes) y "Ver vacantes abiertas"; la
+  confirmación ocurre al apretar el botón (un clic automático del cliente de mail no confirma). Ahí se crea o vincula el candidato
   y su postulación, revalidando que el aviso siga abierto.
 
 ## 4. Privacidad y datos
@@ -320,7 +358,7 @@ funciones del servidor. Todas tienen `organization_id` salvo `platform_admins`,
 - Contratación: `recruiting_confirm_hire`.
 - Público: `recruiting_capture_public_application_with_mail`,
   `recruiting_inspect_public_application`, `recruiting_confirm_public_application`,
-  `recruiting_rotate_public_application_token_with_mail`, `recruiting_public_portal_enabled`.
+  `recruiting_rotate_public_application_token_with_mail`, `recruiting_public_portal_profile`.
 - Configuración y datos: `recruiting_settings_view`, `recruiting_save_settings`,
   `recruiting_save_interview_mail`, `recruiting_resume_public_apply`,
   `recruiting_rejection_reasons_for`, `recruiting_save_rejection_reasons`,
@@ -345,11 +383,13 @@ cuarto de hora) y `recruiting.api_purge_idempotency` (minuto 41 de cada hora).
 `20270123000000` a `20270123001300` (revisión, retención, pedidos de datos, revisión 3 y switch
 de plataforma) y `20270124000100_ats_gaps` (sede, vencimiento y mail de entrevistas) y `20270125000000` /
 `20270125000100_ats_deferred` (portal vacío, pausa por abuso, sin resolver, días en etapa, área y
-responsable, circuito atómico) y `20270126000000_ats_api_v1` (API pública v1).
+responsable, circuito atómico), `20270126000000_ats_api_v1` (API pública v1) y
+`20270127000000_careers_p0` (portal: logo, área, ciudad y país, perfil del portal, origen de la
+postulación y vacante en la confirmación).
 
 **Tests.** pgTAP en `supabase/tests/database/b12_*.test.sql` y
-`platform_admin_recruiting.test.sql`, `ats_gaps.test.sql` y `ats_deferred.test.sql`. Vitest en `src/lib/recruiting/*.test.ts` (contratos,
-formato del aviso, links públicos) y `src/server/recruiting/*.test.ts` (cron, archivos, alta,
+`platform_admin_recruiting.test.sql`, `ats_gaps.test.sql`, `ats_deferred.test.sql` y `careers_p0.test.sql`. Vitest en `src/lib/recruiting/*.test.ts` (contratos,
+formato del aviso, links públicos, metadatos y JSON-LD del portal) y `src/server/recruiting/*.test.ts` (cron, archivos, alta,
 calendario de entrevistas, vacantes y postulación pública).
 
 **Flags** (en `private.recruiting_settings`, por empresa): `enabled` (piloto, solo plataforma),
@@ -472,8 +512,7 @@ rechazar, switch de plataforma, tope de credenciales y purga) y
   sin antivirus hasta el primer cliente y después un Cloudflare Container que duerme solo (unos
   USD 6 por mes; estimación en `plan/PENDIENTES-USUARIO.md`, sección B10 C3).
 - **Diferidos del PR #132:** columna "Vacantes abiertas" en Plataforma (el RPC no devuelve el
-  conteo); vacante y empresa en la confirmación antes de confirmar y link "Ver vacantes
-  abiertas" en `/careers/confirm`; autor en la actividad (el historial no guarda actor); próxima
+  conteo); autor en la actividad (el historial no guarda actor); próxima
   entrevista en las tarjetas del tablero; captura de Plataforma con MFA; avatar junto a la
   vacante; doble aviso de estado en borrador; KPI de entrevistas por semana calendario y KPIs
   que respeten los filtros.

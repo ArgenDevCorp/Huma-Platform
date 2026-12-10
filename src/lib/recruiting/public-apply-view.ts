@@ -7,6 +7,7 @@ import type {
   ApplySubmission,
   ApplyValue,
 } from "@/components/recruiting/careers/apply/apply-model";
+import type { CareersSource } from "./careers-seo";
 import type { PublicApplyConfirmationState } from "@/components/recruiting/careers/apply/public-apply-confirmation";
 
 const fieldCode = z.enum(["required", "invalid", "email", "pdf", "file_too_large"]);
@@ -45,6 +46,12 @@ const confirmationResponse = z.object({
   confirmedAt: z.string().optional(),
   organizationName: z.string().optional(),
   jobTitle: z.string().optional(),
+  orgSlug: z
+    .string()
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+    .optional()
+    .catch(undefined),
+  logoUrl: z.string().url().optional().catch(undefined),
 });
 
 export function readApplyDefinition(input: unknown) {
@@ -94,6 +101,7 @@ export function captureFormData(
   jobSlug: string,
   submission: ApplySubmission,
   definition: ApplyDefinition,
+  source?: CareersSource,
 ) {
   const form = new FormData();
   const questionTypes = new Map(definition.questions.map(({ id, type }) => [id, type]));
@@ -115,6 +123,7 @@ export function captureFormData(
     privacyAccepted: submission.acceptedPrivacy,
     answers: JSON.stringify(answers),
     turnstileToken: submission.captchaToken,
+    source,
   })) {
     if (value !== undefined) form.set(key, String(value));
   }
@@ -172,10 +181,13 @@ export function confirmationState(
 ): PublicApplyConfirmationState {
   const response = confirmationResponse.safeParse(input);
   if (!response.success) return { kind: "failed", retry };
-  const { status, confirmedAt, organizationName, jobTitle } = response.data;
+  const { status, confirmedAt, organizationName, jobTitle, orgSlug, logoUrl } = response.data;
+  const posting = { company: organizationName, jobTitle, orgSlug, logoUrl };
   return status === "confirmed"
-    ? { kind: status, confirmedAt, company: organizationName, jobTitle }
-    : { kind: status };
+    ? { kind: status, confirmedAt, ...posting }
+    : status === "ready"
+      ? { kind: status, ...posting }
+      : { kind: status };
 }
 
 export function maskApplyEmail(email: string) {
