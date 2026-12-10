@@ -122,6 +122,8 @@ export default {
       "Optional. When that day ends (company time) the posting leaves the portal and stops accepting applications.",
     clearCloses: "Clear date",
     closesPast: "The closing date must be today or later to publish.",
+    notPublishable:
+      "It couldn't be published: the vacancy is no longer open. Reload to see its status.",
     closesUntil: "Accepting applications until {date}.",
   },
   form: {

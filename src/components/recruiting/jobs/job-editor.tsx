@@ -627,6 +627,7 @@ export function JobDataSection({
   error,
   conflict,
   locations,
+  onRetryLocations,
   onChange,
   onSave,
   onReviewConflict,
@@ -642,6 +643,8 @@ export function JobDataSection({
   conflict?: JobSnapshot;
   /** Company locations; undefined while loading. */
   locations?: readonly JobLocationOption[];
+  /** Set when loading the locations failed: shows the error and a retry. */
+  onRetryLocations?: () => void;
   onChange: (value: JobEditorValue) => void;
   onSave: (fields: JobFields) => void;
   onReviewConflict?: (snapshot: JobSnapshot) => void;
@@ -823,9 +826,23 @@ export function JobDataSection({
                 ))}
               </SelectContent>
             </Select>
-            <p id={`${prefix}-location-hint`} className="text-xs text-muted-foreground">
-              {locations && locations.length === 0 ? labels.locationEmpty : labels.locationHint}
-            </p>
+            {onRetryLocations ? (
+              <div id={`${prefix}-location-hint`} role="alert" className="text-xs text-destructive">
+                {labels.locationFailed}{" "}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0 text-xs"
+                  onClick={onRetryLocations}
+                >
+                  {labels.retry}
+                </Button>
+              </div>
+            ) : (
+              <p id={`${prefix}-location-hint`} className="text-xs text-muted-foreground">
+                {locations && locations.length === 0 ? labels.locationEmpty : labels.locationHint}
+              </p>
+            )}
           </div>
           {!snapshot && (
             <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">

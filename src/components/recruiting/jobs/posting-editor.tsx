@@ -313,7 +313,8 @@ export function PostingEditor({
           </div>
           {problem === "invalid" && (
             <p role="alert" className="text-sm text-destructive">
-              {t("atsUi.posting.closesPast")}
+              {/* The database also answers 22023 when the vacancy is no longer open. */}
+              {t(closesPast ? "atsUi.posting.closesPast" : "atsUi.posting.notPublishable")}
             </p>
           )}
           {problem === "conflict" && (

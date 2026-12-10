@@ -119,6 +119,8 @@ export default {
       "Opcional. Al terminar ese día (hora de la empresa) el aviso deja de verse en el portal y de recibir postulaciones.",
     clearCloses: "Quitar fecha",
     closesPast: "La fecha de cierre tiene que ser hoy o más adelante para publicar.",
+    notPublishable:
+      "No se pudo publicar: la vacante ya no está abierta. Recargá para ver su estado.",
     closesUntil: "Recibe postulaciones hasta el {date}.",
   },
   form: {

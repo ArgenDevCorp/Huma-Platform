@@ -10,28 +10,31 @@
 -- ---------------------------------------------------------------------------------------------
 -- 2. Location
 -- ---------------------------------------------------------------------------------------------
-create function private.recruiting_check_location(p_org uuid, p_location uuid)
+-- Archived locations are not offered for new assignments; the one a vacancy already has stays
+-- valid (p_current), like holidays do.
+create function private.recruiting_check_location(p_org uuid, p_location uuid, p_current uuid default null)
 returns void
 language plpgsql stable security definer set search_path = ''
 as $$
 begin
   if p_location is not null and not exists (
     select 1 from public.locations l where (l.organization_id, l.id) = (p_org, p_location)
+      and (l.archived_at is null or l.id is not distinct from p_current)
   ) then
     raise exception 'invalid' using errcode = '22023';
   end if;
 end;
 $$;
-revoke all on function private.recruiting_check_location(uuid, uuid) from public, anon, authenticated;
+revoke all on function private.recruiting_check_location(uuid, uuid, uuid) from public, anon, authenticated;
 
 create function public.recruiting_locations(p_org uuid)
-returns table (id uuid, city text, country text)
+returns table (id uuid, city text, country text, archived boolean)
 language plpgsql stable security definer set search_path = ''
 as $$
 begin
   perform private.require_access(p_org, array['recruiting']::public.app_module[], 'view');
   return query
-    select l.id, l.city, l.country from public.locations l
+    select l.id, l.city, l.country, l.archived_at is not null from public.locations l
     where l.organization_id = p_org
     order by lower(l.country), lower(l.city);
 end;
@@ -94,7 +97,7 @@ begin
     or v_job.status in ('closed', 'archived') then
     raise exception 'invalid' using errcode = '22023';
   end if;
-  perform private.recruiting_check_location(p_org, p_location);
+  perform private.recruiting_check_location(p_org, p_location, v_job.location_id);
   update public.recruiting_jobs
      set title = trim(p_title), description = p_description, capacity = p_capacity,
          location_id = p_location, version = version + 1

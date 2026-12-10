@@ -76,9 +76,9 @@ Abrir/Pausar están en el encabezado y hay un bloqueo por cambios sin guardar en
 pestañas.
 
 1. **Datos:** título, descripción, cupos y **sede** (opcional, de las sedes de la empresa que
-   carga RR.HH. en Configuración → Estructura; la lista sale de `recruiting_locations`, así que
+   cargan owners y admins en Ajustes → Estructura; la lista sale de `recruiting_locations`, así que
    la ve quien tiene Selección aunque no tenga Personas). La base valida que la sede sea de la
-   empresa. La sede se muestra en el portal y en el mail de entrevistas. Los **cupos** solo se
+   empresa y no esté archivada (la vacante conserva la que ya tenía aunque se archive). La sede se muestra en el portal y en el mail de entrevistas. Los **cupos** solo se
    cambian mientras la vacante es borrador (regla de la base; la UI lo avisa).
 2. **Equipo:** grilla Integrante / Rol / Acceso. Rol y acceso se guardan al cambiarlos; "Quitar
    del equipo" pide confirmación.

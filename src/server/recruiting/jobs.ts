@@ -212,7 +212,12 @@ export async function commandJob(context: PeopleContext, input: RecruitingJobCom
   return { kind: "ok", job: mapJob(data as JobRow) } as const;
 }
 
-const locationRowSchema = z.object({ id: z.guid(), city: z.string(), country: z.string() });
+const locationRowSchema = z.object({
+  id: z.guid(),
+  city: z.string(),
+  country: z.string(),
+  archived: z.boolean(),
+});
 
 /** Company locations for the vacancy's "Sede" (recruiters may lack the people module). */
 export async function listJobLocations(context: PeopleContext) {

@@ -67,7 +67,7 @@ export const saveRecruitingPostingFn = createServerFn({ method: "POST" })
     // Only published postings hold a slug (round 3): drafts never collide, so a hidden vacancy's
     // slug is not observable. Publishing with a slug in use gets this generic answer.
     if (error?.code === "23505") return { kind: "slug_taken" } as const;
-    // Publishing with a closing date already past (the vacancy being open is checked by the UI).
+    // Publishing with a closing date already past, or a vacancy no longer open (the UI tells which).
     if (error?.code === "22023" && data.published) return { kind: "invalid" } as const;
     if (error) failDb(error, "save recruiting posting");
     return { kind: "ok", posting: posting.parse(row) } as const;

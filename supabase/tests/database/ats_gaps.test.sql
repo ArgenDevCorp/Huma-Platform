@@ -1,7 +1,7 @@
 -- ATS gaps: vacancy location (sede), posting expiry and interview mail settings.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(28);
 
 insert into public.organizations (id, name, slug, timezone) values
   ('10000000-0000-4000-8000-0000000ca001', 'Gaps QA', 'ats-gaps', 'America/Argentina/Buenos_Aires'),
@@ -26,11 +26,13 @@ insert into private.recruiting_settings (organization_id, enabled, public_career
 insert into public.locations (id, organization_id, country, city) values
   ('80000000-0000-4000-8000-0000000ca001', '10000000-0000-4000-8000-0000000ca001', 'Argentina', 'Córdoba'),
   ('80000000-0000-4000-8000-0000000ca002', '10000000-0000-4000-8000-0000000ca002', 'Argentina', 'Rosario');
+insert into public.locations (id, organization_id, country, city, archived_at) values
+  ('80000000-0000-4000-8000-0000000ca003', '10000000-0000-4000-8000-0000000ca001', 'Argentina', 'Mendoza', now());
 
 -- Location ----------------------------------------------------------------------------------
 set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000ca002","role":"authenticated"}';
 set local role authenticated;
-select is((select count(*) from public.recruiting_locations('10000000-0000-4000-8000-0000000ca001')), 1::bigint,
+select is((select count(*) from public.recruiting_locations('10000000-0000-4000-8000-0000000ca001')), 2::bigint,
   'a recruiter without the people module lists the company locations');
 select throws_ok($$select public.recruiting_locations('10000000-0000-4000-8000-0000000ca002')$$,
   '42501', null, 'but not another company''s');
@@ -45,6 +47,13 @@ select is((select location_id from public.recruiting_jobs where id = (select id 
 select throws_ok($$select public.recruiting_update_job('10000000-0000-4000-8000-0000000ca001', (select id from job_ids), 1,
   'Analista', null, 1, '80000000-0000-4000-8000-0000000ca002')$$, '22023', 'invalid',
   'a location of another company is rejected on update');
+select is((select archived from public.recruiting_locations('10000000-0000-4000-8000-0000000ca001')
+  where id = '80000000-0000-4000-8000-0000000ca003'), true, 'the list flags archived locations');
+select throws_ok($$select public.recruiting_create_job('10000000-0000-4000-8000-0000000ca001', 'Analista', 1, 'Applied',
+  null, '80000000-0000-4000-8000-0000000ca003')$$, '22023', 'invalid', 'an archived location is rejected on create');
+select throws_ok($$select public.recruiting_update_job('10000000-0000-4000-8000-0000000ca001', (select id from job_ids), 1,
+  'Analista', null, 1, '80000000-0000-4000-8000-0000000ca003')$$, '22023', 'invalid',
+  'an archived location is rejected on update unless the vacancy already has it');
 select throws_ok($$select public.recruiting_update_job('10000000-0000-4000-8000-0000000ca001', (select id from job_ids), 1,
   'Analista', null, 1, '80000000-0000-4000-8000-00000000dead')$$, '22023', 'invalid', 'an unknown location is rejected');
 select is((public.recruiting_update_job('10000000-0000-4000-8000-0000000ca001', (select id from job_ids), 1,
@@ -52,6 +61,12 @@ select is((public.recruiting_update_job('10000000-0000-4000-8000-0000000ca001', 
 select is((public.recruiting_update_job('10000000-0000-4000-8000-0000000ca001', (select id from job_ids), 2,
   'Analista', null, 1, '80000000-0000-4000-8000-0000000ca001')).location_id,
   '80000000-0000-4000-8000-0000000ca001'::uuid, 'update sets the location');
+reset role;
+update public.locations set archived_at = now() where id = '80000000-0000-4000-8000-0000000ca001';
+set local role authenticated;
+select is((public.recruiting_update_job('10000000-0000-4000-8000-0000000ca001', (select id from job_ids), 3,
+  'Analista', null, 1, '80000000-0000-4000-8000-0000000ca001')).location_id,
+  '80000000-0000-4000-8000-0000000ca001'::uuid, 'a vacancy keeps its location after it is archived');
 reset role;
 select is((select metadata ->> 'locationId' from public.audit_log where target_id = (select id::text from job_ids)
   and action = 'recruiting.job.updated' order by created_at desc, id desc limit 1),

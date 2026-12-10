@@ -120,10 +120,6 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
     enabled: Boolean(orgId) && (access === "view" || access === "edit"),
     retry: false,
   });
-  const locationOptions = locations.data?.map((location) => ({
-    id: location.id,
-    label: [location.city, location.country].filter(Boolean).join(", "),
-  }));
   const mutation = useRecruitingJobCommand();
   const running = useRef(false);
   const [draft, setDraft] = useState<Draft>();
@@ -136,6 +132,13 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
   const [statusAction, setStatusAction] = useState<"open" | "pause">();
 
   const job = detail.data;
+  // Archived locations are only kept for the vacancy that already has one (like holidays).
+  const locationOptions = locations.data
+    ?.filter((location) => !location.archived || location.id === job?.locationId)
+    .map((location) => ({
+      id: location.id,
+      label: [location.city, location.country].filter(Boolean).join(", "),
+    }));
   const baseline = {
     title: job?.title ?? "",
     description: job?.description ?? "",
@@ -410,6 +413,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
           error={error}
           conflict={conflictSnapshot}
           locations={locationOptions}
+          onRetryLocations={locations.isError ? () => void locations.refetch() : undefined}
           onChange={(next) => {
             setDraft((previous) => ({
               value: next,
