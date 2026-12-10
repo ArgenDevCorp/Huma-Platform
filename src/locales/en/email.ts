@@ -45,16 +45,12 @@ export default {
     cancelledNote: "If the interview was in your calendar, the attachment removes it.",
   },
   recruitingApplyPaused: {
-    subject:
-      "Careers portal applications paused for {company}",
-    body:
-      "Applications from the careers portal are paused until {date} after an unusual volume of verification requests. Applications already confirmed are not affected.",
+    subject: "Careers portal applications paused for {company}",
+    body: "Applications from the careers portal are paused until {date} after an unusual volume of verification requests. Applications already confirmed are not affected.",
     bodyNoDate:
       "Applications from the careers portal are paused after an unusual volume of verification requests. Applications already confirmed are not affected.",
-    next:
-      "If the volume was expected (for example, a widely shared posting), you can resume them from Settings → Recruiting. Otherwise they resume on their own when the pause ends.",
-    cta:
-      "Review Recruiting",
+    next: "If the volume was expected (for example, a widely shared posting), you can resume them from Settings → Recruiting. Otherwise they resume on their own when the pause ends.",
+    cta: "Review Recruiting",
   },
   recruitingRejection: {
     subject: "Your application at {company}",

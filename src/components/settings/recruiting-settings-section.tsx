@@ -171,7 +171,9 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         disabled={!value.publicCareersEnabled}
         onChange={toggle("publicApplyEnabled")}
       />
-      {initial.publicApplyPausedUntil && <PublicApplyPause orgId={orgId} until={initial.publicApplyPausedUntil} />}
+      {initial.publicApplyPausedUntil && (
+        <PublicApplyPause orgId={orgId} until={initial.publicApplyPausedUntil} />
+      )}
       <SwitchRow
         id={`${prefix}-mail`}
         label={t("ats.settings.rejectionMail")}

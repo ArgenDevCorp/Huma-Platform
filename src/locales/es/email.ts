@@ -46,16 +46,12 @@ export default {
     cancelledNote: "Si tu calendario tenía la entrevista, el adjunto la quita.",
   },
   recruitingApplyPaused: {
-    subject:
-      "Pausamos las postulaciones del portal de {company}",
-    body:
-      "Las postulaciones desde el portal de empleos quedaron en pausa hasta el {date} porque llegó un volumen inusual de solicitudes de verificación. Las postulaciones ya confirmadas no se ven afectadas.",
+    subject: "Pausamos las postulaciones del portal de {company}",
+    body: "Las postulaciones desde el portal de empleos quedaron en pausa hasta el {date} porque llegó un volumen inusual de solicitudes de verificación. Las postulaciones ya confirmadas no se ven afectadas.",
     bodyNoDate:
       "Las postulaciones desde el portal de empleos quedaron en pausa porque llegó un volumen inusual de solicitudes de verificación. Las postulaciones ya confirmadas no se ven afectadas.",
-    next:
-      "Si el volumen era esperable (por ejemplo, una búsqueda muy difundida), podés reanudarlas desde Configuración → Selección. Si no, se reanudan solas al terminar la pausa.",
-    cta:
-      "Revisar Selección",
+    next: "Si el volumen era esperable (por ejemplo, una búsqueda muy difundida), podés reanudarlas desde Configuración → Selección. Si no, se reanudan solas al terminar la pausa.",
+    cta: "Revisar Selección",
   },
   recruitingRejection: {
     subject: "Tu postulación en {company}",
