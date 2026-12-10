@@ -55,6 +55,14 @@ const confirmationResponse = z.object({
     .optional()
     .catch(undefined),
   logoUrl: z.string().url().optional().catch(undefined),
+  /** P1.3 accent (already checked for AA on the server), P1.7 response time, P1.9 contact. */
+  accent: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/)
+    .optional()
+    .catch(undefined),
+  responseDays: z.number().int().min(1).max(90).optional().catch(undefined),
+  contactEmail: z.string().email().max(254).optional().catch(undefined),
 });
 
 export function readApplyDefinition(input: unknown) {
@@ -194,8 +202,26 @@ export function confirmationState(
 ): PublicApplyConfirmationState {
   const response = confirmationResponse.safeParse(input);
   if (!response.success) return { kind: "failed", retry };
-  const { status, confirmedAt, organizationName, jobTitle, orgSlug, logoUrl } = response.data;
-  const posting = { company: organizationName, jobTitle, orgSlug, logoUrl };
+  const {
+    status,
+    confirmedAt,
+    organizationName,
+    jobTitle,
+    orgSlug,
+    logoUrl,
+    accent,
+    responseDays,
+    contactEmail,
+  } = response.data;
+  const posting = {
+    company: organizationName,
+    jobTitle,
+    orgSlug,
+    logoUrl,
+    accent,
+    responseDays,
+    contactEmail,
+  };
   return status === "confirmed"
     ? { kind: status, confirmedAt, ...posting }
     : status === "ready"

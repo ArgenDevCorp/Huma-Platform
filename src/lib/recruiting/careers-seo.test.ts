@@ -103,6 +103,27 @@ describe("JSON-LD", () => {
   });
 });
 
+describe("JSON-LD P1.3 (company website)", () => {
+  it("adds the website as hiringOrganization.sameAs, escaped like every value", () => {
+    const payload = jobPostingJsonLd({
+      ...base,
+      country: "Argentina",
+      websiteUrl: "https://andina.example/</script><script>alert(1)</script>",
+    });
+    const json = serializeJsonLd(payload);
+    expect(json).not.toMatch(/[<>]/);
+    const parsed = JSON.parse(json) as { hiringOrganization: Record<string, unknown> };
+    expect(parsed.hiringOrganization.sameAs).toBe(
+      "https://andina.example/</script><script>alert(1)</script>",
+    );
+  });
+
+  it("leaves sameAs out without a website", () => {
+    const payload = jobPostingJsonLd({ ...base, country: "Argentina", websiteUrl: null });
+    expect((payload?.hiringOrganization as Record<string, unknown>).sameAs).toBeUndefined();
+  });
+});
+
 describe("JSON-LD P1 (facts, sections, salary)", () => {
   const located = { ...base, city: "Rosario", country: "Argentina" };
   const titles = { requirements: "Requisitos", benefits: "Beneficios" };

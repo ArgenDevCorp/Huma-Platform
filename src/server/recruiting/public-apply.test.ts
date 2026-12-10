@@ -168,6 +168,48 @@ describe("public apply", () => {
     await expect(confirmApplication("token")).resolves.toEqual({ status: "unavailable" });
   });
 
+  it("adds the portal's accent, response time and contact to the Listo screen (P1.7)", async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === "recruiting_confirm_public_application"
+        ? {
+            data: {
+              status: "confirmed",
+              jobTitle: "Analista",
+              organizationName: "Acme",
+              orgSlug: "acme",
+            },
+            error: null,
+          }
+        : {
+            data: {
+              name: "Acme",
+              logoPath: null,
+              accentColor: "#e8fd65",
+              responseDays: 14,
+              contactEmail: "rrhh@acme.example",
+            },
+            error: null,
+          },
+    );
+    const result = await confirmApplication("raw-token");
+    expect(result).toMatchObject({ responseDays: 14, contactEmail: "rrhh@acme.example" });
+    // A colour that fails AA never reaches the page.
+    expect(result).not.toHaveProperty("accent");
+    expect(rpc).toHaveBeenCalledWith("recruiting_public_portal_profile", { p_org_slug: "acme" });
+  });
+
+  it("keeps the plain Listo screen when the portal is off", async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === "recruiting_confirm_public_application"
+        ? { data: { status: "confirmed", orgSlug: "acme" }, error: null }
+        : { data: null, error: null },
+    );
+    await expect(confirmApplication("raw-token")).resolves.toEqual({
+      status: "confirmed",
+      orgSlug: "acme",
+    });
+  });
+
   it("confirms with the token hash and returns the receipt", async () => {
     rpc.mockResolvedValue({ data: { status: "confirmed", jobTitle: "Analista" }, error: null });
     await expect(confirmApplication("raw-token")).resolves.toMatchObject({ status: "confirmed" });

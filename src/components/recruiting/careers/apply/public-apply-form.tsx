@@ -45,6 +45,8 @@ export type PublicApplyFormProps = {
   onChange: (value: ApplyValue) => void;
   onSubmit: (submission: ApplySubmission) => Promise<void>;
   onReviewUpdatedForm?: () => void;
+  /** P1.11 discreet line about the draft kept on this device. */
+  draftNotice?: ReactNode;
 };
 
 export function PublicApplyForm({
@@ -62,6 +64,7 @@ export function PublicApplyForm({
   onChange,
   onSubmit,
   onReviewUpdatedForm,
+  draftNotice,
 }: PublicApplyFormProps) {
   const labels = applyLabels(locale);
   const prefix = useId();
@@ -211,6 +214,7 @@ export function PublicApplyForm({
             </p>
           </div>
         </div>
+        {draftNotice}
       </header>
       {(notice || errors.length > 0) && (
         <div

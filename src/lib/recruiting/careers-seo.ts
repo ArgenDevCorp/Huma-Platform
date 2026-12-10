@@ -117,6 +117,8 @@ export type JobPostingInput = {
   closesAt: string | null;
   company: string;
   logoUrl: string | null;
+  /** P1.3 company website (https, checked): hiringOrganization.sameAs. */
+  websiteUrl?: string | null;
   city: string | null;
   country: string | null;
   url: string;
@@ -149,6 +151,7 @@ export function jobPostingJsonLd(input: JobPostingInput): Record<string, unknown
     name: input.company,
   };
   if (input.logoUrl) hiringOrganization.logo = input.logoUrl;
+  if (input.websiteUrl) hiringOrganization.sameAs = input.websiteUrl;
   const data: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
