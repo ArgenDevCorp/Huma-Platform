@@ -1,5 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import {
+  EMPLOYMENT_TYPES,
+  readEnum,
+  SALARY_PERIODS,
+  SENIORITIES,
+  WORK_MODES,
+  type PublicSalary,
+} from "@/lib/recruiting/posting-facts";
 
 const slug = z
   .string()
@@ -7,6 +15,11 @@ const slug = z
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 const input = z.object({ orgSlug: slug, jobSlug: slug.optional() });
 
+const amount = z
+  .union([z.number(), z.string()])
+  .nullable()
+  .transform((value) => (value === null ? null : Number(value)))
+  .transform((value) => (value !== null && Number.isFinite(value) && value > 0 ? value : null));
 const posting = z.object({
   org_name: z.string(),
   job_slug: slug,
@@ -23,10 +36,42 @@ const posting = z.object({
   department: z.string().nullable(),
   city: z.string().nullable(),
   country: z.string().nullable(),
+  /** P1.1 facts; an unknown value (newer database) is dropped, never shown raw. */
+  work_mode: z.unknown().transform((raw) => readEnum(WORK_MODES, raw)),
+  employment_type: z.unknown().transform((raw) => readEnum(EMPLOYMENT_TYPES, raw)),
+  seniority: z.unknown().transform((raw) => readEnum(SENIORITIES, raw)),
+  /** P1.4 sections, only for one posting. */
+  requirements: z.string().nullable(),
+  benefits: z.string().nullable(),
+  /** P1.5 salary: the database returns it only for one posting and only when published. */
+  salary_min: amount,
+  salary_max: amount,
+  salary_currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .nullable()
+    .catch(null),
+  salary_period: z.unknown().transform((raw) => readEnum(SALARY_PERIODS, raw)),
 });
+type PostingRow = z.infer<typeof posting>;
+function salaryOf(row: PostingRow): PublicSalary | null {
+  if (row.salary_min === null || !row.salary_currency || !row.salary_period) return null;
+  return {
+    min: row.salary_min,
+    max: row.salary_max !== null && row.salary_max >= row.salary_min ? row.salary_max : null,
+    currency: row.salary_currency,
+    period: row.salary_period,
+  };
+}
 const profile = z.object({ name: z.string(), logoPath: z.string().nullable() }).nullable();
 
-export type CareerPosting = Omit<z.infer<typeof posting>, "org_logo_path">;
+export type CareerPosting = Omit<
+  PostingRow,
+  "org_logo_path" | "salary_min" | "salary_max" | "salary_currency" | "salary_period"
+> & {
+  /** Published salary of the posting (detail only), or null. */
+  salary: PublicSalary | null;
+};
 export type CareersPage = {
   enabled: boolean;
   company: string | null;
@@ -84,7 +129,17 @@ async function loadPostings(data: PostingsInput, withPortal: boolean): Promise<C
   });
   if (error) throw new Error("Unable to load career postings");
   const parsed = posting.array().parse(rows ?? []);
-  const jobs = parsed.map(({ org_logo_path: _logo, ...job }) => job);
+  const jobs = parsed.map((row): CareerPosting => {
+    const {
+      org_logo_path: _logo,
+      salary_min: _min,
+      salary_max: _max,
+      salary_currency: _currency,
+      salary_period: _period,
+      ...job
+    } = row;
+    return { ...job, salary: salaryOf(row) };
+  });
   if (!withPortal || jobs.length)
     return page(jobs[0]?.org_name ?? null, parsed[0]?.org_logo_path ?? null, jobs);
   // Enabled portal without postings: name and logo (null when unknown or disabled, the same

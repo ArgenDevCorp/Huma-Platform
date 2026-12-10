@@ -8,6 +8,7 @@ import type {
   ApplyValue,
 } from "@/components/recruiting/careers/apply/apply-model";
 import type { CareersSource } from "./careers-seo";
+import { CONTACT_FIELDS, readContactFields } from "./posting-facts";
 import type { PublicApplyConfirmationState } from "@/components/recruiting/careers/apply/public-apply-confirmation";
 
 const fieldCode = z.enum(["required", "invalid", "email", "pdf", "file_too_large"]);
@@ -39,6 +40,8 @@ const publishedDefinition = z.object({
   questions: z
     .array(publishedQuestion)
     .refine((questions) => new Set(questions.map(({ id }) => id)).size === questions.length),
+  /** P1.6; a form saved before it has none. Unknown keys or modes are ignored. */
+  contactFields: z.unknown().optional().transform(readContactFields),
   turnstileSiteKey: z.string().min(1).nullish(),
 });
 const confirmationResponse = z.object({
@@ -62,6 +65,7 @@ export function readApplyDefinition(input: unknown) {
     questionsVersion: data.questionsVersion,
     privacyVersion: data.privacyVersion,
     privacyText: data.privacyNotice,
+    contactFields: data.contactFields,
     questions: data.questions.map((question) => {
       if (question.type === "short_text") return { ...question, maxLength: 300 };
       if (question.type === "long_text") return { ...question, maxLength: 4000 };
@@ -93,7 +97,11 @@ export function retainCompatibleAnswers(
     if ("maxLength" in question && answer.trim().length > question.maxLength) continue;
     answers[question.id] = answer;
   }
-  return { ...value, answers, cv: null, acceptedPrivacy: false };
+  // Contact values stay while the field is still asked (the RPC validates them again).
+  const contact = Object.fromEntries(
+    CONTACT_FIELDS.map((field) => [field, current.contactFields[field] ? value[field] : ""]),
+  ) as Pick<ApplyValue, (typeof CONTACT_FIELDS)[number]>;
+  return { ...value, ...contact, answers, cv: null, acceptedPrivacy: false };
 }
 
 export function captureFormData(
@@ -122,6 +130,9 @@ export function captureFormData(
     privacyVersion: submission.privacyVersion,
     privacyAccepted: submission.acceptedPrivacy,
     answers: JSON.stringify(answers),
+    contact: Object.keys(submission.contact).length
+      ? JSON.stringify(submission.contact)
+      : undefined,
     turnstileToken: submission.captchaToken,
     source,
   })) {
@@ -161,6 +172,7 @@ export function captureState(
         "firstName",
         "lastName",
         "email",
+        ...CONTACT_FIELDS,
         "privacy",
         ...definition.questions.map(({ id }) => `question:${id}` as const),
       ];

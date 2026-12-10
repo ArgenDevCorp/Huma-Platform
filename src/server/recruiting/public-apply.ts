@@ -8,6 +8,7 @@ import { resolveTurnstileConfig, verifyTurnstile } from "@/server/security/turns
 import { createAdminClient } from "@/server/supabase";
 import { logoPublicUrl } from "@/server/admin/branding";
 import { readCareersSource } from "@/lib/recruiting/careers-seo";
+import { CONTACT_FIELDS, readContactFields } from "@/lib/recruiting/posting-facts";
 
 const slug = z
   .string()
@@ -25,6 +26,8 @@ const input = z.object({
   privacyAccepted: z.enum(["true", "false"]).transform((value) => value === "true"),
   turnstileToken: z.string().max(2048).optional(),
   answers: z.record(z.string(), z.union([z.string().max(4000), z.boolean(), z.null()])),
+  /** P1.6 contact values; the RPC decides which are asked and whether they are valid. */
+  contact: z.partialRecord(z.enum(CONTACT_FIELDS), z.string().max(300)).optional(),
   /** P0.7 origin: a value outside the closed list is dropped, never an error. */
   source: z
     .string()
@@ -46,6 +49,7 @@ const definition = z.object({
       options: z.array(z.string()).optional(),
     }),
   ),
+  contactFields: z.unknown().optional().transform(readContactFields),
 });
 
 const status = z.object({
@@ -128,14 +132,20 @@ export async function captureApplication(form: FormData) {
   if (file instanceof File && file.size > 0)
     return { status: "invalid", fields: { cv: "unavailable" } } as const;
   let answers: unknown;
+  let contact: unknown;
   try {
     if (typeof fields.answers !== "string" || fields.answers.length > 16384)
       return { status: "invalid" } as const;
     answers = JSON.parse(fields.answers);
+    if (fields.contact !== undefined) {
+      if (typeof fields.contact !== "string" || fields.contact.length > 2048)
+        return { status: "invalid" } as const;
+      contact = JSON.parse(fields.contact);
+    }
   } catch {
     return { status: "invalid" } as const;
   }
-  const parsed = input.safeParse({ ...fields, answers });
+  const parsed = input.safeParse({ ...fields, answers, contact });
   if (!parsed.success) return { status: "invalid" } as const;
   const payload = parsed.data;
   try {
@@ -177,6 +187,7 @@ export async function captureApplication(form: FormData) {
       p_privacy_accepted: payload.privacyAccepted,
       p_answers: payload.answers,
       p_source: payload.source ?? null,
+      p_contact: payload.contact ?? null,
     });
     if (error) return unavailable;
     const { retryAfter, ...result } = status.parse(data);

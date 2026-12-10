@@ -7,6 +7,13 @@ import {
   getRecruitingApplicationIntakeFn,
   type ApplicationIntake as Intake,
 } from "@/lib/recruiting-public-form.functions";
+import { CONTACT_FIELDS, type ContactField } from "@/lib/recruiting/posting-facts";
+
+const CONTACT_LABEL: Record<ContactField, string> = {
+  phone: "atsUi.form.contactPhone",
+  linkedin: "atsUi.form.contactLinkedin",
+  portfolio: "atsUi.form.contactPortfolio",
+};
 
 type Props = { orgId: string; jobId: string; applicationId: string; userId: string };
 
@@ -28,6 +35,7 @@ export function ApplicationIntake({ orgId, jobId, applicationId, userId }: Props
     gcTime: 0,
   });
   if (query.isSuccess && !query.data) return null;
+  const contact = query.data?.contact ?? {};
   return (
     <Card role="region" aria-labelledby={`${prefix}-title`} className="space-y-4 p-5">
       <h2 id={`${prefix}-title`} className="text-sm font-bold uppercase tracking-wider">
@@ -42,6 +50,31 @@ export function ApplicationIntake({ orgId, jobId, applicationId, userId }: Props
       {query.data && (
         <>
           <dl className="grid gap-4 sm:grid-cols-2">
+            {CONTACT_FIELDS.map(
+              (field) =>
+                contact[field] && (
+                  <Field key={field} label={t(CONTACT_LABEL[field])}>
+                    {field === "phone" ? (
+                      <a
+                        className="underline underline-offset-4"
+                        href={`tel:${contact.phone?.replace(/\s/g, "")}`}
+                      >
+                        {contact.phone}
+                      </a>
+                    ) : (
+                      <a
+                        className="break-all underline underline-offset-4"
+                        href={contact[field]}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        referrerPolicy="no-referrer"
+                      >
+                        {contact[field]}
+                      </a>
+                    )}
+                  </Field>
+                ),
+            )}
             {query.data.answers.map((answer) => (
               <Field key={answer.id} label={answer.label}>
                 <span className="whitespace-pre-wrap">{answerText(answer, t)}</span>

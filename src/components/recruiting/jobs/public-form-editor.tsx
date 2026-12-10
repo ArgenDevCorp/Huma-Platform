@@ -24,6 +24,19 @@ import {
   type PublicQuestion,
   type PublicQuestionType,
 } from "@/lib/recruiting-public-form.functions";
+import {
+  CONTACT_FIELDS,
+  type ContactField,
+  type ContactFieldsConfig,
+  type ContactMode,
+} from "@/lib/recruiting/posting-facts";
+
+const CONTACT_LABEL: Record<ContactField, string> = {
+  phone: "atsUi.form.contactPhone",
+  linkedin: "atsUi.form.contactLinkedin",
+  portfolio: "atsUi.form.contactPortfolio",
+};
+const HIDDEN = "hidden";
 
 type Props = {
   orgId: string;
@@ -41,6 +54,7 @@ function toDraft(form: PublicForm | null | undefined) {
     questionsVersion: form?.questionsVersion ?? 0,
     privacyVersion: form?.privacyVersion ?? 0,
     privacyNotice: form?.privacyNotice ?? "",
+    contactFields: (form?.contactFields ?? {}) as ContactFieldsConfig,
     questions: (form?.questions ?? []).map(
       (question): DraftQuestion => ({ ...question, options: (question.options ?? []).join("\n") }),
     ),
@@ -112,6 +126,7 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange }: Props)
           expectedPrivacyVersion: value.privacyVersion,
           privacyNotice: value.privacyNotice,
           questions: value.questions.map(toQuestion),
+          contactFields: value.contactFields,
         },
       }),
     onSuccess: async (result) => {
@@ -289,6 +304,40 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange }: Props)
               {t("ats.publicForm.add")}
             </Button>
           </div>
+          <fieldset
+            className="grid gap-3 rounded-xl border p-4"
+            aria-describedby={`${prefix}-contact-hint`}
+          >
+            <legend className="px-1 text-sm font-semibold">{t("atsUi.form.contactTitle")}</legend>
+            <p id={`${prefix}-contact-hint`} className="-mt-1 text-xs text-muted-foreground">
+              {t("atsUi.form.contactHint")}
+            </p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {CONTACT_FIELDS.map((field) => (
+                <div key={field} className="grid gap-1.5">
+                  <Label htmlFor={`${prefix}-contact-${field}`}>{t(CONTACT_LABEL[field])}</Label>
+                  <Select
+                    value={value.contactFields[field] ?? HIDDEN}
+                    onValueChange={(mode) => {
+                      const contactFields = { ...value.contactFields };
+                      if (mode === HIDDEN) delete contactFields[field];
+                      else contactFields[field] = mode as ContactMode;
+                      change({ contactFields });
+                    }}
+                  >
+                    <SelectTrigger id={`${prefix}-contact-${field}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={HIDDEN}>{t("atsUi.form.modeHidden")}</SelectItem>
+                      <SelectItem value="optional">{t("atsUi.form.modeOptional")}</SelectItem>
+                      <SelectItem value="required">{t("atsUi.form.modeRequired")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
+            </div>
+          </fieldset>
           <div className="grid gap-1.5">
             <Label htmlFor={`${prefix}-privacy`}>{t("ats.publicForm.privacy")}</Label>
             <Textarea

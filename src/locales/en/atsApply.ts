@@ -1,6 +1,16 @@
 import type { atsApply as spanish } from "../es/atsApply";
 
 export const atsApply = {
+  phone: "Phone",
+  phonePrefix: "Country code",
+  phoneHelp: "Area code and number.",
+  linkedin: "LinkedIn profile",
+  linkedinHelp: "For example: https://www.linkedin.com/in/your-name",
+  portfolio: "Portfolio or website",
+  portfolioHelp: "An address that starts with https://",
+  invalidPhone: "Enter the area code and number, digits only.",
+  invalidUrl: "Enter a full address that starts with https://.",
+  invalidLinkedin: "Enter your linkedin.com profile address (with https://).",
   backToJob: "Back to job posting",
   portal: "See open jobs",
   apply: "Apply",

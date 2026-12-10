@@ -22,6 +22,7 @@ import {
 } from "./apply-model";
 import { ApplySteps } from "./apply-steps";
 import { CompanyMark } from "../careers-layout";
+import { CONTACT_URL_MAX, PHONE_PREFIXES } from "@/lib/recruiting/posting-facts";
 
 export type PublicApplyFormProps = {
   locale: ApplyLocale;
@@ -80,7 +81,20 @@ export function PublicApplyForm({
   const fieldMessage = (field: ApplyField, code: ApplyErrorCode) =>
     field === "privacy" && code === "required"
       ? translate("atsUi.careers.acceptPrivacy", undefined, locale)
-      : messageName[code];
+      : code === "invalid" && field === "phone"
+        ? labels.invalidPhone
+        : code === "invalid" && field === "linkedin"
+          ? labels.invalidLinkedin
+          : code === "invalid" && field === "portfolio"
+            ? labels.invalidUrl
+            : messageName[code];
+  const regionNames = (() => {
+    try {
+      return new Intl.DisplayNames([locale === "en" ? "en" : "es"], { type: "region" });
+    } catch {
+      return undefined;
+    }
+  })();
   const errors = Object.entries(fieldErrors).flatMap(([field, code]) =>
     code ? [[field as ApplyField, fieldMessage(field as ApplyField, code)] as const] : [],
   );
@@ -273,6 +287,85 @@ export function PublicApplyForm({
               {showError(field)}
             </div>
           ))}
+          {definition.contactFields.phone && (
+            <div className="grid gap-1.5">
+              <label className="font-medium" htmlFor={id("phone")}>
+                {labels.phone}{" "}
+                <span className="text-sm font-normal text-muted-foreground">
+                  ·{" "}
+                  {definition.contactFields.phone === "required"
+                    ? labels.required
+                    : labels.optional}
+                </span>
+              </label>
+              <p id={`${id("phone")}-help`} className="text-sm text-muted-foreground">
+                {labels.phoneHelp}
+              </p>
+              <div className="flex gap-2">
+                <select
+                  aria-label={labels.phonePrefix}
+                  autoComplete="tel-country-code"
+                  className="min-h-11 w-32 shrink-0 rounded-md border bg-background px-2 text-sm sm:w-44"
+                  value={value.phoneCountry}
+                  onChange={(event) =>
+                    update("phone", { ...value, phoneCountry: event.target.value })
+                  }
+                >
+                  {PHONE_PREFIXES.map((prefix) => (
+                    <option key={prefix.code} value={prefix.code}>
+                      {`${regionNames?.of(prefix.code) ?? prefix.code} (+${prefix.dial})`}
+                    </option>
+                  ))}
+                </select>
+                <Input
+                  {...fieldAttrs("phone", `${id("phone")}-help`)}
+                  className="min-h-11 min-w-0 flex-1"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel-national"
+                  maxLength={24}
+                  required={definition.contactFields.phone === "required"}
+                  value={value.phone}
+                  onChange={(event) => update("phone", { ...value, phone: event.target.value })}
+                />
+              </div>
+              {showError("phone")}
+            </div>
+          )}
+          {(["linkedin", "portfolio"] as const).map(
+            (field) =>
+              definition.contactFields[field] && (
+                <div key={field} className="grid gap-1.5">
+                  <label className="font-medium" htmlFor={id(field)}>
+                    {labels[field]}{" "}
+                    <span className="text-sm font-normal text-muted-foreground">
+                      ·{" "}
+                      {definition.contactFields[field] === "required"
+                        ? labels.required
+                        : labels.optional}
+                    </span>
+                  </label>
+                  <p id={`${id(field)}-help`} className="text-sm text-muted-foreground">
+                    {labels[`${field}Help`]}
+                  </p>
+                  <Input
+                    {...fieldAttrs(field, `${id(field)}-help`)}
+                    className="min-h-11"
+                    type="url"
+                    inputMode="url"
+                    autoComplete="url"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="https://"
+                    maxLength={CONTACT_URL_MAX}
+                    required={definition.contactFields[field] === "required"}
+                    value={value[field]}
+                    onChange={(event) => update(field, { ...value, [field]: event.target.value })}
+                  />
+                  {showError(field)}
+                </div>
+              ),
+          )}
         </fieldset>
         {cvEnabled && (
           <fieldset disabled={busy || locked} className="space-y-2 border-t pt-4">

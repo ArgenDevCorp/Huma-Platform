@@ -1,6 +1,13 @@
 import { DEFAULT_TIMEZONE } from "@/lib/org-today";
 import { calendarDayDiff } from "./calendar-days";
 import { parsePostingDescription } from "./posting-format";
+import {
+  schemaEmploymentType,
+  schemaSalaryUnit,
+  type EmploymentType,
+  type PublicSalary,
+  type WorkMode,
+} from "./posting-facts";
 
 /**
  * Public careers pages: origin of an application (?source=), metadata, JSON-LD and relative
@@ -97,6 +104,15 @@ export function serializeJsonLd(value: unknown): string {
 export type JobPostingInput = {
   title: string;
   description: string | null;
+  /** P1.4 sections, each under its own heading in the description. */
+  requirements?: string | null;
+  benefits?: string | null;
+  sectionTitles?: { requirements: string; benefits: string };
+  /** P1.1 facts. */
+  workMode?: WorkMode | null;
+  employmentType?: EmploymentType | null;
+  /** P1.5 only when the company published it. */
+  salary?: PublicSalary | null;
   publishedAt: string;
   closesAt: string | null;
   company: string;
@@ -108,10 +124,23 @@ export type JobPostingInput = {
   directApply: boolean;
 };
 
+/** Description, then Requisitos and Beneficios under their headings (escaped blocks only). */
+export function jobPostingDescriptionHtml(input: JobPostingInput): string {
+  const sections = [postingDescriptionHtml(input.description)];
+  for (const key of ["requirements", "benefits"] as const) {
+    const body = postingDescriptionHtml(input[key]);
+    if (body && input.sectionTitles)
+      sections.push(`<h2>${escapeHtml(input.sectionTitles[key])}</h2>${body}`);
+    else if (body) sections.push(body);
+  }
+  return sections.join("");
+}
+
 /**
- * schema.org JobPosting of a public posting (P0.3). Optional fields only when there is data.
- * Google requires jobLocation (remote postings use jobLocationType instead, which needs P1.1), so
- * a posting without a location gets no JSON-LD at all rather than an invalid one.
+ * schema.org JobPosting of a public posting (P0.3, P1.1, P1.5). Optional fields only when there
+ * is data. Google requires jobLocation, or for a fully remote job jobLocationType TELECOMMUTE with
+ * applicantLocationRequirements; both need the country, so a posting without a location gets no
+ * JSON-LD at all rather than an invalid one.
  */
 export function jobPostingJsonLd(input: JobPostingInput): Record<string, unknown> | null {
   if (!input.country) return null;
@@ -124,7 +153,7 @@ export function jobPostingJsonLd(input: JobPostingInput): Record<string, unknown
     "@context": "https://schema.org",
     "@type": "JobPosting",
     title: input.title,
-    description: postingDescriptionHtml(input.description) || `<p>${escapeHtml(input.title)}</p>`,
+    description: jobPostingDescriptionHtml(input) || `<p>${escapeHtml(input.title)}</p>`,
     datePosted: input.publishedAt,
     hiringOrganization,
     identifier: { "@type": "PropertyValue", name: input.company, value: input.jobSlug },
@@ -136,7 +165,22 @@ export function jobPostingJsonLd(input: JobPostingInput): Record<string, unknown
     addressCountry: input.country,
   };
   if (input.city) address.addressLocality = input.city;
-  data.jobLocation = { "@type": "Place", address };
+  if (input.workMode === "remote") {
+    data.jobLocationType = "TELECOMMUTE";
+    data.applicantLocationRequirements = { "@type": "Country", name: input.country };
+  } else data.jobLocation = { "@type": "Place", address };
+  if (input.employmentType) data.employmentType = schemaEmploymentType(input.employmentType);
+  if (input.salary) {
+    const value: Record<string, unknown> = {
+      "@type": "QuantitativeValue",
+      unitText: schemaSalaryUnit(input.salary.period),
+    };
+    if (input.salary.max !== null && input.salary.max !== input.salary.min) {
+      value.minValue = input.salary.min;
+      value.maxValue = input.salary.max;
+    } else value.value = input.salary.min;
+    data.baseSalary = { "@type": "MonetaryAmount", currency: input.salary.currency, value };
+  }
   if (input.directApply) data.directApply = true;
   return data;
 }

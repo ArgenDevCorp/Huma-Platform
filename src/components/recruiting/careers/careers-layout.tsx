@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import type { CareersSource } from "@/lib/recruiting/careers-seo";
 import { parsePostingDescription } from "@/lib/recruiting/posting-format";
+import type { PostingFactsSource } from "@/lib/recruiting/posting-facts";
 
 /**
  * Company logo (B9, public org-branding bucket) or, without one or if it fails to load, the
@@ -139,5 +140,27 @@ export function PostingDescription({ text }: { text: string | null }) {
         ),
       )}
     </div>
+  );
+}
+
+/** Employment type and seniority as text chips (never icons alone). */
+export function PostingChips({ job }: { job: PostingFactsSource }) {
+  const { t } = useT();
+  const chips = [
+    job.employment_type && t(`atsUi.facts.employmentType.${job.employment_type}`),
+    job.seniority && t(`atsUi.facts.seniority.${job.seniority}`),
+  ].filter((chip): chip is string => Boolean(chip));
+  if (!chips.length) return null;
+  return (
+    <ul aria-label={t("atsUi.careers.factsLabel")} className="flex flex-wrap gap-1.5">
+      {chips.map((chip) => (
+        <li
+          key={chip}
+          className="rounded-full border bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-foreground"
+        >
+          {chip}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -6,8 +6,10 @@ import {
   CareersNotFound,
   CareersShell,
   CompanyMark,
+  PostingChips,
   PostingDescription,
 } from "@/components/recruiting/careers/careers-layout";
+import { factsLine, formatSalaryRange } from "@/lib/recruiting/posting-facts";
 import { PostingShare } from "@/components/recruiting/careers/posting-share";
 import { applyLabels } from "@/components/recruiting/careers/apply/apply-model";
 import { translate, useT } from "@/lib/i18n";
@@ -66,6 +68,15 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug")({
     const jsonLd = jobPostingJsonLd({
       title: job.title,
       description: job.description,
+      requirements: job.requirements,
+      benefits: job.benefits,
+      sectionTitles: {
+        requirements: translate("atsUi.careers.requirements"),
+        benefits: translate("atsUi.careers.benefits"),
+      },
+      workMode: job.work_mode,
+      employmentType: job.employment_type,
+      salary: job.salary,
       publishedAt: job.published_at,
       closesAt: job.closes_at,
       company: job.org_name,
@@ -127,7 +138,7 @@ function CareerPosting() {
   const labels = applyLabels(lang);
   const sticky = useStickyCta();
   const days = daysSincePosted(job.published_at, now, job.org_timezone);
-  const facts = [job.department, job.location].filter(Boolean).join(" · ");
+  const facts = factsLine(job, t);
   const applyLink = (className: string) => (
     <Button asChild className={className}>
       <Link to="/careers/$orgSlug/$jobSlug/apply" params={params} search={search}>
@@ -164,6 +175,9 @@ function CareerPosting() {
       </nav>
       <h1 className="mt-6 text-3xl font-semibold wrap-anywhere sm:text-4xl">{job.title}</h1>
       {facts && <p className="mt-3 font-medium">{facts}</p>}
+      <div className="mt-3 empty:hidden">
+        <PostingChips job={job} />
+      </div>
       <p className="mt-1 text-sm text-muted-foreground">
         {[
           t("atsUi.careers.publishedAgo", { when: relativeDays(days, lang) }),
@@ -187,8 +201,36 @@ function CareerPosting() {
       <div className="mt-4">
         <PostingShare url={url} jobTitle={job.title} company={job.org_name} />
       </div>
-      <div className="mt-6 border-t pt-8">
+      <div className="mt-6 space-y-10 border-t pt-8">
         <PostingDescription text={job.description} />
+        {(["requirements", "benefits"] as const).map(
+          (section) =>
+            job[section] && (
+              <section
+                key={section}
+                aria-labelledby={`posting-${section}-title`}
+                className="space-y-3"
+              >
+                <h2 id={`posting-${section}-title`} className="text-xl font-semibold">
+                  {t(`atsUi.careers.${section}`)}
+                </h2>
+                <PostingDescription text={job[section]} />
+              </section>
+            ),
+        )}
+        {job.salary && (
+          <section aria-labelledby="posting-salary-title" className="space-y-2">
+            <h2 id="posting-salary-title" className="text-xl font-semibold">
+              {t("atsUi.careers.salary")}
+            </h2>
+            <p className="text-lg font-medium">
+              {t("atsUi.careers.salaryValue", {
+                amount: formatSalaryRange(job.salary, lang),
+                period: t(`atsUi.facts.period.${job.salary.period}`),
+              })}
+            </p>
+          </section>
+        )}
       </div>
       <div ref={sticky.bottom} className="mt-10 space-y-4 pb-24 sm:pb-0">
         {acceptsApplications && (
