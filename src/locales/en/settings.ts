@@ -36,11 +36,12 @@ export default {
     },
     absences: {
       title: "Absences",
-      description: "Absence types, approvals and delegations, coverage rules and blackouts.",
+      description:
+        "Absence types, requests from the portal (approvals and delegations), minimum coverage per department and key dates.",
     },
     onboarding: {
       title: "Onboarding",
-      description: "Buddy kit and pulses for the first months.",
+      description: "Buddy kit and onboarding check-ins.",
     },
     recruiting: {
       title: "Recruiting",

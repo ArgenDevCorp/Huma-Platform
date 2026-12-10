@@ -37,11 +37,11 @@ export default {
     absences: {
       title: "Ausencias",
       description:
-        "Tipos de ausencia, aprobaciones y delegaciones, reglas de cobertura y bloqueos.",
+        "Tipos de ausencia, pedidos desde el portal (aprobaciones y delegaciones), cobertura mínima por área y fechas clave.",
     },
     onboarding: {
       title: "Onboarding",
-      description: "Kit del buddy y pulsos de los primeros meses.",
+      description: "Kit de buddy y check-ins de onboarding.",
     },
     recruiting: {
       title: "Selección",
