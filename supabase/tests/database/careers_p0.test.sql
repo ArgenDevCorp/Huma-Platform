@@ -63,7 +63,8 @@ select ok(not has_function_privilege('anon', 'public.recruiting_public_portal_pr
 select is(to_regprocedure('public.recruiting_public_portal_enabled(text)'), null,
   'the name-only function is gone');
 set local role service_role;
-select is(public.recruiting_public_portal_profile('careers-p0-empty'),
+select is(public.recruiting_public_portal_profile('careers-p0-empty') - 'contactEmail' - 'coverPath'
+  - 'accentColor' - 'welcome' - 'about' - 'websiteUrl' - 'linkedinUrl' - 'responseDays',
   '{"name":"Careers Empty QA","logoPath":null}'::jsonb, 'an enabled portal without postings gives its name');
 select is(public.recruiting_public_portal_profile('careers-p0') ->> 'logoPath',
   '10000000-0000-4000-8000-0000000ca001/logo-10000000-0000-4000-8000-0000000ca0ff.png', 'and its logo');
