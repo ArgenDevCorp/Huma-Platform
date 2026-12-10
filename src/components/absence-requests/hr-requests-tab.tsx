@@ -2,7 +2,7 @@
  * "Solicitudes" tab of the absences module (B14 T8). With absences:view everything is visible;
  * with absences:edit HR approves, rejects, reassigns and cancels (hr_override in the audit log).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   DateRange,
@@ -33,7 +33,9 @@ import {
   useHrDecide,
   useHrReassign,
   useHrRequests,
+  useHrSettings,
 } from "@/lib/absence-requests/hooks";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 import {
   REQUEST_STATUSES,
   type HrRequestRow,
@@ -54,19 +56,28 @@ export function HrRequestsTab({
   types,
   departments,
   employees,
+  initialOpen,
 }: {
   orgId: string;
   canEdit: boolean;
   types: AbsenceType[];
   departments: Named[];
   employees: Named[];
+  /** Request to open on arrival (a notification's link: `?tab=requests&request=<id>`). */
+  initialOpen?: string;
 }) {
   const { t } = useT();
+  // Portal requests start off (no row = off): say so, or the empty queue looks like "all done".
+  const settings = useHrSettings(orgId);
   const [status, setStatus] = useState<RequestStatus | "">("pending");
   const [typeId, setTypeId] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [approver, setApprover] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(initialOpen ?? null);
+  // Another notification while already on this tab: open its request too.
+  useEffect(() => {
+    if (initialOpen) setOpen(initialOpen);
+  }, [initialOpen]);
   const filters = {
     ...(status ? { status } : {}),
     ...(typeId ? { typeId } : {}),
@@ -79,6 +90,17 @@ export function HrRequestsTab({
 
   return (
     <Card className="space-y-4 p-4">
+      {settings.data && !settings.data.enabled && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3 text-sm"
+        >
+          <p className="min-w-0 flex-1 text-muted-foreground">
+            {t("absenceRequestsHr.portalOff")} {!canEdit && t("absenceRequestsHr.portalOffViewer")}
+          </p>
+          <ModuleSettingsButton group="absences" hash="requests" />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2">
           {t("absenceRequestsHr.filters.status")}

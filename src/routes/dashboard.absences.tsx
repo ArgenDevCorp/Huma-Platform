@@ -34,6 +34,7 @@ import { accessQueryOptions, rosterQueryOptions } from "@/lib/people/queries";
 import { useActiveOrg, useOrgCatalog, useOrgToday } from "@/lib/people/hooks";
 import { DEFAULT_TIMEZONE, addDays, orgToday } from "@/lib/org-today";
 import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
+import { parseAbsencesSearch, type AbsencesTab } from "@/lib/absences/search";
 
 function monthRange(today: string) {
   const from = `${today.slice(0, 7)}-01`;
@@ -44,6 +45,7 @@ function monthRange(today: string) {
 
 export const Route = createFileRoute("/dashboard/absences")({
   head: () => humaHead(translate("absences.meta.title"), translate("absences.meta.description")),
+  validateSearch: parseAbsencesSearch,
   // Types, this month's absences and this year's balances dehydrated after SSR (absences:view).
   loader: async ({ context }) => {
     if (typeof window !== "undefined") return;
@@ -67,6 +69,8 @@ export const Route = createFileRoute("/dashboard/absences")({
 
 function AbsencesPage() {
   const { t } = useT();
+  const { tab, request } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const { canView, canWrite, canManageTypes } = useAbsenceAccess();
   const today = useOrgToday();
   const initial = monthRange(today);
@@ -183,7 +187,15 @@ function AbsencesPage() {
         </div>
       </Card>
 
-      <Tabs defaultValue="list">
+      <Tabs
+        value={tab ?? "list"}
+        onValueChange={(next) =>
+          void navigate({
+            search: { tab: next === "list" ? undefined : (next as AbsencesTab) },
+            replace: true,
+          })
+        }
+      >
         <TabsList>
           <TabsTrigger value="list">{t("absences.tabs.list")}</TabsTrigger>
           <TabsTrigger value="balances">{t("absences.tabs.balances")}</TabsTrigger>
@@ -347,6 +359,7 @@ function AbsencesPage() {
             types={typeList}
             departments={catalog.departments}
             employees={employees}
+            initialOpen={request}
           />
         </TabsContent>
       </Tabs>
