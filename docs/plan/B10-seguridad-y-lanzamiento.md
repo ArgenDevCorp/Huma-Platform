@@ -229,7 +229,8 @@ normalizado)`. Reemplaza la constraint única actual y permite buscar por docume
    El plazo de las copias tiene que ser menor que el plazo de borrado que promete el texto
    legal.
 
-4. **Antivirus:**
+4. **Antivirus** (decisión 2026-12: no se activa hasta el primer cliente; después, un Cloudflare
+   Container que duerme solo, unos USD 6 por mes; estimación en `PENDIENTES-USUARIO.md`, B10 C3):
    - primero una prueba de concepto de ClamAV en un contenedor (Cloudflare Containers si el plan
      lo permite, o una VM chica), detrás de un endpoint interno autenticado;
    - después de subir, el archivo queda `pending_scan`, y nadie puede descargarlo hasta que
