@@ -339,6 +339,8 @@ export function DashboardShell() {
             key={n.id}
             to={n.to}
             onClick={onNavigate}
+            // Prefix matches (Selección on /recruiting/interviews) are the current section too.
+            aria-current={active ? "page" : undefined}
             className={`flex items-center gap-3 rounded-md px-3.5 py-2 text-sm transition-colors ${
               active
                 ? "font-semibold text-ciruela dark:text-crema"
@@ -410,7 +412,7 @@ export function DashboardShell() {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-20 items-center justify-between gap-3 border-b border-border bg-background/80 px-6 backdrop-blur">
+        <header className="sticky top-0 z-20 flex h-20 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 backdrop-blur sm:gap-3 sm:px-6">
           <div className="flex items-center gap-2 lg:hidden">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -447,13 +449,13 @@ export function DashboardShell() {
             </Link>
           </div>
           <div className="hidden lg:block" />
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             <LanguageSwitcher />
             {/* B14: a member linked to a record of the active org also uses the portal. */}
             {session.employeeAccounts.some((a) => a.organizationId === activeOrgId) ? (
               <Link
                 to="/portal"
-                className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:px-3"
               >
                 <IdCard className="h-4 w-4" />
                 <span className="hidden sm:inline">{t("portal.shell.myPortal")}</span>
@@ -463,7 +465,7 @@ export function DashboardShell() {
             <Link
               to="/dashboard/account"
               aria-label={t("auth.account.menuLink")}
-              className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:px-3"
             >
               <UserRound className="h-4 w-4" />
               <span className="hidden sm:inline">{t("auth.account.menuLink")}</span>
@@ -473,7 +475,7 @@ export function DashboardShell() {
               onClick={onLogout}
               disabled={loggingOut}
               aria-label={t("shell.logOut")}
-              className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60 sm:px-3"
             >
               <LogOut className="h-4 w-4" />
               <span className="hidden sm:inline">{t("shell.logOut")}</span>

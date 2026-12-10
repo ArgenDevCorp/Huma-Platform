@@ -171,7 +171,7 @@ export default {
   sources: {
     linkedin: "LinkedIn",
     referral: "Referral",
-    portal: "Portal",
+    portal: "Other job board",
     direct: "Direct sourcing",
     other: "Other",
     careers: "Careers portal",
@@ -201,6 +201,7 @@ export default {
     applied: "Applied",
     updated: "Last activity",
     rejectConfirm: "Reject application",
+    moveTitle: "Move {name}'s application",
     moveConfirm: "Move to {stage}",
     reopenConfirm: "Reopen application",
     moved: "Application moved to {stage}.",
@@ -209,6 +210,7 @@ export default {
   },
   cv: {
     drop: "Drag the PDF here or choose it",
+    dropMobile: "Tap to choose the PDF",
     choose: "Choose PDF",
     selected: "Selected file: {name}",
     uploaded: "CV attached.",
@@ -238,6 +240,8 @@ export default {
     emptyBody: "Schedule the first interview with someone on the team.",
     schedule: "Schedule interview",
     with: "With {name}",
+    withYou: "With you",
+    ownEvaluation: "Your evaluation",
     evaluationBy: "Evaluation by {name}",
     score: "{score} of 5",
     actions: "Interview actions",
@@ -251,7 +255,8 @@ export default {
     summary: "Summary",
     position: "Position",
     stage: "Stage",
-    openings: "Free openings",
+    openings: "Openings",
+    openingsValue: "{free} of {total} open",
     whatNext: "What happens next",
     whatNextBody:
       "An employee record is created with the application data and onboarding starts. You can review everything before confirming.",

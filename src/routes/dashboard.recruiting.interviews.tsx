@@ -111,8 +111,12 @@ function MyInterviews() {
               <Link
                 to="/dashboard/recruiting/jobs/$jobId/applications/$applicationId"
                 params={{ jobId: entry.jobId, applicationId: entry.applicationId }}
-                search={{ stageId: undefined, status: undefined, view: undefined }}
-                hash="interviews"
+                search={{
+                  stageId: undefined,
+                  status: undefined,
+                  view: undefined,
+                  tab: "interviews",
+                }}
               >
                 {evaluate && <Star aria-hidden="true" />}
                 {evaluate ? t("atsUi.myInterviews.evaluate") : t("atsUi.myInterviews.open")}

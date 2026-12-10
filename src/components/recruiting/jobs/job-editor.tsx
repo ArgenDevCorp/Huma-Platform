@@ -212,7 +212,7 @@ const accessChoices = (labels: Labels) => [
 ];
 
 const TEAM_GRID =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(10rem,1fr)_13rem_8rem_2.5rem] sm:items-center sm:gap-3";
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(10rem,1fr)_16rem_8rem_2.5rem] sm:items-center sm:gap-3";
 
 function TeamRow({
   member,

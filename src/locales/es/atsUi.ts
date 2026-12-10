@@ -168,7 +168,7 @@ export default {
   sources: {
     linkedin: "LinkedIn",
     referral: "Referido",
-    portal: "Portal",
+    portal: "Otro portal de empleo",
     direct: "Búsqueda directa",
     other: "Otra",
     careers: "Portal de empleos",
@@ -198,6 +198,7 @@ export default {
     applied: "Postulación",
     updated: "Última actividad",
     rejectConfirm: "Rechazar postulación",
+    moveTitle: "Mover la postulación de {name}",
     moveConfirm: "Mover a {stage}",
     reopenConfirm: "Reabrir postulación",
     moved: "Postulación movida a {stage}.",
@@ -206,6 +207,7 @@ export default {
   },
   cv: {
     drop: "Arrastrá el PDF acá o elegilo",
+    dropMobile: "Tocá para elegir el PDF",
     choose: "Elegir PDF",
     selected: "Archivo elegido: {name}",
     uploaded: "CV adjuntado.",
@@ -235,6 +237,8 @@ export default {
     emptyBody: "Agendá la primera entrevista con alguien del equipo.",
     schedule: "Agendar entrevista",
     with: "Con {name}",
+    withYou: "Con vos",
+    ownEvaluation: "Tu evaluación",
     evaluationBy: "Evaluación de {name}",
     score: "{score} de 5",
     actions: "Acciones de la entrevista",
@@ -248,7 +252,8 @@ export default {
     summary: "Resumen",
     position: "Puesto",
     stage: "Etapa",
-    openings: "Cupos libres",
+    openings: "Cupos",
+    openingsValue: "{free} de {total} libres",
     whatNext: "Qué va a pasar",
     whatNextBody:
       "Se crea el legajo de la persona con los datos de la postulación y arranca su onboarding. Vas a poder revisar todo antes de confirmar.",

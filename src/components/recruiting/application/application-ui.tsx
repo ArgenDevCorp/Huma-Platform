@@ -421,7 +421,9 @@ export function ApplicationActions({
         >
           <DialogHeader>
             <DialogTitle>
-              {choice ? labels[choice.action] : ""} · {name}
+              {choice?.action === "move"
+                ? tr(labels, "application.moveTitle", { name })
+                : `${choice ? labels[choice.action] : ""} · ${name}`}
             </DialogTitle>
             {choice && (
               <DialogDescription>

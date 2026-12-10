@@ -48,17 +48,31 @@ import {
 import { recruitingApplicationInputSchema } from "@/lib/recruiting/application-schemas";
 import { recruitingJobQuery } from "@/lib/recruiting/job-queries";
 
+const DETAIL_TABS = ["summary", "interviews", "notes", "activity"] as const;
+type DetailTab = (typeof DETAIL_TABS)[number];
+
 export const Route = createFileRoute(
   "/dashboard/recruiting/jobs/$jobId/applications/$applicationId",
 )({
   head: () => humaHead(translate("ats.titles.application"), translate("ats.titles.description")),
-  validateSearch: (raw: Record<string, unknown>) => ({
+  validateSearch: (
+    raw: Record<string, unknown>,
+  ): {
+    stageId: string | undefined;
+    status: string | undefined;
+    view: "board" | undefined;
+    /** Open tab (summary when absent), so a link or a reload keeps it. */
+    tab?: DetailTab;
+  } => ({
     stageId: typeof raw.stageId === "string" ? raw.stageId : undefined,
     status:
       raw.status === "active" || raw.status === "rejected" || raw.status === "hired"
         ? raw.status
         : undefined,
     view: raw.view === "board" ? ("board" as const) : undefined,
+    ...(DETAIL_TABS.includes(raw.tab as DetailTab) && raw.tab !== "summary"
+      ? { tab: raw.tab as DetailTab }
+      : {}),
   }),
   component: ApplicationPage,
 });
@@ -105,10 +119,22 @@ function ApplicationDetail() {
     error: boolean;
   }>();
   const busy = useRef(false);
-  // "#interviews" (from Mis entrevistas) opens that tab.
-  const [tab, setTab] = useState<"summary" | "interviews" | "notes" | "activity">("summary");
+  const navigate = Route.useNavigate();
+  const tab: DetailTab = search.tab ?? "summary";
+  const setTab = (next: DetailTab) =>
+    void navigate({
+      search: (previous) => ({ ...previous, tab: next === "summary" ? undefined : next }),
+      replace: true,
+    });
+  // Old links with "#interviews" (Mis entrevistas before ?tab=) still open that tab.
   useEffect(() => {
-    if (window.location.hash === "#interviews") setTab("interviews");
+    if (window.location.hash === "#interviews" && !search.tab)
+      void navigate({
+        search: (previous) => ({ ...previous, tab: "interviews" }),
+        hash: "",
+        replace: true,
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const heading = useRef<HTMLHeadingElement>(null);
   const row = detail.data;
