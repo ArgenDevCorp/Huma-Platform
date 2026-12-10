@@ -542,7 +542,7 @@ export function GenerateDocumentDialog({
             {precheck && (
               <div className="space-y-1 rounded-md border p-3 text-sm">
                 {issues.length === 0 ? (
-                  <p>{t("docGeneration.precheckOk", { n: precheck.length })}</p>
+                  <p>{t("docGeneration.precheckOk", { count: precheck.length })}</p>
                 ) : (
                   <>
                     <p className="font-medium">
@@ -680,7 +680,7 @@ function BatchPeople({
     if (res.errors.length) {
       const e = res.errors[0];
       toast.error(
-        t("docGeneration.csvErrors", { n: res.errors.length, row: e.row, reason: e.reason }),
+        t("docGeneration.csvErrors", { count: res.errors.length, row: e.row, reason: e.reason }),
       );
       return;
     }
@@ -688,7 +688,7 @@ function BatchPeople({
     onCsv(values);
     const ids = Object.keys(values);
     if (!locked) onChange([...new Set([...selected, ...ids])].slice(0, 200));
-    toast.success(t("docGeneration.csvLoaded", { n: ids.length }));
+    toast.success(t("docGeneration.csvLoaded", { count: ids.length }));
   };
 
   return (
@@ -696,7 +696,7 @@ function BatchPeople({
       <div className="flex items-center justify-between">
         <Label>{t("docGeneration.people")}</Label>
         <span className="text-xs text-muted-foreground">
-          {t("docGeneration.selected", { n: selected.length })}
+          {t("docGeneration.selected", { count: selected.length })}
         </span>
       </div>
       <Input

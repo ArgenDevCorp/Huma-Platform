@@ -1269,7 +1269,8 @@ Prueba de punta a punta en el stack privado, con los perfiles del brief más uno
 ### T10. Cierre — coordinador
 
 > **Estado 2026-12-10:** T9 hecha (#103) y completada con pruebas en
-> `closures_review.test.sql` (GUC `huma.*` sin efecto para `authenticated`). Siguen diferidos `p_ip`
+> `closures_review.test.sql` (sin `UPDATE`/`DELETE` directo para `authenticated` aunque los GUC
+> `huma.*` estén en `on`, y los guards probados con una sesión con permisos). Siguen diferidos `p_ip`
 > del llamador y la cuarentena de filas de sueldo corruptas ([`CIERRES-2026-12-10.md`](./CIERRES-2026-12-10.md), sección 1).
 
 - Checks, `db reset` + `test db` + `db lint`.

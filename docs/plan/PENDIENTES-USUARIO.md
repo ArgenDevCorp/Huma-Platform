@@ -979,8 +979,8 @@ Implementado en `main` con los valores por defecto (#65, #66, #76). Confirmá o 
   `DRAFT_LEGAL` (mails y aviso de la página `/p/`); sumar los pulsos a las secciones de
   privacidad y seguridad de las páginas legales; confirmar la cuota de Resend (un mail por pulso
   y recordatorio); medir el CPU del tick `onboarding.tick` en staging (si pasa el límite hace
-  falta Workers Paid); excluir `/p/*` de Cloudflare Access si staging queda detrás de Access;
-  smoke en staging (E2E T11).
+  falta Workers Paid); smoke en staging (E2E T11) abriendo el link del pulso desde un navegador
+  que ya pasó Access (PIN), sin excepción de Access para `/p/*` ni `/_serverFn/*` hasta B10 D.
 
 ### B21 — Passkeys y SSO
 
