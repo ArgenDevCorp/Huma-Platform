@@ -140,6 +140,8 @@ según la referencia del 2026-11-03 (verificarlos antes de decidir):
 
 ## Estado: piloto (PR #128, rama `feat/b12-ats-pilot`)
 
+Cómo funciona hoy el módulo, pantalla por pantalla: [`docs/modules/ats.md`](../modules/ats.md).
+
 El piloto está construido con el flag apagado por empresa (`private.recruiting_settings.enabled`,
 lo activa HUMA). Los planes de Codex que guiaron el trabajo quedan en [`b12/`](./b12/):
 plan de ejecución, tareas del ATS completo, pantallas, auditoría y el bloque posterior de API y
