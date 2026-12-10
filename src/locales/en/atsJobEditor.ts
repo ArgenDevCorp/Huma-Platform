@@ -56,6 +56,18 @@ export const atsJobEditor = {
   error: "We couldn't complete the change. Check the details or try again.",
   pending: "Saving…",
   chooseMember: "Select a team member",
+  addTeam: "Add",
+  addTeamTitle: "Add someone to the team",
+  actions: "Actions",
+  you: "you",
+  removeSelfBlocked:
+    "You cannot remove yourself or lower your own access: ask another person with edit access or an administrator.",
+  teamHint:
+    "Role and access are saved as soon as you change them. View: sees the vacancy and its applications. Edit: can also move them and edit the vacancy. You cannot remove yourself or lower your own access.",
+  capacityLocked: "Openings can only change while the vacancy is a draft. It is {status} now.",
+  capacityHint: "How many people you will hire for this vacancy.",
+  stageTypeFixed: "The type of an existing stage does not change, so metrics stay consistent.",
+  statusLabels: { open: "open", paused: "paused", closed: "closed", archived: "archived" },
   unknown: "—",
 } satisfies typeof spanish;
 

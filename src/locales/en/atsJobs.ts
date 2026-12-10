@@ -26,6 +26,7 @@ export const atsJobs = {
   newApplications: "New applications",
   owner: "Hiring lead",
   activity: "Last activity",
+  publicPosting: "Public posting",
   actions: "Actions",
   edit: "Edit",
   pause: "Pause",

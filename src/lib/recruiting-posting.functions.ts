@@ -20,8 +20,9 @@ const posting = z.object({
   description: z.string(),
   published: z.boolean(),
   version: z.number().int(),
+  closes_at: z.string().nullable(),
 });
-const columns = "slug,title,description,published,version";
+const columns = "slug,title,description,published,version,closes_at";
 
 export const getRecruitingPostingFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

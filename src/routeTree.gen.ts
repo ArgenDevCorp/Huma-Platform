@@ -34,6 +34,7 @@ import { Route as DashboardOnboardingRouteImport } from './routes/dashboard.onbo
 import { Route as DashboardOnboardingHealthRouteImport } from './routes/dashboard.onboarding-health'
 import { Route as DashboardOrgChartRouteImport } from './routes/dashboard.org-chart'
 import { Route as DashboardPayrollRouteImport } from './routes/dashboard.payroll'
+import { Route as DashboardPlatformRouteImport } from './routes/dashboard.platform'
 import { Route as DashboardRecordsRouteImport } from './routes/dashboard.records'
 import { Route as DashboardSettingsRouteImport } from './routes/dashboard.settings'
 import { Route as DashboardSurveysRouteImport } from './routes/dashboard.surveys'
@@ -191,6 +192,11 @@ const DashboardOrgChartRoute = DashboardOrgChartRouteImport.update({
 const DashboardPayrollRoute = DashboardPayrollRouteImport.update({
   id: '/payroll',
   path: '/payroll',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardPlatformRoute = DashboardPlatformRouteImport.update({
+  id: '/platform',
+  path: '/platform',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardRecordsRoute = DashboardRecordsRouteImport.update({
@@ -391,6 +397,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
+  '/dashboard/platform': typeof DashboardPlatformRoute
   '/dashboard/records': typeof DashboardRecordsRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
@@ -448,6 +455,7 @@ export interface FileRoutesByTo {
   '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
+  '/dashboard/platform': typeof DashboardPlatformRoute
   '/dashboard/records': typeof DashboardRecordsRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
@@ -508,6 +516,7 @@ export interface FileRoutesById {
   '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
   '/dashboard/org-chart': typeof DashboardOrgChartRoute
   '/dashboard/payroll': typeof DashboardPayrollRoute
+  '/dashboard/platform': typeof DashboardPlatformRoute
   '/dashboard/records': typeof DashboardRecordsRoute
   '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
@@ -569,6 +578,7 @@ export interface FileRouteTypes {
     | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
+    | '/dashboard/platform'
     | '/dashboard/records'
     | '/dashboard/settings'
     | '/dashboard/surveys'
@@ -626,6 +636,7 @@ export interface FileRouteTypes {
     | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
+    | '/dashboard/platform'
     | '/dashboard/records'
     | '/dashboard/settings'
     | '/dashboard/surveys'
@@ -685,6 +696,7 @@ export interface FileRouteTypes {
     | '/dashboard/onboarding-health'
     | '/dashboard/org-chart'
     | '/dashboard/payroll'
+    | '/dashboard/platform'
     | '/dashboard/records'
     | '/dashboard/settings'
     | '/dashboard/surveys'
@@ -922,6 +934,13 @@ declare module '@tanstack/react-router' {
       path: '/payroll'
       fullPath: '/dashboard/payroll'
       preLoaderRoute: typeof DashboardPayrollRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/platform': {
+      id: '/dashboard/platform'
+      path: '/platform'
+      fullPath: '/dashboard/platform'
+      preLoaderRoute: typeof DashboardPlatformRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/records': {
@@ -1163,6 +1182,7 @@ interface DashboardRouteChildren {
   DashboardOnboardingHealthRoute: typeof DashboardOnboardingHealthRoute
   DashboardOrgChartRoute: typeof DashboardOrgChartRoute
   DashboardPayrollRoute: typeof DashboardPayrollRoute
+  DashboardPlatformRoute: typeof DashboardPlatformRoute
   DashboardRecordsRoute: typeof DashboardRecordsRoute
   DashboardSettingsRoute: typeof DashboardSettingsRoute
   DashboardSurveysRoute: typeof DashboardSurveysRoute
@@ -1196,6 +1216,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardOnboardingHealthRoute: DashboardOnboardingHealthRoute,
   DashboardOrgChartRoute: DashboardOrgChartRoute,
   DashboardPayrollRoute: DashboardPayrollRoute,
+  DashboardPlatformRoute: DashboardPlatformRoute,
   DashboardRecordsRoute: DashboardRecordsRoute,
   DashboardSettingsRoute: DashboardSettingsRoute,
   DashboardSurveysRoute: DashboardSurveysRoute,

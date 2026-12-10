@@ -1,6 +1,5 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +9,9 @@ import {
   getRecruitingPostingFn,
   saveRecruitingPostingFn,
 } from "@/lib/recruiting-posting.functions";
+import { getRecruitingPublicLinksFn } from "@/lib/recruiting-links.functions";
+import { CareersPortalNotice, PublicLinkField } from "@/components/recruiting/public-link";
+import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
 
 type Props = {
   orgId: string;
@@ -19,14 +21,28 @@ type Props = {
   orgSlug?: string;
   defaultTitle: string;
   canPublish: boolean;
+  /** Vacancy status: a posting is public only while the vacancy is open. */
+  jobStatus: string;
+  /** Owners and admins: may change the careers portal setting. */
+  canConfigure: boolean;
 };
 type Fields = { slug: string; title: string; description: string; version: number };
 
-export function PostingEditor({ orgId, jobId, userId, orgSlug, defaultTitle, canPublish }: Props) {
+export function PostingEditor({
+  orgId,
+  jobId,
+  userId,
+  orgSlug,
+  defaultTitle,
+  canPublish,
+  jobStatus,
+  canConfigure,
+}: Props) {
   const { t } = useT();
   const prefix = useId();
   const [draft, setDraft] = useState<Fields>();
   const [problem, setProblem] = useState<"conflict" | "slug_taken">();
+  const queryClient = useQueryClient();
   const data = { orgId, jobId };
   const query = useQuery({
     queryKey: ["recruiting-posting", orgId, jobId, userId],
@@ -53,12 +69,27 @@ export function PostingEditor({ orgId, jobId, userId, orgSlug, defaultTitle, can
         setDraft(result.posting);
         setProblem(undefined);
       } else setProblem(result.kind);
-      await query.refetch();
+      // The jobs list reads its "public posting" column from this cache.
+      await Promise.all([
+        query.refetch(),
+        queryClient.invalidateQueries({ queryKey: ["recruiting-posting-links", orgId] }),
+      ]);
     },
   });
+  const links = useQuery({
+    queryKey: ["recruiting-public-links", orgId, userId],
+    queryFn: () => getRecruitingPublicLinksFn({ data: { orgId } }),
+    retry: false,
+  });
   const published = query.data?.published === true;
+  const visibility = postingVisibility(
+    links.data,
+    query.data ? { published: query.data.published, closesAt: query.data.closes_at } : undefined,
+    jobStatus,
+  );
+  const slug = links.data?.orgSlug ?? orgSlug;
   const publicPath =
-    published && orgSlug && query.data ? `/careers/${orgSlug}/${query.data.slug}` : undefined;
+    visibility === "public" && slug && query.data ? postingPath(slug, query.data.slug) : undefined;
 
   return (
     <section
@@ -86,15 +117,39 @@ export function PostingEditor({ orgId, jobId, userId, orgSlug, defaultTitle, can
             {!canPublish && !published && ` · ${t("ats.posting.openFirst")}`}
           </p>
           {publicPath && (
-            <a
-              className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-              href={publicPath}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("ats.posting.viewPublic")}
-              <ExternalLink aria-hidden="true" className="size-3.5" />
-            </a>
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <PublicLinkField label={t("ats.links.jobUrl")} path={publicPath} />
+            </div>
+          )}
+          {links.data && !links.data.publicCareersEnabled && (
+            <CareersPortalNotice links={links.data} canConfigure={canConfigure} />
+          )}
+          {published && links.isPending && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("ats.common.loading")}
+            </p>
+          )}
+          {published && links.isError && (
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{t("ats.links.loadError")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void links.refetch()}
+              >
+                {t("ats.links.retry")}
+              </Button>
+            </div>
+          )}
+          {links.data && published && visibility === "expired" && (
+            <p className="text-sm text-muted-foreground">{t("ats.links.jobExpired")}</p>
+          )}
+          {links.data && published && visibility === "not_open" && (
+            <p className="text-sm text-muted-foreground">{t("ats.links.jobNotOpen")}</p>
+          )}
+          {links.data && !published && (
+            <p className="text-sm text-muted-foreground">{t("ats.links.jobNotPublished")}</p>
           )}
           <div className="grid gap-1.5">
             <Label htmlFor={`${prefix}-slug`}>{t("ats.posting.slug")}</Label>
