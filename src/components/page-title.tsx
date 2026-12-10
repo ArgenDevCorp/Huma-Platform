@@ -9,6 +9,7 @@ export function PageTitle({
   headingRef,
   focusable = false,
   size = "lg",
+  preserveCase = false,
 }: {
   children: string;
   id?: string;
@@ -17,12 +18,16 @@ export function PageTitle({
   focusable?: boolean;
   /** "md" for record titles that can be long (a vacancy, a candidate). */
   size?: "lg" | "md";
+  /** User data (a vacancy title, a person's name): never re-case it ("QA SENIOR", "CFO"). */
+  preserveCase?: boolean;
 }) {
   const { lang } = useT();
   const text = children;
   // Titles arrive in uppercase ("NÓMINA"); the brief uses sentence case ("Nómina").
   const label =
-    text === text.toUpperCase() ? text.charAt(0) + text.slice(1).toLocaleLowerCase(lang) : text;
+    !preserveCase && text === text.toUpperCase()
+      ? text.charAt(0) + text.slice(1).toLocaleLowerCase(lang)
+      : text;
   return (
     <h1
       id={id}

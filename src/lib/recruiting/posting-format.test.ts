@@ -28,4 +28,18 @@ describe("parsePostingDescription", () => {
       { type: "paragraph", text: "<b>hola</b>." },
     ]);
   });
+
+  it("does not turn wrapped sentences into headings", () => {
+    const wrapped = "Buscamos una persona proactiva\ncon experiencia en ventas.";
+    expect(parsePostingDescription(wrapped)).toEqual([{ type: "paragraph", text: wrapped }]);
+    const schedule = "Lunes a viernes de 9 a 18\nModalidad híbrida.";
+    expect(parsePostingDescription(schedule)).toEqual([{ type: "paragraph", text: schedule }]);
+  });
+
+  it("treats a line ending in a colon as a heading", () => {
+    expect(parsePostingDescription("Qué ofrecemos:\nObra social y home office.")[0]).toEqual({
+      type: "heading",
+      text: "Qué ofrecemos:",
+    });
+  });
 });

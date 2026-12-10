@@ -1,3 +1,4 @@
+import { DEFAULT_TIMEZONE } from "@/lib/org-today";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { CareersNotFound, CareersShell } from "@/components/recruiting/careers/careers-layout";
@@ -42,7 +43,7 @@ function CareerPostings() {
     new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
       day: "numeric",
       month: "long",
-      timeZone: "UTC",
+      timeZone: DEFAULT_TIMEZONE,
     }).format(new Date(iso));
   return (
     <CareersShell company={jobs[0]?.org_name}>

@@ -62,6 +62,7 @@ export function RecruitingPageHeader({
             headingRef={headingRef}
             focusable={Boolean(headingRef)}
             size={size}
+            preserveCase={size === "md"}
           >
             {title}
           </PageTitle>

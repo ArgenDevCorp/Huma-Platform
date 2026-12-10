@@ -664,10 +664,10 @@ export function ApplicationRows({
           <li key={row.id} className="flex items-start gap-2 p-3">
             <div className="min-w-0 flex-1 space-y-1.5">
               <CandidateCell row={row} renderName={renderName} />
-              <p className="flex flex-wrap items-center gap-2 pl-9 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 pl-9 text-xs text-muted-foreground">
                 <StageBadge status={row.status} name={stageOf(row)} />
                 <RelativeTime iso={row.updatedAt} />
-              </p>
+              </div>
             </div>
             {renderActions?.(row)}
           </li>
