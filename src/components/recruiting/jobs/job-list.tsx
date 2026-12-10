@@ -1,5 +1,6 @@
-import { useId, useRef, useState, type ReactNode } from "react";
-import { Ellipsis, Plus, SlidersHorizontal } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { Briefcase, CalendarClock, Ellipsis, Plus, SearchX } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,23 +11,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -36,33 +28,38 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  EmptyState,
+  FilterSelect,
+  JobStatusBadge,
+  PersonName,
+  RecruitingPageHeader,
+  RelativeTime,
+  SearchBox,
+  ToneBadge,
+} from "@/components/recruiting/recruiting-ui";
 import { JOB_STATUSES, type RecruitingJob } from "@/lib/recruiting/contracts";
+import { translate } from "@/lib/i18n";
 import { atsJobs as en } from "@/locales/en/atsJobs";
 import { atsJobs as es } from "@/locales/es/atsJobs";
-import { cn } from "@/lib/utils";
 import { PublicLinkActions } from "@/components/recruiting/public-link";
 import type { PostingVisibility } from "@/lib/recruiting/public-links";
 
-type JobStatus = RecruitingJob["status"];
-type Operation = "pause" | "close";
+type Operation = "open" | "pause" | "close";
 type Labels = typeof es;
-type Option = { value: string; label: string };
 
 export type JobListFilters = {
   scope: "assigned" | "all";
   search: string;
-  status?: JobStatus;
-  department?: string;
-  location?: string;
-  owner?: string;
+  status?: RecruitingJob["status"];
 };
 
-// Extra values are already-authorized display data from the route or a fixture.
+// Extra values are already-authorized display data from the route.
 // Missing counts represent unavailable data and must never be rendered as zero.
 export type JobListRow = {
   job: RecruitingJob;
-  href: string;
-  editHref?: string;
+  jobId: string;
+  canEdit?: boolean;
   filledCapacity?: number;
   newApplications?: number;
   activeApplications?: number;
@@ -71,8 +68,14 @@ export type JobListRow = {
   pending?: boolean;
   error?: string;
   /** Public posting state; `path` only when it is visible on the careers portal. */
-  /** Without `visibility` while it loads (shows the label, "—"). */
   publicLink?: { visibility?: PostingVisibility; path?: string; label: string };
+};
+
+export type JobListKpis = {
+  open?: number;
+  active?: number;
+  unreviewed?: number;
+  myInterviews?: number;
 };
 
 export type JobListProps = {
@@ -82,13 +85,9 @@ export type JobListProps = {
   refreshing?: boolean;
   rows: readonly JobListRow[];
   filters: JobListFilters;
-  options?: {
-    departments?: readonly Option[];
-    locations?: readonly Option[];
-    owners?: readonly Option[];
-  };
-  createHref?: string;
-  /** Shown under the title: the careers portal address or how to turn it on. */
+  kpis?: JobListKpis;
+  canCreate?: boolean;
+  /** Careers portal line under the KPIs. */
   banner?: ReactNode;
   onFiltersChange: (filters: JobListFilters) => void;
   onRetry?: () => void;
@@ -96,59 +95,33 @@ export type JobListProps = {
   onOperate?: (id: string, operation: Operation) => void;
 };
 
-const ALL = "__all__";
-
-function JobFilter({
-  label,
-  value,
-  options,
-  onChange,
-  allLabel,
-}: {
-  label: string;
-  value?: string;
-  options: readonly Option[];
-  onChange: (value: string | undefined) => void;
-  allLabel: string;
-}) {
-  const id = useId();
-  return (
-    <div className="grid min-w-0 gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Select
-        value={value ?? ALL}
-        onValueChange={(selected) => onChange(selected === ALL ? undefined : selected)}
-      >
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{allLabel}</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
+const tr = (key: string, lang: "es" | "en", vars?: Record<string, string | number>) =>
+  translate(`atsUi.${key}`, vars, lang);
 
 function JobRowActions({
   row,
   labels,
+  locale,
   onOperate,
 }: {
   row: JobListRow;
   labels: Labels;
+  locale: "es" | "en";
   onOperate?: JobListProps["onOperate"];
 }) {
   const [selected, setSelected] = useState<Operation>();
   const trigger = useRef<HTMLButtonElement>(null);
   const operations = onOperate ? (row.operations ?? []) : [];
   const confirmation = selected && operations.includes(selected) ? selected : undefined;
-  if (!row.editHref && operations.length === 0) return null;
+  if (!row.canEdit && operations.length === 0) return null;
+  const label = (operation: Operation) =>
+    operation === "open" ? tr("jobs.open", locale) : labels[operation];
+  const description = (operation: Operation) =>
+    operation === "open"
+      ? tr("jobs.openDescription", locale)
+      : operation === "close"
+        ? labels.closeDescription
+        : labels.pauseDescription;
 
   return (
     <>
@@ -166,14 +139,16 @@ function JobRowActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {row.editHref && (
+          {row.canEdit && (
             <DropdownMenuItem asChild>
-              <a href={row.editHref}>{labels.edit}</a>
+              <Link to="/dashboard/recruiting/jobs/$jobId/edit" params={{ jobId: row.jobId }}>
+                {labels.edit}
+              </Link>
             </DropdownMenuItem>
           )}
           {operations.map((operation) => (
             <DropdownMenuItem key={operation} onSelect={() => setSelected(operation)}>
-              {labels[operation]}
+              {label(operation)}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
@@ -196,10 +171,10 @@ function JobRowActions({
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  {labels[confirmation]} «{row.job.title}»
+                  {label(confirmation)} «{row.job.title}»
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  {confirmation === "close" ? labels.closeDescription : labels.pauseDescription}
+                  {description(confirmation)}
                   {confirmation === "close" && row.activeApplications !== undefined && (
                     <span className="mt-2 block">
                       {labels.activeApplications} · {row.activeApplications}
@@ -210,7 +185,7 @@ function JobRowActions({
               <AlertDialogFooter>
                 <AlertDialogCancel>{labels.cancel}</AlertDialogCancel>
                 <AlertDialogAction onClick={() => onOperate?.(row.job.id, confirmation)}>
-                  {labels[confirmation]}
+                  {label(confirmation)}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>
@@ -221,6 +196,26 @@ function JobRowActions({
   );
 }
 
+function Kpis({ kpis, locale }: { kpis: JobListKpis; locale: "es" | "en" }) {
+  const value = (count?: number) => (count === undefined ? "—" : String(count));
+  const items = [
+    { label: tr("jobs.kpis.open", locale), value: value(kpis.open) },
+    { label: tr("jobs.kpis.active", locale), value: value(kpis.active) },
+    { label: tr("jobs.kpis.unreviewed", locale), value: value(kpis.unreviewed) },
+    { label: tr("jobs.kpis.myInterviews", locale), value: value(kpis.myInterviews) },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {items.map((item) => (
+        <Card key={item.label} className="p-4">
+          <p className="text-xs text-muted-foreground">{item.label}</p>
+          <p className="mt-1 text-2xl font-bold">{item.value}</p>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 export function JobList({
   locale,
   timeZone,
@@ -228,8 +223,8 @@ export function JobList({
   refreshing = false,
   rows,
   filters,
-  options,
-  createHref,
+  kpis,
+  canCreate,
   banner,
   onFiltersChange,
   onRetry,
@@ -237,39 +232,35 @@ export function JobList({
   onOperate,
 }: JobListProps) {
   const labels = locale === "es" ? es : en;
-  const formatter = new Intl.DateTimeFormat(locale === "es" ? "es-AR" : "en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone,
-  });
-  const [showFilters, setShowFilters] = useState(false);
-  const searchId = useId();
-  const filtersId = useId();
-  const titleId = useId();
-  const filterCount = [filters.status, filters.department, filters.location, filters.owner].filter(
-    Boolean,
-  ).length;
-  const hasFilters = filterCount > 0 || filters.search.trim().length > 0;
-  const columns = [
-    labels.position,
-    labels.status,
-    labels.capacity,
-    labels.newApplications,
-    labels.owner,
-    labels.activity,
-  ];
+  const hasFilters =
+    Boolean(filters.status) || filters.search.trim().length > 0 || filters.scope !== "all";
+  const clearFilters = () => onFiltersChange({ scope: "all", search: "" });
   const hasPublic = rows.some((row) => row.publicLink);
-  const publicLabel = labels.publicPosting;
-  const hasActions = rows.some((row) => row.editHref || (onOperate && row.operations?.length));
-  const clearFilters = () => onFiltersChange({ scope: filters.scope, search: "" });
-  const capacity = (row: JobListRow) => `${row.filledCapacity ?? "—"} / ${row.job.capacity}`;
-  const activity = (job: RecruitingJob) => (
-    <time dateTime={job.updatedAt}>{formatter.format(new Date(job.updatedAt))}</time>
-  );
-  const jobLink = (row: JobListRow) => (
-    <a href={row.href} className="break-words font-medium text-primary hover:underline">
+  const hasActions = rows.some((row) => row.canEdit || (onOperate && row.operations?.length));
+  const capacity = (row: JobListRow) =>
+    tr("jobs.capacity", locale, {
+      filled: row.filledCapacity ?? "—",
+      total: row.job.capacity,
+    });
+  const unreviewed = (row: JobListRow) =>
+    row.newApplications === undefined ? (
+      <span className="text-muted-foreground">—</span>
+    ) : row.newApplications > 0 ? (
+      <ToneBadge tone="brand">
+        {tr("jobs.unreviewedCount", locale, { count: row.newApplications })}
+      </ToneBadge>
+    ) : (
+      <span className="text-muted-foreground">0</span>
+    );
+  const jobLink = (row: JobListRow, className = "") => (
+    <Link
+      to="/dashboard/recruiting/jobs/$jobId/applications"
+      params={{ jobId: row.jobId }}
+      search={{ stageId: undefined, status: undefined, view: undefined }}
+      className={`break-words font-medium text-foreground hover:text-primary hover:underline ${className}`}
+    >
       {row.job.title}
-    </a>
+    </Link>
   );
   const publicCell = (row: JobListRow) =>
     !row.publicLink ? (
@@ -280,148 +271,98 @@ export function JobList({
       <span className="text-sm text-muted-foreground">{row.publicLink.label}</span>
     );
   const status = (job: RecruitingJob) => (
-    <Badge variant={job.status === "open" ? "secondary" : "outline"}>
-      {labels.statuses[job.status]}
-    </Badge>
+    <JobStatusBadge status={job.status} label={labels.statuses[job.status]} />
   );
 
   return (
-    <section aria-labelledby={titleId} className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id={titleId} className="text-2xl font-semibold tracking-tight">
-          {labels.title}
-        </h1>
-        <div className="flex flex-wrap gap-2">
-          {state !== "forbidden" && (
-            <Button asChild variant="outline">
-              <a href="/dashboard/recruiting/interviews">{labels.myInterviews}</a>
-            </Button>
-          )}
-          {state !== "forbidden" && createHref && (
-            <Button asChild>
-              <a href={createHref}>
-                <Plus aria-hidden="true" />
-                {labels.create}
-              </a>
-            </Button>
-          )}
-        </div>
-      </header>
+    <section className="space-y-6 pb-20 lg:pb-0">
+      <RecruitingPageHeader
+        title={tr("jobs.title", locale)}
+        subtitle={tr("jobs.subtitle", locale)}
+        actions={
+          state !== "forbidden" && (
+            <>
+              <Button asChild variant="outline">
+                <Link to="/dashboard/recruiting/interviews">
+                  <CalendarClock aria-hidden="true" />
+                  {labels.myInterviews}
+                </Link>
+              </Button>
+              {canCreate && (
+                <Button asChild>
+                  <Link to="/dashboard/recruiting/jobs/new">
+                    <Plus aria-hidden="true" />
+                    {labels.create}
+                  </Link>
+                </Button>
+              )}
+            </>
+          )
+        }
+      />
+      {state !== "forbidden" && kpis && <Kpis kpis={kpis} locale={locale} />}
       {state !== "forbidden" && banner}
       {state !== "forbidden" && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <JobFilter
-              label={labels.scope}
-              value={filters.scope === "all" ? undefined : filters.scope}
-              allLabel={labels.all}
-              options={[{ value: "assigned", label: labels.assigned }]}
-              onChange={(scope) =>
-                onFiltersChange({
-                  ...filters,
-                  scope: scope === "assigned" ? "assigned" : "all",
-                })
-              }
-            />
-            <div className="grid min-w-0 flex-1 gap-1.5 sm:max-w-xs">
-              <Label htmlFor={searchId}>{labels.search}</Label>
-              <Input
-                id={searchId}
-                type="search"
-                value={filters.search}
-                maxLength={120}
-                onChange={(event) => onFiltersChange({ ...filters, search: event.target.value })}
-              />
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="lg:hidden"
-              aria-expanded={showFilters}
-              aria-controls={filtersId}
-              onClick={() => setShowFilters(!showFilters)}
-            >
-              <SlidersHorizontal aria-hidden="true" />
-              {labels.filters}
-              {filterCount > 0 && ` (${filterCount})`}
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBox
+            value={filters.search}
+            label={labels.search}
+            placeholder={tr("jobs.searchPlaceholder", locale)}
+            onChange={(search) => onFiltersChange({ ...filters, search })}
+          />
+          <FilterSelect
+            label={tr("jobs.status", locale)}
+            value={filters.status}
+            allLabel={tr("common.all", locale)}
+            options={JOB_STATUSES.filter((value) => value !== "archived").map((value) => ({
+              value,
+              label: labels.statuses[value],
+            }))}
+            onChange={(value) =>
+              onFiltersChange({
+                ...filters,
+                status: JOB_STATUSES.find((entry) => entry === value),
+              })
+            }
+          />
+          <FilterSelect
+            label={tr("jobs.scope", locale)}
+            value={filters.scope === "assigned" ? "assigned" : undefined}
+            allLabel={tr("jobs.scopeAll", locale)}
+            options={[{ value: "assigned", label: tr("jobs.scopeMine", locale) }]}
+            onChange={(value) =>
+              onFiltersChange({ ...filters, scope: value === "assigned" ? "assigned" : "all" })
+            }
+          />
+          {hasFilters && (
+            <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+              {tr("common.clear", locale)}
             </Button>
-          </div>
-          <div
-            id={filtersId}
-            className={cn("flex-wrap items-end gap-3 lg:flex", showFilters ? "flex" : "hidden")}
-          >
-            <JobFilter
-              label={labels.status}
-              value={filters.status}
-              allLabel={labels.any}
-              options={JOB_STATUSES.map((value) => ({
-                value,
-                label: labels.statuses[value],
-              }))}
-              onChange={(value) =>
-                onFiltersChange({
-                  ...filters,
-                  status: JOB_STATUSES.find((status) => status === value),
-                })
-              }
-            />
-            {options?.departments && (
-              <JobFilter
-                label={labels.department}
-                value={filters.department}
-                allLabel={labels.any}
-                options={options.departments}
-                onChange={(department) => onFiltersChange({ ...filters, department })}
-              />
-            )}
-            {options?.locations && (
-              <JobFilter
-                label={labels.location}
-                value={filters.location}
-                allLabel={labels.any}
-                options={options.locations}
-                onChange={(location) => onFiltersChange({ ...filters, location })}
-              />
-            )}
-            {options?.owners && (
-              <JobFilter
-                label={labels.owner}
-                value={filters.owner}
-                allLabel={labels.any}
-                options={options.owners}
-                onChange={(owner) => onFiltersChange({ ...filters, owner })}
-              />
-            )}
-            {hasFilters && (
-              <Button type="button" variant="ghost" onClick={clearFilters}>
-                {labels.clear}
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       )}
       {state === "loading" && (
-        <div role="status" className="space-y-2 rounded-lg border p-4">
+        <div role="status" className="space-y-2 rounded-xl border p-4">
           <span className="sr-only">{labels.loading}</span>
           {[0, 1, 2].map((index) => (
             <Skeleton key={index} className="h-12 w-full" />
           ))}
         </div>
       )}
-      {state === "forbidden" && (
-        <p className="rounded-lg border p-5 text-sm" role="status">
-          {labels.forbidden}
-        </p>
-      )}
+      {state === "forbidden" && <EmptyState icon={Briefcase} title={labels.forbidden} />}
       {state === "error" && (
-        <div className="space-y-3 rounded-lg border p-5">
-          <p role="alert">{labels.listError}</p>
-          {onRetry && (
-            <Button variant="outline" onClick={onRetry}>
-              {labels.retry}
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          role="alert"
+          icon={Briefcase}
+          title={labels.listError}
+          action={
+            onRetry && (
+              <Button variant="outline" onClick={onRetry}>
+                {labels.retry}
+              </Button>
+            )
+          }
+        />
       )}
       {state === "ready" && (
         <div className="space-y-3" aria-busy={refreshing}>
@@ -429,26 +370,47 @@ export function JobList({
             {refreshing && labels.refreshing}
           </p>
           {rows.length === 0 ? (
-            <div className="space-y-3 rounded-lg border p-5">
-              <p role="status">{hasFilters ? labels.noMatches : labels.empty}</p>
-              {hasFilters && (
-                <Button variant="outline" onClick={clearFilters}>
-                  {labels.clear}
-                </Button>
-              )}
-            </div>
+            hasFilters ? (
+              <EmptyState
+                icon={SearchX}
+                title={tr("jobs.noMatchesTitle", locale)}
+                description={tr("jobs.noMatchesBody", locale)}
+                action={
+                  <Button variant="outline" onClick={clearFilters}>
+                    {tr("common.clear", locale)}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={Briefcase}
+                title={tr("jobs.emptyTitle", locale)}
+                description={tr("jobs.emptyBody", locale)}
+                action={
+                  canCreate && (
+                    <Button asChild>
+                      <Link to="/dashboard/recruiting/jobs/new">
+                        <Plus aria-hidden="true" />
+                        {labels.create}
+                      </Link>
+                    </Button>
+                  )
+                }
+              />
+            )
           ) : (
             <>
-              <div className="hidden rounded-lg border lg:block">
+              <div className="hidden overflow-hidden rounded-xl border bg-card lg:block">
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      {columns.map((column) => (
-                        <TableHead key={column} scope="col">
-                          {column}
-                        </TableHead>
-                      ))}
-                      {hasPublic && <TableHead scope="col">{publicLabel}</TableHead>}
+                    <TableRow className="[&>th]:whitespace-nowrap">
+                      <TableHead scope="col">{labels.position}</TableHead>
+                      <TableHead scope="col">{labels.status}</TableHead>
+                      <TableHead scope="col">{tr("jobs.capacityShort", locale)}</TableHead>
+                      <TableHead scope="col">{tr("jobs.unreviewed", locale)}</TableHead>
+                      <TableHead scope="col">{labels.owner}</TableHead>
+                      <TableHead scope="col">{labels.activity}</TableHead>
+                      {hasPublic && <TableHead scope="col">{labels.publicPosting}</TableHead>}
                       {hasActions && (
                         <TableHead scope="col">
                           <span className="sr-only">{labels.actions}</span>
@@ -459,7 +421,7 @@ export function JobList({
                   <TableBody>
                     {rows.map((row) => (
                       <TableRow key={row.job.id} aria-busy={row.pending}>
-                        <TableCell>
+                        <TableCell className="max-w-80 whitespace-normal">
                           {jobLink(row)}
                           {row.error && (
                             <p role="alert" className="mt-1 text-destructive">
@@ -468,14 +430,24 @@ export function JobList({
                           )}
                         </TableCell>
                         <TableCell>{status(row.job)}</TableCell>
-                        <TableCell>{capacity(row)}</TableCell>
-                        <TableCell>{row.newApplications ?? "—"}</TableCell>
-                        <TableCell>{row.ownerName ?? "—"}</TableCell>
-                        <TableCell>{activity(row.job)}</TableCell>
+                        <TableCell className="whitespace-nowrap tabular-nums">
+                          {row.filledCapacity ?? "—"} / {row.job.capacity}
+                        </TableCell>
+                        <TableCell>{unreviewed(row)}</TableCell>
+                        <TableCell className="max-w-56">
+                          {row.ownerName ? (
+                            <PersonName name={row.ownerName} />
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          <RelativeTime iso={row.job.updatedAt} timeZone={timeZone} />
+                        </TableCell>
                         {hasPublic && <TableCell>{publicCell(row)}</TableCell>}
                         {hasActions && (
                           <TableCell className="text-right">
-                            <JobRowActions {...{ row, labels, onOperate }} />
+                            <JobRowActions {...{ row, labels, locale, onOperate }} />
                           </TableCell>
                         )}
                       </TableRow>
@@ -483,45 +455,31 @@ export function JobList({
                   </TableBody>
                 </Table>
               </div>
-              <ul className="divide-y rounded-lg border lg:hidden">
+              <ul className="divide-y overflow-hidden rounded-xl border bg-card lg:hidden">
                 {rows.map((row) => (
-                  <li key={row.job.id} className="space-y-2 p-4" aria-busy={row.pending}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 space-y-2">
-                        {jobLink(row)}
-                        <div>{status(row.job)}</div>
+                  <li
+                    key={row.job.id}
+                    className="flex items-start gap-2 p-4"
+                    aria-busy={row.pending}
+                  >
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      {jobLink(row, "block")}
+                      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                        {status(row.job)}
+                        <span>{capacity(row)}</span>
                       </div>
-                      <JobRowActions {...{ row, labels, onOperate }} />
-                    </div>
-                    <dl className="grid grid-cols-2 gap-2 text-sm">
-                      <div>
-                        <dt className="text-muted-foreground">{labels.capacity}</dt>
-                        <dd>{capacity(row)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{labels.newApplications}</dt>
-                        <dd>{row.newApplications ?? "—"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{labels.owner}</dt>
-                        <dd className="break-words">{row.ownerName ?? "—"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{labels.activity}</dt>
-                        <dd>{activity(row.job)}</dd>
-                      </div>
-                      {row.publicLink && (
-                        <div className="col-span-2">
-                          <dt className="text-muted-foreground">{publicLabel}</dt>
-                          <dd>{publicCell(row)}</dd>
-                        </div>
-                      )}
-                    </dl>
-                    {row.error && (
-                      <p role="alert" className="text-sm text-destructive">
-                        {row.error}
+                      <p className="text-sm text-muted-foreground">
+                        {row.newApplications !== undefined &&
+                          `${tr("jobs.unreviewedCount", locale, { count: row.newApplications })} · `}
+                        <RelativeTime iso={row.job.updatedAt} timeZone={timeZone} />
                       </p>
-                    )}
+                      {row.error && (
+                        <p role="alert" className="text-sm text-destructive">
+                          {row.error}
+                        </p>
+                      )}
+                    </div>
+                    <JobRowActions {...{ row, labels, locale, onOperate }} />
                   </li>
                 ))}
               </ul>

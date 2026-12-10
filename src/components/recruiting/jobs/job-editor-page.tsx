@@ -3,11 +3,27 @@ import { PublicFormEditor } from "@/components/recruiting/jobs/public-form-edito
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { Briefcase, Pause, Play, Users } from "lucide-react";
+import { toast } from "sonner";
 import {
-  JobEditor,
+  ConfirmAction,
+  JobDataSection,
+  JobStagesSection,
+  JobTeamSection,
+  type EditCommand,
   type JobEditorCommand,
   type JobEditorValue,
 } from "@/components/recruiting/jobs/job-editor";
+import { atsJobs as jobsEn } from "@/locales/en/atsJobs";
+import { atsJobs as jobsEs } from "@/locales/es/atsJobs";
+import {
+  BackLink,
+  EmptyState,
+  JobStatusBadge,
+  RecruitingPageHeader,
+  TabPanel,
+  UnderlineTabs,
+} from "@/components/recruiting/recruiting-ui";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n";
@@ -35,6 +51,8 @@ function toCommand(orgId: string, command: JobEditorCommand): RecruitingJobComma
       return { ...target, action: "update", ...command.fields };
     case "open":
       return { ...target, action: "set_status", status: "open" };
+    case "pause":
+      return { ...target, action: "set_status", status: "paused" };
     case "saveStage":
       return {
         ...target,
@@ -69,10 +87,14 @@ function toCommand(orgId: string, command: JobEditorCommand): RecruitingJobComma
 type Props = {
   session: Pick<ClientSession, "user" | "profile" | "activeOrganizationId" | "memberships">;
   jobId?: string;
+  tab?: EditorTab;
+  onTabChange?: (tab: EditorTab) => void;
 };
+export type EditorTab = "data" | "team" | "stages" | "posting" | "form";
+const CIRCUIT = ["screening", "interview", "offer", "hired", "rejected"] as const;
 type Draft = { value: JobEditorValue; version?: number };
 
-export function RecruitingJobEditorPage({ session, jobId }: Props) {
+export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabChange }: Props) {
   const { lang, t } = useT();
   const labels = lang === "es" ? es : en;
   const retry = t("ats.common.retry");
@@ -97,9 +119,11 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
   const [draft, setDraft] = useState<Draft>();
   const [conflict, setConflict] = useState<Detail>();
   const [error, setError] = useState<string>();
-  const [saved, setSaved] = useState(false);
   const [revoked, setRevoked] = useState(false);
   const [needsReview, setNeedsReview] = useState(false);
+  const [postingDirty, setPostingDirty] = useState(false);
+  const [formDirty, setFormDirty] = useState(false);
+  const [statusAction, setStatusAction] = useState<"open" | "pause">();
 
   const job = detail.data;
   const baseline = {
@@ -116,8 +140,10 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
   const editable = !revoked && !!orgId && access === "edit" && (!jobId || job?.myAccess === "edit");
   useBlocker({
     shouldBlockFn: () =>
-      editable && (dirty || running.current) && !window.confirm(labels.discardDescription),
-    enableBeforeUnload: editable && (dirty || mutation.isPending),
+      editable &&
+      (dirty || postingDirty || formDirty || running.current) &&
+      !window.confirm(labels.discardDescription),
+    enableBeforeUnload: editable && (dirty || postingDirty || formDirty || mutation.isPending),
   });
 
   const back = () =>
@@ -135,21 +161,27 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
   }
   if (viewError)
     return (
-      <section className="space-y-3 rounded-lg border p-5">
-        <p role="alert">{viewError}</p>
-        {viewError === labels.error && (
-          <Button variant="outline" onClick={() => void detail.refetch()}>
-            {retry}
-          </Button>
-        )}
-        <Button variant="outline" asChild>
-          <Link to="/dashboard/recruiting/jobs" search={{ status: undefined }}>
-            {labels.back}
-          </Link>
-        </Button>
-      </section>
+      <EmptyState
+        role="alert"
+        icon={Briefcase}
+        title={viewError}
+        action={
+          <>
+            {viewError === labels.error && (
+              <Button variant="outline" onClick={() => void detail.refetch()}>
+                {retry}
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <Link to="/dashboard/recruiting/jobs" search={{ status: undefined }}>
+                {labels.back}
+              </Link>
+            </Button>
+          </>
+        }
+      />
     );
-  if (jobId && !job) return <Skeleton className="mx-auto h-72 max-w-4xl" />;
+  if (jobId && !job) return <Skeleton className="h-72 w-full" />;
 
   function project(confirmed: Detail) {
     return {
@@ -173,7 +205,6 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
   async function handle(command: JobEditorCommand) {
     if (!editable || running.current || needsReview) return;
     running.current = true;
-    setSaved(false);
     setError(undefined);
     const input = toCommand(
       orgId,
@@ -189,6 +220,32 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
         return;
       }
       if (command.type === "create") {
+        // Suggested circuit, editable later. A failure leaves the vacancy with what was saved.
+        let version = result.job.version;
+        let complete = true;
+        for (const type of CIRCUIT) {
+          try {
+            const step = await mutation.mutateAsync({
+              orgId,
+              action: "save_stage",
+              jobId: result.job.id,
+              expectedVersion: version,
+              stageId: null,
+              name: t(`atsUi.stages.${type}`),
+              type,
+            });
+            if (step.kind !== "ok") {
+              complete = false;
+              break;
+            }
+            version = step.job.version;
+          } catch {
+            complete = false;
+            break;
+          }
+        }
+        if (complete) toast.success(t("atsUi.editor.created"));
+        else toast.warning(t("atsUi.editor.circuitPartial"));
         await navigate({
           to: "/dashboard/recruiting/jobs/$jobId/edit",
           params: { jobId: result.job.id },
@@ -197,6 +254,13 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
         });
         return;
       }
+      toast.success(
+        command.type === "setTeam" || command.type === "removeTeam"
+          ? t("atsUi.editor.teamSaved")
+          : command.type === "saveStage" || command.type === "reorderStages"
+            ? t("atsUi.editor.stageSaved")
+            : t("atsUi.common.saved"),
+      );
       if (command.type === "update") setDraft(undefined);
       else {
         setDraft((previous) =>
@@ -205,7 +269,6 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
             : previous,
         );
       }
-      setSaved(true);
     } catch (cause) {
       const code = peopleErrorCode(cause);
       if (code === "forbidden" || code === "not_found") setRevoked(true);
@@ -221,67 +284,209 @@ export function RecruitingJobEditorPage({ session, jobId }: Props) {
     else setError(labels.conflict);
   }
 
+  const snapshot = job ? project(job) : undefined;
+  const conflictSnapshot = conflict ? project(conflict) : undefined;
+  const blocked = !editable || mutation.isPending || Boolean(conflict);
+  const dispatch = (command: EditCommand) => {
+    if (!snapshot || blocked) return;
+    void handle({ ...command, jobId: snapshot.job.id, expectedVersion: snapshot.version });
+  };
+  const sectionProps = {
+    locale: lang,
+    snapshot,
+    editable,
+    pending: mutation.isPending,
+    blocked,
+    dispatch,
+  };
+  const status = job?.status;
+  const tabs = (
+    [
+      { id: "data", label: t("atsUi.editor.tabs.data") },
+      { id: "team", label: t("atsUi.editor.tabs.team") },
+      { id: "stages", label: t("atsUi.editor.tabs.stages") },
+      { id: "posting", label: t("atsUi.editor.tabs.posting") },
+      { id: "form", label: t("atsUi.editor.tabs.form") },
+    ] as const
+  ).filter((entry) => job || entry.id === "data");
+  const current = job ? tab : "data";
+
   return (
-    <>
+    <section className="space-y-6 pb-20 lg:pb-0">
+      <RecruitingPageHeader
+        back={
+          <BackLink to="/dashboard/recruiting/jobs" search={{ status: undefined }}>
+            {t("atsUi.editor.backToJobs")}
+          </BackLink>
+        }
+        title={job ? job.title : t("atsUi.editor.newTitle")}
+        size={job ? "md" : "lg"}
+        subtitle={
+          job && status ? t(`atsUi.editor.status.${status}`) : t("atsUi.editor.newSubtitle")
+        }
+        badges={
+          job &&
+          status && (
+            <JobStatusBadge
+              status={status}
+              label={(lang === "es" ? jobsEs : jobsEn).statuses[status]}
+            />
+          )
+        }
+        actions={
+          job && (
+            <>
+              <Button asChild variant="outline">
+                <Link
+                  to="/dashboard/recruiting/jobs/$jobId/applications"
+                  params={{ jobId: job.id }}
+                  search={{ stageId: undefined, status: undefined, view: undefined }}
+                >
+                  <Users aria-hidden="true" />
+                  {t("atsUi.editor.applications")}
+                </Link>
+              </Button>
+              {editable && status === "open" && (
+                <Button
+                  variant="outline"
+                  disabled={blocked}
+                  onClick={() => setStatusAction("pause")}
+                >
+                  <Pause aria-hidden="true" />
+                  {t("atsUi.editor.pause")}
+                </Button>
+              )}
+              {editable && (status === "draft" || status === "paused") && (
+                <Button
+                  disabled={blocked || dirty}
+                  title={dirty ? t("atsUi.editor.saveFirst") : undefined}
+                  onClick={() => setStatusAction("open")}
+                >
+                  <Play aria-hidden="true" />
+                  {labels.open}
+                </Button>
+              )}
+            </>
+          )
+        }
+      />
+      {editable && dirty && (status === "draft" || status === "paused") && (
+        <p className="text-sm text-muted-foreground">{t("atsUi.editor.saveFirst")}</p>
+      )}
       {needsReview && !conflict && (
         <Button variant="outline" onClick={() => void refreshConflict()}>
           {retry}
         </Button>
       )}
-      <JobEditor
-        locale={lang}
-        value={value}
-        snapshot={job ? project(job) : undefined}
-        conflict={conflict ? project(conflict) : undefined}
-        members={job?.candidates.map(({ userId, displayName }) => ({ userId, label: displayName }))}
-        editable={editable}
-        canManageTeam={editable}
-        canOpen={editable}
-        pending={mutation.isPending}
-        saved={saved}
-        error={error}
-        dirty={dirty}
-        onChange={(next) => {
-          setDraft((previous) => ({
-            value: next,
-            version: previous?.version ?? job?.version,
-          }));
-          setSaved(false);
+      {job && (
+        <UnderlineTabs
+          tabs={tabs}
+          value={current}
+          onChange={(next) => onTabChange?.(next)}
+          label={job.title}
+          idPrefix="job-editor"
+        />
+      )}
+      <TabPanel id="data" idPrefix="job-editor" active={current === "data"}>
+        <JobDataSection
+          locale={lang}
+          value={value}
+          snapshot={snapshot}
+          editable={editable}
+          dirty={dirty}
+          pending={mutation.isPending}
+          blocked={blocked}
+          error={error}
+          conflict={conflictSnapshot}
+          onChange={(next) => {
+            setDraft((previous) => ({
+              value: next,
+              version: previous?.version ?? job?.version,
+            }));
+          }}
+          onSave={(fields) => {
+            if (snapshot) dispatch({ type: "update", fields });
+            else
+              void handle({
+                type: "create",
+                fields: { ...fields, appliedStageName: t("atsUi.stages.applied") },
+              });
+          }}
+          onReviewConflict={(reviewed) => {
+            setDraft((previous) =>
+              previous ? { ...previous, version: reviewed.version } : previous,
+            );
+            setConflict(undefined);
+            setNeedsReview(false);
+            setError(undefined);
+          }}
+        />
+      </TabPanel>
+      {job && (
+        <>
+          <TabPanel id="team" idPrefix="job-editor" active={current === "team"}>
+            <JobTeamSection
+              {...sectionProps}
+              members={job.candidates.map(({ userId, displayName }) => ({
+                userId,
+                label: displayName,
+              }))}
+            />
+          </TabPanel>
+          <TabPanel id="stages" idPrefix="job-editor" active={current === "stages"}>
+            <JobStagesSection {...sectionProps} />
+          </TabPanel>
+          <TabPanel id="posting" idPrefix="job-editor" active={current === "posting"}>
+            {editable ? (
+              <PostingEditor
+                key={job.id}
+                orgId={orgId}
+                jobId={job.id}
+                userId={session.user.id}
+                orgSlug={
+                  session.memberships.find((member) => member.organizationId === orgId)
+                    ?.organizationSlug
+                }
+                defaultTitle={job.title}
+                canPublish={job.status === "open"}
+                jobStatus={job.status}
+                canConfigure={isOrgAdmin}
+                onDirtyChange={setPostingDirty}
+                onGoToForm={() => onTabChange?.("form")}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">{labels.readOnly}</p>
+            )}
+          </TabPanel>
+          <TabPanel id="form" idPrefix="job-editor" active={current === "form"}>
+            {editable ? (
+              <PublicFormEditor
+                key={`form-${job.id}`}
+                orgId={orgId}
+                jobId={job.id}
+                userId={session.user.id}
+                onDirtyChange={setFormDirty}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">{labels.readOnly}</p>
+            )}
+          </TabPanel>
+        </>
+      )}
+      <ConfirmAction
+        open={Boolean(statusAction)}
+        onOpenChange={(open) => !open && setStatusAction(undefined)}
+        title={statusAction === "pause" ? t("atsUi.editor.pause") : labels.open}
+        description={
+          statusAction === "pause" ? t("atsUi.editor.pauseDescription") : labels.confirmOpen
+        }
+        action={statusAction === "pause" ? t("atsUi.editor.pause") : labels.open}
+        cancel={labels.cancel}
+        onConfirm={() => {
+          if (statusAction) dispatch({ type: statusAction });
+          setStatusAction(undefined);
         }}
-        onCommand={(command) => void handle(command)}
-        onReviewConflict={(reviewed) => {
-          setDraft((previous) =>
-            previous ? { ...previous, version: reviewed.version } : previous,
-          );
-          setConflict(undefined);
-          setNeedsReview(false);
-          setError(undefined);
-        }}
-        onBack={back}
       />
-      {job && editable && (
-        <PostingEditor
-          key={job.id}
-          orgId={orgId}
-          jobId={job.id}
-          userId={session.user.id}
-          orgSlug={
-            session.memberships.find((member) => member.organizationId === orgId)?.organizationSlug
-          }
-          defaultTitle={job.title}
-          canPublish={job.status === "open"}
-          jobStatus={job.status}
-          canConfigure={isOrgAdmin}
-        />
-      )}
-      {job && editable && (
-        <PublicFormEditor
-          key={`form-${job.id}`}
-          orgId={orgId}
-          jobId={job.id}
-          userId={session.user.id}
-        />
-      )}
-    </>
+    </section>
   );
 }

@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, Plus } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   AlertDialog,
@@ -104,7 +111,9 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         },
       }),
     onSuccess: async () => {
+      toast.success(t("atsUi.common.saved"));
       setSaved(true);
+      toast.success(t("atsUi.common.saved"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["recruiting-settings", orgId] }),
         // The jobs list and the posting editor read whether the portal is on from here.
@@ -143,8 +152,13 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
       )}
       <SwitchRow
         id={`${prefix}-apply`}
+        indent
         label={t("ats.settings.apply")}
-        hint={t("ats.settings.applyHint")}
+        hint={
+          value.publicCareersEnabled
+            ? t("atsUi.settings.applyHint")
+            : t("atsUi.settings.dependsOnPortal")
+        }
         checked={value.publicCareersEnabled && value.publicApplyEnabled}
         disabled={!value.publicCareersEnabled}
         onChange={toggle("publicApplyEnabled")}
@@ -205,10 +219,17 @@ function SwitchRow(props: {
   hint: string;
   checked: boolean;
   disabled?: boolean;
+  indent?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div
+      className={
+        props.indent
+          ? "ml-4 flex items-start justify-between gap-4 border-l-2 pl-4"
+          : "flex items-start justify-between gap-4"
+      }
+    >
       <div className="space-y-1">
         <Label htmlFor={props.id}>{props.label}</Label>
         <p id={`${props.id}-hint`} className="text-xs text-muted-foreground">
@@ -275,6 +296,7 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
         },
       }),
     onSuccess: async () => {
+      toast.success(t("atsUi.common.saved"));
       setDraft(undefined);
       setSaved(true);
       await queryClient.invalidateQueries({
@@ -308,65 +330,83 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
             if (valid && !save.isPending) save.mutate();
           }}
         >
-          <ol className="grid gap-3">
+          <ol className="grid gap-2">
             {value.map((row, index) => {
               const id = `${prefix}-${row.code}`;
               return (
-                <li key={row.code} className="grid gap-2 rounded-md border p-3">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor={`${id}-label`}>
-                      {row.builtin ? builtinLabels[row.code] : t("ats.settings.customReason")}
-                    </Label>
-                    <Input
-                      id={`${id}-label`}
-                      maxLength={120}
-                      required={!row.builtin}
-                      placeholder={row.builtin ? builtinLabels[row.code] : undefined}
-                      value={row.label}
-                      onChange={(event) =>
-                        change(
-                          value.map((entry, at) =>
-                            at === index ? { ...entry, label: event.target.value } : entry,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        id={`${id}-active`}
-                        checked={row.code === "other" || row.active}
-                        disabled={row.code === "other"}
-                        onCheckedChange={(active) =>
-                          change(
-                            value.map((entry, at) => (at === index ? { ...entry, active } : entry)),
-                          )
-                        }
-                      />
-                      <Label htmlFor={`${id}-active`}>{t("ats.settings.reasonActive")}</Label>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={index === 0}
-                      onClick={() => move(index, -1)}
-                    >
-                      <ArrowUp aria-hidden="true" />
-                      {t("ats.publicForm.moveUp")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={index === value.length - 1}
-                      onClick={() => move(index, 1)}
-                    >
-                      <ArrowDown aria-hidden="true" />
-                      {t("ats.publicForm.moveDown")}
-                    </Button>
-                  </div>
+                <li
+                  key={row.code}
+                  className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2"
+                >
+                  <Input
+                    id={`${id}-label`}
+                    aria-label={t("atsUi.settings.reasonName")}
+                    className="min-w-0 flex-1"
+                    maxLength={120}
+                    required={!row.builtin}
+                    placeholder={
+                      row.builtin ? builtinLabels[row.code] : t("ats.settings.customReason")
+                    }
+                    value={row.label}
+                    onChange={(event) =>
+                      change(
+                        value.map((entry, at) =>
+                          at === index ? { ...entry, label: event.target.value } : entry,
+                        ),
+                      )
+                    }
+                  />
+                  {row.builtin && (
+                    <span className="hidden text-xs text-muted-foreground sm:inline">
+                      {t("atsUi.settings.builtIn")}
+                    </span>
+                  )}
+                  <Switch
+                    id={`${id}-active`}
+                    aria-label={t("atsUi.settings.reasonActive", {
+                      name:
+                        row.label ||
+                        (row.builtin ? builtinLabels[row.code] : t("ats.settings.customReason")),
+                    })}
+                    checked={row.code === "other" || row.active}
+                    disabled={row.code === "other"}
+                    onCheckedChange={(active) =>
+                      change(
+                        value.map((entry, at) => (at === index ? { ...entry, active } : entry)),
+                      )
+                    }
+                  />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("atsUi.settings.reasonActions", {
+                          name:
+                            row.label ||
+                            (row.builtin
+                              ? builtinLabels[row.code]
+                              : t("ats.settings.customReason")),
+                        })}
+                      >
+                        <Ellipsis aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem disabled={index === 0} onSelect={() => move(index, -1)}>
+                        <ArrowUp aria-hidden="true" />
+                        {t("atsUi.settings.moveUp")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={index === value.length - 1}
+                        onSelect={() => move(index, 1)}
+                      >
+                        <ArrowDown aria-hidden="true" />
+                        {t("atsUi.settings.moveDown")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </li>
               );
             })}

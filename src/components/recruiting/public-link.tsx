@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { Copy, ExternalLink } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Copy, ExternalLink, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -107,36 +108,46 @@ export function PublicLinkField({ label, path }: { label: string; path: string }
 }
 
 /**
- * The careers portal address (on) or how to turn it on (off). `settingsHref` only for owners and
- * admins, who can change the setting.
+ * The careers portal address in one compact line (on), or a notice with "Activar portal" for
+ * owners and admins (off), who can change the setting.
  */
 export function CareersPortalNotice({
   links,
   canConfigure,
-  settingsHref = "/dashboard/settings#recruiting",
 }: {
   links: RecruitingPublicLinks;
   canConfigure: boolean;
-  settingsHref?: string;
 }) {
   const { t } = useT();
   if (links.publicCareersEnabled) {
+    const path = careersPath(links.orgSlug);
     return (
-      <div className="grid gap-1.5 rounded-lg border p-4">
-        <PublicLinkField label={t("ats.links.careersUrl")} path={careersPath(links.orgSlug)} />
-        <p className="text-xs text-muted-foreground">{t("ats.links.careersEmptyHint")}</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-2.5 text-sm">
+        <Globe className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="font-medium">{t("atsUi.jobs.portalOn")}</span>
+        <code
+          className="min-w-0 flex-1 select-all truncate text-muted-foreground"
+          title={t("ats.links.careersEmptyHint")}
+        >
+          {absoluteUrl(path)}
+        </code>
+        <PublicLinkActions path={path} name={t("ats.links.careersUrl")} compact />
       </div>
     );
   }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4 text-sm">
-      <p className="text-muted-foreground">
-        {t("ats.links.careersOff")}{" "}
-        {canConfigure ? t("ats.links.careersOffAdmin") : t("ats.links.careersOffMember")}
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed bg-card px-4 py-3 text-sm">
+      <p className="flex items-center gap-2 text-muted-foreground">
+        <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>
+          {t("atsUi.jobs.portalOff")} {!canConfigure && t("atsUi.jobs.portalOffMember")}
+        </span>
       </p>
       {canConfigure && (
         <Button asChild variant="outline" size="sm">
-          <a href={settingsHref}>{t("ats.links.goToSettings")}</a>
+          <Link to="/dashboard/settings" hash="recruiting">
+            {t("atsUi.jobs.enablePortal")}
+          </Link>
         </Button>
       )}
     </div>
