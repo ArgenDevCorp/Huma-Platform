@@ -150,6 +150,7 @@ returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
 begin
+  perform private.require_access(p_org, array['recruiting']::public.app_module[], 'view');
   perform private.recruiting_require_settings_admin(p_org);
   return jsonb_build_object(
     'pilotEnabled', exists (select 1 from private.recruiting_settings s where s.organization_id = p_org and s.enabled),
@@ -186,6 +187,7 @@ as $$
 declare
   v_settings private.recruiting_settings;
 begin
+  perform private.require_access(p_org, array['recruiting']::public.app_module[], 'view');
   perform private.recruiting_require_api_admin(p_org);
   if p_enabled is null then
     raise exception 'invalid' using errcode = '22023';
@@ -219,6 +221,7 @@ declare
   v_id uuid;
   v_expires timestamptz;
 begin
+  perform private.require_access(p_org, array['recruiting']::public.app_module[], 'view');
   perform private.recruiting_require_api_admin(p_org);
   if not private.recruiting_api_is_enabled(p_org) then
     raise exception 'api_disabled' using errcode = 'P0001';
@@ -259,6 +262,7 @@ as $$
 declare
   v_target private.recruiting_api_credentials;
 begin
+  perform private.require_access(p_org, array['recruiting']::public.app_module[], 'view');
   perform private.recruiting_require_api_admin(p_org);
   select c.* into v_target from private.recruiting_api_credentials c
   where (c.organization_id, c.id) = (p_org, p_credential)
