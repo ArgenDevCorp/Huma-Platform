@@ -4,6 +4,7 @@ export default {
     description: "Exits in progress with their exit checklist and pending tasks per person.",
   },
   pageTitle: "OFFBOARDING",
+  notInList: "This person has no exit in progress. Pick a person from the list.",
   step: {
     completeAria: "Complete {title}",
     assign: "Assign",

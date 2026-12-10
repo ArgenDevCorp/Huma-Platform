@@ -72,6 +72,15 @@ export function toPayrollPerson(row: RosterRow, today: string): PayrollPerson {
   };
 }
 
+/** In the Onboarding screen's list (design rule 1.6): stage onboarding or upcoming hire. */
+export const inOnboardingList = (p: Pick<PayrollPerson, "stage" | "lifecycle">) =>
+  p.stage === "onboarding" || p.lifecycle === "Próximo ingreso";
+
+/** In the Offboarding screen's list (rule 1.6): an exit date, and leaving or stage offboarding. */
+export const inOffboardingList = (
+  p: Pick<PayrollPerson, "stage" | "lifecycle"> & { exitDate?: string | null },
+) => Boolean(p.exitDate) && (p.lifecycle === "En proceso de baja" || p.stage === "offboarding");
+
 /** Were they on the payroll on that date? (already joined and not yet gone) */
 export const activeOn = (p: PayrollPerson, date: string) =>
   p.lifecycle !== "Próximo ingreso" && p.joined <= date && (!p.exitDate || p.exitDate > date);

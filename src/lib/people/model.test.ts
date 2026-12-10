@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildPayrollModel, deriveLifecycle, toPayrollPerson } from "./model";
+import {
+  buildPayrollModel,
+  deriveLifecycle,
+  inOffboardingList,
+  inOnboardingList,
+  toPayrollPerson,
+} from "./model";
 import { demoRoster } from "./test-fixtures";
 import type { EmployeeStage, Lifecycle, RosterRow } from "./types";
 
@@ -81,5 +87,22 @@ describe("buildPayrollModel leads", () => {
     expect(byId.get("C-03")!.lead).toBe("—");
     const names = new Set(m.all.map((p) => p.name));
     for (const p of m.all) if (p.lead !== "—") expect(names.has(p.lead), p.id).toBe(true);
+  });
+});
+
+describe("module lists (profile 'Abrir' and ?person=)", () => {
+  const person = (over: Partial<RosterRow>) => toPayrollPerson(row(over), TODAY);
+  it("lists onboarding and upcoming hires in Onboarding, not active employees", () => {
+    expect(inOnboardingList(person({ stage: "onboarding", hireDate: "2026-11-20" }))).toBe(true);
+    expect(inOnboardingList(person({ stage: "upcoming_hire", hireDate: "2026-12-20" }))).toBe(true);
+    expect(
+      inOnboardingList(person({ stage: "active", hireDate: "2025-01-01", exitDate: null })),
+    ).toBe(false);
+  });
+  it("lists people leaving in Offboarding, not active ones or completed exits", () => {
+    expect(inOffboardingList(person({ stage: "offboarding", exitDate: "2026-12-20" }))).toBe(true);
+    expect(inOffboardingList(person({ stage: "active", exitDate: "2026-12-20" }))).toBe(true);
+    expect(inOffboardingList(person({ stage: "active", exitDate: null }))).toBe(false);
+    expect(inOffboardingList(person({ stage: "exited", exitDate: "2026-11-01" }))).toBe(false);
   });
 });

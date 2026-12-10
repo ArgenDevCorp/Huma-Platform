@@ -71,6 +71,7 @@ import {
 } from "@/lib/people/hooks";
 import { usePeopleActions } from "@/lib/people/actions";
 import { checklistsQueryOptions } from "@/lib/people/queries";
+import { inOnboardingList } from "@/lib/people/model";
 import { peopleErrorCode, type ChecklistRow, type ChecklistState } from "@/lib/people/types";
 import { addDays } from "@/lib/org-today";
 import {
@@ -564,27 +565,25 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   // Onboarding list (design rule 1.6): stage onboarding or upcoming hire.
   const rawHires = useMemo(
     () =>
-      model.all
-        .filter((p) => p.stage === "onboarding" || p.lifecycle === "Próximo ingreso")
-        .map((p) => ({
-          id: p.id,
-          name: p.name,
-          role: p.role,
-          area: p.dept,
-          joinedIso: p.joined,
-          joined: p.joined.split("-").reverse().join("/"),
-          managerId: p.managerId,
-          progress: 0,
-          stepsDone: 0,
-          stepsTotal: 0,
-          nextAction: "",
-          owner: p.lead,
-          initials: p.name
-            .split(" ")
-            .map((w) => w[0])
-            .slice(0, 2)
-            .join(""),
-        })),
+      model.all.filter(inOnboardingList).map((p) => ({
+        id: p.id,
+        name: p.name,
+        role: p.role,
+        area: p.dept,
+        joinedIso: p.joined,
+        joined: p.joined.split("-").reverse().join("/"),
+        managerId: p.managerId,
+        progress: 0,
+        stepsDone: 0,
+        stepsTotal: 0,
+        nextAction: "",
+        owner: p.lead,
+        initials: p.name
+          .split(" ")
+          .map((w) => w[0])
+          .slice(0, 2)
+          .join(""),
+      })),
     [model.all],
   );
   const [loadedId, setLoadedId] = useState("");
@@ -601,7 +600,16 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   const [linkDialogFor, setLinkDialogFor] = useState<string | null>(null);
   const checklistRef = useRef<HTMLDivElement | null>(null);
 
-  const currentId = rawHires.find((h) => h.id === selectedHire)?.id ?? rawHires[0]?.id ?? "";
+  const { person: targetPerson } = Route.useSearch();
+  // A link to someone who is not in the list (e.g. an active employee, from the profile): say
+  // so and select nobody, instead of silently showing the first hire's checklist.
+  const targetMissing =
+    Boolean(targetPerson) &&
+    !selectedHire &&
+    !rawHires.some((h) => h.id === targetPerson || h.name === targetPerson);
+  const currentId = targetMissing
+    ? ""
+    : (rawHires.find((h) => h.id === selectedHire)?.id ?? rawHires[0]?.id ?? "");
 
   // ---- Checklist persistence -------------------------------------------------------------
   // Only user edits are saved (never the load itself), debounced, one save at a time, with the
@@ -805,7 +813,6 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
       60,
     );
   };
-  const { person: targetPerson } = Route.useSearch();
   useEffect(() => {
     // New links pass the employee id; old links passed the name.
     const hit =
@@ -952,6 +959,15 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
             </Button>
           </div>
         </div>
+
+        {targetMissing && (
+          <p
+            role="status"
+            className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground"
+          >
+            {t("onboarding.notInList")}
+          </p>
+        )}
 
         {/* KPIs */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
