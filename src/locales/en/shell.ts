@@ -26,6 +26,9 @@ export default {
     documentDeclinedBody: "{name} rejected “{document}”.",
     payslipBatchSentTitle: "Payslips sent",
     payslipBatchSentBody: "{label}: {dispatched} sent, {failed} failed.",
+    recruitingApplyPausedTitle: "Careers portal applications paused",
+    recruitingApplyPausedBody: "Applications from the careers portal are paused until {date} after an unusual volume. Review it in Settings → Recruiting.",
+    recruitingApplyPausedBodyNoDate: "Applications from the careers portal are paused after an unusual volume. Review it in Settings → Recruiting.",
     onboardingAttention: {
       title: "Onboarding: needs attention",
       checkIn: "Some onboarding check-ins need attention",

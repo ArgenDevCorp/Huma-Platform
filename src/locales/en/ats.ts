@@ -157,6 +157,10 @@ export default {
     retentionHint:
       "People with no active application and no hire are deleted after this period from their last change. Empty: {days} days.",
     retentionInvalid: "Enter a number of days from 30 to 3650, or leave it empty.",
+    applyPaused:
+      "Applications from the careers portal are paused until {date} after an unusual volume of requests. If you expected it, you can resume them now.",
+    applyResume: "Resume applications",
+    applyResumed: "Applications resumed.",
     saveError: "The changes could not be saved. Try again.",
     saved: "Changes saved.",
     save: "Save",

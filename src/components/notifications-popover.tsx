@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, FileSignature, FileX, HeartPulse, Receipt } from "lucide-react";
+import {
+  CalendarClock,
+  FileSignature,
+  FileX,
+  HeartPulse,
+  Receipt,
+  ShieldAlert,
+} from "lucide-react";
 import { clear, markAllRead, markRead, useNotifications } from "@/lib/notification-store";
 import { Bell, Cake, CalendarPlus, ClipboardCheck, GraduationCap, UserPlus, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -121,6 +128,17 @@ const SERVER_KINDS: Record<
           ? t("shell.notifications.onboardingAttention.noBuddy", { name })
           : t("shell.notifications.onboardingAttention.checkIn"),
     to: "/dashboard/onboarding-health",
+  }),
+  // ATS: owners/admins only (module admin). Never says which threshold tripped.
+  recruiting_apply_paused: (n, _name, t) => ({
+    icon: ShieldAlert,
+    title: t("shell.notifications.recruitingApplyPausedTitle"),
+    body: n.params.pausedUntil
+      ? t("shell.notifications.recruitingApplyPausedBody", {
+          date: new Date(n.params.pausedUntil).toLocaleString(),
+        })
+      : t("shell.notifications.recruitingApplyPausedBodyNoDate"),
+    to: "/dashboard/settings#recruiting",
   }),
 };
 

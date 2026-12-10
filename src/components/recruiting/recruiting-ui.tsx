@@ -8,6 +8,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowLeft, Search, type LucideIcon } from "lucide-react";
 import { PageTitle } from "@/components/page-title";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -434,6 +435,37 @@ export function TabPanel({
       hidden={!active}
     >
       {children}
+    </div>
+  );
+}
+
+/**
+ * Save model of Selección: a form that keeps a draft (editor tabs, settings) saves with this
+ * sticky "Guardar cambios" bar, enabled only with unsaved changes, and confirms with a toast;
+ * discrete actions (team members, moves, status) apply at once and confirm with a toast.
+ */
+export function SaveBar({
+  dirty,
+  pending,
+  disabled,
+  label,
+  hint,
+  extra,
+}: {
+  dirty: boolean;
+  pending?: boolean;
+  disabled?: boolean;
+  label: string;
+  hint?: string;
+  extra?: ReactNode;
+}) {
+  return (
+    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
+      {hint && <p className="mr-auto text-sm text-muted-foreground">{hint}</p>}
+      {extra}
+      <Button type="submit" disabled={disabled || pending || !dirty}>
+        {label}
+      </Button>
     </div>
   );
 }

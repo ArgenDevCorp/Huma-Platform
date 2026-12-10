@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
 import { PublicLinkField } from "@/components/recruiting/public-link";
+import { SaveBar } from "@/components/recruiting/recruiting-ui";
 import { careersPath } from "@/lib/recruiting/public-links";
 import {
   listRejectionReasonsFn,
@@ -33,6 +34,7 @@ import {
   deleteRecruitingSubjectFn,
   exportRecruitingSubjectFn,
   getRecruitingSettingsFn,
+  resumePublicApplyFn,
   saveRecruitingSettingsFn,
   type RecruitingSettings,
 } from "@/lib/recruiting-settings.functions";
@@ -90,14 +92,15 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
   const { t } = useT();
   const prefix = useId();
   const queryClient = useQueryClient();
-  const [value, setValue] = useState({
+  const saved = {
     publicCareersEnabled: initial.publicCareersEnabled,
     publicApplyEnabled: initial.publicApplyEnabled,
     rejectionMailEnabled: initial.rejectionMailEnabled,
     interviewMailEnabled: initial.interviewMailEnabled,
     retentionDays: initial.retentionDays === null ? "" : String(initial.retentionDays),
-  });
-  const [saved, setSaved] = useState(false);
+  };
+  const [value, setValue] = useState(saved);
+  const dirty = JSON.stringify(value) !== JSON.stringify(saved);
   const days = value.retentionDays.trim() === "" ? null : Number(value.retentionDays);
   const daysValid = days === null || (Number.isInteger(days) && days >= 30 && days <= 3650);
   const save = useMutation({
@@ -113,7 +116,6 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         },
       }),
     onSuccess: async () => {
-      setSaved(true);
       toast.success(t("atsUi.common.saved"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["recruiting-settings", orgId] }),
@@ -130,7 +132,6 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
       | "interviewMailEnabled",
   ) =>
     function onChange(checked: boolean) {
-      setSaved(false);
       setValue((current) => ({ ...current, [key]: checked }));
     };
 
@@ -170,6 +171,7 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         disabled={!value.publicCareersEnabled}
         onChange={toggle("publicApplyEnabled")}
       />
+      {initial.publicApplyPausedUntil && <PublicApplyPause orgId={orgId} until={initial.publicApplyPausedUntil} />}
       <SwitchRow
         id={`${prefix}-mail`}
         label={t("ats.settings.rejectionMail")}
@@ -204,10 +206,9 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
           aria-describedby={`${prefix}-retention-hint`}
           aria-invalid={!daysValid}
           value={value.retentionDays}
-          onChange={(event) => {
-            setSaved(false);
-            setValue((current) => ({ ...current, retentionDays: event.target.value }));
-          }}
+          onChange={(event) =>
+            setValue((current) => ({ ...current, retentionDays: event.target.value }))
+          }
         />
         <p id={`${prefix}-retention-hint`} className="text-xs text-muted-foreground">
           {t("ats.settings.retentionHint", { days: String(initial.defaultRetentionDays) })}
@@ -223,17 +224,49 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
           {t("ats.settings.saveError")}
         </p>
       )}
-      {saved && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("ats.settings.saved")}
-        </p>
-      )}
-      <div>
-        <Button type="submit" disabled={save.isPending || !daysValid}>
-          {t("ats.settings.save")}
-        </Button>
-      </div>
+      <SaveBar
+        dirty={dirty}
+        pending={save.isPending}
+        disabled={!daysValid}
+        label={save.isPending ? t("atsUi.common.saving") : t("atsUi.common.saveChanges")}
+        hint={dirty ? t("atsUi.common.unsaved") : undefined}
+      />
     </form>
+  );
+}
+
+/** Public applications paused by the abuse protection: owners and admins can resume them. */
+function PublicApplyPause({ orgId, until }: { orgId: string; until: string }) {
+  const { t, lang } = useT();
+  const queryClient = useQueryClient();
+  const resume = useMutation({
+    mutationFn: () => resumePublicApplyFn({ data: { orgId } }),
+    onSuccess: async () => {
+      toast.success(t("ats.settings.applyResumed"));
+      await queryClient.invalidateQueries({ queryKey: ["recruiting-settings", orgId] });
+    },
+    onError: () => toast.error(t("ats.settings.saveError")),
+  });
+  const date = new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(until));
+  return (
+    <div
+      role="status"
+      className="ml-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+    >
+      <p className="min-w-0 flex-1">{t("ats.settings.applyPaused", { date })}</p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={resume.isPending}
+        onClick={() => resume.mutate()}
+      >
+        {t("ats.settings.applyResume")}
+      </Button>
+    </div>
   );
 }
 
@@ -287,7 +320,6 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
     retry: false,
   });
   const [draft, setDraft] = useState<DraftReason[]>();
-  const [saved, setSaved] = useState(false);
   const toDraft = (rows: readonly RejectionReason[]): DraftReason[] =>
     rows.map((row) => ({
       code: row.code,
@@ -296,10 +328,9 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
       builtin: row.builtin,
     }));
   const value = draft ?? toDraft(reasons.data ?? []);
-  const change = (next: DraftReason[]) => {
-    setSaved(false);
-    setDraft(next);
-  };
+  const change = (next: DraftReason[]) => setDraft(next);
+  const dirty =
+    draft !== undefined && JSON.stringify(draft) !== JSON.stringify(toDraft(reasons.data ?? []));
   const move = (index: number, offset: number) => {
     const next = [...value];
     const [row] = next.splice(index, 1);
@@ -322,7 +353,6 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
     onSuccess: async () => {
       toast.success(t("atsUi.common.saved"));
       setDraft(undefined);
-      setSaved(true);
       await queryClient.invalidateQueries({
         queryKey: recruitingApplicationKeys.rejectionReasons(orgId),
       });
@@ -457,14 +487,13 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
               {t("ats.settings.saveError")}
             </p>
           )}
-          {saved && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("ats.settings.saved")}
-            </p>
-          )}
-          <Button type="submit" disabled={save.isPending || !valid}>
-            {t("ats.settings.saveReasons")}
-          </Button>
+          <SaveBar
+            dirty={dirty}
+            pending={save.isPending}
+            disabled={!valid}
+            label={save.isPending ? t("atsUi.common.saving") : t("ats.settings.saveReasons")}
+            hint={dirty ? t("atsUi.common.unsaved") : undefined}
+          />
         </form>
       )}
     </section>

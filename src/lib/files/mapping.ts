@@ -157,6 +157,10 @@ export function toOrgNotificationRow(
       dispatched: num(p.dispatched),
       failed: num(p.failed),
       reason: kind === "onboarding_attention" && reason ? reason : undefined,
+      pausedUntil:
+        typeof p.pausedUntil === "string" && !Number.isNaN(Date.parse(p.pausedUntil))
+          ? p.pausedUntil
+          : undefined,
     },
     createdAt: String(r.created_at),
     read: state?.read_at != null,

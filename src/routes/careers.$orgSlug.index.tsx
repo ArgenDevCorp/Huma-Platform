@@ -1,26 +1,29 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { CareersNotFound, CareersShell } from "@/components/recruiting/careers/careers-layout";
-import { getCareerPostings } from "@/lib/recruiting-careers.functions";
+import { getCareersPortal } from "@/lib/recruiting-careers.functions";
 import { translate, useT } from "@/lib/i18n";
 import { closingDay, formatPostingDate } from "@/lib/recruiting/posting-dates";
 
 export const Route = createFileRoute("/careers/$orgSlug/")({
   loader: async ({ params }) => {
-    const jobs = await getCareerPostings({ data: { orgSlug: params.orgSlug } });
-    if (!jobs.length) throw notFound();
-    return jobs;
+    const portal = await getCareersPortal({ data: { orgSlug: params.orgSlug } });
+    // 404 only for an unknown or disabled company; an enabled portal without postings is a
+    // normal page (200) with the empty state.
+    if (!portal.enabled) throw notFound();
+    return portal.jobs;
   },
   head: ({ loaderData }) => ({
     meta: [
       {
-        title: `${translate("ats.careers.openings")} · ${loaderData?.[0]?.org_name ?? translate("ats.careers.portal")}`,
+        title: loaderData?.length
+          ? `${translate("ats.careers.openings")} · ${loaderData[0].org_name}`
+          : translate("ats.careers.portal"),
       },
     ],
   }),
   component: CareerPostings,
-  // Same answer for an unknown company and one without postings (existence is not revealed).
-  notFoundComponent: () => <CareersEmpty />,
+  notFoundComponent: () => <CareersNotFound />,
 });
 
 function CareersEmpty() {
@@ -39,6 +42,7 @@ function CareerPostings() {
   const jobs = Route.useLoaderData();
   const { orgSlug } = Route.useParams();
   const { t, lang } = useT();
+  if (!jobs.length) return <CareersEmpty />;
   const date = (iso: string, timeZone: string) => formatPostingDate(new Date(iso), lang, timeZone);
   return (
     <CareersShell company={jobs[0]?.org_name}>

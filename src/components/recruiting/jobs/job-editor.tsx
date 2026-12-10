@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { InitialsAvatar, ToneBadge } from "@/components/recruiting/recruiting-ui";
+import { InitialsAvatar, SaveBar, ToneBadge } from "@/components/recruiting/recruiting-ui";
 import { STAGE_TYPES, type RecruitingJobDetail } from "@/lib/recruiting/contracts";
 import { translate } from "@/lib/i18n";
 import { atsJobEditor as en } from "@/locales/en/atsJobEditor";
@@ -861,32 +861,5 @@ export function JobDataSection({
         />
       )}
     </form>
-  );
-}
-
-/** Sticky "Guardar cambios" bar shared by the editor tabs that keep a draft. */
-export function SaveBar({
-  dirty,
-  pending,
-  disabled,
-  label,
-  hint,
-  extra,
-}: {
-  dirty: boolean;
-  pending?: boolean;
-  disabled?: boolean;
-  label: string;
-  hint?: string;
-  extra?: ReactNode;
-}) {
-  return (
-    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
-      {hint && <p className="mr-auto text-sm text-muted-foreground">{hint}</p>}
-      {extra}
-      <Button type="submit" disabled={disabled || pending || !dirty}>
-        {label}
-      </Button>
-    </div>
   );
 }

@@ -159,6 +159,10 @@ export default {
     retentionHint:
       "Las personas sin postulaciones activas ni contratadas se borran pasado este plazo desde su último cambio. Vacío: {days} días.",
     retentionInvalid: "Ingresá un número de días entre 30 y 3650, o dejalo vacío.",
+    applyPaused:
+      "Pausamos las postulaciones desde el portal hasta el {date} porque llegó un volumen inusual de solicitudes. Si lo esperabas, podés reanudarlas ahora.",
+    applyResume: "Reanudar postulaciones",
+    applyResumed: "Postulaciones reanudadas.",
     saveError: "No se pudieron guardar los cambios. Volvé a intentar.",
     saved: "Cambios guardados.",
     save: "Guardar",

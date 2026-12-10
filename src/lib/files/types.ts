@@ -102,6 +102,8 @@ export const ORG_NOTIFICATION_KINDS = [
   "payslip_batch_sent",
   // B20: onboarding attention (check_in without a name; overdue_tasks / no_buddy with it).
   "onboarding_attention",
+  // ATS: public applications paused by the abuse protection (owners and admins).
+  "recruiting_apply_paused",
 ] as const;
 
 export const ONBOARDING_ATTENTION_REASONS = ["check_in", "overdue_tasks", "no_buddy"] as const;
@@ -128,6 +130,8 @@ export type OrgNotificationRow = {
     failed?: number;
     /** B20: reason of an `onboarding_attention` notice. */
     reason?: OnboardingAttentionReason;
+    /** ATS: end of the public-apply pause (ISO). */
+    pausedUntil?: string;
   };
   createdAt: string;
   read: boolean;

@@ -194,6 +194,24 @@ function systemParts(
         note: c.recruitingApplyVerification.note,
       };
     }
+    case "recruiting_apply_paused": {
+      // Owners/admins: public applications paused by the abuse protection. No thresholds.
+      const until = formatDate(str(ctx.params.pausedUntil) || null, lang, tz);
+      return {
+        subject: interpolate(c.recruitingApplyPaused.subject, { company }),
+        greeting: true,
+        paragraphs: [
+          until
+            ? interpolate(c.recruitingApplyPaused.body, { date: until })
+            : c.recruitingApplyPaused.bodyNoDate,
+          c.recruitingApplyPaused.next,
+        ],
+        cta: {
+          label: c.recruitingApplyPaused.cta,
+          url: new URL("/dashboard/settings#recruiting", opts.appUrl).toString(),
+        },
+      };
+    }
     case "recruiting_rejection": {
       // Optional per company. Never states the reason or the internal note (B12 decision 2).
       const job = headerSafe(str(ctx.params.jobTitle), 120);
