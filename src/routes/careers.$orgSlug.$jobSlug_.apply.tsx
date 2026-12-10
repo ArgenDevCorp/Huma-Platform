@@ -42,7 +42,7 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug_/apply")({
     ],
   }),
   component: ApplyRoute,
-  notFoundComponent: () => <CareersNotFound orgSlug={Route.useParams().orgSlug} />,
+  notFoundComponent: PostingNotFound,
 });
 
 function ApplyRoute() {
@@ -199,4 +199,9 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
       />
     </CareersShell>
   );
+}
+
+function PostingNotFound() {
+  const { orgSlug } = Route.useParams();
+  return <CareersNotFound orgSlug={orgSlug} />;
 }

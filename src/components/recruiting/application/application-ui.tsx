@@ -300,7 +300,7 @@ export function ApplicationActions({
           ? tr(labels, "application.moveConfirm", { stage: stageName(choice.toStageId) })
           : "";
 
-  let controls: ReactNode = null;
+  let controls: ReactNode;
   if (variant === "buttons") {
     controls = (
       <>

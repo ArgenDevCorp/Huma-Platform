@@ -96,8 +96,6 @@ export function PublicApplyConfirmation({
           ...(stateKind === "confirmed" && state.timeZone ? { timeZone: state.timeZone } : {}),
         }).format(date)
       : undefined;
-  const t = (key: string, vars?: Record<string, string>) =>
-    translate(`atsUi.careers.${key}`, vars, locale);
 
   return (
     <div
@@ -121,8 +119,8 @@ export function PublicApplyConfirmation({
         <div className="space-y-3 leading-relaxed">
           <p>
             {state.maskedEmail
-              ? t("checkEmailBody", { email: state.maskedEmail })
-              : t("checkEmailGeneric")}
+              ? translate("atsUi.careers.checkEmailBody", { email: state.maskedEmail }, locale)
+              : translate("atsUi.careers.checkEmailGeneric", undefined, locale)}
           </p>
           {state.reemitted && <p role="status">{labels.reemitted}</p>}
         </div>
@@ -221,7 +219,7 @@ export function PublicApplyConfirmation({
         {portalHref && (
           <a href={portalHref} rel="noreferrer" className="underline underline-offset-4">
             {stateKind === "link_unavailable" || stateKind === "job_closed"
-              ? t("toPortal")
+              ? translate("atsUi.careers.toPortal", undefined, locale)
               : labels.portal}
           </a>
         )}
