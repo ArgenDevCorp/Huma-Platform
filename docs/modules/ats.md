@@ -119,7 +119,12 @@ aplican al instante y también confirman con toast.
    P1.5): desde, hasta (opcional), moneda ISO 4217 y período (`hour`/`month`/`year`), todo o
    nada (lo valida la tabla), más "Mostrar el salario en el aviso público", **apagado por
    defecto**. Todo va en `recruiting_save_job_posting` (misma versión del aviso); la auditoría
-   registra qué datos hay (`hasSalary`, `salaryPublished`), nunca los montos.
+   registra qué datos hay (`hasSalary`, `salaryPublished`), nunca los montos. El salario no
+   publicado lo ve solo quien puede editar el aviso: `authenticated` tiene `select` por columna
+   en `recruiting_job_postings` sin las `salary_*`, y el editor lee la fila completa con
+   `recruiting_job_posting_for_edit` (exige `edit` en el módulo y en la vacante; 42501 si no).
+   Una columna nueva de esa tabla necesita su propio `grant` para que el equipo la lea. Los
+   montos se escriben con el formato del idioma (es: `1.200.000,50`; en: `1,200,000.50`).
 5. **Formulario:** preguntas (texto corto, texto largo, opción única, sí/no; obligatorias u
    opcionales) y **aviso de privacidad**. Preguntas y aviso tienen versión: si cambian mientras
    alguien completa el formulario, la postulación vuelve con `form_changed` y la persona revisa
@@ -229,13 +234,18 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 - `/careers/<empresa>/<aviso>`: migas `Vacantes › {título}` (`nav` con `aria-label`), área ·
   sede · modalidad, chips de jornada y seniority, "Publicado hace N días · Cierra el…",
   descripción (párrafos y listas a partir de texto plano), secciones **Requisitos** y
-  **Beneficios** si tienen texto y **Salario** solo si la empresa lo publicó
+  **Beneficios** si tienen texto y **Salario** solo si la empresa lo publicó (con solo "Desde"
+  se lee "Desde ARS 900.000 por mes", nunca como monto fijo)
   (`recruiting_public_postings` devuelve requisitos y beneficios solo con `p_job_slug`, como la
   descripción, y el salario solo con `p_job_slug` y `salary_published`; la lista nunca lo
   trae), "Postularme" arriba y abajo, fijo en mobile y, en escritorio, una barra fija que
   aparece cuando el botón de arriba sale de pantalla (`IntersectionObserver`), se oculta cuando
   se ve el de abajo (no tapa el pie) y con menos de 500 px de alto; mientras se ve, la página
-  usa `scroll-padding-bottom`. Bloque "Sobre {empresa}" con logo y enlace al portal.
+  usa `scroll-padding-bottom`. Bloque "Sobre {empresa}" con logo y enlace al portal. Desde
+  `lg` el aviso tiene dos columnas: el cuerpo y la ficha lateral **Sobre el puesto** (área,
+  sede, modalidad, jornada y seniority; el tiempo de respuesta llega con P1.7), fija al hacer
+  scroll; más angosto la ficha no se muestra, porque la línea de datos y los chips dicen lo
+  mismo.
   **Compartir:** "Copiar enlace", LinkedIn y WhatsApp como enlaces simples (sin SDK ni scripts
   de terceros) y la hoja nativa (`navigator.share`) en pantallas táctiles que la tengan. Las
   fechas se muestran en la zona horaria de la empresa. Borradores, avisos pausados, cerrados,
@@ -259,7 +269,8 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   `INTERN`). Un aviso **remoto** lleva `jobLocationType=TELECOMMUTE` y
   `applicantLocationRequirements` con el país de la sede, sin `jobLocation`; presencial e
   híbrido llevan `jobLocation`. `baseSalary` (`MonetaryAmount` con `unitText` HOUR/MONTH/YEAR)
-  solo con salario publicado. Google exige `jobLocation` o, si es remoto, el país, así que un
+  solo con salario publicado: rango con `minValue` y `maxValue`, solo "Desde" con `minValue`, y
+  `value` únicamente cuando desde y hasta son iguales. Google exige `jobLocation` o, si es remoto, el país, así que un
   aviso sin sede no emite JSON-LD. Se serializa reemplazando `<`, `>`, `&`,
   U+2028 y U+2029 por su escape `\uXXXX`, así ningún texto puede cerrar el `<script>`
   (`careers-seo.test.ts`). Los 404, `/apply` y `/careers/confirm` no llevan canonical ni
@@ -267,9 +278,10 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 - `/careers/<empresa>/<aviso>/apply`: indicador del proceso (1 Postulación, 2 Confirmá tu
   correo, 3 Listo; no es un asistente), resumen compacto de la vacante (logo, título, empresa,
   sede y modalidad), nombre, apellido, correo, los datos de contacto que pida el formulario
-  (teléfono con código de país de una lista local, `+<prefijo> <dígitos>`, máximo 15 dígitos;
-  LinkedIn en `linkedin.com` y portfolio, solo `https`, sin usuario ni espacios, hasta 300
-  caracteres; las URLs nunca se abren ni se previsualizan), preguntas, aceptación del aviso de privacidad, captcha
+  (teléfono con código de país de una lista local más "Otro país (+…)" con el prefijo escrito a
+  mano, 1 a 3 dígitos, `+<prefijo> <dígitos>`, máximo 15 dígitos; LinkedIn en `linkedin.com` y
+  portfolio, solo `https`, sin usuario, y después del host solo ASCII imprimible, sin espacios
+  ni caracteres de control o invisibles como U+202E o U+200B, hasta 300 caracteres), preguntas, aceptación del aviso de privacidad, captcha
   (Turnstile) y "Enviar postulación" con "Te vamos a mandar un correo para confirmarla". Da 404 si el aviso no tiene formulario, si la postulación pública está
   apagada, si Turnstile no está configurado o si se superó el límite de lectura. "No disponible"
   aparece solo al enviar el formulario.
@@ -306,8 +318,10 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 - **Datos de contacto (P1.6):** viajan en la captura (`recruiting_public_captures.contact`, se
   borra al confirmar, como nombre y correo) y quedan con la primera respuesta verificada
   (`recruiting_public_application_intake.contact`), que se va en cascada con la postulación
-  (borrado de la persona, purga y baja de la empresa). El equipo los ve en "Respuestas del
-  formulario". La auditoría no los guarda. El borrado (y el purge) cancela los mails de Selección
+  (borrado de la persona, purga y baja de la empresa). El equipo los ve en la tarjeta "Datos de
+  contacto" de la postulación, debajo del correo: el teléfono como enlace `tel:` y LinkedIn y
+  portfolio como texto seleccionable con un botón "Copiar", nunca como enlaces (HUMA no los
+  abre, no los busca ni los previsualiza, y tampoco los ofrece para abrir con un clic). La auditoría no los guarda. El borrado (y el purge) cancela los mails de Selección
   en cola y borra destinatario y parámetros de los ya enviados.
 - **CV y antivirus:** los CV usan la capa de archivos de B3 (bucket privado, URL firmada,
   descarga como adjunto) con la misma regla que el resto: solo `pending` e `infected` bloquean.
@@ -546,9 +560,7 @@ rechazar, switch de plataforma, tope de credenciales y purga) y
 - **Portal, P1 pendiente:** búsqueda y filtros (P1.2), marca por empresa (P1.3), página "Listo"
   (P1.7), sitemap (P1.8), ayuda al candidato (P1.9), autoguardado local (P1.11), "Otras
   vacantes" y mejora del mail de verificación. El CV en el portal (P1.10) sigue bloqueado por
-  antivirus y pentest. El salario no está en la API v1, y quien tiene la vacante con acceso
-  `view` puede leer las columnas de salario aunque no esté publicado (es el mismo permiso que el
-  editor del aviso).
+  antivirus y pentest. El salario no está en la API v1.
 - **Diferidos del PR #132:** columna "Vacantes abiertas" en Plataforma (el RPC no devuelve el
   conteo); autor en la actividad (el historial no guarda actor); próxima
   entrevista en las tarjetas del tablero; captura de Plataforma con MFA; avatar junto a la

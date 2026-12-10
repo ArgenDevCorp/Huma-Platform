@@ -173,8 +173,9 @@ export function captureState(
         "lastName",
         "email",
         ...CONTACT_FIELDS,
-        "privacy",
         ...definition.questions.map(({ id }) => `question:${id}` as const),
+        // Same order as on screen and as applyFieldErrors: privacy is the last section.
+        "privacy",
       ];
       for (const field of candidates) {
         const code = fieldCode.safeParse(result.data.fields?.[field]);

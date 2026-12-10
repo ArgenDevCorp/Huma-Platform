@@ -194,6 +194,17 @@ describe("JSON-LD P1 (facts, sections, salary)", () => {
     ).toEqual({
       "@type": "MonetaryAmount",
       currency: "USD",
+      value: { "@type": "QuantitativeValue", unitText: "HOUR", minValue: 20 },
+    });
+    // Min equal to max is the one exact amount.
+    expect(
+      jobPostingJsonLd({
+        ...located,
+        salary: { min: 20, max: 20, currency: "USD", period: "hour" },
+      })?.baseSalary,
+    ).toEqual({
+      "@type": "MonetaryAmount",
+      currency: "USD",
       value: { "@type": "QuantitativeValue", unitText: "HOUR", value: 20 },
     });
   });

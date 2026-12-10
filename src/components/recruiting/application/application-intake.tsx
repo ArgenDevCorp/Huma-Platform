@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { Copy } from "lucide-react";
 import { useId } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/recruiting/recruiting-ui";
 import { useT } from "@/lib/i18n";
@@ -17,6 +20,16 @@ const CONTACT_LABEL: Record<ContactField, string> = {
 
 type Props = { orgId: string; jobId: string; applicationId: string; userId: string };
 
+/** One query for the answers and the contact card (same key, one request). */
+function useIntake({ orgId, jobId, applicationId, userId }: Props) {
+  return useQuery({
+    queryKey: ["recruiting-application-intake", orgId, jobId, applicationId, userId],
+    queryFn: () => getRecruitingApplicationIntakeFn({ data: { orgId, jobId, applicationId } }),
+    retry: false,
+    gcTime: 0,
+  });
+}
+
 function answerText(answer: Intake["answers"][number], t: (key: string) => string) {
   if (answer.value === null || answer.value === "") return t("ats.intake.empty");
   if (typeof answer.value === "boolean")
@@ -24,18 +37,63 @@ function answerText(answer: Intake["answers"][number], t: (key: string) => strin
   return String(answer.value);
 }
 
+/**
+ * P1.6 contact values for the "Datos de contacto" card, next to the e-mail. The LinkedIn and
+ * portfolio URLs come from an anonymous form: they are shown as selectable text with a copy
+ * button, never as links (P1.6: HUMA does not open or preview them).
+ */
+export function ApplicationIntakeContact(props: Props) {
+  const { t } = useT();
+  const query = useIntake(props);
+  const contact = query.data?.contact ?? {};
+  async function copy(field: ContactField, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(t("atsUi.application.copied", { field: t(CONTACT_LABEL[field]) }));
+    } catch {
+      toast.error(t("atsUi.application.copyFailed"));
+    }
+  }
+  return (
+    <>
+      {CONTACT_FIELDS.map((field) => {
+        const text = contact[field];
+        if (!text) return null;
+        return (
+          <Field key={field} label={t(CONTACT_LABEL[field])}>
+            {field === "phone" ? (
+              <a className="text-primary hover:underline" href={`tel:${text.replace(/\s/g, "")}`}>
+                {text}
+              </a>
+            ) : (
+              <span className="flex items-start gap-1">
+                <span className="min-w-0 flex-1 select-all break-all font-normal">{text}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="-mt-2 h-9 w-9 shrink-0"
+                  aria-label={t("atsUi.application.copyValue", { field: t(CONTACT_LABEL[field]) })}
+                  title={t("atsUi.application.copyValue", { field: t(CONTACT_LABEL[field]) })}
+                  onClick={() => void copy(field, text)}
+                >
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </span>
+            )}
+          </Field>
+        );
+      })}
+    </>
+  );
+}
+
 /** Answers given on the public form, with the questions of the version that was answered. */
-export function ApplicationIntake({ orgId, jobId, applicationId, userId }: Props) {
+export function ApplicationIntake(props: Props) {
   const { t, lang } = useT();
   const prefix = useId();
-  const query = useQuery({
-    queryKey: ["recruiting-application-intake", orgId, jobId, applicationId, userId],
-    queryFn: () => getRecruitingApplicationIntakeFn({ data: { orgId, jobId, applicationId } }),
-    retry: false,
-    gcTime: 0,
-  });
+  const query = useIntake(props);
   if (query.isSuccess && !query.data) return null;
-  const contact = query.data?.contact ?? {};
   return (
     <Card role="region" aria-labelledby={`${prefix}-title`} className="space-y-4 p-5">
       <h2 id={`${prefix}-title`} className="text-sm font-bold uppercase tracking-wider">
@@ -50,31 +108,6 @@ export function ApplicationIntake({ orgId, jobId, applicationId, userId }: Props
       {query.data && (
         <>
           <dl className="grid gap-4 sm:grid-cols-2">
-            {CONTACT_FIELDS.map(
-              (field) =>
-                contact[field] && (
-                  <Field key={field} label={t(CONTACT_LABEL[field])}>
-                    {field === "phone" ? (
-                      <a
-                        className="underline underline-offset-4"
-                        href={`tel:${contact.phone?.replace(/\s/g, "")}`}
-                      >
-                        {contact.phone}
-                      </a>
-                    ) : (
-                      <a
-                        className="break-all underline underline-offset-4"
-                        href={contact[field]}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        referrerPolicy="no-referrer"
-                      >
-                        {contact[field]}
-                      </a>
-                    )}
-                  </Field>
-                ),
-            )}
             {query.data.answers.map((answer) => (
               <Field key={answer.id} label={answer.label}>
                 <span className="whitespace-pre-wrap">{answerText(answer, t)}</span>

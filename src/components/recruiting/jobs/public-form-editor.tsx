@@ -29,6 +29,7 @@ import {
   type ContactField,
   type ContactFieldsConfig,
   type ContactMode,
+  readContactFields,
 } from "@/lib/recruiting/posting-facts";
 
 const CONTACT_LABEL: Record<ContactField, string> = {
@@ -54,7 +55,7 @@ function toDraft(form: PublicForm | null | undefined) {
     questionsVersion: form?.questionsVersion ?? 0,
     privacyVersion: form?.privacyVersion ?? 0,
     privacyNotice: form?.privacyNotice ?? "",
-    contactFields: (form?.contactFields ?? {}) as ContactFieldsConfig,
+    contactFields: readContactFields(form?.contactFields) as ContactFieldsConfig,
     questions: (form?.questions ?? []).map(
       (question): DraftQuestion => ({ ...question, options: (question.options ?? []).join("\n") }),
     ),
@@ -322,7 +323,8 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange }: Props)
                       const contactFields = { ...value.contactFields };
                       if (mode === HIDDEN) delete contactFields[field];
                       else contactFields[field] = mode as ContactMode;
-                      change({ contactFields });
+                      // Keys in CONTACT_FIELDS order, so hiding and asking again is not a change.
+                      change({ contactFields: readContactFields(contactFields) });
                     }}
                   >
                     <SelectTrigger id={`${prefix}-contact-${field}`}>

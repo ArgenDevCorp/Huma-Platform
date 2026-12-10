@@ -22,7 +22,12 @@ import {
 } from "./apply-model";
 import { ApplySteps } from "./apply-steps";
 import { CompanyMark } from "../careers-layout";
-import { CONTACT_URL_MAX, PHONE_PREFIXES } from "@/lib/recruiting/posting-facts";
+import {
+  CONTACT_URL_MAX,
+  dialCode,
+  OTHER_PHONE_COUNTRY,
+  PHONE_PREFIXES,
+} from "@/lib/recruiting/posting-facts";
 
 export type PublicApplyFormProps = {
   locale: ApplyLocale;
@@ -82,7 +87,10 @@ export function PublicApplyForm({
     field === "privacy" && code === "required"
       ? translate("atsUi.careers.acceptPrivacy", undefined, locale)
       : code === "invalid" && field === "phone"
-        ? labels.invalidPhone
+        ? value.phoneCountry === OTHER_PHONE_COUNTRY &&
+          !dialCode(OTHER_PHONE_COUNTRY, value.phoneDial)
+          ? labels.invalidDial
+          : labels.invalidPhone
         : code === "invalid" && field === "linkedin"
           ? labels.invalidLinkedin
           : code === "invalid" && field === "portfolio"
@@ -301,10 +309,10 @@ export function PublicApplyForm({
               <p id={`${id("phone")}-help`} className="text-sm text-muted-foreground">
                 {labels.phoneHelp}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <select
                   aria-label={labels.phonePrefix}
-                  autoComplete="tel-country-code"
+                  autoComplete="country"
                   className="min-h-11 w-32 shrink-0 rounded-md border bg-background px-2 text-sm sm:w-44"
                   value={value.phoneCountry}
                   onChange={(event) =>
@@ -316,10 +324,34 @@ export function PublicApplyForm({
                       {`${regionNames?.of(prefix.code) ?? prefix.code} (+${prefix.dial})`}
                     </option>
                   ))}
+                  <option value={OTHER_PHONE_COUNTRY}>{`${labels.phoneOther} (+…)`}</option>
                 </select>
+                {value.phoneCountry === OTHER_PHONE_COUNTRY && (
+                  <div className="flex min-h-11 w-20 shrink-0 items-center rounded-md border bg-background pl-2 focus-within:ring-2 focus-within:ring-ring">
+                    <span aria-hidden="true" className="text-sm text-muted-foreground">
+                      +
+                    </span>
+                    <input
+                      id={`${id("phone")}-dial`}
+                      aria-label={labels.phoneDial}
+                      aria-invalid={
+                        Boolean(fieldErrors.phone) &&
+                        !dialCode(OTHER_PHONE_COUNTRY, value.phoneDial)
+                      }
+                      className="h-full w-full min-w-0 bg-transparent px-1 text-base outline-none"
+                      inputMode="numeric"
+                      autoComplete="tel-country-code"
+                      maxLength={4}
+                      value={value.phoneDial}
+                      onChange={(event) =>
+                        update("phone", { ...value, phoneDial: event.target.value })
+                      }
+                    />
+                  </div>
+                )}
                 <Input
                   {...fieldAttrs("phone", `${id("phone")}-help`)}
-                  className="min-h-11 min-w-0 flex-1"
+                  className="min-h-11 min-w-40 flex-1"
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel-national"

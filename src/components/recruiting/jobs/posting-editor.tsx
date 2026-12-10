@@ -25,6 +25,7 @@ import {
 } from "@/lib/recruiting-posting.functions";
 import {
   EMPLOYMENT_TYPES,
+  parseSalaryAmount,
   SALARY_CURRENCIES,
   SALARY_PERIODS,
   SENIORITIES,
@@ -97,19 +98,6 @@ function emptyFields(title: string): Fields {
   };
 }
 
-/** Amount typed by the person ("1.200.000", "1200000,50", "1200000.5"), or NaN. */
-function parseAmount(text: string): number {
-  const clean = text.trim().replace(/\s/g, "");
-  if (!clean) return NaN;
-  // A comma is the decimal separator (es-AR); dots are then thousands separators.
-  const normalized = clean.includes(",")
-    ? clean.replace(/\./g, "").replace(",", ".")
-    : /^\d{1,3}(\.\d{3})+$/.test(clean)
-      ? clean.replace(/\./g, "")
-      : clean;
-  return /^\d+(\.\d{1,2})?$/.test(normalized) ? Number(normalized) : NaN;
-}
-
 type SalaryInput = {
   min: number;
   max: number | null;
@@ -119,10 +107,10 @@ type SalaryInput = {
 } | null;
 
 /** The salary to save, null when there is none, or "invalid". */
-function salaryOf(fields: Fields): SalaryInput | "invalid" {
+function salaryOf(fields: Fields, lang: string): SalaryInput | "invalid" {
   if (!fields.salaryMin.trim() && !fields.salaryMax.trim()) return null;
-  const min = parseAmount(fields.salaryMin);
-  const max = fields.salaryMax.trim() ? parseAmount(fields.salaryMax) : null;
+  const min = parseSalaryAmount(fields.salaryMin, lang);
+  const max = fields.salaryMax.trim() ? parseSalaryAmount(fields.salaryMax, lang) : null;
   if (!(min > 0) || min >= 1e12 || (max !== null && !(max >= min && max < 1e12))) return "invalid";
   return {
     min,
@@ -182,7 +170,7 @@ export function PostingEditor({
   });
   const loaded = query.data ? toFields(query.data) : undefined;
   const fields = draft ?? loaded ?? emptyFields(defaultTitle);
-  const salary = salaryOf(fields);
+  const salary = salaryOf(fields, lang);
   const set = (next: Partial<Fields>) => setDraft({ ...fields, ...next });
   const today = orgToday(timeZone);
   const closesPast = Boolean(fields.closesOn) && fields.closesOn < today;
@@ -465,7 +453,13 @@ export function PostingEditor({
                     value={fields[key]}
                     onChange={(event) => {
                       if (problem === "salary") setProblem(undefined);
-                      set({ [key]: event.target.value });
+                      const other = key === "salaryMin" ? fields.salaryMax : fields.salaryMin;
+                      // Without amounts there is nothing to show: the box unticks with them.
+                      set(
+                        !event.target.value.trim() && !other.trim()
+                          ? { [key]: event.target.value, salaryPublished: false }
+                          : { [key]: event.target.value },
+                      );
                     }}
                   />
                 </div>
@@ -493,7 +487,7 @@ export function PostingEditor({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                 <Checkbox
-                  checked={fields.salaryPublished}
+                  checked={fields.salaryPublished && salary !== null}
                   disabled={salary === null}
                   onCheckedChange={(checked) => set({ salaryPublished: checked === true })}
                 />

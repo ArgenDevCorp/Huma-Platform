@@ -3,16 +3,22 @@
 -- public listing, the API representation, the capture, the intake, the access export and deletion.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(55);
+select plan(63);
 
 insert into public.organizations (id, name, slug) values
   ('10000000-0000-4000-8000-0000000cb001', 'Careers P1 QA', 'careers-p1'),
   ('10000000-0000-4000-8000-0000000cb002', 'Careers P1 Off', 'careers-p1-off');
 insert into auth.users (id, email, aud, role) values
-  ('20000000-0000-4000-8000-0000000cb001', 'p1-owner@example.invalid', 'authenticated', 'authenticated');
+  ('20000000-0000-4000-8000-0000000cb001', 'p1-owner@example.invalid', 'authenticated', 'authenticated'),
+  ('20000000-0000-4000-8000-0000000cb002', 'p1-viewer@example.invalid', 'authenticated', 'authenticated');
 insert into public.memberships (id, organization_id, user_id, role) values
   ('30000000-0000-4000-8000-0000000cb001', '10000000-0000-4000-8000-0000000cb001',
-   '20000000-0000-4000-8000-0000000cb001', 'owner');
+   '20000000-0000-4000-8000-0000000cb001', 'owner'),
+  ('30000000-0000-4000-8000-0000000cb002', '10000000-0000-4000-8000-0000000cb001',
+   '20000000-0000-4000-8000-0000000cb002', 'member');
+insert into public.module_permissions (membership_id, module, access) values
+  ('30000000-0000-4000-8000-0000000cb002', 'recruiting', 'view')
+on conflict (membership_id, module) do update set access = excluded.access;
 insert into private.recruiting_settings (organization_id, enabled, public_careers_enabled, public_apply_enabled) values
   ('10000000-0000-4000-8000-0000000cb001', true, true, true),
   ('10000000-0000-4000-8000-0000000cb002', true, false, false);
@@ -23,6 +29,9 @@ insert into public.recruiting_jobs (id, organization_id, title, status, location
    '82000000-0000-4000-8000-0000000cb001'),
   ('40000000-0000-4000-8000-0000000cb002', '10000000-0000-4000-8000-0000000cb001', 'Sin aviso', 'open', null),
   ('40000000-0000-4000-8000-0000000cb003', '10000000-0000-4000-8000-0000000cb002', 'Apagada', 'open', null);
+insert into public.recruiting_job_team (organization_id, job_id, user_id, role, access) values
+  ('10000000-0000-4000-8000-0000000cb001', '40000000-0000-4000-8000-0000000cb001',
+   '20000000-0000-4000-8000-0000000cb002', 'hiring_manager', 'view');
 insert into public.recruiting_stages (organization_id, job_id, name, type, position) values
   ('10000000-0000-4000-8000-0000000cb001', '40000000-0000-4000-8000-0000000cb001', 'Recibida', 'applied', 0);
 insert into public.recruiting_job_postings (id, organization_id, job_id, slug, title, description, published,
@@ -67,6 +76,29 @@ select is((select metadata from public.audit_log where organization_id = '100000
 select throws_ok($$insert into public.recruiting_job_postings (organization_id, job_id, slug, title, description,
   salary_max) values ('10000000-0000-4000-8000-0000000cb001', '40000000-0000-4000-8000-0000000cb002', 'x', 'x', 'x', 10)$$,
   '23514', null, 'the table refuses a salary without its parts');
+
+-- An unpublished salary is for who can edit the posting, not for the whole team ----------------
+select ok(not has_column_privilege('authenticated', 'public.recruiting_job_postings', 'salary_min', 'SELECT')
+  and not has_column_privilege('authenticated', 'public.recruiting_job_postings', 'salary_max', 'SELECT')
+  and not has_column_privilege('authenticated', 'public.recruiting_job_postings', 'salary_currency', 'SELECT')
+  and not has_column_privilege('authenticated', 'public.recruiting_job_postings', 'salary_period', 'SELECT')
+  and not has_column_privilege('authenticated', 'public.recruiting_job_postings', 'salary_published', 'SELECT')
+  and has_column_privilege('authenticated', 'public.recruiting_job_postings', 'benefits', 'SELECT'),
+  'the team reads the posting columns except the salary');
+set local role authenticated;
+select is((select salary_min::text from public.recruiting_job_posting_for_edit('10000000-0000-4000-8000-0000000cb001',
+  '40000000-0000-4000-8000-0000000cb001')), '900000.00', 'the editor reads the salary through the edit read');
+set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000cb002","role":"authenticated"}';
+select is((select title from public.recruiting_job_postings where job_id = '40000000-0000-4000-8000-0000000cb001'),
+  'Analista', 'a view-only team member still reads the posting');
+select throws_ok($$select salary_min from public.recruiting_job_postings$$, '42501', null,
+  'but not its salary columns');
+select throws_ok($$select * from public.recruiting_job_posting_for_edit('10000000-0000-4000-8000-0000000cb001',
+  '40000000-0000-4000-8000-0000000cb001')$$, '42501', null, 'and the edit read refuses them');
+set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000cb001","role":"authenticated"}';
+reset role;
+select ok(not has_function_privilege('anon', 'public.recruiting_job_posting_for_edit(uuid,uuid)', 'EXECUTE'),
+  'anon cannot call the edit read');
 
 -- Public listing ------------------------------------------------------------------------------
 set local role service_role;
@@ -164,6 +196,19 @@ select is(public.recruiting_capture_public_application_with_mail('careers-p1', '
   '{"phone":"+54 3415550000","linkedin":"https://evil.example.com/linkedin.com","portfolio":"https://ada.example.com/a b"}'),
   '{"status":"invalid","fields":{"linkedin":"invalid","portfolio":"invalid"}}'::jsonb,
   'LinkedIn must be linkedin.com and URLs carry no spaces');
+select is(public.recruiting_capture_public_application_with_mail('careers-p1', 'analista',
+  '50000000-0000-4000-8000-0000000cb001', repeat('a', 64), 'Ada', 'Sintética', 'ada@example.invalid',
+  2, 1, true, '{}', repeat('a', 22), null,
+  jsonb_build_object('phone', '+54 3415550000', 'linkedin', E'https://www.linkedin.com/in/ada\u200b',
+    'portfolio', E'https://evil.example/\u202emoc.nideknil')),
+  '{"status":"invalid","fields":{"linkedin":"invalid","portfolio":"invalid"}}'::jsonb,
+  'invisible format characters (U+200B, U+202E) are refused after the host');
+reset role;
+select ok(private.recruiting_contact_value_valid('portfolio', 'https://ada.example.com/dise%C3%B1o?q=1#x')
+  and private.recruiting_contact_value_valid('phone', '+33 612345678')
+  and private.recruiting_contact_value_valid('phone', '+351 912345678'),
+  'percent-encoded paths and prefixes outside the form list are valid');
+set local role service_role;
 select is(public.recruiting_capture_public_application_with_mail('careers-p1', 'analista',
   '50000000-0000-4000-8000-0000000cb001', repeat('a', 64), 'Ada', 'Sintética', 'ada@example.invalid',
   2, 1, true, '{}', repeat('a', 22), null, '{"phone":"+54 3415550000","fax":"1"}'),

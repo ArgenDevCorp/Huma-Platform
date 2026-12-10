@@ -33,8 +33,10 @@ export type ApplyValue = {
   firstName: string;
   lastName: string;
   email: string;
-  /** P1.6: ISO country of the phone prefix, the number as typed, and the two URLs. */
+  /** P1.6: ISO country of the phone prefix ("OTHER" with phoneDial typed), the number as typed,
+   * and the two URLs. */
   phoneCountry: string;
+  phoneDial: string;
   phone: string;
   linkedin: string;
   portfolio: string;
@@ -47,6 +49,7 @@ export const emptyApplyValue: ApplyValue = {
   lastName: "",
   email: "",
   phoneCountry: DEFAULT_PHONE_COUNTRY,
+  phoneDial: "",
   phone: "",
   linkedin: "",
   portfolio: "",
@@ -105,7 +108,6 @@ export function applyFieldErrors(definition: ApplyDefinition, value: ApplyValue)
   if (!email) errors.email = "required";
   else if (email.length > EMAIL_LIMIT || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     errors.email = "email";
-  if (!value.acceptedPrivacy) errors.privacy = "required";
   for (const field of CONTACT_FIELDS) {
     const mode = definition.contactFields[field];
     if (!mode) continue;
@@ -114,7 +116,7 @@ export function applyFieldErrors(definition: ApplyDefinition, value: ApplyValue)
       if (mode === "required") errors[field] = "required";
     } else if (
       field === "phone"
-        ? !composePhone(value.phoneCountry, typed)
+        ? !composePhone(value.phoneCountry, typed, value.phoneDial)
         : !isValidContactUrl(field, typed)
     )
       errors[field] = "invalid";
@@ -135,6 +137,8 @@ export function applyFieldErrors(definition: ApplyDefinition, value: ApplyValue)
     )
       errors[`question:${item.id}`] = "invalid";
   }
+  // Last, like on screen: the error summary follows the keys' order (WCAG 1.3.2, 2.4.3).
+  if (!value.acceptedPrivacy) errors.privacy = "required";
   return errors;
 }
 
@@ -158,7 +162,10 @@ export function prepareApplySubmission(
   for (const field of CONTACT_FIELDS) {
     const typed = value[field].trim();
     if (!definition.contactFields[field] || !typed) continue;
-    contact[field] = field === "phone" ? (composePhone(value.phoneCountry, typed) ?? typed) : typed;
+    contact[field] =
+      field === "phone"
+        ? (composePhone(value.phoneCountry, typed, value.phoneDial) ?? typed)
+        : typed;
   }
   const contents = {
     firstName: value.firstName.trim(),

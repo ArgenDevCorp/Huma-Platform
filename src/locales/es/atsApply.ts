@@ -1,7 +1,10 @@
 export const atsApply = {
   phone: "Teléfono",
   phonePrefix: "Código de país",
-  phoneHelp: "Código de área y número, sin el 0 ni el 15.",
+  phoneHelp: "Código de área y número, sin el código de país.",
+  phoneOther: "Otro país",
+  phoneDial: "Código de país, solo dígitos",
+  invalidDial: "Ingresá el código de tu país (de 1 a 3 dígitos) y el número.",
   linkedin: "Perfil de LinkedIn",
   linkedinHelp: "Por ejemplo: https://www.linkedin.com/in/tu-nombre",
   portfolio: "Portfolio o sitio web",

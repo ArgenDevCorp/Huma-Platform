@@ -52,6 +52,7 @@ export function CareersShell({
   logoUrl,
   orgSlug,
   source,
+  wide = false,
   children,
 }: {
   company?: string;
@@ -60,9 +61,12 @@ export function CareersShell({
   orgSlug?: string;
   /** Origin (?source=) kept on the link back to the portal (P0.7). */
   source?: CareersSource;
+  /** Room for the posting's side card on desktop (P1 sección 3). */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const { t } = useT();
+  const width = wide ? "max-w-3xl lg:max-w-5xl" : "max-w-3xl";
   const brand = company && (
     <>
       <CompanyMark company={company} logoUrl={logoUrl} />
@@ -73,7 +77,7 @@ export function CareersShell({
     <div className="flex min-h-dvh flex-col bg-background">
       {company && (
         <header className="border-b bg-card">
-          <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-5 py-3 sm:px-8">
+          <div className={`mx-auto flex w-full ${width} items-center gap-3 px-5 py-3 sm:px-8`}>
             {orgSlug ? (
               <Link
                 to="/careers/$orgSlug"
@@ -89,7 +93,7 @@ export function CareersShell({
           </div>
         </header>
       )}
-      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10 sm:px-8 sm:py-12">
+      <main className={`mx-auto w-full ${width} flex-1 px-5 py-10 sm:px-8 sm:py-12`}>
         {children}
       </main>
       <footer className="py-6 text-center text-xs text-muted-foreground">
@@ -144,6 +148,46 @@ export function PostingDescription({ text }: { text: string | null }) {
 }
 
 /** Employment type and seniority as text chips (never icons alone). */
+/**
+ * Desktop side card of a posting (sección 3): area, location, work mode, employment type and
+ * seniority. Response time joins it with P1.7. Hidden on mobile, where the facts line and the
+ * chips under the title say the same.
+ */
+export function PostingSideCard({ job }: { job: PostingFactsSource }) {
+  const { t } = useT();
+  const rows = [
+    ["department", job.department],
+    ["location", job.location],
+    ["workMode", job.work_mode && t(`atsUi.facts.workMode.${job.work_mode}`)],
+    [
+      "employmentType",
+      job.employment_type && t(`atsUi.facts.employmentType.${job.employment_type}`),
+    ],
+    ["seniority", job.seniority && t(`atsUi.facts.seniority.${job.seniority}`)],
+  ].filter((row): row is [string, string] => Boolean(row[1]));
+  if (!rows.length) return null;
+  return (
+    <aside
+      aria-labelledby="posting-side-title"
+      className="hidden rounded-2xl border bg-card p-6 lg:sticky lg:top-8 lg:block"
+    >
+      <h2 id="posting-side-title" className="text-sm font-bold uppercase tracking-wider">
+        {t("atsUi.careers.sideTitle")}
+      </h2>
+      <dl className="mt-4 space-y-4">
+        {rows.map(([key, value]) => (
+          <div key={key} className="space-y-1">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {t(`atsUi.careers.side.${key}`)}
+            </dt>
+            <dd className="text-sm font-medium wrap-anywhere">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </aside>
+  );
+}
+
 export function PostingChips({ job }: { job: PostingFactsSource }) {
   const { t } = useT();
   const chips = [

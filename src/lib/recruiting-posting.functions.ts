@@ -71,12 +71,12 @@ export const getRecruitingPostingFn = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const { requireRecruiting } = await import("@/server/recruiting/context");
     const { failDb } = await import("@/server/people/context");
-    const { db, orgId } = await requireRecruiting(context.session, data.orgId, "view");
+    const { db, orgId } = await requireRecruiting(context.session, data.orgId, "edit");
+    // The salary columns are not granted to the vacancy's team; the editor reads the row through
+    // this RPC, which answers only to who can edit the posting.
     const { data: row, error } = await db
-      .from("recruiting_job_postings")
+      .rpc("recruiting_job_posting_for_edit", { p_org: orgId, p_job: data.jobId })
       .select(columns)
-      .eq("organization_id", orgId)
-      .eq("job_id", data.jobId)
       .maybeSingle();
     if (error) failDb(error, "recruiting posting");
     return row ? posting.parse(row) : null;

@@ -69,6 +69,37 @@ describe("public apply contact fields (P1.6)", () => {
     ).toEqual({});
   });
 
+  it("accepts a country outside the list with its typed prefix («Otro»)", () => {
+    const form = definition({ phone: "required" });
+    const value = { ...filled, phoneCountry: "OTHER", phoneDial: "+33", phone: "6 12 34 56 78" };
+    expect(applyFieldErrors(form, value)).toEqual({});
+    expect(
+      prepareApplySubmission(form, value, undefined, undefined, () => "r1").submission.contact,
+    ).toEqual({ phone: "+33 612345678" });
+    expect(applyFieldErrors(form, { ...value, phoneDial: "" })).toEqual({ phone: "invalid" });
+  });
+
+  it("orders errors as on screen: contact, questions, then privacy", () => {
+    const form: ApplyDefinition = {
+      ...definition({ phone: "required", linkedin: "required", portfolio: "required" }),
+      questions: [{ id: "q1", label: "Pregunta", required: true, type: "yes_no" }],
+    };
+    const order = [
+      "firstName",
+      "lastName",
+      "email",
+      "phone",
+      "linkedin",
+      "portfolio",
+      "question:q1",
+      "privacy",
+    ];
+    expect(Object.keys(applyFieldErrors(form, emptyApplyValue))).toEqual(order);
+    const fields = Object.fromEntries([...order].reverse().map((key) => [key, "required"]));
+    const state = captureState({ status: "invalid", fields }, form);
+    expect(state.kind === "invalid" && Object.keys(state.fields)).toEqual(order);
+  });
+
   it("ignores fields the form does not ask", () => {
     expect(applyFieldErrors(definition({}), { ...filled, phone: "x", portfolio: "y" })).toEqual({});
   });

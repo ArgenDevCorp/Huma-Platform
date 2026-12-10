@@ -4,8 +4,10 @@ import {
   factsLine,
   formatSalaryRange,
   isValidContactUrl,
+  parseSalaryAmount,
   readContactFields,
   readEnum,
+  salaryText,
   WORK_MODES,
 } from "./posting-facts";
 
@@ -56,6 +58,34 @@ describe("posting facts", () => {
       formatSalaryRange({ min: 20.5, max: null, currency: "USD", period: "hour" }, "en"),
     ).toMatch(/20\.50/);
   });
+
+  it("reads a floor without a top as «Desde», not as a fixed salary", () => {
+    const t = (key: string, vars?: Record<string, string>) =>
+      key === "atsUi.facts.period.month"
+        ? "por mes"
+        : `${key === "atsUi.careers.salaryFrom" ? "Desde " : ""}${vars?.amount} ${vars?.period}`;
+    const from = salaryText({ min: 900000, max: null, currency: "ARS", period: "month" }, "es", t);
+    expect(from).toMatch(/^Desde ARS\s900\.000 por mes$/);
+    const exact = salaryText(
+      { min: 900000, max: 900000, currency: "ARS", period: "month" },
+      "es",
+      t,
+    );
+    expect(exact).toMatch(/^ARS\s900\.000 por mes$/);
+  });
+});
+
+describe("salary amounts typed in the editor", () => {
+  it("reads separators by language", () => {
+    expect(parseSalaryAmount("1.200.000", "es")).toBe(1200000);
+    expect(parseSalaryAmount("1200000,50", "es")).toBe(1200000.5);
+    expect(parseSalaryAmount("1,200,000", "en")).toBe(1200000);
+    expect(parseSalaryAmount("1,200,000.50", "en")).toBe(1200000.5);
+    expect(parseSalaryAmount("1200000.5", "en")).toBe(1200000.5);
+    expect(parseSalaryAmount("1200000.5", "es")).toBe(1200000.5);
+    expect(parseSalaryAmount("1,2", "en")).toBeNaN();
+    expect(parseSalaryAmount("", "es")).toBeNaN();
+  });
 });
 
 describe("contact fields (P1.6)", () => {
@@ -82,6 +112,15 @@ describe("contact fields (P1.6)", () => {
     expect(composePhone("UY", "123456789012345")).toBeNull();
   });
 
+  it("takes a typed prefix for a country outside the list («Otro»)", () => {
+    expect(composePhone("OTHER", "6 12 34 56 78", "+33")).toBe("+33 612345678");
+    expect(composePhone("OTHER", "912345678", "351")).toBe("+351 912345678");
+    expect(composePhone("OTHER", "612345678", "")).toBeNull();
+    expect(composePhone("OTHER", "612345678", "0")).toBeNull();
+    expect(composePhone("OTHER", "612345678", "1234")).toBeNull();
+    expect(composePhone("OTHER", "1234567890123", "351")).toBeNull();
+  });
+
   it("accepts https URLs only, with a host name and without user info", () => {
     expect(isValidContactUrl("portfolio", "https://ada.example.com/work?x=1#top")).toBe(true);
     expect(isValidContactUrl("portfolio", "http://ada.example.com")).toBe(false);
@@ -90,6 +129,13 @@ describe("contact fields (P1.6)", () => {
     expect(isValidContactUrl("portfolio", "javascript:alert(1)")).toBe(false);
     expect(isValidContactUrl("portfolio", "https://localhost")).toBe(false);
     expect(isValidContactUrl("portfolio", `https://a.com/${"x".repeat(300)}`)).toBe(false);
+  });
+
+  it("refuses invisible format characters after the host and keeps percent-encoding", () => {
+    expect(isValidContactUrl("portfolio", "https://evil.example/\u202emoc.nideknil")).toBe(false);
+    expect(isValidContactUrl("portfolio", "https://evil.example/a\u200bb")).toBe(false);
+    expect(isValidContactUrl("linkedin", "https://www.linkedin.com/in/ada\u202e")).toBe(false);
+    expect(isValidContactUrl("portfolio", "https://ada.example.com/dise%C3%B1o?q=1#x")).toBe(true);
   });
 
   it("requires linkedin.com for the LinkedIn field", () => {

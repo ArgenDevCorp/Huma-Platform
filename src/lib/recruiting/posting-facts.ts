@@ -98,6 +98,37 @@ export function formatSalaryRange(salary: PublicSalary, lang: string): string {
     : format.format(salary.min);
 }
 
+/**
+ * Amount typed by the person, or NaN. In Spanish (es-AR) the comma is the decimal separator and
+ * dots group thousands ("1.200.000", "1200000,50"); in English it is the other way round
+ * ("1,200,000", "1200000.50"). A plain "1200000.5" (how a saved amount comes back) works in both.
+ */
+export function parseSalaryAmount(text: string, lang: string): number {
+  const clean = text.trim().replace(/\s/g, "");
+  if (!clean) return NaN;
+  let normalized = clean;
+  if (lang === "en") {
+    if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(clean)) normalized = clean.replace(/,/g, "");
+  } else if (clean.includes(",")) normalized = clean.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(clean)) normalized = clean.replace(/\./g, "");
+  return /^\d+(\.\d{1,2})?$/.test(normalized) ? Number(normalized) : NaN;
+}
+
+/**
+ * The salary as shown on the posting: a range, a single amount (min equal to max) or, with only
+ * the "Desde" amount, "Desde ARS 900.000 por mes", so a floor never reads as a fixed salary.
+ */
+export function salaryText(
+  salary: PublicSalary,
+  lang: string,
+  t: (key: string, vars?: Record<string, string>) => string,
+): string {
+  return t(salary.max === null ? "atsUi.careers.salaryFrom" : "atsUi.careers.salaryValue", {
+    amount: formatSalaryRange(salary, lang),
+    period: t(`atsUi.facts.period.${salary.period}`),
+  });
+}
+
 // ---------------------------------------------------------------------------------------------
 // P1.6 contact fields
 // ---------------------------------------------------------------------------------------------
@@ -142,14 +173,24 @@ export const PHONE_PREFIXES = [
 ] as const;
 export type PhoneCountry = (typeof PHONE_PREFIXES)[number]["code"];
 export const DEFAULT_PHONE_COUNTRY: PhoneCountry = "AR";
+/** "Otro (+…)": a country outside the list, with its prefix typed by the person. */
+export const OTHER_PHONE_COUNTRY = "OTHER";
 
-export function dialCode(country: string): string | undefined {
+/** The prefix of a listed country, or the typed one ("+33" or "33") for "Otro". */
+export function dialCode(country: string, otherDial = ""): string | undefined {
+  if (country === OTHER_PHONE_COUNTRY) {
+    const typed = otherDial.trim().replace(/^\+/, "");
+    return /^[1-9]\d{0,2}$/.test(typed) ? typed : undefined;
+  }
   return PHONE_PREFIXES.find((prefix) => prefix.code === country)?.dial;
 }
 
-/** "+54 1155550000" from a country and what the person typed (spaces, dashes, dots, brackets). */
-export function composePhone(country: string, number: string): string | null {
-  const dial = dialCode(country);
+/**
+ * "+54 1155550000" from a country (or "Otro" with its typed prefix) and what the person typed
+ * (spaces, dashes, dots, brackets). Same rule as private.recruiting_contact_value_valid.
+ */
+export function composePhone(country: string, number: string, otherDial = ""): string | null {
+  const dial = dialCode(country, otherDial);
   const digits = number.replace(/[\s().-]/g, "");
   if (!dial || !/^\d{6,14}$/.test(digits) || dial.length + digits.length > 15) return null;
   return `+${dial} ${digits}`;
@@ -157,7 +198,8 @@ export function composePhone(country: string, number: string): string | null {
 
 export const CONTACT_URL_MAX = 300;
 const HOST_LABEL = "[a-z0-9]([a-z0-9-]*[a-z0-9])?";
-const URL_TAIL = "([/?#][^\\s\\p{Cc}]*)?";
+/** After the host only printable ASCII: no spaces, control or invisible format characters (Cf). */
+const URL_TAIL = "([/?#][!-~]*)?";
 const PORTFOLIO_URL = new RegExp(
   `^https://${HOST_LABEL}(\\.${HOST_LABEL})*\\.[a-z]{2,63}(:\\d{1,5})?${URL_TAIL}$`,
   "iu",

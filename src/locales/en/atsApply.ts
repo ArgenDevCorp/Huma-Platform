@@ -3,7 +3,10 @@ import type { atsApply as spanish } from "../es/atsApply";
 export const atsApply = {
   phone: "Phone",
   phonePrefix: "Country code",
-  phoneHelp: "Area code and number.",
+  phoneHelp: "Area code and number, without the country code.",
+  phoneOther: "Other country",
+  phoneDial: "Country code, digits only",
+  invalidDial: "Enter your country code (1 to 3 digits) and the number.",
   linkedin: "LinkedIn profile",
   linkedinHelp: "For example: https://www.linkedin.com/in/your-name",
   portfolio: "Portfolio or website",

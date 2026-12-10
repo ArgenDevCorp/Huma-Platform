@@ -28,6 +28,29 @@ alter table public.recruiting_job_postings
     and (not salary_published or salary_min is not null)
   );
 
+-- The salary is readable only by who can edit the posting, never by the rest of the vacancy's
+-- team (interviewers, viewers): the table grant becomes a column grant without salary_*, and the
+-- editor reads the whole row through recruiting_job_posting_for_edit. A new column of this table
+-- needs its own grant to be readable by the team.
+revoke select on public.recruiting_job_postings from authenticated;
+grant select (id, organization_id, job_id, slug, title, description, published, published_at,
+  closes_at, version, work_mode, employment_type, seniority, requirements, benefits)
+  on public.recruiting_job_postings to authenticated;
+
+create function public.recruiting_job_posting_for_edit(p_org uuid, p_job uuid)
+returns setof public.recruiting_job_postings
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  perform private.require_access(p_org, array['recruiting']::public.app_module[], 'edit');
+  return query select p.* from public.recruiting_job_postings p
+    where (p.organization_id, p.job_id) = (p_org, p_job)
+      and private.can_access_recruiting_job(p_org, p_job, 'edit');
+end;
+$$;
+revoke all on function public.recruiting_job_posting_for_edit(uuid, uuid) from public, anon;
+grant execute on function public.recruiting_job_posting_for_edit(uuid, uuid) to authenticated;
+
 -- Same command (ats_gaps body) with the new fields. The old signature is dropped so PostgREST
 -- never sees two overloads.
 drop function public.recruiting_save_job_posting(uuid, uuid, integer, text, text, text, boolean, timestamptz);
@@ -322,7 +345,8 @@ $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- P1.6 Values. Held on the capture like the name and the e-mail (cleared on confirmation), then
--- kept with the first verified intake of the application. Never opened or fetched.
+-- kept with the first verified intake of the application. HUMA never opens, fetches or previews
+-- them, and the team sees the URLs as plain text (not links).
 -- ---------------------------------------------------------------------------------------------
 alter table private.recruiting_public_captures
   add column contact jsonb check (contact is null or (jsonb_typeof(contact) = 'object' and pg_column_size(contact) <= 2048)),
@@ -331,7 +355,8 @@ alter table private.recruiting_public_application_intake
   add column contact jsonb check (contact is null or jsonb_typeof(contact) = 'object');
 
 -- Phone: "+<prefix> <digits>" (E.164: at most 15 digits in all). URLs: https only, a host name,
--- no user info, spaces or control characters, at most 300 characters; LinkedIn on linkedin.com.
+-- no user info, and after the host only printable ASCII (no spaces, control or invisible format
+-- characters such as U+202E or U+200B), at most 300 characters; LinkedIn on linkedin.com.
 create function private.recruiting_contact_value_valid(p_field text, p_value text)
 returns boolean
 language sql immutable set search_path = ''
@@ -340,9 +365,9 @@ as $$
     when 'phone' then p_value ~ '^\+[1-9][0-9]{0,2} [0-9]{6,14}$'
       and length(regexp_replace(p_value, '[^0-9]', '', 'g')) <= 15
     when 'linkedin' then length(p_value) <= 300
-      and p_value ~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*linkedin\.com(:443)?([/?#][^[:space:][:cntrl:]]*)?$'
+      and p_value ~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*linkedin\.com(:443)?([/?#][!-~]*)?$'
     when 'portfolio' then length(p_value) <= 300
-      and p_value ~* '^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,63}(:[0-9]{1,5})?([/?#][^[:space:][:cntrl:]]*)?$'
+      and p_value ~* '^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,63}(:[0-9]{1,5})?([/?#][!-~]*)?$'
     else false end;
 $$;
 revoke all on function private.recruiting_contact_value_valid(text, text) from public, anon, authenticated;

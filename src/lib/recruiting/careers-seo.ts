@@ -175,7 +175,9 @@ export function jobPostingJsonLd(input: JobPostingInput): Record<string, unknown
       "@type": "QuantitativeValue",
       unitText: schemaSalaryUnit(input.salary.period),
     };
-    if (input.salary.max !== null && input.salary.max !== input.salary.min) {
+    // Only a floor ("Desde") is a minValue, never an exact value; value is for min equal to max.
+    if (input.salary.max === null) value.minValue = input.salary.min;
+    else if (input.salary.max !== input.salary.min) {
       value.minValue = input.salary.min;
       value.maxValue = input.salary.max;
     } else value.value = input.salary.min;
