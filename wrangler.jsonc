@@ -13,11 +13,13 @@
     { "pattern": "humateams.com", "custom_domain": true },
     { "pattern": "www.humateams.com", "custom_domain": true },
   ],
-  // B15 decision 56: payslips stay off in production until the legal answer. `vars` is not
-  // inherited by environments, so staging repeats it. keep_vars: variables set in the dashboard
-  // (for example APP_ENV) survive the deploy.
+  // B15 decision 56: payslips stay off in production until the legal answer. ATS API v1
+  // (/api/v1) stays off in staging and production until the pentest and the Access bypass:
+  // fixed here so it never depends on APP_ENV (turning it on is a change to this file). `vars`
+  // is not inherited by environments, so staging repeats them. keep_vars: variables set in the
+  // dashboard (for example APP_ENV) survive the deploy.
   "keep_vars": true,
-  "vars": { "PAYSLIPS_ENABLED": "false" },
+  "vars": { "PAYSLIPS_ENABLED": "false", "RECRUITING_API_ENABLED": "false" },
   "env": {
     "staging": {
       "name": "huma-web-staging",
@@ -27,7 +29,7 @@
       // Un solo nivel bajo el dominio: lo cubre el certificado universal (*.humateams.com).
       "routes": [{ "pattern": "dev.humateams.com", "custom_domain": true }],
       "keep_vars": true,
-      "vars": { "PAYSLIPS_ENABLED": "true" },
+      "vars": { "PAYSLIPS_ENABLED": "true", "RECRUITING_API_ENABLED": "false" },
     },
   },
 }

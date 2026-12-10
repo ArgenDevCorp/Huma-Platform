@@ -159,6 +159,12 @@ export default {
     retentionHint:
       "Las personas sin postulaciones activas ni contratadas se borran pasado este plazo desde su último cambio. Vacío: {days} días.",
     retentionInvalid: "Ingresá un número de días entre 30 y 3650, o dejalo vacío.",
+    applyPaused:
+      "Pausamos las postulaciones desde el portal hasta el {date} porque llegó un volumen inusual de solicitudes. Si lo esperabas, podés reanudarlas ahora.",
+    applyPausedDailyCap:
+      "Pausamos las postulaciones desde el portal porque se alcanzó el máximo diario de solicitudes de verificación. Se reanudan solas el {date}, cuando se renueva el cupo del día.",
+    applyResume: "Reanudar postulaciones",
+    applyResumed: "Postulaciones reanudadas.",
     saveError: "No se pudieron guardar los cambios. Volvé a intentar.",
     saved: "Cambios guardados.",
     save: "Guardar",
@@ -171,7 +177,6 @@ export default {
     addReason: "Agregar motivo",
     reasonsHint:
       'Podés renombrar los motivos de HUMA, ordenarlos y desactivarlos. "Otro" queda siempre disponible.',
-    saveReasons: "Guardar motivos",
     pilotOff:
       "Selección está apagada para la empresa. Sus datos se conservan hasta el plazo de retención: podés seguir respondiendo pedidos de acceso o borrado.",
   },

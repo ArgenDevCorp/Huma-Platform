@@ -780,7 +780,7 @@ function PreviewPanel({
         },
       });
       downloadBase64Pdf(r.fileName, r.base64);
-      toast.success(t("docTemplates.preview.downloaded", { pages: r.pages }));
+      toast.success(t("docTemplates.preview.downloaded", { count: r.pages }));
       for (const w of r.warnings) toast.warning(t(`docTemplates.errors.${w}`, { chars: "" }));
     } catch (e) {
       toast.error(docErrorText(t, e));

@@ -288,7 +288,9 @@ function HireContent() {
                 <StageBadge status={application.status} name={stage} />
               </Field>
               <Field label={t("atsUi.hire.openings")}>
-                {free === undefined ? "—" : `${free} / ${vacancy.capacity}`}
+                {free === undefined
+                  ? "—"
+                  : t("atsUi.hire.openingsValue", { free, total: vacancy.capacity })}
               </Field>
             </dl>
           </Card>

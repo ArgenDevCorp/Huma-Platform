@@ -151,7 +151,8 @@ PDA.
 
 1. **API v1, credenciales y PDA salen de este PR** y pasan al bloque posterior (rama
    `feat/b12-api-pda`, tareas en [`b12/B12-tareas-piloto-api-pda.md`](./b12/B12-tareas-piloto-api-pda.md)).
-   Sus migraciones se vuelven a numerar cuando se retomen.
+   La API v1 y las credenciales ya se rehicieron sobre el esquema actual (ver abajo); la PDA
+   sigue diferida en esa rama y sus migraciones se vuelven a numerar cuando se retome.
 2. **Motivos de rechazo: lista fija por empresa + nota interna.** Por defecto: perfil no se
    ajusta, experiencia insuficiente, expectativa salarial fuera de rango, retiró postulación o
    aceptó otra oferta, no se presentó a la entrevista, posición cubierta con otro candidato y
@@ -162,8 +163,9 @@ PDA.
 3. **Antivirus:** ClamAV con el adaptador de B10 C3, sin infraestructura nueva. Los CV siguen la
    misma regla que el resto de los archivos: solo `pending` e `infected` bloquean la descarga;
    sin escáner quedan `not_scanned` y se descargan como adjunto. **La subida anónima de CV desde
-   el portal sigue cerrada** hasta configurar el escáner. Queda pendiente la estimación de costo
-   con Cloudflare Containers (ver `PENDIENTES-USUARIO.md`).
+   el portal sigue cerrada** hasta configurar el escáner. Decisión: sin antivirus hasta el primer
+   cliente; después, un Cloudflare Container que duerme solo (unos USD 6 por mes, estimación en
+   `PENDIENTES-USUARIO.md`, sección B10 C3).
 
 **Qué se hizo en la revisión**
 
@@ -205,8 +207,9 @@ PDA.
   verificación (20 por día).
 - Motivos de rechazo: la tabla se lee solo por su RPC. Exportación con preguntas y aviso de
   privacidad. Con el piloto apagado siguen los pedidos de datos. Voseo en el formulario.
-- Diferido: un atacante con muchas IPs todavía puede llenar el tope diario por empresa de mails
-  de verificación (300); hace falta detección de abuso y aviso a la empresa. La lista de
+- Abuso del tope diario por empresa (300 mails de verificación) con muchas IPs: resuelto en
+  `feat/ats-deferred` con una pausa automática por umbral móvil, aviso a owners y admins
+  (notificación y mail), auditoría y "Reanudar postulaciones" en Configuración. La lista de
   miembros elegibles para el equipo sigue visible para quien edita la vacante, porque el
   selector la necesita.
 
@@ -223,7 +226,32 @@ que no se filtra por vacante. Se purgan a los 90 días como el resto del histori
   explícita; se revisa al salir del piloto.
 - Loaders SSR del dashboard: las pantallas del ATS cargan del lado del cliente como el resto del
   dashboard; solo el portal público tiene loaders (ya los tenía).
-- Campos de área, sede y responsable en el editor de vacantes y el breadcrumb de la postulación:
-  mejoras de UX sin impacto en datos, para la próxima iteración.
+- Breadcrumb de la postulación: mejora de UX sin impacto en datos, para la próxima iteración
+  (sede, área y responsable ya se editan en la pestaña Datos).
 - Textos legales (aviso de privacidad modelo, plazo de retención, correo de rechazo): se
   revisan con el abogado en B10.
+
+## API pública v1 (rama `feat/ats-api-v1`)
+
+Rehecha sobre el piloto actual (motivos de rechazo, visibilidad owner/admin, retención, equipo,
+sede, vencimiento), sin nada de PDA ni evaluaciones. Detalle funcional y de seguridad en
+[`docs/modules/ats.md`](../modules/ats.md#6-bis-api-pública-v1) y contrato en
+[`docs/api/ats-v1.openapi.yaml`](../api/ats-v1.openapi.yaml). Migración
+`20270126000000_ats_api_v1`.
+
+- **Apagada por defecto en tres niveles:** despliegue (`RECRUITING_API_ENABLED`, solo local sin
+  valor y fijada en `"false"` en `wrangler.jsonc` para staging y producción), piloto de la empresa y switch "API habilitada" (owners y admins con MFA). El switch de
+  plataforma también la apaga.
+- **Credenciales por empresa** con hash, permisos de lectura/escritura por recurso
+  (`jobs:read`, `applications:read`, `applications:write`, `candidates:read`), vencimiento de
+  hasta un año, último uso, revocación inmediata y auditoría. Prender la API y crear piden
+  `aal2`; apagar y revocar no (emergencia). Son de la empresa: sobreviven a quien las creó, y el
+  listado avisa cuando esa persona ya no es owner ni admin.
+- **Endpoints:** vacantes (listar, ver con etapas), postulaciones (listar, ver, crear desde
+  fuentes externas, mover, rechazar con motivo y nota), candidatos (con `candidates:read`, sin CV)
+  y motivos de rechazo. Idempotency-Key obligatoria en escrituras, paginación por cursor,
+  límites por IP y por credencial, errores con formato único.
+- **Diferido:** webhooks (sin diseño seguro todavía), descarga de CV por API, escritura de
+  vacantes, reabrir y contratar por API, rotación en un paso y PDA (rama `feat/b12-api-pda`).
+- **Antes de habilitarla para un cliente:** pentest de `/api/v1/*`, bypass de Cloudflare Access
+  solo para esa ruta y `RECRUITING_API_ENABLED` en `"true"` en `vars` de `wrangler.jsonc`.

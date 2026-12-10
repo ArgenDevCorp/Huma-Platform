@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { authMiddleware } from "@/lib/auth.functions";
 import {
   recruitingJobCommandSchema,
+  recruitingJobsDepartmentsInputSchema,
   recruitingJobInputSchema,
   recruitingJobsInputSchema,
   recruitingJobsLocationsInputSchema,
@@ -47,4 +48,14 @@ export const listRecruitingLocationsFn = createServerFn({ method: "GET" })
     const scope = await requireRecruiting(context.session, data.orgId, "view");
     const { listJobLocations } = await import("@/server/recruiting/jobs");
     return listJobLocations(scope);
+  });
+
+export const listRecruitingDepartmentsFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(recruitingJobsDepartmentsInputSchema))
+  .handler(async ({ data, context }) => {
+    const { requireRecruiting } = await import("@/server/recruiting/context");
+    const scope = await requireRecruiting(context.session, data.orgId, "view");
+    const { listJobDepartments } = await import("@/server/recruiting/jobs");
+    return listJobDepartments(scope);
   });

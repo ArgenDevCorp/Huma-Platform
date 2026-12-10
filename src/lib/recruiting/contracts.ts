@@ -48,6 +48,10 @@ export const jobSchema = z.object({
   description: z.string().nullable().optional(),
   /** Sede (public.locations of the same company). */
   locationId: uuid.nullable().optional(),
+  /** Area (public.departments of the same company). */
+  departmentId: uuid.nullable().optional(),
+  /** Hiring owner (responsable); a label, it grants no access by itself. */
+  ownerUserId: uuid.nullable().optional(),
 });
 
 export const jobDetailSchema = jobSchema.extend({
@@ -71,6 +75,8 @@ export const applicationSchema = z.object({
   status: applicationStatusSchema,
   version,
   updatedAt: timestamp,
+  /** When the application entered its current stage (days in stage). */
+  stageEnteredAt: timestamp.optional(),
   source: label.nullable().optional(),
   employeeId: uuid.nullable().optional(),
 });

@@ -1,32 +1,35 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { CareersNotFound, CareersShell } from "@/components/recruiting/careers/careers-layout";
-import { getCareerPostings } from "@/lib/recruiting-careers.functions";
+import { getCareersPortal } from "@/lib/recruiting-careers.functions";
 import { translate, useT } from "@/lib/i18n";
 import { closingDay, formatPostingDate } from "@/lib/recruiting/posting-dates";
 
 export const Route = createFileRoute("/careers/$orgSlug/")({
   loader: async ({ params }) => {
-    const jobs = await getCareerPostings({ data: { orgSlug: params.orgSlug } });
-    if (!jobs.length) throw notFound();
-    return jobs;
+    const portal = await getCareersPortal({ data: { orgSlug: params.orgSlug } });
+    // 404 only for an unknown or disabled company; an enabled portal without postings is a
+    // normal page (200) with the empty state.
+    if (!portal.enabled) throw notFound();
+    return { jobs: portal.jobs, company: portal.company };
   },
   head: ({ loaderData }) => ({
     meta: [
       {
-        title: `${translate("ats.careers.openings")} · ${loaderData?.[0]?.org_name ?? translate("ats.careers.portal")}`,
+        title: loaderData?.company
+          ? `${translate("ats.careers.openings")} · ${loaderData.company}`
+          : translate("ats.careers.portal"),
       },
     ],
   }),
   component: CareerPostings,
-  // Same answer for an unknown company and one without postings (existence is not revealed).
-  notFoundComponent: () => <CareersEmpty />,
+  notFoundComponent: () => <CareersNotFound />,
 });
 
-function CareersEmpty() {
+function CareersEmpty({ company }: { company?: string }) {
   const { t } = useT();
   return (
-    <CareersShell>
+    <CareersShell company={company}>
       <div className="mx-auto max-w-md space-y-3 py-16 text-center">
         <h1 className="text-2xl font-semibold">{t("atsUi.careers.emptyTitle")}</h1>
         <p className="text-muted-foreground">{t("atsUi.careers.emptyBody")}</p>
@@ -36,12 +39,13 @@ function CareersEmpty() {
 }
 
 function CareerPostings() {
-  const jobs = Route.useLoaderData();
+  const { jobs, company } = Route.useLoaderData();
   const { orgSlug } = Route.useParams();
   const { t, lang } = useT();
+  if (!jobs.length) return <CareersEmpty company={company ?? undefined} />;
   const date = (iso: string, timeZone: string) => formatPostingDate(new Date(iso), lang, timeZone);
   return (
-    <CareersShell company={jobs[0]?.org_name}>
+    <CareersShell company={company ?? jobs[0]?.org_name}>
       <h1 className="text-3xl font-semibold sm:text-4xl">{t("ats.careers.openings")}</h1>
       <ul className="mt-8 grid gap-3">
         {jobs.map((job) => (

@@ -1,77 +1,139 @@
 # Pendientes del usuario
 
+Actualizado el 2026-12-10 sobre `origin/develop` y `origin/main` (último merge a `main`: #136).
+Staging está en `dev.humateams.com` y producción en `humateams.com`; las secciones de más abajo
+se escribieron cuando el dominio era `sekai.com.ar` y ya se pasaron al dominio actual.
+
+Cómo leer los estados:
+
+- **Hecho:** se ve en el código, en la configuración del repo o en un PR mergeado.
+- **Verificar:** depende de un panel o de un secret que el código no deja ver (Cloudflare,
+  Supabase, Resend, GitHub). Si ya lo hiciste, tachalo; si no, es un pendiente.
+- Sin marca: pendiente.
+
 ## Resumen por prioridad (leer primero)
 
 Las secciones de más abajo tienen el detalle paso a paso de cada bloque. Este resumen las
 ordena por urgencia. Nada de esto lo puede hacer un agente: necesita cuentas, pagos, DNS,
 secrets o firma legal.
 
-**P0: antes de mergear `develop` a `main` (si no, staging queda roto en esas funciones)**
+**P0: secrets del Worker (staging ya recibe cada merge a `main`; producción es manual)**
 
 1. **Ojo: `deploy.yml` hoy solo sube al Worker los tres secrets de Supabase** (`SUPABASE_URL`,
-   `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Los demás (`LINK_SIGNING_SECRET`,
-   `APP_ENV`, `APP_URL`, `EMAIL_*`, `TURNSTILE_*`, `DATA_MASTER_KEY*`, `AV_*`, backups) no los
-   carga nadie: o los ponés directo en el Worker con
-   `bunx wrangler secret put <NOMBRE> --name huma-web-staging` (sobreviven a los deploys), o se
-   pide una tarea para que `deploy.yml` los sincronice desde el environment de GitHub (los
-   `gh secret set ... --env staging` de la sección B4 solo sirven si se hace eso).
-2. Como mínimo antes del merge, en el Worker de staging: `LINK_SIGNING_SECRET`
+   `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Sigue siendo así. Los demás
+   (`LINK_SIGNING_SECRET`, `APP_ENV`, `APP_URL`, `EMAIL_*`, `TURNSTILE_*`, `DATA_MASTER_KEY*`,
+   `AV_*`, backups) no los carga nadie: o los ponés directo en el Worker con
+   `bunx wrangler secret put <NOMBRE> --name huma-web-staging` (sobreviven a los deploys; el
+   `wrangler.jsonc` tiene `keep_vars`), o se pide una tarea para que `deploy.yml` los sincronice
+   desde el environment de GitHub (los `gh secret set ... --env staging` de la sección B4 solo
+   sirven si se hace eso).
+2. En el Worker de staging, **verificar** que estén cargados: `LINK_SIGNING_SECRET`
    (`openssl rand -base64 48`, distinto por ambiente; sin él no se pueden crear invitaciones ni
-   lanzar encuestas), `APP_ENV=staging` (sin él el Worker se trata como `local` y aceptaría las
-   claves de prueba de Turnstile) y `APP_URL=https://huma-staging.sekai.com.ar` si no está.
-3. Revisar el PR de integración `develop` → `main` y mergearlo vos (el merge despliega staging
-   y aplica las migraciones nuevas con `supabase db push`).
+   lanzar encuestas ni firmar), `APP_ENV=staging` (sin él el Worker se trata como `local` y
+   aceptaría las claves de prueba de Turnstile) y `APP_URL=https://dev.humateams.com`. Para
+   producción, lo mismo con `APP_ENV=production` (valor aceptado por `parseAppEnv`) y `APP_URL=https://humateams.com`.
+3. ~~Revisar el PR de integración `develop` → `main` y mergearlo~~ **Hecho:** los PRs de
+   integración se mergean uno por bloque (el último, #136) y cada merge despliega staging y
+   aplica las migraciones con `supabase db push`. Queda el smoke test en staging de los
+   bloques nuevos (B14 a B22 y B12): **verificar** cuáles ya probaste.
 
 **P1: para que staging funcione completo (mail, captcha, cifrado)**
 
 4. Clave maestra de cifrado por ambiente (`DATA_MASTER_KEY` / `DATA_MASTER_KEY_ID` con
    `wrangler secret put`), con copia en tu gestor de contraseñas. Después, migrar los datos
-   existentes con `admin:encrypt-sensitive` (secciones B10 B1, B2 y B3).
-5. Resend: cuenta gratis, dominio `mail.sekai.com.ar`, DNS en Cloudflare, API key, webhook,
+   existentes con `admin:encrypt-sensitive` (secciones B10 B1, B2 y B3). **Verificar:**
+   `GET https://dev.humateams.com/api/health` tiene que decir `"encryption": "ok"`.
+5. Resend: cuenta gratis, dominio de envío (en las secciones de abajo figura
+   `mail.humateams.com`; **verificar** cuál dominio quedó), DNS en Cloudflare, API key, webhook,
    secrets `EMAIL_*`, bypass de Access para `/api/webhooks/email` y SMTP de Supabase Auth
    (sección B4, pasos 1 a 6). Plantillas de Auth en español y URLs de redirect (B4 T3).
-6. Turnstile (gratis): widget y `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`; sin ellas el
-   formulario de contacto responde "no disponible" y el login no pide captcha (B4 T7, B10 A3).
+   **Verificar** todo el bloque: el código no deja ver si ya está.
+6. Turnstile (gratis): widget y `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (B4 T7, B10 A3).
+   Sin ellas el formulario de contacto responde "no disponible", el login no pide captcha y,
+   nuevo, **la postulación pública del portal de empleos de Selección da 404**. **Verificar.**
 7. Verificar el cron en staging con `wrangler tail` (B4, paso 8) y la prueba de punta a punta
-   de mails (B4 T10).
+   de mails (B4 T10). **Verificar.**
 8. Activar TOTP en Supabase (staging y producción) y probar MFA con tu cuenta antes de exigirlo
-   (B10 A4).
+   (B10 A4). **Verificar.** Además es requisito para entrar a `/dashboard/platform` (ver P5).
 
 **P2: antes del primer cliente**
 
 9. Revisión legal (abogado): textos de anonimato de encuestas marcados `DRAFT_LEGAL` (B5),
    plazos de borrado frente a backups (B10 B4), plazos de aviso de incidentes (B10 C5),
-   retención de invitaciones de encuestas.
+   retención de invitaciones de encuestas. Sigue pendiente (`security.tsx` y `privacy.tsx` no se
+   tocan hasta que responda).
 10. Monitor externo gratis de `/healthz` con bypass de Access para esa ruta (B10 C2).
-11. CSP: agregar `frame-src https://challenges.cloudflare.com` antes de pasar `CSP_ENFORCE` a
-    `true` (B4 T7, punto 4).
+    **Verificar.**
+11. CSP: ~~agregar `frame-src https://challenges.cloudflare.com`~~ **hecho** (#30, #35; está en
+    `src/security-headers.ts`). Sigue sin pasarse `CSP_ENFORCE` a `true` (hoy la CSP es solo de
+    reporte): revisar los reportes en staging y pedir el cambio (B10 A2).
 12. Ensayos en staging: export/borrado de empresa (B10 B4) y restauración en un proyecto
     temporal (B10 C5).
-13. Casillas propias de soporte y ventas (B4 T8) y responsable de seguridad (B10 C5).
+13. Casillas propias de soporte y ventas (B4 T8; `src/lib/humi.ts` sigue apuntando a
+    `opsbyhuma@gmail.com`) y responsable de seguridad (B10 C5).
+14. Pentest externo antes de abrir a clientes el portal público de empleos (`/careers`) y la
+    postulación pública de Selección (B12, B10 D). Ver P5.
 
-**P3: decisiones con costo (opcionales, no se contrató nada)**
+**P3: decisiones con costo (opcionales, no hay constancia de que se haya contratado algo)**
 
-14. Workers Paid (USD 5/mes, verificar): necesario si el cron excede la CPU del plan gratis y
-    para la copia de Storage a R2 (B4 paso 7, B10 C4).
-15. Antivirus ClamAV en una VM o Cloudflare Containers (B10 C3).
-16. Copia de Storage a R2 con bucket lock (B10 C4).
-17. Plan pago de Resend si querés campañas de encuestas de más de ~90 personas por día (B5).
-18. Dependabot alerts en GitHub (gratis) y, cuando quieras, `bun audit fix` (B10 A5).
+15. Workers Paid (USD 5/mes, verificar): necesario si el cron excede la CPU del plan gratis, para
+    la copia de Storage a R2 (B4 paso 7, B10 C4) y casi seguro para PDFs y recibos (B15, B16).
+    **Verificar** si ya está contratado.
+16. **Decidido:** antivirus ClamAV. No se instala hasta el primer cliente; entonces, un
+    Cloudflare Container que duerme solo (unos USD 6 por mes). Estimación y pasos en la sección
+    B10 C3. Mientras tanto, la subida de CV del portal público queda cerrada.
+17. Copia de Storage a R2 con bucket lock (B10 C4).
+18. Plan pago de Resend si querés campañas de encuestas de más de ~90 personas por día (B5), y
+    Resend Pro antes de invitar en masa al portal (B14), mandar recibos (B15) o lotes de firma
+    (B16).
+19. Dependabot: **hecho** en el repo (`.github/dependabot.yml`, mensual a `develop`, sin majors,
+    #124 a #126; las actualizaciones de #110 a #116 ya están aplicadas). **Verificar** en GitHub
+    → Settings → Code security que Dependabot alerts y security updates estén activos. Ver B10
+    A5 para lo que queda.
 
-**P4: mejoras grandes B14 a B22 (antes de lanzar cada bloque; detalle en la sección del final)**
+**P4: mejoras grandes B14 a B22 (detalle en la sección del final)**
 
-19. Confirmar el orden recomendado de `docs/plan/README.md` (B22 → B17 → B14 → B18 → B16 → B15 →
-    B19 → B20 → B21) y las decisiones de producto de cada plan (tabla "Decisiones tuyas"),
-    incluidas las que cambió la revisión.
-20. Abogado: Ley 27.802 (vigencia y cautelar), comunicación del art. 154 y comprobantes médicos
+20. ~~Confirmar el orden recomendado de `docs/plan/README.md`~~ **Ya se ejecutó:** B13 a B22
+    están en `main` (#46 a #89) con revisión de seguridad (#98 a #109). Las decisiones de
+    producto se implementaron con los valores por defecto de cada plan: **confirmalas** (tabla
+    "Decisiones tuyas" de cada plan y de `README.md`).
+    migración.
+21. Abogado: Ley 27.802 (vigencia y cautelar), comunicación del art. 154 y comprobantes médicos
     (B14), conformidad electrónica de recibos (B15, bloquea ofrecerlos), textos modelo (B16),
     pulsos identificados (B20), redacción de eventos de identidad y sueldos (B19), textos
     legales del ingreso con Google, Microsoft y passkeys (B21).
-21. Contador: modelo de vacaciones por período y plantillas de convenios (B17).
-22. B21: pasos U1 a U4 (apps de Google y Microsoft, cuentas de prueba, passkeys en staging) y el
-    dominio definitivo (U6).
-23. Workers Paid y Resend Pro (ya en P3, puntos 14 y 17): B15 y B16 los necesitan casi seguro;
-    B14 y B20 según volumen.
+22. Contador: modelo de vacaciones por período y plantillas de convenios (B17).
+23. B21: pasos U1 a U5 (apps de Google y Microsoft, cuentas de prueba, passkeys en Supabase,
+    `AUTH_METHODS`) y el dominio definitivo (U6): el dominio ya es `humateams.com`, falta
+    registrarlo donde corresponda (RP ID de las passkeys, redirects de Google y Microsoft).
+24. Smoke test en staging de B3 (T6), B16 (medir CPU de generar un PDF), B18, B20 (E2E T11) y
+    B22 (T12). Ya pasaron en local el 2026-12-10; los pasos exactos para staging están en
+    [`CIERRES-2026-12-10.md`](./CIERRES-2026-12-10.md), sección 4.
+
+**P5: Selección (B12), piloto en `main`**
+
+25. **Primer administrador de plataforma:** el alta en `private.platform_admins` (por SQL con el
+    rol de servicio; el primero no se puede agregar desde la app) figura como hecha según lo
+    informado, pero no se ve desde el repo. Lo que sigue abierto: activar MFA en tu cuenta (Mi
+    cuenta) y ser miembro activo de alguna empresa; sin eso `/dashboard/platform` muestra un
+    estado vacío.
+26. **Prender Selección por empresa** desde `/dashboard/platform` (switch con confirmación,
+    queda en `audit_log`). Ya no se hace por SQL. Después, owners y admins de esa empresa
+    activan el portal de empleos y la postulación pública en Configuración → Selección.
+27. **Activar el mail de entrevistas por empresa:** owners y admins lo prenden en Configuración
+    → Selección (usa `no-reply@` del dominio de envío, así que necesita el mail de B4
+    funcionando; el dominio cambia por ambiente, por eso no se prende por migración).
+28. **Pentest antes de abrir el portal público de empleos** (`/careers/*` y la postulación
+    pública) a clientes.
+29. Con el abogado: aviso de privacidad modelo del formulario público, plazo de retención por
+    defecto (365 días) y texto del correo de rechazo.
+30. Antivirus para los CV: ver punto 16. Sin ClamAV la subida anónima de CV queda cerrada.
+31. API v1 y credenciales: en `develop` (#141), apagada. Antes de habilitarla para un cliente:
+    (a) pentest de `/api/v1/*`; (b) una regla de bypass de Cloudflare Access solo para
+    `/api/v1/*` (hoy Access la bloquea); (c) pasar `RECRUITING_API_ENABLED` a `"true"` en `vars`
+    de `wrangler.jsonc` del entorno (hoy fijada en `"false"` en staging y producción). La PDA
+    sigue en la rama `feat/b12-api-pda`; la integración real queda aparte y sus migraciones se
+    renumeran al retomar.
 
 **Resuelto en la integración nocturna:** el bug del login local (`PGRST201`, "más de una
 relación entre `memberships` y `organizations`", reportado en B10 A4 punto 5 y B5 T8) se
@@ -82,21 +144,25 @@ migración de B4, así que staging también lo habría tenido al mergear.
 ## B10 A5 — Cadena de suministro
 
 - En GitHub → Settings → Code security del repo: activar **Dependabot alerts** y **Dependabot
-  security updates** (gratis). `.github/dependabot.yml` ya configura las actualizaciones
-  semanales de `bun` y `github-actions`.
+  security updates** (gratis). **Verificar** que estén activos. `.github/dependabot.yml` ya
+  configura (hecho, #124) las actualizaciones **mensuales** de `bun` y `github-actions` hacia
+  `develop`, agrupadas en minor y patch, sin majors (los majors se hacen a mano, un PR cada uno).
 - Opcional: agregar el check "Secret scanning (gitleaks)" a los checks obligatorios de `main`.
-- `bun audit` (bun 1.4.5) hoy reporta 79 vulnerabilidades (1 critical: `cross-spawn` vía
-  eslint, solo Windows/dev; 40 high, p. ej. `ws` vía miniflare y `zod` < 4.6.6). No se corrió
+- `bun audit` (bun 1.4.5) reportaba el 2026-12-05 79 vulnerabilidades (dato viejo: después se
+  aplicaron #110 a #116 con eslint 10, zod 4 y otras; volver a correrlo). En aquel momento: 1
+  critical (`cross-spawn` vía eslint, solo Windows/dev) y 40 high (p. ej. `ws` vía miniflare y
+  `zod` < 4.6.6). No se corrió
   `bun audit fix` (cambia el lockfile; se deja para una tarea propia o para los PRs de Dependabot).
 
 ## B4 — Mail transaccional
 
-Contrato: [`docs/B4-DESIGN.md`](../B4-DESIGN.md). Mientras no hagas estos pasos, la app usa el
+Contrato: [`docs/B4-DESIGN.md`](../B4-DESIGN.md). Ojo con el dominio de envío: `mail.humateams.com`
+es la propuesta al pasar del dominio viejo; el código no dice cuál quedó (**verificar**). Mientras no hagas estos pasos, la app usa el
 transporte de desarrollo (no sale ningún mail real) y todo lo demás funciona.
 
 1. **Cuenta de Resend** (plan gratis: 3.000/mes, 100/día). Crear la cuenta, agregar el dominio
-   **`mail.sekai.com.ar`**, región São Paulo (`sa-east-1`) si la ofrece.
-2. **DNS en Cloudflare** (zona `sekai.com.ar`), con los valores **exactos** que muestre Resend
+   **`mail.humateams.com`**, región São Paulo (`sa-east-1`) si la ofrece.
+2. **DNS en Cloudflare** (zona `humateams.com`), con los valores **exactos** que muestre Resend
    (no hay valores inventados acá):
    - `TXT` DKIM: nombre tipo `resend._domainkey.mail` → la clave pública que da Resend.
    - `MX` del subdominio de retorno (tipo `send.mail`) → `feedback-smtp.<región>.amazonses.com`,
@@ -106,7 +172,7 @@ transporte de desarrollo (no sale ningún mail real) y todo lo demás funciona.
      dos semanas limpias, pasar a `p=quarantine`.
    - Todos en **DNS only** (nube gris), no proxied. Luego "Verify" en Resend.
 3. **API key** en Resend con permiso _Sending access_ limitado a ese dominio, y un **webhook**
-   a `https://huma-staging.sekai.com.ar/api/webhooks/email` (y otro para producción) con los
+   a `https://dev.humateams.com/api/webhooks/email` (y otro para producción) con los
    eventos `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`,
    `email.complained`, `email.failed`. Copiar su _signing secret_ (`whsec_...`).
 4. **Secrets del environment** (nunca por el chat), para `staging` y después `production`:
@@ -115,8 +181,8 @@ transporte de desarrollo (no sale ningún mail real) y todo lo demás funciona.
    gh secret set LINK_SIGNING_SECRET --env staging   # pegar: openssl rand -base64 48
    gh secret set EMAIL_API_KEY --env staging          # re_...
    gh secret set EMAIL_WEBHOOK_SECRET --env staging   # whsec_...
-   gh secret set EMAIL_FROM_DOMAIN --env staging      # mail.sekai.com.ar
-   gh secret set EMAIL_ALLOWLIST --env staging        # p. ej. *@sekai.com.ar,tu@gmail.com
+   gh secret set EMAIL_FROM_DOMAIN --env staging      # mail.humateams.com
+   gh secret set EMAIL_ALLOWLIST --env staging        # p. ej. *@humateams.com,tu@gmail.com
    gh secret set LEADS_NOTIFY_EMAIL --env staging     # casilla que recibe los leads
    gh secret set TURNSTILE_SECRET_KEY --env staging   # de Cloudflare Turnstile (gratis)
    gh secret set TURNSTILE_SITE_KEY --env staging
@@ -126,16 +192,16 @@ transporte de desarrollo (no sale ningún mail real) y todo lo demás funciona.
    `EMAIL_ALLOWLIST` (fuera de producción, sin allowlist no se manda nada).
 
 5. **Bypass de Access solo para el webhook** (Cloudflare Zero Trust → Access → Applications →
-   Add → Self-hosted): dominio `huma-staging.sekai.com.ar`, path `api/webhooks/email`, política
-   con acción **Bypass** e include **Everyone**. Repetir para `huma.sekai.com.ar`. Verificar:
-   `curl -i -X POST https://huma-staging.sekai.com.ar/api/webhooks/email` tiene que responder
-   la app (401/503/404, no la pantalla de Access) y `curl -i https://huma-staging.sekai.com.ar/dashboard`
+   Add → Self-hosted): dominio `dev.humateams.com`, path `api/webhooks/email`, política
+   con acción **Bypass** e include **Everyone**. Repetir para `humateams.com`. Verificar:
+   `curl -i -X POST https://dev.humateams.com/api/webhooks/email` tiene que responder
+   la app (401/503/404, no la pantalla de Access) y `curl -i https://dev.humateams.com/dashboard`
    tiene que seguir redirigiendo a Access. No abras `/_serverFn/`.
 6. **SMTP de Supabase Auth** ("olvidé mi contraseña") en staging y producción: panel de Supabase →
    Authentication → SMTP Settings: host `smtp.resend.com`, puerto 465, usuario `resend`,
-   contraseña = una API key de Resend, remitente `no-reply@mail.sekai.com.ar`, nombre "HUMA".
+   contraseña = una API key de Resend, remitente `no-reply@mail.humateams.com`, nombre "HUMA".
    Subir el rate limit de mails a 30/h o más. _Site URL_ y _Redirect URLs_ por ambiente
-   (`https://huma-staging.sekai.com.ar/auth/reset-password`, ídem producción).
+   (`https://dev.humateams.com/auth/reset-password`, ídem producción).
 7. **Workers Paid** (USD 5/mes, verificar precio): el cron corre cada minuto en staging y en
    producción (2 de los 5 Cron Triggers gratis de la cuenta) y el plan gratis da 10 ms de CPU
    por invocación. Para el piloto alcanza el gratis; si `wrangler tail` muestra `exceededCpu`
@@ -161,8 +227,8 @@ transporte de desarrollo (no sale ningún mail real) y todo lo demás funciona.
   - _Password changed_ (Notifications, activarla): asunto `Tu contraseña de HUMA cambió`, cuerpo
     = `supabase/templates/password_changed_notification.html`.
 - **URLs de Auth por ambiente** (Authentication → URL Configuration): _Site URL_
-  `https://huma-staging.sekai.com.ar` (producción `https://huma.sekai.com.ar`) y en _Redirect
-  URLs_ `https://huma-staging.sekai.com.ar/auth/reset-password` (ídem producción). La app arma
+  `https://dev.humateams.com` (producción `https://humateams.com`) y en _Redirect
+  URLs_ `https://dev.humateams.com/auth/reset-password` (ídem producción). La app arma
   el redirect con `APP_URL`, que pone el deploy.
 - Después del merge: probar "olvidé mi contraseña" de punta a punta en staging con tu cuenta
   (necesita el SMTP del paso 6 y que tu dirección esté en `EMAIL_ALLOWLIST` solo para los mails
@@ -174,7 +240,7 @@ Sin estos pasos el formulario de la landing en staging/producción responde "no 
 (`captcha_unavailable`); en local funciona con las claves de prueba oficiales de Turnstile.
 
 1. **Crear el widget de Turnstile** (gratis): Cloudflare → Turnstile → Add widget, modo
-   "Managed", hostnames `huma-staging.sekai.com.ar` y `huma.sekai.com.ar` (o un widget por
+   "Managed", hostnames `dev.humateams.com` y `humateams.com` (o un widget por
    ambiente). Cargar `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` como secrets del environment
    (ver el paso 4 de B4). Hacen falta **las dos**: con una sola el formulario sigue rechazando.
 2. **`LEADS_NOTIFY_EMAIL`**: la casilla que recibe los avisos. En staging tiene que estar en
@@ -182,9 +248,10 @@ Sin estos pasos el formulario de la landing en staging/producción responde "no 
    guardan igual (tabla `public_leads`), pero no llega ningún aviso.
 3. **Que el deploy ponga `APP_ENV`** (T9) en staging y producción: un Worker sin `APP_ENV` se
    considera `local` y aceptaría las claves de prueba de Turnstile (que siempre pasan).
-4. **CSP antes de pasar `CSP_ENFORCE` a `true`** (B10): agregar
-   `frame-src https://challenges.cloudflare.com` en `src/security-headers.ts`; hoy el iframe de
-   Turnstile solo genera reportes (CSP en modo report-only).
+4. **CSP antes de pasar `CSP_ENFORCE` a `true`** (B10): el `frame-src` de
+   `https://challenges.cloudflare.com` ya está en `src/security-headers.ts` (**hecho**, #30 y
+   #35). Falta pasar `CSP_ENFORCE` a `true`, que hoy es `false` (CSP solo de reporte), después
+   de revisar los reportes en staging.
 5. Los leads viejos de la planilla de Google y la casilla `opsbyhuma@gmail.com` quedan fuera de
    HUMA: el formulario ya no los usa. Podés borrar los secrets `LOVABLE_API_KEY`,
    `GOOGLE_MAIL_API_KEY` y `GOOGLE_SHEETS_API_KEY` de Cloudflare cuando quieras.
@@ -196,22 +263,22 @@ La app ya no abre la ventana de redacción de Gmail: "Hablar con ventas", "¿Ten
 Las direcciones viven en un solo lugar, `src/lib/humi.ts` (`SUPPORT_EMAIL` y `SALES_EMAIL`), y
 hoy siguen apuntando a `opsbyhuma@gmail.com` porque las casillas propias todavía no existen.
 
-1. Decidir y crear las casillas (por ejemplo `soporte@sekai.com.ar` y `ventas@sekai.com.ar`, o
+1. Decidir y crear las casillas (por ejemplo `soporte@humateams.com` y `ventas@humateams.com`, o
    en el dominio de marca si comprás uno). Pueden ser reenvíos gratis con Cloudflare Email
    Routing hacia tu casilla. Tienen que **recibir** mail: no usar el subdominio de envío
-   (`mail.sekai.com.ar`), que es solo para `no-reply`.
+   (`mail.humateams.com`), que es solo para `no-reply`.
 2. Cuando existan, pedir el cambio de esos dos valores (un commit de dos líneas). La dirección
    de los textos legales (`LEGAL_CONTACT` en `src/components/legal-page.tsx`) se cambia aparte en
    B10 parte D.
 
-### B4 T10 — Prueba de punta a punta en staging (pendiente, bloqueada)
+### B4 T10 — Prueba de punta a punta en staging (pendiente, depende de tus pasos)
 
-No se pudo correr: necesita B4 mergeado en `main` y desplegado en staging, y los pasos 1–6 de
-B4 hechos (cuenta y dominio de Resend verificados, `EMAIL_API_KEY`, `EMAIL_WEBHOOK_SECRET`,
+B4 ya está en `main` y desplegado en staging (#16). Sigue sin correrse (verificar): necesita los
+pasos 1–6 de B4 hechos (cuenta y dominio de Resend verificados, `EMAIL_API_KEY`, `EMAIL_WEBHOOK_SECRET`,
 `LINK_SIGNING_SECRET`, `EMAIL_ALLOWLIST`, bypass de Access del webhook y SMTP de Auth). Sin
 `EMAIL_API_KEY` el Worker usa el transporte de desarrollo y no sale ningún mail real, así que
 la prueba no tendría sentido antes. Cuando esté todo, en
-`https://huma-staging.sekai.com.ar`, con una dirección tuya con alias (por ejemplo
+`https://dev.humateams.com`, con una dirección tuya con alias (por ejemplo
 `tu+b4@gmail.com`) incluida en `EMAIL_ALLOWLIST`:
 
 1. Administración → invitar a `tu+invite@...` → llega el mail → aceptar la invitación → entra.
@@ -228,7 +295,7 @@ la prueba no tendría sentido antes. Cuando esté todo, en
    historial queda `bounced` (llega el webhook) y un segundo envío a esa dirección queda
    suprimido. Si el webhook no llega: revisar el bypass de Access (paso 5) y el secret.
 6. En Gmail, "Mostrar original" de cualquiera de esos mails: SPF, DKIM y DMARC en `PASS`
-   (alineados con `mail.sekai.com.ar`).
+   (alineados con `mail.humateams.com`).
 
 Al terminar: borrar los empleados/ingresantes de prueba y sacar `bounced@resend.dev` de la
 allowlist. Si algún paso falla, anotar el paso y el mensaje: se corrige antes de producción.
@@ -240,13 +307,13 @@ contraseña" ni aceptar invitación (se loguea `auth.captcha_unavailable`); sigu
 contadores estrictos de la base. En local se usan las claves de prueba oficiales (siempre pasan).
 
 1. **Claves de Turnstile:** las mismas del formulario de contacto (sección B4 T7). Agregar en el
-   widget los hostnames `huma-staging.sekai.com.ar` y `huma.sekai.com.ar` (y el dominio propio
+   widget los hostnames `dev.humateams.com` y `humateams.com` (y el dominio propio
    cuando exista). Con `TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` cargados, el login pide el
    widget desde el tercer intento después de 2 fallos (por mail o por IP, 15 minutos), y
    "olvidé mi contraseña" lo pide siempre.
-2. **CSP:** la CSP report-only no permite el iframe de `https://challenges.cloudflare.com`
-   (`frame-src`). Antes de pasar la CSP a modo enforcing hay que agregarlo en
-   `src/security-headers.ts` (archivo de A2), si no el widget deja de funcionar (contacto y login).
+2. **CSP:** el `frame-src` de `https://challenges.cloudflare.com` ya está en
+   `src/security-headers.ts` (**hecho**, #30 y #35), así que el widget sigue funcionando cuando
+   se pase `CSP_ENFORCE` a `true` (hoy `false`, solo reporte).
 3. **Binding de rate limiting de Cloudflare (opcional, primera barrera):** el código usa un
    binding `AUTH_RATE_LIMITER` si existe; sin él no hace nada. Para activarlo, agregar en
    `wrangler.jsonc` (raíz y `env.staging`) y verificar que el plan lo permite:
@@ -280,14 +347,13 @@ lo active desde **Mi cuenta** (menú superior), y la activación da 7 días de g
    con MFA). Owners y admins tienen 7 días para activar su factor.
 4. **Procedimiento de dispositivo perdido:** está en `docs/RUNBOOKS.md`. Definí quién del equipo
    puede ejecutarlo y por qué canal se piden las verificaciones.
-5. **Bug encontrado (no es de esta tarea, bloquea el login en local con la base actual):** desde
+5. **Bug encontrado y ya corregido** (ver "Resuelto en la integración nocturna" arriba; el texto de abajo es el reporte original): desde
    la migración de B4 (`email_member_subscriptions` tiene FK a `memberships` y a
    `organizations`), PostgREST ve dos relaciones entre `memberships` y `organizations` y la
    consulta de `src/server/auth/session.ts` (`organizations(name, slug, timezone)`) falla con
    "Could not embed because more than one relationship was found": el login responde "Tu cuenta
    no tiene acceso a ninguna empresa activa". Arreglo de una línea en `session.ts`:
-   `organizations!memberships_organization_id_fkey(name, slug, timezone)`. Revisar si staging ya
-   está afectado.
+   `organizations!memberships_organization_id_fkey(name, slug, timezone)`.
 
 ## B10 B1 — Clave maestra del cifrado de datos sensibles
 
@@ -458,9 +524,9 @@ Pasos tuyos:
    habituales con plan gratis: UptimeRobot, Better Stack, Healthchecks/Cronitor (verificar).
 2. **Cloudflare Access:** mientras producción y staging estén detrás de Access, el monitor recibe
    la pantalla de login (302/403). Agregá en Access una aplicación/política **Bypass** solo para
-   la ruta `huma.sekai.com.ar/healthz` (y `huma-staging.sekai.com.ar/healthz` si querés
+   la ruta `humateams.com/healthz` (y `dev.humateams.com/healthz` si querés
    monitorear staging). No expone datos: la respuesta es solo `ok`/`unavailable`.
-3. **Crear el monitor:** HTTP(S) a `https://huma.sekai.com.ar/healthz`, método GET (o HEAD),
+3. **Crear el monitor:** HTTP(S) a `https://humateams.com/healthz`, método GET (o HEAD),
    esperar código 200 (opcionalmente la palabra clave `ok`), alertas a tu mail.
 4. Probar la alerta una vez (por ejemplo pausando y reanudando, o con un monitor temporal contra
    una URL que dé 503) y anotar el servicio elegido en `docs/RUNBOOKS.md` (C5).
@@ -486,10 +552,21 @@ Hecho por el agente (todo apagado hasta que cargues la configuración):
   esta sesión; el protocolo tiene tests unitarios y el flujo app → escáner → base se ensayó en un
   stack local con un escáner falso.
 
+**Decisión (2026-12): no hay antivirus hasta el primer cliente.** Cuando llegue, ClamAV corre en
+un Cloudflare Container que se duerme solo cuando no hay archivos para escanear y arranca con el
+primer escaneo. Estimación: unos **USD 6 por mes**. Es una estimación, no un precio: **verificar contra la página de precios de
+Cloudflare** antes de contratar, porque depende de las horas que el contenedor esté despierto y
+de la instancia que alcance para la base de firmas (~1-2 GB de RAM). El arranque en frío puede
+tardar más que el timeout de 8 s del adaptador: no rompe nada, el archivo queda `pending` y el
+cron `files.scan_pending` (cada 5 minutos) lo reescanea. Hasta entonces, **la subida anónima de
+CV del portal de empleos de Selección queda cerrada** y los archivos subidos por personas
+autenticadas siguen como en B3 (`not_scanned`, descargables).
+
 Pasos tuyos (decisión con costo, por eso no lo hizo el agente):
 
 1. **Dónde corre ClamAV** (necesita ~1-2 GB de RAM por la base de firmas):
-   - Cloudflare Containers: requiere Workers Paid y verificar precio/límites actuales; o
+   - Cloudflare Containers (la opción elegida; ver la decisión de arriba): requiere Workers Paid y
+     verificar precio/límites actuales; o
    - una VM chica propia (cualquier proveedor), con `docker compose -f ops/clamav-scanner/compose.yml up -d`.
      Nunca uses un servicio que comparta los archivos con terceros (por ejemplo la API pública de
      VirusTotal).
@@ -663,13 +740,13 @@ bloquea **ofrecer encuestas a clientes**.
   de invitación muestran el texto de anonimato con la leyenda "Texto en revisión legal". Es el
   borrador de T3/T4/T7: revisalo con tu abogado junto con §10 de `docs/B5-DESIGN.md` (ver las
   secciones B5 T4 y B5 T7 de arriba). Bloquea el lanzamiento a clientes, no el desarrollo.
-- **El bug del login local sigue abierto y bloqueó la prueba de la pantalla de Encuestas en el
-  navegador:** el mismo de la sección B10 (MFA), punto 5 (`PGRST201` en
+- **El bug del login local bloqueó la prueba de la pantalla de Encuestas en el navegador (ya
+  corregido, ver "Resuelto en la integración nocturna"):** el mismo de la sección B10 (MFA), punto 5 (`PGRST201` en
   `src/server/auth/session.ts` por `email_member_subscriptions`). Con la base actual el owner no
   puede entrar al dashboard en local, así que T8 verificó el informe, la participación y el CSV
   llamando a los servicios que usan las server functions (`src/server/surveys/service.ts`) con el
-  token del owner, y la página pública sí en el navegador. Qué hacer: aplicar el arreglo de una
-  línea descrito ahí (no era un archivo de T8) y, antes del lanzamiento, repetir en el navegador
+  token del owner, y la página pública sí en el navegador. Qué hacer: con el arreglo ya aplicado,
+  antes del lanzamiento repetir en el navegador
   lanzar → informe → CSV como owner, como miembro con `surveys: view` y como miembro sin acceso.
 
 ### B6 — Firma electrónica propia
@@ -685,8 +762,8 @@ bloquea **ofrecer encuestas a clientes**.
   límite de CPU de Workers Free (10 ms); si lo supera, el cron la reintenta pero conviene pasar
   a plan pago o mover la generación.
 - **Cloudflare Access:** agregar `/sign/*` a la política de Access hasta el lanzamiento, igual que
-  `/s` y `/preboarding`. Lo mismo para las rutas de los bloques nuevos cuando entren: `/portal/*`
-  y `/r/*` (B14) y `/p/*` (B20); al sacar Access (B10 D, paso 7) se suman a la lista pública.
+  `/s` y `/preboarding`. Lo mismo para las rutas de los bloques nuevos, que ya están en `main`:
+  `/portal/*` y `/r/*` (B14) y `/p/*` (B20), y también `/careers/*` (Selección); al sacar Access (B10 D, paso 7) se suman a la lista pública.
 - **Riesgo residual a conocer:** alguien de RRHH con permiso de edición en legajos puede cambiar el
   mail del empleado y reemitir el link; queda auditado y el mail figura en la constancia.
 
@@ -702,7 +779,8 @@ bloquea **ofrecer encuestas a clientes**.
 
 ### B13 C — Alertas para líderes
 
-- **Probar las pantallas en el navegador** (no se hizo): Configuración → "Alertas al líder" y la
+- **Probar las pantallas en el navegador** (cuando se escribió no se había hecho; después hubo
+  rondas de QA, #52 a #58: **verificar**): Configuración → "Alertas al líder" y la
   fecha de fin de período de prueba en el legajo.
 - **Cargar el mail laboral de los líderes:** la alerta solo va al mail laboral del líder; el
   contador "personas sin líder con mail laboral" muestra a quién no le llegará.
@@ -710,7 +788,8 @@ bloquea **ofrecer encuestas a clientes**.
 
 ### B13 B — Responsable de onboarding (buddy)
 
-- **Probar las pantallas en el navegador** (no se hizo): panel de buddy en Onboarding, marca
+- **Probar las pantallas en el navegador** (cuando se escribió no se había hecho; después hubo
+  rondas de QA, #52 a #58: **verificar**): panel de buddy en Onboarding, marca
   "tarea del buddy" en cada paso, editor del kit en Configuración y la página pública `/k/<token>`.
 - **Cargar el mail laboral de quienes vayan a ser buddy:** sin mail laboral no se puede asignar.
 - **Confirmar los desvíos del plan:** mails de sistema con textos es/en (no plantillas editables),
@@ -725,20 +804,36 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
 
 ### B12 — Piloto de Selección (ATS)
 
-1. **Estimación de costo de ClamAV en Cloudflare Containers: pendiente.** La pediste y todavía no
-   está hecha; se hace con los precios vigentes de Cloudflare, no de memoria. Hasta configurar el
-   escáner (`AV_SCANNER_URL` / `AV_SCANNER_TOKEN`, sección B10 C3) la subida anónima de CV
-   desde el portal queda cerrada.
-2. **Activar el piloto por empresa** (lo hace HUMA, no la empresa): fila en
-   `private.recruiting_settings` con `enabled = true` (por SQL con rol de servicio). Después,
-   owners y admins configuran el resto en Configuración → Selección.
-3. **Mail de entrevistas:** opcional por empresa, fila en
-   `private.recruiting_interview_mail_settings` con un `no-reply@` del dominio de envío.
-4. **Con el abogado (B10):** el aviso de privacidad modelo del formulario público, el plazo de
+Piloto en `main` (#128, #130, #132, #135). Documentación del módulo:
+[`docs/modules/ats.md`](../modules/ats.md). Resumen de tus pasos en la sección P5 del resumen
+de arriba; el detalle:
+
+1. **Antivirus (decidido):** sin ClamAV hasta el primer cliente y después, un Cloudflare
+   Container que duerme solo (unos USD 6 por mes; estimación en la sección B10 C3). Hasta
+   configurar el escáner (`AV_SCANNER_URL` / `AV_SCANNER_TOKEN`) la subida anónima de CV desde
+   el portal queda cerrada.
+2. **Primer administrador de plataforma:** el alta en `private.platform_admins` figura como hecha
+   (informado; no se ve desde el repo). Falta activar MFA en tu cuenta y ser miembro activo de
+   alguna empresa.
+3. **Activar el piloto por empresa:** lo hace HUMA (no la empresa) con el switch de
+   `/dashboard/platform`, que exige MFA y deja registro en `audit_log`. Después, owners y
+   admins configuran el resto en Configuración → Selección (portal de empleos, postulación
+   pública, retención, mail de rechazo).
+4. **Mail de entrevistas, por empresa:** owners y admins lo prenden en Configuración →
+   Selección; usa `no-reply@` del dominio de envío de B4, así que antes tiene que estar el mail
+   funcionando (P1, punto 5).
+5. **Postulación pública:** necesita Turnstile configurado en el ambiente (sin las claves
+   responde 404).
+6. **Pentest antes de abrir el portal público** de empleos a clientes (B10 D, B12).
+7. **Con el abogado (B10):** el aviso de privacidad modelo del formulario público, el plazo de
    retención por defecto (365 días) y el texto del correo de rechazo.
-5. **API v1, credenciales y PDA:** bloque aparte en la rama `feat/b12-api-pda`.
+8. **API v1 y credenciales:** en `develop` (#141), apagada. Faltan el pentest, el bypass de
+   Access para `/api/v1/*` y `RECRUITING_API_ENABLED` en `"true"` en `wrangler.jsonc` (punto 31
+   de arriba). **PDA:** sigue en la rama `feat/b12-api-pda`, sin mergear.
 
 ### B22 — Personas (unificación de Legajos y Nómina)
+
+Implementado en `main` con los valores por defecto (#65, #66, #76). Confirmá o cambiá:
 
 - ¿Aprobás una sola pantalla "Personas" con ficha por pestañas (opción A) y ese nombre?
 - ¿Siguen dos permisos (Nómina y Legajos) con las etiquetas nuevas "Personas: lista y ciclo de
@@ -818,8 +913,8 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
   10 ms de CPU de Workers Free; con Workers Paid se puede volver a subir.
 - **(implementación)** El texto legal de "bloquear pedidos" en el formulario de fecha clave es
   provisorio: revisarlo con tu abogado.
-- **(implementación)** La T6 (aviso en la aprobación de B14) queda para cuando B14 parte B esté
-  mergeado.
+- **(implementación)** ~~La T6 (aviso en la aprobación de B14) queda para cuando B14 parte B esté
+  mergeado.~~ **Hecho** (#78, #79); la revisión de seguridad de B18 está en #102.
 
 ### B16 — Plantillas de documentos con PDF y firma
 
@@ -834,9 +929,9 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
   lote; el lote vence a los 7 días y fija la versión; vencimiento mínimo de 2 días.
 - Documentos generados por error: no se pueden anular en v1 (B3 no deja borrar del legajo).
 - **(implementado, falta tu paso)** Medir CPU de generar un PDF en staging y activar Workers
-  Paid; Resend Pro antes de lotes grandes a conformidad; smoke en staging tras el merge; revisión
-  de seguridad (T12) del segundo PR. Agrupar lotes con B15 y variables de convenio (B17) quedan
-  para cuando esos bloques estén en `develop`.
+  Paid; Resend Pro antes de lotes grandes a conformidad; smoke en staging tras el merge. La
+  revisión de seguridad (T12) está hecha (#100). B15 y B17 ya están en `main`: **verificar** si
+  ya se agruparon los lotes con B15 y las variables de convenio de B17.
 - **(revisión de seguridad)** Un documento con DNI/CUIL enviado para conformidad ahora se
   descarga desde Documentos solo con `records:view` además de `documents:view` (alcance del
   legajo, como el guardado). Confirmalo o pedí `records:edit`.
@@ -889,8 +984,8 @@ indica; los valores por defecto están en "Decisiones tuyas" de cada plan. Las m
   `DRAFT_LEGAL` (mails y aviso de la página `/p/`); sumar los pulsos a las secciones de
   privacidad y seguridad de las páginas legales; confirmar la cuota de Resend (un mail por pulso
   y recordatorio); medir el CPU del tick `onboarding.tick` en staging (si pasa el límite hace
-  falta Workers Paid); excluir `/p/*` de Cloudflare Access si staging queda detrás de Access;
-  smoke en staging (E2E T11).
+  falta Workers Paid); smoke en staging (E2E T11) abriendo el link del pulso desde un navegador
+  que ya pasó Access (PIN), sin excepción de Access para `/p/*` ni `/_serverFn/*` hasta B10 D.
 
 ### B21 — Passkeys y SSO
 

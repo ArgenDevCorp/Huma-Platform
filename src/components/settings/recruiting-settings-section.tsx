@@ -24,6 +24,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
 import { PublicLinkField } from "@/components/recruiting/public-link";
+import { RecruitingApiSection } from "@/components/settings/recruiting-api-section";
+import { SaveBar } from "@/components/recruiting/recruiting-ui";
 import { careersPath } from "@/lib/recruiting/public-links";
 import {
   listRejectionReasonsFn,
@@ -33,6 +35,7 @@ import {
   deleteRecruitingSubjectFn,
   exportRecruitingSubjectFn,
   getRecruitingSettingsFn,
+  resumePublicApplyFn,
   saveRecruitingSettingsFn,
   type RecruitingSettings,
 } from "@/lib/recruiting-settings.functions";
@@ -79,25 +82,39 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
   }
   return frame(
     <div className="space-y-8">
-      <GeneralSettings key={JSON.stringify(settings.data)} orgId={orgId} initial={settings.data} />
+      <GeneralSettings key={formKey(settings.data)} orgId={orgId} initial={settings.data} />
       <RejectionReasonsEditor orgId={orgId} />
+      <RecruitingApiSection orgId={orgId} />
       <DataRequests orgId={orgId} />
     </div>,
   );
+}
+
+/**
+ * Remounts the form only when a saved (editable) value changes: the pause fields come and go
+ * on their own (resume, end of the pause, refetch on focus) and must not drop unsaved edits.
+ */
+function formKey({
+  publicApplyPausedUntil: _until,
+  publicApplyPauseReason: _reason,
+  ...editable
+}: RecruitingSettings) {
+  return JSON.stringify(editable);
 }
 
 function GeneralSettings({ orgId, initial }: { orgId: string; initial: RecruitingSettings }) {
   const { t } = useT();
   const prefix = useId();
   const queryClient = useQueryClient();
-  const [value, setValue] = useState({
+  const saved = {
     publicCareersEnabled: initial.publicCareersEnabled,
     publicApplyEnabled: initial.publicApplyEnabled,
     rejectionMailEnabled: initial.rejectionMailEnabled,
     interviewMailEnabled: initial.interviewMailEnabled,
     retentionDays: initial.retentionDays === null ? "" : String(initial.retentionDays),
-  });
-  const [saved, setSaved] = useState(false);
+  };
+  const [value, setValue] = useState(saved);
+  const dirty = JSON.stringify(value) !== JSON.stringify(saved);
   const days = value.retentionDays.trim() === "" ? null : Number(value.retentionDays);
   const daysValid = days === null || (Number.isInteger(days) && days >= 30 && days <= 3650);
   const save = useMutation({
@@ -113,7 +130,6 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         },
       }),
     onSuccess: async () => {
-      setSaved(true);
       toast.success(t("atsUi.common.saved"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["recruiting-settings", orgId] }),
@@ -130,7 +146,6 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
       | "interviewMailEnabled",
   ) =>
     function onChange(checked: boolean) {
-      setSaved(false);
       setValue((current) => ({ ...current, [key]: checked }));
     };
 
@@ -170,6 +185,14 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         disabled={!value.publicCareersEnabled}
         onChange={toggle("publicApplyEnabled")}
       />
+      {initial.publicApplyPausedUntil && (
+        <PublicApplyPause
+          orgId={orgId}
+          until={initial.publicApplyPausedUntil}
+          dailyCap={initial.publicApplyPauseReason === "daily_cap"}
+          timeZone={initial.timezone}
+        />
+      )}
       <SwitchRow
         id={`${prefix}-mail`}
         label={t("ats.settings.rejectionMail")}
@@ -204,10 +227,9 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
           aria-describedby={`${prefix}-retention-hint`}
           aria-invalid={!daysValid}
           value={value.retentionDays}
-          onChange={(event) => {
-            setSaved(false);
-            setValue((current) => ({ ...current, retentionDays: event.target.value }));
-          }}
+          onChange={(event) =>
+            setValue((current) => ({ ...current, retentionDays: event.target.value }))
+          }
         />
         <p id={`${prefix}-retention-hint`} className="text-xs text-muted-foreground">
           {t("ats.settings.retentionHint", { days: String(initial.defaultRetentionDays) })}
@@ -223,18 +245,86 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
           {t("ats.settings.saveError")}
         </p>
       )}
-      {saved && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("ats.settings.saved")}
-        </p>
-      )}
-      <div>
-        <Button type="submit" disabled={save.isPending || !daysValid}>
-          {t("ats.settings.save")}
-        </Button>
-      </div>
+      <SaveBar
+        dirty={dirty}
+        pending={save.isPending}
+        disabled={!daysValid}
+        label={save.isPending ? t("atsUi.common.saving") : t("atsUi.common.saveChanges")}
+        hint={dirty ? t("atsUi.common.unsaved") : undefined}
+      />
     </form>
   );
+}
+
+/**
+ * Public applications paused by the abuse protection. An unusual volume can be resumed by owners
+ * and admins; the daily mail cap cannot (it refuses until 00:00 UTC anyway), so it only says when
+ * it reopens.
+ */
+function PublicApplyPause({
+  orgId,
+  until,
+  dailyCap,
+  timeZone,
+}: {
+  orgId: string;
+  until: string;
+  dailyCap: boolean;
+  timeZone: string | null;
+}) {
+  const { t, lang } = useT();
+  const queryClient = useQueryClient();
+  const resume = useMutation({
+    mutationFn: () => resumePublicApplyFn({ data: { orgId } }),
+    onSuccess: async () => {
+      toast.success(t("ats.settings.applyResumed"));
+      await queryClient.invalidateQueries({ queryKey: ["recruiting-settings", orgId] });
+    },
+    onError: () => toast.error(t("ats.settings.saveError")),
+  });
+  const date = formatPauseEnd(until, lang, timeZone);
+  return (
+    <div
+      role="status"
+      className="ml-4 flex flex-col items-start gap-3 rounded-lg border border-amber-300 sm:flex-row sm:items-center bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+    >
+      <p className="min-w-0 sm:flex-1">
+        {t(dailyCap ? "ats.settings.applyPausedDailyCap" : "ats.settings.applyPaused", { date })}
+      </p>
+      {!dailyCap && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={resume.isPending}
+          onClick={() => resume.mutate()}
+        >
+          {t("ats.settings.applyResume")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** End of the pause in the company time zone, with the zone named (e.g. "10/12/26, 18:00 GMT-3"). */
+function formatPauseEnd(iso: string, lang: string, timeZone: string | null) {
+  const options: Intl.DateTimeFormatOptions = {
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+    ...(lang === "en" ? {} : { hourCycle: "h23" as const }),
+  };
+  const locale = lang === "en" ? "en-US" : "es-AR";
+  try {
+    return new Intl.DateTimeFormat(locale, { ...options, timeZone: timeZone ?? undefined }).format(
+      new Date(iso),
+    );
+  } catch {
+    return new Intl.DateTimeFormat(locale, options).format(new Date(iso));
+  }
 }
 
 function SwitchRow(props: {
@@ -287,7 +377,6 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
     retry: false,
   });
   const [draft, setDraft] = useState<DraftReason[]>();
-  const [saved, setSaved] = useState(false);
   const toDraft = (rows: readonly RejectionReason[]): DraftReason[] =>
     rows.map((row) => ({
       code: row.code,
@@ -296,10 +385,9 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
       builtin: row.builtin,
     }));
   const value = draft ?? toDraft(reasons.data ?? []);
-  const change = (next: DraftReason[]) => {
-    setSaved(false);
-    setDraft(next);
-  };
+  const change = (next: DraftReason[]) => setDraft(next);
+  const dirty =
+    draft !== undefined && JSON.stringify(draft) !== JSON.stringify(toDraft(reasons.data ?? []));
   const move = (index: number, offset: number) => {
     const next = [...value];
     const [row] = next.splice(index, 1);
@@ -322,7 +410,6 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
     onSuccess: async () => {
       toast.success(t("atsUi.common.saved"));
       setDraft(undefined);
-      setSaved(true);
       await queryClient.invalidateQueries({
         queryKey: recruitingApplicationKeys.rejectionReasons(orgId),
       });
@@ -457,14 +544,13 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
               {t("ats.settings.saveError")}
             </p>
           )}
-          {saved && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("ats.settings.saved")}
-            </p>
-          )}
-          <Button type="submit" disabled={save.isPending || !valid}>
-            {t("ats.settings.saveReasons")}
-          </Button>
+          <SaveBar
+            dirty={dirty}
+            pending={save.isPending}
+            disabled={!valid}
+            label={save.isPending ? t("atsUi.common.saving") : t("atsUi.common.saveChanges")}
+            hint={dirty ? t("atsUi.common.unsaved") : undefined}
+          />
         </form>
       )}
     </section>

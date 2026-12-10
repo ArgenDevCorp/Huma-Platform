@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { InitialsAvatar, ToneBadge } from "@/components/recruiting/recruiting-ui";
+import { InitialsAvatar, SaveBar, ToneBadge } from "@/components/recruiting/recruiting-ui";
 import { STAGE_TYPES, type RecruitingJobDetail } from "@/lib/recruiting/contracts";
 import { translate } from "@/lib/i18n";
 import { atsJobEditor as en } from "@/locales/en/atsJobEditor";
@@ -63,6 +63,10 @@ export type JobEditorValue = {
   capacity: string;
   /** "" when the vacancy has no location. */
   locationId: string;
+  /** "" when the vacancy has no area. */
+  departmentId: string;
+  /** Hiring owner; "" keeps the current one. */
+  ownerUserId: string;
   appliedStageName: string;
 };
 
@@ -71,6 +75,9 @@ type JobFields = {
   description: string | null;
   capacity: number;
   locationId: string | null;
+  departmentId: string | null;
+  /** Update only: null keeps the current owner. */
+  ownerUserId?: string | null;
 };
 export type JobLocationOption = { id: string; label: string };
 export type EditCommand =
@@ -88,7 +95,13 @@ export type EditCommand =
   | { type: "removeTeam"; userId: string };
 
 export type JobEditorCommand =
-  | { type: "create"; fields: JobFields & { appliedStageName: string } }
+  | {
+      type: "create";
+      fields: JobFields & {
+        appliedStageName: string;
+        stages?: { name: string; type: Exclude<Stage["type"], "applied"> }[];
+      };
+    }
   | (EditCommand & { jobId: string; expectedVersion: number });
 
 export type JobEditorTab = "data" | "team" | "stages";
@@ -199,7 +212,7 @@ const accessChoices = (labels: Labels) => [
 ];
 
 const TEAM_GRID =
-  "grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(10rem,1fr)_13rem_8rem_2.5rem] sm:items-center sm:gap-3";
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(10rem,1fr)_16rem_8rem_2.5rem] sm:items-center sm:gap-3";
 
 function TeamRow({
   member,
@@ -615,6 +628,76 @@ export function JobStagesSection({ locale, snapshot, editable, blocked, dispatch
 
 const NO_LOCATION = "__none__";
 
+/** Select of the Datos tab with an optional "none" entry and a value missing from the list. */
+function OptionField(props: {
+  id: string;
+  label: string;
+  /** Offers clearing the field when set. */
+  noneLabel?: string;
+  unknownLabel: string;
+  value: string;
+  options?: readonly JobLocationOption[];
+  disabled: boolean;
+  hint: string;
+  failed?: string;
+  retryLabel?: string;
+  onRetry?: () => void;
+  onChange: (value: string) => void;
+}) {
+  const hintId = `${props.id}-hint`;
+  return (
+    <div className="grid max-w-md gap-1.5">
+      <Label id={`${props.id}-label`}>{props.label}</Label>
+      <Select
+        value={props.value || NO_LOCATION}
+        onValueChange={(next) => props.onChange(next === NO_LOCATION ? "" : next)}
+        disabled={props.disabled}
+      >
+        <SelectTrigger
+          id={props.id}
+          aria-label={props.label}
+          aria-describedby={hintId}
+          className="w-full min-w-0 [&>span]:truncate"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {props.noneLabel !== undefined ? (
+            <SelectItem value={NO_LOCATION}>{props.noneLabel}</SelectItem>
+          ) : (
+            !props.value && <SelectItem value={NO_LOCATION}>{props.unknownLabel}</SelectItem>
+          )}
+          {props.value && !props.options?.some((option) => option.id === props.value) && (
+            <SelectItem value={props.value}>{props.unknownLabel}</SelectItem>
+          )}
+          {props.options?.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {props.failed && props.onRetry ? (
+        <div id={hintId} role="alert" className="text-xs text-destructive">
+          {props.failed}{" "}
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto p-0 text-xs"
+            onClick={props.onRetry}
+          >
+            {props.retryLabel}
+          </Button>
+        </div>
+      ) : (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {props.hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Data tab: the only form with explicit save ("Guardar cambios" bar). */
 export function JobDataSection({
   locale,
@@ -628,6 +711,9 @@ export function JobDataSection({
   conflict,
   locations,
   onRetryLocations,
+  departments,
+  onRetryDepartments,
+  owners,
   onChange,
   onSave,
   onReviewConflict,
@@ -645,6 +731,11 @@ export function JobDataSection({
   locations?: readonly JobLocationOption[];
   /** Set when loading the locations failed: shows the error and a retry. */
   onRetryLocations?: () => void;
+  /** Company areas; undefined while loading. */
+  departments?: readonly JobLocationOption[];
+  onRetryDepartments?: () => void;
+  /** Who can be the hiring owner (team members, plus the current owner). */
+  owners?: readonly JobLocationOption[];
   onChange: (value: JobEditorValue) => void;
   onSave: (fields: JobFields) => void;
   onReviewConflict?: (snapshot: JobSnapshot) => void;
@@ -682,6 +773,8 @@ export function JobDataSection({
       description: value.description.trim() || null,
       capacity,
       locationId: value.locationId || null,
+      departmentId: value.departmentId || null,
+      ...(snapshot ? { ownerUserId: value.ownerUserId || null } : {}),
     });
   }
 
@@ -738,6 +831,19 @@ export function JobDataSection({
                       {locations?.find((option) => option.id === conflict.job.locationId)?.label ??
                         labels.locationNone}
                     </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">{labels.department}</dt>
+                    <dd>
+                      {conflict.job.departmentId
+                        ? (departments?.find((option) => option.id === conflict.job.departmentId)
+                            ?.label ?? labels.unknown)
+                        : labels.departmentNone}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">{labels.owner}</dt>
+                    <dd>{conflict.ownerName ?? labels.unknown}</dd>
                   </div>
                 </dl>
               </details>
@@ -844,6 +950,38 @@ export function JobDataSection({
               </p>
             )}
           </div>
+          <OptionField
+            id={`${prefix}-department`}
+            label={labels.department}
+            noneLabel={labels.departmentNone}
+            unknownLabel={labels.unknown}
+            value={value.departmentId}
+            options={departments}
+            disabled={blocked || closed || !editable || !departments}
+            hint={
+              departments && departments.length === 0
+                ? labels.departmentEmpty
+                : labels.departmentHint
+            }
+            failed={onRetryDepartments && labels.departmentFailed}
+            retryLabel={labels.retry}
+            onRetry={onRetryDepartments}
+            onChange={(departmentId) => onChange({ ...value, departmentId })}
+          />
+          {snapshot ? (
+            <OptionField
+              id={`${prefix}-owner`}
+              label={labels.owner}
+              unknownLabel={snapshot.ownerName ?? labels.unknown}
+              value={value.ownerUserId}
+              options={owners}
+              disabled={blocked || closed || !editable || !owners}
+              hint={labels.ownerHint}
+              onChange={(ownerUserId) => onChange({ ...value, ownerUserId })}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">{labels.ownerOnCreate}</p>
+          )}
           {!snapshot && (
             <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
               {tr(locale, "editor.circuitHint")}
@@ -861,32 +999,5 @@ export function JobDataSection({
         />
       )}
     </form>
-  );
-}
-
-/** Sticky "Guardar cambios" bar shared by the editor tabs that keep a draft. */
-export function SaveBar({
-  dirty,
-  pending,
-  disabled,
-  label,
-  hint,
-  extra,
-}: {
-  dirty: boolean;
-  pending?: boolean;
-  disabled?: boolean;
-  label: string;
-  hint?: string;
-  extra?: ReactNode;
-}) {
-  return (
-    <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
-      {hint && <p className="mr-auto text-sm text-muted-foreground">{hint}</p>}
-      {extra}
-      <Button type="submit" disabled={disabled || pending || !dirty}>
-        {label}
-      </Button>
-    </div>
   );
 }

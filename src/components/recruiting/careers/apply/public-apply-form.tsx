@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { translate } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -160,8 +161,9 @@ export function PublicApplyForm({
     <div className="mx-auto w-full max-w-2xl">
       <a
         href={jobHref}
-        className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         {labels.backToJob}
       </a>
       <header className="my-7 space-y-2">

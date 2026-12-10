@@ -41,7 +41,9 @@ implementado en la primera entrega y los desvíos respecto del contrato del plan
   cargue `import.meta.glob`.
 
 Pendiente: textos `DRAFT_LEGAL` sin aprobar, secciones de privacidad/seguridad de las páginas
-legales (no se tocaron en esta entrega), T11 E2E en staging y T12 revisión de seguridad.
+legales (no se tocaron en esta entrega) y la T11 E2E en staging. La T12 (revisión de seguridad)
+se hizo en #104 y se cerró en `docs/plan/CIERRES-2026-12-10.md`, donde también está la T11
+corrida en local.
 
 ## Desvíos respecto del contrato
 

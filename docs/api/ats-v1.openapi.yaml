@@ -1,0 +1,550 @@
+openapi: 3.1.0
+info:
+  title: HUMA Selección (ATS) API
+  version: 1.0.0
+  description: |
+    Server-to-server API of the HUMA recruiting module. **Off by default**: it answers only
+    when the deployment serves it (`RECRUITING_API_ENABLED`) and the company has the recruiting
+    pilot and "API habilitada" on. A pentest is required before enabling it for clients.
+
+    Authentication: `Authorization: Bearer huma_<credential-id>.<64 hex secret>`. Owners and
+    admins create credentials in Ajustes → Selección → API (MFA required); the secret is shown
+    once and only its SHA-256 is stored. The company comes from the credential, never from the
+    request. A resource of another company answers 404.
+
+    Errors share one shape (`Error`). Writes require `Idempotency-Key` (8 to 128 characters of
+    `A-Z a-z 0-9 _ . : -`): the same key with the same body within 24 hours replays the first
+    answer (header `Idempotent-Replayed: true`); with another body it is a 409. After 24 hours
+    the key counts as new.
+
+    Rate limits: 300 requests per minute per client IP; per credential 120 reads per minute
+    (10 000 per day) and 30 writes per minute (2 000 per day). Exceeding them answers 429 with
+    `Retry-After`: the length of the longest window exceeded (60 seconds, or 86 400 for a daily
+    limit), an upper bound of the wait.
+
+    Every operation also answers with `default` (`Error`): 405 `method_not_allowed` for another
+    method, 500 `internal_error`, and 404 `not_found` on any path while the deployment does not
+    serve the API.
+
+    Not in v1: CV download, webhooks, assessments (PDA), job writes.
+servers:
+  - url: /
+    description: Same origin as the HUMA app of each environment
+security:
+  - bearer: []
+tags:
+  - name: Jobs
+  - name: Applications
+  - name: Candidates
+paths:
+  /api/v1/jobs:
+    get:
+      tags: [Jobs]
+      operationId: listJobs
+      summary: List jobs (newest first)
+      description: "Scope `jobs:read`."
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: status
+          in: query
+          schema: { type: string, enum: [draft, open, paused, closed, archived] }
+      responses:
+        "200":
+          description: A page of jobs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Job" } }
+                  next_cursor: { $ref: "#/components/schemas/NextCursor" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
+  /api/v1/jobs/{jobId}:
+    get:
+      tags: [Jobs]
+      operationId: getJob
+      summary: Get a job with its stages
+      description: "Scope `jobs:read`. Use the stage ids to move applications."
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The job
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/Job"
+                      - type: object
+                        required: [stages]
+                        properties:
+                          stages: { type: array, items: { $ref: "#/components/schemas/Stage" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
+  /api/v1/applications:
+    get:
+      tags: [Applications]
+      operationId: listApplications
+      summary: List applications (newest first)
+      description: |
+        Scope `applications:read`. The `candidate` object (name and e-mail) is included only
+        when the credential also has `candidates:read`.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - { name: job_id, in: query, schema: { type: string, format: uuid } }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, rejected, hired] }
+        - name: updated_since
+          in: query
+          description: ISO 8601 date-time with offset; applications updated at or after it.
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: A page of applications
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Application" } }
+                  next_cursor: { $ref: "#/components/schemas/NextCursor" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
+    post:
+      tags: [Applications]
+      operationId: createApplication
+      summary: Add an application from an external source
+      description: |
+        Scope `applications:write`. The job must be open and have openings left. A candidate
+        with the same e-mail in the company is reused; if that person already applied to the
+        job, the existing application is returned with 200 instead of 201.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [job_id, first_name, last_name, email]
+              properties:
+                job_id: { type: string, format: uuid }
+                first_name: { type: string, minLength: 1, maxLength: 120 }
+                last_name: { type: string, minLength: 1, maxLength: 120 }
+                email: { type: string, format: email, maxLength: 254 }
+                source:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  description: Where the application came from. Defaults to `api`.
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApplicationEnvelope" }
+        "200":
+          description: The person had already applied to this job (a replay keeps the original status)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApplicationEnvelope" }
+        "400": { $ref: "#/components/responses/BadJson" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
+  /api/v1/applications/{applicationId}:
+    get:
+      tags: [Applications]
+      operationId: getApplication
+      summary: Get an application
+      description: |
+        Scope `applications:read` (`candidate` only with `candidates:read`). `has_cv` says
+        whether a CV is attached; the file itself is not available through the API.
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+      responses:
+        "200":
+          description: The application
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/Application"
+                      - type: object
+                        required: [has_cv]
+                        properties: { has_cv: { type: boolean } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
+  /api/v1/applications/{applicationId}/move:
+    post:
+      tags: [Applications]
+      operationId: moveApplication
+      summary: Move an application to another stage
+      description: |
+        Scope `applications:write`. Only active applications of open or paused jobs. The target
+        is the next or previous open stage (no skipping, no hired or rejected stages; hiring
+        stays in HUMA). `expected_version` must be the current version (optimistic locking).
+        A closed job, an application that is not active or an unreachable stage answer 422
+        `invalid_request`.
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, stage_id]
+              properties:
+                expected_version: { type: integer, minimum: 1 }
+                stage_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Moved (or replayed)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApplicationEnvelope" }
+        "400": { $ref: "#/components/responses/BadJson" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
+  /api/v1/applications/{applicationId}/reject:
+    post:
+      tags: [Applications]
+      operationId: rejectApplication
+      summary: Reject an application with a reason
+      description: |
+        Scope `applications:write`. `reason_code` must be an active reason of the company (see
+        `/api/v1/rejection-reasons`). The note is internal (up to 500 characters; never include
+        personal opinions). Without `stage_id` the first rejected stage of the job is used. If the
+        company turned on the rejection e-mail, the person receives it (never with the reason),
+        except for `withdrew` and `no_show`. Reopening stays in HUMA. A closed job, an
+        application that is not active or an inactive reason answer 422 `invalid_request`.
+      parameters:
+        - $ref: "#/components/parameters/ApplicationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, reason_code]
+              properties:
+                expected_version: { type: integer, minimum: 1 }
+                reason_code: { type: string, pattern: "^[a-z0-9_]{1,60}$" }
+                note: { type: string, maxLength: 500 }
+                stage_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Rejected (or replayed)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApplicationEnvelope" }
+        "400": { $ref: "#/components/responses/BadJson" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
+  /api/v1/candidates/{candidateId}:
+    get:
+      tags: [Candidates]
+      operationId: getCandidate
+      summary: Get a candidate and their applications
+      description: |
+        Scope `candidates:read`. `applications` (jobs, stages and statuses of the person) only
+        when the credential also has `applications:read`. No CV, form answers, notes or
+        evaluations.
+      parameters:
+        - { name: candidateId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The candidate
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, first_name, last_name, email, created_at, updated_at]
+                    properties:
+                      id: { type: string, format: uuid }
+                      first_name: { type: string }
+                      last_name: { type: string }
+                      email: { type: [string, "null"] }
+                      created_at: { type: string, format: date-time }
+                      updated_at: { type: string, format: date-time }
+                      applications:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            job_id: { type: string, format: uuid }
+                            stage_id: { type: string, format: uuid }
+                            status: { $ref: "#/components/schemas/ApplicationStatus" }
+                            created_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
+  /api/v1/rejection-reasons:
+    get:
+      tags: [Applications]
+      operationId: listRejectionReasons
+      summary: Active rejection reasons of the company
+      description: |
+        Scope `applications:read`. Built-in codes: `profile_mismatch`, `insufficient_experience`,
+        `salary_out_of_range`, `withdrew`, `no_show`, `position_filled`, `other`. `label` is the
+        company's own name for the reason, or null to keep HUMA's wording.
+      responses:
+        "200":
+          description: The reasons in display order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, label, builtin]
+                      properties:
+                        code: { type: string }
+                        label: { type: [string, "null"] }
+                        builtin: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: "`huma_<credential-id>.<64 hex secret>`"
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque `next_cursor` of the previous page.
+      schema: { type: string, maxLength: 200 }
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9_.:-]{8,128}$" }
+  schemas:
+    NextCursor:
+      type: [string, "null"]
+      description: Pass it as `cursor` to read the next page; null on the last page.
+    Job:
+      type: object
+      required: [id, title, status, capacity, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: [string, "null"] }
+        status: { type: string, enum: [draft, open, paused, closed, archived] }
+        capacity: { type: integer }
+        department:
+          type: [object, "null"]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        location:
+          type: [object, "null"]
+          properties:
+            id: { type: string, format: uuid }
+            city: { type: [string, "null"] }
+            country: { type: string }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Stage:
+      type: object
+      required: [id, name, type, position]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { type: string, enum: [applied, screening, interview, offer, hired, rejected] }
+        position: { type: integer }
+    ApplicationStatus:
+      type: string
+      enum: [active, rejected, hired]
+    Application:
+      type: object
+      required: [id, job_id, stage, status, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        candidate_id:
+          type: string
+          format: uuid
+          description: |
+            Only with the `candidates:read` scope (also in write responses). Without it a
+            credential could link an e-mail it submitted to the other applications of that person.
+        stage:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            type: { type: string }
+        status: { $ref: "#/components/schemas/ApplicationStatus" }
+        source: { type: [string, "null"] }
+        version: { type: integer, description: "Send it as `expected_version` to move or reject." }
+        stage_entered_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        candidate:
+          description: Only with the `candidates:read` scope (never in write responses).
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            first_name: { type: string }
+            last_name: { type: string }
+            email: { type: [string, "null"] }
+    ApplicationEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Application" }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              enum:
+                - not_found
+                - method_not_allowed
+                - invalid_credential
+                - insufficient_scope
+                - rate_limited
+                - unsupported_media_type
+                - payload_too_large
+                - invalid_json
+                - invalid_request
+                - idempotency_key_required
+                - idempotency_conflict
+                - version_conflict
+                - job_not_open
+                - capacity_reached
+                - internal_error
+            message: { type: string }
+            request_id:
+              { type: string, format: uuid, description: "Also in the X-Request-Id header." }
+            details:
+              type: array
+              description: Invalid fields (path and reason, never the submitted value).
+              items:
+                type: object
+                properties:
+                  path: { type: string }
+                  message: { type: string }
+  responses:
+    BadJson:
+      description: The body is not valid JSON (`invalid_json`)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: Missing, invalid, revoked or expired credential, or the API is off (`invalid_credential`)
+      headers:
+        WWW-Authenticate: { schema: { type: string } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Forbidden:
+      description: The credential lacks the scope (`insufficient_scope`)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Absent, of another company, or a malformed id (`not_found`)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Conflict:
+      description: "`version_conflict`, `idempotency_conflict`, `job_not_open` or `capacity_reached`"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    TooLarge:
+      description: Body over 16 KiB (`payload_too_large`)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    UnsupportedMediaType:
+      description: Body not sent as application/json (`unsupported_media_type`)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Invalid:
+      description: "Invalid query, body or Idempotency-Key (`invalid_request`, `idempotency_key_required`)"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unexpected:
+      description: "`method_not_allowed` (405), `internal_error` (500), or `not_found` (404) while the deployment does not serve the API"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    RateLimited:
+      description: Too many requests (`rate_limited`)
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }

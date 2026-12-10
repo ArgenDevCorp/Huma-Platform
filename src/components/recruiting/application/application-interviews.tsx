@@ -406,7 +406,9 @@ export function ApplicationInterviews(props: Props) {
               {name && (
                 <span className="inline-flex items-center gap-1.5">
                   <InitialsAvatar name={name} size="sm" className="h-5 w-5 text-[9px]" />
-                  {t("atsUi.interviews.with", { name })}
+                  {row.interviewerUserId === userId
+                    ? t("atsUi.interviews.withYou")
+                    : t("atsUi.interviews.with", { name })}
                 </span>
               )}
             </p>
@@ -485,7 +487,11 @@ export function ApplicationInterviews(props: Props) {
               <li key={`${entry.interviewId}-${entry.authorUserId}`} className="space-y-1 text-sm">
                 <p className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">
-                    {t("atsUi.interviews.evaluationBy", { name: authorName(entry.authorUserId) })}
+                    {entry.authorUserId === userId
+                      ? t("atsUi.interviews.ownEvaluation")
+                      : t("atsUi.interviews.evaluationBy", {
+                          name: authorName(entry.authorUserId),
+                        })}
                   </span>
                   <span
                     className="inline-flex items-center gap-0.5 text-ciruela"

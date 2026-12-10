@@ -12,7 +12,7 @@ import { failDb, PeopleError, type PeopleContext } from "@/server/people/context
 import { escapeLike } from "@/server/people/service";
 
 const applicationColumns =
-  "id,orgId:organization_id,jobId:job_id,candidateId:candidate_id,stageId:stage_id,status,version,updatedAt:updated_at,source";
+  "id,orgId:organization_id,jobId:job_id,candidateId:candidate_id,stageId:stage_id,status,version,updatedAt:updated_at,stageEnteredAt:stage_entered_at,source";
 const applicationWithCandidate = `${applicationColumns},candidate:recruiting_candidates!inner(id,orgId:organization_id,firstName:first_name,lastName:last_name,email)`;
 const historyColumns =
   "id,applicationId:application_id,applicationVersion:application_version,type,fromStageId:from_stage_id,toStageId:to_stage_id,reasonCode:reason_code,note,employeeId:employee_id,occurredAt:occurred_at";

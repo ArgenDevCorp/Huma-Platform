@@ -10,7 +10,7 @@ import { escapeLike } from "@/server/people/service";
 import { z } from "zod";
 
 const jobColumns =
-  "id, organization_id, title, status, capacity, updated_at, description, version, location_id";
+  "id, organization_id, title, status, capacity, updated_at, description, version, location_id, department_id, owner_user_id";
 
 type JobRow = {
   id: string;
@@ -22,6 +22,8 @@ type JobRow = {
   description: string | null;
   version: number;
   location_id: string | null;
+  department_id: string | null;
+  owner_user_id: string | null;
 };
 
 function mapJob(row: JobRow) {
@@ -30,6 +32,8 @@ function mapJob(row: JobRow) {
     orgId: row.organization_id,
     updatedAt: row.updated_at,
     locationId: row.location_id,
+    departmentId: row.department_id,
+    ownerUserId: row.owner_user_id,
   });
 }
 
@@ -38,6 +42,7 @@ const summaryRowSchema = z.object({
   filled: z.number(),
   active: z.number(),
   new_applications: z.number(),
+  unresolved: z.number(),
   owner_name: z.string().nullable(),
   my_access: z.enum(["view", "edit"]),
   on_team: z.boolean(),
@@ -88,6 +93,7 @@ export async function listJobs(context: PeopleContext, input: RecruitingJobsInpu
             filled: summary.filled,
             active: summary.active,
             newApplications: summary.new_applications,
+            unresolved: summary.unresolved,
             ownerName: summary.owner_name,
             myAccess: summary.my_access,
             onTeam: summary.on_team,
@@ -131,6 +137,7 @@ export async function getJob(context: PeopleContext, jobId: string) {
     ...mapJob(data as JobRow),
     stages: data.stages,
     myAccess: summary.my_access,
+    ownerName: summary.owner_name,
     team: rows.flatMap((row) =>
       row.team_role && row.team_access
         ? [
@@ -160,6 +167,8 @@ function jobRpc(context: PeopleContext, input: RecruitingJobCommand) {
       p_capacity: input.capacity,
       p_applied_stage_name: input.appliedStageName,
       p_location: input.locationId ?? null,
+      p_department: input.departmentId ?? null,
+      p_stages: input.stages ?? null,
     });
   }
 
@@ -176,6 +185,8 @@ function jobRpc(context: PeopleContext, input: RecruitingJobCommand) {
         p_description: input.description,
         p_capacity: input.capacity,
         p_location: input.locationId ?? null,
+        p_department: input.departmentId ?? null,
+        p_owner: input.ownerUserId ?? null,
       });
     case "set_status":
       return context.db.rpc("recruiting_set_job_status", {
@@ -224,4 +235,13 @@ export async function listJobLocations(context: PeopleContext) {
   const { data, error } = await context.db.rpc("recruiting_locations", { p_org: context.orgId });
   if (error) failDb(error, "recruiting locations");
   return z.array(locationRowSchema).parse(data ?? []);
+}
+
+const departmentRowSchema = z.object({ id: z.guid(), name: z.string(), archived: z.boolean() });
+
+/** Company areas for the vacancy (recruiters may lack the people module). */
+export async function listJobDepartments(context: PeopleContext) {
+  const { data, error } = await context.db.rpc("recruiting_departments", { p_org: context.orgId });
+  if (error) failDb(error, "recruiting departments");
+  return z.array(departmentRowSchema).parse(data ?? []);
 }

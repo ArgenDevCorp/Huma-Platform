@@ -453,6 +453,7 @@ function Pipeline() {
           stages={stages}
           mode={view}
           labels={labels}
+          jobClosed={vacancy.status === "closed" || vacancy.status === "archived"}
           renderName={(row) => (
             <Link
               id={`recruiting-application-${row.id}`}

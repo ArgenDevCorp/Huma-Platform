@@ -175,6 +175,9 @@ releen el archivo antes de editarlo y hacen cambios chicos.
 
 ### T6. Cierre — coordinador
 
+> **Estado 2026-12-10:** el paso 3 pasó completo en local (stack privado, Mailpit). Falta
+> repetirlo en staging con workerd y Storage real: pasos en [`CIERRES-2026-12-10.md`](./CIERRES-2026-12-10.md), sección 4.
+
 1. Todos los checks + `db reset` + `test db` + `db lint` en un stack limpio.
 2. PR a `main`, CI, merge. Mirar el deploy de staging: la migración tiene que aplicarse y crear
    el bucket `org-files` **privado** (verificarlo en Supabase → Storage).
