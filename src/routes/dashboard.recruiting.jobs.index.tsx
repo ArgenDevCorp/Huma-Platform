@@ -15,6 +15,7 @@ import {
 } from "@/lib/recruiting-links.functions";
 import { CareersPortalNotice } from "@/components/recruiting/public-link";
 import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
+import { listMyInterviewsFn } from "@/lib/recruiting-my-interviews.functions";
 
 export const Route = createFileRoute("/dashboard/recruiting/jobs/")({
   head: () => humaHead(translate("ats.titles.jobs"), translate("ats.titles.description")),
@@ -88,6 +89,38 @@ function JobsPage() {
     placeholderData: keepPreviousData,
     retry: false,
   });
+  const myInterviews = useQuery({
+    queryKey: ["recruiting-my-interviews", orgId, session.user.id],
+    queryFn: () => listMyInterviewsFn({ data: { orgId: orgId ?? "" } }),
+    enabled: canList,
+    retry: false,
+  });
+  const weekAhead = Date.now() + 7 * 24 * 3600 * 1000;
+  const loaded = [...uniqueJobs.values()];
+  // Sums over the loaded pages only: without a complete list a count would be misleading.
+  const complete = state === "ready" && !jobs.hasNextPage && !status && !searchTerm && scope === "all";
+  const sum = (pick: (job: (typeof loaded)[number]) => number | undefined) => {
+    if (!complete) return undefined;
+    let total = 0;
+    for (const job of loaded) {
+      if (job.status !== "open" && job.status !== "paused") continue;
+      const value = pick(job);
+      if (value === undefined) return undefined;
+      total += value;
+    }
+    return total;
+  };
+  const kpis = {
+    open: complete ? loaded.filter((job) => job.status === "open").length : undefined,
+    active: sum((job) => job.summary?.active),
+    unreviewed: sum((job) => job.summary?.newApplications),
+    myInterviews: myInterviews.data?.filter(
+      (entry) =>
+        !entry.cancelledAt &&
+        Date.parse(entry.startsAt) >= Date.now() - 3600 * 1000 &&
+        Date.parse(entry.startsAt) <= weekAhead,
+    ).length,
+  };
   const postingByJob = new Map((postings.data ?? []).map((posting) => [posting.jobId, posting]));
   const canConfigure = member?.role === "owner" || member?.role === "admin";
   const visibilityLabel = {
@@ -109,8 +142,8 @@ function JobsPage() {
               const canEdit = access === "edit" && job.summary?.myAccess === "edit";
               return {
                 job,
-                href: `/dashboard/recruiting/jobs/${job.id}/applications`,
-                editHref: canEdit ? `/dashboard/recruiting/jobs/${job.id}/edit` : undefined,
+                jobId: job.id,
+                canEdit,
                 filledCapacity: job.summary?.filled,
                 newApplications: job.summary?.newApplications,
                 activeApplications: job.summary?.active,
@@ -120,8 +153,10 @@ function JobsPage() {
                   : job.status === "open"
                     ? (["pause", "close"] as const)
                     : job.status === "paused"
-                      ? (["close"] as const)
-                      : [],
+                      ? (["open", "close"] as const)
+                      : job.status === "draft"
+                        ? (["open"] as const)
+                        : [],
                 pending: operating?.id === job.id && command.isPending,
                 error: operating?.id === job.id ? operating.error : undefined,
                 publicLink: (() => {
@@ -151,7 +186,7 @@ function JobsPage() {
             action: "set_status",
             jobId: id,
             expectedVersion: job.version,
-            status: operation === "pause" ? "paused" : "closed",
+            status: operation === "pause" ? "paused" : operation === "open" ? "open" : "closed",
           },
           {
             onSuccess: (result) =>
@@ -165,12 +200,13 @@ function JobsPage() {
         );
       }}
       filters={{ scope, search, status }}
+      kpis={state === "ready" ? kpis : undefined}
       banner={
         links.data?.enabled ? (
           <CareersPortalNotice links={links.data} canConfigure={canConfigure} />
         ) : undefined
       }
-      createHref={!denied && access === "edit" ? "/dashboard/recruiting/jobs/new" : undefined}
+      canCreate={!denied && access === "edit"}
       refreshing={jobs.isFetching && !jobs.isPending}
       onFiltersChange={(next) => {
         setScope(next.scope);
