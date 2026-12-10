@@ -6,7 +6,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Loader2, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -729,14 +729,18 @@ function ActionDialogs({
   const needsReason = dialog?.kind === "void" || (dialog?.kind === "cancel" && !!row?.linkViewedAt);
   const reasonOk = !needsReason || (reason.trim().length >= 3 && reason.trim().length <= 500);
 
-  // One submission at a time: a double click must not send the action twice.
+  // One submission at a time: a double click must not send the action twice (the ref, because
+  // two clicks can land before the disabled state renders).
   const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
   const submit = async () => {
-    if (!dialog || submitting) return;
+    if (!dialog || inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     try {
       await submitDialog(dialog);
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   };
