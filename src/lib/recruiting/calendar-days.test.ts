@@ -7,7 +7,7 @@ describe("calendarDayDiff", () => {
   it("counts calendar days, not 24-hour blocks", () => {
     // 23:30 two days back and 00:30 now (Buenos Aires): 25 hours, but two calendar days.
     expect(
-      calendarDayDiff(new Date("2026-12-08T02:30:00Z"), new Date("2026-12-10T03:30:00Z"), tz),
+      calendarDayDiff(new Date("2026-12-09T02:30:00Z"), new Date("2026-12-10T03:30:00Z"), tz),
     ).toBe(2);
     // 20 hours earlier on the previous calendar day is "yesterday".
     expect(

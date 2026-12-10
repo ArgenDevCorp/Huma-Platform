@@ -88,8 +88,6 @@ export default {
     saveFirst: "Save your changes before opening the job.",
     circuitHint:
       "It is created with the suggested stages: Received, Screening, Interview, Offer, Hired and Rejected. You can edit them later.",
-    circuitPartial:
-      "The job was created, but we could not add all suggested stages. Add them in the Stages tab.",
     created: "Job created.",
     teamSaved: "Team updated.",
     stageSaved: "Stage saved.",

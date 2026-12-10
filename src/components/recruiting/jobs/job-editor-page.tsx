@@ -29,7 +29,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
-import { getRecruitingJobFn, listRecruitingLocationsFn } from "@/lib/recruiting-jobs.functions";
+import {
+  getRecruitingJobFn,
+  listRecruitingDepartmentsFn,
+  listRecruitingLocationsFn,
+} from "@/lib/recruiting-jobs.functions";
 import { recruitingJobKeys, useRecruitingJobCommand } from "@/lib/recruiting/job-queries";
 import { recruitingJobInputSchema, type RecruitingJobCommand } from "@/lib/recruiting/job-schemas";
 import { atsJobEditor as en } from "@/locales/en/atsJobEditor";
@@ -120,6 +124,12 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
     enabled: Boolean(orgId) && (access === "view" || access === "edit"),
     retry: false,
   });
+  const departments = useQuery({
+    queryKey: ["recruiting-departments", orgId, session.user.id],
+    queryFn: () => listRecruitingDepartmentsFn({ data: { orgId } }),
+    enabled: Boolean(orgId) && (access === "view" || access === "edit"),
+    retry: false,
+  });
   const mutation = useRecruitingJobCommand();
   const running = useRef(false);
   const [draft, setDraft] = useState<Draft>();
@@ -139,11 +149,27 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
       id: location.id,
       label: [location.city, location.country].filter(Boolean).join(", "),
     }));
-  const baseline = {
+  // Same rule for areas: an archived one stays only on the vacancy that has it.
+  const departmentOptions = departments.data
+    ?.filter((department) => !department.archived || department.id === job?.departmentId)
+    .map((department) => ({ id: department.id, label: department.name }));
+  // The owner must be able to see the vacancy: its team (owners/admins already listed there
+  // when they joined), plus whoever is the owner now.
+  const ownerOptions = job
+    ? [
+        ...job.team.map((member) => ({ id: member.userId, label: member.displayName })),
+        ...(job.ownerUserId && !job.team.some((member) => member.userId === job.ownerUserId)
+          ? [{ id: job.ownerUserId, label: job.ownerName ?? labels.unknown }]
+          : []),
+      ]
+    : undefined;
+  const baseline: JobEditorValue = {
     title: job?.title ?? "",
     description: job?.description ?? "",
     capacity: String(job?.capacity ?? 1),
     locationId: job?.locationId ?? "",
+    departmentId: job?.departmentId ?? "",
+    ownerUserId: job?.ownerUserId ?? "",
     appliedStageName:
       job?.stages.find((stage) => stage.type === "applied")?.name ?? labels.stageTypes.applied,
   };
@@ -234,32 +260,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
         return;
       }
       if (command.type === "create") {
-        // Suggested circuit, editable later. A failure leaves the vacancy with what was saved.
-        let version = result.job.version;
-        let complete = true;
-        for (const type of CIRCUIT) {
-          try {
-            const step = await mutation.mutateAsync({
-              orgId,
-              action: "save_stage",
-              jobId: result.job.id,
-              expectedVersion: version,
-              stageId: null,
-              name: t(`atsUi.stages.${type}`),
-              type,
-            });
-            if (step.kind !== "ok") {
-              complete = false;
-              break;
-            }
-            version = step.job.version;
-          } catch {
-            complete = false;
-            break;
-          }
-        }
-        if (complete) toast.success(t("atsUi.editor.created"));
-        else toast.warning(t("atsUi.editor.circuitPartial"));
+        toast.success(t("atsUi.editor.created"));
         await navigate({
           to: "/dashboard/recruiting/jobs/$jobId/edit",
           params: { jobId: result.job.id },
@@ -414,6 +415,9 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
           conflict={conflictSnapshot}
           locations={locationOptions}
           onRetryLocations={locations.isError ? () => void locations.refetch() : undefined}
+          departments={departmentOptions}
+          onRetryDepartments={departments.isError ? () => void departments.refetch() : undefined}
+          owners={ownerOptions}
           onChange={(next) => {
             setDraft((previous) => ({
               value: next,
@@ -425,7 +429,12 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
             else
               void handle({
                 type: "create",
-                fields: { ...fields, appliedStageName: t("atsUi.stages.applied") },
+                fields: {
+                  ...fields,
+                  appliedStageName: t("atsUi.stages.applied"),
+                  // Suggested circuit, created with the vacancy (one command) and editable later.
+                  stages: CIRCUIT.map((type) => ({ name: t(`atsUi.stages.${type}`), type })),
+                },
               });
           }}
           onReviewConflict={(reviewed) => {

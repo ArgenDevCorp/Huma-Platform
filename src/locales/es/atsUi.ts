@@ -85,8 +85,6 @@ export default {
     saveFirst: "Guardá los cambios antes de abrir la vacante.",
     circuitHint:
       "Se crea con el circuito sugerido: Recibida, Preselección, Entrevista, Oferta, Contratada y Descartada. Lo podés editar después.",
-    circuitPartial:
-      "La vacante se creó, pero no pudimos sumar todas las etapas sugeridas. Agregalas en la pestaña Etapas.",
     created: "Vacante creada.",
     teamSaved: "Equipo actualizado.",
     stageSaved: "Etapa guardada.",
