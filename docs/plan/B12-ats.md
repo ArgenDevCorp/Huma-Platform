@@ -162,8 +162,9 @@ PDA.
 3. **Antivirus:** ClamAV con el adaptador de B10 C3, sin infraestructura nueva. Los CV siguen la
    misma regla que el resto de los archivos: solo `pending` e `infected` bloquean la descarga;
    sin escáner quedan `not_scanned` y se descargan como adjunto. **La subida anónima de CV desde
-   el portal sigue cerrada** hasta configurar el escáner. Queda pendiente la estimación de costo
-   con Cloudflare Containers (ver `PENDIENTES-USUARIO.md`).
+   el portal sigue cerrada** hasta configurar el escáner. Decisión: sin antivirus hasta el primer
+   cliente; después, un Cloudflare Container que duerme solo (unos USD 6 por mes, estimación en
+   `PENDIENTES-USUARIO.md`, sección B10 C3).
 
 **Qué se hizo en la revisión**
 

@@ -321,8 +321,9 @@ postulación pública de la configuración de Turnstile del entorno.
   detección de abuso y aviso a la empresa.
 - **Postulaciones de vacantes cerradas:** siguen figurando como activas (también en el conteo de
   activas del resumen); solo se corrigió la retención.
-- **Subida de CV desde el portal y antivirus:** cerrada hasta configurar ClamAV; falta la
-  estimación de costo con Cloudflare Containers.
+- **Subida de CV desde el portal y antivirus:** cerrada hasta configurar ClamAV; decisión tomada:
+  sin antivirus hasta el primer cliente y después un Cloudflare Container que duerme solo (unos
+  USD 6 por mes; estimación en `plan/PENDIENTES-USUARIO.md`, sección B10 C3).
 - **Diferidos del PR #132:** columna "Vacantes abiertas" en Plataforma (el RPC no devuelve el
   conteo); vacante y empresa en la confirmación antes de confirmar y link "Ver vacantes
   abiertas" en `/careers/confirm`; autor en la actividad (el historial no guarda actor); próxima
