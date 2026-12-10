@@ -138,7 +138,7 @@ export default {
   settings: {
     sectionTitle: "Recruiting",
     sectionDescription:
-      "Careers portal, public applications, rejection email, retention and rejection reasons.",
+      "Careers portal, public applications, candidate emails, retention and rejection reasons.",
     careers: "Careers portal",
     careersHint: "Publishes open postings at {url}.",
     apply: "Apply from the portal",
@@ -146,6 +146,13 @@ export default {
     rejectionMail: "Email on rejection",
     rejectionMailHint:
       "Tells the person they are no longer in the process. It never includes the reason or the internal note.",
+    interviewMail: "Interview invitations by email",
+    interviewMailHint:
+      "When an interview is scheduled, rescheduled or cancelled, the person gets an email with the day, time, role and location, plus a calendar invitation. It applies to interviews scheduled or changed after you turn it on; turning it off stops pending emails, cancellations included.",
+    interviewMailSandbox:
+      "Email test mode is on: invitations are simulated except for allowed addresses.",
+    interviewMailStale:
+      "The invitation sender changed. Save to update it; interviews already scheduled get no more emails.",
     retention: "Retention in days",
     retentionHint:
       "People with no active application and no hire are deleted after this period from their last change. Empty: {days} days.",

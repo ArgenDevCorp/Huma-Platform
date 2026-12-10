@@ -5,6 +5,7 @@ import {
   recruitingJobCommandSchema,
   recruitingJobInputSchema,
   recruitingJobsInputSchema,
+  recruitingJobsLocationsInputSchema,
 } from "@/lib/recruiting/job-schemas";
 import { validateRecruitingInput } from "@/lib/recruiting/validate";
 
@@ -36,4 +37,14 @@ export const commandRecruitingJobFn = createServerFn({ method: "POST" })
     const scope = await requireRecruiting(context.session, data.orgId, "edit");
     const { commandJob } = await import("@/server/recruiting/jobs");
     return commandJob(scope, data);
+  });
+
+export const listRecruitingLocationsFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(recruitingJobsLocationsInputSchema))
+  .handler(async ({ data, context }) => {
+    const { requireRecruiting } = await import("@/server/recruiting/context");
+    const scope = await requireRecruiting(context.session, data.orgId, "view");
+    const { listJobLocations } = await import("@/server/recruiting/jobs");
+    return listJobLocations(scope);
   });

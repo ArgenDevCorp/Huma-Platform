@@ -12,6 +12,8 @@ const draft = scope.extend({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(20000),
   published: z.boolean(),
+  /** End of the last day that accepts applications (org time zone); null = no expiry. */
+  closesAt: z.string().datetime({ offset: true }).nullable(),
   expectedVersion: z.number().int().min(0),
 });
 const posting = z.object({
@@ -57,6 +59,7 @@ export const saveRecruitingPostingFn = createServerFn({ method: "POST" })
         p_title: data.title,
         p_description: data.description,
         p_published: data.published,
+        p_closes_at: data.closesAt,
       })
       .select(columns)
       .single();
@@ -64,6 +67,8 @@ export const saveRecruitingPostingFn = createServerFn({ method: "POST" })
     // Only published postings hold a slug (round 3): drafts never collide, so a hidden vacancy's
     // slug is not observable. Publishing with a slug in use gets this generic answer.
     if (error?.code === "23505") return { kind: "slug_taken" } as const;
+    // Publishing with a closing date already past, or a vacancy no longer open (the UI tells which).
+    if (error?.code === "22023" && data.published) return { kind: "invalid" } as const;
     if (error) failDb(error, "save recruiting posting");
     return { kind: "ok", posting: posting.parse(row) } as const;
   });

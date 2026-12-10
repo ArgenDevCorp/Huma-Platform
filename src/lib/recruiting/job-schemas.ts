@@ -16,11 +16,13 @@ const details = {
   title: label,
   description: z.string().nullable(),
   capacity: version,
+  locationId: id.nullable().optional(),
 };
 const teamRole = z.enum(["recruiter", "hiring_manager"]);
 const teamAccess = z.enum(["view", "edit"]);
 
 export const recruitingJobsInputSchema = jobListInputSchema.extend(org);
+export const recruitingJobsLocationsInputSchema = z.object(org).strict();
 export const recruitingJobInputSchema = z.object({ ...org, jobId: id }).strict();
 
 export const recruitingJobCommandSchema = z.discriminatedUnion("action", [

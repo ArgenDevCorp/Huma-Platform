@@ -61,6 +61,8 @@ export type JobEditorValue = {
   title: string;
   description: string;
   capacity: string;
+  /** "" when the vacancy has no location. */
+  locationId: string;
   appliedStageName: string;
 };
 
@@ -68,7 +70,9 @@ type JobFields = {
   title: string;
   description: string | null;
   capacity: number;
+  locationId: string | null;
 };
+export type JobLocationOption = { id: string; label: string };
 export type EditCommand =
   | { type: "update"; fields: JobFields }
   | { type: "open" }
@@ -609,6 +613,8 @@ export function JobStagesSection({ locale, snapshot, editable, blocked, dispatch
   );
 }
 
+const NO_LOCATION = "__none__";
+
 /** Data tab: the only form with explicit save ("Guardar cambios" bar). */
 export function JobDataSection({
   locale,
@@ -620,6 +626,8 @@ export function JobDataSection({
   blocked,
   error,
   conflict,
+  locations,
+  onRetryLocations,
   onChange,
   onSave,
   onReviewConflict,
@@ -633,6 +641,10 @@ export function JobDataSection({
   blocked: boolean;
   error?: string;
   conflict?: JobSnapshot;
+  /** Company locations; undefined while loading. */
+  locations?: readonly JobLocationOption[];
+  /** Set when loading the locations failed: shows the error and a retry. */
+  onRetryLocations?: () => void;
   onChange: (value: JobEditorValue) => void;
   onSave: (fields: JobFields) => void;
   onReviewConflict?: (snapshot: JobSnapshot) => void;
@@ -665,7 +677,12 @@ export function JobDataSection({
       return;
     }
     setSubmitted(false);
-    onSave({ title: value.title.trim(), description: value.description.trim() || null, capacity });
+    onSave({
+      title: value.title.trim(),
+      description: value.description.trim() || null,
+      capacity,
+      locationId: value.locationId || null,
+    });
   }
 
   return (
@@ -714,6 +731,13 @@ export function JobDataSection({
                   <div>
                     <dt className="text-muted-foreground">{labels.capacity}</dt>
                     <dd>{conflict.job.capacity}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">{labels.location}</dt>
+                    <dd>
+                      {locations?.find((option) => option.id === conflict.job.locationId)?.label ??
+                        labels.locationNone}
+                    </dd>
                   </div>
                 </dl>
               </details>
@@ -770,6 +794,55 @@ export function JobDataSection({
                   )
                 : labels.capacityHint}
             </p>
+          </div>
+          <div className="grid max-w-md gap-1.5">
+            <Label id={`${prefix}-location-label`}>{labels.location}</Label>
+            <Select
+              value={value.locationId || NO_LOCATION}
+              onValueChange={(next) =>
+                onChange({ ...value, locationId: next === NO_LOCATION ? "" : next })
+              }
+              disabled={blocked || closed || !editable || !locations}
+            >
+              <SelectTrigger
+                id={`${prefix}-location`}
+                aria-label={labels.location}
+                aria-describedby={`${prefix}-location-hint`}
+                className="w-full min-w-0 [&>span]:truncate"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_LOCATION}>{labels.locationNone}</SelectItem>
+                {/* A location deleted meanwhile still shows as selected until saved. */}
+                {value.locationId &&
+                  !locations?.some((option) => option.id === value.locationId) && (
+                    <SelectItem value={value.locationId}>{labels.unknown}</SelectItem>
+                  )}
+                {locations?.map((option) => (
+                  <SelectItem key={option.id} value={option.id}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {onRetryLocations ? (
+              <div id={`${prefix}-location-hint`} role="alert" className="text-xs text-destructive">
+                {labels.locationFailed}{" "}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0 text-xs"
+                  onClick={onRetryLocations}
+                >
+                  {labels.retry}
+                </Button>
+              </div>
+            ) : (
+              <p id={`${prefix}-location-hint`} className="text-xs text-muted-foreground">
+                {locations && locations.length === 0 ? labels.locationEmpty : labels.locationHint}
+              </p>
+            )}
           </div>
           {!snapshot && (
             <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">

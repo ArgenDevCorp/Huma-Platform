@@ -13,14 +13,33 @@ export const recruitingSettingsSchema = z.object({
   orgSlug: z.string(),
   /** The company has Selección data (candidates or pending public applications). */
   hasData: z.boolean().default(false),
+  interviewMailOrganizer: z.string().nullable().default(null),
+  emailSandbox: z.boolean().default(false),
 });
-export type RecruitingSettings = z.infer<typeof recruitingSettingsSchema>;
+/** View for the screen: whether interview mails are on and saved with the current sender. */
+function toView(raw: unknown, organizer: string) {
+  const { interviewMailOrganizer, ...rest } = recruitingSettingsSchema.parse(raw);
+  return {
+    ...rest,
+    interviewMailEnabled: interviewMailOrganizer !== null,
+    /** Saved with another sending domain: the worker would refuse those mails. */
+    interviewMailStale: interviewMailOrganizer !== null && interviewMailOrganizer !== organizer,
+  };
+}
+export type RecruitingSettings = ReturnType<typeof toView>;
+
+/** The platform sender, as the worker sends every interview mail (never chosen by the form). */
+async function interviewOrganizer(): Promise<string> {
+  const { serverEnv } = await import("@/server/env");
+  return `no-reply@${serverEnv.emailFromDomain ?? "mail.localhost"}`;
+}
 
 const scope = z.object({ orgId: z.guid() });
 const saveInput = scope.extend({
   publicCareersEnabled: z.boolean(),
   publicApplyEnabled: z.boolean(),
   rejectionMailEnabled: z.boolean(),
+  interviewMailEnabled: z.boolean(),
   retentionDays: z.number().int().min(30).max(3650).nullable(),
 });
 
@@ -35,7 +54,7 @@ export const getRecruitingSettingsFn = createServerFn({ method: "GET" })
     const { data: settings, error } = await db.rpc("recruiting_settings_view", { p_org: orgId });
     if (error?.code === "42501") return null;
     if (error) failDb(error, "recruiting settings");
-    return recruitingSettingsSchema.parse(settings);
+    return toView(settings, await interviewOrganizer());
   });
 
 export const saveRecruitingSettingsFn = createServerFn({ method: "POST" })
@@ -53,7 +72,21 @@ export const saveRecruitingSettingsFn = createServerFn({ method: "POST" })
       p_retention_days: data.retentionDays,
     });
     if (error) failDb(error, "save recruiting settings");
-    return recruitingSettingsSchema.parse(settings);
+    const organizer = await interviewOrganizer();
+    const current = toView(settings, organizer);
+    if (
+      current.interviewMailEnabled === data.interviewMailEnabled &&
+      !(data.interviewMailEnabled && current.interviewMailStale)
+    ) {
+      return current;
+    }
+    const { data: updated, error: mailError } = await db.rpc("recruiting_save_interview_mail", {
+      p_org: orgId,
+      p_enabled: data.interviewMailEnabled,
+      p_organizer: data.interviewMailEnabled ? organizer : null,
+    });
+    if (mailError) failDb(mailError, "save recruiting interview mail");
+    return toView(updated, organizer);
   });
 
 const subjectInput = scope.extend({ email: z.string().trim().toLowerCase().email().max(254) });
