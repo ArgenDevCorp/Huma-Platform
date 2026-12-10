@@ -53,6 +53,10 @@ insert into sec_porg_exceptions values ('record_compensation');
 -- B15 security fixes: the Worker reserves a payslip upload with the secret key after its own
 -- permission check; service_role only (asserted in b15_security_fixes.test.sql).
 insert into sec_porg_exceptions values ('payslip_reserve_upload');
+-- HUMA platform admins (not company members): private.require_platform_admin gates it; the
+-- dynamic probe below still calls it as another company's owner and expects 42501
+-- (asserted in platform_admin_recruiting.test.sql).
+insert into sec_porg_exceptions values ('platform_set_recruiting_enabled');
 
 -- Check 7: argument overrides for the dynamic cross-org probe. By default every argument other
 -- than p_org is null. Functions that validate an argument before checking permissions get one

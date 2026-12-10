@@ -23,6 +23,7 @@ import {
   IdCard,
   Receipt,
   BriefcaseBusiness,
+  Building2,
 } from "lucide-react";
 import {
   Sheet,
@@ -57,6 +58,7 @@ import type { ModuleAccess } from "@/lib/people/types";
 import { setNotificationScope } from "@/lib/notification-store";
 import { usePayslipsAvailable } from "@/lib/payslips/hooks";
 import { recruitingPilotQuery } from "@/lib/recruiting/pilot-query";
+import { getPlatformAdminFn } from "@/lib/platform.functions";
 import { clearPeopleCache, scopePeopleCacheToUser } from "@/lib/people/cache-scope";
 
 type NavItem = { id: string; to: string; labelKey: string; icon: LucideIcon; exact: boolean };
@@ -219,6 +221,13 @@ export function DashboardShell() {
     recruitingPilotQuery(session.user.id, activeOrgId, access.recruiting),
   );
   const recruitingOn = recruitingPilot.isSuccess && recruitingPilot.data === true;
+  // HUMA staff only (private.platform_admins); kept out of the reorderable menu.
+  const platformAdmin = useQuery({
+    queryKey: ["platform-admin", session.user.id],
+    queryFn: () => getPlatformAdminFn(),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
   // Notifications are stored per organization (design 6.1).
   useEffect(() => {
     setNotificationScope(activeOrgId);
@@ -289,7 +298,27 @@ export function DashboardShell() {
 
   // The same menu is used in the sidebar (desktop) and in the mobile panel.
   const [mobileOpen, setMobileOpen] = useState(false);
-  const navLinks = (onNavigate?: () => void) =>
+  const navLinks = (onNavigate?: () => void) => [
+    ...navItems(onNavigate),
+    ...(platformAdmin.data !== undefined && platformAdmin.data !== "none"
+      ? [
+          <Link
+            key="platform"
+            to="/dashboard/platform"
+            onClick={onNavigate}
+            className={`mt-3 flex items-center gap-3 rounded-md border-t border-sidebar-border px-3.5 pb-2 pt-4 text-sm transition-colors ${
+              pathname.startsWith("/dashboard/platform")
+                ? "font-semibold text-ciruela dark:text-crema"
+                : "text-sidebar-foreground hover:bg-muted"
+            }`}
+          >
+            <Building2 className="h-4 w-4 shrink-0" />
+            {t("platform.nav")}
+          </Link>,
+        ]
+      : []),
+  ];
+  const navItems = (onNavigate?: () => void) =>
     nav
       .filter((n) => isNavVisible(n.id, access, isOrgAdmin))
       .filter((n) => n.id !== "payslips" || payslipsOn)
