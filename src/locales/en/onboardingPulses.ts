@@ -62,7 +62,6 @@ export default {
     saved: "Settings saved",
     save: "Save",
     saving: "Saving…",
-    readOnly: "Read only: changing the settings requires Onboarding edit access.",
     invalidOffsets:
       "Check the days: 1 to 180 (leader from 15), increasing, no repeats, within the window and at most one per stage.",
     identifiedTitle: "Check-ins are not anonymous",

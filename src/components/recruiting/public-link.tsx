@@ -145,7 +145,7 @@ export function CareersPortalNotice({
       </p>
       {canConfigure && (
         <Button asChild variant="outline" size="sm">
-          <Link to="/dashboard/settings" hash="recruiting">
+          <Link to="/dashboard/settings/recruiting" hash="general">
             {t("atsUi.jobs.enablePortal")}
           </Link>
         </Button>

@@ -4,6 +4,7 @@ Cómo funciona cada módulo de HUMA tal como está en el código: qué hace, qui
 pantalla, datos y referencia técnica. El plan y las decisiones de cada bloque siguen en
 [`docs/plan/`](../plan/README.md).
 
-| Módulo                           | Bloque | Documento          |
-| -------------------------------- | ------ | ------------------ |
-| Selección (ATS) y portal público | B12    | [`ats.md`](ats.md) |
+| Módulo                           | Bloque | Documento                              |
+| -------------------------------- | ------ | -------------------------------------- |
+| Selección (ATS) y portal público | B12    | [`ats.md`](ats.md)                     |
+| Ajustes (hub de configuración)   | B9–B20 | [`configuracion.md`](configuracion.md) |

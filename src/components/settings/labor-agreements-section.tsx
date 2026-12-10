@@ -51,9 +51,6 @@ export function LaborAgreementsSection() {
 
   return (
     <div className="space-y-4">
-      {!access.canEdit && (
-        <p className="text-xs text-muted-foreground">{t("laborAgreements.readOnly")}</p>
-      )}
       {access.canEdit && (
         <Card className="flex flex-col gap-2 p-4 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1.5">
@@ -254,7 +251,7 @@ function DefaultsCard({ overview, canEdit }: { overview: AgreementsOverview; can
   );
   return (
     <Card className="space-y-3 p-4">
-      <h3 className="font-semibold">{t("laborAgreements.defaults.title")}</h3>
+      <h4 className="font-semibold">{t("laborAgreements.defaults.title")}</h4>
       {picker("agr-def-org", "organization", null, t("laborAgreements.defaults.organization"))}
       {overview.departments.length > 0 && (
         <div className="space-y-2">

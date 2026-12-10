@@ -86,7 +86,7 @@ acciones puntuales (equipo, mover de etapa, estado de la vacante, reanudar postu
 aplican al instante y también confirman con toast.
 
 1. **Datos:** título, descripción, cupos y **sede** (opcional, de las sedes de la empresa que
-   cargan owners y admins en Ajustes → Estructura; la lista sale de `recruiting_locations`, así que
+   carga quien edita Nómina en Ajustes → Estructura; la lista sale de `recruiting_locations`, así que
    la ve quien tiene Selección aunque no tenga Personas). La base valida que la sede sea de la
    empresa y no esté archivada (la vacante conserva la que ya tenía aunque se archive). La sede se muestra en el portal y en el mail de entrevistas. Los **cupos** solo se
    cambian mientras la vacante es borrador (regla de la base; la UI lo avisa). **Área**
@@ -194,7 +194,17 @@ Pasadas. Un entrevistador fuera del equipo ve la entrevista acá pero no abre la
 - Contratar cancela las entrevistas futuras de esa postulación. Cuando se cubren los cupos, la
   vacante se cierra.
 
-### Configuración de Selección (Ajustes → Selección, ancla `#recruiting`)
+### Configuración de Selección (Ajustes → Selección)
+
+Página propia del hub de Ajustes: `/dashboard/settings/recruiting`
+(`src/routes/dashboard.settings.recruiting.tsx`; ver [`configuracion.md`](configuracion.md)). Los
+enlaces viejos a `/dashboard/settings#recruiting` (mails ya enviados) siguen llevando acá. La
+lista de vacantes muestra **Configurar** a owners y admins con el piloto activo. Anclas, en orden:
+banner de pausa (arriba de todo, es el destino del aviso), `#general`, `#portal` (apariencia del
+portal), `#reasons`, `#api` y `#data-requests`; con el piloto apagado, solo `#data-requests`. `#api`
+(y su enlace en "En esta página") existe solo donde se muestra la sección de la API: donde el
+despliegue sirve la API o quedan credenciales sin revocar (`recruitingApiVisible`). En staging y
+producción, con `RECRUITING_API_ENABLED=false`, no aparece.
 
 Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`):
 
@@ -208,7 +218,8 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   postulación pública, avisa a owners y admins (notificación en la app y mail
   `recruiting_apply_paused`, con fecha y hora de fin) y lo audita (`recruiting.public_apply.paused`,
   con el motivo). Mientras dure, el portal responde el mismo "probá más tarde" que cualquier límite,
-  sin revelar umbrales. Acá se ve un banner con la hora de fin en la zona de la empresa.
+  sin revelar umbrales. Arriba de la página se ve un banner con la hora de fin en la zona de la
+  empresa; la notificación y el mail llevan a `/dashboard/settings/recruiting`.
   - Por umbral móvil: la pausa dura unas horas y el banner ofrece "Reanudar postulaciones"
     (`recruiting_resume_public_apply`, auditado como `recruiting.public_apply.resumed`); al
     reanudar, el umbral móvil cuenta de cero.
@@ -532,9 +543,9 @@ completo en [`docs/api/ats-v1.openapi.yaml`](../api/ats-v1.openapi.yaml). PR de 
    Access para `/api/v1/*`, que hoy no existe).
 2. **Piloto:** `recruiting_settings.enabled`. Al apagarlo, la plataforma también apaga la API y
    al volver a prenderlo no se reabre sola (igual que el portal).
-3. **Empresa:** `recruiting_settings.api_enabled`, switch "API habilitada" en Configuración →
-   Selección (owners y admins, con confirmación). Apagada, ninguna credencial autentica. La
-   sección de la API aparece en Configuración donde el despliegue la sirve; donde no, solo si
+3. **Empresa:** `recruiting_settings.api_enabled`, switch "API habilitada" en Ajustes →
+   Selección (`#api`) (owners y admins, con confirmación). Apagada, ninguna credencial autentica. La
+   sección de la API aparece en Ajustes donde el despliegue la sirve; donde no, solo si
    quedaron credenciales sin revocar (por ejemplo, después de un rollback del flag), y entonces
    solo para listarlas y revocarlas.
 

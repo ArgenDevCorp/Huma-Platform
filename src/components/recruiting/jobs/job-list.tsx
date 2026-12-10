@@ -95,6 +95,8 @@ export type JobListProps = {
   filters: JobListFilters;
   kpis?: JobListKpis;
   canCreate?: boolean;
+  /** Extra header actions shown first (e.g. "Configurar" for owners and admins). */
+  headerActions?: ReactNode;
   /** Careers portal line under the KPIs. */
   banner?: ReactNode;
   onFiltersChange: (filters: JobListFilters) => void;
@@ -233,6 +235,7 @@ export function JobList({
   filters,
   kpis,
   canCreate,
+  headerActions,
   banner,
   onFiltersChange,
   onRetry,
@@ -301,6 +304,7 @@ export function JobList({
         actions={
           state !== "forbidden" && (
             <>
+              {headerActions}
               <Button asChild variant="outline">
                 <Link to="/dashboard/recruiting/interviews">
                   <CalendarClock aria-hidden="true" />

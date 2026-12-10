@@ -237,7 +237,7 @@ function systemParts(
         ],
         cta: {
           label: c.recruitingApplyPaused.cta,
-          url: new URL("/dashboard/settings#recruiting", opts.appUrl).toString(),
+          url: new URL("/dashboard/settings/recruiting", opts.appUrl).toString(),
         },
       };
     }

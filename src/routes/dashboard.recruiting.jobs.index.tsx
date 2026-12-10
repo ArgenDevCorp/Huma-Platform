@@ -14,6 +14,7 @@ import {
   listRecruitingPostingLinksFn,
 } from "@/lib/recruiting-links.functions";
 import { CareersPortalNotice } from "@/components/recruiting/public-link";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
 import { listMyInterviewsFn } from "@/lib/recruiting-my-interviews.functions";
 import { DEFAULT_TIMEZONE } from "@/lib/org-today";
@@ -218,6 +219,7 @@ function JobsPage() {
         ) : undefined
       }
       canCreate={!denied && access === "edit"}
+      headerActions={canConfigure ? <ModuleSettingsButton group="recruiting" /> : undefined}
       refreshing={jobs.isFetching && !jobs.isPending}
       onFiltersChange={(next) => {
         setScope(next.scope);

@@ -104,7 +104,9 @@ export default {
     signedPdf: "El PDF está firmado digitalmente; al separarlo se pierde esa firma.",
     desktopOnly: "La carga de recibos funciona en una computadora.",
     taxIdMissing: "Cargá el CUIT de la empresa antes de subir recibos.",
-    goToSettings: "Ir a configuración",
+    goToSettings: "Ir a Ajustes → Empresa",
+    taxIdMissingMember:
+      "Pedile a una persona administradora que cargue el CUIT en Ajustes → Empresa.",
     uploading: "Subiendo recibos…",
     uploadProgress: "{done} de {total}",
     uploadFailed: "{count} recibos no se pudieron subir.",

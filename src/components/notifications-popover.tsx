@@ -142,7 +142,7 @@ const SERVER_KINDS: Record<
           ),
         })
       : t("shell.notifications.recruitingApplyPausedBodyNoDate"),
-    to: "/dashboard/settings#recruiting",
+    to: "/dashboard/settings/recruiting",
   }),
 };
 

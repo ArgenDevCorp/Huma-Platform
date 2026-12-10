@@ -4,8 +4,77 @@ export default {
     description: "Idioma, logos y preferencias de tu espacio de trabajo en HUMA.",
   },
   title: "AJUSTES",
+  nav: {
+    label: "Secciones de ajustes",
+    personal: "Personal",
+    company: "Organización",
+    modules: "Módulos",
+  },
+  groups: {
+    preferences: {
+      title: "Preferencias",
+      description: "Apariencia, idioma y orden del menú. Se guardan en este navegador.",
+    },
+    company: {
+      title: "Empresa",
+      description:
+        "Identidad, región, datos fiscales y contacto de la empresa. Solo propietarios y administradores pueden cambiarlos.",
+    },
+    structure: {
+      title: "Estructura",
+      description: "Áreas y sedes que se usan en las altas, en los legajos y en Selección.",
+    },
+    calendar: {
+      title: "Calendario laboral",
+      description:
+        "Feriados, regiones y convenios: definen los días hábiles y los saldos de vacaciones.",
+    },
+    notifications: {
+      title: "Avisos automáticos",
+      description:
+        "Mails que HUMA envía automáticamente en ciertas fechas: saludos, recordatorios y alertas a líderes.",
+      descriptionPersonal:
+        "Elegí si querés recibir un mail cuando un ingresante completa su preboarding.",
+    },
+    absences: {
+      title: "Ausencias",
+      description:
+        "Tipos de ausencia, pedidos desde el portal (aprobaciones y delegaciones), cobertura mínima por área y fechas clave.",
+    },
+    onboarding: {
+      title: "Onboarding",
+      description: "Kit de buddy y check-ins de onboarding.",
+    },
+    recruiting: {
+      title: "Selección",
+      description:
+        "Portal de empleos, postulaciones públicas, mails a candidatos, retención, motivos de rechazo, API y pedidos de datos.",
+      inactive:
+        "Selección no está activa en esta empresa y no quedan datos para gestionar. Cuando se active, la configurás desde acá.",
+      loadError: "No pudimos cargar la configuración de Selección.",
+    },
+  },
+  configure: "Configurar",
+  configureModule: "Configurar {module}",
+  onThisPage: "En esta página",
+  retry: "Reintentar",
+  readOnly: {
+    absences: "Solo lectura: para cambiar estos ajustes necesitás permiso de edición en Ausencias.",
+    onboarding:
+      "Solo lectura: para cambiar estos ajustes necesitás permiso de edición en Onboarding.",
+    holidays:
+      "Solo lectura: para cambiar los feriados necesitás permiso de edición en Calendarios o en Ausencias.",
+  },
+  preferences: {
+    securityHint:
+      "La contraseña, la verificación en dos pasos, las passkeys y las sesiones abiertas están en",
+    securityLink: "Mi cuenta",
+  },
   menuItems: {
     people: "Personas",
+    recruiting: "Selección",
+    orgChart: "Organigrama",
+    payslips: "Recibos",
     overview: "Inicio",
     onboarding: "Onboarding",
     payroll: "Nómina",
@@ -38,6 +107,7 @@ export default {
       "Arrastrá los ítems para reordenar el menú lateral y usá el interruptor para mostrar u ocultar cada sección.",
     enableSection: "Activar sección",
     disableSection: "Desactivar sección",
+    alwaysVisible: "Siempre visible",
     restoreOrder: "Restaurar orden",
   },
   company: {
@@ -62,12 +132,11 @@ export default {
     accountDescription: "Preferencias personales guardadas en este navegador.",
     company: "Empresa",
     companyDescription:
-      "Datos de la empresa que ven todos los miembros. Solo owners y administradores pueden cambiarlos.",
+      "Datos de la empresa que ven todos los miembros. Solo propietarios y administradores pueden cambiarlos.",
     structure: "Estructura",
     structureDescription: "Áreas y sedes que se usan en las altas y en los legajos.",
     automations: "Mails automáticos",
-    automationsDescription:
-      "Saludos, recordatorios y avisos que HUMA envía solo. Todo empieza desactivado.",
+    automationsDescription: "Cada mail se activa por separado y todos empiezan desactivados.",
   },
   companyData: {
     identityTitle: "Identidad",

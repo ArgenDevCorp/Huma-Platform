@@ -4,8 +4,73 @@ export default {
     description: "Language, logos and preferences for your HUMA workspace.",
   },
   title: "SETTINGS",
+  nav: {
+    label: "Settings sections",
+    personal: "Personal",
+    company: "Organization",
+    modules: "Modules",
+  },
+  groups: {
+    preferences: {
+      title: "Preferences",
+      description: "Appearance, language and menu order. Saved in this browser.",
+    },
+    company: {
+      title: "Company",
+      description:
+        "Company identity, region, tax and contact details. Only owners and administrators can change them.",
+    },
+    structure: {
+      title: "Structure",
+      description: "Areas and locations used in new hires, employee records and Recruiting.",
+    },
+    calendar: {
+      title: "Work calendar",
+      description:
+        "Holidays, regions and labor agreements: they set working days and vacation balances.",
+    },
+    notifications: {
+      title: "Automatic notices",
+      description:
+        "Emails HUMA sends automatically on set dates: greetings, reminders and alerts to leaders.",
+      descriptionPersonal: "Choose whether you get an email when a new hire completes preboarding.",
+    },
+    absences: {
+      title: "Absences",
+      description:
+        "Absence types, requests from the portal (approvals and delegations), minimum coverage per department and key dates.",
+    },
+    onboarding: {
+      title: "Onboarding",
+      description: "Buddy kit and onboarding check-ins.",
+    },
+    recruiting: {
+      title: "Recruiting",
+      description:
+        "Careers portal, public applications, candidate emails, retention, rejection reasons, API and data requests.",
+      inactive:
+        "Recruiting is not active for this company and there is no data left to manage. Once it is turned on, you set it up here.",
+      loadError: "We couldn't load the Recruiting settings.",
+    },
+  },
+  configure: "Configure",
+  configureModule: "Configure {module}",
+  onThisPage: "On this page",
+  retry: "Retry",
+  readOnly: {
+    absences: "Read only: changing these settings requires edit access to Absences.",
+    onboarding: "Read only: changing these settings requires edit access to Onboarding.",
+    holidays: "Read only: changing holidays requires edit access to Calendars or Absences.",
+  },
+  preferences: {
+    securityHint: "Your password, two-step verification, passkeys and open sessions are in",
+    securityLink: "My account",
+  },
   menuItems: {
     people: "People",
+    recruiting: "Recruiting",
+    orgChart: "Org chart",
+    payslips: "Payslips",
     overview: "Home",
     onboarding: "Onboarding",
     payroll: "Payroll",
@@ -38,6 +103,7 @@ export default {
       "Drag items to reorder the sidebar and use the switch to show or hide each section.",
     enableSection: "Enable section",
     disableSection: "Disable section",
+    alwaysVisible: "Always shown",
     restoreOrder: "Restore default order",
   },
   company: {
@@ -66,8 +132,7 @@ export default {
     structure: "Structure",
     structureDescription: "Departments and locations used when hiring and in employee records.",
     automations: "Automatic emails",
-    automationsDescription:
-      "Greetings, reminders and notices that HUMA sends on its own. Everything starts off.",
+    automationsDescription: "Each email is turned on separately, and they all start off.",
   },
   companyData: {
     identityTitle: "Identity",

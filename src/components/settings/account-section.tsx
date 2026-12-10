@@ -10,20 +10,34 @@ import { Sun, Moon, Globe, GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
-import { migrateMenuOrder, type MenuItem as SavedMenuItem } from "@/lib/menu-order";
+import {
+  migrateMenuOrder,
+  withMissingMenuItems,
+  type MenuItem as SavedMenuItem,
+} from "@/lib/menu-order";
+import { useMenuItemShown } from "@/lib/nav-visibility-hooks";
 
 type MenuItem = SavedMenuItem & { enabled: boolean };
 
-/** B22 decision 23: old payroll/records ids become `people` (also here, or saving re-adds them). */
+/**
+ * B22 decision 23: old payroll/records ids become `people` (also here, or saving re-adds them).
+ * Items added to the menu after the order was saved join it, like in the sidebar.
+ */
 function migrateSavedOrder(order: SavedMenuItem[]): MenuItem[] {
-  return migrateMenuOrder(order).map((o) => ({ ...o, enabled: o.enabled !== false }));
+  return withMissingMenuItems(migrateMenuOrder(order), DEFAULT_ORDER).map((o) => ({
+    ...o,
+    enabled: o.enabled !== false,
+  }));
 }
 
 const DEFAULT_ORDER: MenuItem[] = [
   { id: "overview", label: "Inicio", enabled: true },
   { id: "onboarding", label: "Onboarding", enabled: true },
   { id: "people", label: "Personas", enabled: true },
+  { id: "recruiting", label: "Selección", enabled: true },
+  { id: "org-chart", label: "Organigrama", enabled: true },
   { id: "documents", label: "Documentos", enabled: true },
+  { id: "payslips", label: "Recibos", enabled: true },
   { id: "offboarding", label: "Offboarding", enabled: true },
   { id: "calendar", label: "Calendarios", enabled: true },
   { id: "absences", label: "Ausencias", enabled: true },
@@ -38,7 +52,10 @@ const MENU_LABEL_KEYS = {
   overview: "settings.menuItems.overview",
   onboarding: "settings.menuItems.onboarding",
   people: "settings.menuItems.people",
+  recruiting: "settings.menuItems.recruiting",
+  "org-chart": "settings.menuItems.orgChart",
   documents: "settings.menuItems.documents",
+  payslips: "settings.menuItems.payslips",
   offboarding: "settings.menuItems.offboarding",
   calendar: "settings.menuItems.calendar",
   absences: "settings.menuItems.absences",
@@ -49,8 +66,16 @@ const MENU_LABEL_KEYS = {
   settings: "settings.menuItems.settings",
 } as const;
 
+/** Same heading level and look as the other settings sections (the page title is the h2). */
+const SECTION = "scroll-mt-24 space-y-3";
+const HEADING = "text-xl font-bold tracking-tight";
+
 const THEME_KEY = "huma-theme";
 const ORDER_KEY = "huma-menu-order";
+
+/** Always in the menu: "Ajustes" holds these preferences (an older saved order may hide it). */
+const LOCKED_ITEM = "settings";
+const isOff = (it: MenuItem) => it.enabled === false && it.id !== LOCKED_ITEM;
 
 function useLocal<T>(key: string, initial: T, migrate?: (v: T) => T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(initial);
@@ -88,27 +113,33 @@ export function AccountSection() {
     else root.classList.remove("dark");
   }, [theme]);
 
-  const move = (from: number, to: number) => {
-    if (to < 0 || to >= order.length) return;
+  // Only the items this person's sidebar shows; the rest keep their saved place.
+  const shown = useMenuItemShown();
+  const visible = order.filter((it) => shown(it.id));
+  const move = (fromId: string, toId: string) => {
+    const from = order.findIndex((o) => o.id === fromId);
+    const to = order.findIndex((o) => o.id === toId);
+    if (from < 0 || to < 0 || from === to) return;
     const next = [...order];
     const [it] = next.splice(from, 1);
     next.splice(to, 0, it);
-    set_order(next);
+    setOrder(next);
   };
-  const set_order = (v: MenuItem[]) => setOrder(v);
-  const toggleItem = (id: string) =>
+  const toggleItem = (id: string) => {
+    if (id === LOCKED_ITEM) return;
     setOrder(order.map((o) => (o.id === id ? { ...o, enabled: !o.enabled } : o)));
+  };
 
   // Simple drag & drop with HTML5
-  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
 
   return (
     <div className="space-y-8">
       {/* Appearance */}
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold uppercase tracking-tight">
+      <section id="appearance" aria-labelledby="appearance-title" className={SECTION}>
+        <h3 id="appearance-title" className={HEADING}>
           {t("settings.appearance.title")}
-        </h2>
+        </h3>
         <div className="grid gap-3 sm:grid-cols-2 max-w-xl">
           {(
             [
@@ -147,10 +178,10 @@ export function AccountSection() {
       </section>
 
       {/* Language */}
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold uppercase tracking-tight">
+      <section id="language" aria-labelledby="language-title" className={SECTION}>
+        <h3 id="language-title" className={HEADING}>
           {t("settings.language.title")}
-        </h2>
+        </h3>
         <Card className="flex items-center gap-3 p-4 max-w-md">
           <div className="grid h-10 w-10 place-items-center rounded-xl bg-muted">
             <Globe className="h-5 w-5" />
@@ -179,33 +210,35 @@ export function AccountSection() {
       </section>
 
       {/* Customize menu */}
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold uppercase tracking-tight">{t("settings.menu.title")}</h2>
+      <section id="menu" aria-labelledby="menu-title" className={SECTION}>
+        <h3 id="menu-title" className={HEADING}>
+          {t("settings.menu.title")}
+        </h3>
         <p className="text-xs text-muted-foreground">{t("settings.menu.description")}</p>
         <Card className="p-4 max-w-lg">
           <ul className="space-y-1.5">
-            {order.map((it, i) => (
+            {visible.map((it, i) => (
               <li
                 key={it.id}
                 draggable
-                onDragStart={() => setDragIdx(i)}
+                onDragStart={() => setDragId(it.id)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => {
-                  if (dragIdx !== null) {
-                    move(dragIdx, i);
-                    setDragIdx(null);
+                  if (dragId !== null) {
+                    move(dragId, it.id);
+                    setDragId(null);
                   }
                 }}
                 className={cn(
                   "flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 cursor-grab active:cursor-grabbing",
-                  dragIdx === i && "opacity-50",
+                  dragId === it.id && "opacity-50",
                 )}
               >
                 <GripVertical className="h-4 w-4 text-muted-foreground" />
                 <span
                   className={cn(
                     "text-sm font-medium flex-1",
-                    it.enabled === false && "text-muted-foreground line-through",
+                    isOff(it) && "text-muted-foreground line-through",
                   )}
                 >
                   {it.id in MENU_LABEL_KEYS
@@ -215,26 +248,34 @@ export function AccountSection() {
                 <Badge variant="secondary" className="text-[10px]">
                   {i + 1}
                 </Badge>
-                <button
-                  type="button"
-                  onClick={() => toggleItem(it.id)}
-                  aria-label={
-                    it.enabled === false
-                      ? t("settings.menu.enableSection")
-                      : t("settings.menu.disableSection")
-                  }
-                  className={cn(
-                    "relative h-5 w-9 shrink-0 rounded-full transition-colors",
-                    it.enabled === false ? "bg-muted-foreground/30" : "bg-primary",
-                  )}
-                >
-                  <span
+                {it.id === LOCKED_ITEM ? (
+                  // Ajustes cannot be hidden: it is the way back to these preferences. Said in
+                  // text (a disabled switch takes no focus and its tooltip never shows on touch).
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {t("settings.menu.alwaysVisible")}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleItem(it.id)}
+                    aria-label={
+                      isOff(it)
+                        ? t("settings.menu.enableSection")
+                        : t("settings.menu.disableSection")
+                    }
                     className={cn(
-                      "absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-all",
-                      it.enabled === false ? "left-0.5" : "left-[1.125rem]",
+                      "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                      isOff(it) ? "bg-muted-foreground/30" : "bg-primary",
                     )}
-                  />
-                </button>
+                  >
+                    <span
+                      className={cn(
+                        "absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-all",
+                        isOff(it) ? "left-0.5" : "left-[1.125rem]",
+                      )}
+                    />
+                  </button>
+                )}
               </li>
             ))}
           </ul>

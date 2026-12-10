@@ -198,7 +198,7 @@ export default {
     noPeriod: "Todavía no tiene vacaciones de este período.",
     noAgreement: "Ley de Contrato de Trabajo",
     longSpan:
-      "El saldo se calcula desde {year} ({count} períodos). Para acelerarlo, adelantá el año de inicio en Ajustes → Feriados y cargá saldos iniciales.",
+      "El saldo se calcula desde {year} ({count} períodos). Para acelerarlo, adelantá el año de inicio en Ajustes → Calendario laboral → Feriados y cargá saldos iniciales.",
     status: { upcoming: "Próximo", open: "Abierto", expired: "Cerrado" },
     page: "Página {page} de {pages}",
     prev: "Anterior",

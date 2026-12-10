@@ -771,7 +771,7 @@ export const GUIDE: GuideSection[] = [
   {
     id: "settings",
     labelKey: "humi.guide.settings.label",
-    to: "/dashboard/settings",
+    to: "/dashboard/settings/preferences",
     introKey: "humi.guide.settings.intro",
     keys: ["ajustes", "configuracion", "preferencias", "personalizar"],
     tasks: [

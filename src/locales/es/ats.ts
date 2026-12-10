@@ -140,6 +140,7 @@ export default {
     sectionTitle: "Selección",
     sectionDescription:
       "Portal de empleos, postulaciones públicas, correos a candidatos, retención y motivos de rechazo.",
+    generalTitle: "Portal, postulaciones y correos",
     careers: "Portal de empleos",
     careersHint: "Publica los avisos abiertos en {url}.",
     apply: "Postulación desde el portal",

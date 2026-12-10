@@ -9,6 +9,7 @@ import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { accessQueryOptions } from "@/lib/people/queries";
 import { onboardingHealthQueryOptions } from "@/lib/onboarding-health/queries";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 
 export const Route = createFileRoute("/dashboard/onboarding-health")({
   head: () =>
@@ -35,12 +36,15 @@ function OnboardingHealthPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>{t("onboardingHealth.pageTitle")}</PageTitle>
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/dashboard/onboarding">
-            <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t("onboardingHealth.back")}
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ModuleSettingsButton group="onboarding" hash="pulses" />
+          <Button asChild variant="ghost">
+            <Link to="/dashboard/onboarding">
+              <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t("onboardingHealth.back")}
+            </Link>
+          </Button>
+        </div>
       </div>
       {access.onboarding === "none" ? (
         <Card className="p-6 text-sm text-muted-foreground">
