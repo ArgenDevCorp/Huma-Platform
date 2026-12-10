@@ -15,7 +15,7 @@ import {
 } from "@/lib/recruiting-links.functions";
 import { CareersPortalNotice } from "@/components/recruiting/public-link";
 import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
-import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
+import { isPostingVisible, postingPath, postingVisibility } from "@/lib/recruiting/public-links";
 import { listMyInterviewsFn } from "@/lib/recruiting-my-interviews.functions";
 import { DEFAULT_TIMEZONE } from "@/lib/org-today";
 
@@ -132,6 +132,7 @@ function JobsPage() {
     not_open: t("ats.links.notOpen"),
     expired: t("ats.links.expired"),
     public: "",
+    no_apply: "",
   } as const;
 
   return (
@@ -170,8 +171,9 @@ function JobsPage() {
                   return {
                     visibility,
                     label: visibilityLabel[visibility],
+                    noApply: visibility === "no_apply" ? t("ats.links.noApply") : undefined,
                     closesOn:
-                      visibility === "public" && posting?.closesAt
+                      isPostingVisible(visibility) && posting?.closesAt
                         ? new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
                             day: "numeric",
                             month: "short",
@@ -179,7 +181,7 @@ function JobsPage() {
                           }).format(new Date(Date.parse(posting.closesAt) - 1))
                         : undefined,
                     path:
-                      visibility === "public" && posting
+                      isPostingVisible(visibility) && posting
                         ? postingPath(links.data.orgSlug, posting.slug)
                         : undefined,
                   };
@@ -215,7 +217,11 @@ function JobsPage() {
       kpis={state === "ready" ? kpis : undefined}
       banner={
         links.data?.enabled ? (
-          <CareersPortalNotice links={links.data} canConfigure={canConfigure} />
+          <CareersPortalNotice
+            links={links.data}
+            canConfigure={canConfigure}
+            timeZone={member?.organizationTimezone}
+          />
         ) : undefined
       }
       canCreate={!denied && access === "edit"}

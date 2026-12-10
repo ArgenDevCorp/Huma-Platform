@@ -74,6 +74,8 @@ export type JobListRow = {
     visibility?: PostingVisibility;
     path?: string;
     label: string;
+    /** Visible on the portal but taking no applications (the banner says why). */
+    noApply?: string;
     /** Closing date already formatted, while the posting is public. */
     closesOn?: string;
   };
@@ -283,6 +285,9 @@ export function JobList({
     ) : row.publicLink.path ? (
       <div className="space-y-1">
         <PublicLinkActions path={row.publicLink.path} name={row.job.title} compact />
+        {row.publicLink.noApply && (
+          <p className="text-xs font-medium text-amber-800">{row.publicLink.noApply}</p>
+        )}
         {row.publicLink.closesOn && (
           <p className="text-xs text-muted-foreground">
             {tr("jobs.closesUntil", locale, { date: row.publicLink.closesOn })}

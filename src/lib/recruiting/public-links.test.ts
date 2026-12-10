@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { careersPath, postingPath, postingVisibility } from "./public-links";
+import {
+  applyBlock,
+  careersPath,
+  isPostingVisible,
+  postingPath,
+  postingVisibility,
+} from "./public-links";
 
-const on = { publicCareersEnabled: true };
+const on = { publicCareersEnabled: true, publicApplyEnabled: true, publicApplyPausedUntil: null };
 const now = Date.parse("2026-12-09T12:00:00Z");
 
 describe("postingVisibility", () => {
@@ -21,12 +27,28 @@ describe("postingVisibility", () => {
     ).toBe("expired");
     expect(
       postingVisibility(
-        { publicCareersEnabled: false },
+        { ...on, publicCareersEnabled: false },
         { published: true, closesAt: null },
         "open",
         now,
       ),
     ).toBe("portal_off");
+  });
+  it("is visible without applications when public apply is off or paused", () => {
+    const posting = { published: true, closesAt: null };
+    expect(postingVisibility({ ...on, publicApplyEnabled: false }, posting, "open", now)).toBe(
+      "no_apply",
+    );
+    const paused = { ...on, publicApplyPausedUntil: "2026-12-09T14:00:00Z" };
+    expect(postingVisibility(paused, posting, "open", now)).toBe("no_apply");
+    expect(applyBlock(paused, now)).toBe("apply_paused");
+    expect(applyBlock({ ...on, publicApplyEnabled: false }, now)).toBe("apply_off");
+    // A pause already over no longer blocks.
+    const over = { ...on, publicApplyPausedUntil: "2026-12-09T11:00:00Z" };
+    expect(postingVisibility(over, posting, "open", now)).toBe("public");
+    expect(applyBlock(over, now)).toBeUndefined();
+    expect(isPostingVisible("no_apply")).toBe(true);
+    expect(isPostingVisible("portal_off")).toBe(false);
   });
   it("builds the careers paths", () => {
     expect(careersPath("acme")).toBe("/careers/acme");

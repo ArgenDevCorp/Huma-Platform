@@ -134,6 +134,8 @@ export default {
     noForm:
       "This posting does not receive applications until you save the form and privacy notice.",
     goToForm: "Go to form",
+    noPostingYet:
+      "This posting does not receive applications yet: save the posting, then fill in the form and privacy notice.",
     saved: "Posting saved.",
     publishedToast: "Posting published.",
     unpublishedToast: "Posting unpublished.",

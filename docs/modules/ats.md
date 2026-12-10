@@ -77,7 +77,9 @@ compartido ni cruce de datos.
 
 Pestañas Datos, Equipo, Etapas, Aviso público y Formulario (`?tab=`). El estado y los botones
 Abrir/Pausar están en el encabezado y hay un bloqueo por cambios sin guardar en todas las
-pestañas.
+pestañas. El bloqueo pregunta solo al salir de la vacante: cambiar de pestaña (`?tab=`) no lo
+dispara, porque los paneles quedan montados y conservan sus borradores (`leavesPage` en
+`lib/navigation-guard.ts`).
 
 **Modelo de guardado (todo Selección):** los formularios con borrador (Datos, Aviso público,
 Formulario, Configuración y Motivos de rechazo) usan la barra fija "Guardar cambios" (`SaveBar`
@@ -95,7 +97,9 @@ aplican al instante y también confirman con toast.
    base valida que el área sea de la empresa y que el responsable sea elegible para Selección y
    sea owner/admin o esté en el equipo de la vacante; el responsable no da acceso por sí solo.
 2. **Equipo:** grilla Integrante / Rol / Acceso. Rol y acceso se guardan al cambiarlos; "Quitar
-   del equipo" pide confirmación.
+   del equipo" pide confirmación. Si no queda nadie elegible para sumar, en lugar del selector
+   se explica que hace falta el permiso Selección; owners y admins ven "Ir a permisos"
+   (Administración) y el resto, que se lo pida a una persona administradora.
 3. **Etapas:** al crear se arma el circuito sugerido: Recibida, Preselección, Entrevista, Oferta,
    Contratada y Descartada, en la misma transacción que la vacante (`recruiting_create_job` con
    `p_stages`; ya no hay circuito a medias). Se pueden renombrar y reordenar; el tipo de etapa (`applied`,
@@ -110,7 +114,14 @@ aplican al instante y también confirman con toast.
    "Vencido". "Guardar sin publicar", o
    "Guardar cambios" y "Retirar" si ya está publicado. Muestra la URL completa
    `/careers/<empresa>/<aviso>` con Copiar y Abrir, o el motivo por el que no es pública. Los
-   slugs son por empresa y solo los ocupan avisos publicados. Si falta el formulario, avisa.
+   slugs son por empresa y solo los ocupan avisos publicados. Si falta el formulario, avisa con
+   "Ir al formulario"; si el aviso todavía no se guardó, pide guardarlo primero y no manda al
+   formulario (que exige un aviso guardado: `posting_required`, con "Ir al aviso" en la pestaña
+   Formulario). **Visible, pero no recibe postulaciones** (`no_apply` en `postingVisibility`):
+   el aviso se ve en el portal pero la postulación pública está apagada o pausada por la
+   protección contra abuso. `recruiting_public_links` devuelve `publicApplyEnabled` y
+   `publicApplyPausedUntil`; la lista lo marca en la columna Aviso público (con Copiar y Abrir) y
+   el encabezado de la lista y el editor dicen el motivo, con "Configurar" para owners y admins.
    **Ficha del aviso** (opcional, P1.1): modalidad (`onsite`/`hybrid`/`remote`), jornada
    (`full_time`/`part_time`/`contract`/`internship`/`temporary`, vocabulario de schema.org) y
    seniority (`trainee`, `junior`, `semi_senior`, `senior`, `lead`, `manager`); columnas de

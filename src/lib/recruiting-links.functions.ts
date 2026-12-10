@@ -6,6 +6,10 @@ import { validateRecruitingInput } from "@/lib/recruiting/validate";
 const linksSchema = z.object({
   enabled: z.boolean(),
   publicCareersEnabled: z.boolean(),
+  /** The portal takes applications (portal on and public apply on). */
+  publicApplyEnabled: z.boolean(),
+  /** End of an abuse pause in force (applications stopped until then). */
+  publicApplyPausedUntil: z.string().nullable(),
   orgSlug: z.string(),
 });
 export type RecruitingPublicLinks = z.infer<typeof linksSchema>;
@@ -27,7 +31,10 @@ export type RecruitingPostingLink = {
 const scope = z.object({ orgId: z.guid() });
 const listInput = scope.extend({ jobIds: z.array(z.guid()).max(200) });
 
-/** Whether the careers portal is on, and the company slug for its URL (any Selección viewer). */
+/**
+ * Whether the careers portal is on and takes applications, and the company slug for its URL
+ * (any Selección viewer).
+ */
 export const getRecruitingPublicLinksFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(validateRecruitingInput(scope))
