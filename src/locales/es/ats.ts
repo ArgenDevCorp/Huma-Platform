@@ -60,7 +60,7 @@ export default {
       "Preguntas que responde la persona al postularse desde el portal y aviso de privacidad que acepta. Cada cambio guardado crea una versión nueva.",
     loadError: "No se pudo cargar el formulario.",
     versions: "Versión de preguntas {questions} · versión del aviso {privacy}",
-    noQuestions: "Sin preguntas extra: la persona deja nombre, apellido, correo y CV.",
+    noQuestions: "Sin preguntas extra: la persona deja nombre, apellido y correo.",
     question: "Pregunta {number}",
     type: "Tipo de respuesta",
     types: {

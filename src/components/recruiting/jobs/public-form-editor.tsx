@@ -1,7 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ToneBadge } from "@/components/recruiting/recruiting-ui";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,7 +25,12 @@ import {
   type PublicQuestionType,
 } from "@/lib/recruiting-public-form.functions";
 
-type Props = { orgId: string; jobId: string; userId: string };
+type Props = {
+  orgId: string;
+  jobId: string;
+  userId: string;
+  onDirtyChange?: (dirty: boolean) => void;
+};
 type DraftQuestion = Omit<PublicQuestion, "options"> & { options: string };
 
 const TYPES: PublicQuestionType[] = ["short_text", "long_text", "single_choice", "yes_no"];
@@ -65,12 +73,11 @@ function toQuestion(draft: DraftQuestion): PublicQuestion {
  * Questions and privacy notice of the public application form, per posting. Each saved change
  * makes a new version; answers are always shown with the questions of their version.
  */
-export function PublicFormEditor({ orgId, jobId, userId }: Props) {
+export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange }: Props) {
   const { t } = useT();
   const prefix = useId();
   const [draft, setDraft] = useState<ReturnType<typeof toDraft>>();
   const [problem, setProblem] = useState<"conflict" | "posting_required">();
-  const [saved, setSaved] = useState(false);
   const query = useQuery({
     queryKey: ["recruiting-public-form", orgId, jobId, userId],
     queryFn: () => getRecruitingPublicFormFn({ data: { orgId, jobId } }),
@@ -78,8 +85,9 @@ export function PublicFormEditor({ orgId, jobId, userId }: Props) {
     gcTime: 0,
   });
   const value = draft ?? toDraft(query.data);
+  const dirty = Boolean(draft) && JSON.stringify(draft) !== JSON.stringify(toDraft(query.data));
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   const change = (next: Partial<ReturnType<typeof toDraft>>) => {
-    setSaved(false);
     setDraft({ ...value, ...next });
   };
   const changeQuestion = (index: number, next: Partial<DraftQuestion>) =>
@@ -110,21 +118,25 @@ export function PublicFormEditor({ orgId, jobId, userId }: Props) {
       if (result.kind === "ok") {
         setDraft(toDraft(result.form));
         setProblem(undefined);
-        setSaved(true);
+        toast.success(t("atsUi.form.saved"));
       } else setProblem(result.kind);
       await query.refetch();
     },
   });
 
   return (
-    <section
-      aria-labelledby={`${prefix}-title`}
-      className="mx-auto mt-6 grid max-w-4xl gap-4 rounded-lg border p-5"
-    >
+    <Card role="region" aria-labelledby={`${prefix}-title`} className="grid gap-4 p-5">
       <div className="space-y-1">
-        <h2 id={`${prefix}-title`} className="text-lg font-semibold">
-          {t("ats.publicForm.title")}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id={`${prefix}-title`} className="text-lg font-semibold">
+            {t("ats.publicForm.title")}
+          </h2>
+          {query.isSuccess && (
+            <ToneBadge tone={query.data ? "success" : "warning"}>
+              {query.data ? t("atsUi.form.savedBadge") : t("atsUi.form.unsavedBadge")}
+            </ToneBadge>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">{t("ats.publicForm.description")}</p>
       </div>
       {query.isPending ? (
@@ -139,16 +151,8 @@ export function PublicFormEditor({ orgId, jobId, userId }: Props) {
             if (problem !== "conflict" && !save.isPending) save.mutate();
           }}
         >
-          {value.questionsVersion > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {t("ats.publicForm.versions", {
-                questions: String(value.questionsVersion),
-                privacy: String(value.privacyVersion),
-              })}
-            </p>
-          )}
           {value.questions.length === 0 && (
-            <p className="text-sm text-muted-foreground">{t("ats.publicForm.noQuestions")}</p>
+            <p className="text-sm text-muted-foreground">{t("atsUi.form.noQuestions")}</p>
           )}
           <ol className="grid gap-3">
             {value.questions.map((question, index) => {
@@ -325,18 +329,19 @@ export function PublicFormEditor({ orgId, jobId, userId }: Props) {
               {t("ats.publicForm.saveError")}
             </p>
           )}
-          {saved && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("ats.publicForm.saved")}
-            </p>
-          )}
-          <div>
-            <Button type="submit" disabled={problem === "conflict" || save.isPending}>
-              {t("ats.publicForm.save")}
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
+            {dirty && (
+              <p className="mr-auto text-sm text-muted-foreground">{t("atsUi.common.unsaved")}</p>
+            )}
+            <Button
+              type="submit"
+              disabled={problem === "conflict" || save.isPending || (!dirty && Boolean(query.data))}
+            >
+              {t("atsUi.common.saveChanges")}
             </Button>
           </div>
         </form>
       )}
-    </section>
+    </Card>
   );
 }

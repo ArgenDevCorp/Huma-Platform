@@ -1,22 +1,41 @@
 import { humaHead } from "@/lib/page-head";
-import { ApplicationInterviews } from "@/components/recruiting/application/application-interviews";
+import {
+  ApplicationInterviews,
+  ApplicationNotes,
+} from "@/components/recruiting/application/application-interviews";
 import { ApplicationCv } from "@/components/recruiting/application/application-cv";
 import { ApplicationIntake } from "@/components/recruiting/application/application-intake";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ApplicationActions,
   ApplicationActivity,
   applicationLabels,
   candidateName,
+  reasonLabel,
+  sourceLabel,
+  stageMoves,
   type ApplicationRow,
   type Transition,
 } from "@/components/recruiting/application/application-ui";
-import { Badge } from "@/components/ui/badge";
+import {
+  ApplicationStatusBadge,
+  BackLink,
+  EmptyState,
+  Field,
+  InitialsAvatar,
+  RecruitingPageHeader,
+  RelativeTime,
+  StageBadge,
+  TabPanel,
+  UnderlineTabs,
+} from "@/components/recruiting/recruiting-ui";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BadgeCheck, UserX, Users, XCircle } from "lucide-react";
+import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
@@ -86,6 +105,11 @@ function ApplicationDetail() {
     error: boolean;
   }>();
   const busy = useRef(false);
+  // "#interviews" (from Mis entrevistas) opens that tab.
+  const [tab, setTab] = useState<"summary" | "interviews" | "notes" | "activity">("summary");
+  useEffect(() => {
+    if (window.location.hash === "#interviews") setTab("interviews");
+  }, []);
   const heading = useRef<HTMLHeadingElement>(null);
   const row = detail.data;
   const vacancy = job.data;
@@ -111,10 +135,19 @@ function ApplicationDetail() {
         applicationId: application.id,
         expectedVersion: application.version,
       });
-      setFeedback({
-        message: result.kind === "ok" ? labels.moved : labels.conflict,
-        error: result.kind !== "ok",
-      });
+      if (result.kind === "ok") {
+        const target =
+          command.action === "move"
+            ? vacancy?.stages.find((stage) => stage.id === command.toStageId)?.name
+            : undefined;
+        toast.success(
+          command.action === "reject"
+            ? t("atsUi.application.rejected")
+            : command.action === "reopen"
+              ? t("atsUi.application.reopened")
+              : t("atsUi.application.moved", { stage: target ?? "" }),
+        );
+      } else setFeedback({ message: labels.conflict, error: true });
       await detail.refetch();
     } catch (error) {
       const code = peopleErrorCode(error);
@@ -137,47 +170,58 @@ function ApplicationDetail() {
     }
   }
 
-  const back = (
-    <Link
+  const backToPipeline = (label: string) => (
+    <BackLink
       to="/dashboard/recruiting/jobs/$jobId/applications"
       params={{ jobId }}
       search={search}
-      className="text-sm text-primary hover:underline"
     >
-      {labels.applications}
-    </Link>
+      {label}
+    </BackLink>
   );
   if (!canRead || restricted)
     return (
-      <div className="space-y-3 rounded-lg border p-5">
-        <p role="alert">{labels.unavailable}</p>
-        {job.isSuccess && !job.isError ? (
-          back
-        ) : (
-          <Link
-            to="/dashboard/recruiting/jobs"
-            search={{ status: undefined }}
-            className="text-sm text-primary hover:underline"
-          >
-            {labels.jobs}
-          </Link>
-        )}
-      </div>
+      <EmptyState
+        role="alert"
+        icon={Users}
+        title={labels.unavailable}
+        action={
+          <Button asChild variant="outline">
+            {job.isSuccess && !job.isError ? (
+              <Link
+                to="/dashboard/recruiting/jobs/$jobId/applications"
+                params={{ jobId }}
+                search={search}
+              >
+                {labels.applications}
+              </Link>
+            ) : (
+              <Link to="/dashboard/recruiting/jobs" search={{ status: undefined }}>
+                {labels.jobs}
+              </Link>
+            )}
+          </Button>
+        }
+      />
     );
   if (job.isError || detail.isError)
     return (
-      <div className="space-y-3 rounded-lg border p-5">
-        <p role="alert">{labels.loadError}</p>
-        <Button
-          variant="outline"
-          onClick={() => {
-            void job.refetch();
-            void detail.refetch();
-          }}
-        >
-          {labels.retry}
-        </Button>
-      </div>
+      <EmptyState
+        role="alert"
+        icon={Users}
+        title={labels.loadError}
+        action={
+          <Button
+            variant="outline"
+            onClick={() => {
+              void job.refetch();
+              void detail.refetch();
+            }}
+          >
+            {labels.retry}
+          </Button>
+        }
+      />
     );
   if (!vacancy || !row)
     return (
@@ -187,57 +231,83 @@ function ApplicationDetail() {
     );
 
   const stage = vacancy.stages.find((item) => item.id === row.stageId)?.name ?? labels.unknownStage;
-  const update = new Intl.DateTimeFormat(lang, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(row.updatedAt));
+  const name = candidateName(row);
+  const { readyToHire } = stageMoves(row, vacancy.stages);
+  const canHire =
+    editable &&
+    row.status === "active" &&
+    readyToHire &&
+    (modules.records === "edit" || modules.payroll === "edit");
+  const created = row.history.find((event) => event.type === "application.created")?.occurredAt;
+  const rejection =
+    row.status === "rejected"
+      ? [...row.history]
+          .reverse()
+          .find((event) => event.type === "application.stage_changed" && event.reasonCode)
+      : undefined;
+  const interviewerOptions = vacancy.team.map(({ userId, displayName }) => ({
+    userId,
+    label: displayName,
+  }));
+  const scope = { orgId, jobId, applicationId, userId: session.user.id };
+  const tabs = [
+    { id: "summary", label: t("atsUi.application.tabs.summary") },
+    { id: "interviews", label: t("atsUi.application.tabs.interviews") },
+    { id: "notes", label: t("atsUi.application.tabs.notes") },
+    { id: "activity", label: t("atsUi.application.tabs.activity") },
+  ] as const;
+
   return (
-    <section
-      className="mx-auto max-w-4xl space-y-5"
-      aria-labelledby="recruiting-application-heading"
-    >
-      {back}
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">{vacancy.title}</p>
-          <h1
-            id="recruiting-application-heading"
-            ref={heading}
-            tabIndex={-1}
-            className="text-2xl font-semibold tracking-tight"
-          >
-            {candidateName(row)}
-          </h1>
-          <div className="flex flex-wrap gap-2">
-            <Badge variant="outline">{stage}</Badge>
-            <Badge variant="secondary">{labels.statuses[row.status]}</Badge>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {editable &&
-            row.status === "active" &&
-            (modules.records === "edit" || modules.payroll === "edit") && (
-              <Button asChild>
-                <Link
-                  to="/dashboard/recruiting/jobs/$jobId/applications/$applicationId/hire"
-                  params={{ jobId, applicationId }}
-                >
-                  {t("ats.hire.title")}
-                </Link>
-              </Button>
-            )}
-          {editable && (
-            <ApplicationActions
-              row={row}
-              stages={vacancy.stages}
-              labels={labels}
-              pending={operation.isPending}
-              reasons={reasons.data}
-              onTransition={(application, command) => void move(application, command)}
-            />
-          )}
-        </div>
-      </header>
+    <section className="space-y-6 pb-20 md:pb-0" aria-labelledby="recruiting-application-heading">
+      <RecruitingPageHeader
+        back={backToPipeline(t("atsUi.application.back", { job: vacancy.title }))}
+        title={name}
+        size="md"
+        headingId="recruiting-application-heading"
+        headingRef={heading}
+        subtitle={
+          <span className="flex items-center gap-2">
+            <InitialsAvatar name={name} size="sm" />
+            {[vacancy.title, row.source ? sourceLabel(labels, row.source) : undefined]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        }
+        badges={
+          row.status === "hired" ? (
+            <ApplicationStatusBadge status="hired" label={labels.statuses.hired} />
+          ) : (
+            <StageBadge status={row.status} name={stage} />
+          )
+        }
+        actions={
+          editable && (
+            <>
+              {canHire && (
+                <Button asChild>
+                  <Link
+                    to="/dashboard/recruiting/jobs/$jobId/applications/$applicationId/hire"
+                    params={{ jobId, applicationId }}
+                  >
+                    <BadgeCheck aria-hidden="true" />
+                    {t("atsUi.application.prepareHire")}
+                  </Link>
+                </Button>
+              )}
+              <ApplicationActions
+                variant="buttons"
+                row={row}
+                stages={vacancy.stages}
+                labels={labels}
+                pending={operation.isPending}
+                reasons={reasons.data}
+                hidePrimary={canHire}
+                onTransition={(application, command) => void move(application, command)}
+              />
+            </>
+          )
+        }
+      />
       {feedback && (
         <p
           role={feedback.error ? "alert" : "status"}
@@ -246,66 +316,109 @@ function ApplicationDetail() {
           {feedback.message}
         </p>
       )}
-      <Tabs defaultValue="summary">
-        <TabsList>
-          <TabsTrigger value="summary">{labels.summary}</TabsTrigger>
-          <TabsTrigger value="activity">{labels.activity}</TabsTrigger>
-          <TabsTrigger value="interviews">{t("ats.interviews.interviews")}</TabsTrigger>
-        </TabsList>
-        <TabsContent value="summary" className="rounded-lg border p-5">
-          <ApplicationCv
-            orgId={orgId}
-            jobId={jobId}
-            applicationId={applicationId}
-            userId={session.user.id}
-            canEdit={editable}
-          />
-          <ApplicationIntake
-            orgId={orgId}
-            jobId={jobId}
-            applicationId={applicationId}
-            userId={session.user.id}
-          />
-          <dl className="grid gap-4 text-sm sm:grid-cols-3">
-            <div className="min-w-0">
-              <dt className="text-muted-foreground">{labels.email}</dt>
-              <dd className="wrap-anywhere font-medium">{row.candidate.email || labels.noValue}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{labels.source}</dt>
-              <dd className="font-medium">{row.source || labels.noValue}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{labels.updated}</dt>
-              <dd className="font-medium">
-                <time dateTime={row.updatedAt}>{update}</time>
-              </dd>
-            </div>
-          </dl>
-        </TabsContent>
-        <TabsContent value="activity" className="rounded-lg border p-5">
-          <ApplicationActivity
-            history={row.history}
-            stages={vacancy.stages}
-            labels={labels}
-            locale={lang}
-            reasons={reasons.data}
-          />
-        </TabsContent>
-        <TabsContent value="interviews" className="rounded-lg border p-5">
+      {row.status === "rejected" && (
+        <div
+          role="status"
+          className="flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+        >
+          <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="font-semibold">{t("atsUi.application.rejectedAlert")}</p>
+            {rejection?.type === "application.stage_changed" && rejection.reasonCode && (
+              <p>
+                {t("atsUi.application.rejectedReason", {
+                  reason: reasonLabel(labels, rejection.reasonCode, reasons.data),
+                })}
+              </p>
+            )}
+            {rejection?.type === "application.stage_changed" && rejection.note && (
+              <p className="whitespace-pre-wrap text-red-800/80">
+                {labels.note}: {rejection.note}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      {row.status === "hired" && (
+        <div
+          role="status"
+          className="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+        >
+          <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="font-semibold">{t("atsUi.application.hiredAlert")}</p>
+        </div>
+      )}
+      <UnderlineTabs
+        tabs={tabs}
+        value={tab}
+        onChange={setTab}
+        label={name}
+        idPrefix="application"
+      />
+      <TabPanel id="summary" idPrefix="application" active={tab === "summary"}>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="space-y-4">
+            <ApplicationIntake {...scope} />
+            <ApplicationCv {...scope} canEdit={editable && row.status === "active"} />
+          </div>
+          <Card className="h-fit p-5">
+            <h2 className="mb-4 text-sm font-bold uppercase tracking-wider">
+              {t("atsUi.application.contact")}
+            </h2>
+            <dl className="grid gap-4">
+              <Field label={t("atsUi.application.email")}>
+                {row.candidate.email ? (
+                  <a
+                    className="text-primary hover:underline"
+                    href={`mailto:${row.candidate.email}`}
+                  >
+                    {row.candidate.email}
+                  </a>
+                ) : (
+                  labels.noValue
+                )}
+              </Field>
+              <Field label={t("atsUi.application.source")}>{sourceLabel(labels, row.source)}</Field>
+              {created && (
+                <Field label={t("atsUi.application.applied")}>
+                  <RelativeTime iso={created} />
+                </Field>
+              )}
+              <Field label={t("atsUi.application.updated")}>
+                <RelativeTime iso={row.updatedAt} />
+              </Field>
+            </dl>
+          </Card>
+        </div>
+      </TabPanel>
+      <TabPanel id="interviews" idPrefix="application" active={tab === "interviews"}>
+        {tab === "interviews" && (
           <ApplicationInterviews
-            orgId={orgId}
-            jobId={jobId}
-            applicationId={applicationId}
-            userId={session.user.id}
+            {...scope}
             canEdit={editable}
-            interviewerOptions={vacancy.team.map(({ userId, displayName }) => ({
-              userId,
-              label: displayName,
-            }))}
+            interviewerOptions={interviewerOptions}
           />
-        </TabsContent>
-      </Tabs>
+        )}
+      </TabPanel>
+      <TabPanel id="notes" idPrefix="application" active={tab === "notes"}>
+        {tab === "notes" && (
+          <ApplicationNotes {...scope} canEdit={editable} interviewerOptions={interviewerOptions} />
+        )}
+      </TabPanel>
+      <TabPanel id="activity" idPrefix="application" active={tab === "activity"}>
+        <Card className="p-5">
+          {row.history.length ? (
+            <ApplicationActivity
+              history={row.history}
+              stages={vacancy.stages}
+              labels={labels}
+              reasons={reasons.data}
+            />
+          ) : (
+            <EmptyState icon={UserX} title={t("atsUi.activity.empty")} />
+          )}
+        </Card>
+      </TabPanel>
     </section>
   );
 }

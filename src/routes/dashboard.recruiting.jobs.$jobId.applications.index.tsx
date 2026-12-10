@@ -1,7 +1,7 @@
 import { humaHead } from "@/lib/page-head";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useDeferredValue, useId, useRef, useState } from "react";
+import { createFileRoute, Link, useNavigate as useRouterNavigate } from "@tanstack/react-router";
+import { useDeferredValue, useRef, useState } from "react";
 import {
   AddApplicationDialog,
   applicationLabels,
@@ -12,11 +12,20 @@ import {
   type ApplicationRow,
   type Transition,
 } from "@/components/recruiting/application/application-ui";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import {
+  BackLink,
+  EmptyState,
+  FilterSelect,
+  JobStatusBadge,
+  RecruitingPageHeader,
+  SearchBox,
+} from "@/components/recruiting/recruiting-ui";
+import { Columns3, List, Pencil, SearchX, Share2, Users } from "lucide-react";
+import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
@@ -29,8 +38,6 @@ import {
   useTransitionRecruitingApplication,
   rejectionReasonsQuery,
 } from "@/lib/recruiting/application-queries";
-
-const ANY = "any";
 
 export const Route = createFileRoute("/dashboard/recruiting/jobs/$jobId/applications/")({
   head: () => humaHead(translate("ats.titles.applications"), translate("ats.titles.description")),
@@ -56,7 +63,8 @@ function Pipeline() {
   const { session } = Route.useRouteContext();
   const routeSearch = Route.useSearch();
   const navigate = Route.useNavigate();
-  const labels = applicationLabels(useT().lang);
+  const { lang } = useT();
+  const labels = applicationLabels(lang);
   const access = useModuleAccess().recruiting;
   const orgId = session.activeOrganizationId ?? "";
   const [search, setSearch] = useState("");
@@ -72,9 +80,8 @@ function Pipeline() {
   const addRequest = useRef<string | undefined>(undefined);
   const busy = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const searchId = useId();
-  const stageId = useId();
-  const statusId = useId();
+  const { t } = useT();
+  const routerNavigate = useRouterNavigate();
   const add = useAddRecruitingApplication();
   const transition = useTransitionRecruitingApplication();
   const parsedFilters = applicationListInputSchema.safeParse({
@@ -107,6 +114,19 @@ function Pipeline() {
     retry: false,
     gcTime: 0,
   });
+  // Unfiltered first page: stage counts for the funnel and filled openings for the header.
+  const overview = useQuery({
+    queryKey: [
+      ...recruitingApplicationsQuery(orgId, { jobId }).queryKey,
+      "overview",
+      session.user.id,
+    ],
+    queryFn: () => listRecruitingApplicationsFn({ data: { orgId, jobId, limit: 100 } }),
+    enabled: canRead && job.isSuccess,
+    retry: false,
+    gcTime: 0,
+  });
+  const overviewComplete = overview.data && !overview.data.nextCursor;
   const vacancy = job.data;
   const editable = access === "edit" && vacancy?.myAccess === "edit";
   const mutable = editable && (vacancy?.status === "open" || vacancy?.status === "paused");
@@ -152,8 +172,8 @@ function Pipeline() {
       setAddOpen(false);
       setFields(emptyAddFields);
       addRequest.current = undefined;
-      setFeedback({ message: labels.added, error: false });
-      await query.refetch();
+      toast.success(labels.added);
+      await Promise.all([query.refetch(), overview.refetch()]);
       focusResult(result.application.id);
     } catch (error) {
       const code = peopleErrorCode(error);
@@ -182,11 +202,9 @@ function Pipeline() {
         applicationId: row.id,
         expectedVersion: row.version,
       });
-      setFeedback({
-        message: result.kind === "ok" ? labels.moved : labels.conflict,
-        error: result.kind !== "ok",
-      });
-      await query.refetch();
+      if (result.kind === "ok") toast.success(labels.moved);
+      else setFeedback({ message: labels.conflict, error: true });
+      await Promise.all([query.refetch(), overview.refetch()]);
     } catch (error) {
       const code = peopleErrorCode(error);
       setFeedback({
@@ -211,23 +229,31 @@ function Pipeline() {
 
   if (!canRead || restricted)
     return (
-      <div className="space-y-3 rounded-lg border p-5">
-        <p role="alert">{labels.unavailable}</p>
-        <Button asChild variant="outline">
-          <Link to="/dashboard/recruiting/jobs" search={{ status: undefined }}>
-            {labels.jobs}
-          </Link>
-        </Button>
-      </div>
+      <EmptyState
+        role="alert"
+        icon={Users}
+        title={labels.unavailable}
+        action={
+          <Button asChild variant="outline">
+            <Link to="/dashboard/recruiting/jobs" search={{ status: undefined }}>
+              {t("atsUi.pipeline.back")}
+            </Link>
+          </Button>
+        }
+      />
     );
   if (job.isError)
     return (
-      <div className="space-y-3 rounded-lg border p-5">
-        <p role="alert">{labels.loadError}</p>
-        <Button variant="outline" onClick={() => void job.refetch()}>
-          {labels.retry}
-        </Button>
-      </div>
+      <EmptyState
+        role="alert"
+        icon={Users}
+        title={labels.loadError}
+        action={
+          <Button variant="outline" onClick={() => void job.refetch()}>
+            {labels.retry}
+          </Button>
+        }
+      />
     );
   if (!vacancy)
     return (
@@ -236,152 +262,167 @@ function Pipeline() {
       </div>
     );
   const view = routeSearch.view ?? "list";
+  const orderedStages = [...vacancy.stages].sort((a, b) => a.position - b.position);
   const stages = routeSearch.stageId
-    ? vacancy.stages.filter((stage) => stage.id === routeSearch.stageId)
-    : vacancy.stages;
+    ? orderedStages.filter((stage) => stage.id === routeSearch.stageId)
+    : orderedStages;
   const filtered = Boolean(term || routeSearch.stageId || routeSearch.status);
+  const counts = new Map<string, number>();
+  for (const item of overview.data?.items ?? [])
+    counts.set(item.stageId, (counts.get(item.stageId) ?? 0) + 1);
+  const filled = overviewComplete
+    ? (overview.data?.items ?? []).filter((item) => item.status === "hired").length
+    : undefined;
+  const setSearchParams = (patch: Partial<typeof routeSearch>) =>
+    void navigate({ search: { ...routeSearch, ...patch }, replace: true });
+  const openAdd = editable && vacancy.status === "open";
 
   return (
-    <section className="space-y-5" aria-labelledby="recruiting-pipeline-heading">
-      <Link
-        className="text-sm text-primary hover:underline"
-        to="/dashboard/recruiting/jobs"
-        search={{ status: undefined }}
-      >
-        {labels.jobs}
-      </Link>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">{labels.applications}</p>
-          <h1
-            id="recruiting-pipeline-heading"
-            ref={heading}
-            tabIndex={-1}
-            className="text-2xl font-semibold tracking-tight"
-          >
-            {vacancy.title}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{labels.jobStatuses[vacancy.status]}</Badge>
+    <section className="space-y-6 pb-20 md:pb-0" aria-labelledby="recruiting-pipeline-heading">
+      <RecruitingPageHeader
+        back={
+          <BackLink to="/dashboard/recruiting/jobs" search={{ status: undefined }}>
+            {t("atsUi.pipeline.back")}
+          </BackLink>
+        }
+        title={vacancy.title}
+        size="md"
+        headingId="recruiting-pipeline-heading"
+        headingRef={heading}
+        badges={
+          <>
+            <JobStatusBadge status={vacancy.status} label={labels.jobStatuses[vacancy.status]} />
             <span className="text-sm text-muted-foreground">
-              {labels.openings} · {vacancy.capacity}
+              {t("atsUi.pipeline.capacity", {
+                filled: filled ?? "—",
+                total: vacancy.capacity,
+              })}
             </span>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {editable && (
-            <Button variant="outline" asChild>
-              <Link to="/dashboard/recruiting/jobs/$jobId/edit" params={{ jobId }}>
-                {labels.editJob}
-              </Link>
-            </Button>
-          )}
-          {editable && vacancy.status === "open" && (
-            <AddApplicationDialog
-              labels={labels}
-              open={addOpen}
-              fields={fields}
-              pending={add.isPending}
-              error={addError}
-              onOpenChange={(open) => {
-                setAddOpen(open);
-                if (!open) {
-                  setFields(emptyAddFields);
-                  setAddError(undefined);
+          </>
+        }
+        actions={
+          <>
+            {editable && (
+              <Button variant="outline" asChild>
+                <Link to="/dashboard/recruiting/jobs/$jobId/edit" params={{ jobId }}>
+                  <Pencil aria-hidden="true" />
+                  {labels.editJob}
+                </Link>
+              </Button>
+            )}
+            {openAdd && (
+              <AddApplicationDialog
+                labels={labels}
+                open={addOpen}
+                fields={fields}
+                pending={add.isPending}
+                error={addError}
+                onOpenChange={(open) => {
+                  setAddOpen(open);
+                  if (!open) {
+                    setFields(emptyAddFields);
+                    setAddError(undefined);
+                    addRequest.current = undefined;
+                  }
+                }}
+                onFieldsChange={(value) => {
+                  setFields(value);
                   addRequest.current = undefined;
-                }
-              }}
-              onFieldsChange={(value) => {
-                setFields(value);
-                addRequest.current = undefined;
-                setAddError(undefined);
-              }}
-              onSubmit={() => void addApplication()}
-            />
-          )}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid min-w-32 flex-1 gap-1.5 sm:max-w-64">
-          <Label htmlFor={searchId}>{labels.search}</Label>
-          <Input
-            id={searchId}
-            type="search"
-            value={search}
-            maxLength={120}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={stageId}>{labels.stages}</Label>
-          <select
-            id={stageId}
-            value={routeSearch.stageId ?? ANY}
-            className="h-9 rounded-md border bg-background px-2 text-sm"
-            onChange={(event) =>
-              void navigate({
-                search: {
-                  ...routeSearch,
-                  stageId: event.target.value === ANY ? undefined : event.target.value,
-                },
-                replace: true,
-              })
-            }
-          >
-            <option value={ANY}>{labels.allStages}</option>
-            {vacancy.stages.map((stage) => (
-              <option key={stage.id} value={stage.id}>
-                {stage.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={statusId}>{labels.status}</Label>
-          <select
-            id={statusId}
-            value={routeSearch.status ?? ANY}
-            className="h-9 rounded-md border bg-background px-2 text-sm"
-            onChange={(event) => {
-              const selected = event.target.value;
-              const status =
-                selected === "active" || selected === "rejected" || selected === "hired"
-                  ? selected
-                  : undefined;
-              void navigate({
-                search: { ...routeSearch, status },
-                replace: true,
-              });
+                  setAddError(undefined);
+                }}
+                onSubmit={() => void addApplication()}
+              />
+            )}
+          </>
+        }
+      />
+      {overview.data && overview.data.items.length > 0 && (
+        <nav aria-label={t("atsUi.pipeline.funnel")} className="overflow-x-auto">
+          <ol className="flex min-w-max gap-2">
+            {orderedStages.map((stage) => {
+              const selected = routeSearch.stageId === stage.id;
+              return (
+                <li key={stage.id}>
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={t("atsUi.pipeline.funnelFilter", { stage: stage.name })}
+                    onClick={() => setSearchParams({ stageId: selected ? undefined : stage.id })}
+                    className={`flex min-w-28 flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors ${
+                      selected ? "border-ciruela bg-lima/50" : "bg-card hover:bg-muted"
+                    }`}
+                  >
+                    <span className="text-xs text-muted-foreground">{stage.name}</span>
+                    <span className="text-xl font-bold tabular-nums">
+                      {overviewComplete ? (counts.get(stage.id) ?? 0) : "—"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          label={labels.search}
+          placeholder={t("atsUi.pipeline.searchPlaceholder")}
+        />
+        <FilterSelect
+          label={t("atsUi.pipeline.stage")}
+          value={routeSearch.stageId}
+          allLabel={t("atsUi.common.all")}
+          options={orderedStages.map((stage) => ({ value: stage.id, label: stage.name }))}
+          onChange={(value) => setSearchParams({ stageId: value })}
+          className="sm:max-w-60"
+        />
+        <FilterSelect
+          label={t("atsUi.pipeline.status")}
+          value={routeSearch.status}
+          allLabel={t("atsUi.common.allMasculine")}
+          options={Object.entries(labels.statuses).map(([value, label]) => ({ value, label }))}
+          onChange={(value) =>
+            setSearchParams({
+              status:
+                value === "active" || value === "rejected" || value === "hired" ? value : undefined,
+            })
+          }
+        />
+        {filtered && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearch("");
+              setSearchParams({ stageId: undefined, status: undefined });
             }}
           >
-            <option value={ANY}>{labels.status}</option>
-            {Object.entries(labels.statuses).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex gap-1">
-          {(["list", "board"] as const).map((mode) => (
-            <Button
-              key={mode}
-              variant={view === mode ? "secondary" : "outline"}
-              aria-pressed={view === mode}
-              onClick={() =>
-                void navigate({
-                  search: {
-                    ...routeSearch,
-                    view: mode === "board" ? "board" : undefined,
-                  },
-                  replace: true,
-                })
-              }
-            >
-              {labels[mode]}
-            </Button>
-          ))}
-        </div>
+            {t("atsUi.common.clear")}
+          </Button>
+        )}
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={view}
+          aria-label={t("atsUi.pipeline.view")}
+          className="ml-auto"
+          onValueChange={(mode) => {
+            if (mode === "list" || mode === "board")
+              setSearchParams({ view: mode === "board" ? "board" : undefined });
+          }}
+        >
+          <ToggleGroupItem value="list" aria-label={t("atsUi.pipeline.list")}>
+            <List aria-hidden="true" />
+            <span className="hidden sm:inline">{t("atsUi.pipeline.list")}</span>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="board" aria-label={t("atsUi.pipeline.board")}>
+            <Columns3 aria-hidden="true" />
+            <span className="hidden sm:inline">{t("atsUi.pipeline.board")}</span>
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
       {feedback && (
         <p
@@ -396,12 +437,16 @@ function Pipeline() {
           <Skeleton className="h-36 w-full" />
         </div>
       ) : query.isError && !query.isFetchNextPageError ? (
-        <div className="space-y-2 rounded-lg border p-4">
-          <p role="alert">{labels.loadError}</p>
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            {labels.retry}
-          </Button>
-        </div>
+        <EmptyState
+          role="alert"
+          icon={Users}
+          title={labels.loadError}
+          action={
+            <Button variant="outline" onClick={() => void query.refetch()}>
+              {labels.retry}
+            </Button>
+          }
+        />
       ) : rows.length ? (
         <ApplicationRows
           rows={rows}
@@ -411,7 +456,7 @@ function Pipeline() {
           renderName={(row) => (
             <Link
               id={`recruiting-application-${row.id}`}
-              className="font-medium text-primary hover:underline"
+              className="font-medium text-foreground hover:text-primary hover:underline"
               to="/dashboard/recruiting/jobs/$jobId/applications/$applicationId"
               params={{ jobId, applicationId: row.id }}
               search={routeSearch}
@@ -419,25 +464,70 @@ function Pipeline() {
               {candidateName(row)}
             </Link>
           )}
-          renderActions={
-            mutable
-              ? (row) => (
-                  <ApplicationActions
-                    row={row}
-                    stages={vacancy.stages}
-                    labels={labels}
-                    pending={Boolean(pendingId)}
-                    reasons={reasons.data}
-                    onTransition={(target, command) => void move(target, command)}
-                  />
-                )
-              : undefined
+          renderActions={(row) => (
+            <ApplicationActions
+              row={row}
+              stages={vacancy.stages}
+              labels={labels}
+              pending={Boolean(pendingId)}
+              reasons={reasons.data}
+              onTransition={mutable ? (target, command) => void move(target, command) : undefined}
+              menuExtra={
+                <DropdownMenuItem
+                  onSelect={() =>
+                    void routerNavigate({
+                      to: "/dashboard/recruiting/jobs/$jobId/applications/$applicationId",
+                      params: { jobId, applicationId: row.id },
+                      search: routeSearch,
+                    })
+                  }
+                >
+                  {t("atsUi.pipeline.open")}
+                </DropdownMenuItem>
+              }
+            />
+          )}
+        />
+      ) : filtered ? (
+        <EmptyState
+          icon={SearchX}
+          title={t("atsUi.pipeline.noMatchesTitle")}
+          description={t("atsUi.pipeline.noMatchesBody")}
+          action={
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearch("");
+                setSearchParams({ stageId: undefined, status: undefined });
+              }}
+            >
+              {t("atsUi.common.clear")}
+            </Button>
           }
         />
       ) : (
-        <p role="status" className="rounded-lg border p-6 text-sm text-muted-foreground">
-          {filtered ? labels.noMatches : labels.empty}
-        </p>
+        <EmptyState
+          icon={Users}
+          title={t("atsUi.pipeline.emptyTitle")}
+          description={openAdd ? t("atsUi.pipeline.emptyBody") : t("atsUi.pipeline.emptyClosed")}
+          action={
+            openAdd && (
+              <>
+                <Button onClick={() => setAddOpen(true)}>{labels.add}</Button>
+                <Button variant="outline" asChild>
+                  <Link
+                    to="/dashboard/recruiting/jobs/$jobId/edit"
+                    params={{ jobId }}
+                    search={{ tab: "posting" }}
+                  >
+                    <Share2 aria-hidden="true" />
+                    {t("atsUi.pipeline.shareJob")}
+                  </Link>
+                </Button>
+              </>
+            )
+          }
+        />
       )}
       {query.isFetchNextPageError && <p role="alert">{labels.loadError}</p>}
       {query.hasNextPage && (

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Building2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { EmptyState, RecruitingPageHeader } from "@/components/recruiting/recruiting-ui";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -88,15 +90,24 @@ function PlatformPage() {
     );
   if (admin.data === "mfa_required")
     return (
-      <p role="status" className="rounded-lg border p-5 text-sm">
-        {t("platform.mfaRequired")}
-      </p>
+      <EmptyState
+        icon={ShieldCheck}
+        title={t("atsUi.platform.mfaTitle")}
+        description={t("atsUi.platform.mfaBody")}
+        action={
+          <Button asChild>
+            <Link to="/dashboard/account">{t("atsUi.platform.goToAccount")}</Link>
+          </Button>
+        }
+      />
     );
   if (admin.data !== "ok")
     return (
-      <p role="status" className="rounded-lg border p-5 text-sm">
-        {t("platform.forbidden")}
-      </p>
+      <EmptyState
+        icon={ShieldAlert}
+        title={t("atsUi.platform.forbiddenTitle")}
+        description={t("platform.forbidden")}
+      />
     );
 
   const term = search.trim().toLowerCase();
@@ -106,10 +117,7 @@ function PlatformPage() {
 
   return (
     <section className="max-w-4xl space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("platform.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("platform.description")}</p>
-      </header>
+      <RecruitingPageHeader title={t("platform.title")} subtitle={t("platform.description")} />
       <p className="max-w-2xl text-sm text-muted-foreground">{t("platform.recruitingHint")}</p>
       <div className="grid max-w-xs gap-1.5">
         <Label htmlFor={searchId}>{t("platform.search")}</Label>
@@ -132,9 +140,7 @@ function PlatformPage() {
       )}
       {orgs.isSuccess &&
         (rows.length === 0 ? (
-          <p role="status" className="rounded-lg border p-5 text-sm">
-            {t("platform.empty")}
-          </p>
+          <EmptyState icon={Building2} title={t("platform.empty")} />
         ) : (
           <div className="rounded-lg border">
             <Table>

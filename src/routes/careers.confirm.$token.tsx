@@ -1,3 +1,4 @@
+import { CareersShell } from "@/components/recruiting/careers/careers-layout";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PublicApplyConfirmation } from "@/components/recruiting/careers/apply/public-apply-confirmation";
@@ -102,13 +103,15 @@ function ConfirmPage({ token }: { token: string }) {
   }
 
   return (
-    <PublicApplyConfirmation
-      locale={lang}
-      state={state}
-      onConfirm={confirm}
-      onResend={state.kind === "ready" ? resend : undefined}
-      resendCooldown={resendCooldown}
-      onRetryView={async () => setState(await inspect(token))}
-    />
+    <CareersShell company={state.kind === "confirmed" ? state.company : undefined}>
+      <PublicApplyConfirmation
+        locale={lang}
+        state={state}
+        onConfirm={confirm}
+        onResend={state.kind === "ready" ? resend : undefined}
+        resendCooldown={resendCooldown}
+        onRetryView={async () => setState(await inspect(token))}
+      />
+    </CareersShell>
   );
 }

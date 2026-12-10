@@ -59,7 +59,7 @@ export default {
       "Questions people answer when they apply from the portal, and the privacy notice they accept. Each saved change creates a new version.",
     loadError: "The form could not be loaded.",
     versions: "Questions version {questions} · notice version {privacy}",
-    noQuestions: "No extra questions: people leave first name, last name, email and CV.",
+    noQuestions: "No extra questions: people leave first name, last name and email.",
     question: "Question {number}",
     type: "Answer type",
     types: {

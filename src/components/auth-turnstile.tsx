@@ -32,10 +32,13 @@ export function AuthTurnstile({
   siteKey,
   resetKey,
   onToken,
+  theme,
 }: {
   siteKey: string;
   resetKey: number;
   onToken: (token: string) => void;
+  /** Public pages force "light" so the widget matches their white background. */
+  theme?: "light" | "dark" | "auto";
 }) {
   const { lang } = useT();
   const ref = useRef<HTMLDivElement>(null);
@@ -55,6 +58,7 @@ export function AuthTurnstile({
         widgetId.current = api.render(ref.current, {
           sitekey: siteKey,
           language: lang === "en" ? "en" : "es",
+          ...(theme ? { theme } : {}),
           callback: (token) => tokenCb.current(token),
           "expired-callback": () => tokenCb.current(""),
           "error-callback": () => tokenCb.current(""),
@@ -67,7 +71,7 @@ export function AuthTurnstile({
       widgetId.current = null;
       tokenCb.current("");
     };
-  }, [siteKey, lang]);
+  }, [siteKey, lang, theme]);
 
   useEffect(() => {
     if (resetKey === 0 || !widgetId.current || !apiRef.current) return;
@@ -75,5 +79,5 @@ export function AuthTurnstile({
     apiRef.current.reset(widgetId.current);
   }, [resetKey]);
 
-  return <div ref={ref} className="min-h-[65px]" />;
+  return <div ref={ref} className="min-h-[65px] min-w-[300px] max-w-full" />;
 }

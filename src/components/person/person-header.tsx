@@ -26,7 +26,7 @@ export function PersonHeader({ employee }: { employee: RosterRow }) {
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <PageTitle>{employee.fullName}</PageTitle>
+          <PageTitle preserveCase>{employee.fullName}</PageTitle>
           <p className="text-sm text-muted-foreground">
             {[employee.position, employee.departmentName, formatFileNumber(employee.fileNumber)]
               .filter(Boolean)

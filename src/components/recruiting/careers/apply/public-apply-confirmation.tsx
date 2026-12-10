@@ -1,3 +1,5 @@
+import { CircleCheck, MailCheck } from "lucide-react";
+import { translate } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { applyLabels, type ApplyLocale } from "./apply-model";
@@ -46,6 +48,8 @@ export function PublicApplyConfirmation({
   const [pending, setPending] = useState<"confirm" | "resend" | "view">();
   const [failure, setFailure] = useState(false);
   const stateKind = state.kind;
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const retryAfter = resendCooldown?.retryAfterSeconds;
   useEffect(() => {
     heading.current?.focus();
@@ -83,27 +87,41 @@ export function PublicApplyConfirmation({
   const busy = Boolean(pending || stateKind === "confirming");
   const date =
     stateKind === "confirmed" && state.confirmedAt ? new Date(state.confirmedAt) : undefined;
+  // Without a zone from the server, the date is the reader's own day: formatted after mount
+  // so the server render (UTC) never shows the previous or next day.
   const formattedDate =
-    date && Number.isFinite(date.getTime())
+    mounted && date && Number.isFinite(date.getTime())
       ? new Intl.DateTimeFormat(locale, {
           dateStyle: "medium",
-          timeZone: stateKind === "confirmed" ? (state.timeZone ?? "UTC") : "UTC",
+          ...(stateKind === "confirmed" && state.timeZone ? { timeZone: state.timeZone } : {}),
         }).format(date)
       : undefined;
 
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-6 px-5 py-12 sm:px-8" aria-busy={busy}>
-      <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold tracking-tight sm:text-4xl">
+    <div
+      className="mx-auto w-full max-w-lg space-y-6 rounded-2xl border bg-card p-6 text-center sm:p-10"
+      aria-busy={busy}
+    >
+      {stateKind === "check_email" && (
+        <MailCheck className="mx-auto h-10 w-10 text-primary" aria-hidden="true" />
+      )}
+      {stateKind === "confirmed" && (
+        <CircleCheck className="mx-auto h-10 w-10 text-emerald-700" aria-hidden="true" />
+      )}
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
+      >
         {title}
       </h1>
       {stateKind === "check_email" && (
         <div className="space-y-3 leading-relaxed">
-          <p>{labels.checkEmailBody}</p>
-          {state.maskedEmail && (
-            <p className="text-sm text-muted-foreground">
-              {labels.sentTo} · {state.maskedEmail}
-            </p>
-          )}
+          <p>
+            {state.maskedEmail
+              ? translate("atsUi.careers.checkEmailBody", { email: state.maskedEmail }, locale)
+              : translate("atsUi.careers.checkEmailGeneric", undefined, locale)}
+          </p>
           {state.reemitted && <p role="status">{labels.reemitted}</p>}
         </div>
       )}
@@ -112,7 +130,7 @@ export function PublicApplyConfirmation({
           <p>{labels.confirmBody}</p>
           {onConfirm && (
             <Button
-              className="min-h-11 w-full sm:w-auto"
+              className="min-h-11 w-full"
               disabled={busy}
               onClick={() => void act("confirm", onConfirm)}
             >
@@ -171,10 +189,10 @@ export function PublicApplyConfirmation({
         </p>
       )}
       {canResend && (
-        <div className="space-y-2">
+        <div className="space-y-2 text-sm">
           <Button
-            className="min-h-11 w-full sm:w-auto"
-            variant="outline"
+            className="h-auto p-0"
+            variant="link"
             disabled={busy || Boolean(retryAfter && retryAfter > 0)}
             onClick={() => void act("resend", onResend)}
           >
@@ -192,18 +210,20 @@ export function PublicApplyConfirmation({
           )}
         </div>
       )}
-      <nav className="flex flex-wrap gap-4 text-sm">
-        {jobHref && stateKind !== "job_closed" && (
+      <nav className="flex flex-wrap justify-center gap-4 text-sm">
+        {jobHref && stateKind !== "job_closed" && stateKind !== "link_unavailable" && (
           <a href={jobHref} rel="noreferrer" className="underline underline-offset-4">
             {labels.backToJob}
           </a>
         )}
         {portalHref && (
           <a href={portalHref} rel="noreferrer" className="underline underline-offset-4">
-            {labels.portal}
+            {stateKind === "link_unavailable" || stateKind === "job_closed"
+              ? translate("atsUi.careers.toPortal", undefined, locale)
+              : labels.portal}
           </a>
         )}
       </nav>
-    </main>
+    </div>
   );
 }
