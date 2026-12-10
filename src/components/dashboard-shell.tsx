@@ -341,6 +341,7 @@ export function DashboardShell() {
             onClick={onNavigate}
             // Prefix matches (Selección on /recruiting/interviews) are the current section too.
             aria-current={active ? "page" : undefined}
+            activeOptions={{ exact: true }}
             className={`flex items-center gap-3 rounded-md px-3.5 py-2 text-sm transition-colors ${
               active
                 ? "font-semibold text-ciruela dark:text-crema"
