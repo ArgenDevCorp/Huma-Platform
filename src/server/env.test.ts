@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   normalizeSupabaseUrl,
   parseAppEnv,
   parseEmailAllowlist,
   parsePayslipsEnabled,
+  parseRecruitingApiEnabled,
   serverEnv,
 } from "./env";
 
@@ -102,5 +105,25 @@ describe("parsePayslipsEnabled (B15 decision 56)", () => {
     expect(parsePayslipsEnabled(undefined, "staging")).toBe(false);
     expect(parsePayslipsEnabled("", "production")).toBe(false);
     expect(parsePayslipsEnabled("yes", "production")).toBe(false);
+  });
+});
+
+describe("parseRecruitingApiEnabled (ATS API v1)", () => {
+  it("an explicit value wins", () => {
+    expect(parseRecruitingApiEnabled("true", "staging")).toBe(true);
+    expect(parseRecruitingApiEnabled(" false ", "local")).toBe(false);
+  });
+  it("a missing or unknown value serves the API only in the local dev server", () => {
+    expect(parseRecruitingApiEnabled(undefined, "local")).toBe(true);
+    expect(parseRecruitingApiEnabled(undefined, "staging")).toBe(false);
+    expect(parseRecruitingApiEnabled(undefined, "production")).toBe(false);
+    expect(parseRecruitingApiEnabled("1", "production")).toBe(false);
+  });
+  it("every deployed Worker pins it off in wrangler.jsonc (never left to APP_ENV)", () => {
+    // A Worker without APP_ENV parses as "local"; the pinned var keeps /api/v1 off there too.
+    const config = readFileSync(join(__dirname, "..", "..", "wrangler.jsonc"), "utf8");
+    const blocks = [...config.matchAll(/"vars":\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    expect(blocks.length).toBe(2);
+    for (const block of blocks) expect(block).toMatch(/"RECRUITING_API_ENABLED":\s*"false"/);
   });
 });
