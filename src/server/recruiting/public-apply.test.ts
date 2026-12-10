@@ -89,6 +89,29 @@ describe("public apply", () => {
     );
   });
 
+  it("passes contact values to the RPC and refuses malformed ones before the database (P1.6)", async () => {
+    rpc.mockResolvedValue({ data: { status: "check_email" }, error: null });
+    await captureApplication(form({ contact: JSON.stringify({ phone: "+54 3415550000" }) }));
+    expect(rpc).toHaveBeenLastCalledWith(
+      "recruiting_capture_public_application_with_mail",
+      expect.objectContaining({ p_contact: { phone: "+54 3415550000" } }),
+    );
+    await captureApplication(form());
+    expect(rpc).toHaveBeenLastCalledWith(
+      "recruiting_capture_public_application_with_mail",
+      expect.objectContaining({ p_contact: null }),
+    );
+    rpc.mockClear();
+    for (const contact of [
+      "{",
+      JSON.stringify({ fax: "1" }),
+      JSON.stringify({ phone: 1 }),
+      "x".repeat(3000),
+    ])
+      await expect(captureApplication(form({ contact }))).resolves.toEqual({ status: "invalid" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("shows the vacancy, company and logo URL of a live link before confirming", async () => {
     rpc.mockResolvedValue({
       data: {

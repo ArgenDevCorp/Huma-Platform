@@ -73,8 +73,8 @@ reset role;
 
 -- Origin --------------------------------------------------------------------------------------
 select ok(not has_function_privilege('anon',
-  'public.recruiting_capture_public_application_with_mail(text,text,uuid,text,text,text,text,integer,integer,boolean,jsonb,text,text)', 'EXECUTE'),
-  'capture with origin is server-only');
+  'public.recruiting_capture_public_application_with_mail(text,text,uuid,text,text,text,text,integer,integer,boolean,jsonb,text,text,jsonb)', 'EXECUTE'),
+  'capture with origin (and P1.6 contact) is server-only');
 select is((select count(*)::integer from pg_proc
   where proname = 'recruiting_capture_public_application_with_mail' and pronamespace = 'public'::regnamespace), 1,
   'no overload is left behind');

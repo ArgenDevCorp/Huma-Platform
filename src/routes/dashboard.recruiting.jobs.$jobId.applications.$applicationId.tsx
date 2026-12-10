@@ -4,7 +4,10 @@ import {
   ApplicationNotes,
 } from "@/components/recruiting/application/application-interviews";
 import { ApplicationCv } from "@/components/recruiting/application/application-cv";
-import { ApplicationIntake } from "@/components/recruiting/application/application-intake";
+import {
+  ApplicationIntake,
+  ApplicationIntakeContact,
+} from "@/components/recruiting/application/application-intake";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -404,6 +407,7 @@ function ApplicationDetail() {
                   labels.noValue
                 )}
               </Field>
+              <ApplicationIntakeContact {...scope} />
               <Field label={t("atsUi.application.source")}>{sourceLabel(labels, row.source)}</Field>
               {created && (
                 <Field label={t("atsUi.application.applied")}>

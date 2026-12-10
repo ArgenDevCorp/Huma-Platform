@@ -103,6 +103,113 @@ describe("JSON-LD", () => {
   });
 });
 
+describe("JSON-LD P1 (facts, sections, salary)", () => {
+  const located = { ...base, city: "Rosario", country: "Argentina" };
+  const titles = { requirements: "Requisitos", benefits: "Beneficios" };
+
+  it("cannot close the script element from Requisitos or Beneficios", () => {
+    const payload = jobPostingJsonLd({
+      ...located,
+      requirements: "- </script><script>alert(1)</script>",
+      benefits: "Prepaga <!-- </SCRIPT> & \u2029",
+      sectionTitles: { requirements: "Req</script>", benefits: "Ben" },
+    });
+    const json = serializeJsonLd(payload);
+    expect(json).not.toMatch(/[<>]/);
+    expect(json.toLowerCase()).not.toContain("</script");
+    expect(json).not.toContain("\u2029");
+    const parsed = JSON.parse(json) as { description: string };
+    expect(parsed.description).toContain("<h2>Req&lt;/script&gt;</h2>");
+    expect(parsed.description).toContain(
+      "<li>&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;</li>",
+    );
+    expect(parsed.description).not.toContain("<script");
+  });
+
+  it("adds Requisitos and Beneficios under their headings, after the description", () => {
+    const data = jobPostingJsonLd({
+      ...located,
+      description: "Texto",
+      requirements: "- SQL",
+      benefits: "Prepaga",
+      sectionTitles: titles,
+    });
+    expect(data?.description).toBe(
+      "<p>Texto</p><h2>Requisitos</h2><ul><li>SQL</li></ul><h2>Beneficios</h2><p>Prepaga</p>",
+    );
+    expect(
+      jobPostingJsonLd({ ...located, description: "Texto", benefits: "  ", sectionTitles: titles })
+        ?.description,
+    ).toBe("<p>Texto</p>");
+  });
+
+  it("maps the employment type to Google's enum", () => {
+    const types = {
+      full_time: "FULL_TIME",
+      part_time: "PART_TIME",
+      contract: "CONTRACTOR",
+      internship: "INTERN",
+      temporary: "TEMPORARY",
+    } as const;
+    for (const [type, schema] of Object.entries(types))
+      expect(
+        jobPostingJsonLd({ ...located, employmentType: type as keyof typeof types })
+          ?.employmentType,
+      ).toBe(schema);
+  });
+
+  it("marks a fully remote posting as TELECOMMUTE with the country as requirement", () => {
+    const data = jobPostingJsonLd({ ...located, workMode: "remote" });
+    expect(data?.jobLocationType).toBe("TELECOMMUTE");
+    expect(data?.applicantLocationRequirements).toEqual({ "@type": "Country", name: "Argentina" });
+    expect(data).not.toHaveProperty("jobLocation");
+    expect(jobPostingJsonLd({ ...base, workMode: "remote" })).toBeNull();
+    const hybrid = jobPostingJsonLd({ ...located, workMode: "hybrid" });
+    expect(hybrid).not.toHaveProperty("jobLocationType");
+    expect(hybrid).toHaveProperty("jobLocation");
+  });
+
+  it("adds baseSalary only for a published salary", () => {
+    expect(jobPostingJsonLd({ ...located, salary: null })).not.toHaveProperty("baseSalary");
+    expect(
+      jobPostingJsonLd({
+        ...located,
+        salary: { min: 900000, max: 1200000, currency: "ARS", period: "month" },
+      })?.baseSalary,
+    ).toEqual({
+      "@type": "MonetaryAmount",
+      currency: "ARS",
+      value: {
+        "@type": "QuantitativeValue",
+        unitText: "MONTH",
+        minValue: 900000,
+        maxValue: 1200000,
+      },
+    });
+    expect(
+      jobPostingJsonLd({
+        ...located,
+        salary: { min: 20, max: null, currency: "USD", period: "hour" },
+      })?.baseSalary,
+    ).toEqual({
+      "@type": "MonetaryAmount",
+      currency: "USD",
+      value: { "@type": "QuantitativeValue", unitText: "HOUR", minValue: 20 },
+    });
+    // Min equal to max is the one exact amount.
+    expect(
+      jobPostingJsonLd({
+        ...located,
+        salary: { min: 20, max: 20, currency: "USD", period: "hour" },
+      })?.baseSalary,
+    ).toEqual({
+      "@type": "MonetaryAmount",
+      currency: "USD",
+      value: { "@type": "QuantitativeValue", unitText: "HOUR", value: 20 },
+    });
+  });
+});
+
 describe("origin", () => {
   it("accepts only the closed list", () => {
     expect(readCareersSource("linkedin")).toBe("linkedin");

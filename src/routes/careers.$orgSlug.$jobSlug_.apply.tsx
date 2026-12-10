@@ -39,6 +39,7 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug_/apply")({
       company: posting.org_name,
       jobTitle: posting.title,
       location: posting.location,
+      workMode: posting.work_mode,
       logoUrl: page.logoUrl,
       form,
     };
@@ -60,9 +61,16 @@ function ApplyRoute() {
 }
 
 function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
-  const { company, jobTitle, location, logoUrl, form: initialForm } = Route.useLoaderData();
+  const {
+    company,
+    jobTitle,
+    location,
+    workMode,
+    logoUrl,
+    form: initialForm,
+  } = Route.useLoaderData();
   const { source } = Route.useSearch();
-  const { lang } = useT();
+  const { lang, t } = useT();
   const labels = applyLabels(lang);
   const [form, setForm] = useState(initialForm);
   const [value, setValue] = useState(emptyApplyValue);
@@ -179,7 +187,9 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
         company={company}
         jobHref={jobHref}
         logoUrl={logoUrl}
-        location={location}
+        location={[location, workMode && t(`atsUi.facts.workMode.${workMode}`)]
+          .filter(Boolean)
+          .join(" · ")}
         definition={form.definition}
         cvEnabled={false}
         value={value}

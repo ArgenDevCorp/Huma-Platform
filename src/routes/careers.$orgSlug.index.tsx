@@ -1,8 +1,13 @@
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { CareersNotFound, CareersShell } from "@/components/recruiting/careers/careers-layout";
+import {
+  CareersNotFound,
+  CareersShell,
+  PostingChips,
+} from "@/components/recruiting/careers/careers-layout";
 import { getCareersPortal } from "@/lib/recruiting-careers.functions";
 import { translate, useT } from "@/lib/i18n";
+import { factsLine } from "@/lib/recruiting/posting-facts";
 import { closingDay } from "@/lib/recruiting/posting-dates";
 import {
   CAREERS_FALLBACK_IMAGE,
@@ -71,7 +76,7 @@ function CareerPostings() {
       <ul className="mt-8 grid gap-3">
         {jobs.map((job) => {
           const days = daysSincePosted(job.published_at, now, job.org_timezone);
-          const facts = [job.department, job.location].filter(Boolean).join(" · ");
+          const facts = factsLine(job, t);
           return (
             <li key={job.job_slug}>
               <Link
@@ -90,6 +95,7 @@ function CareerPostings() {
                     )}
                   </p>
                   {facts && <p className="text-sm wrap-anywhere">{facts}</p>}
+                  <PostingChips job={job} />
                   <p className="text-sm text-muted-foreground">
                     {t("atsUi.careers.publishedAgo", { when: relativeDays(days, lang) })}
                     {job.closes_at &&
