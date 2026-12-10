@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import { useActiveOrg, useModuleAccess } from "@/lib/people/hooks";
+import { agreementAccess } from "./access";
 import { absenceKeys } from "@/lib/absences/queries";
 import {
   archiveLaborAgreementFn,
@@ -28,12 +29,7 @@ import {
 
 /** What the caller may do with agreements (UI gating only; the server checks again). */
 export function useAgreementAccess() {
-  const a = useModuleAccess();
-  return {
-    canView: a.absences !== "none" || a.payroll !== "none" || a.records !== "none",
-    canEdit: a.absences === "edit",
-    canAssign: a.absences === "edit" || a.records === "edit" || a.payroll === "edit",
-  };
+  return agreementAccess(useModuleAccess());
 }
 
 export function useLaborAgreements(enabled = true) {
