@@ -107,9 +107,9 @@ export default {
     portalOff: "Activá el portal de empleos para que estos datos se vean.",
     saveError: "No pudimos guardar. Revisá los campos marcados.",
     contactHint:
-      "La ayuda del portal muestra tu correo de respuesta ({email}) para pedidos de datos. Se cambia en Configuración → Organización.",
+      "La ayuda del portal muestra tu correo de respuesta ({email}) para pedidos de datos. Se cambia en Ajustes → Empresa.",
     contactMissing:
-      "Sin correo de respuesta, la ayuda del portal pide escribirle a la empresa sin mostrar una dirección. Cargalo en Configuración → Organización.",
+      "Sin correo de respuesta, la ayuda del portal pide escribirle a la empresa sin mostrar una dirección. Cargalo en Ajustes → Empresa.",
   },
   draft: {
     saved: "Borrador guardado en este dispositivo.",

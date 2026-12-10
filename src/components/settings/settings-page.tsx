@@ -1,13 +1,8 @@
 /** Building blocks of the settings hub pages: page frame, sections and anchors. */
-import { Link, Navigate } from "@tanstack/react-router";
+import { Navigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
-import {
-  settingsGroupPath,
-  type Gate,
-  type SettingsGroupId,
-  type SettingsSectionId,
-} from "@/lib/settings/groups";
+import { type Gate, type SettingsGroupId, type SettingsSectionId } from "@/lib/settings/groups";
 import { useSettingsGroups } from "@/lib/settings/hooks";
 import { useScrollToHash } from "@/lib/settings/use-scroll-to-hash";
 
@@ -45,15 +40,14 @@ export function SettingsPage({
               {t("settings.onThisPage")}
             </span>
             {anchors.map((a) => (
-              <Link
+              // Plain in-page anchors: a router Link would mark every chip as the current page.
+              <a
                 key={a.id}
-                to={settingsGroupPath(group)}
-                hash={a.id}
-                hashScrollIntoView={{ block: "start" }}
+                href={`#${a.id}`}
                 className="rounded-full border border-border px-3 py-1 text-xs font-medium hover:bg-muted"
               >
                 {a.label}
-              </Link>
+              </a>
             ))}
           </nav>
         )}
