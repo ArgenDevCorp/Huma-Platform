@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { FileText, UploadCloud } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { MAX_FILE_BYTES } from "@/lib/files/limits";
 import { fileErrorCode } from "@/lib/files/types";
 import { useT } from "@/lib/i18n";
@@ -12,6 +13,7 @@ import {
   getRecruitingCvFn,
   uploadRecruitingCvFn,
 } from "@/lib/recruiting-files.functions";
+import { toast } from "sonner";
 import en from "@/locales/en/atsCv";
 import es from "@/locales/es/atsCv";
 
@@ -42,7 +44,9 @@ function ApplicationCvContent({
   const labels = lang === "es" ? es : en;
   const prefix = useId();
   const queryClient = useQueryClient();
-  const [selected, setSelected] = useState(false);
+  const [selected, setSelected] = useState<string>();
+  const [dragging, setDragging] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const [validationError, setValidationError] = useState("");
   const scope = { orgId, jobId, applicationId };
   const queryKey = cvQueryKey(orgId, jobId, applicationId, userId);
@@ -87,7 +91,8 @@ function ApplicationCvContent({
         queryClient.setQueryData(queryKey, result);
         void queryClient.invalidateQueries({ queryKey, exact: true });
         form.reset();
-        setSelected(false);
+        setSelected(undefined);
+        toast.success(t("atsUi.cv.uploaded"));
       },
     });
   };
@@ -111,12 +116,13 @@ function ApplicationCvContent({
     : "";
 
   return (
-    <section className="space-y-3 rounded-lg border p-4" aria-labelledby={`${prefix}-title`}>
-      <h2 id={`${prefix}-title`} className="text-sm font-semibold">
+    <Card className="space-y-3 p-5" aria-labelledby={`${prefix}-title`} role="region">
+      <h2 id={`${prefix}-title`} className="text-sm font-bold uppercase tracking-wider">
         {labels.title}
       </h2>
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="status" className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="status" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+          {current && <FileText className="h-5 w-5 shrink-0 text-ciruela" aria-hidden="true" />}
           {cv.isPending && labels.loading}
           {cv.isError && labels.unavailable}
           {cv.isSuccess && !current && labels.empty}
@@ -149,30 +155,59 @@ function ApplicationCvContent({
         </p>
       )}
       {canEdit && cv.isSuccess && (
-        <form onSubmit={submit} className="space-y-1.5">
-          <Label htmlFor={`${prefix}-file`}>{labels.file}</Label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
+        <form onSubmit={submit} className="space-y-2">
+          <label
+            htmlFor={`${prefix}-file`}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              const file = event.dataTransfer.files[0];
+              if (!file || !input.current) return;
+              const transfer = new DataTransfer();
+              transfer.items.add(file);
+              input.current.files = transfer.files;
+              setSelected(file.name);
+              setValidationError("");
+              upload.reset();
+            }}
+            className={cn(
+              "flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-ring",
+              dragging ? "border-ciruela bg-lima/30" : "hover:bg-muted/50",
+            )}
+          >
+            <UploadCloud className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+            <span className="font-medium">
+              {selected ? t("atsUi.cv.selected", { name: selected }) : t("atsUi.cv.drop")}
+            </span>
+            <span id={`${prefix}-hint`} className="text-xs text-muted-foreground">
+              {labels.fileHint}
+            </span>
+            <input
+              ref={input}
               id={`${prefix}-file`}
               name="file"
               type="file"
               accept=".pdf,application/pdf"
               aria-describedby={`${prefix}-hint`}
               disabled={upload.isPending}
-              className="max-w-xs"
+              className="sr-only"
               onChange={(event) => {
-                setSelected(Boolean(event.currentTarget.files?.length));
+                setSelected(event.currentTarget.files?.[0]?.name);
                 setValidationError("");
                 upload.reset();
               }}
             />
-            <Button type="submit" size="sm" disabled={!selected || upload.isPending}>
+          </label>
+          {selected && (
+            <Button type="submit" size="sm" disabled={upload.isPending}>
               {upload.isPending ? labels.uploading : current ? labels.replace : labels.upload}
             </Button>
-          </div>
-          <p id={`${prefix}-hint`} className="text-xs text-muted-foreground">
-            {labels.fileHint}
-          </p>
+          )}
           {uploadError && (
             <p role="alert" className="text-sm text-destructive">
               {uploadError}
@@ -180,6 +215,6 @@ function ApplicationCvContent({
           )}
         </form>
       )}
-    </section>
+    </Card>
   );
 }

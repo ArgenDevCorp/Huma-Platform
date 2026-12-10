@@ -1,5 +1,17 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { CalendarDays, CalendarPlus, Clock, Ellipsis, MessageSquareText, Star } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,8 +21,30 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  EmptyState,
+  InitialsAvatar,
+  RelativeTime,
+  timeZoneLabel,
+  ToneBadge,
+} from "@/components/recruiting/recruiting-ui";
 import { useT } from "@/lib/i18n";
 import atsEn from "@/locales/en/ats";
 import atsEs from "@/locales/es/ats";
@@ -22,6 +56,7 @@ import {
   submitRecruitingInterviewEvaluationFn,
 } from "@/lib/recruiting-interviews.functions";
 import type { Interview } from "@/lib/recruiting/interview-schemas";
+import { cn } from "@/lib/utils";
 
 type Props = {
   orgId: string;
@@ -68,45 +103,14 @@ function appointment(
   return { startsAt: start.toISOString(), durationMinutes, timezone };
 }
 
-export function ApplicationInterviews({
-  orgId,
-  jobId,
-  applicationId,
-  userId,
-  canEdit,
-  interviewerOptions = [],
-}: Props) {
-  const { lang } = useT();
-  const labels = (lang === "es" ? atsEs : atsEn).interviews;
-  const { cancel, evaluation } = labels;
+const activityKey = (userId: string, orgId: string, jobId: string, applicationId: string) =>
+  ["recruiting-interviews", userId, orgId, jobId, applicationId] as const;
+
+/** Notes, interviews and evaluations of an application, plus their commands. */
+function useInterviewActivity({ orgId, jobId, applicationId, userId }: Props) {
   const scope = { orgId, jobId, applicationId };
-  const [note, setNote] = useState("");
-  const [date, setDate] = useState("");
-  const [minutes, setMinutes] = useState(30);
-  const [interviewer, setInterviewer] = useState(userId);
-  const [reschedule, setReschedule] = useState<RescheduleDraft>();
-  const [formError, setFormError] = useState<string>();
-  const [rescheduleError, setRescheduleError] = useState<string>();
-  const [feedback, setFeedback] = useState<string>();
-  const [downloadError, setDownloadError] = useState(false);
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const availableInterviewers = new Map([[userId, labels.self]]);
-  // Notes and assessments name their author (review UX): team names, "Yo" or a former member.
-  const authorName = (authorId: string | null) =>
-    authorId === userId
-      ? labels.self
-      : (interviewerOptions.find((member) => member.userId === authorId)?.label ??
-        labels.formerMember);
-  for (const member of interviewerOptions) {
-    if (member.userId !== userId) {
-      availableInterviewers.set(
-        member.userId,
-        member.label || `${labels.teammate} · ${member.userId.slice(-8)}`,
-      );
-    }
-  }
   const activity = useQuery({
-    queryKey: ["recruiting-interviews", userId, orgId, jobId, applicationId],
+    queryKey: activityKey(userId, orgId, jobId, applicationId),
     queryFn: () => listRecruitingInterviewActivityFn({ data: scope }),
     retry: false,
     gcTime: 0,
@@ -161,30 +165,188 @@ export function ApplicationInterviews({
         if (result.kind !== "ok") throw new Error("conflict");
       }
     },
-    onSuccess: async (_, action) => {
-      if (action.kind === "note") setNote("");
-      if (action.kind === "schedule") setDate("");
-      if (action.kind === "reschedule") {
-        setReschedule(undefined);
-        setFeedback(labels.updated);
-      }
-      await activity.refetch();
-    },
-    onError: async (error, action) => {
-      if (action.kind !== "reschedule") return;
-      if (error.message !== "conflict") {
-        setRescheduleError(labels.error);
-        return;
-      }
-      setRescheduleError(labels.conflict);
-      setReschedule((draft) => (draft ? { ...draft, needsReview: true } : draft));
-      await activity.refetch();
-    },
   });
-  const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
+  return { activity, mutation, scope };
+}
+
+function useNames(userId: string, interviewerOptions: Props["interviewerOptions"] = []) {
+  const { lang } = useT();
+  const labels = (lang === "es" ? atsEs : atsEn).interviews;
+  const available = new Map([[userId, labels.self]]);
+  for (const member of interviewerOptions) {
+    if (member.userId !== userId)
+      available.set(member.userId, member.label || `${labels.teammate} · ${member.userId.slice(-8)}`);
+  }
+  // Notes and assessments name their author: team names, "Yo" or a former member.
+  const authorName = (authorId: string | null) =>
+    authorId === userId
+      ? labels.self
+      : (interviewerOptions.find((member) => member.userId === authorId)?.label ??
+        labels.formerMember);
+  return { available, authorName, labels };
+}
+
+function LoadState({
+  pending,
+  error,
+  onRetry,
+  children,
+}: {
+  pending: boolean;
+  error: boolean;
+  onRetry: () => void;
+  children: ReactNode;
+}) {
+  const { lang } = useT();
+  const labels = (lang === "es" ? atsEs : atsEn).interviews;
+  if (pending) return <p role="status">{labels.loading}</p>;
+  if (error)
+    return (
+      <div role="alert" className="space-y-2">
+        <p>{labels.error}</p>
+        <Button variant="outline" onClick={onRetry}>
+          {labels.retry}
+        </Button>
+      </div>
+    );
+  return <>{children}</>;
+}
+
+/** Internal notes of the team, with the form to add one. */
+export function ApplicationNotes(props: Props) {
+  const { t } = useT();
+  const { activity, mutation } = useInterviewActivity(props);
+  const { authorName } = useNames(props.userId, props.interviewerOptions);
+  const [note, setNote] = useState("");
+  const noteId = useId();
+  return (
+    <LoadState
+      pending={activity.isPending}
+      error={activity.isError}
+      onRetry={() => void activity.refetch()}
+    >
+      <div className="grid gap-5">
+        {props.canEdit && (
+          <form
+            className="grid gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!note.trim() || mutation.isPending) return;
+              mutation.mutate(
+                { kind: "note", body: note },
+                {
+                  onSuccess: async () => {
+                    setNote("");
+                    toast.success(t("atsUi.notes.saved"));
+                    await activity.refetch();
+                  },
+                  onError: () => toast.error(t("ats.interviews.error")),
+                },
+              );
+            }}
+          >
+            <Label htmlFor={noteId}>{t("atsUi.notes.label")}</Label>
+            <Textarea
+              id={noteId}
+              maxLength={4000}
+              required
+              rows={3}
+              placeholder={t("atsUi.notes.placeholder")}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+            <Button
+              className="justify-self-start"
+              disabled={mutation.isPending || !note.trim()}
+              type="submit"
+            >
+              {t("atsUi.notes.add")}
+            </Button>
+          </form>
+        )}
+        {activity.data && activity.data.notes.length === 0 ? (
+          <EmptyState
+            icon={MessageSquareText}
+            title={t("atsUi.notes.empty")}
+            description={t("atsUi.notes.emptyBody")}
+          />
+        ) : (
+          <ul className="grid gap-3">
+            {activity.data?.notes.map((row) => {
+              const name = authorName(row.authorUserId);
+              return (
+                <li key={row.id} className="flex gap-3 rounded-xl border bg-card p-4">
+                  <InitialsAvatar name={name} size="sm" />
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">{name}</span> ·{" "}
+                      <RelativeTime iso={row.createdAt} />
+                    </p>
+                    <p className="whitespace-pre-wrap wrap-anywhere text-sm">{row.body}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </LoadState>
+  );
+}
+
+function ScoreInput({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const { t } = useT();
+  return (
+    <div role="radiogroup" aria-label={t("ats.interviews.score")} className="flex gap-1">
+      {[1, 2, 3, 4, 5].map((score) => (
+        <button
+          key={score}
+          type="button"
+          role="radio"
+          aria-checked={value === score}
+          aria-label={t("atsUi.interviews.score", { score })}
+          onClick={() => onChange(score)}
+          className={cn(
+            "grid h-10 w-10 place-items-center rounded-lg border",
+            score <= value ? "border-ciruela bg-lima/60 text-ciruela" : "text-muted-foreground",
+          )}
+        >
+          <Star className={cn("h-4 w-4", score <= value && "fill-current")} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Upcoming and past interviews, each one with its evaluations. */
+export function ApplicationInterviews(props: Props) {
+  const { userId, canEdit, interviewerOptions } = props;
+  const { t, lang } = useT();
+  const { activity, mutation, scope } = useInterviewActivity(props);
+  const { available, authorName, labels } = useNames(userId, interviewerOptions);
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const tzLabel = timeZoneLabel(timezone, lang);
+  const [scheduling, setScheduling] = useState(false);
+  const [date, setDate] = useState("");
+  const [minutes, setMinutes] = useState(30);
+  const [interviewer, setInterviewer] = useState(userId);
+  const [formError, setFormError] = useState<string>();
+  const [reschedule, setReschedule] = useState<RescheduleDraft>();
+  const [rescheduleError, setRescheduleError] = useState<string>();
+  const [cancelling, setCancelling] = useState<Interview>();
+  const [evaluating, setEvaluating] = useState<Interview>();
+  const [score, setScore] = useState(0);
+  const [feedback, setFeedback] = useState("");
+  const formId = useId();
+  const dateFormat = new Intl.DateTimeFormat(lang === "en" ? "en" : "es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   async function download(interviewId: string) {
-    setDownloadError(false);
     try {
       const calendar = await getRecruitingInterviewCalendarFn({ data: { ...scope, interviewId } });
       const url = URL.createObjectURL(new Blob([calendar.content], { type: "text/calendar" }));
@@ -194,288 +356,215 @@ export function ApplicationInterviews({
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      setDownloadError(true);
+      toast.error(labels.error);
     }
   }
 
-  if (activity.isPending) return <p role="status">{labels.loading}</p>;
-  if (activity.isError)
+  const refresh = () => activity.refetch();
+  const data = activity.data;
+  const now = Date.now();
+  const interviews = [...(data?.interviews ?? [])].sort(
+    (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
+  );
+  const upcoming = interviews.filter(
+    (row) => Date.parse(row.startsAt) + row.durationMinutes * 60000 >= now,
+  );
+  const past = interviews.filter((row) => !upcoming.includes(row)).reverse();
+  const evaluationsOf = (id: string) =>
+    (data?.evaluations ?? []).filter((entry) => entry.interviewId === id);
+  const canEvaluate = (row: Interview) =>
+    !row.cancelledAt &&
+    row.interviewerUserId === userId &&
+    !evaluationsOf(row.id).some((entry) => entry.authorUserId === userId);
+
+  function card(row: Interview, isPast: boolean) {
+    const name = row.interviewerUserId
+      ? available.get(row.interviewerUserId) ||
+        `${labels.teammate} · ${row.interviewerUserId.slice(-8)}`
+      : undefined;
+    const evaluations = evaluationsOf(row.id);
+    const pendingEvaluation = isPast && !row.cancelledAt && evaluations.length === 0;
     return (
-      <div role="alert">
-        <p>{labels.error}</p>
-        <Button onClick={() => void activity.refetch()}>{labels.retry}</Button>
-      </div>
-    );
-  return (
-    <div className="grid gap-6">
-      <section className="grid gap-3">
-        <h3 className="font-semibold">{labels.notes}</h3>
-        {activity.data.notes.length === 0 && (
-          <p className="text-sm text-muted-foreground">{labels.empty}</p>
-        )}
-        <ul className="grid gap-2">
-          {activity.data.notes.map((row) => (
-            <li key={row.id} className="rounded border p-3">
-              <p className="text-xs text-muted-foreground">
-                {authorName(row.authorUserId)} ·{" "}
-                <time dateTime={row.createdAt}>{dateFormat.format(new Date(row.createdAt))}</time>
-              </p>
-              <p className="whitespace-pre-wrap wrap-anywhere">{row.body}</p>
-            </li>
-          ))}
-        </ul>
-        {canEdit && (
-          <form
-            className="grid gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (note.trim()) mutation.mutate({ kind: "note", body: note });
-            }}
-          >
-            <textarea
-              aria-label={labels.notes}
-              maxLength={4000}
-              required
-              className="rounded border bg-background p-2"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-            <Button className="justify-self-start" disabled={mutation.isPending} type="submit">
-              {labels.add}
-            </Button>
-          </form>
-        )}
-      </section>
-      <section className="grid gap-3">
-        <h3 className="font-semibold">{labels.interviews}</h3>
-        {activity.data.interviews.length === 0 && (
-          <p className="text-sm text-muted-foreground">{labels.empty}</p>
-        )}
-        <ul className="grid gap-2">
-          {activity.data.interviews.map((row) => {
-            const draft = reschedule?.interview.id === row.id ? reschedule : undefined;
-            return (
-              <li key={row.id} className="rounded border p-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <time dateTime={row.startsAt}>
-                    {dateFormat.format(new Date(row.startsAt))} · {timezone}
-                  </time>
-                  <span>{row.durationMinutes} min</span>
-                  {row.interviewerUserId && (
-                    <span className="text-sm text-muted-foreground">
-                      {labels.interviewer} ·{" "}
-                      {availableInterviewers.get(row.interviewerUserId) ||
-                        `${labels.teammate} · ${row.interviewerUserId.slice(-8)}`}
-                    </span>
-                  )}
-                  {row.cancelledAt && <span>{labels.cancelled}</span>}
-                  <Button type="button" variant="outline" onClick={() => void download(row.id)}>
-                    {labels.calendar}
-                  </Button>
-                  {canEdit && (!row.cancelledAt || draft) && (
-                    <Dialog
-                      open={Boolean(draft)}
-                      onOpenChange={(next) => {
-                        if (mutation.isPending) return;
+      <li
+        key={row.id}
+        className={cn("space-y-3 rounded-xl border bg-card p-4", row.cancelledAt && "opacity-70")}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="flex items-center gap-2 font-medium first-letter:uppercase">
+              <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <time dateTime={row.startsAt}>{dateFormat.format(new Date(row.startsAt))}</time>
+            </p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                {row.durationMinutes} min · {tzLabel}
+              </span>
+              {name && (
+                <span className="inline-flex items-center gap-1.5">
+                  <InitialsAvatar name={name} size="sm" className="h-5 w-5 text-[9px]" />
+                  {t("atsUi.interviews.with", { name })}
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {row.cancelledAt ? (
+              <ToneBadge tone="neutral">{labels.cancelled}</ToneBadge>
+            ) : pendingEvaluation ? (
+              <ToneBadge tone="warning">{t("atsUi.interviews.pendingBadge")}</ToneBadge>
+            ) : isPast ? (
+              <ToneBadge tone="success">{t("atsUi.interviews.evaluated")}</ToneBadge>
+            ) : null}
+            {canEvaluate(row) && isPast && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setScore(0);
+                  setFeedback("");
+                  setEvaluating(row);
+                }}
+              >
+                <Star aria-hidden="true" />
+                {t("atsUi.interviews.evaluate")}
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={t("atsUi.interviews.actions")}>
+                  <Ellipsis aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void download(row.id)}>
+                  {labels.calendar}
+                </DropdownMenuItem>
+                {canEvaluate(row) && !isPast && (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setScore(0);
+                      setFeedback("");
+                      setEvaluating(row);
+                    }}
+                  >
+                    {t("atsUi.interviews.evaluate")}
+                  </DropdownMenuItem>
+                )}
+                {canEdit && !isPast && !row.cancelledAt && (
+                  <>
+                    <DropdownMenuItem
+                      onSelect={() => {
                         setRescheduleError(undefined);
-                        setFeedback(undefined);
-                        setReschedule(
-                          next
-                            ? {
-                                interview: row,
-                                date: localDateTime(new Date(row.startsAt)),
-                                minutes: row.durationMinutes,
-                              }
-                            : undefined,
-                        );
+                        setReschedule({
+                          interview: row,
+                          date: localDateTime(new Date(row.startsAt)),
+                          minutes: row.durationMinutes,
+                        });
                       }}
                     >
-                      <DialogTrigger asChild>
-                        <Button
-                          variant="outline"
-                          disabled={mutation.isPending || Boolean(row.cancelledAt)}
-                        >
-                          {labels.reschedule}
-                        </Button>
-                      </DialogTrigger>
-                      {draft && (
-                        <DialogContent>
-                          <DialogHeader>
-                            <DialogTitle>{labels.reschedule}</DialogTitle>
-                            <DialogDescription>
-                              {labels.previous} · {dateFormat.format(new Date(row.startsAt))} ·{" "}
-                              {timezone} · {row.durationMinutes} min
-                              {row.cancelledAt && ` · ${labels.cancelled}`}
-                            </DialogDescription>
-                          </DialogHeader>
-                          <form
-                            className="space-y-4"
-                            onSubmit={(event) => {
-                              event.preventDefault();
-                              if (mutation.isPending || row.cancelledAt || draft.needsReview)
-                                return;
-                              const value = appointment(draft.date, draft.minutes, timezone);
-                              if (!value) {
-                                setRescheduleError(labels.invalidTime);
-                                return;
-                              }
-                              setRescheduleError(undefined);
-                              mutation.mutate({
-                                kind: "reschedule",
-                                ...value,
-                                interviewId: row.id,
-                                expectedVersion: draft.interview.version,
-                              });
-                            }}
-                          >
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <label className="grid gap-1 text-sm">
-                                {labels.date} · {timezone}
-                                <input
-                                  type="datetime-local"
-                                  required
-                                  disabled={mutation.isPending || Boolean(row.cancelledAt)}
-                                  className="min-w-0 rounded border bg-background p-2"
-                                  value={draft.date}
-                                  onChange={(event) =>
-                                    setReschedule({ ...draft, date: event.target.value })
-                                  }
-                                />
-                              </label>
-                              <label className="grid gap-1 text-sm">
-                                {labels.duration}
-                                <input
-                                  type="number"
-                                  min={5}
-                                  max={240}
-                                  required
-                                  disabled={mutation.isPending || Boolean(row.cancelledAt)}
-                                  className="w-24 rounded border bg-background p-2"
-                                  value={Number.isFinite(draft.minutes) ? draft.minutes : ""}
-                                  onChange={(event) =>
-                                    setReschedule({ ...draft, minutes: event.target.valueAsNumber })
-                                  }
-                                />
-                              </label>
-                            </div>
-                            {rescheduleError && (
-                              <p role="alert" className="text-sm text-destructive">
-                                {rescheduleError}
-                              </p>
-                            )}
-                            {draft.needsReview && !row.cancelledAt && (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                disabled={mutation.isPending}
-                                onClick={() => {
-                                  setReschedule({ ...draft, interview: row, needsReview: false });
-                                  setRescheduleError(undefined);
-                                }}
-                              >
-                                {labels.review}
-                              </Button>
-                            )}
-                            <DialogFooter>
-                              <DialogClose asChild>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  disabled={mutation.isPending}
-                                >
-                                  {labels.cancelEdit}
-                                </Button>
-                              </DialogClose>
-                              <Button
-                                type="submit"
-                                disabled={
-                                  mutation.isPending ||
-                                  Boolean(row.cancelledAt) ||
-                                  draft.needsReview
-                                }
-                              >
-                                {labels.reschedule}
-                              </Button>
-                            </DialogFooter>
-                          </form>
-                        </DialogContent>
-                      )}
-                    </Dialog>
-                  )}
-                  {canEdit && !row.cancelledAt && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={mutation.isPending}
-                      onClick={() => {
-                        if (window.confirm(labels.cancelConfirm))
-                          mutation.mutate({
-                            kind: "cancel",
-                            interviewId: row.id,
-                            expectedVersion: row.version,
-                          });
-                      }}
+                      {labels.reschedule}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="text-red-700 focus:text-red-800"
+                      onSelect={() => setCancelling(row)}
                     >
-                      {cancel}
-                    </Button>
-                  )}
-                </div>
-                {!row.cancelledAt &&
-                  row.interviewerUserId === userId &&
-                  !activity.data.evaluations.some(
-                    (entry) => entry.interviewId === row.id && entry.authorUserId === userId,
-                  ) && (
-                    <details className="mt-3 text-sm">
-                      <summary>{evaluation}</summary>
-                      <form
-                        className="mt-2 grid gap-2"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          const fields = new FormData(event.currentTarget);
-                          mutation.mutate({
-                            kind: "evaluate",
-                            interviewId: row.id,
-                            score: Number(fields.get("score")),
-                            feedback: String(fields.get("feedback") ?? ""),
-                          });
-                        }}
-                      >
-                        <label className="grid gap-1">
-                          {labels.score}
-                          <input
-                            name="score"
-                            type="number"
-                            min={1}
-                            max={5}
-                            required
-                            className="w-24 rounded border bg-background p-2"
-                          />
-                        </label>
-                        <label className="grid gap-1">
-                          {labels.feedback}
-                          <textarea
-                            name="feedback"
-                            maxLength={4000}
-                            className="rounded border bg-background p-2"
-                          />
-                        </label>
-                        <Button
-                          className="justify-self-start"
-                          type="submit"
-                          disabled={mutation.isPending}
-                        >
-                          {evaluation}
-                        </Button>
-                      </form>
-                    </details>
-                  )}
+                      {labels.cancel}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        {evaluations.length > 0 && (
+          <ul className="space-y-2 border-t pt-3">
+            {evaluations.map((entry) => (
+              <li key={`${entry.interviewId}-${entry.authorUserId}`} className="space-y-1 text-sm">
+                <p className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">
+                    {t("atsUi.interviews.evaluationBy", { name: authorName(entry.authorUserId) })}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-0.5 text-ciruela"
+                    aria-label={t("atsUi.interviews.score", { score: entry.score })}
+                  >
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <Star
+                        key={value}
+                        aria-hidden="true"
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          value <= entry.score ? "fill-current" : "text-muted-foreground/40",
+                        )}
+                      />
+                    ))}
+                  </span>
+                </p>
+                {entry.feedback && (
+                  <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">
+                    {entry.feedback}
+                  </p>
+                )}
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        )}
+      </li>
+    );
+  }
+
+  return (
+    <LoadState pending={activity.isPending} error={activity.isError} onRetry={() => void refresh()}>
+      <div className="grid gap-6">
         {canEdit && (
+          <div className="flex justify-end">
+            <Button
+              onClick={() => {
+                setFormError(undefined);
+                setScheduling(true);
+              }}
+            >
+              <CalendarPlus aria-hidden="true" />
+              {t("atsUi.interviews.schedule")}
+            </Button>
+          </div>
+        )}
+        {interviews.length === 0 ? (
+          <EmptyState
+            icon={CalendarDays}
+            title={t("atsUi.interviews.emptyTitle")}
+            description={canEdit ? t("atsUi.interviews.emptyBody") : undefined}
+          />
+        ) : (
+          <>
+            {upcoming.length > 0 && (
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                  {t("atsUi.interviews.upcoming")}
+                </h3>
+                <ul className="grid gap-3">{upcoming.map((row) => card(row, false))}</ul>
+              </section>
+            )}
+            {past.length > 0 && (
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                  {t("atsUi.interviews.past")}
+                </h3>
+                <ul className="grid gap-3">{past.map((row) => card(row, true))}</ul>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+
+      <Dialog open={scheduling} onOpenChange={(open) => !mutation.isPending && setScheduling(open)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("atsUi.interviews.schedule")}</DialogTitle>
+            <DialogDescription>{tzLabel}</DialogDescription>
+          </DialogHeader>
           <form
-            className="flex flex-wrap items-end gap-3"
+            className="grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();
               if (mutation.isPending) return;
@@ -485,88 +574,301 @@ export function ApplicationInterviews({
                 return;
               }
               setFormError(undefined);
-              mutation.mutate({
-                kind: "schedule",
-                ...value,
-                interviewerUserId: availableInterviewers.has(interviewer) ? interviewer : userId,
-              });
+              mutation.mutate(
+                {
+                  kind: "schedule",
+                  ...value,
+                  interviewerUserId: available.has(interviewer) ? interviewer : userId,
+                },
+                {
+                  onSuccess: async () => {
+                    setDate("");
+                    setScheduling(false);
+                    toast.success(t("atsUi.interviews.scheduled"));
+                    await refresh();
+                  },
+                  onError: () => setFormError(labels.error),
+                },
+              );
             }}
           >
-            <label className="grid gap-1 text-sm">
-              {labels.date} · {timezone}
-              <input
-                type="datetime-local"
-                required
-                className="rounded border bg-background p-2"
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
-            </label>
-            <label className="grid gap-1 text-sm">
-              {labels.duration}
-              <input
-                type="number"
-                min={5}
-                max={240}
-                required
-                className="w-24 rounded border bg-background p-2"
-                value={Number.isFinite(minutes) ? minutes : ""}
-                onChange={(event) => setMinutes(event.target.valueAsNumber)}
-              />
-            </label>
-            <label className="grid gap-1 text-sm">
-              {labels.interviewer}
-              <select
-                className="rounded border bg-background p-2"
-                value={availableInterviewers.has(interviewer) ? interviewer : userId}
-                onChange={(event) => setInterviewer(event.target.value)}
+            <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+              <div className="grid min-w-0 gap-1.5">
+                <Label htmlFor={`${formId}-date`}>{labels.date}</Label>
+                <Input
+                  id={`${formId}-date`}
+                  type="datetime-local"
+                  required
+                  value={date}
+                  onChange={(event) => setDate(event.target.value)}
+                />
+              </div>
+              <div className="grid min-w-0 gap-1.5">
+                <Label htmlFor={`${formId}-minutes`}>{labels.duration}</Label>
+                <Input
+                  id={`${formId}-minutes`}
+                  type="number"
+                  min={5}
+                  max={240}
+                  required
+                  value={Number.isFinite(minutes) ? minutes : ""}
+                  onChange={(event) => setMinutes(event.target.valueAsNumber)}
+                />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${formId}-interviewer`}>{labels.interviewer}</Label>
+              <Select
+                value={available.has(interviewer) ? interviewer : userId}
+                onValueChange={setInterviewer}
               >
-                {[...availableInterviewers].map(([id, name]) => (
-                  <option value={id} key={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button disabled={mutation.isPending} type="submit">
-              {labels.schedule}
-            </Button>
+                <SelectTrigger id={`${formId}-interviewer`} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[...available].map(([id, name]) => (
+                    <SelectItem value={id} key={id}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {formError && (
+              <p role="alert" className="text-sm text-destructive">
+                {formError}
+              </p>
+            )}
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline" disabled={mutation.isPending}>
+                  {labels.cancelEdit}
+                </Button>
+              </DialogClose>
+              <Button type="submit" disabled={mutation.isPending}>
+                {t("atsUi.interviews.schedule")}
+              </Button>
+            </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(reschedule)}
+        onOpenChange={(open) => {
+          if (mutation.isPending) return;
+          if (!open) setReschedule(undefined);
+        }}
+      >
+        {reschedule && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{labels.reschedule}</DialogTitle>
+              <DialogDescription>
+                {labels.previous} · {dateFormat.format(new Date(reschedule.interview.startsAt))} ·{" "}
+                {tzLabel} · {reschedule.interview.durationMinutes} min
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const draft = reschedule;
+                if (mutation.isPending || draft.needsReview) return;
+                const value = appointment(draft.date, draft.minutes, timezone);
+                if (!value) {
+                  setRescheduleError(labels.invalidTime);
+                  return;
+                }
+                setRescheduleError(undefined);
+                mutation.mutate(
+                  {
+                    kind: "reschedule",
+                    ...value,
+                    interviewId: draft.interview.id,
+                    expectedVersion: draft.interview.version,
+                  },
+                  {
+                    onSuccess: async () => {
+                      setReschedule(undefined);
+                      toast.success(labels.updated);
+                      await refresh();
+                    },
+                    onError: async (error) => {
+                      if (error.message !== "conflict") {
+                        setRescheduleError(labels.error);
+                        return;
+                      }
+                      setRescheduleError(labels.conflict);
+                      setReschedule((current) =>
+                        current ? { ...current, needsReview: true } : current,
+                      );
+                      await refresh();
+                    },
+                  },
+                );
+              }}
+            >
+              <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor={`${formId}-r-date`}>{labels.date}</Label>
+                  <Input
+                    id={`${formId}-r-date`}
+                    type="datetime-local"
+                    required
+                    value={reschedule.date}
+                    onChange={(event) => setReschedule({ ...reschedule, date: event.target.value })}
+                  />
+                </div>
+                <div className="grid min-w-0 gap-1.5">
+                  <Label htmlFor={`${formId}-r-minutes`}>{labels.duration}</Label>
+                  <Input
+                    id={`${formId}-r-minutes`}
+                    type="number"
+                    min={5}
+                    max={240}
+                    required
+                    value={Number.isFinite(reschedule.minutes) ? reschedule.minutes : ""}
+                    onChange={(event) =>
+                      setReschedule({ ...reschedule, minutes: event.target.valueAsNumber })
+                    }
+                  />
+                </div>
+              </div>
+              {rescheduleError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {rescheduleError}
+                </p>
+              )}
+              {reschedule.needsReview && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={mutation.isPending}
+                  onClick={() => {
+                    const latest = data?.interviews.find(
+                      (entry) => entry.id === reschedule.interview.id,
+                    );
+                    if (!latest || latest.cancelledAt) {
+                      setReschedule(undefined);
+                      return;
+                    }
+                    setReschedule({ ...reschedule, interview: latest, needsReview: false });
+                    setRescheduleError(undefined);
+                  }}
+                >
+                  {labels.review}
+                </Button>
+              )}
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline" disabled={mutation.isPending}>
+                    {labels.cancelEdit}
+                  </Button>
+                </DialogClose>
+                <Button type="submit" disabled={mutation.isPending || reschedule.needsReview}>
+                  {labels.reschedule}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
         )}
-        {formError && (
-          <p role="alert" className="text-sm text-destructive">
-            {formError}
-          </p>
+      </Dialog>
+
+      <AlertDialog open={Boolean(cancelling)} onOpenChange={(open) => !open && setCancelling(undefined)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{labels.cancelConfirm}</AlertDialogTitle>
+            {cancelling && (
+              <AlertDialogDescription>
+                {dateFormat.format(new Date(cancelling.startsAt))} · {tzLabel}
+              </AlertDialogDescription>
+            )}
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{labels.cancelEdit}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!cancelling) return;
+                mutation.mutate(
+                  {
+                    kind: "cancel",
+                    interviewId: cancelling.id,
+                    expectedVersion: cancelling.version,
+                  },
+                  {
+                    onSuccess: async () => {
+                      toast.success(t("atsUi.interviews.cancelled"));
+                      await refresh();
+                    },
+                    onError: () => toast.error(labels.error),
+                  },
+                );
+                setCancelling(undefined);
+              }}
+            >
+              {labels.cancel}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog open={Boolean(evaluating)} onOpenChange={(open) => !open && setEvaluating(undefined)}>
+        {evaluating && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t("atsUi.interviews.evaluateTitle")}</DialogTitle>
+              <DialogDescription>
+                {dateFormat.format(new Date(evaluating.startsAt))} · {tzLabel}
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              className="grid gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!score || mutation.isPending) return;
+                mutation.mutate(
+                  { kind: "evaluate", interviewId: evaluating.id, score, feedback },
+                  {
+                    onSuccess: async () => {
+                      setEvaluating(undefined);
+                      toast.success(t("atsUi.interviews.evaluationSaved"));
+                      await refresh();
+                    },
+                    onError: () => toast.error(labels.error),
+                  },
+                );
+              }}
+            >
+              <div className="grid gap-1.5">
+                <span className="text-sm font-medium">{labels.score}</span>
+                <ScoreInput value={score} onChange={setScore} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor={`${formId}-feedback`}>{labels.feedback}</Label>
+                <Textarea
+                  id={`${formId}-feedback`}
+                  maxLength={4000}
+                  rows={4}
+                  value={feedback}
+                  onChange={(event) => setFeedback(event.target.value)}
+                />
+              </div>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline">
+                    {labels.cancelEdit}
+                  </Button>
+                </DialogClose>
+                <Button type="submit" disabled={!score || mutation.isPending}>
+                  {labels.evaluation}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
         )}
-        {feedback && (
-          <p role="status" className="text-sm">
-            {feedback}
-          </p>
-        )}
-      </section>
-      {activity.data.evaluations.length > 0 && (
-        <section>
-          <h3 className="font-semibold">{labels.ratings}</h3>
-          <ul>
-            {activity.data.evaluations.map((row) => (
-              <li key={row.interviewId} className="grid gap-1 border-b py-2 last:border-0">
-                <span className="text-xs text-muted-foreground">
-                  {authorName(row.authorUserId)}
-                </span>
-                <span>
-                  {row.score}/5
-                  {row.feedback ? ` · ${row.feedback}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {((mutation.isError && mutation.variables?.kind !== "reschedule") || downloadError) && (
-        <p role="alert" className="text-sm text-destructive">
-          {labels.error}
-        </p>
-      )}
-    </div>
+      </Dialog>
+    </LoadState>
   );
 }

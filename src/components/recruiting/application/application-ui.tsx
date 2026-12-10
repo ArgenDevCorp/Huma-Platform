@@ -47,9 +47,9 @@ import {
 } from "@/components/ui/table";
 import {
   ApplicationStatusBadge,
-  elapsed,
   InitialsAvatar,
   RelativeTime,
+  relativeTime,
   StageBadge,
 } from "@/components/recruiting/recruiting-ui";
 import { translate, type Lang } from "@/lib/i18n";
@@ -507,13 +507,21 @@ export function ApplicationActions({
   );
 }
 
-function CandidateCell({ row, renderName }: { row: ApplicationRow; renderName: (row: ApplicationRow) => ReactNode }) {
+function CandidateCell({
+  row,
+  renderName,
+  showEmail = true,
+}: {
+  row: ApplicationRow;
+  renderName: (row: ApplicationRow) => ReactNode;
+  showEmail?: boolean;
+}) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <InitialsAvatar name={candidateName(row)} size="sm" />
       <span className="min-w-0">
         {renderName(row)}
-        {row.candidate.email && (
+        {showEmail && row.candidate.email && (
           <span className="block truncate text-xs text-muted-foreground">{row.candidate.email}</span>
         )}
       </span>
@@ -566,7 +574,7 @@ export function ApplicationRows({
                     {inStage.map((row) => (
                       <li key={row.id} className="space-y-2 rounded-lg border bg-card p-3 shadow-xs">
                         <div className="flex items-start justify-between gap-1">
-                          <CandidateCell row={row} renderName={renderName} />
+                          <CandidateCell row={row} renderName={renderName} showEmail={false} />
                           {renderActions?.(row)}
                         </div>
                         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -577,7 +585,9 @@ export function ApplicationRows({
                             />
                           )}
                           <span>
-                            {tr(labels, "pipeline.inStage", { days: elapsed(row.updatedAt, labels.lang) })}
+                            {tr(labels, "pipeline.lastActivity", {
+                              when: relativeTime(row.updatedAt, labels.lang),
+                            })}
                           </span>
                         </p>
                       </li>

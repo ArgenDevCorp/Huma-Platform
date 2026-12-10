@@ -143,7 +143,7 @@ export default {
     shareJob: "Compartir aviso",
     noMatchesTitle: "No hay postulaciones con esos filtros",
     noMatchesBody: "Probá con otro nombre o limpiá los filtros.",
-    inStage: "{days} en la etapa",
+    lastActivity: "Última actividad: {when}",
     scrollHint: "Deslizá para ver más etapas",
     unavailableCount: "—",
   },

@@ -232,18 +232,6 @@ export function relativeTime(iso: string, lang: Lang, now = Date.now()) {
   return translate("atsUi.common.justNow", undefined, lang);
 }
 
-/** Duration since a date, for "3 días en la etapa". */
-export function elapsed(iso: string, lang: Lang, now = Date.now()) {
-  const days = Math.floor((now - new Date(iso).getTime()) / (24 * 3600 * 1000));
-  const format = new Intl.NumberFormat(lang === "en" ? "en" : "es-AR", {
-    style: "unit",
-    unit: days >= 1 ? "day" : "hour",
-    unitDisplay: "long",
-  });
-  if (days >= 1) return format.format(days);
-  return format.format(Math.max(0, Math.floor((now - new Date(iso).getTime()) / 3600000)));
-}
-
 /** Relative date with the full date in a tooltip. */
 export function RelativeTime({ iso, timeZone }: { iso: string; timeZone?: string }) {
   const { lang } = useT();
