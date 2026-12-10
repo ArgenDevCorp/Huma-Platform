@@ -58,7 +58,7 @@ function PlatformPage() {
   const orgs = useQuery({
     queryKey: [...LIST_KEY, session.user.id],
     queryFn: () => listPlatformOrganizationsFn(),
-    enabled: admin.data === true,
+    enabled: admin.data === "ok",
     retry: false,
   });
   const toggle = useMutation({
@@ -66,14 +66,33 @@ function PlatformPage() {
       setPlatformRecruitingEnabledFn({ data: input }),
     onSuccess: async () => {
       toast.success(t("platform.saved"));
-      await queryClient.invalidateQueries({ queryKey: LIST_KEY });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+        // The admin may have toggled their own company: refresh its menu.
+        queryClient.invalidateQueries({ queryKey: ["recruiting-pilot"] }),
+      ]);
     },
     onError: () => toast.error(t("platform.saveError")),
     onSettled: () => setPending(undefined),
   });
 
   if (admin.isPending) return <Skeleton className="h-48 w-full max-w-4xl" />;
-  if (admin.data !== true)
+  if (admin.isError)
+    return (
+      <div className="space-y-3 rounded-lg border p-5">
+        <p role="alert">{t("platform.statusError")}</p>
+        <Button variant="outline" onClick={() => void admin.refetch()}>
+          {t("platform.retry")}
+        </Button>
+      </div>
+    );
+  if (admin.data === "mfa_required")
+    return (
+      <p role="status" className="rounded-lg border p-5 text-sm">
+        {t("platform.mfaRequired")}
+      </p>
+    );
+  if (admin.data !== "ok")
     return (
       <p role="status" className="rounded-lg border p-5 text-sm">
         {t("platform.forbidden")}

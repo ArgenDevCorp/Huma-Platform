@@ -71,7 +71,8 @@ export type JobListRow = {
   pending?: boolean;
   error?: string;
   /** Public posting state; `path` only when it is visible on the careers portal. */
-  publicLink?: { visibility: PostingVisibility; path?: string; label: string };
+  /** Without `visibility` while it loads (shows the label, "—"). */
+  publicLink?: { visibility?: PostingVisibility; path?: string; label: string };
 };
 
 export type JobListProps = {

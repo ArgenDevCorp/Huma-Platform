@@ -64,7 +64,7 @@ export const atsJobEditor = {
   removeSelfBlocked:
     "No podés quitarte a vos mismo ni bajar tu acceso: pedíselo a otra persona con edición o a una persona administradora.",
   teamHint:
-    "Rol y acceso se guardan apenas los cambiás. Lectura: ve la vacante y sus postulaciones. Edición: además las mueve y edita la vacante.",
+    "Rol y acceso se guardan apenas los cambiás. Lectura: ve la vacante y sus postulaciones. Edición: además las mueve y edita la vacante. No podés quitarte ni bajarte el acceso a vos mismo.",
   capacityLocked: "Los cupos solo se cambian mientras la vacante es borrador. Ya está {status}.",
   capacityHint: "Cuántas personas vas a contratar en esta vacante.",
   stageTypeFixed: "El tipo de una etapa existente no cambia: así se conservan las métricas.",

@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,7 @@ export function PostingEditor({
   const prefix = useId();
   const [draft, setDraft] = useState<Fields>();
   const [problem, setProblem] = useState<"conflict" | "slug_taken">();
+  const queryClient = useQueryClient();
   const data = { orgId, jobId };
   const query = useQuery({
     queryKey: ["recruiting-posting", orgId, jobId, userId],
@@ -68,7 +69,11 @@ export function PostingEditor({
         setDraft(result.posting);
         setProblem(undefined);
       } else setProblem(result.kind);
-      await query.refetch();
+      // The jobs list reads its "public posting" column from this cache.
+      await Promise.all([
+        query.refetch(),
+        queryClient.invalidateQueries({ queryKey: ["recruiting-posting-links", orgId] }),
+      ]);
     },
   });
   const links = useQuery({
@@ -79,7 +84,7 @@ export function PostingEditor({
   const published = query.data?.published === true;
   const visibility = postingVisibility(
     links.data,
-    query.data ? { published: query.data.published, closesAt: null } : undefined,
+    query.data ? { published: query.data.published, closesAt: query.data.closes_at } : undefined,
     jobStatus,
   );
   const slug = links.data?.orgSlug ?? orgSlug;
@@ -118,6 +123,27 @@ export function PostingEditor({
           )}
           {links.data && !links.data.publicCareersEnabled && (
             <CareersPortalNotice links={links.data} canConfigure={canConfigure} />
+          )}
+          {published && links.isPending && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("ats.common.loading")}
+            </p>
+          )}
+          {published && links.isError && (
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{t("ats.links.loadError")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void links.refetch()}
+              >
+                {t("ats.links.retry")}
+              </Button>
+            </div>
+          )}
+          {links.data && published && visibility === "expired" && (
+            <p className="text-sm text-muted-foreground">{t("ats.links.jobExpired")}</p>
           )}
           {links.data && published && visibility === "not_open" && (
             <p className="text-sm text-muted-foreground">{t("ats.links.jobNotOpen")}</p>

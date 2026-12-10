@@ -132,7 +132,7 @@ function ConfirmAction({
 }
 
 const TEAM_GRID =
-  "grid gap-3 md:grid-cols-[minmax(10rem,1fr)_15rem_9rem_6.5rem] md:items-center md:gap-4";
+  "grid gap-3 md:grid-cols-[minmax(10rem,1fr)_15rem_9rem_7.5rem] md:items-center md:gap-4 md:px-3";
 const STAGE_GRID =
   "grid gap-3 md:grid-cols-[minmax(10rem,1fr)_12rem_11rem] md:items-center md:gap-4";
 
@@ -144,6 +144,7 @@ function GridChoice({
   onChange,
   placeholder,
   disabled,
+  describedBy,
 }: {
   label: string;
   value: string;
@@ -151,6 +152,8 @@ function GridChoice({
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  /** Id of a text that explains why the select is disabled. */
+  describedBy?: string;
 }) {
   const id = useId();
   return (
@@ -159,7 +162,11 @@ function GridChoice({
         {label}
       </Label>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger id={id} className="w-full min-w-0 [&>span]:truncate">
+        <SelectTrigger
+          id={id}
+          aria-describedby={describedBy}
+          className="w-full min-w-0 [&>span]:truncate"
+        >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -278,10 +285,13 @@ function RemoveMemberButton({
   member,
   labels,
   onRemove,
+  blockedId,
 }: {
   member: TeamMember;
   labels: Labels;
   onRemove?: () => void;
+  /** Id of the text that explains why the member cannot be removed. */
+  blockedId?: string;
 }) {
   const name = `${labels.removeTeam} — ${member.label}`;
   if (!onRemove) {
@@ -289,12 +299,19 @@ function RemoveMemberButton({
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            {/* A disabled button gets no pointer events: the wrapper keeps the tooltip reachable. */}
-            <span tabIndex={0} className="inline-flex rounded-md" aria-label={name}>
-              <Button type="button" variant="ghost" size="icon" disabled aria-hidden="true">
-                <UserMinus aria-hidden="true" />
-              </Button>
-            </span>
+            {/* aria-disabled instead of disabled: it stays focusable, so the reason is reachable. */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-disabled="true"
+              aria-label={name}
+              aria-describedby={blockedId}
+              className="cursor-not-allowed opacity-50"
+              onClick={(event) => event.preventDefault()}
+            >
+              <UserMinus aria-hidden="true" />
+            </Button>
           </TooltipTrigger>
           <TooltipContent className="max-w-64">{labels.removeSelfBlocked}</TooltipContent>
         </Tooltip>
@@ -309,7 +326,6 @@ function RemoveMemberButton({
           variant="ghost"
           size="icon"
           aria-label={name}
-          title={labels.removeTeam}
           className="text-muted-foreground hover:text-destructive"
         >
           <UserMinus aria-hidden="true" />
@@ -347,8 +363,15 @@ function TeamRow({
   onSave: (role: TeamRole, access: TeamAccess) => void;
   onRemove?: () => void;
 }) {
+  const blockedId = useId();
+  const blocked = !onRemove || member.canChangeAccess === false;
   return (
     <fieldset disabled={disabled} className={`${TEAM_GRID} py-3`}>
+      {blocked && (
+        <span id={blockedId} className="sr-only">
+          {labels.removeSelfBlocked}
+        </span>
+      )}
       <legend className="sr-only">{member.label}</legend>
       <p className="min-w-0 truncate text-sm font-medium" title={member.label}>
         {member.label}
@@ -369,6 +392,7 @@ function TeamRow({
         label={labels.access}
         value={member.access}
         disabled={member.canChangeAccess === false}
+        describedBy={member.canChangeAccess === false ? blockedId : undefined}
         choices={accessChoices(labels)}
         onChange={(value) => {
           if ((value === "view" || value === "edit") && value !== member.access)
@@ -376,7 +400,12 @@ function TeamRow({
         }}
       />
       <div className="flex md:justify-end">
-        <RemoveMemberButton member={member} labels={labels} onRemove={onRemove} />
+        <RemoveMemberButton
+          member={member}
+          labels={labels}
+          onRemove={onRemove}
+          blockedId={blocked ? blockedId : undefined}
+        />
       </div>
     </fieldset>
   );
@@ -397,7 +426,7 @@ function AddTeamMember({
   const [role, setRole] = useState<TeamRole>("recruiter");
   const [access, setAccess] = useState<TeamAccess>("view");
   return (
-    <fieldset disabled={disabled} className={`${TEAM_GRID} rounded-md bg-muted/30 p-3`}>
+    <fieldset disabled={disabled} className={`${TEAM_GRID} rounded-md bg-muted/30 px-3 py-3`}>
       <legend className="sr-only">{labels.addTeamTitle}</legend>
       <GridChoice
         label={labels.teamMember}
@@ -425,6 +454,8 @@ function AddTeamMember({
       <Button
         type="button"
         variant="outline"
+        size="sm"
+        className="md:justify-self-end"
         disabled={!user}
         onClick={() => {
           onSave(user, role, access);

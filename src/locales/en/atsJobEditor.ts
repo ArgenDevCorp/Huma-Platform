@@ -63,7 +63,7 @@ export const atsJobEditor = {
   removeSelfBlocked:
     "You cannot remove yourself or lower your own access: ask another person with edit access or an administrator.",
   teamHint:
-    "Role and access are saved as soon as you change them. View: sees the vacancy and its applications. Edit: can also move them and edit the vacancy.",
+    "Role and access are saved as soon as you change them. View: sees the vacancy and its applications. Edit: can also move them and edit the vacancy. You cannot remove yourself or lower your own access.",
   capacityLocked: "Openings can only change while the vacancy is a draft. It is {status} now.",
   capacityHint: "How many people you will hire for this vacancy.",
   stageTypeFixed: "The type of an existing stage does not change, so metrics stay consistent.",

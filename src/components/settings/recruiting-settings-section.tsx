@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,6 +53,13 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
     queryFn: () => getRecruitingSettingsFn({ data: { orgId } }),
     retry: false,
   });
+  const ready = Boolean(settings.data);
+  // Links to "#recruiting" land before this section exists (it renders after its query): scroll
+  // once it does.
+  useEffect(() => {
+    if (!ready || window.location.hash !== "#recruiting") return;
+    document.getElementById("recruiting")?.scrollIntoView({ block: "start" });
+  }, [ready]);
   if (settings.isPending || settings.isError || !settings.data) return null;
   if (!settings.data.enabled) {
     if (!settings.data.hasData) return null;
@@ -98,7 +105,11 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
       }),
     onSuccess: async () => {
       setSaved(true);
-      await queryClient.invalidateQueries({ queryKey: ["recruiting-settings", orgId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["recruiting-settings", orgId] }),
+        // The jobs list and the posting editor read whether the portal is on from here.
+        queryClient.invalidateQueries({ queryKey: ["recruiting-public-links", orgId] }),
+      ]);
     },
   });
   const toggle = (key: "publicCareersEnabled" | "publicApplyEnabled" | "rejectionMailEnabled") =>
@@ -123,7 +134,10 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         onChange={toggle("publicCareersEnabled")}
       />
       {initial.publicCareersEnabled ? (
-        <PublicLinkField label={t("ats.links.careersUrl")} path={careersPath(initial.orgSlug)} />
+        <div className="grid gap-1.5">
+          <PublicLinkField label={t("ats.links.careersUrl")} path={careersPath(initial.orgSlug)} />
+          <p className="text-xs text-muted-foreground">{t("ats.links.careersEmptyHint")}</p>
+        </div>
       ) : (
         <p className="-mt-2 text-xs text-muted-foreground">{t("ats.links.careersEnableHint")}</p>
       )}

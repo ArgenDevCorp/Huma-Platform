@@ -4,7 +4,12 @@
 -- A platform admin is a row in private.platform_admins: no grant, no app path to insert, so the
 -- first one is added by an operator with direct DB access. Company owners and admins are never
 -- platform admins by role; they can't call these functions unless HUMA added them here.
--- Disabling keeps every Selección row (data requests keep working as before).
+-- Disabling keeps every Selección row (data requests keep working as before), but turns the
+-- careers portal and public applications off: re-enabling never republishes postings on its own.
+--
+-- The role spans every company, so it always needs an MFA (aal2) session, whatever each company
+-- enforces for its own owners. The app shell needs a company membership to sign in, so a platform
+-- admin is also an active member of some company (usually HUMA's own).
 
 create table private.platform_admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -28,15 +33,25 @@ begin
   if (select auth.uid()) is null or not private.is_platform_admin() then
     raise exception 'forbidden' using errcode = '42501';
   end if;
+  if private.session_aal() <> 'aal2' then
+    raise exception 'mfa_required' using errcode = '42501';
+  end if;
 end;
 $$;
 revoke all on function private.require_platform_admin() from public, anon, authenticated, service_role;
 
--- For the app shell: shows the platform page link. False for everyone else (no error).
-create function public.platform_is_admin()
-returns boolean
+-- For the app shell: 'none' for everyone but platform admins (no error), 'mfa_required' for a
+-- platform admin on a single-factor session, 'ok' otherwise.
+create function public.platform_admin_status()
+returns text
 language sql stable security definer set search_path = ''
-as $$ select private.is_platform_admin() $$;
+as $$
+  select case
+    when not private.is_platform_admin() then 'none'
+    when private.session_aal() <> 'aal2' then 'mfa_required'
+    else 'ok'
+  end
+$$;
 
 create function public.platform_list_organizations()
 returns table (id uuid, name text, slug text, recruiting_enabled boolean)
@@ -58,6 +73,8 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   v_previous boolean;
+  v_portal boolean;
+  v_apply boolean;
 begin
   perform private.require_platform_admin();
   if p_org is null or p_enabled is null then
@@ -67,23 +84,32 @@ begin
   if not found then
     raise exception 'not_found' using errcode = 'P0002';
   end if;
-  select s.enabled into v_previous from private.recruiting_settings s
+  select s.enabled, s.public_careers_enabled, s.public_apply_enabled
+    into v_previous, v_portal, v_apply
+    from private.recruiting_settings s
     where s.organization_id = p_org for update;
+  -- Turning it off also turns the careers portal off: while disabled the company cannot change
+  -- its settings, so re-enabling must not silently republish its postings.
   insert into private.recruiting_settings as s (organization_id, enabled)
   values (p_org, p_enabled)
-  on conflict (organization_id) do update set enabled = excluded.enabled;
+  on conflict (organization_id) do update set
+    enabled = excluded.enabled,
+    public_careers_enabled = case when excluded.enabled then s.public_careers_enabled else false end,
+    public_apply_enabled = case when excluded.enabled then s.public_apply_enabled else false end;
   -- Direct insert: private.write_audit requires the actor to be a member of the company, and a
   -- platform admin usually is not. The row is the company's, so its owners see it too.
   insert into public.audit_log (organization_id, actor_user_id, action, target_type, target_id, metadata)
   values (p_org, (select auth.uid()), 'platform.recruiting.set_enabled', 'organization', p_org::text,
-    jsonb_build_object('enabled', p_enabled, 'previous', coalesce(v_previous, false)));
+    jsonb_build_object('enabled', p_enabled, 'previous', coalesce(v_previous, false))
+      || case when not p_enabled and (coalesce(v_portal, false) or coalesce(v_apply, false))
+           then jsonb_build_object('publicCareersTurnedOff', true) else '{}'::jsonb end);
   return p_enabled;
 end;
 $$;
 
-revoke all on function public.platform_is_admin(), public.platform_list_organizations(),
+revoke all on function public.platform_admin_status(), public.platform_list_organizations(),
   public.platform_set_recruiting_enabled(uuid, boolean) from public, anon, service_role;
-grant execute on function public.platform_is_admin(), public.platform_list_organizations(),
+grant execute on function public.platform_admin_status(), public.platform_list_organizations(),
   public.platform_set_recruiting_enabled(uuid, boolean) to authenticated;
 
 -- Public links of Selección for anyone who sees the module (not only owners/admins): whether the

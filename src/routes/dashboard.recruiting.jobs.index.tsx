@@ -1,5 +1,5 @@
 import { humaHead } from "@/lib/page-head";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
 import { JobList, type JobListFilters } from "@/components/recruiting/jobs/job-list";
@@ -72,8 +72,20 @@ function JobsPage() {
   });
   const postings = useQuery({
     queryKey: ["recruiting-posting-links", orgId, session.user.id, jobIds],
-    queryFn: () => listRecruitingPostingLinksFn({ data: { orgId: orgId ?? "", jobIds } }),
-    enabled: canList && jobIds.length > 0 && jobIds.length <= 200,
+    // The server takes up to 200 IDs per call; "load more" can go past that.
+    queryFn: async () => {
+      const chunks: string[][] = [];
+      for (let i = 0; i < jobIds.length; i += 200) chunks.push(jobIds.slice(i, i + 200));
+      const pages = await Promise.all(
+        chunks.map((ids) =>
+          listRecruitingPostingLinksFn({ data: { orgId: orgId ?? "", jobIds: ids } }),
+        ),
+      );
+      return pages.flat();
+    },
+    enabled: canList && jobIds.length > 0,
+    // Searching or loading more changes the key: keep the column while the new IDs load.
+    placeholderData: keepPreviousData,
     retry: false,
   });
   const postingByJob = new Map((postings.data ?? []).map((posting) => [posting.jobId, posting]));
@@ -113,7 +125,7 @@ function JobsPage() {
                 pending: operating?.id === job.id && command.isPending,
                 error: operating?.id === job.id ? operating.error : undefined,
                 publicLink: (() => {
-                  if (!links.data || !postings.isSuccess) return undefined;
+                  if (!links.data || !postings.data) return { label: "—" };
                   const posting = postingByJob.get(job.id);
                   const visibility = postingVisibility(links.data, posting, job.status);
                   return {

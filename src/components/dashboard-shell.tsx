@@ -300,7 +300,7 @@ export function DashboardShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navLinks = (onNavigate?: () => void) => [
     ...navItems(onNavigate),
-    ...(platformAdmin.data === true
+    ...(platformAdmin.data !== undefined && platformAdmin.data !== "none"
       ? [
           <Link
             key="platform"

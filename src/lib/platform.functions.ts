@@ -12,13 +12,17 @@ async function userDb(accessToken: string) {
   return createUserClient(accessToken);
 }
 
-/** False for everyone who is not a platform admin, and on any error. */
+export type PlatformAdminStatus = "none" | "mfa_required" | "ok";
+
+/** "none" for everyone who is not a platform admin. Throws on errors (the page shows a retry). */
 export const getPlatformAdminFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async ({ context }): Promise<boolean> => {
+  .handler(async ({ context }): Promise<PlatformAdminStatus> => {
+    const { failDb } = await import("@/server/people/context");
     const db = await userDb(context.session.accessToken);
-    const { data, error } = await db.rpc("platform_is_admin");
-    return !error && data === true;
+    const { data, error } = await db.rpc("platform_admin_status");
+    if (error) failDb(error, "platform admin status");
+    return z.enum(["none", "mfa_required", "ok"]).parse(data);
   });
 
 export const platformOrganizationSchema = z.object({

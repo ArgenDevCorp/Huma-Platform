@@ -122,8 +122,9 @@ export function CareersPortalNotice({
   const { t } = useT();
   if (links.publicCareersEnabled) {
     return (
-      <div className="rounded-lg border p-4">
+      <div className="grid gap-1.5 rounded-lg border p-4">
         <PublicLinkField label={t("ats.links.careersUrl")} path={careersPath(links.orgSlug)} />
+        <p className="text-xs text-muted-foreground">{t("ats.links.careersEmptyHint")}</p>
       </div>
     );
   }

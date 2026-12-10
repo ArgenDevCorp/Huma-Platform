@@ -48,6 +48,11 @@ export default {
     portalOff: "Portal apagado",
     jobNotPublished: "El aviso no está publicado. Publicalo abajo para tener su dirección pública.",
     jobNotOpen: "La vacante no está abierta: el aviso no se ve en el portal hasta que la abras.",
+    jobExpired: "El aviso venció: ya no se ve en el portal.",
+    careersEmptyHint:
+      "El portal muestra solo avisos publicados de vacantes abiertas. Si no hay ninguno, la dirección todavía no muestra nada.",
+    loadError: "No se pudo comprobar si el aviso es público.",
+    retry: "Volver a intentar",
   },
   publicForm: {
     title: "Formulario de postulación",

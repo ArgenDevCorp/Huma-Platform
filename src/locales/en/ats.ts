@@ -47,6 +47,11 @@ export default {
     portalOff: "Portal off",
     jobNotPublished: "The posting is not published. Publish it below to get its public address.",
     jobNotOpen: "The vacancy is not open: the posting is hidden from the portal until you open it.",
+    jobExpired: "The posting expired: it is no longer shown on the portal.",
+    careersEmptyHint:
+      "The portal only lists published postings of open vacancies. Until there is one, the address shows nothing.",
+    loadError: "Couldn't check whether the posting is public.",
+    retry: "Try again",
   },
   publicForm: {
     title: "Application form",

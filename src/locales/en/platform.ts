@@ -4,6 +4,9 @@ export default {
   title: "HUMA platform",
   description: "Modules per company. Only the HUMA team sees this.",
   forbidden: "This page is only for the HUMA team.",
+  statusError: "Couldn't check your access. Try again.",
+  mfaRequired:
+    "This page requires two-step verification. Turn it on in My account, sign out and sign in again with your code.",
   loadError: "The company list could not be loaded.",
   retry: "Try again",
   search: "Search company",
@@ -16,12 +19,13 @@ export default {
   on: "On",
   off: "Off",
   confirmOnTitle: "Turn Recruiting on for {name}?",
-  confirmOnBody: "People with access to the module will see Recruiting in the menu.",
+  confirmOnBody:
+    "People with access to the module will see Recruiting in the menu. The careers portal stays off until the company turns it on again in Settings.",
   confirmOffTitle: "Turn Recruiting off for {name}?",
   confirmOffBody:
-    "The module is hidden and the careers portal stops publishing postings. Data is kept.",
+    "The module is hidden and the careers portal and public applications are turned off. Data is kept.",
   confirm: "Confirm",
   cancel: "Cancel",
-  saved: "Change saved and recorded in the company's audit log.",
+  saved: "Change saved and recorded in the audit log.",
   saveError: "The change could not be saved. Try again.",
 };
