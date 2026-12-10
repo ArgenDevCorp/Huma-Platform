@@ -231,14 +231,16 @@ function Field({
   required,
   error,
   children,
+  className,
 }: {
   label: string;
   required?: boolean;
   error?: string;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className={cn("space-y-1.5", className)}>
       <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label} {required && <span className="text-rose-600">*</span>}
       </span>
@@ -788,14 +790,19 @@ export function NewHireWizard({
   return (
     <>
       <Dialog open={open} onOpenChange={requestClose}>
-        <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
+        <DialogContent
+          className="max-h-[92vh] max-w-2xl overflow-y-auto"
+          // From a candidate the role comes prefilled: focusing it would select and hide the title.
+          onOpenAutoFocus={recruiting ? (event) => event.preventDefault() : undefined}
+        >
           <DialogHeader>
-            <DialogTitle className="uppercase tracking-tight">
+            <DialogTitle className={recruiting ? "tracking-tight" : "uppercase tracking-tight"}>
               {t("newHire.wizard.title")}
             </DialogTitle>
             <DialogDescription>
               {t("newHire.wizard.description", {
                 step: recruiting && step === 5 ? 4 : step,
+                total: recruiting ? 4 : 5,
                 stepName: t(STEPS[step - 1]),
                 fileNumber,
               })}
@@ -826,7 +833,11 @@ export function NewHireWizard({
               <Field label={t("newHire.fields.fileNumber")}>
                 <Input value={fileNumber} disabled className="bg-muted/50" />
               </Field>
-              <Field label={t("newHire.fields.role")} required>
+              <Field
+                label={t("newHire.fields.role")}
+                required
+                className={recruiting ? "sm:col-span-2" : undefined}
+              >
                 <Combo
                   id="nh-role"
                   value={form.role}

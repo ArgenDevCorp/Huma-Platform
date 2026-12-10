@@ -61,7 +61,15 @@ import { recruitingPilotQuery } from "@/lib/recruiting/pilot-query";
 import { getPlatformAdminFn } from "@/lib/platform.functions";
 import { clearPeopleCache, scopePeopleCacheToUser } from "@/lib/people/cache-scope";
 
-type NavItem = { id: string; to: string; labelKey: string; icon: LucideIcon; exact: boolean };
+type NavItem = {
+  id: string;
+  to: string;
+  labelKey: string;
+  icon: LucideIcon;
+  exact: boolean;
+  /** Prefix that marks the item active when it differs from `to` (Selección spans /recruiting). */
+  match?: string;
+};
 const NAV_DEFAULT: NavItem[] = [
   {
     id: "overview",
@@ -90,6 +98,7 @@ const NAV_DEFAULT: NavItem[] = [
     labelKey: "shell.nav.recruiting",
     icon: BriefcaseBusiness,
     exact: false,
+    match: "/dashboard/recruiting",
   },
   {
     id: "org-chart",
@@ -324,7 +333,7 @@ export function DashboardShell() {
       .filter((n) => n.id !== "payslips" || payslipsOn)
       .filter((n) => n.id !== "recruiting" || recruitingOn)
       .map((n) => {
-        const active = n.exact ? pathname === n.to : pathname.startsWith(n.to);
+        const active = n.exact ? pathname === n.to : pathname.startsWith(n.match ?? n.to);
         return (
           <Link
             key={n.id}

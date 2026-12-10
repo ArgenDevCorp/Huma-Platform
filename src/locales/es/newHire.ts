@@ -117,7 +117,7 @@ export default {
     noWorkEmail:
       "Sin mail laboral: las firmas van al mail personal y no recibe encuestas. Escribí el mail laboral real si existe.",
     title: "Alta de colaborador",
-    description: "Paso {step} de 5 · {stepName} · Legajo {fileNumber}",
+    description: "Paso {step} de {total} · {stepName} · Legajo {fileNumber}",
     suggested: "Sugerido: {email}",
     selfCompleteToggle: "Que el colaborador complete sus datos personales",
     selfCompleteHint:

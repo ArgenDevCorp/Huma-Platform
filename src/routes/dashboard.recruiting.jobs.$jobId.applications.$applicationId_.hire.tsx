@@ -5,10 +5,21 @@ import { useRef, useState } from "react";
 import {
   applicationLabels,
   candidateName,
+  stageMoves,
 } from "@/components/recruiting/application/application-ui";
+import {
+  BackLink,
+  EmptyState,
+  Field,
+  InitialsAvatar,
+  RecruitingPageHeader,
+  StageBadge,
+} from "@/components/recruiting/recruiting-ui";
+import { Card } from "@/components/ui/card";
+import { BadgeCheck, ClipboardList, Users } from "lucide-react";
+import { listRecruitingApplicationsFn } from "@/lib/recruiting-applications.functions";
 import { NewHireWizard } from "@/components/new-hire-wizard";
 import { PreboardingLinkDialog } from "@/components/onboarding/preboarding-link-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { translate, useT } from "@/lib/i18n";
@@ -70,6 +81,14 @@ function HireContent() {
   const detail = useQuery({
     queryKey: [...recruitingApplicationKeys.detail(orgId, jobId, applicationId), session.user.id],
     queryFn: () => getRecruitingApplicationFn({ data: { orgId, jobId, applicationId } }),
+    enabled: canRead,
+    retry: false,
+    gcTime: 0,
+  });
+  const hired = useQuery({
+    queryKey: [...recruitingApplicationKeys.job(orgId, jobId), "hired-count", session.user.id],
+    queryFn: () =>
+      listRecruitingApplicationsFn({ data: { orgId, jobId, status: "hired", limit: 100 } }),
     enabled: canRead,
     retry: false,
     gcTime: 0,
@@ -152,31 +171,37 @@ function HireContent() {
 
   if (!canRead || restricted)
     return (
-      <div className="space-y-3 rounded-lg border p-5">
-        <p role="alert">{labels.unavailable}</p>
-        <Link
-          to="/dashboard/recruiting/jobs"
-          search={{ status: undefined }}
-          className="text-sm text-primary hover:underline"
-        >
-          {labels.jobs}
-        </Link>
-      </div>
+      <EmptyState
+        role="alert"
+        icon={Users}
+        title={labels.unavailable}
+        action={
+          <Button asChild variant="outline">
+            <Link to="/dashboard/recruiting/jobs" search={{ status: undefined }}>
+              {labels.jobs}
+            </Link>
+          </Button>
+        }
+      />
     );
   if (job.isError || detail.isError)
     return (
-      <div className="space-y-3 rounded-lg border p-5">
-        <p role="alert">{labels.loadError}</p>
-        <Button
-          variant="outline"
-          onClick={() => {
-            void job.refetch();
-            void detail.refetch();
-          }}
-        >
-          {labels.retry}
-        </Button>
-      </div>
+      <EmptyState
+        role="alert"
+        icon={Users}
+        title={labels.loadError}
+        action={
+          <Button
+            variant="outline"
+            onClick={() => {
+              void job.refetch();
+              void detail.refetch();
+            }}
+          >
+            {labels.retry}
+          </Button>
+        }
+      />
     );
   if (!vacancy || !application)
     return (
@@ -185,55 +210,115 @@ function HireContent() {
       </div>
     );
 
+  const name = candidateName(application);
+  const stage =
+    vacancy.stages.find((entry) => entry.id === application.stageId)?.name ?? labels.unknownStage;
+  const free =
+    hired.data && !hired.data.nextCursor
+      ? Math.max(0, vacancy.capacity - hired.data.items.length)
+      : undefined;
+  const ready = stageMoves(application, vacancy.stages).readyToHire;
+
   return (
-    <section className="mx-auto max-w-3xl space-y-5">
-      <Link
-        to="/dashboard/recruiting/jobs/$jobId/applications/$applicationId"
-        search={{ stageId: undefined, status: undefined, view: undefined }}
-        params={{ jobId, applicationId }}
-        className="text-sm text-primary hover:underline"
-      >
-        {labels.applications}
-      </Link>
-      <header className="space-y-2">
-        <p className="text-sm text-muted-foreground">{vacancy.title}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {copy.title} · {candidateName(application)}
-        </h1>
-        <Badge variant="outline">{labels.statuses[application.status]}</Badge>
-      </header>
+    <section className="space-y-6">
+      <RecruitingPageHeader
+        back={
+          <BackLink
+            to="/dashboard/recruiting/jobs/$jobId/applications/$applicationId"
+            search={{ stageId: undefined, status: undefined, view: undefined }}
+            params={{ jobId, applicationId }}
+          >
+            {t("atsUi.application.back", { job: name })}
+          </BackLink>
+        }
+        title={t("atsUi.hire.title")}
+        subtitle={t("atsUi.hire.subtitle", { candidate: name, job: vacancy.title })}
+      />
       {confirmedEmployeeId ? (
-        <div role="status" className="space-y-3 rounded-lg border p-5">
-          <p className="font-medium">{copy.complete}</p>
+        <Card role="status" className="max-w-3xl space-y-4 p-6">
+          <p className="flex items-center gap-2 text-lg font-semibold">
+            <BadgeCheck className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+            {copy.complete}
+          </p>
           {result && (
             <p className="text-sm">
               {copy.fileNumber} · {result.fileNumber}
             </p>
           )}
-          {canManagePreboarding && (
-            <Button variant="outline" onClick={() => setPreboardingOpen(true)}>
-              {t("onboarding.checklist.preboardingLink")}
-            </Button>
-          )}
-          {canReadRecord && (
-            <Button asChild variant="outline">
-              <Link to="/dashboard/people/$employeeId" params={{ employeeId: confirmedEmployeeId }}>
-                {copy.record}
-              </Link>
-            </Button>
-          )}
-        </div>
-      ) : canHire ? (
-        <Button
-          onClick={() => {
-            expectedVersion.current = application.version;
-            setOpen(true);
-          }}
-        >
-          {copy.start}
-        </Button>
+          <div className="flex flex-wrap gap-2">
+            {canReadRecord && (
+              <Button asChild>
+                <Link
+                  to="/dashboard/people/$employeeId"
+                  params={{ employeeId: confirmedEmployeeId }}
+                >
+                  {copy.record}
+                </Link>
+              </Button>
+            )}
+            {canManagePreboarding && (
+              <Button variant="outline" onClick={() => setPreboardingOpen(true)}>
+                {t("onboarding.checklist.preboardingLink")}
+              </Button>
+            )}
+          </div>
+        </Card>
       ) : (
-        <p role="status">{copy.unavailable}</p>
+        <div className="grid max-w-4xl gap-4 md:grid-cols-2">
+          <Card className="space-y-4 p-6">
+            <h2 className="text-sm font-bold uppercase tracking-wider">{t("atsUi.hire.summary")}</h2>
+            <div className="flex items-center gap-3">
+              <InitialsAvatar name={name} size="lg" />
+              <div className="min-w-0">
+                <p className="font-semibold wrap-anywhere">{name}</p>
+                {application.candidate.email && (
+                  <p className="truncate text-sm text-muted-foreground">
+                    {application.candidate.email}
+                  </p>
+                )}
+              </div>
+            </div>
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Field label={t("atsUi.hire.position")}>{vacancy.title}</Field>
+              </div>
+              <Field label={t("atsUi.hire.stage")}>
+                <StageBadge status={application.status} name={stage} />
+              </Field>
+              <Field label={t("atsUi.hire.openings")}>
+                {free === undefined ? "—" : `${free} / ${vacancy.capacity}`}
+              </Field>
+            </dl>
+          </Card>
+          <Card className="flex flex-col gap-4 p-6">
+            <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider">
+              <ClipboardList className="h-4 w-4" aria-hidden="true" />
+              {t("atsUi.hire.whatNext")}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t("atsUi.hire.whatNextBody")}</p>
+            {!ready && canHire && (
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                {t("atsUi.hire.notOffer")}
+              </p>
+            )}
+            <div className="mt-auto">
+              {canHire ? (
+                <Button
+                  onClick={() => {
+                    expectedVersion.current = application.version;
+                    setOpen(true);
+                  }}
+                >
+                  {t("atsUi.hire.start")}
+                </Button>
+              ) : (
+                <p role="status" className="text-sm">
+                  {copy.unavailable}
+                </p>
+              )}
+            </div>
+          </Card>
+        </div>
       )}
       {confirmedEmployeeId && canManagePreboarding && preboardingOpen && (
         <PreboardingLinkDialog

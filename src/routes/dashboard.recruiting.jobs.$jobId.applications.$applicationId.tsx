@@ -7,7 +7,7 @@ import { ApplicationCv } from "@/components/recruiting/application/application-c
 import { ApplicationIntake } from "@/components/recruiting/application/application-intake";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ApplicationActions,
   ApplicationActivity,
@@ -105,7 +105,11 @@ function ApplicationDetail() {
     error: boolean;
   }>();
   const busy = useRef(false);
+  // "#interviews" (from Mis entrevistas) opens that tab.
   const [tab, setTab] = useState<"summary" | "interviews" | "notes" | "activity">("summary");
+  useEffect(() => {
+    if (window.location.hash === "#interviews") setTab("interviews");
+  }, []);
   const heading = useRef<HTMLHeadingElement>(null);
   const row = detail.data;
   const vacancy = job.data;
