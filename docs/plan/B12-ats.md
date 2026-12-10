@@ -162,8 +162,9 @@ PDA.
 3. **Antivirus:** ClamAV con el adaptador de B10 C3, sin infraestructura nueva. Los CV siguen la
    misma regla que el resto de los archivos: solo `pending` e `infected` bloquean la descarga;
    sin escáner quedan `not_scanned` y se descargan como adjunto. **La subida anónima de CV desde
-   el portal sigue cerrada** hasta configurar el escáner. Queda pendiente la estimación de costo
-   con Cloudflare Containers (ver `PENDIENTES-USUARIO.md`).
+   el portal sigue cerrada** hasta configurar el escáner. Decisión: sin antivirus hasta el primer
+   cliente; después, un Cloudflare Container que duerme solo (unos USD 6 por mes, estimación en
+   `PENDIENTES-USUARIO.md`, sección B10 C3).
 
 **Qué se hizo en la revisión**
 
@@ -205,8 +206,9 @@ PDA.
   verificación (20 por día).
 - Motivos de rechazo: la tabla se lee solo por su RPC. Exportación con preguntas y aviso de
   privacidad. Con el piloto apagado siguen los pedidos de datos. Voseo en el formulario.
-- Diferido: un atacante con muchas IPs todavía puede llenar el tope diario por empresa de mails
-  de verificación (300); hace falta detección de abuso y aviso a la empresa. La lista de
+- Abuso del tope diario por empresa (300 mails de verificación) con muchas IPs: resuelto en
+  `feat/ats-deferred` con una pausa automática por umbral móvil, aviso a owners y admins
+  (notificación y mail), auditoría y "Reanudar postulaciones" en Configuración. La lista de
   miembros elegibles para el equipo sigue visible para quien edita la vacante, porque el
   selector la necesita.
 
@@ -223,7 +225,7 @@ que no se filtra por vacante. Se purgan a los 90 días como el resto del histori
   explícita; se revisa al salir del piloto.
 - Loaders SSR del dashboard: las pantallas del ATS cargan del lado del cliente como el resto del
   dashboard; solo el portal público tiene loaders (ya los tenía).
-- Campos de área, sede y responsable en el editor de vacantes y el breadcrumb de la postulación:
-  mejoras de UX sin impacto en datos, para la próxima iteración.
+- Breadcrumb de la postulación: mejora de UX sin impacto en datos, para la próxima iteración
+  (sede, área y responsable ya se editan en la pestaña Datos).
 - Textos legales (aviso de privacidad modelo, plazo de retención, correo de rechazo): se
   revisan con el abogado en B10.
