@@ -48,6 +48,18 @@ export function parsePayslipsEnabled(raw: string | undefined, appEnv: AppEnv): b
   return appEnv === "local";
 }
 
+/**
+ * ATS public API v1 deployment switch. `RECRUITING_API_ENABLED` ("true"/"false") wins; when it
+ * is missing only the local dev server serves /api/v1. Staging and production keep it off until
+ * the pentest (every company also has its own switch, off by default).
+ */
+export function parseRecruitingApiEnabled(raw: string | undefined, appEnv: AppEnv): boolean {
+  const value = raw?.trim().toLowerCase();
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return appEnv === "local";
+}
+
 /** Comma separated list of exact addresses or `*@domain` (B4 design §4/§5), lower-cased. */
 export function parseEmailAllowlist(raw: string | undefined): string[] {
   if (!raw) return [];
@@ -92,6 +104,13 @@ export const serverEnv = {
   /** B15: payslips on (local, staging) or off (production until the legal answer). */
   get payslipsEnabled(): boolean {
     return parsePayslipsEnabled(process.env.PAYSLIPS_ENABLED, parseAppEnv(process.env.APP_ENV));
+  },
+  /** ATS API v1 served in this deployment (local only by default). */
+  get recruitingApiEnabled(): boolean {
+    return parseRecruitingApiEnabled(
+      process.env.RECRUITING_API_ENABLED,
+      parseAppEnv(process.env.APP_ENV),
+    );
   },
   /** B21: sign-in methods on in this environment (always includes "password"). */
   get authMethods(): LoginMethod[] {

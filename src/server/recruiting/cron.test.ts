@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { cronJobs } from "@/server/cron/jobs";
-import { purgeExpiredCandidates, purgePublicCaptures, recruitingCronJobs } from "./cron";
+import {
+  purgeApiIdempotency,
+  purgeExpiredCandidates,
+  purgePublicCaptures,
+  recruitingCronJobs,
+} from "./cron";
 
 describe("recruiting cron", () => {
   it("is registered in the cron tick", () => {
@@ -22,6 +27,17 @@ describe("recruiting cron", () => {
     await expect(purgePublicCaptures({ rpc })).resolves.toEqual({ deleted: 203 });
     expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc).toHaveBeenCalledWith("recruiting_purge_public_captures", { p_limit: 200 });
+  });
+
+  it("purges API idempotency replays hourly", async () => {
+    const job = recruitingCronJobs.find(
+      (entry) => entry.name === "recruiting.api_purge_idempotency",
+    );
+    expect(job?.shouldRun(new Date("2030-01-01T10:41:00Z"))).toBe(true);
+    expect(job?.shouldRun(new Date("2030-01-01T10:42:00Z"))).toBe(false);
+    const rpc = vi.fn().mockResolvedValue({ data: 4, error: null });
+    await expect(purgeApiIdempotency({ rpc })).resolves.toEqual({ deleted: 4 });
+    expect(rpc).toHaveBeenCalledWith("recruiting_api_purge_idempotency", { p_limit: 1000 });
   });
 
   it("fails loudly when the database refuses", async () => {

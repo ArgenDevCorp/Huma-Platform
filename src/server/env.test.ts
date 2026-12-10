@@ -4,6 +4,7 @@ import {
   parseAppEnv,
   parseEmailAllowlist,
   parsePayslipsEnabled,
+  parseRecruitingApiEnabled,
   serverEnv,
 } from "./env";
 
@@ -102,5 +103,18 @@ describe("parsePayslipsEnabled (B15 decision 56)", () => {
     expect(parsePayslipsEnabled(undefined, "staging")).toBe(false);
     expect(parsePayslipsEnabled("", "production")).toBe(false);
     expect(parsePayslipsEnabled("yes", "production")).toBe(false);
+  });
+});
+
+describe("parseRecruitingApiEnabled (ATS API v1)", () => {
+  it("an explicit value wins", () => {
+    expect(parseRecruitingApiEnabled("true", "staging")).toBe(true);
+    expect(parseRecruitingApiEnabled(" false ", "local")).toBe(false);
+  });
+  it("a missing or unknown value serves the API only in the local dev server", () => {
+    expect(parseRecruitingApiEnabled(undefined, "local")).toBe(true);
+    expect(parseRecruitingApiEnabled(undefined, "staging")).toBe(false);
+    expect(parseRecruitingApiEnabled(undefined, "production")).toBe(false);
+    expect(parseRecruitingApiEnabled("1", "production")).toBe(false);
   });
 });
