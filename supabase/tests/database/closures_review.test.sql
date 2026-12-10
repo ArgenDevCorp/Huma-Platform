@@ -2,8 +2,9 @@
 -- revisión 2026-12-10"): items of the checklists that had no executable evidence.
 --   B18: cross-company writes in the coverage configuration RPCs; no private.coverage_* function
 --        callable by authenticated or anon.
---   B19: the huma.* GUCs set by a caller do not open the append-only tables (direct writes are
---        still denied); reseal_compensation_row stays service_role only.
+--   B19: authenticated has no UPDATE/DELETE on the append-only tables even with the huma.* GUCs
+--        on (table privileges); the guard triggers themselves reject forbidden changes for a
+--        privileged session (table owner); reseal_compensation_row stays service_role only.
 --   B20: the pulse RPCs reachable without a session and the demo seed are not callable by anon
 --        or authenticated.
 begin;
@@ -39,11 +40,16 @@ insert into public.employees (id, organization_id, file_number, first_name, last
 values ('50000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-0000000000c1', 1, 'Eva', 'Test',
   '40000000-0000-0000-0000-0000000000c1', '2020-01-01', 'active');
 
+-- A real salary row, so the guard probes below change an existing value.
+insert into public.employee_compensations (id, organization_id, employee_id, effective_from, amount, reason)
+values ('60000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-0000000000c1',
+  '50000000-0000-0000-0000-0000000000c1', '2021-01-01', 'v1.1.AAAAAAAAAAAAAAAA.' || repeat('C', 22), 'hire');
+
 -- A rule in the other company, to try to delete it from here.
 insert into public.coverage_rules (organization_id, department_id, min_available_pct, weekdays)
 values ('10000000-0000-0000-0000-0000000000c2', '40000000-0000-0000-0000-0000000000c2', 50, '{1,2,3,4,5}');
 
-select plan(13);
+select plan(18);
 
 -- ---------------------------------------------------------------------------
 -- B18: configuration RPCs never touch another company's areas.
@@ -82,7 +88,8 @@ select is(
   0, 'B18: no private.coverage_* function is callable by authenticated or anon');
 
 -- ---------------------------------------------------------------------------
--- B19: the internal GUCs do not open the append-only tables to a caller.
+-- B19: authenticated has no UPDATE/DELETE on the append-only tables (only SELECT is granted), so
+-- the denial below comes from table privileges, even with the GUCs on.
 -- ---------------------------------------------------------------------------
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 do $$ begin
@@ -92,13 +99,42 @@ end $$;
 
 select throws_ok(
   $$ update public.employee_job_history set position = 'X' where employee_id = '50000000-0000-0000-0000-0000000000c1' $$,
-  '42501', null, 'B19: with huma.job_history_internal=on a direct update of the history is still denied');
+  '42501', null, 'B19: authenticated has no UPDATE on the history, even with huma.job_history_internal=on');
 select throws_ok(
   $$ delete from public.employee_job_history where employee_id = '50000000-0000-0000-0000-0000000000c1' $$,
-  '42501', null, 'B19: with the GUC set a direct delete of the history is still denied');
+  '42501', null, 'B19: authenticated has no DELETE on the history, even with the GUC on');
 select throws_ok(
-  $$ update public.employee_compensations set amount = amount where employee_id = '50000000-0000-0000-0000-0000000000c1' $$,
-  '42501', null, 'B19: with huma.compensation_reseal=on a direct update of salaries is still denied');
+  $$ update public.employee_compensations set amount = 'v1.1.AAAAAAAAAAAAAAAA.' || repeat('D', 22)
+     where id = '60000000-0000-0000-0000-0000000000c1' $$,
+  '42501', null, 'B19: authenticated has no UPDATE on salaries, even with huma.compensation_reseal=on');
+
+-- ---------------------------------------------------------------------------
+-- B19: the guard triggers, exercised by a session that has table privileges (owner). With the
+-- GUCs off, forbidden changes are rejected by the trigger itself (not by a missing GRANT).
+-- ---------------------------------------------------------------------------
+reset role;
+do $$ begin
+  perform set_config('huma.job_history_internal', '', true);
+  perform set_config('huma.compensation_reseal', '', true);
+end $$;
+
+select is((select count(*)::int from public.employee_job_history
+  where employee_id = '50000000-0000-0000-0000-0000000000c1' and kind = 'baseline'),
+  1, 'B19: the employee insert created the baseline row');
+select throws_ok(
+  $$ update public.employee_job_history set position = 'X'
+     where employee_id = '50000000-0000-0000-0000-0000000000c1' and kind = 'baseline' $$,
+  '42501', 'employee_job_history is append-only', 'B19 guard: changing the baseline without the GUC is rejected');
+select throws_ok(
+  $$ delete from public.employee_job_history where employee_id = '50000000-0000-0000-0000-0000000000c1' $$,
+  '42501', 'employee_job_history is append-only', 'B19 guard: deleting history rows is rejected');
+select throws_ok(
+  $$ update public.employee_compensations set amount = 'v1.1.AAAAAAAAAAAAAAAA.' || repeat('D', 22)
+     where id = '60000000-0000-0000-0000-0000000000c1' $$,
+  '42501', 'employee_compensations is append-only', 'B19 guard: changing a salary amount without the reseal GUC is rejected');
+select throws_ok(
+  $$ delete from public.employee_compensations where id = '60000000-0000-0000-0000-0000000000c1' $$,
+  '42501', 'employee_compensations is append-only', 'B19 guard: deleting a salary row is rejected');
 
 reset role;
 select ok(
