@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
 import { PublicLinkField } from "@/components/recruiting/public-link";
+import { RecruitingApiSection } from "@/components/settings/recruiting-api-section";
 import { SaveBar } from "@/components/recruiting/recruiting-ui";
 import { careersPath } from "@/lib/recruiting/public-links";
 import {
@@ -83,6 +84,7 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
     <div className="space-y-8">
       <GeneralSettings key={formKey(settings.data)} orgId={orgId} initial={settings.data} />
       <RejectionReasonsEditor orgId={orgId} />
+      <RecruitingApiSection orgId={orgId} />
       <DataRequests orgId={orgId} />
     </div>,
   );
