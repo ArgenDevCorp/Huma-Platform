@@ -2,7 +2,7 @@
 -- stage, area and owner of the vacancy, and the suggested pipeline created with it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(50);
+select plan(57);
 
 insert into public.organizations (id, name, slug, timezone) values
   ('10000000-0000-4000-8000-0000000cd001', 'Deferred QA', 'ats-deferred', 'UTC'),
@@ -36,10 +36,10 @@ insert into public.departments (id, organization_id, name, archived_at) values
   ('81000000-0000-4000-8000-0000000cd003', '10000000-0000-4000-8000-0000000cd001', 'Archivo', now());
 
 -- a. Portal enabled ----------------------------------------------------------------------------
-select is(public.recruiting_public_portal_enabled('ats-deferred'), true,
-  'an enabled portal without postings is reported as enabled');
-select is(public.recruiting_public_portal_enabled('ats-deferred-off'), false, 'a disabled portal is not');
-select is(public.recruiting_public_portal_enabled('nobody-here'), false, 'nor an unknown company');
+select is(public.recruiting_public_portal_enabled('ats-deferred'), 'Deferred QA',
+  'an enabled portal without postings is reported with the company name');
+select is(public.recruiting_public_portal_enabled('ats-deferred-off'), null, 'a disabled portal is not');
+select is(public.recruiting_public_portal_enabled('nobody-here'), null, 'nor an unknown company');
 select is(has_function_privilege('anon', 'public.recruiting_public_portal_enabled(text)', 'execute'), false,
   'anonymous callers cannot ask directly');
 select is(has_function_privilege('authenticated', 'public.recruiting_public_portal_enabled(text)', 'execute'), false,
@@ -198,6 +198,36 @@ select is(
 select is((select public_apply_paused_until from private.recruiting_settings
   where organization_id = '10000000-0000-4000-8000-0000000cd004'), null, 'the address cap does not pause the company');
 
+-- The daily company cap pauses until 00:00 UTC (when the cap resets), once per UTC day.
+-- (Called by the server with the service role: no signed-in member of this company.)
+set local request.jwt.claims = '{"role":"service_role"}';
+insert into public.email_outbox (organization_id, kind, recipient_type, to_address, status, sent_at, idempotency_key, created_at)
+select '10000000-0000-4000-8000-0000000cd004', 'recruiting_apply_verification', 'invitee',
+  'cap' || g || '@qa.huma-test.ar', 'sent', now(), 'ats-deferred-cap-' || g,
+  date_trunc('day', now() at time zone 'utc') at time zone 'utc'
+from generate_series(1, 300) g;
+select is(public.recruiting_capture_public_application_with_mail('ats-deferred-address', 'publica',
+  gen_random_uuid(), repeat('c', 64), 'Cora', 'Dos', 'cora@qa.huma-test.ar', 1, 1, true, '{}', repeat('c', 22)) ->> 'status',
+  'rate_limited', 'the daily company cap refuses');
+select is((select (public_apply_paused_until, public_apply_pause_reason) from private.recruiting_settings
+  where organization_id = '10000000-0000-4000-8000-0000000cd004'),
+  (date_trunc('day', now() at time zone 'utc') at time zone 'utc' + interval '1 day', 'daily_cap'::text),
+  'and pauses until 00:00 UTC, not into the next day');
+select is((select metadata ->> 'reason' from public.audit_log
+  where organization_id = '10000000-0000-4000-8000-0000000cd004' and action = 'recruiting.public_apply.paused'),
+  'daily_cap', 'with its reason audited');
+update private.recruiting_settings set public_apply_paused_until = now() - interval '1 second'
+  where organization_id = '10000000-0000-4000-8000-0000000cd004';
+select is(public.recruiting_capture_public_application_with_mail('ats-deferred-address', 'publica',
+  gen_random_uuid(), repeat('b', 64), 'Beto', 'Dos', 'beto@qa.huma-test.ar', 1, 1, true, '{}', repeat('b', 22)) ->> 'status',
+  'rate_limited', 'if that pause ends early the cap still refuses');
+select is((select public_apply_paused_until < now() from private.recruiting_settings
+  where organization_id = '10000000-0000-4000-8000-0000000cd004'), true, 'without pausing again');
+select is((select count(*) from public.audit_log
+  where organization_id = '10000000-0000-4000-8000-0000000cd004' and action = 'recruiting.public_apply.paused'),
+  1::bigint, 'nor auditing (or alerting) twice the same day');
+set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000cd002","role":"authenticated"}';
+
 -- Many senders: the rolling threshold (150 an hour) trips the pause.
 insert into public.email_outbox (organization_id, kind, recipient_type, to_address, status, sent_at, idempotency_key, created_at)
 select '10000000-0000-4000-8000-0000000cd001', 'recruiting_apply_verification', 'invitee',
@@ -234,6 +264,8 @@ select throws_ok($$select public.recruiting_resume_public_apply('10000000-0000-4
 set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000cd001","role":"authenticated"}';
 select is(public.recruiting_settings_view('10000000-0000-4000-8000-0000000cd001') ->> 'publicApplyPausedUntil' is not null,
   true, 'the settings show the pause');
+select is(public.recruiting_settings_view('10000000-0000-4000-8000-0000000cd001') ->> 'publicApplyPauseReason',
+  'rolling', 'and its reason');
 select is(public.recruiting_resume_public_apply('10000000-0000-4000-8000-0000000cd001') -> 'publicApplyPausedUntil',
   'null'::jsonb, 'the owner resumes them');
 reset role;

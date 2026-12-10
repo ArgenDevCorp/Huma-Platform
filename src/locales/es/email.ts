@@ -50,7 +50,9 @@ export default {
     body: "Las postulaciones desde el portal de empleos quedaron en pausa hasta el {date} porque llegó un volumen inusual de solicitudes de verificación. Las postulaciones ya confirmadas no se ven afectadas.",
     bodyNoDate:
       "Las postulaciones desde el portal de empleos quedaron en pausa porque llegó un volumen inusual de solicitudes de verificación. Las postulaciones ya confirmadas no se ven afectadas.",
-    next: "Si el volumen era esperable (por ejemplo, una búsqueda muy difundida), podés reanudarlas desde Configuración → Selección. Si no, se reanudan solas al terminar la pausa.",
+    next: "Si el volumen era esperable (por ejemplo, una búsqueda muy difundida), podés reanudarlas desde Ajustes → Selección. Si no, se reanudan solas al terminar la pausa.",
+    nextDailyCap:
+      "Se alcanzó el máximo diario de solicitudes de verificación: se reanudan solas al terminar la pausa, cuando se renueva el cupo del día.",
     cta: "Revisar Selección",
   },
   recruitingRejection: {

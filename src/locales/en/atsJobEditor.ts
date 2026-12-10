@@ -73,7 +73,7 @@ export const atsJobEditor = {
   departmentEmpty: "There are no areas yet: owners and admins add them in Settings → Structure.",
   departmentFailed: "We couldn't load the areas.",
   ownerHint:
-    "Who leads the search. Someone on the vacancy team or an owner/admin; it grants no access by itself.",
+    "Who leads the search. Pick someone on the vacancy team (to pick an owner or admin, add them to the team first). It grants no access by itself.",
   ownerOnCreate: "You will be the hiring lead; you can change it after creating the vacancy.",
   locationNone: "No location",
   locationHint: "Shown on the public posting and in the interview invitation.",

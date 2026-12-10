@@ -48,10 +48,13 @@ async function loadPostings(data: PostingsInput, withPortal: boolean) {
   });
   if (error) throw new Error("Unable to load career postings");
   const jobs = posting.array().parse(rows ?? []);
-  if (!withPortal || jobs.length) return { enabled: jobs.length > 0, jobs };
+  if (!withPortal || jobs.length)
+    return { enabled: jobs.length > 0, company: jobs[0]?.org_name ?? null, jobs };
+  // Enabled portal without postings: the company name (null when unknown or disabled).
   const portal = await db.rpc("recruiting_public_portal_enabled", { p_org_slug: data.orgSlug });
   if (portal.error) throw new Error("Unable to load career postings");
-  return { enabled: portal.data === true, jobs };
+  const company = typeof portal.data === "string" ? portal.data : null;
+  return { enabled: company !== null, company, jobs };
 }
 
 /**
@@ -75,6 +78,6 @@ export const getCareersPortal = createServerFn({ method: "GET" })
     return parsed.success ? parsed.data : null;
   })
   .handler(async ({ data }) => {
-    if (!data || data.orgSlug === "confirm") return { enabled: false, jobs: [] };
+    if (!data || data.orgSlug === "confirm") return { enabled: false, company: null, jobs: [] };
     return loadPostings(data, true);
   });

@@ -9,17 +9,16 @@
 -- g. The suggested pipeline is created with the vacancy, in one command.
 
 -- ---------------------------------------------------------------------------------------------
--- a. Portal enabled (no posting data, service role only: the server rate limits the read).
+-- a. Portal enabled: the company name when it is, null otherwise (no posting data; service role
+--    only: the server rate limits the read). The name is the same one the postings show.
 -- ---------------------------------------------------------------------------------------------
 create function public.recruiting_public_portal_enabled(p_org_slug text)
-returns boolean
+returns text
 language sql stable security definer set search_path = ''
 as $$
-  select exists (
-    select 1 from public.organizations o
-    join private.recruiting_settings s on s.organization_id = o.id
-    where o.slug = p_org_slug and s.enabled and s.public_careers_enabled
-  );
+  select o.name from public.organizations o
+  join private.recruiting_settings s on s.organization_id = o.id
+  where o.slug = p_org_slug and s.enabled and s.public_careers_enabled;
 $$;
 revoke all on function public.recruiting_public_portal_enabled(text) from public, anon, authenticated;
 grant execute on function public.recruiting_public_portal_enabled(text) to service_role;
@@ -30,7 +29,12 @@ grant execute on function public.recruiting_public_portal_enabled(text) to servi
 alter table private.recruiting_settings
   add column public_apply_paused_until timestamptz,
   -- Mails before a manual resume do not count toward the rolling threshold again.
-  add column public_apply_resumed_at timestamptz;
+  add column public_apply_resumed_at timestamptz,
+  -- Last trip: when and why ('rolling' or 'daily_cap'), for the settings banner and so the daily
+  -- cap trips (and alerts) at most once per UTC day.
+  add column public_apply_paused_at timestamptz,
+  add column public_apply_pause_reason text
+    constraint recruiting_settings_pause_reason_check check (public_apply_pause_reason in ('rolling', 'daily_cap'));
 
 -- Rolling window and threshold per organization (above the per-posting daily cap of 100, so one
 -- busy posting alone never pauses the company) and how long the pause lasts. Not exposed.
@@ -42,7 +46,8 @@ revoke all on function private.recruiting_apply_abuse_policy() from public, anon
 
 -- Trips the pause once (a running pause is not extended), audits it and alerts owners/admins in
 -- the app (module admin: members cannot hold it) and by mail. A mail that cannot be queued never
--- undoes the pause.
+-- undoes the pause. The daily cap refuses until 00:00 UTC anyway, so its pause lasts exactly
+-- that long: it never spills into the next day nor expires (and re-trips) the same day.
 create function private.recruiting_pause_public_apply(p_org uuid, p_reason text)
 returns void
 language plpgsql volatile security definer set search_path = ''
@@ -52,7 +57,13 @@ declare
   v_member record;
 begin
   update private.recruiting_settings s
-     set public_apply_paused_until = now() + make_interval(secs => (select pause_seconds from private.recruiting_apply_abuse_policy()))
+     set public_apply_paused_until = case
+           when p_reason = 'daily_cap'
+             then date_trunc('day', now() at time zone 'utc') at time zone 'utc' + interval '1 day'
+           else now() + make_interval(secs => (select pause_seconds from private.recruiting_apply_abuse_policy()))
+         end,
+         public_apply_paused_at = now(),
+         public_apply_pause_reason = p_reason
    where s.organization_id = p_org
      and (s.public_apply_paused_until is null or s.public_apply_paused_until <= now())
   returning s.public_apply_paused_until into v_until;
@@ -69,7 +80,8 @@ begin
   loop
     begin
       perform private.email_enqueue(p_org, 'recruiting_apply_paused', null, null, 'member',
-        v_member.user_id, v_member.email, jsonb_build_object('pausedUntil', v_until), null, null, null,
+        v_member.user_id, v_member.email, jsonb_build_object('pausedUntil', v_until, 'reason', p_reason),
+        null, null, null,
         'recruiting.apply_paused:' || p_org || ':' || floor(extract(epoch from v_until))::bigint
           || ':' || v_member.user_id, false);
     exception when raise_exception then
@@ -126,11 +138,14 @@ begin
       where o.organization_id = v_capture.organization_id and o.created_at >= v_day
         and o.kind = 'recruiting_apply_verification'
         and o.status in ('queued', 'sending', 'sent', 'failed')) >= v_caps.per_org then
-    -- The cap still refuses after a manual resume, but does not pause (and alert) again the
-    -- same UTC day: the owner already decided to reopen.
+    -- The cap pauses (and alerts) once per UTC day: not again after a manual resume (the owner
+    -- already decided to reopen) nor after an earlier daily-cap pause that day.
     raise exception 'email_quota_exceeded' using errcode = 'P0001',
       detail = v_capture.organization_id::text,
-      hint = case when v_settings.public_apply_resumed_at >= v_day then 'recruiting_apply_cap'
+      hint = case when v_settings.public_apply_resumed_at >= v_day
+                    or (v_settings.public_apply_pause_reason = 'daily_cap'
+                        and v_settings.public_apply_paused_at >= v_day)
+                  then 'recruiting_apply_cap'
                   else 'recruiting_apply_trip:daily_cap' end;
   end if;
   if (select count(*) from private.recruiting_public_capture_mail m
@@ -229,7 +244,8 @@ exception when raise_exception then
 end;
 $$;
 
--- Owners/admins see the pause in Configuración → Selección and can resume it.
+-- Owners/admins see the pause in Ajustes → Selección (with its reason, and the company time zone
+-- for its end) and can resume it.
 create or replace function public.recruiting_settings_view(p_org uuid)
 returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -243,6 +259,8 @@ begin
       'publicCareersEnabled', coalesce(s.public_careers_enabled, false),
       'publicApplyEnabled', coalesce(s.public_apply_enabled, false),
       'publicApplyPausedUntil', case when s.public_apply_paused_until > now() then s.public_apply_paused_until end,
+      'publicApplyPauseReason', case when s.public_apply_paused_until > now() then s.public_apply_pause_reason end,
+      'timezone', o.timezone,
       'rejectionMailEnabled', coalesce(s.rejection_mail_enabled, false),
       'retentionDays', s.retention_days,
       'defaultRetentionDays', private.recruiting_default_retention_days(),

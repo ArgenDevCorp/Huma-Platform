@@ -50,6 +50,8 @@ export default {
     bodyNoDate:
       "Applications from the careers portal are paused after an unusual volume of verification requests. Applications already confirmed are not affected.",
     next: "If the volume was expected (for example, a widely shared posting), you can resume them from Settings → Recruiting. Otherwise they resume on their own when the pause ends.",
+    nextDailyCap:
+      "The daily limit of verification requests was reached: they resume on their own when the pause ends, as the daily allowance renews.",
     cta: "Review Recruiting",
   },
   recruitingRejection: {

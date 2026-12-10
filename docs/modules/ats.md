@@ -126,7 +126,7 @@ aplican al instante y también confirman con toast.
   etapa y estado (`active`, `rejected`, `hired`).
 - **Días en la etapa** en la lista (columna "En la etapa"), las tarjetas del tablero y mobile.
   Sale de `recruiting_applications.stage_entered_at`, que un trigger actualiza al cambiar de
-  etapa; se cuenta por día calendario en la zona de la empresa.
+  etapa; se cuenta por día calendario en la zona horaria del navegador.
 - En una vacante cerrada o archivada, las postulaciones activas llevan el badge "Sin resolver".
 - "Agregar postulante" carga a alguien a mano. No se reutiliza un candidato que solo figura en
   vacantes que vos no ves, y la respuesta no lo revela. La fuente se elige en este diálogo.
@@ -186,12 +186,16 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 - **Retención:** de 30 a 3650 días; si no se elige, 365.
 - **Pausa por abuso de la postulación pública:** si llega un volumen inusual de postulaciones
   (umbral móvil por empresa, o el tope diario de mails de verificación), la base pausa la
-  postulación pública unas horas, avisa a owners y admins (notificación en la app y mail
-  `recruiting_apply_paused`) y lo audita (`recruiting.public_apply.paused`). Mientras dure, el
-  portal responde el mismo "probá más tarde" que cualquier límite, sin revelar umbrales. Acá se
-  ve un banner con la hora de fin y "Reanudar postulaciones" (`recruiting_resume_public_apply`,
-  auditado como `recruiting.public_apply.resumed`); el conteo arranca de cero al reanudar. Los
-  umbrales viven en `private.recruiting_apply_abuse_policy()`.
+  postulación pública, avisa a owners y admins (notificación en la app y mail
+  `recruiting_apply_paused`, con fecha y hora de fin) y lo audita (`recruiting.public_apply.paused`,
+  con el motivo). Mientras dure, el portal responde el mismo "probá más tarde" que cualquier límite,
+  sin revelar umbrales. Acá se ve un banner con la hora de fin en la zona de la empresa.
+  - Por umbral móvil: la pausa dura unas horas y el banner ofrece "Reanudar postulaciones"
+    (`recruiting_resume_public_apply`, auditado como `recruiting.public_apply.resumed`); al
+    reanudar, el umbral móvil cuenta de cero.
+  - Por tope diario: la pausa dura hasta las 00:00 UTC, cuando se renueva el cupo, y el banner no
+    ofrece reanudar (el tope seguiría rechazando). Pausa y avisa una sola vez por día UTC.
+    Los umbrales viven en `private.recruiting_apply_abuse_policy()`.
 - **Motivos de rechazo:** una fila por motivo para renombrar, ordenar, desactivar o agregar. "Otro"
   no se puede desactivar.
 - **Pedidos de datos personales:** descargar o borrar todo lo de un correo (ver sección 4).
@@ -200,7 +204,8 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
 
 - `/careers/<empresa>`: avisos vigentes de la empresa con su cabecera y el pie "Con tecnología
   de HUMA". Si no hay avisos muestra el estado vacío "No hay vacantes abiertas" con HTTP 200
-  (`recruiting_public_portal_enabled` solo dice si el portal está prendido). Una empresa
+  con el nombre de la empresa en la cabecera y el título (`recruiting_public_portal_enabled`
+  devuelve solo ese nombre si el portal está prendido, o null). Una empresa
   inexistente, sin Selección o con el portal apagado sigue dando 404.
 - `/careers/<empresa>/<aviso>`: descripción del aviso (párrafos y listas a partir de texto
   plano), sede y fecha de cierre si las tiene, y "Postularme" (fijo en mobile). Las fechas se
@@ -339,7 +344,8 @@ calendario de entrevistas, vacantes y postulación pública).
 
 **Flags** (en `private.recruiting_settings`, por empresa): `enabled` (piloto, solo plataforma),
 `public_careers_enabled`, `public_apply_enabled`, `rejection_mail_enabled`, `retention_days` y
-`public_apply_paused_until` / `public_apply_resumed_at` (pausa por abuso).
+`public_apply_paused_until` / `public_apply_resumed_at` / `public_apply_paused_at` /
+`public_apply_pause_reason` (pausa por abuso).
 Además, el mail de entrevistas depende de `private.recruiting_interview_mail_settings` (se
 configura en Configuración → Selección) y la
 postulación pública de la configuración de Turnstile del entorno.

@@ -106,6 +106,33 @@ function formatDate(iso: string | null, lang: "es" | "en", timeZone: string | nu
   }
 }
 
+/** Date and time with the zone named: the abuse pause lasts hours, not days. */
+function formatDateTime(iso: string | null, lang: "es" | "en", timeZone: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const options: Intl.DateTimeFormatOptions = {
+    dateStyle: "long",
+    timeStyle: "short",
+    ...(lang === "es" ? { hourCycle: "h23" as const } : {}),
+    timeZone: timeZone ?? "America/Argentina/Buenos_Aires",
+  };
+  try {
+    const formatted = new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", options).format(
+      date,
+    );
+    const zone = new Intl.DateTimeFormat("en-US", {
+      timeZone: options.timeZone,
+      timeZoneName: "short",
+    })
+      .formatToParts(date)
+      .find((part) => part.type === "timeZoneName")?.value;
+    return zone ? `${formatted} (${zone})` : formatted;
+  } catch {
+    return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  }
+}
+
 function textToHtml(text: string): string {
   return text
     .replace(/\r\n?/g, "\n")
@@ -196,7 +223,7 @@ function systemParts(
     }
     case "recruiting_apply_paused": {
       // Owners/admins: public applications paused by the abuse protection. No thresholds.
-      const until = formatDate(str(ctx.params.pausedUntil) || null, lang, tz);
+      const until = formatDateTime(str(ctx.params.pausedUntil) || null, lang, tz);
       return {
         subject: interpolate(c.recruitingApplyPaused.subject, { company }),
         greeting: true,
@@ -204,7 +231,9 @@ function systemParts(
           until
             ? interpolate(c.recruitingApplyPaused.body, { date: until })
             : c.recruitingApplyPaused.bodyNoDate,
-          c.recruitingApplyPaused.next,
+          str(ctx.params.reason) === "daily_cap"
+            ? c.recruitingApplyPaused.nextDailyCap
+            : c.recruitingApplyPaused.next,
         ],
         cta: {
           label: c.recruitingApplyPaused.cta,

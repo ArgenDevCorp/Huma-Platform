@@ -11,13 +11,13 @@ export const Route = createFileRoute("/careers/$orgSlug/")({
     // 404 only for an unknown or disabled company; an enabled portal without postings is a
     // normal page (200) with the empty state.
     if (!portal.enabled) throw notFound();
-    return portal.jobs;
+    return { jobs: portal.jobs, company: portal.company };
   },
   head: ({ loaderData }) => ({
     meta: [
       {
-        title: loaderData?.length
-          ? `${translate("ats.careers.openings")} · ${loaderData[0].org_name}`
+        title: loaderData?.company
+          ? `${translate("ats.careers.openings")} · ${loaderData.company}`
           : translate("ats.careers.portal"),
       },
     ],
@@ -26,10 +26,10 @@ export const Route = createFileRoute("/careers/$orgSlug/")({
   notFoundComponent: () => <CareersNotFound />,
 });
 
-function CareersEmpty() {
+function CareersEmpty({ company }: { company?: string }) {
   const { t } = useT();
   return (
-    <CareersShell>
+    <CareersShell company={company}>
       <div className="mx-auto max-w-md space-y-3 py-16 text-center">
         <h1 className="text-2xl font-semibold">{t("atsUi.careers.emptyTitle")}</h1>
         <p className="text-muted-foreground">{t("atsUi.careers.emptyBody")}</p>
@@ -39,13 +39,13 @@ function CareersEmpty() {
 }
 
 function CareerPostings() {
-  const jobs = Route.useLoaderData();
+  const { jobs, company } = Route.useLoaderData();
   const { orgSlug } = Route.useParams();
   const { t, lang } = useT();
-  if (!jobs.length) return <CareersEmpty />;
+  if (!jobs.length) return <CareersEmpty company={company ?? undefined} />;
   const date = (iso: string, timeZone: string) => formatPostingDate(new Date(iso), lang, timeZone);
   return (
-    <CareersShell company={jobs[0]?.org_name}>
+    <CareersShell company={company ?? jobs[0]?.org_name}>
       <h1 className="text-3xl font-semibold sm:text-4xl">{t("ats.careers.openings")}</h1>
       <ul className="mt-8 grid gap-3">
         {jobs.map((job) => (

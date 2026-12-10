@@ -832,6 +832,19 @@ export function JobDataSection({
                         labels.locationNone}
                     </dd>
                   </div>
+                  <div>
+                    <dt className="text-muted-foreground">{labels.department}</dt>
+                    <dd>
+                      {conflict.job.departmentId
+                        ? (departments?.find((option) => option.id === conflict.job.departmentId)
+                            ?.label ?? labels.unknown)
+                        : labels.departmentNone}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">{labels.owner}</dt>
+                    <dd>{conflict.ownerName ?? labels.unknown}</dd>
+                  </div>
                 </dl>
               </details>
               {onReviewConflict && editable && (

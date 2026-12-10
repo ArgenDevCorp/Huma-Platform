@@ -9,6 +9,10 @@ export const recruitingSettingsSchema = z.object({
   publicApplyEnabled: z.boolean(),
   /** Set while the abuse protection keeps public applications paused. */
   publicApplyPausedUntil: z.string().nullable().default(null),
+  /** Why: an unusual volume ("rolling") or the daily mail cap, which reopens at 00:00 UTC. */
+  publicApplyPauseReason: z.enum(["rolling", "daily_cap"]).nullable().catch(null).default(null),
+  /** Company time zone (IANA), to show when the pause ends. */
+  timezone: z.string().nullable().default(null),
   rejectionMailEnabled: z.boolean(),
   retentionDays: z.number().int().nullable(),
   defaultRetentionDays: z.number().int(),

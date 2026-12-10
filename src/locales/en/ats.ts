@@ -159,6 +159,8 @@ export default {
     retentionInvalid: "Enter a number of days from 30 to 3650, or leave it empty.",
     applyPaused:
       "Applications from the careers portal are paused until {date} after an unusual volume of requests. If you expected it, you can resume them now.",
+    applyPausedDailyCap:
+      "Applications from the careers portal are paused because the daily limit of verification requests was reached. They resume on their own at {date}, when the daily allowance renews.",
     applyResume: "Resume applications",
     applyResumed: "Applications resumed.",
     saveError: "The changes could not be saved. Try again.",
@@ -173,7 +175,6 @@ export default {
     addReason: "Add reason",
     reasonsHint:
       'You can rename HUMA\'s reasons, reorder and deactivate them. "Other" is always available.',
-    saveReasons: "Save reasons",
     pilotOff:
       "Recruiting is off for the company. Its data is kept until the retention period ends: you can still answer access or deletion requests.",
   },

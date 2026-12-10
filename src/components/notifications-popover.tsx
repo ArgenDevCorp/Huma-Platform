@@ -68,6 +68,7 @@ const SERVER_KINDS: Record<
     n: OrgNotificationRow,
     name: string,
     t: (key: string, vars?: Record<string, string | number>) => string,
+    lang: Lang,
   ) => Pick<Notif, "icon" | "title" | "body" | "to">
 > = {
   preboarding_submitted: (n, name, t) => {
@@ -130,12 +131,15 @@ const SERVER_KINDS: Record<
     to: "/dashboard/onboarding-health",
   }),
   // ATS: owners/admins only (module admin). Never says which threshold tripped.
-  recruiting_apply_paused: (n, _name, t) => ({
+  recruiting_apply_paused: (n, _name, t, lang) => ({
     icon: ShieldAlert,
     title: t("shell.notifications.recruitingApplyPausedTitle"),
     body: n.params.pausedUntil
       ? t("shell.notifications.recruitingApplyPausedBody", {
-          date: new Date(n.params.pausedUntil).toLocaleString(),
+          date: new Date(n.params.pausedUntil).toLocaleString(
+            translate("payroll.locale", undefined, lang),
+            { dateStyle: "short", timeStyle: "short" },
+          ),
         })
       : t("shell.notifications.recruitingApplyPausedBodyNoDate"),
     to: "/dashboard/settings#recruiting",
@@ -151,7 +155,7 @@ function serverNotif(
   return {
     id: n.id,
     origin: "server",
-    ...SERVER_KINDS[n.kind](n, name, t),
+    ...SERVER_KINDS[n.kind](n, name, t, lang),
     time: formatWhen(n.createdAt, lang, t),
     read: n.read,
   };
