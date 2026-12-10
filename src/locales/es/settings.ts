@@ -4,6 +4,63 @@ export default {
     description: "Idioma, logos y preferencias de tu espacio de trabajo en HUMA.",
   },
   title: "AJUSTES",
+  nav: {
+    label: "Secciones de ajustes",
+    personal: "Personal",
+    company: "Empresa",
+    modules: "Módulos",
+  },
+  groups: {
+    preferences: {
+      title: "Preferencias",
+      description: "Apariencia, idioma y orden del menú. Se guardan en este navegador.",
+    },
+    company: {
+      title: "Empresa",
+      description:
+        "Identidad, región, datos fiscales y contacto de la empresa. Solo owners y administradores pueden cambiarlos.",
+    },
+    structure: {
+      title: "Estructura",
+      description: "Áreas y sedes que se usan en las altas, en los legajos y en Selección.",
+    },
+    calendar: {
+      title: "Calendario laboral",
+      description:
+        "Feriados, regiones y convenios: definen los días hábiles y los saldos de vacaciones.",
+    },
+    notifications: {
+      title: "Avisos automáticos",
+      description:
+        "Mails que HUMA envía solo según la fecha: saludos, recordatorios y alertas a líderes.",
+    },
+    absences: {
+      title: "Ausencias",
+      description:
+        "Tipos de ausencia, aprobaciones y delegaciones, reglas de cobertura y bloqueos.",
+    },
+    onboarding: {
+      title: "Onboarding",
+      description: "Kit del buddy y pulsos de los primeros meses.",
+    },
+    recruiting: {
+      title: "Selección",
+      description:
+        "Portal de empleos, postulaciones públicas, correos a candidatos, retención, motivos de rechazo, API y pedidos de datos.",
+      inactive:
+        "Selección no está activa en esta empresa y no quedan datos para gestionar. Cuando se active, la configurás desde acá.",
+      loadError: "No pudimos cargar la configuración de Selección.",
+    },
+  },
+  configure: "Configurar",
+  configureModule: "Configurar {module}",
+  onThisPage: "En esta página",
+  retry: "Reintentar",
+  preferences: {
+    securityHint:
+      "La contraseña, la verificación en dos pasos, las passkeys y las sesiones abiertas están en",
+    securityLink: "Mi cuenta",
+  },
   menuItems: {
     people: "Personas",
     overview: "Inicio",
@@ -38,6 +95,7 @@ export default {
       "Arrastrá los ítems para reordenar el menú lateral y usá el interruptor para mostrar u ocultar cada sección.",
     enableSection: "Activar sección",
     disableSection: "Desactivar sección",
+    alwaysVisible: "Ajustes siempre queda en el menú.",
     restoreOrder: "Restaurar orden",
   },
   company: {

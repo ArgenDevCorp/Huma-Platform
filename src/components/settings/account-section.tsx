@@ -52,6 +52,10 @@ const MENU_LABEL_KEYS = {
 const THEME_KEY = "huma-theme";
 const ORDER_KEY = "huma-menu-order";
 
+/** Always in the menu: "Ajustes" holds these preferences (an older saved order may hide it). */
+const LOCKED_ITEM = "settings";
+const isOff = (it: MenuItem) => it.enabled === false && it.id !== LOCKED_ITEM;
+
 function useLocal<T>(key: string, initial: T, migrate?: (v: T) => T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(initial);
   useEffect(() => {
@@ -96,8 +100,10 @@ export function AccountSection() {
     set_order(next);
   };
   const set_order = (v: MenuItem[]) => setOrder(v);
-  const toggleItem = (id: string) =>
+  const toggleItem = (id: string) => {
+    if (id === LOCKED_ITEM) return;
     setOrder(order.map((o) => (o.id === id ? { ...o, enabled: !o.enabled } : o)));
+  };
 
   // Simple drag & drop with HTML5
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -205,7 +211,7 @@ export function AccountSection() {
                 <span
                   className={cn(
                     "text-sm font-medium flex-1",
-                    it.enabled === false && "text-muted-foreground line-through",
+                    isOff(it) && "text-muted-foreground line-through",
                   )}
                 >
                   {it.id in MENU_LABEL_KEYS
@@ -218,20 +224,25 @@ export function AccountSection() {
                 <button
                   type="button"
                   onClick={() => toggleItem(it.id)}
+                  // Ajustes cannot be hidden: it is the way back to these preferences.
+                  disabled={it.id === LOCKED_ITEM}
+                  title={it.id === LOCKED_ITEM ? t("settings.menu.alwaysVisible") : undefined}
                   aria-label={
-                    it.enabled === false
-                      ? t("settings.menu.enableSection")
-                      : t("settings.menu.disableSection")
+                    it.id === LOCKED_ITEM
+                      ? t("settings.menu.alwaysVisible")
+                      : isOff(it)
+                        ? t("settings.menu.enableSection")
+                        : t("settings.menu.disableSection")
                   }
                   className={cn(
-                    "relative h-5 w-9 shrink-0 rounded-full transition-colors",
-                    it.enabled === false ? "bg-muted-foreground/30" : "bg-primary",
+                    "relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                    isOff(it) ? "bg-muted-foreground/30" : "bg-primary",
                   )}
                 >
                   <span
                     className={cn(
                       "absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-all",
-                      it.enabled === false ? "left-0.5" : "left-[1.125rem]",
+                      isOff(it) ? "left-0.5" : "left-[1.125rem]",
                     )}
                   />
                 </button>

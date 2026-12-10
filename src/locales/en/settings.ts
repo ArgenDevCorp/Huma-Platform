@@ -4,6 +4,61 @@ export default {
     description: "Language, logos and preferences for your HUMA workspace.",
   },
   title: "SETTINGS",
+  nav: {
+    label: "Settings sections",
+    personal: "Personal",
+    company: "Company",
+    modules: "Modules",
+  },
+  groups: {
+    preferences: {
+      title: "Preferences",
+      description: "Appearance, language and menu order. Saved in this browser.",
+    },
+    company: {
+      title: "Company",
+      description:
+        "Company identity, region, tax and contact details. Only owners and administrators can change them.",
+    },
+    structure: {
+      title: "Structure",
+      description: "Areas and locations used in new hires, employee records and Recruiting.",
+    },
+    calendar: {
+      title: "Work calendar",
+      description:
+        "Holidays, regions and labor agreements: they set working days and vacation balances.",
+    },
+    notifications: {
+      title: "Automatic notices",
+      description:
+        "Emails HUMA sends on its own by date: greetings, reminders and alerts to leaders.",
+    },
+    absences: {
+      title: "Absences",
+      description: "Absence types, approvals and delegations, coverage rules and blackouts.",
+    },
+    onboarding: {
+      title: "Onboarding",
+      description: "Buddy kit and pulses for the first months.",
+    },
+    recruiting: {
+      title: "Recruiting",
+      description:
+        "Careers portal, public applications, candidate emails, retention, rejection reasons, API and data requests.",
+      inactive:
+        "Recruiting is not active for this company and there is no data left to manage. Once it is turned on, you set it up here.",
+      loadError: "We couldn't load the Recruiting settings.",
+    },
+  },
+  configure: "Configure",
+  configureModule: "Configure {module}",
+  onThisPage: "On this page",
+  retry: "Retry",
+  preferences: {
+    securityHint: "Your password, two-step verification, passkeys and open sessions are in",
+    securityLink: "My account",
+  },
   menuItems: {
     people: "People",
     overview: "Home",
@@ -38,6 +93,7 @@ export default {
       "Drag items to reorder the sidebar and use the switch to show or hide each section.",
     enableSection: "Enable section",
     disableSection: "Disable section",
+    alwaysVisible: "Settings always stays in the menu.",
     restoreOrder: "Restore default order",
   },
   company: {

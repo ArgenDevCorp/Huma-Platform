@@ -427,7 +427,7 @@ describe("recruiting mails (B12 review)", () => {
     );
     expect(out.subject).toBe("Pausamos las postulaciones del portal de Acme <b>SA</b>");
     expect(out.text).toContain("quedaron en pausa hasta el");
-    expect(out.text).toContain(`${APP}/dashboard/settings#recruiting`);
+    expect(out.text).toContain(`${APP}/dashboard/settings/recruiting`);
     expect(out.text).not.toMatch(/\b(150|300|100)\b/);
     // A pause of hours: the time and its zone, not just the day.
     expect(out.text).toContain("15:00");

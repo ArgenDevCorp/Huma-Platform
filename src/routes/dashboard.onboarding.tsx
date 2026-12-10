@@ -97,6 +97,7 @@ import {
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 
 export const Route = createFileRoute("/dashboard/onboarding")({
   head: () =>
@@ -943,10 +944,13 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
       <div className="space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageTitle>{t("onboarding.pageTitle")}</PageTitle>
-          {/* B20: onboarding health panel. */}
-          <Button asChild variant="outline" size="sm">
-            <Link to="/dashboard/onboarding-health">{t("onboardingHealth.openButton")}</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* B20: onboarding health panel. */}
+            <Button asChild variant="outline" size="sm">
+              <Link to="/dashboard/onboarding-health">{t("onboardingHealth.openButton")}</Link>
+            </Button>
+            <ModuleSettingsButton group="onboarding" />
+          </div>
         </div>
 
         {/* KPIs */}

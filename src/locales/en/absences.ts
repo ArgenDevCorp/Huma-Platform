@@ -197,7 +197,7 @@ export default {
     noPeriod: "No vacations for this period yet.",
     noAgreement: "Employment Contract Law",
     longSpan:
-      "The balance is computed from {year} ({count} periods). To speed it up, move the start year forward in Settings → Holidays and load opening balances.",
+      "The balance is computed from {year} ({count} periods). To speed it up, move the start year forward in Settings → Work calendar → Holidays and load opening balances.",
     status: { upcoming: "Upcoming", open: "Open", expired: "Closed" },
     page: "Page {page} of {pages}",
     prev: "Previous",

@@ -29,7 +29,8 @@ export function useSettingsGroups({ withRecruiting = true }: { withRecruiting?: 
     [role, access, recruiting?.enabled, recruiting?.hasData],
   );
   const byId = useMemo(
-    () => Object.fromEntries(groups.map((g) => [g.id, g])) as Record<SettingsGroupId, SettingsGroup>,
+    () =>
+      Object.fromEntries(groups.map((g) => [g.id, g])) as Record<SettingsGroupId, SettingsGroup>,
     [groups],
   );
   return { groups, byId, sections: groups[0].sections, role, isOrgAdmin, recruitingQuery };

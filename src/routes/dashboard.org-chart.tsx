@@ -31,6 +31,7 @@ import {
   type OrgForest,
 } from "@/lib/org-chart/tree";
 import type { OrgChartPerson } from "@/lib/org-chart/types";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 
 const PATH = "/dashboard/org-chart";
 
@@ -69,9 +70,12 @@ function OrgChartContent({ canOpen }: { canOpen: boolean }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <PageTitle>{t("orgChart.pageTitle")}</PageTitle>
-        <p className="mt-1 text-sm text-muted-foreground">{t("orgChart.subtitle")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <PageTitle>{t("orgChart.pageTitle")}</PageTitle>
+          <p className="mt-1 text-sm text-muted-foreground">{t("orgChart.subtitle")}</p>
+        </div>
+        <ModuleSettingsButton group="structure" />
       </div>
       {isPending ? (
         <Card className="p-8 text-center text-muted-foreground">{t("orgChart.loading")}</Card>

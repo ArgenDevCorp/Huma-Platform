@@ -183,8 +183,8 @@ const NAV_DEFAULT: NavItem[] = [
 const ORDER_KEY = "huma-menu-order";
 
 /**
- * Menu visibility (B9 T5): Inicio and Ajustes always (Ajustes has "Mi cuenta"; its Empresa
- * section checks the role itself), Administración only for owner/admin, every other module
+ * Menu visibility (B9 T5): Inicio and Ajustes always (its Preferencias group is for everyone;
+ * the other groups check access themselves), Administración only for owner/admin, every other module
  * unless its access is `none`. Only hides links: the server functions enforce access.
  */
 function isNavVisible(id: string, access: ModuleAccess, isOrgAdmin: boolean): boolean {
@@ -272,7 +272,8 @@ export function DashboardShell() {
           NavItem
         >;
         const next: NavItem[] = order
-          .filter((o) => o.enabled !== false)
+          // Ajustes cannot be hidden (it holds the menu preferences themselves).
+          .filter((o) => o.enabled !== false || o.id === "settings")
           .map((o) => byId[o.id])
           .filter(Boolean);
         NAV_DEFAULT.forEach((n) => {

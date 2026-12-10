@@ -64,6 +64,15 @@ import { Route as DashboardPeopleIndexRouteImport } from './routes/dashboard.peo
 import { Route as DashboardPeopleEmployeeIdRouteImport } from './routes/dashboard.people.$employeeId'
 import { Route as DashboardRecruitingIndexRouteImport } from './routes/dashboard.recruiting.index'
 import { Route as DashboardRecruitingInterviewsRouteImport } from './routes/dashboard.recruiting.interviews'
+import { Route as DashboardSettingsIndexRouteImport } from './routes/dashboard.settings.index'
+import { Route as DashboardSettingsAbsencesRouteImport } from './routes/dashboard.settings.absences'
+import { Route as DashboardSettingsCalendarRouteImport } from './routes/dashboard.settings.calendar'
+import { Route as DashboardSettingsCompanyRouteImport } from './routes/dashboard.settings.company'
+import { Route as DashboardSettingsNotificationsRouteImport } from './routes/dashboard.settings.notifications'
+import { Route as DashboardSettingsOnboardingRouteImport } from './routes/dashboard.settings.onboarding'
+import { Route as DashboardSettingsPreferencesRouteImport } from './routes/dashboard.settings.preferences'
+import { Route as DashboardSettingsRecruitingRouteImport } from './routes/dashboard.settings.recruiting'
+import { Route as DashboardSettingsStructureRouteImport } from './routes/dashboard.settings.structure'
 import { Route as ApiV1ApplicationsApplicationIdRouteImport } from './routes/api.v1.applications.$applicationId'
 import { Route as ApiV1CandidatesCandidateIdRouteImport } from './routes/api.v1.candidates.$candidateId'
 import { Route as ApiV1JobsJobIdRouteImport } from './routes/api.v1.jobs.$jobId'
@@ -359,6 +368,59 @@ const DashboardRecruitingInterviewsRoute =
     path: '/recruiting/interviews',
     getParentRoute: () => DashboardRoute,
   } as any)
+const DashboardSettingsIndexRoute = DashboardSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardSettingsRoute,
+} as any)
+const DashboardSettingsAbsencesRoute =
+  DashboardSettingsAbsencesRouteImport.update({
+    id: '/absences',
+    path: '/absences',
+    getParentRoute: () => DashboardSettingsRoute,
+  } as any)
+const DashboardSettingsCalendarRoute =
+  DashboardSettingsCalendarRouteImport.update({
+    id: '/calendar',
+    path: '/calendar',
+    getParentRoute: () => DashboardSettingsRoute,
+  } as any)
+const DashboardSettingsCompanyRoute =
+  DashboardSettingsCompanyRouteImport.update({
+    id: '/company',
+    path: '/company',
+    getParentRoute: () => DashboardSettingsRoute,
+  } as any)
+const DashboardSettingsNotificationsRoute =
+  DashboardSettingsNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => DashboardSettingsRoute,
+  } as any)
+const DashboardSettingsOnboardingRoute =
+  DashboardSettingsOnboardingRouteImport.update({
+    id: '/onboarding',
+    path: '/onboarding',
+    getParentRoute: () => DashboardSettingsRoute,
+  } as any)
+const DashboardSettingsPreferencesRoute =
+  DashboardSettingsPreferencesRouteImport.update({
+    id: '/preferences',
+    path: '/preferences',
+    getParentRoute: () => DashboardSettingsRoute,
+  } as any)
+const DashboardSettingsRecruitingRoute =
+  DashboardSettingsRecruitingRouteImport.update({
+    id: '/recruiting',
+    path: '/recruiting',
+    getParentRoute: () => DashboardSettingsRoute,
+  } as any)
+const DashboardSettingsStructureRoute =
+  DashboardSettingsStructureRouteImport.update({
+    id: '/structure',
+    path: '/structure',
+    getParentRoute: () => DashboardSettingsRoute,
+  } as any)
 const ApiV1ApplicationsApplicationIdRoute =
   ApiV1ApplicationsApplicationIdRouteImport.update({
     id: '/$applicationId',
@@ -458,7 +520,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/platform': typeof DashboardPlatformRoute
   '/dashboard/records': typeof DashboardRecordsRoute
-  '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/settings': typeof DashboardSettingsRouteWithChildren
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
@@ -483,10 +545,19 @@ export interface FileRoutesByFullPath {
   '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
   '/dashboard/recruiting/interviews': typeof DashboardRecruitingInterviewsRoute
+  '/dashboard/settings/absences': typeof DashboardSettingsAbsencesRoute
+  '/dashboard/settings/calendar': typeof DashboardSettingsCalendarRoute
+  '/dashboard/settings/company': typeof DashboardSettingsCompanyRoute
+  '/dashboard/settings/notifications': typeof DashboardSettingsNotificationsRoute
+  '/dashboard/settings/onboarding': typeof DashboardSettingsOnboardingRoute
+  '/dashboard/settings/preferences': typeof DashboardSettingsPreferencesRoute
+  '/dashboard/settings/recruiting': typeof DashboardSettingsRecruitingRoute
+  '/dashboard/settings/structure': typeof DashboardSettingsStructureRoute
   '/careers/$orgSlug/': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
   '/dashboard/recruiting/': typeof DashboardRecruitingIndexRoute
+  '/dashboard/settings/': typeof DashboardSettingsIndexRoute
   '/api/v1/applications/$applicationId': typeof ApiV1ApplicationsApplicationIdRouteWithChildren
   '/api/v1/candidates/$candidateId': typeof ApiV1CandidatesCandidateIdRoute
   '/api/v1/jobs/$jobId': typeof ApiV1JobsJobIdRoute
@@ -525,7 +596,6 @@ export interface FileRoutesByTo {
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/platform': typeof DashboardPlatformRoute
   '/dashboard/records': typeof DashboardRecordsRoute
-  '/dashboard/settings': typeof DashboardSettingsRoute
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
@@ -550,10 +620,19 @@ export interface FileRoutesByTo {
   '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
   '/dashboard/recruiting/interviews': typeof DashboardRecruitingInterviewsRoute
+  '/dashboard/settings/absences': typeof DashboardSettingsAbsencesRoute
+  '/dashboard/settings/calendar': typeof DashboardSettingsCalendarRoute
+  '/dashboard/settings/company': typeof DashboardSettingsCompanyRoute
+  '/dashboard/settings/notifications': typeof DashboardSettingsNotificationsRoute
+  '/dashboard/settings/onboarding': typeof DashboardSettingsOnboardingRoute
+  '/dashboard/settings/preferences': typeof DashboardSettingsPreferencesRoute
+  '/dashboard/settings/recruiting': typeof DashboardSettingsRecruitingRoute
+  '/dashboard/settings/structure': typeof DashboardSettingsStructureRoute
   '/careers/$orgSlug': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips': typeof DashboardPayslipsIndexRoute
   '/dashboard/people': typeof DashboardPeopleIndexRoute
   '/dashboard/recruiting': typeof DashboardRecruitingIndexRoute
+  '/dashboard/settings': typeof DashboardSettingsIndexRoute
   '/api/v1/applications/$applicationId': typeof ApiV1ApplicationsApplicationIdRouteWithChildren
   '/api/v1/candidates/$candidateId': typeof ApiV1CandidatesCandidateIdRoute
   '/api/v1/jobs/$jobId': typeof ApiV1JobsJobIdRoute
@@ -595,7 +674,7 @@ export interface FileRoutesById {
   '/dashboard/payroll': typeof DashboardPayrollRoute
   '/dashboard/platform': typeof DashboardPlatformRoute
   '/dashboard/records': typeof DashboardRecordsRoute
-  '/dashboard/settings': typeof DashboardSettingsRoute
+  '/dashboard/settings': typeof DashboardSettingsRouteWithChildren
   '/dashboard/surveys': typeof DashboardSurveysRoute
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
@@ -620,10 +699,19 @@ export interface FileRoutesById {
   '/dashboard/payslips/new': typeof DashboardPayslipsNewRoute
   '/dashboard/people/$employeeId': typeof DashboardPeopleEmployeeIdRoute
   '/dashboard/recruiting/interviews': typeof DashboardRecruitingInterviewsRoute
+  '/dashboard/settings/absences': typeof DashboardSettingsAbsencesRoute
+  '/dashboard/settings/calendar': typeof DashboardSettingsCalendarRoute
+  '/dashboard/settings/company': typeof DashboardSettingsCompanyRoute
+  '/dashboard/settings/notifications': typeof DashboardSettingsNotificationsRoute
+  '/dashboard/settings/onboarding': typeof DashboardSettingsOnboardingRoute
+  '/dashboard/settings/preferences': typeof DashboardSettingsPreferencesRoute
+  '/dashboard/settings/recruiting': typeof DashboardSettingsRecruitingRoute
+  '/dashboard/settings/structure': typeof DashboardSettingsStructureRoute
   '/careers/$orgSlug/': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
   '/dashboard/recruiting/': typeof DashboardRecruitingIndexRoute
+  '/dashboard/settings/': typeof DashboardSettingsIndexRoute
   '/api/v1/applications/$applicationId': typeof ApiV1ApplicationsApplicationIdRouteWithChildren
   '/api/v1/candidates/$candidateId': typeof ApiV1CandidatesCandidateIdRoute
   '/api/v1/jobs/$jobId': typeof ApiV1JobsJobIdRoute
@@ -691,10 +779,19 @@ export interface FileRouteTypes {
     | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
     | '/dashboard/recruiting/interviews'
+    | '/dashboard/settings/absences'
+    | '/dashboard/settings/calendar'
+    | '/dashboard/settings/company'
+    | '/dashboard/settings/notifications'
+    | '/dashboard/settings/onboarding'
+    | '/dashboard/settings/preferences'
+    | '/dashboard/settings/recruiting'
+    | '/dashboard/settings/structure'
     | '/careers/$orgSlug/'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
     | '/dashboard/recruiting/'
+    | '/dashboard/settings/'
     | '/api/v1/applications/$applicationId'
     | '/api/v1/candidates/$candidateId'
     | '/api/v1/jobs/$jobId'
@@ -733,7 +830,6 @@ export interface FileRouteTypes {
     | '/dashboard/payroll'
     | '/dashboard/platform'
     | '/dashboard/records'
-    | '/dashboard/settings'
     | '/dashboard/surveys'
     | '/dashboard/templates'
     | '/k/$token'
@@ -758,10 +854,19 @@ export interface FileRouteTypes {
     | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
     | '/dashboard/recruiting/interviews'
+    | '/dashboard/settings/absences'
+    | '/dashboard/settings/calendar'
+    | '/dashboard/settings/company'
+    | '/dashboard/settings/notifications'
+    | '/dashboard/settings/onboarding'
+    | '/dashboard/settings/preferences'
+    | '/dashboard/settings/recruiting'
+    | '/dashboard/settings/structure'
     | '/careers/$orgSlug'
     | '/dashboard/payslips'
     | '/dashboard/people'
     | '/dashboard/recruiting'
+    | '/dashboard/settings'
     | '/api/v1/applications/$applicationId'
     | '/api/v1/candidates/$candidateId'
     | '/api/v1/jobs/$jobId'
@@ -827,10 +932,19 @@ export interface FileRouteTypes {
     | '/dashboard/payslips/new'
     | '/dashboard/people/$employeeId'
     | '/dashboard/recruiting/interviews'
+    | '/dashboard/settings/absences'
+    | '/dashboard/settings/calendar'
+    | '/dashboard/settings/company'
+    | '/dashboard/settings/notifications'
+    | '/dashboard/settings/onboarding'
+    | '/dashboard/settings/preferences'
+    | '/dashboard/settings/recruiting'
+    | '/dashboard/settings/structure'
     | '/careers/$orgSlug/'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
     | '/dashboard/recruiting/'
+    | '/dashboard/settings/'
     | '/api/v1/applications/$applicationId'
     | '/api/v1/candidates/$candidateId'
     | '/api/v1/jobs/$jobId'
@@ -1264,6 +1378,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRecruitingInterviewsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/settings/': {
+      id: '/dashboard/settings/'
+      path: '/'
+      fullPath: '/dashboard/settings/'
+      preLoaderRoute: typeof DashboardSettingsIndexRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
+    '/dashboard/settings/absences': {
+      id: '/dashboard/settings/absences'
+      path: '/absences'
+      fullPath: '/dashboard/settings/absences'
+      preLoaderRoute: typeof DashboardSettingsAbsencesRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
+    '/dashboard/settings/calendar': {
+      id: '/dashboard/settings/calendar'
+      path: '/calendar'
+      fullPath: '/dashboard/settings/calendar'
+      preLoaderRoute: typeof DashboardSettingsCalendarRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
+    '/dashboard/settings/company': {
+      id: '/dashboard/settings/company'
+      path: '/company'
+      fullPath: '/dashboard/settings/company'
+      preLoaderRoute: typeof DashboardSettingsCompanyRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
+    '/dashboard/settings/notifications': {
+      id: '/dashboard/settings/notifications'
+      path: '/notifications'
+      fullPath: '/dashboard/settings/notifications'
+      preLoaderRoute: typeof DashboardSettingsNotificationsRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
+    '/dashboard/settings/onboarding': {
+      id: '/dashboard/settings/onboarding'
+      path: '/onboarding'
+      fullPath: '/dashboard/settings/onboarding'
+      preLoaderRoute: typeof DashboardSettingsOnboardingRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
+    '/dashboard/settings/preferences': {
+      id: '/dashboard/settings/preferences'
+      path: '/preferences'
+      fullPath: '/dashboard/settings/preferences'
+      preLoaderRoute: typeof DashboardSettingsPreferencesRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
+    '/dashboard/settings/recruiting': {
+      id: '/dashboard/settings/recruiting'
+      path: '/recruiting'
+      fullPath: '/dashboard/settings/recruiting'
+      preLoaderRoute: typeof DashboardSettingsRecruitingRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
+    '/dashboard/settings/structure': {
+      id: '/dashboard/settings/structure'
+      path: '/structure'
+      fullPath: '/dashboard/settings/structure'
+      preLoaderRoute: typeof DashboardSettingsStructureRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
     '/api/v1/applications/$applicationId': {
       id: '/api/v1/applications/$applicationId'
       path: '/$applicationId'
@@ -1351,6 +1528,33 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface DashboardSettingsRouteChildren {
+  DashboardSettingsAbsencesRoute: typeof DashboardSettingsAbsencesRoute
+  DashboardSettingsCalendarRoute: typeof DashboardSettingsCalendarRoute
+  DashboardSettingsCompanyRoute: typeof DashboardSettingsCompanyRoute
+  DashboardSettingsNotificationsRoute: typeof DashboardSettingsNotificationsRoute
+  DashboardSettingsOnboardingRoute: typeof DashboardSettingsOnboardingRoute
+  DashboardSettingsPreferencesRoute: typeof DashboardSettingsPreferencesRoute
+  DashboardSettingsRecruitingRoute: typeof DashboardSettingsRecruitingRoute
+  DashboardSettingsStructureRoute: typeof DashboardSettingsStructureRoute
+  DashboardSettingsIndexRoute: typeof DashboardSettingsIndexRoute
+}
+
+const DashboardSettingsRouteChildren: DashboardSettingsRouteChildren = {
+  DashboardSettingsAbsencesRoute: DashboardSettingsAbsencesRoute,
+  DashboardSettingsCalendarRoute: DashboardSettingsCalendarRoute,
+  DashboardSettingsCompanyRoute: DashboardSettingsCompanyRoute,
+  DashboardSettingsNotificationsRoute: DashboardSettingsNotificationsRoute,
+  DashboardSettingsOnboardingRoute: DashboardSettingsOnboardingRoute,
+  DashboardSettingsPreferencesRoute: DashboardSettingsPreferencesRoute,
+  DashboardSettingsRecruitingRoute: DashboardSettingsRecruitingRoute,
+  DashboardSettingsStructureRoute: DashboardSettingsStructureRoute,
+  DashboardSettingsIndexRoute: DashboardSettingsIndexRoute,
+}
+
+const DashboardSettingsRouteWithChildren =
+  DashboardSettingsRoute._addFileChildren(DashboardSettingsRouteChildren)
+
 interface DashboardRouteChildren {
   DashboardAbsencesRoute: typeof DashboardAbsencesRoute
   DashboardAccountRoute: typeof DashboardAccountRoute
@@ -1365,7 +1569,7 @@ interface DashboardRouteChildren {
   DashboardPayrollRoute: typeof DashboardPayrollRoute
   DashboardPlatformRoute: typeof DashboardPlatformRoute
   DashboardRecordsRoute: typeof DashboardRecordsRoute
-  DashboardSettingsRoute: typeof DashboardSettingsRoute
+  DashboardSettingsRoute: typeof DashboardSettingsRouteWithChildren
   DashboardSurveysRoute: typeof DashboardSurveysRoute
   DashboardTemplatesRoute: typeof DashboardTemplatesRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
@@ -1399,7 +1603,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardPayrollRoute: DashboardPayrollRoute,
   DashboardPlatformRoute: DashboardPlatformRoute,
   DashboardRecordsRoute: DashboardRecordsRoute,
-  DashboardSettingsRoute: DashboardSettingsRoute,
+  DashboardSettingsRoute: DashboardSettingsRouteWithChildren,
   DashboardSurveysRoute: DashboardSurveysRoute,
   DashboardTemplatesRoute: DashboardTemplatesRoute,
   DashboardIndexRoute: DashboardIndexRoute,

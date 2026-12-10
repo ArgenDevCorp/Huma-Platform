@@ -235,7 +235,7 @@ function CompanyForm({ settings }: { settings: OrganizationSettings }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-        <Card className="space-y-4 p-5">
+        <Card id="identity" className="scroll-mt-24 space-y-4 p-5">
           <h3 className="text-base font-semibold">{t("settings.companyData.identityTitle")}</h3>
           <Field
             id="org-display-name"
@@ -252,7 +252,7 @@ function CompanyForm({ settings }: { settings: OrganizationSettings }) {
           <LogoField settings={settings} />
         </Card>
 
-        <Card className="space-y-4 p-5">
+        <Card id="region" className="scroll-mt-24 space-y-4 p-5">
           <h3 className="text-base font-semibold">{t("settings.companyData.regionTitle")}</h3>
           <Field
             id="org-timezone"
@@ -289,7 +289,7 @@ function CompanyForm({ settings }: { settings: OrganizationSettings }) {
           </Field>
         </Card>
 
-        <Card className="space-y-4 p-5 lg:col-span-2">
+        <Card id="fiscal" className="scroll-mt-24 space-y-4 p-5 lg:col-span-2">
           <h3 className="text-base font-semibold">{t("settings.companyData.fiscalTitle")}</h3>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field id="org-legal-name" label={t("settings.companyData.legalName")}>

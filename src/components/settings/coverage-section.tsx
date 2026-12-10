@@ -813,11 +813,22 @@ function BlackoutsList({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-export function CoverageSection({ canEdit }: { canEdit: boolean }) {
+/** Rules and blackouts in two cards; `blackoutsId` is the anchor of the second one. */
+export function CoverageSection({
+  canEdit,
+  blackoutsId,
+}: {
+  canEdit: boolean;
+  blackoutsId?: string;
+}) {
   return (
-    <Card className="space-y-8 p-4">
-      <RulesTable canEdit={canEdit} />
-      <BlackoutsList canEdit={canEdit} />
-    </Card>
+    <div className="space-y-4">
+      <Card className="p-4">
+        <RulesTable canEdit={canEdit} />
+      </Card>
+      <Card id={blackoutsId} className="scroll-mt-24 p-4">
+        <BlackoutsList canEdit={canEdit} />
+      </Card>
+    </div>
   );
 }

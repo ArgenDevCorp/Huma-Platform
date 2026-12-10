@@ -106,6 +106,7 @@ export default {
     desktopOnly: "Uploading payslips works on a computer.",
     taxIdMissing: "Enter the company tax ID (CUIT) before uploading payslips.",
     goToSettings: "Go to settings",
+    taxIdMissingMember: "Ask an administrator to enter the tax ID (CUIT) in Settings → Company.",
     uploading: "Uploading payslips…",
     uploadProgress: "{done} of {total}",
     uploadFailed: "{count} payslips could not be uploaded.",

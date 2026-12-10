@@ -105,6 +105,8 @@ export default {
     desktopOnly: "La carga de recibos funciona en una computadora.",
     taxIdMissing: "Cargá el CUIT de la empresa antes de subir recibos.",
     goToSettings: "Ir a configuración",
+    taxIdMissingMember:
+      "Pedile a una persona administradora que cargue el CUIT en Ajustes → Empresa.",
     uploading: "Subiendo recibos…",
     uploadProgress: "{done} de {total}",
     uploadFailed: "{count} recibos no se pudieron subir.",

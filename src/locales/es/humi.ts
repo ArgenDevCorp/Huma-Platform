@@ -58,7 +58,7 @@ export default {
             s3: "Desde casi cualquier tabla podés tocar el nombre de una persona para ir directo a su legajo.",
             s4: "Y si no sabés dónde está algo, preguntame: te llevo con un botón. 😉",
           },
-          tip: "Podés reordenar u ocultar secciones del menú desde Ajustes → Personalizar menú.",
+          tip: "Podés reordenar u ocultar secciones del menú desde Ajustes → Preferencias → Personalizar menú.",
         },
         notifications: {
           title: "Ver mis avisos",
@@ -503,21 +503,21 @@ export default {
         theme: {
           title: "Modo claro u oscuro",
           steps: {
-            s1: "Entrá a Ajustes → Apariencia.",
+            s1: "Entrá a Ajustes → Preferencias → Apariencia.",
             s2: 'Elegí "Modo claro" o "Modo oscuro". Se aplica al instante.',
           },
         },
         language: {
           title: "Cambiar el idioma",
           steps: {
-            s1: "Entrá a Ajustes → Idioma.",
+            s1: "Entrá a Ajustes → Preferencias → Idioma.",
             s2: "Elegí Español o English.",
           },
         },
         menu: {
           title: "Personalizar el menú",
           steps: {
-            s1: "Entrá a Ajustes → Personalizar menú.",
+            s1: "Entrá a Ajustes → Preferencias → Personalizar menú.",
             s2: "Arrastrá los ítems para cambiar el orden y usá el interruptor para mostrar u ocultar cada sección.",
             s3: '"Restaurar orden" vuelve todo como estaba.',
           },
@@ -525,9 +525,9 @@ export default {
         brand: {
           title: "Nombre y logo de la empresa",
           steps: {
-            s1: "Entrá a Ajustes.",
-            s2: 'En "Nombre de la empresa" escribí el nombre (si no hay logo, se usan sus iniciales).',
-            s3: 'En "Logos" tocá "Subir logo" (hasta 1 MB).',
+            s1: "Entrá a Ajustes → Empresa (solo owners y administradores).",
+            s2: 'En "Nombre visible" escribí el nombre que se muestra en el menú y en los mails.',
+            s3: 'En "Logo" tocá "Subir logo" (PNG, JPG o WEBP de hasta 512 KB).',
           },
         },
       },

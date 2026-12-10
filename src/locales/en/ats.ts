@@ -139,6 +139,7 @@ export default {
     sectionTitle: "Recruiting",
     sectionDescription:
       "Careers portal, public applications, candidate emails, retention and rejection reasons.",
+    generalTitle: "Portal, applications and emails",
     careers: "Careers portal",
     careersHint: "Publishes open postings at {url}.",
     apply: "Apply from the portal",

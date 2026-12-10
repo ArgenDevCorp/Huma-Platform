@@ -33,6 +33,7 @@ import type { Absence } from "@/lib/absences/types";
 import { accessQueryOptions, rosterQueryOptions } from "@/lib/people/queries";
 import { useActiveOrg, useOrgCatalog, useOrgToday } from "@/lib/people/hooks";
 import { DEFAULT_TIMEZONE, addDays, orgToday } from "@/lib/org-today";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 
 function monthRange(today: string) {
   const from = `${today.slice(0, 7)}-01`;
@@ -147,12 +148,15 @@ function AbsencesPage() {
           <PageTitle>{t("absences.title")}</PageTitle>
           <p className="mt-3 text-sm text-muted-foreground">{t("absences.subtitle")}</p>
         </div>
-        {canWrite && (
-          <Button type="button" onClick={() => setDialog({ open: true, absence: null })}>
-            <Plus className="mr-1 h-4 w-4" aria-hidden />
-            {t("absences.list.new")}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <ModuleSettingsButton group="absences" size="default" />
+          {canWrite && (
+            <Button type="button" onClick={() => setDialog({ open: true, absence: null })}>
+              <Plus className="mr-1 h-4 w-4" aria-hidden />
+              {t("absences.list.new")}
+            </Button>
+          )}
+        </div>
       </div>
 
       <Card className="p-4">

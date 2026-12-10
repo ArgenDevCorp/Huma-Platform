@@ -70,14 +70,16 @@ export const atsJobEditor = {
   department: "Area",
   departmentNone: "No area",
   departmentHint: "The company area the vacancy belongs to.",
-  departmentEmpty: "There are no areas yet: owners and admins add them in Settings → Structure.",
+  departmentEmpty:
+    "There are no areas yet: people who edit Payroll add them in Settings → Structure.",
   departmentFailed: "We couldn't load the areas.",
   ownerHint:
     "Who leads the search. Pick someone on the vacancy team (to pick an owner or admin, add them to the team first). It grants no access by itself.",
   ownerOnCreate: "You will be the hiring lead; you can change it after creating the vacancy.",
   locationNone: "No location",
   locationHint: "Shown on the public posting and in the interview invitation.",
-  locationEmpty: "There are no locations yet: owners and admins add them in Settings → Structure.",
+  locationEmpty:
+    "There are no locations yet: people who edit Payroll add them in Settings → Structure.",
   locationFailed: "We couldn't load the locations.",
   retry: "Retry",
   stageTypeFixed: "The type of an existing stage does not change, so metrics stay consistent.",

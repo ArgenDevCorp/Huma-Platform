@@ -82,6 +82,7 @@ import { peopleEvents } from "@/lib/people-events";
 import { toast } from "sonner";
 import { UseTemplateDialog, type MailTemplate } from "@/components/use-template-dialog";
 import { useEmailTemplates } from "@/lib/email-templates/hooks";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 
 export const Route = createFileRoute("/dashboard/calendar")({
   head: () => humaHead(translate("calendar.meta.title"), translate("calendar.meta.description")),
@@ -692,11 +693,14 @@ function CalendarContent() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageTitle>{t("calendar.pageTitle")}</PageTitle>
-        {canEdit && (
-          <Button onClick={() => openNewAt(todayStr)} className="gap-2">
-            <Plus className="h-4 w-4" /> {t("calendar.addEvent")}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <ModuleSettingsButton group="calendar" hash="holidays" size="default" />
+          {canEdit && (
+            <Button onClick={() => openNewAt(todayStr)} className="gap-2">
+              <Plus className="h-4 w-4" /> {t("calendar.addEvent")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {canEdit && legacy.length > 0 && (

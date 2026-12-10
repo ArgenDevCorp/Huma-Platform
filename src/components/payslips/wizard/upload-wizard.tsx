@@ -17,6 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n";
 import { useActiveOrg, useOrgToday } from "@/lib/people/hooks";
+import { useSettingsGroups } from "@/lib/settings/hooks";
 import {
   createPayslipBatchFn,
   getPayslipBatchFn,
@@ -99,6 +100,7 @@ export function UploadWizard({
   const { t, lang } = useT();
   const navigate = useNavigate();
   const { orgId } = useActiveOrg();
+  const canEditCompany = useSettingsGroups({ withRecruiting: false }).byId.company.edit;
   const today = useOrgToday();
   const desktop = useIsDesktop();
   const settingsQ = useQuery(payslipSettingsQueryOptions(orgId));
@@ -198,9 +200,16 @@ export function UploadWizard({
     return (
       <Card role="alert" className="space-y-3 p-8 text-center">
         <p>{t("payslips.wizard.taxIdMissing")}</p>
-        <Button asChild variant="outline">
-          <Link to="/dashboard/settings">{t("payslips.wizard.goToSettings")}</Link>
-        </Button>
+        {/* The CUIT is in Ajustes → Empresa, which only owners and admins open. */}
+        {canEditCompany ? (
+          <Button asChild variant="outline">
+            <Link to="/dashboard/settings/company" hash="fiscal">
+              {t("payslips.wizard.goToSettings")}
+            </Link>
+          </Button>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("payslips.wizard.taxIdMissingMember")}</p>
+        )}
       </Card>
     );
   }

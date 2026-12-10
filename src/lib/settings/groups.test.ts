@@ -62,7 +62,14 @@ const RECRUITING: SettingsCtx["recruiting"][] = [
   { enabled: false, hasData: true },
   { enabled: false, hasData: false },
 ];
-const RELEVANT = ["payroll", "records", "onboarding", "offboarding", "calendar", "absences"] as const;
+const RELEVANT = [
+  "payroll",
+  "records",
+  "onboarding",
+  "offboarding",
+  "calendar",
+  "absences",
+] as const;
 
 function* matrix(): Generator<SettingsCtx> {
   const combos = LEVELS.length ** RELEVANT.length;

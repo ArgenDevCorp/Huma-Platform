@@ -111,9 +111,9 @@ export default {
     portalOff: "Turn on the careers portal for these details to show.",
     saveError: "We could not save. Check the highlighted fields.",
     contactHint:
-      "The portal help shows your reply-to address ({email}) for data requests. Change it in Settings → Organization.",
+      "The portal help shows your reply-to address ({email}) for data requests. Change it in Settings → Company.",
     contactMissing:
-      "Without a reply-to address, the portal help asks candidates to write to the company without showing one. Add it in Settings → Organization.",
+      "Without a reply-to address, the portal help asks candidates to write to the company without showing one. Add it in Settings → Company.",
   },
   draft: {
     saved: "Draft saved on this device.",

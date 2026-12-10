@@ -136,10 +136,11 @@ export function settingsGroups(ctx: SettingsCtx): SettingsGroup[] {
 export const settingsGroupPath = (id: SettingsGroupId) => `/dashboard/settings/${id}` as const;
 
 /** Anchors of the single settings page that links (and mails already sent) still carry. */
-export const LEGACY_SETTINGS_HASH: Readonly<Record<string, { group: SettingsGroupId; hash?: string }>> =
-  {
-    recruiting: { group: "recruiting" },
-  };
+export const LEGACY_SETTINGS_HASH: Readonly<
+  Record<string, { group: SettingsGroupId; hash?: string }>
+> = {
+  recruiting: { group: "recruiting" },
+};
 
 /**
  * Where `/dashboard/settings` (the index) sends the user: a legacy anchor wins, otherwise the
