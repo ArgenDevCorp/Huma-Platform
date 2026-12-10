@@ -48,7 +48,10 @@ export function translate(key: string, vars?: TranslateVars, lang: Lang = curren
 
 // ---- module-level store -----------------------------------------------
 
-let currentLang: Lang = "es"; // safe SSR/first-render default
+/** Language of every server render (and of <html lang> before hydration). */
+export const SERVER_LANG: Lang = "es";
+
+let currentLang: Lang = SERVER_LANG; // safe SSR/first-render default
 let hydrated = false;
 const listeners = new Set<() => void>();
 
@@ -126,7 +129,7 @@ function getSnapshot(): Lang {
 }
 
 function getServerSnapshot(): Lang {
-  return "es";
+  return SERVER_LANG;
 }
 
 export function useT(): {

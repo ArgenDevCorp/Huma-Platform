@@ -17,7 +17,27 @@ const posting = z.object({
   /** "City, Country" of the vacancy's location. */
   location: z.string().nullable(),
   org_timezone: z.string(),
+  /** Object in the public org-branding bucket (B9); turned into a URL on the server. */
+  org_logo_path: z.string().nullable(),
+  /** Area (department name) of the vacancy. */
+  department: z.string().nullable(),
+  city: z.string().nullable(),
+  country: z.string().nullable(),
 });
+const profile = z.object({ name: z.string(), logoPath: z.string().nullable() }).nullable();
+
+export type CareerPosting = Omit<z.infer<typeof posting>, "org_logo_path">;
+export type CareersPage = {
+  enabled: boolean;
+  company: string | null;
+  /** Public URL of the company logo, or null (the initial is shown instead). */
+  logoUrl: string | null;
+  /** Absolute base of this deployment (APP_URL; the request origin only locally). */
+  origin: string;
+  /** Server time when the page was read: relative dates render the same on server and client. */
+  now: number;
+  jobs: CareerPosting[];
+};
 
 type PostingsInput = z.infer<typeof input>;
 
@@ -26,14 +46,22 @@ type PostingsInput = z.infer<typeof input>;
  * without postings also says whether the company's portal is enabled (only a boolean), so the
  * route can answer 200 with the empty state and keep 404 for unknown or disabled companies.
  */
-async function loadPostings(data: PostingsInput, withPortal: boolean) {
-  const [{ createAdminClient }, { serverEnv }, { clientIp }, { consumeRateLimit, hashIp }] =
-    await Promise.all([
-      import("@/server/supabase"),
-      import("@/server/env"),
-      import("@/server/request-ip"),
-      import("@/server/security/rate-limit"),
-    ]);
+async function loadPostings(data: PostingsInput, withPortal: boolean): Promise<CareersPage> {
+  const [
+    { createAdminClient },
+    { serverEnv },
+    { clientIp },
+    { consumeRateLimit, hashIp },
+    { logoPublicUrl },
+    { getRequestUrl },
+  ] = await Promise.all([
+    import("@/server/supabase"),
+    import("@/server/env"),
+    import("@/server/request-ip"),
+    import("@/server/security/rate-limit"),
+    import("@/server/admin/branding"),
+    import("@tanstack/react-start/server"),
+  ]);
   const db = createAdminClient();
   const subject = await hashIp(clientIp(), serverEnv.linkSigningSecret);
   if (!(await consumeRateLimit(db, "careers.read", subject, [{ max: 120, windowSeconds: 60 }]))) {
@@ -42,19 +70,30 @@ async function loadPostings(data: PostingsInput, withPortal: boolean) {
     setResponseHeader("Retry-After", "60");
     throw new Error("rate_limited");
   }
+  const page = (company: string | null, logoPath: string | null, jobs: CareerPosting[]) => ({
+    enabled: company !== null,
+    company,
+    logoUrl: logoPublicUrl(logoPath),
+    origin: serverEnv.appUrl ?? getRequestUrl().origin,
+    now: Date.now(),
+    jobs,
+  });
   const { data: rows, error } = await db.rpc("recruiting_public_postings", {
     p_org_slug: data.orgSlug,
     p_job_slug: data.jobSlug ?? null,
   });
   if (error) throw new Error("Unable to load career postings");
-  const jobs = posting.array().parse(rows ?? []);
+  const parsed = posting.array().parse(rows ?? []);
+  const jobs = parsed.map(({ org_logo_path: _logo, ...job }) => job);
   if (!withPortal || jobs.length)
-    return { enabled: jobs.length > 0, company: jobs[0]?.org_name ?? null, jobs };
-  // Enabled portal without postings: the company name (null when unknown or disabled).
-  const portal = await db.rpc("recruiting_public_portal_enabled", { p_org_slug: data.orgSlug });
+    return page(jobs[0]?.org_name ?? null, parsed[0]?.org_logo_path ?? null, jobs);
+  // Enabled portal without postings: name and logo (null when unknown or disabled, the same
+  // answer for both).
+  const portal = await db.rpc("recruiting_public_portal_profile", { p_org_slug: data.orgSlug });
   if (portal.error) throw new Error("Unable to load career postings");
-  const company = typeof portal.data === "string" ? portal.data : null;
-  return { enabled: company !== null, company, jobs };
+  const found = profile.safeParse(portal.data);
+  const org = found.success ? found.data : null;
+  return page(org?.name ?? null, org?.logoPath ?? null, []);
 }
 
 /**
@@ -67,17 +106,19 @@ export const getCareerPostings = createServerFn({ method: "GET" })
     return parsed.success ? parsed.data : null;
   })
   .handler(async ({ data }) => {
-    if (!data || data.orgSlug === "confirm") return [];
-    return (await loadPostings(data, false)).jobs;
+    if (!data || data.orgSlug === "confirm") return null;
+    const page = await loadPostings(data, false);
+    return page.jobs.length ? page : null;
   });
 
-/** Company listing: postings plus whether the portal is enabled (for the empty state). */
+/** Company listing (null when unknown or disabled); an enabled portal may have no postings. */
 export const getCareersPortal = createServerFn({ method: "GET" })
   .validator((raw: unknown) => {
     const parsed = input.omit({ jobSlug: true }).safeParse(raw);
     return parsed.success ? parsed.data : null;
   })
   .handler(async ({ data }) => {
-    if (!data || data.orgSlug === "confirm") return { enabled: false, company: null, jobs: [] };
-    return loadPostings(data, true);
+    if (!data || data.orgSlug === "confirm") return null;
+    const page = await loadPostings(data, true);
+    return page.enabled ? page : null;
   });

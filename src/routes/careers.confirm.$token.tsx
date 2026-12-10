@@ -1,7 +1,10 @@
 import { CareersShell } from "@/components/recruiting/careers/careers-layout";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { PublicApplyConfirmation } from "@/components/recruiting/careers/apply/public-apply-confirmation";
+import {
+  PublicApplyConfirmation,
+  type ConfirmationPosting,
+} from "@/components/recruiting/careers/apply/public-apply-confirmation";
 import { useT } from "@/lib/i18n";
 import {
   confirmPublicApplicationFn,
@@ -43,6 +46,16 @@ function ConfirmRoute() {
 function ConfirmPage({ token }: { token: string }) {
   const initial = Route.useLoaderData();
   const [state, setState] = useState(initial);
+  // Vacancy and company of the live link: kept while confirming and after (P0.9).
+  const [posting, setPosting] = useState<ConfirmationPosting | undefined>(() =>
+    initial.kind === "ready" ? initial : undefined,
+  );
+  useEffect(() => {
+    if (state.kind === "ready" || state.kind === "confirmed") {
+      const { company, jobTitle, orgSlug, logoUrl } = state;
+      if (company || jobTitle) setPosting({ company, jobTitle, orgSlug, logoUrl });
+    }
+  }, [state]);
   const [resendCooldown, setResendCooldown] = useState<{
     deadline?: number;
     retryAfterSeconds?: number;
@@ -102,11 +115,14 @@ function ConfirmPage({ token }: { token: string }) {
     }
   }
 
+  const portalHref = posting?.orgSlug ? `/careers/${posting.orgSlug}` : undefined;
   return (
-    <CareersShell company={state.kind === "confirmed" ? state.company : undefined}>
+    <CareersShell company={posting?.company} logoUrl={posting?.logoUrl} orgSlug={posting?.orgSlug}>
       <PublicApplyConfirmation
         locale={lang}
         state={state}
+        posting={posting}
+        portalHref={portalHref}
         onConfirm={confirm}
         onResend={state.kind === "ready" ? resend : undefined}
         resendCooldown={resendCooldown}

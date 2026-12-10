@@ -1,25 +1,85 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { parsePostingDescription } from "@/lib/recruiting/posting-format";
 
+/**
+ * Company logo (B9, public org-branding bucket) or, without one or if it fails to load, the
+ * square with the initial. Decorative: the company name is always written next to it.
+ */
+export function CompanyMark({
+  company,
+  logoUrl,
+  size = "md",
+}: {
+  company: string;
+  logoUrl?: string | null;
+  size?: "md" | "lg";
+}) {
+  const [failed, setFailed] = useState(false);
+  const box = size === "lg" ? "h-14 w-14 text-lg" : "h-10 w-10 text-sm";
+  if (logoUrl && !failed)
+    return (
+      <span
+        className={`grid shrink-0 place-items-center overflow-hidden rounded-lg border bg-white p-1 ${box}`}
+      >
+        <img
+          src={logoUrl}
+          alt=""
+          className="max-h-full max-w-full object-contain"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+        />
+      </span>
+    );
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid shrink-0 place-items-center rounded-lg bg-primary font-bold text-primary-foreground ${box}`}
+    >
+      {company.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
 /** Public careers frame: company line on top, "Con tecnología de HUMA" at the bottom. */
-export function CareersShell({ company, children }: { company?: string; children: ReactNode }) {
+export function CareersShell({
+  company,
+  logoUrl,
+  orgSlug,
+  children,
+}: {
+  company?: string;
+  logoUrl?: string | null;
+  /** Makes the company line a link to its portal. */
+  orgSlug?: string;
+  children: ReactNode;
+}) {
   const { t } = useT();
+  const brand = company && (
+    <>
+      <CompanyMark company={company} logoUrl={logoUrl} />
+      <span className="truncate font-semibold">{company}</span>
+    </>
+  );
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       {company && (
         <header className="border-b bg-card">
-          <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-5 py-4 sm:px-8">
-            <span
-              aria-hidden="true"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground"
-            >
-              {company.trim().charAt(0).toUpperCase()}
-            </span>
-            <p className="truncate font-semibold">{company}</p>
+          <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-5 py-3 sm:px-8">
+            {orgSlug ? (
+              <Link
+                to="/careers/$orgSlug"
+                params={{ orgSlug }}
+                className="flex min-w-0 items-center gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {brand}
+              </Link>
+            ) : (
+              <p className="flex min-w-0 items-center gap-3">{brand}</p>
+            )}
           </div>
         </header>
       )}

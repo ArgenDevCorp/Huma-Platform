@@ -23,12 +23,16 @@ vi.mock("@/server/security/turnstile", () => ({
   resolveTurnstileConfig: () => ({ status: "enabled", siteKey: "site", secretKey: "secret" }),
   verifyTurnstile: (...args: unknown[]) => verifyTurnstile(...args),
 }));
+vi.mock("@/server/admin/branding", () => ({
+  logoPublicUrl: (path: string | null) => (path ? `https://cdn.test/${path}` : null),
+}));
 vi.mock("@/server/links", () => ({
   newDerivedLink: async () => ({ tokenHash: "a".repeat(64), nonce: "nonce" }),
   hashLinkToken: async () => "b".repeat(64),
 }));
 
-const { captureApplication, confirmApplication, getDefinition } = await import("./public-apply");
+const { captureApplication, confirmApplication, getDefinition, inspectApplication } =
+  await import("./public-apply");
 
 function form(overrides: Record<string, string | Blob> = {}) {
   const data = new FormData();
@@ -67,6 +71,42 @@ describe("public apply", () => {
       "recruiting_capture_public_application_with_mail",
       expect.objectContaining({ p_token_hash: "a".repeat(64), p_answers: { years: "5" } }),
     );
+  });
+
+  it("passes a listed origin and drops anything else without failing (P0.7)", async () => {
+    rpc.mockResolvedValue({ data: { status: "check_email" }, error: null });
+    await captureApplication(form({ source: "linkedin" }));
+    expect(rpc).toHaveBeenLastCalledWith(
+      "recruiting_capture_public_application_with_mail",
+      expect.objectContaining({ p_source: "linkedin" }),
+    );
+    await expect(captureApplication(form({ source: "<script>" }))).resolves.toMatchObject({
+      status: "check_email",
+    });
+    expect(rpc).toHaveBeenLastCalledWith(
+      "recruiting_capture_public_application_with_mail",
+      expect.objectContaining({ p_source: null }),
+    );
+  });
+
+  it("shows the vacancy, company and logo URL of a live link before confirming", async () => {
+    rpc.mockResolvedValue({
+      data: {
+        status: "ready",
+        jobTitle: "Analista",
+        organizationName: "Acme",
+        orgSlug: "acme",
+        logoPath: "org/logo.png",
+      },
+      error: null,
+    });
+    await expect(inspectApplication("raw-token")).resolves.toEqual({
+      status: "ready",
+      jobTitle: "Analista",
+      organizationName: "Acme",
+      orgSlug: "acme",
+      logoUrl: "https://cdn.test/org/logo.png",
+    });
   });
 
   it("refuses anonymous CV uploads while there is no scanner", async () => {
