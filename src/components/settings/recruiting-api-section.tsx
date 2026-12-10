@@ -108,8 +108,10 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
         {t("atsApi.loadError")}
       </p>
     );
-  if (!api.data || !api.data.pilotEnabled) return null;
-  const { apiEnabled, mfa, deployed, credentials } = api.data;
+  // Hidden where the deployment does not serve /api/v1 (staging and production until the
+  // pentest): no credentials are minted that would go live when the flag flips.
+  if (!api.data || !api.data.pilotEnabled || !api.data.deployed) return null;
+  const { apiEnabled, mfa, credentials } = api.data;
   const now = Date.now();
   const date = (iso: string) =>
     new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en", { dateStyle: "medium" }).format(
@@ -128,11 +130,6 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
         </h3>
         <p className="max-w-2xl text-sm text-muted-foreground">{t("atsApi.description")}</p>
       </div>
-      {!deployed && (
-        <p role="status" className="max-w-2xl text-sm text-amber-700">
-          {t("atsApi.notDeployed")}
-        </p>
-      )}
       {!mfa && (
         <div className="flex max-w-2xl flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <p className="flex-1">{t("atsApi.mfaRequired")}</p>

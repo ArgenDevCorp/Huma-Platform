@@ -4,8 +4,6 @@ export default {
   description:
     "Conectá otro sistema (un portal de empleos, tu ATS o tu herramienta de datos) para leer vacantes y postulaciones, cargar postulaciones y moverlas de etapa.",
   loadError: "No se pudo cargar la configuración de la API.",
-  notDeployed:
-    "La API todavía no está disponible en este entorno: podés preparar las credenciales, pero no van a responder hasta que HUMA la habilite.",
   mfaRequired:
     "Para cambiar la API necesitás verificación en dos pasos. Activala en Mi cuenta, cerrá sesión y volvé a entrar con tu código.",
   goToAccount: "Ir a Mi cuenta",

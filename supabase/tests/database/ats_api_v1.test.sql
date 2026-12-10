@@ -3,7 +3,7 @@
 -- insufficient scope), idempotency and the move/reject invariants.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(93);
+select plan(97);
 
 insert into public.organizations (id, name, slug, timezone) values
   ('10000000-0000-4000-8000-0000000ab001', 'API QA', 'ats-api-qa', 'UTC'),
@@ -293,6 +293,33 @@ set local role service_role;
 select throws_ok($$select public.recruiting_api_transition_application((select id from keys where name = 'full'), 'move-0008',
   repeat('3', 64), (select id from ids where name = 'app'), 'move', 3, '50000000-0000-4000-8000-0000000ab002')$$,
   '22023', 'invalid', 'a rejected application cannot be moved through the API');
+
+-- f2. Rejection mail from the API (service_role, no user) --------------------------------------
+reset role;
+update private.recruiting_settings set rejection_mail_enabled = true
+where organization_id = '10000000-0000-4000-8000-0000000ab001';
+set local request.jwt.claims = '{"role":"service_role"}';
+set local role service_role;
+insert into ids select 'mail', (public.recruiting_api_create_application((select id from keys where name = 'full'),
+  'key-mail-0001', repeat('4', 64), '40000000-0000-4000-8000-0000000ab001', 'Bea', 'Synthetic', 'bea@example.invalid')
+  -> 'body' ->> 'id')::uuid, 1;
+insert into ids select 'withdrew', (public.recruiting_api_create_application((select id from keys where name = 'full'),
+  'key-mail-0002', repeat('5', 64), '40000000-0000-4000-8000-0000000ab001', 'Ceci', 'Synthetic', 'ceci@example.invalid')
+  -> 'body' ->> 'id')::uuid, 1;
+select lives_ok($$select public.recruiting_api_transition_application((select id from keys where name = 'full'), 'reject-mail-1',
+  repeat('6', 64), (select id from ids where name = 'mail'), 'reject', 1, null, 'position_filled')$$,
+  'an API rejection with the rejection mail on works without a user');
+select lives_ok($$select public.recruiting_api_transition_application((select id from keys where name = 'full'), 'reject-mail-2',
+  repeat('7', 64), (select id from ids where name = 'withdrew'), 'reject', 1, null, 'withdrew')$$,
+  'and so does one for a withdrawal');
+reset role;
+select is((select count(*) from public.email_outbox where kind = 'recruiting_rejection'
+  and organization_id = '10000000-0000-4000-8000-0000000ab001' and to_address = 'bea@example.invalid'), 1::bigint,
+  'the rejection mail is queued');
+select is((select count(*) from public.email_outbox where kind = 'recruiting_rejection'
+  and to_address = 'ceci@example.invalid'), 0::bigint, 'but not for a withdrawal');
+update private.recruiting_settings set rejection_mail_enabled = false
+where organization_id = '10000000-0000-4000-8000-0000000ab001';
 
 -- g. Switches -----------------------------------------------------------------------------------
 reset role;

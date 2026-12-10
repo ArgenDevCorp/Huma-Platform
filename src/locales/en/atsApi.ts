@@ -4,8 +4,6 @@ export default {
   description:
     "Connect another system (a job board, your ATS or your data tool) to read jobs and applications, add applications and move them between stages.",
   loadError: "Could not load the API settings.",
-  notDeployed:
-    "The API is not available in this environment yet: you can prepare credentials, but they will not answer until HUMA enables it.",
   mfaRequired:
     "Changing the API requires two-step verification. Turn it on in My account, sign out and sign in again with your code.",
   goToAccount: "Go to My account",

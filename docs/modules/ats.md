@@ -375,7 +375,8 @@ completo en [`docs/api/ats-v1.openapi.yaml`](../api/ats-v1.openapi.yaml). PR de 
 2. **Piloto:** `recruiting_settings.enabled`. Al apagarlo, la plataforma también apaga la API y
    al volver a prenderlo no se reabre sola (igual que el portal).
 3. **Empresa:** `recruiting_settings.api_enabled`, switch "API habilitada" en Configuración →
-   Selección (owners y admins, con confirmación). Apagada, ninguna credencial autentica.
+   Selección (owners y admins, con confirmación). Apagada, ninguna credencial autentica. La
+   sección de la API solo aparece en Configuración donde el despliegue la sirve.
 
 **Credenciales** (`private.recruiting_api_credentials`):
 
@@ -403,6 +404,9 @@ completo en [`docs/api/ats-v1.openapi.yaml`](../api/ats-v1.openapi.yaml). PR de 
 | `candidates:read`    | Nombre y correo del candidato (en postulaciones y en `/candidates/{id}`)                            |
 
 Una credencial ve toda la empresa, como un owner o admin (no se filtra por equipo de vacante).
+Incluso una credencial solo con `applications:write` puede inferir si un correo ya se postuló a
+una vacante (crear responde 200 en vez de 201); por eso los permisos de escritura se dan solo a
+sistemas de confianza.
 **Nunca expone:** CV (solo `has_cv`), respuestas del formulario, notas, evaluaciones, entrevistas
 ni la nota del rechazo.
 
