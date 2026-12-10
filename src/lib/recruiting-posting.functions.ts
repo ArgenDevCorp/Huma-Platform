@@ -2,8 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth.functions";
 import { validateRecruitingInput } from "@/lib/recruiting/validate";
+import {
+  EMPLOYMENT_TYPES,
+  SALARY_PERIODS,
+  SENIORITIES,
+  WORK_MODES,
+} from "@/lib/recruiting/posting-facts";
 
 const scope = z.object({ orgId: z.guid(), jobId: z.guid() });
+const amount = z.number().positive().lt(1e12);
 const draft = scope.extend({
   slug: z
     .string()
@@ -15,7 +22,26 @@ const draft = scope.extend({
   /** End of the last day that accepts applications (org time zone); null = no expiry. */
   closesAt: z.string().datetime({ offset: true }).nullable(),
   expectedVersion: z.number().int().min(0),
+  /** P1.1 facts of the posting (chips, JSON-LD). */
+  workMode: z.enum(WORK_MODES).nullable(),
+  employmentType: z.enum(EMPLOYMENT_TYPES).nullable(),
+  seniority: z.enum(SENIORITIES).nullable(),
+  /** P1.4 optional sections, same plain-text format as the description. */
+  requirements: z.string().trim().max(10000),
+  benefits: z.string().trim().max(10000),
+  /** P1.5 optional salary: all or nothing; shown only when salaryPublished. */
+  salary: z
+    .object({
+      min: amount,
+      max: amount.nullable(),
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      period: z.enum(SALARY_PERIODS),
+      published: z.boolean(),
+    })
+    .refine((salary) => salary.max === null || salary.max >= salary.min, { path: ["max"] })
+    .nullable(),
 });
+const numeric = z.union([z.number(), z.string()]).transform(Number);
 const posting = z.object({
   slug: z.string(),
   title: z.string(),
@@ -23,8 +49,21 @@ const posting = z.object({
   published: z.boolean(),
   version: z.number().int(),
   closes_at: z.string().nullable(),
+  work_mode: z.enum(WORK_MODES).nullable(),
+  employment_type: z.enum(EMPLOYMENT_TYPES).nullable(),
+  seniority: z.enum(SENIORITIES).nullable(),
+  requirements: z.string().nullable(),
+  benefits: z.string().nullable(),
+  salary_min: numeric.nullable(),
+  salary_max: numeric.nullable(),
+  salary_currency: z.string().nullable(),
+  salary_period: z.enum(SALARY_PERIODS).nullable(),
+  salary_published: z.boolean(),
 });
-const columns = "slug,title,description,published,version,closes_at";
+export type SavedPosting = z.infer<typeof posting>;
+const columns =
+  "slug,title,description,published,version,closes_at,work_mode,employment_type,seniority," +
+  "requirements,benefits,salary_min,salary_max,salary_currency,salary_period,salary_published";
 
 export const getRecruitingPostingFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -32,12 +71,12 @@ export const getRecruitingPostingFn = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const { requireRecruiting } = await import("@/server/recruiting/context");
     const { failDb } = await import("@/server/people/context");
-    const { db, orgId } = await requireRecruiting(context.session, data.orgId, "view");
+    const { db, orgId } = await requireRecruiting(context.session, data.orgId, "edit");
+    // The salary columns are not granted to the vacancy's team; the editor reads the row through
+    // this RPC, which answers only to who can edit the posting.
     const { data: row, error } = await db
-      .from("recruiting_job_postings")
+      .rpc("recruiting_job_posting_for_edit", { p_org: orgId, p_job: data.jobId })
       .select(columns)
-      .eq("organization_id", orgId)
-      .eq("job_id", data.jobId)
       .maybeSingle();
     if (error) failDb(error, "recruiting posting");
     return row ? posting.parse(row) : null;
@@ -60,6 +99,16 @@ export const saveRecruitingPostingFn = createServerFn({ method: "POST" })
         p_description: data.description,
         p_published: data.published,
         p_closes_at: data.closesAt,
+        p_work_mode: data.workMode,
+        p_employment_type: data.employmentType,
+        p_seniority: data.seniority,
+        p_requirements: data.requirements || null,
+        p_benefits: data.benefits || null,
+        p_salary_min: data.salary?.min ?? null,
+        p_salary_max: data.salary?.max ?? null,
+        p_salary_currency: data.salary?.currency ?? null,
+        p_salary_period: data.salary?.period ?? null,
+        p_salary_published: data.salary?.published ?? false,
       })
       .select(columns)
       .single();

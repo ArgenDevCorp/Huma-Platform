@@ -1,7 +1,10 @@
 import { CareersShell } from "@/components/recruiting/careers/careers-layout";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { PublicApplyConfirmation } from "@/components/recruiting/careers/apply/public-apply-confirmation";
+import {
+  PublicApplyConfirmation,
+  type ConfirmationPosting,
+} from "@/components/recruiting/careers/apply/public-apply-confirmation";
 import { useT } from "@/lib/i18n";
 import {
   confirmPublicApplicationFn,
@@ -9,6 +12,8 @@ import {
   resendPublicApplicationFn,
 } from "@/lib/recruiting-public-apply.functions";
 import { confirmationState } from "@/lib/recruiting/public-apply-view";
+import { clearCompanyDrafts, draftStorage } from "@/lib/recruiting/apply-draft";
+import { EMPTY_BRANDING } from "@/lib/recruiting/portal-branding";
 
 async function inspect(token: string) {
   // Same base64url shape as the P04 server-function boundary.
@@ -35,6 +40,13 @@ export const Route = createFileRoute("/careers/confirm/$token")({
   component: ConfirmRoute,
 });
 
+function postingOf(state: ConfirmationPosting): ConfirmationPosting | undefined {
+  const { company, jobTitle, orgSlug, logoUrl, accent, responseDays, contactEmail } = state;
+  return company || jobTitle
+    ? { company, jobTitle, orgSlug, logoUrl, accent, responseDays, contactEmail }
+    : undefined;
+}
+
 function ConfirmRoute() {
   const { token } = Route.useParams();
   return <ConfirmPage key={token} token={token} />;
@@ -43,6 +55,22 @@ function ConfirmRoute() {
 function ConfirmPage({ token }: { token: string }) {
   const initial = Route.useLoaderData();
   const [state, setState] = useState(initial);
+  // Vacancy and company of the live link: kept while confirming and after (P0.9).
+  // Initialized from the loader for both live states so the server render already has the header.
+  const [posting, setPosting] = useState<ConfirmationPosting | undefined>(() =>
+    initial.kind === "ready" || initial.kind === "confirmed" ? postingOf(initial) : undefined,
+  );
+  useEffect(() => {
+    if (state.kind === "ready" || state.kind === "confirmed") {
+      const next = postingOf(state);
+      if (next) setPosting(next);
+    }
+    // P1.11: once confirmed, no draft of this company stays in this tab.
+    if (state.kind === "confirmed" && state.orgSlug) {
+      const storage = draftStorage();
+      if (storage) clearCompanyDrafts(storage, state.orgSlug);
+    }
+  }, [state]);
   const [resendCooldown, setResendCooldown] = useState<{
     deadline?: number;
     retryAfterSeconds?: number;
@@ -102,11 +130,19 @@ function ConfirmPage({ token }: { token: string }) {
     }
   }
 
+  const portalHref = posting?.orgSlug ? `/careers/${posting.orgSlug}` : undefined;
   return (
-    <CareersShell company={state.kind === "confirmed" ? state.company : undefined}>
+    <CareersShell
+      company={posting?.company}
+      logoUrl={posting?.logoUrl}
+      orgSlug={posting?.orgSlug}
+      branding={posting?.accent ? { ...EMPTY_BRANDING, accent: posting.accent } : undefined}
+    >
       <PublicApplyConfirmation
         locale={lang}
         state={state}
+        posting={posting}
+        portalHref={portalHref}
         onConfirm={confirm}
         onResend={state.kind === "ready" ? resend : undefined}
         resendCooldown={resendCooldown}

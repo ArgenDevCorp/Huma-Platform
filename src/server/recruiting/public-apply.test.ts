@@ -23,12 +23,16 @@ vi.mock("@/server/security/turnstile", () => ({
   resolveTurnstileConfig: () => ({ status: "enabled", siteKey: "site", secretKey: "secret" }),
   verifyTurnstile: (...args: unknown[]) => verifyTurnstile(...args),
 }));
+vi.mock("@/server/admin/branding", () => ({
+  logoPublicUrl: (path: string | null) => (path ? `https://cdn.test/${path}` : null),
+}));
 vi.mock("@/server/links", () => ({
   newDerivedLink: async () => ({ tokenHash: "a".repeat(64), nonce: "nonce" }),
   hashLinkToken: async () => "b".repeat(64),
 }));
 
-const { captureApplication, confirmApplication, getDefinition } = await import("./public-apply");
+const { captureApplication, confirmApplication, getDefinition, inspectApplication } =
+  await import("./public-apply");
 
 function form(overrides: Record<string, string | Blob> = {}) {
   const data = new FormData();
@@ -69,6 +73,65 @@ describe("public apply", () => {
     );
   });
 
+  it("passes a listed origin and drops anything else without failing (P0.7)", async () => {
+    rpc.mockResolvedValue({ data: { status: "check_email" }, error: null });
+    await captureApplication(form({ source: "linkedin" }));
+    expect(rpc).toHaveBeenLastCalledWith(
+      "recruiting_capture_public_application_with_mail",
+      expect.objectContaining({ p_source: "linkedin" }),
+    );
+    await expect(captureApplication(form({ source: "<script>" }))).resolves.toMatchObject({
+      status: "check_email",
+    });
+    expect(rpc).toHaveBeenLastCalledWith(
+      "recruiting_capture_public_application_with_mail",
+      expect.objectContaining({ p_source: null }),
+    );
+  });
+
+  it("passes contact values to the RPC and refuses malformed ones before the database (P1.6)", async () => {
+    rpc.mockResolvedValue({ data: { status: "check_email" }, error: null });
+    await captureApplication(form({ contact: JSON.stringify({ phone: "+54 3415550000" }) }));
+    expect(rpc).toHaveBeenLastCalledWith(
+      "recruiting_capture_public_application_with_mail",
+      expect.objectContaining({ p_contact: { phone: "+54 3415550000" } }),
+    );
+    await captureApplication(form());
+    expect(rpc).toHaveBeenLastCalledWith(
+      "recruiting_capture_public_application_with_mail",
+      expect.objectContaining({ p_contact: null }),
+    );
+    rpc.mockClear();
+    for (const contact of [
+      "{",
+      JSON.stringify({ fax: "1" }),
+      JSON.stringify({ phone: 1 }),
+      "x".repeat(3000),
+    ])
+      await expect(captureApplication(form({ contact }))).resolves.toEqual({ status: "invalid" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("shows the vacancy, company and logo URL of a live link before confirming", async () => {
+    rpc.mockResolvedValue({
+      data: {
+        status: "ready",
+        jobTitle: "Analista",
+        organizationName: "Acme",
+        orgSlug: "acme",
+        logoPath: "org/logo.png",
+      },
+      error: null,
+    });
+    await expect(inspectApplication("raw-token")).resolves.toEqual({
+      status: "ready",
+      jobTitle: "Analista",
+      organizationName: "Acme",
+      orgSlug: "acme",
+      logoUrl: "https://cdn.test/org/logo.png",
+    });
+  });
+
   it("refuses anonymous CV uploads while there is no scanner", async () => {
     const cv = new File(["%PDF-1.7"], "cv.pdf", { type: "application/pdf" });
     await expect(captureApplication(form({ cv }))).resolves.toEqual({
@@ -103,6 +166,48 @@ describe("public apply", () => {
     rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } });
     await expect(captureApplication(form())).resolves.toEqual({ status: "unavailable" });
     await expect(confirmApplication("token")).resolves.toEqual({ status: "unavailable" });
+  });
+
+  it("adds the portal's accent, response time and contact to the Listo screen (P1.7)", async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === "recruiting_confirm_public_application"
+        ? {
+            data: {
+              status: "confirmed",
+              jobTitle: "Analista",
+              organizationName: "Acme",
+              orgSlug: "acme",
+            },
+            error: null,
+          }
+        : {
+            data: {
+              name: "Acme",
+              logoPath: null,
+              accentColor: "#e8fd65",
+              responseDays: 14,
+              contactEmail: "rrhh@acme.example",
+            },
+            error: null,
+          },
+    );
+    const result = await confirmApplication("raw-token");
+    expect(result).toMatchObject({ responseDays: 14, contactEmail: "rrhh@acme.example" });
+    // A colour that fails AA never reaches the page.
+    expect(result).not.toHaveProperty("accent");
+    expect(rpc).toHaveBeenCalledWith("recruiting_public_portal_profile", { p_org_slug: "acme" });
+  });
+
+  it("keeps the plain Listo screen when the portal is off", async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === "recruiting_confirm_public_application"
+        ? { data: { status: "confirmed", orgSlug: "acme" }, error: null }
+        : { data: null, error: null },
+    );
+    await expect(confirmApplication("raw-token")).resolves.toEqual({
+      status: "confirmed",
+      orgSlug: "acme",
+    });
   });
 
   it("confirms with the token hash and returns the receipt", async () => {

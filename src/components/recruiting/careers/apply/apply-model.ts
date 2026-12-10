@@ -1,5 +1,13 @@
 import { atsApply as es } from "@/locales/es/atsApply";
 import { atsApply as en } from "@/locales/en/atsApply";
+import {
+  composePhone,
+  CONTACT_FIELDS,
+  DEFAULT_PHONE_COUNTRY,
+  isValidContactUrl,
+  type ContactField,
+  type ContactFieldsConfig,
+} from "@/lib/recruiting/posting-facts";
 
 export type ApplyLocale = "es" | "en";
 export function applyLabels(locale: ApplyLocale) {
@@ -17,12 +25,21 @@ export type ApplyDefinition = {
   privacyVersion: number;
   privacyText: string;
   questions: readonly ApplyQuestion[];
+  /** P1.6 optional contact fields of this form version (missing = not asked). */
+  contactFields: ContactFieldsConfig;
   maxCvBytes?: number;
 };
 export type ApplyValue = {
   firstName: string;
   lastName: string;
   email: string;
+  /** P1.6: ISO country of the phone prefix ("OTHER" with phoneDial typed), the number as typed,
+   * and the two URLs. */
+  phoneCountry: string;
+  phoneDial: string;
+  phone: string;
+  linkedin: string;
+  portfolio: string;
   answers: Readonly<Record<string, string | undefined>>;
   acceptedPrivacy: boolean;
   cv: File | null;
@@ -31,6 +48,11 @@ export const emptyApplyValue: ApplyValue = {
   firstName: "",
   lastName: "",
   email: "",
+  phoneCountry: DEFAULT_PHONE_COUNTRY,
+  phoneDial: "",
+  phone: "",
+  linkedin: "",
+  portfolio: "",
   answers: {},
   acceptedPrivacy: false,
   cv: null,
@@ -40,6 +62,7 @@ export type ApplyField =
   | "firstName"
   | "lastName"
   | "email"
+  | ContactField
   | "cv"
   | "privacy"
   | `question:${string}`;
@@ -65,6 +88,8 @@ export type ApplySubmission = {
   questionsVersion: number;
   privacyVersion: number;
   acceptedPrivacy: true;
+  /** Only the asked fields with a value; the phone as "+54 1155550000". */
+  contact: Partial<Record<ContactField, string>>;
   answers: readonly { questionId: string; value: string }[];
   cv: File | null;
   captchaToken?: string;
@@ -83,7 +108,19 @@ export function applyFieldErrors(definition: ApplyDefinition, value: ApplyValue)
   if (!email) errors.email = "required";
   else if (email.length > EMAIL_LIMIT || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     errors.email = "email";
-  if (!value.acceptedPrivacy) errors.privacy = "required";
+  for (const field of CONTACT_FIELDS) {
+    const mode = definition.contactFields[field];
+    if (!mode) continue;
+    const typed = value[field].trim();
+    if (!typed) {
+      if (mode === "required") errors[field] = "required";
+    } else if (
+      field === "phone"
+        ? !composePhone(value.phoneCountry, typed, value.phoneDial)
+        : !isValidContactUrl(field, typed)
+    )
+      errors[field] = "invalid";
+  }
   if (value.cv) {
     if (!/\.pdf$/i.test(value.cv.name) || value.cv.size === 0) errors.cv = "pdf";
     else if (value.cv.size > (definition.maxCvBytes ?? DEFAULT_CV_MAX_BYTES))
@@ -100,6 +137,8 @@ export function applyFieldErrors(definition: ApplyDefinition, value: ApplyValue)
     )
       errors[`question:${item.id}`] = "invalid";
   }
+  // Last, like on screen: the error summary follows the keys' order (WCAG 1.3.2, 2.4.3).
+  if (!value.acceptedPrivacy) errors.privacy = "required";
   return errors;
 }
 
@@ -119,10 +158,20 @@ export function prepareApplySubmission(
     .sort((first, second) =>
       first.questionId < second.questionId ? -1 : first.questionId === second.questionId ? 0 : 1,
     );
+  const contact: Partial<Record<ContactField, string>> = {};
+  for (const field of CONTACT_FIELDS) {
+    const typed = value[field].trim();
+    if (!definition.contactFields[field] || !typed) continue;
+    contact[field] =
+      field === "phone"
+        ? (composePhone(value.phoneCountry, typed, value.phoneDial) ?? typed)
+        : typed;
+  }
   const contents = {
     firstName: value.firstName.trim(),
     lastName: value.lastName.trim(),
     email: value.email.trim().toLowerCase(),
+    contact,
     questionsVersion: definition.questionsVersion,
     privacyVersion: definition.privacyVersion,
     acceptedPrivacy: true as const,

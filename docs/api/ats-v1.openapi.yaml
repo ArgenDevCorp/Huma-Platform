@@ -425,6 +425,18 @@ components:
             id: { type: string, format: uuid }
             city: { type: [string, "null"] }
             country: { type: string }
+        work_mode:
+          type: [string, "null"]
+          enum: [onsite, hybrid, remote, null]
+          description: From the vacancy's public posting; null without a posting or when not set.
+        employment_type:
+          type: [string, "null"]
+          enum: [full_time, part_time, contract, internship, temporary, null]
+          description: From the vacancy's public posting (schema.org vocabulary).
+        seniority:
+          type: [string, "null"]
+          enum: [trainee, junior, semi_senior, senior, lead, manager, null]
+          description: From the vacancy's public posting.
         version: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -458,7 +470,12 @@ components:
             name: { type: string }
             type: { type: string }
         status: { $ref: "#/components/schemas/ApplicationStatus" }
-        source: { type: [string, "null"] }
+        source:
+          type: [string, "null"]
+          description: >-
+            Free text set on creation. Applications from the careers portal use `careers`, or
+            `careers:<origin>` when the shared link carried one (`linkedin`, `whatsapp`, `copy`,
+            `email`, `referral`, `other`).
         version: { type: integer, description: "Send it as `expected_version` to move or reject." }
         stage_entered_at: { type: [string, "null"], format: date-time }
         created_at: { type: string, format: date-time }

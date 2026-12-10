@@ -7,6 +7,8 @@ import type {
   ApplySubmission,
   ApplyValue,
 } from "@/components/recruiting/careers/apply/apply-model";
+import type { CareersSource } from "./careers-seo";
+import { CONTACT_FIELDS, readContactFields } from "./posting-facts";
 import type { PublicApplyConfirmationState } from "@/components/recruiting/careers/apply/public-apply-confirmation";
 
 const fieldCode = z.enum(["required", "invalid", "email", "pdf", "file_too_large"]);
@@ -38,6 +40,8 @@ const publishedDefinition = z.object({
   questions: z
     .array(publishedQuestion)
     .refine((questions) => new Set(questions.map(({ id }) => id)).size === questions.length),
+  /** P1.6; a form saved before it has none. Unknown keys or modes are ignored. */
+  contactFields: z.unknown().optional().transform(readContactFields),
   turnstileSiteKey: z.string().min(1).nullish(),
 });
 const confirmationResponse = z.object({
@@ -45,6 +49,20 @@ const confirmationResponse = z.object({
   confirmedAt: z.string().optional(),
   organizationName: z.string().optional(),
   jobTitle: z.string().optional(),
+  orgSlug: z
+    .string()
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+    .optional()
+    .catch(undefined),
+  logoUrl: z.string().url().optional().catch(undefined),
+  /** P1.3 accent (already checked for AA on the server), P1.7 response time, P1.9 contact. */
+  accent: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/)
+    .optional()
+    .catch(undefined),
+  responseDays: z.number().int().min(1).max(90).optional().catch(undefined),
+  contactEmail: z.string().email().max(254).optional().catch(undefined),
 });
 
 export function readApplyDefinition(input: unknown) {
@@ -55,6 +73,7 @@ export function readApplyDefinition(input: unknown) {
     questionsVersion: data.questionsVersion,
     privacyVersion: data.privacyVersion,
     privacyText: data.privacyNotice,
+    contactFields: data.contactFields,
     questions: data.questions.map((question) => {
       if (question.type === "short_text") return { ...question, maxLength: 300 };
       if (question.type === "long_text") return { ...question, maxLength: 4000 };
@@ -86,7 +105,11 @@ export function retainCompatibleAnswers(
     if ("maxLength" in question && answer.trim().length > question.maxLength) continue;
     answers[question.id] = answer;
   }
-  return { ...value, answers, cv: null, acceptedPrivacy: false };
+  // Contact values stay while the field is still asked (the RPC validates them again).
+  const contact = Object.fromEntries(
+    CONTACT_FIELDS.map((field) => [field, current.contactFields[field] ? value[field] : ""]),
+  ) as Pick<ApplyValue, (typeof CONTACT_FIELDS)[number]>;
+  return { ...value, ...contact, answers, cv: null, acceptedPrivacy: false };
 }
 
 export function captureFormData(
@@ -94,6 +117,7 @@ export function captureFormData(
   jobSlug: string,
   submission: ApplySubmission,
   definition: ApplyDefinition,
+  source?: CareersSource,
 ) {
   const form = new FormData();
   const questionTypes = new Map(definition.questions.map(({ id, type }) => [id, type]));
@@ -114,7 +138,11 @@ export function captureFormData(
     privacyVersion: submission.privacyVersion,
     privacyAccepted: submission.acceptedPrivacy,
     answers: JSON.stringify(answers),
+    contact: Object.keys(submission.contact).length
+      ? JSON.stringify(submission.contact)
+      : undefined,
     turnstileToken: submission.captchaToken,
+    source,
   })) {
     if (value !== undefined) form.set(key, String(value));
   }
@@ -152,8 +180,10 @@ export function captureState(
         "firstName",
         "lastName",
         "email",
-        "privacy",
+        ...CONTACT_FIELDS,
         ...definition.questions.map(({ id }) => `question:${id}` as const),
+        // Same order as on screen and as applyFieldErrors: privacy is the last section.
+        "privacy",
       ];
       for (const field of candidates) {
         const code = fieldCode.safeParse(result.data.fields?.[field]);
@@ -172,10 +202,31 @@ export function confirmationState(
 ): PublicApplyConfirmationState {
   const response = confirmationResponse.safeParse(input);
   if (!response.success) return { kind: "failed", retry };
-  const { status, confirmedAt, organizationName, jobTitle } = response.data;
+  const {
+    status,
+    confirmedAt,
+    organizationName,
+    jobTitle,
+    orgSlug,
+    logoUrl,
+    accent,
+    responseDays,
+    contactEmail,
+  } = response.data;
+  const posting = {
+    company: organizationName,
+    jobTitle,
+    orgSlug,
+    logoUrl,
+    accent,
+    responseDays,
+    contactEmail,
+  };
   return status === "confirmed"
-    ? { kind: status, confirmedAt, company: organizationName, jobTitle }
-    : { kind: status };
+    ? { kind: status, confirmedAt, ...posting }
+    : status === "ready"
+      ? { kind: status, ...posting }
+      : { kind: status };
 }
 
 export function maskApplyEmail(email: string) {

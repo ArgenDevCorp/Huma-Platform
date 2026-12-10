@@ -696,3 +696,13 @@ body {
 .ProseMirror-focused .ProseMirror-gapcursor {
   display: block;
 }
+
+/*
+ * Careers portal accent (P1.3): a company colour that passed WCAG AA on the server replaces the
+ * primary in the light theme only. The focus ring keeps the HUMA colour (--ring), so visible
+ * focus never depends on the company's choice.
+ */
+html:not(.dark) .careers-accent {
+  --primary: var(--careers-accent);
+  --primary-foreground: #ffffff;
+}

@@ -20,12 +20,23 @@ import {
   type ApplySubmission,
   type ApplyValue,
 } from "./apply-model";
+import { ApplySteps } from "./apply-steps";
+import { CompanyMark } from "../careers-layout";
+import {
+  CONTACT_URL_MAX,
+  dialCode,
+  OTHER_PHONE_COUNTRY,
+  PHONE_PREFIXES,
+} from "@/lib/recruiting/posting-facts";
 
 export type PublicApplyFormProps = {
   locale: ApplyLocale;
   company: string;
   jobTitle: string;
   jobHref: string;
+  /** Compact summary of the vacancy: company logo and location. */
+  logoUrl?: string | null;
+  location?: string | null;
   definition: ApplyDefinition;
   value: ApplyValue;
   status: ApplyFormStatus;
@@ -34,6 +45,8 @@ export type PublicApplyFormProps = {
   onChange: (value: ApplyValue) => void;
   onSubmit: (submission: ApplySubmission) => Promise<void>;
   onReviewUpdatedForm?: () => void;
+  /** P1.11 discreet line about the draft kept on this device. */
+  draftNotice?: ReactNode;
 };
 
 export function PublicApplyForm({
@@ -41,6 +54,8 @@ export function PublicApplyForm({
   company,
   jobTitle,
   jobHref,
+  logoUrl,
+  location,
   definition,
   value,
   status,
@@ -49,6 +64,7 @@ export function PublicApplyForm({
   onChange,
   onSubmit,
   onReviewUpdatedForm,
+  draftNotice,
 }: PublicApplyFormProps) {
   const labels = applyLabels(locale);
   const prefix = useId();
@@ -73,7 +89,23 @@ export function PublicApplyForm({
   const fieldMessage = (field: ApplyField, code: ApplyErrorCode) =>
     field === "privacy" && code === "required"
       ? translate("atsUi.careers.acceptPrivacy", undefined, locale)
-      : messageName[code];
+      : code === "invalid" && field === "phone"
+        ? value.phoneCountry === OTHER_PHONE_COUNTRY &&
+          !dialCode(OTHER_PHONE_COUNTRY, value.phoneDial)
+          ? labels.invalidDial
+          : labels.invalidPhone
+        : code === "invalid" && field === "linkedin"
+          ? labels.invalidLinkedin
+          : code === "invalid" && field === "portfolio"
+            ? labels.invalidUrl
+            : messageName[code];
+  const regionNames = (() => {
+    try {
+      return new Intl.DisplayNames([locale === "en" ? "en" : "es"], { type: "region" });
+    } catch {
+      return undefined;
+    }
+  })();
   const errors = Object.entries(fieldErrors).flatMap(([field, code]) =>
     code ? [[field as ApplyField, fieldMessage(field as ApplyField, code)] as const] : [],
   );
@@ -166,13 +198,23 @@ export function PublicApplyForm({
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         {labels.backToJob}
       </a>
-      <header className="my-7 space-y-2">
+      <div className="mt-6">
+        <ApplySteps current={1} locale={locale} />
+      </div>
+      <header className="my-7 space-y-4">
         <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
           {translate("atsUi.careers.applyTitle", undefined, locale)}
         </h1>
-        <p className="text-muted-foreground wrap-anywhere">
-          {jobTitle} · {company}
-        </p>
+        <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
+          <CompanyMark company={company} logoUrl={logoUrl} />
+          <div className="min-w-0">
+            <p className="font-semibold wrap-anywhere">{jobTitle}</p>
+            <p className="text-sm text-muted-foreground wrap-anywhere">
+              {[company, location].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+        </div>
+        {draftNotice}
       </header>
       {(notice || errors.length > 0) && (
         <div
@@ -257,6 +299,109 @@ export function PublicApplyForm({
               {showError(field)}
             </div>
           ))}
+          {definition.contactFields.phone && (
+            <div className="grid gap-1.5">
+              <label className="font-medium" htmlFor={id("phone")}>
+                {labels.phone}{" "}
+                <span className="text-sm font-normal text-muted-foreground">
+                  ·{" "}
+                  {definition.contactFields.phone === "required"
+                    ? labels.required
+                    : labels.optional}
+                </span>
+              </label>
+              <p id={`${id("phone")}-help`} className="text-sm text-muted-foreground">
+                {labels.phoneHelp}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <select
+                  aria-label={labels.phonePrefix}
+                  autoComplete="country"
+                  className="min-h-11 w-32 shrink-0 rounded-md border bg-background px-2 text-sm sm:w-44"
+                  value={value.phoneCountry}
+                  onChange={(event) =>
+                    update("phone", { ...value, phoneCountry: event.target.value })
+                  }
+                >
+                  {PHONE_PREFIXES.map((prefix) => (
+                    <option key={prefix.code} value={prefix.code}>
+                      {`${regionNames?.of(prefix.code) ?? prefix.code} (+${prefix.dial})`}
+                    </option>
+                  ))}
+                  <option value={OTHER_PHONE_COUNTRY}>{`${labels.phoneOther} (+…)`}</option>
+                </select>
+                {value.phoneCountry === OTHER_PHONE_COUNTRY && (
+                  <div className="flex min-h-11 w-20 shrink-0 items-center rounded-md border bg-background pl-2 focus-within:ring-2 focus-within:ring-ring">
+                    <span aria-hidden="true" className="text-sm text-muted-foreground">
+                      +
+                    </span>
+                    <input
+                      id={`${id("phone")}-dial`}
+                      aria-label={labels.phoneDial}
+                      aria-invalid={
+                        Boolean(fieldErrors.phone) &&
+                        !dialCode(OTHER_PHONE_COUNTRY, value.phoneDial)
+                      }
+                      className="h-full w-full min-w-0 bg-transparent px-1 text-base outline-none"
+                      inputMode="numeric"
+                      autoComplete="tel-country-code"
+                      maxLength={4}
+                      value={value.phoneDial}
+                      onChange={(event) =>
+                        update("phone", { ...value, phoneDial: event.target.value })
+                      }
+                    />
+                  </div>
+                )}
+                <Input
+                  {...fieldAttrs("phone", `${id("phone")}-help`)}
+                  className="min-h-11 min-w-40 flex-1"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel-national"
+                  maxLength={24}
+                  required={definition.contactFields.phone === "required"}
+                  value={value.phone}
+                  onChange={(event) => update("phone", { ...value, phone: event.target.value })}
+                />
+              </div>
+              {showError("phone")}
+            </div>
+          )}
+          {(["linkedin", "portfolio"] as const).map(
+            (field) =>
+              definition.contactFields[field] && (
+                <div key={field} className="grid gap-1.5">
+                  <label className="font-medium" htmlFor={id(field)}>
+                    {labels[field]}{" "}
+                    <span className="text-sm font-normal text-muted-foreground">
+                      ·{" "}
+                      {definition.contactFields[field] === "required"
+                        ? labels.required
+                        : labels.optional}
+                    </span>
+                  </label>
+                  <p id={`${id(field)}-help`} className="text-sm text-muted-foreground">
+                    {labels[`${field}Help`]}
+                  </p>
+                  <Input
+                    {...fieldAttrs(field, `${id(field)}-help`)}
+                    className="min-h-11"
+                    type="url"
+                    inputMode="url"
+                    autoComplete="url"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="https://"
+                    maxLength={CONTACT_URL_MAX}
+                    required={definition.contactFields[field] === "required"}
+                    value={value[field]}
+                    onChange={(event) => update(field, { ...value, [field]: event.target.value })}
+                  />
+                  {showError(field)}
+                </div>
+              ),
+          )}
         </fieldset>
         {cvEnabled && (
           <fieldset disabled={busy || locked} className="space-y-2 border-t pt-4">
@@ -397,9 +542,19 @@ export function PublicApplyForm({
           {showError("privacy")}
         </fieldset>
         {!locked && captcha?.widget}
-        <Button type="submit" disabled={cannotSubmit} className="min-h-11 w-full sm:w-auto">
-          {busy ? labels.submitting : labels.submit}
-        </Button>
+        <div className="space-y-2">
+          <Button
+            type="submit"
+            disabled={cannotSubmit}
+            aria-describedby={`${prefix}-submit-hint`}
+            className="min-h-11 w-full sm:w-auto"
+          >
+            {busy ? labels.submitting : labels.submit}
+          </Button>
+          <p id={`${prefix}-submit-hint`} className="text-sm text-muted-foreground">
+            {translate("atsUi.careers.submitHint", undefined, locale)}
+          </p>
+        </div>
       </form>
     </div>
   );

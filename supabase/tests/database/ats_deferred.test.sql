@@ -36,13 +36,13 @@ insert into public.departments (id, organization_id, name, archived_at) values
   ('81000000-0000-4000-8000-0000000cd003', '10000000-0000-4000-8000-0000000cd001', 'Archivo', now());
 
 -- a. Portal enabled ----------------------------------------------------------------------------
-select is(public.recruiting_public_portal_enabled('ats-deferred'), 'Deferred QA',
+select is(public.recruiting_public_portal_profile('ats-deferred') ->> 'name', 'Deferred QA',
   'an enabled portal without postings is reported with the company name');
-select is(public.recruiting_public_portal_enabled('ats-deferred-off'), null, 'a disabled portal is not');
-select is(public.recruiting_public_portal_enabled('nobody-here'), null, 'nor an unknown company');
-select is(has_function_privilege('anon', 'public.recruiting_public_portal_enabled(text)', 'execute'), false,
+select is(public.recruiting_public_portal_profile('ats-deferred-off'), null, 'a disabled portal is not');
+select is(public.recruiting_public_portal_profile('nobody-here'), null, 'nor an unknown company');
+select is(has_function_privilege('anon', 'public.recruiting_public_portal_profile(text)', 'execute'), false,
   'anonymous callers cannot ask directly');
-select is(has_function_privilege('authenticated', 'public.recruiting_public_portal_enabled(text)', 'execute'), false,
+select is(has_function_privilege('authenticated', 'public.recruiting_public_portal_profile(text)', 'execute'), false,
   'nor signed-in members');
 
 -- g. Suggested pipeline with the vacancy ---------------------------------------------------------

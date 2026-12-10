@@ -2,6 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth.functions";
 import { validateRecruitingInput } from "@/lib/recruiting/validate";
+import { CONTACT_FIELDS, readContactFields } from "@/lib/recruiting/posting-facts";
+
+/** P1.6 mode per contact field; a missing key is not asked. */
+const contactFieldsSchema = z.partialRecord(
+  z.enum(CONTACT_FIELDS),
+  z.enum(["optional", "required"]),
+);
 
 const questionTypes = ["short_text", "long_text", "single_choice", "yes_no"] as const;
 export type PublicQuestionType = (typeof questionTypes)[number];
@@ -32,6 +39,7 @@ export const publicFormSchema = z.object({
   privacyVersion: z.number().int().min(0),
   privacyNotice: z.string(),
   questions: z.array(publicQuestionSchema),
+  contactFields: z.unknown().optional().transform(readContactFields),
 });
 export type PublicForm = z.infer<typeof publicFormSchema>;
 
@@ -44,12 +52,15 @@ const saveInput = scope.extend({
     .array(publicQuestionSchema)
     .max(20)
     .refine((questions) => new Set(questions.map(({ id }) => id)).size === questions.length),
+  contactFields: contactFieldsSchema,
 });
 
 const intakeSchema = z.object({
   acceptedAt: z.string(),
   questionsVersion: z.number().int(),
   privacyVersion: z.number().int(),
+  /** P1.6 values the person left (phone, LinkedIn, portfolio); never fetched. */
+  contact: z.partialRecord(z.enum(CONTACT_FIELDS), z.string()).catch({}),
   answers: z.array(
     z.object({
       id: z.string(),
@@ -90,6 +101,7 @@ export const saveRecruitingPublicFormFn = createServerFn({ method: "POST" })
       p_expected_privacy_version: data.expectedPrivacyVersion,
       p_questions: data.questions,
       p_privacy_notice: data.privacyNotice,
+      p_contact_fields: data.contactFields,
     });
     if (error?.code === "40001") return { kind: "conflict" } as const;
     if (error?.code === "P0001" && error.message === "posting_required") {

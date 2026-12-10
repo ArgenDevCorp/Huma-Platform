@@ -79,3 +79,35 @@ export async function removeLogo(orgId: string, path: string | null | undefined)
     console.error("admin: orphan logo (remove threw)", path);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Careers portal cover (P1.3): same bucket, limits and types as the logo, its own name.
+// ---------------------------------------------------------------------------
+const COVER_PATH = /^([0-9a-f-]{36})\/cover-[0-9a-f-]{36}\.(png|jpg|webp)$/;
+
+/** `{organization_id}/cover-{uuid}.{ext}`, built only from lowercase uuids. */
+export function coverObjectPath(orgId: string, ext: string, id = crypto.randomUUID()): string {
+  const org = orgId.toLowerCase();
+  const file = id.toLowerCase();
+  if (!UUID.test(org) || !UUID.test(file) || !["png", "jpg", "webp"].includes(ext)) {
+    throw new AdminError("invalid");
+  }
+  return `${org}/cover-${file}.${ext}`;
+}
+
+/** Whether `path` is a cover object of `orgId` (guards deletes done with the admin client). */
+export function isOwnCoverPath(orgId: string, path: string | null | undefined): path is string {
+  const m = path ? COVER_PATH.exec(path) : null;
+  return !!m && m[1] === orgId.toLowerCase();
+}
+
+/** Best-effort delete (admin client). Only cover paths under the organization's prefix. */
+export async function removeCover(orgId: string, path: string | null | undefined): Promise<void> {
+  if (!isOwnCoverPath(orgId, path)) return;
+  try {
+    const { error } = await createAdminClient().storage.from(ORG_BRANDING_BUCKET).remove([path]);
+    if (error) console.error("careers: orphan cover (remove failed)", path);
+  } catch {
+    console.error("careers: orphan cover (remove threw)", path);
+  }
+}

@@ -6,6 +6,10 @@ import { clientIp } from "@/server/request-ip";
 import { consumeRateLimit, hashIp } from "@/server/security/rate-limit";
 import { resolveTurnstileConfig, verifyTurnstile } from "@/server/security/turnstile";
 import { createAdminClient } from "@/server/supabase";
+import { logoPublicUrl } from "@/server/admin/branding";
+import { fetchPortalProfile } from "./careers-read";
+import { readCareersSource } from "@/lib/recruiting/careers-seo";
+import { CONTACT_FIELDS, readContactFields } from "@/lib/recruiting/posting-facts";
 
 const slug = z
   .string()
@@ -23,6 +27,14 @@ const input = z.object({
   privacyAccepted: z.enum(["true", "false"]).transform((value) => value === "true"),
   turnstileToken: z.string().max(2048).optional(),
   answers: z.record(z.string(), z.union([z.string().max(4000), z.boolean(), z.null()])),
+  /** P1.6 contact values; the RPC decides which are asked and whether they are valid. */
+  contact: z.partialRecord(z.enum(CONTACT_FIELDS), z.string().max(300)).optional(),
+  /** P0.7 origin: a value outside the closed list is dropped, never an error. */
+  source: z
+    .string()
+    .optional()
+    .catch(undefined)
+    .transform((value) => readCareersSource(value)),
 });
 
 const definition = z.object({
@@ -38,6 +50,7 @@ const definition = z.object({
       options: z.array(z.string()).optional(),
     }),
   ),
+  contactFields: z.unknown().optional().transform(readContactFields),
 });
 
 const status = z.object({
@@ -58,6 +71,8 @@ const status = z.object({
   confirmedAt: z.string().optional(),
   jobTitle: z.string().optional(),
   organizationName: z.string().optional(),
+  orgSlug: z.string().optional(),
+  logoPath: z.string().nullish(),
 });
 const unavailable = { status: "unavailable" } as const;
 
@@ -118,14 +133,20 @@ export async function captureApplication(form: FormData) {
   if (file instanceof File && file.size > 0)
     return { status: "invalid", fields: { cv: "unavailable" } } as const;
   let answers: unknown;
+  let contact: unknown;
   try {
     if (typeof fields.answers !== "string" || fields.answers.length > 16384)
       return { status: "invalid" } as const;
     answers = JSON.parse(fields.answers);
+    if (fields.contact !== undefined) {
+      if (typeof fields.contact !== "string" || fields.contact.length > 2048)
+        return { status: "invalid" } as const;
+      contact = JSON.parse(fields.contact);
+    }
   } catch {
     return { status: "invalid" } as const;
   }
-  const parsed = input.safeParse({ ...fields, answers });
+  const parsed = input.safeParse({ ...fields, answers, contact });
   if (!parsed.success) return { status: "invalid" } as const;
   const payload = parsed.data;
   try {
@@ -166,6 +187,8 @@ export async function captureApplication(form: FormData) {
       p_privacy_version: payload.privacyVersion,
       p_privacy_accepted: payload.privacyAccepted,
       p_answers: payload.answers,
+      p_source: payload.source ?? null,
+      p_contact: payload.contact ?? null,
     });
     if (error) return unavailable;
     const { retryAfter, ...result } = status.parse(data);
@@ -187,9 +210,36 @@ async function resolveApplicationLink(token: string, confirm: boolean) {
       confirm ? "recruiting_confirm_public_application" : "recruiting_inspect_public_application",
       { p_token_hash: await hashLinkToken(token) },
     );
-    return error ? unavailable : status.parse(data);
+    if (error) return unavailable;
+    // The logo path becomes the public URL of the org-branding object (B9).
+    const { logoPath, ...result } = status.parse(data);
+    const answer = logoPath ? { ...result, logoUrl: logoPublicUrl(logoPath) } : result;
+    return { ...answer, ...(await portalExtras(answer.status, answer.orgSlug)) };
   } catch {
     return unavailable;
+  }
+}
+
+/**
+ * Accent, typical response time (P1.7) and company contact for the live link's screens, read
+ * from the portal profile: nothing when the portal is off (the screens keep their plain form).
+ */
+async function portalExtras(
+  kind: string,
+  orgSlug: string | undefined,
+): Promise<{ accent?: string; responseDays?: number; contactEmail?: string }> {
+  if ((kind !== "ready" && kind !== "confirmed") || !orgSlug) return {};
+  try {
+    const profile = await fetchPortalProfile(orgSlug);
+    if (!profile) return {};
+    const { accent, responseDays, contactEmail } = profile.branding;
+    return {
+      ...(accent ? { accent } : {}),
+      ...(responseDays ? { responseDays } : {}),
+      ...(contactEmail ? { contactEmail } : {}),
+    };
+  } catch {
+    return {};
   }
 }
 

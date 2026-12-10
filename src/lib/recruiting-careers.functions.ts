@@ -1,60 +1,57 @@
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import type { PublicSalary } from "@/lib/recruiting/posting-facts";
+import type { PortalBranding } from "@/lib/recruiting/portal-branding";
+import type { EmploymentType, Seniority, WorkMode } from "@/lib/recruiting/posting-facts";
 
-const slug = z
-  .string()
-  .max(120)
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
-const input = z.object({ orgSlug: slug, jobSlug: slug.optional() });
-
-const posting = z.object({
-  org_name: z.string(),
-  job_slug: slug,
-  title: z.string(),
-  description: z.string().nullable(),
-  published_at: z.string(),
-  closes_at: z.string().nullable(),
+export type CareerPosting = {
+  org_name: string;
+  job_slug: string;
+  title: string;
+  description: string | null;
+  published_at: string;
+  closes_at: string | null;
   /** "City, Country" of the vacancy's location. */
-  location: z.string().nullable(),
-  org_timezone: z.string(),
-});
+  location: string | null;
+  org_timezone: string;
+  /** Area (department name) of the vacancy. */
+  department: string | null;
+  city: string | null;
+  country: string | null;
+  work_mode: WorkMode | null;
+  employment_type: EmploymentType | null;
+  seniority: Seniority | null;
+  requirements: string | null;
+  benefits: string | null;
+  /** Published salary of the posting (detail only), or null. */
+  salary: PublicSalary | null;
+};
+export type CareersPage = {
+  enabled: boolean;
+  company: string | null;
+  /** Public URL of the company logo, or null (the initial is shown instead). */
+  logoUrl: string | null;
+  /** P1.3 branding, P1.7 response time and P1.9 contact of the portal. */
+  branding: PortalBranding;
+  /** Absolute base of this deployment (APP_URL; the request origin only locally). */
+  origin: string;
+  /** Server time when the page was read: relative dates render the same on server and client. */
+  now: number;
+  jobs: CareerPosting[];
+};
 
-type PostingsInput = z.infer<typeof input>;
-
-/**
- * Rate limit (review L3) plus the postings of an enabled portal. With `withPortal`, a listing
- * without postings also says whether the company's portal is enabled (only a boolean), so the
- * route can answer 200 with the empty state and keep 404 for unknown or disabled companies.
- */
-async function loadPostings(data: PostingsInput, withPortal: boolean) {
-  const [{ createAdminClient }, { serverEnv }, { clientIp }, { consumeRateLimit, hashIp }] =
-    await Promise.all([
-      import("@/server/supabase"),
-      import("@/server/env"),
-      import("@/server/request-ip"),
-      import("@/server/security/rate-limit"),
-    ]);
-  const db = createAdminClient();
-  const subject = await hashIp(clientIp(), serverEnv.linkSigningSecret);
-  if (!(await consumeRateLimit(db, "careers.read", subject, [{ max: 120, windowSeconds: 60 }]))) {
-    const { setResponseStatus, setResponseHeader } = await import("@tanstack/react-start/server");
+async function load(raw: unknown, withJob: boolean): Promise<CareersPage | null> {
+  const { careersInput, loadCareersPage } = await import("@/server/recruiting/careers-read");
+  const parsed = (withJob ? careersInput : careersInput.omit({ jobSlug: true })).safeParse(raw);
+  if (!parsed.success || parsed.data.orgSlug === "confirm") return null;
+  const [{ serverEnv }, { getRequestUrl, setResponseHeader, setResponseStatus }] =
+    await Promise.all([import("@/server/env"), import("@tanstack/react-start/server")]);
+  const page = await loadCareersPage(parsed.data, serverEnv.appUrl ?? getRequestUrl().origin);
+  if (page === "rate_limited") {
     setResponseStatus(429);
     setResponseHeader("Retry-After", "60");
     throw new Error("rate_limited");
   }
-  const { data: rows, error } = await db.rpc("recruiting_public_postings", {
-    p_org_slug: data.orgSlug,
-    p_job_slug: data.jobSlug ?? null,
-  });
-  if (error) throw new Error("Unable to load career postings");
-  const jobs = posting.array().parse(rows ?? []);
-  if (!withPortal || jobs.length)
-    return { enabled: jobs.length > 0, company: jobs[0]?.org_name ?? null, jobs };
-  // Enabled portal without postings: the company name (null when unknown or disabled).
-  const portal = await db.rpc("recruiting_public_portal_enabled", { p_org_slug: data.orgSlug });
-  if (portal.error) throw new Error("Unable to load career postings");
-  const company = typeof portal.data === "string" ? portal.data : null;
-  return { enabled: company !== null, company, jobs };
+  return page;
 }
 
 /**
@@ -62,22 +59,16 @@ async function loadPostings(data: PostingsInput, withPortal: boolean) {
  * of a 500 with the validation detail), and reads are rate limited per IP (review L3).
  */
 export const getCareerPostings = createServerFn({ method: "GET" })
-  .validator((raw: unknown) => {
-    const parsed = input.safeParse(raw);
-    return parsed.success ? parsed.data : null;
-  })
+  .validator((raw: unknown) => raw)
   .handler(async ({ data }) => {
-    if (!data || data.orgSlug === "confirm") return [];
-    return (await loadPostings(data, false)).jobs;
+    const page = await load(data, true);
+    return page?.jobs.length ? page : null;
   });
 
-/** Company listing: postings plus whether the portal is enabled (for the empty state). */
+/** Company listing (null when unknown or disabled); an enabled portal may have no postings. */
 export const getCareersPortal = createServerFn({ method: "GET" })
-  .validator((raw: unknown) => {
-    const parsed = input.omit({ jobSlug: true }).safeParse(raw);
-    return parsed.success ? parsed.data : null;
-  })
+  .validator((raw: unknown) => raw)
   .handler(async ({ data }) => {
-    if (!data || data.orgSlug === "confirm") return { enabled: false, company: null, jobs: [] };
-    return loadPostings(data, true);
+    const page = await load(data, false);
+    return page?.enabled ? page : null;
   });
