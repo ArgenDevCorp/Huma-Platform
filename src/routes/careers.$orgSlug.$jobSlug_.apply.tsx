@@ -4,9 +4,19 @@ import { AuthTurnstile } from "@/components/auth-turnstile";
 import {
   applyLabels,
   emptyApplyValue,
+  type ApplyDefinition,
   type ApplyFormStatus,
   type ApplySubmission,
+  type ApplyValue,
 } from "@/components/recruiting/careers/apply/apply-model";
+import {
+  clearDraft,
+  draftKey,
+  draftStorage,
+  hasDraftContent,
+  loadDraft,
+  saveDraft,
+} from "@/lib/recruiting/apply-draft";
 import { PublicApplyConfirmation } from "@/components/recruiting/careers/apply/public-apply-confirmation";
 import { PublicApplyForm } from "@/components/recruiting/careers/apply/public-apply-form";
 import { CareersNotFound, CareersShell } from "@/components/recruiting/careers/careers-layout";
@@ -41,6 +51,7 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug_/apply")({
       location: posting.location,
       workMode: posting.work_mode,
       logoUrl: page.logoUrl,
+      branding: page.branding,
       form,
     };
   },
@@ -67,6 +78,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
     location,
     workMode,
     logoUrl,
+    branding,
     form: initialForm,
   } = Route.useLoaderData();
   const { source } = Route.useSearch();
@@ -83,6 +95,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
   const [retryAt, setRetryAt] = useState<number>();
   const [remaining, setRemaining] = useState<number>();
   const reviewing = useRef(false);
+  const draft = useApplyDraft(orgSlug, jobSlug, form.definition, value, setValue);
   const portalHref = `/careers/${encodeURIComponent(orgSlug)}`;
   // The origin (?source=) stays on the way back too.
   const query = source ? `?source=${source}` : "";
@@ -113,6 +126,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
       const next = captureState(response, form.definition);
       if (next.kind === "check_email") {
         setReceipt({ maskedEmail: maskApplyEmail(submission.email) });
+        draft.clear();
         setValue(emptyApplyValue);
       } else {
         if (response.status === "request_conflict" || response.status === "link_unavailable") {
@@ -161,7 +175,13 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
 
   if (receipt)
     return (
-      <CareersShell company={company} logoUrl={logoUrl} orgSlug={orgSlug} source={source}>
+      <CareersShell
+        company={company}
+        logoUrl={logoUrl}
+        orgSlug={orgSlug}
+        source={source}
+        branding={branding}
+      >
         <PublicApplyConfirmation
           locale={lang}
           portalHref={portalHref}
@@ -174,7 +194,14 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
   const displayedStatus =
     status.kind === "rate_limited" ? { ...status, retryAfterSeconds: remaining } : status;
   return (
-    <CareersShell company={company} logoUrl={logoUrl} orgSlug={orgSlug} source={source}>
+    <CareersShell
+      company={company}
+      logoUrl={logoUrl}
+      orgSlug={orgSlug}
+      source={source}
+      branding={branding}
+      help
+    >
       {reviewError && (
         <p role="alert" className="mx-auto max-w-2xl px-5 pt-5 text-sm text-destructive">
           {labels.tryAgain}
@@ -220,9 +247,85 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
         }
         onSubmit={submit}
         onReviewUpdatedForm={() => void reviewUpdatedForm()}
+        draftNotice={
+          draft.state !== "none" && (
+            <p
+              role="status"
+              className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
+            >
+              <span>
+                {draft.state === "restored"
+                  ? t("careersPortal.draft.restored")
+                  : t("careersPortal.draft.saved")}
+              </span>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
+                onClick={() => {
+                  draft.clear();
+                  setValue(emptyApplyValue);
+                }}
+              >
+                {t("careersPortal.draft.discard")}
+              </button>
+            </p>
+          )
+        }
       />
     </CareersShell>
   );
+}
+
+/**
+ * P1.11 local autosave: the draft is read after mount (never on the server) and written a moment
+ * after each change, only to this tab's sessionStorage. Without storage it simply does nothing.
+ */
+function useApplyDraft(
+  orgSlug: string,
+  jobSlug: string,
+  definition: ApplyDefinition,
+  value: ApplyValue,
+  setValue: (value: ApplyValue) => void,
+) {
+  const key = draftKey(orgSlug, jobSlug);
+  const [state, setState] = useState<"none" | "saved" | "restored">("none");
+  const [loaded, setLoaded] = useState(false);
+  const skipNext = useRef(false);
+  useEffect(() => {
+    const storage = draftStorage();
+    const restored = storage ? loadDraft(storage, key, definition) : null;
+    if (restored) {
+      skipNext.current = true;
+      setValue(restored);
+      setState("restored");
+    }
+    setLoaded(true);
+    // Only once per page: later definition changes are reconciled by "form_changed".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useEffect(() => {
+    if (!loaded) return;
+    if (skipNext.current) {
+      skipNext.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const storage = draftStorage();
+      if (!storage) return;
+      saveDraft(storage, key, definition, value);
+      setState(hasDraftContent(value) ? "saved" : "none");
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [loaded, key, definition, value]);
+  return {
+    state,
+    clear: () => {
+      const storage = draftStorage();
+      if (storage) clearDraft(storage, key);
+      skipNext.current = true;
+      setState("none");
+    },
+  };
 }
 
 function PostingNotFound() {

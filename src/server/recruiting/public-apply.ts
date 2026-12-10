@@ -7,6 +7,7 @@ import { consumeRateLimit, hashIp } from "@/server/security/rate-limit";
 import { resolveTurnstileConfig, verifyTurnstile } from "@/server/security/turnstile";
 import { createAdminClient } from "@/server/supabase";
 import { logoPublicUrl } from "@/server/admin/branding";
+import { fetchPortalProfile } from "./careers-read";
 import { readCareersSource } from "@/lib/recruiting/careers-seo";
 import { CONTACT_FIELDS, readContactFields } from "@/lib/recruiting/posting-facts";
 
@@ -212,9 +213,33 @@ async function resolveApplicationLink(token: string, confirm: boolean) {
     if (error) return unavailable;
     // The logo path becomes the public URL of the org-branding object (B9).
     const { logoPath, ...result } = status.parse(data);
-    return logoPath ? { ...result, logoUrl: logoPublicUrl(logoPath) } : result;
+    const answer = logoPath ? { ...result, logoUrl: logoPublicUrl(logoPath) } : result;
+    return { ...answer, ...(await portalExtras(answer.status, answer.orgSlug)) };
   } catch {
     return unavailable;
+  }
+}
+
+/**
+ * Accent, typical response time (P1.7) and company contact for the live link's screens, read
+ * from the portal profile: nothing when the portal is off (the screens keep their plain form).
+ */
+async function portalExtras(
+  kind: string,
+  orgSlug: string | undefined,
+): Promise<{ accent?: string; responseDays?: number; contactEmail?: string }> {
+  if ((kind !== "ready" && kind !== "confirmed") || !orgSlug) return {};
+  try {
+    const profile = await fetchPortalProfile(orgSlug);
+    if (!profile) return {};
+    const { accent, responseDays, contactEmail } = profile.branding;
+    return {
+      ...(accent ? { accent } : {}),
+      ...(responseDays ? { responseDays } : {}),
+      ...(contactEmail ? { contactEmail } : {}),
+    };
+  } catch {
+    return {};
   }
 }
 

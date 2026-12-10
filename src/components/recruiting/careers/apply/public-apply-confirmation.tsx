@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { applyLabels, type ApplyLocale } from "./apply-model";
 import { ApplySteps } from "./apply-steps";
+import { MailText } from "../careers-layout";
+import { responseTimeParts } from "@/lib/recruiting/portal-branding";
 
 type ConfirmedCv =
   | { kind: "quarantined" }
@@ -15,6 +17,12 @@ export type ConfirmationPosting = {
   jobTitle?: string;
   orgSlug?: string;
   logoUrl?: string;
+  /** P1.3 accent of the portal (checked for AA on the server). */
+  accent?: string;
+  /** P1.7 typical response time, in days. */
+  responseDays?: number;
+  /** P1.9 the company's reply-to address, for data requests. */
+  contactEmail?: string;
 };
 export type PublicApplyConfirmationState =
   | { kind: "check_email"; maskedEmail?: string; retryAfterSeconds?: number; reemitted?: boolean }
@@ -68,6 +76,7 @@ export function PublicApplyConfirmation({
         ? 3
         : undefined;
   const shown = state.kind === "ready" ? state : posting;
+  const shownCompany = (state.kind === "confirmed" ? state.company : undefined) ?? posting?.company;
   useEffect(() => {
     heading.current?.focus();
     setFailure(false);
@@ -185,6 +194,12 @@ export function PublicApplyConfirmation({
               </p>
             )}
             <p>{labels.confirmedBody}</p>
+            <DoneNextSteps
+              locale={locale}
+              company={state.company ?? posting?.company}
+              responseDays={state.responseDays ?? posting?.responseDays}
+              contactEmail={state.contactEmail ?? posting?.contactEmail}
+            />
             {state.cv?.kind === "quarantined" && (
               <p className="text-sm text-muted-foreground">{labels.scannedLater}</p>
             )}
@@ -253,11 +268,70 @@ export function PublicApplyConfirmation({
             <a href={portalHref} rel="noreferrer" className="underline underline-offset-4">
               {stateKind === "link_unavailable" || stateKind === "job_closed"
                 ? translate("atsUi.careers.toPortal", undefined, locale)
-                : labels.portal}
+                : stateKind === "confirmed" && (shownCompany ?? "")
+                  ? translate(
+                      "careersPortal.done.otherJobs",
+                      { company: shownCompany ?? "" },
+                      locale,
+                    )
+                  : labels.portal}
             </a>
           )}
         </nav>
       </div>
+    </div>
+  );
+}
+
+/**
+ * "Listo" (P1.7): what happens now, the company's usual response time when it set one, and how
+ * to ask for your data (its reply-to address when there is one).
+ */
+function DoneNextSteps({
+  locale,
+  company,
+  responseDays,
+  contactEmail,
+}: {
+  locale: ApplyLocale;
+  company?: string;
+  responseDays?: number;
+  contactEmail?: string;
+}) {
+  const name = company ?? translate("careersPortal.done.theCompany", undefined, locale);
+  const time = responseDays ? responseTimeParts(responseDays) : undefined;
+  return (
+    <div className="space-y-5 border-t pt-5 text-left">
+      <section aria-labelledby="done-next-title" className="space-y-2">
+        <h2 id="done-next-title" className="font-semibold">
+          {translate("careersPortal.done.nextTitle", undefined, locale)}
+        </h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
+          <li>{translate("careersPortal.done.nextReview", { company: name }, locale)}</li>
+          {time && (
+            <li>
+              {translate(`careersPortal.responseTime.${time.unit}`, { count: time.count }, locale)}.
+            </li>
+          )}
+          <li>{translate("careersPortal.done.nextContact", undefined, locale)}</li>
+          <li>{translate("careersPortal.done.nextNoReply", undefined, locale)}</li>
+        </ul>
+      </section>
+      <section aria-labelledby="done-data-title" className="space-y-2">
+        <h2 id="done-data-title" className="font-semibold">
+          {translate("careersPortal.done.dataTitle", undefined, locale)}
+        </h2>
+        <p className="text-sm leading-relaxed">
+          {contactEmail ? (
+            <MailText
+              text={translate("careersPortal.done.dataBodyEmail", { company: name }, locale)}
+              email={contactEmail}
+            />
+          ) : (
+            translate("careersPortal.done.dataBody", { company: name }, locale)
+          )}
+        </p>
+      </section>
     </div>
   );
 }

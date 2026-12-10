@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   CareersNotFound,
   CareersShell,
+  CompanyLink,
   CompanyMark,
   PostingChips,
   PostingDescription,
@@ -50,13 +51,14 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug")({
       acceptsApplications,
       url,
       logoUrl: page.logoUrl,
+      branding: page.branding,
       image: page.logoUrl ?? careersUrl(page.origin, CAREERS_FALLBACK_IMAGE),
       now: page.now,
     };
   },
   head: ({ loaderData }) => {
     if (!loaderData) return { meta: [{ title: translate("ats.careers.portal") }] };
-    const { job, url, image, logoUrl, acceptsApplications } = loaderData;
+    const { job, url, image, logoUrl, branding, acceptsApplications } = loaderData;
     const head = careersHead({
       title: `${job.title} · ${job.org_name}`,
       description:
@@ -82,6 +84,7 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug")({
       closesAt: job.closes_at,
       company: job.org_name,
       logoUrl,
+      websiteUrl: branding.websiteUrl,
       city: job.city,
       country: job.country,
       url,
@@ -132,7 +135,7 @@ function useStickyCta() {
 }
 
 function CareerPosting() {
-  const { job, acceptsApplications, url, logoUrl, now } = Route.useLoaderData();
+  const { job, acceptsApplications, url, logoUrl, branding, now } = Route.useLoaderData();
   const params = Route.useParams();
   const search = Route.useSearch();
   const { t, lang } = useT();
@@ -153,6 +156,8 @@ function CareerPosting() {
       logoUrl={logoUrl}
       orgSlug={params.orgSlug}
       source={search.source}
+      branding={branding}
+      help
       wide
     >
       <nav aria-label={t("atsUi.careers.breadcrumb")}>
@@ -260,20 +265,28 @@ function CareerPosting() {
                 <p className="text-sm text-muted-foreground">
                   {t("atsUi.careers.aboutBody", { company: job.org_name })}
                 </p>
-                <Link
-                  to="/careers/$orgSlug"
-                  params={{ orgSlug: params.orgSlug }}
-                  search={search}
-                  className="inline-flex min-h-11 items-center gap-1 text-sm font-medium underline underline-offset-4"
-                >
-                  {t("atsUi.careers.toPortal")}
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+                <div className="flex flex-wrap gap-x-5">
+                  <Link
+                    to="/careers/$orgSlug"
+                    params={{ orgSlug: params.orgSlug }}
+                    search={search}
+                    className="inline-flex min-h-11 items-center gap-1 text-sm font-medium underline underline-offset-4"
+                  >
+                    {t("atsUi.careers.toPortal")}
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                  {branding.websiteUrl && (
+                    <CompanyLink
+                      href={branding.websiteUrl}
+                      label={t("careersPortal.about.website")}
+                    />
+                  )}
+                </div>
               </div>
             </section>
           </div>
         </div>
-        <PostingSideCard job={job} />
+        <PostingSideCard job={job} responseDays={branding.responseDays} />
       </div>
       {acceptsApplications && (
         <>

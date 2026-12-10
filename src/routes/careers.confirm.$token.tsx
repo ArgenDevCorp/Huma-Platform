@@ -12,6 +12,8 @@ import {
   resendPublicApplicationFn,
 } from "@/lib/recruiting-public-apply.functions";
 import { confirmationState } from "@/lib/recruiting/public-apply-view";
+import { clearCompanyDrafts, draftStorage } from "@/lib/recruiting/apply-draft";
+import { EMPTY_BRANDING } from "@/lib/recruiting/portal-branding";
 
 async function inspect(token: string) {
   // Same base64url shape as the P04 server-function boundary.
@@ -39,8 +41,10 @@ export const Route = createFileRoute("/careers/confirm/$token")({
 });
 
 function postingOf(state: ConfirmationPosting): ConfirmationPosting | undefined {
-  const { company, jobTitle, orgSlug, logoUrl } = state;
-  return company || jobTitle ? { company, jobTitle, orgSlug, logoUrl } : undefined;
+  const { company, jobTitle, orgSlug, logoUrl, accent, responseDays, contactEmail } = state;
+  return company || jobTitle
+    ? { company, jobTitle, orgSlug, logoUrl, accent, responseDays, contactEmail }
+    : undefined;
 }
 
 function ConfirmRoute() {
@@ -60,6 +64,11 @@ function ConfirmPage({ token }: { token: string }) {
     if (state.kind === "ready" || state.kind === "confirmed") {
       const next = postingOf(state);
       if (next) setPosting(next);
+    }
+    // P1.11: once confirmed, no draft of this company stays in this tab.
+    if (state.kind === "confirmed" && state.orgSlug) {
+      const storage = draftStorage();
+      if (storage) clearCompanyDrafts(storage, state.orgSlug);
     }
   }, [state]);
   const [resendCooldown, setResendCooldown] = useState<{
@@ -123,7 +132,12 @@ function ConfirmPage({ token }: { token: string }) {
 
   const portalHref = posting?.orgSlug ? `/careers/${posting.orgSlug}` : undefined;
   return (
-    <CareersShell company={posting?.company} logoUrl={posting?.logoUrl} orgSlug={posting?.orgSlug}>
+    <CareersShell
+      company={posting?.company}
+      logoUrl={posting?.logoUrl}
+      orgSlug={posting?.orgSlug}
+      branding={posting?.accent ? { ...EMPTY_BRANDING, accent: posting.accent } : undefined}
+    >
       <PublicApplyConfirmation
         locale={lang}
         state={state}

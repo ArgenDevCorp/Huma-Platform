@@ -25,6 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
 import { PublicLinkField } from "@/components/recruiting/public-link";
 import { RecruitingApiSection } from "@/components/settings/recruiting-api-section";
+import { PortalSettingsSection } from "@/components/settings/recruiting-portal-settings";
 import { SaveBar } from "@/components/recruiting/recruiting-ui";
 import { careersPath } from "@/lib/recruiting/public-links";
 import {
@@ -83,6 +84,7 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
   return frame(
     <div className="space-y-8">
       <GeneralSettings key={formKey(settings.data)} orgId={orgId} initial={settings.data} />
+      <PortalSettingsSection orgId={orgId} />
       <RejectionReasonsEditor orgId={orgId} />
       <RecruitingApiSection orgId={orgId} />
       <DataRequests orgId={orgId} />
@@ -135,6 +137,8 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         queryClient.invalidateQueries({ queryKey: ["recruiting-settings", orgId] }),
         // The jobs list and the posting editor read whether the portal is on from here.
         queryClient.invalidateQueries({ queryKey: ["recruiting-public-links", orgId] }),
+        // The portal section shows the sitemap only while the portal is on.
+        queryClient.invalidateQueries({ queryKey: ["recruiting-portal-settings", orgId] }),
       ]);
     },
   });

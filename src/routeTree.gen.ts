@@ -54,6 +54,7 @@ import { Route as ApiV1RejectionReasonsRouteImport } from './routes/api.v1.rejec
 import { Route as ApiWebhooksEmailRouteImport } from './routes/api.webhooks.email'
 import { Route as CareersOrgSlugIndexRouteImport } from './routes/careers.$orgSlug.index'
 import { Route as CareersOrgSlugJobSlugRouteImport } from './routes/careers.$orgSlug.$jobSlug'
+import { Route as CareersOrgSlugSitemapDotxmlRouteImport } from './routes/careers.$orgSlug.sitemap[.]xml'
 import { Route as CareersConfirmTokenRouteImport } from './routes/careers.confirm.$token'
 import { Route as DashboardDocumentTemplatesTemplateIdRouteImport } from './routes/dashboard.document-templates.$templateId'
 import { Route as DashboardPayslipsIndexRouteImport } from './routes/dashboard.payslips.index'
@@ -302,6 +303,12 @@ const CareersOrgSlugJobSlugRoute = CareersOrgSlugJobSlugRouteImport.update({
   path: '/careers/$orgSlug/$jobSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CareersOrgSlugSitemapDotxmlRoute =
+  CareersOrgSlugSitemapDotxmlRouteImport.update({
+    id: '/careers/$orgSlug/sitemap.xml',
+    path: '/careers/$orgSlug/sitemap.xml',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CareersConfirmTokenRoute = CareersConfirmTokenRouteImport.update({
   id: '/careers/confirm/$token',
   path: '/careers/confirm/$token',
@@ -469,6 +476,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/rejection-reasons': typeof ApiV1RejectionReasonsRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
+  '/careers/$orgSlug/sitemap.xml': typeof CareersOrgSlugSitemapDotxmlRoute
   '/careers/confirm/$token': typeof CareersConfirmTokenRoute
   '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
   '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
@@ -535,6 +543,7 @@ export interface FileRoutesByTo {
   '/api/v1/rejection-reasons': typeof ApiV1RejectionReasonsRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
+  '/careers/$orgSlug/sitemap.xml': typeof CareersOrgSlugSitemapDotxmlRoute
   '/careers/confirm/$token': typeof CareersConfirmTokenRoute
   '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
   '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
@@ -604,6 +613,7 @@ export interface FileRoutesById {
   '/api/v1/rejection-reasons': typeof ApiV1RejectionReasonsRoute
   '/api/webhooks/email': typeof ApiWebhooksEmailRoute
   '/careers/$orgSlug/$jobSlug': typeof CareersOrgSlugJobSlugRoute
+  '/careers/$orgSlug/sitemap.xml': typeof CareersOrgSlugSitemapDotxmlRoute
   '/careers/confirm/$token': typeof CareersConfirmTokenRoute
   '/dashboard/document-templates/$templateId': typeof DashboardDocumentTemplatesTemplateIdRoute
   '/dashboard/payslips/$batchId': typeof DashboardPayslipsBatchIdRoute
@@ -674,6 +684,7 @@ export interface FileRouteTypes {
     | '/api/v1/rejection-reasons'
     | '/api/webhooks/email'
     | '/careers/$orgSlug/$jobSlug'
+    | '/careers/$orgSlug/sitemap.xml'
     | '/careers/confirm/$token'
     | '/dashboard/document-templates/$templateId'
     | '/dashboard/payslips/$batchId'
@@ -740,6 +751,7 @@ export interface FileRouteTypes {
     | '/api/v1/rejection-reasons'
     | '/api/webhooks/email'
     | '/careers/$orgSlug/$jobSlug'
+    | '/careers/$orgSlug/sitemap.xml'
     | '/careers/confirm/$token'
     | '/dashboard/document-templates/$templateId'
     | '/dashboard/payslips/$batchId'
@@ -808,6 +820,7 @@ export interface FileRouteTypes {
     | '/api/v1/rejection-reasons'
     | '/api/webhooks/email'
     | '/careers/$orgSlug/$jobSlug'
+    | '/careers/$orgSlug/sitemap.xml'
     | '/careers/confirm/$token'
     | '/dashboard/document-templates/$templateId'
     | '/dashboard/payslips/$batchId'
@@ -857,6 +870,7 @@ export interface RootRouteChildren {
   ApiV1RejectionReasonsRoute: typeof ApiV1RejectionReasonsRoute
   ApiWebhooksEmailRoute: typeof ApiWebhooksEmailRoute
   CareersOrgSlugJobSlugRoute: typeof CareersOrgSlugJobSlugRoute
+  CareersOrgSlugSitemapDotxmlRoute: typeof CareersOrgSlugSitemapDotxmlRoute
   CareersConfirmTokenRoute: typeof CareersConfirmTokenRoute
   CareersOrgSlugIndexRoute: typeof CareersOrgSlugIndexRoute
   ApiV1CandidatesCandidateIdRoute: typeof ApiV1CandidatesCandidateIdRoute
@@ -1180,6 +1194,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CareersOrgSlugJobSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/careers/$orgSlug/sitemap.xml': {
+      id: '/careers/$orgSlug/sitemap.xml'
+      path: '/careers/$orgSlug/sitemap.xml'
+      fullPath: '/careers/$orgSlug/sitemap.xml'
+      preLoaderRoute: typeof CareersOrgSlugSitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/careers/confirm/$token': {
       id: '/careers/confirm/$token'
       path: '/careers/confirm/$token'
@@ -1488,6 +1509,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1RejectionReasonsRoute: ApiV1RejectionReasonsRoute,
   ApiWebhooksEmailRoute: ApiWebhooksEmailRoute,
   CareersOrgSlugJobSlugRoute: CareersOrgSlugJobSlugRoute,
+  CareersOrgSlugSitemapDotxmlRoute: CareersOrgSlugSitemapDotxmlRoute,
   CareersConfirmTokenRoute: CareersConfirmTokenRoute,
   CareersOrgSlugIndexRoute: CareersOrgSlugIndexRoute,
   ApiV1CandidatesCandidateIdRoute: ApiV1CandidatesCandidateIdRoute,
