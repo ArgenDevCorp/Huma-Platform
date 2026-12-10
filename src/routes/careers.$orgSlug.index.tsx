@@ -1,9 +1,9 @@
-import { DEFAULT_TIMEZONE } from "@/lib/org-today";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { CareersNotFound, CareersShell } from "@/components/recruiting/careers/careers-layout";
 import { getCareerPostings } from "@/lib/recruiting-careers.functions";
 import { translate, useT } from "@/lib/i18n";
+import { closingDay, formatPostingDate } from "@/lib/recruiting/posting-dates";
 
 export const Route = createFileRoute("/careers/$orgSlug/")({
   loader: async ({ params }) => {
@@ -39,12 +39,7 @@ function CareerPostings() {
   const jobs = Route.useLoaderData();
   const { orgSlug } = Route.useParams();
   const { t, lang } = useT();
-  const date = (iso: string) =>
-    new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
-      day: "numeric",
-      month: "long",
-      timeZone: DEFAULT_TIMEZONE,
-    }).format(new Date(iso));
+  const date = (iso: string, timeZone: string) => formatPostingDate(new Date(iso), lang, timeZone);
   return (
     <CareersShell company={jobs[0]?.org_name}>
       <h1 className="text-3xl font-semibold sm:text-4xl">{t("ats.careers.openings")}</h1>
@@ -59,9 +54,12 @@ function CareerPostings() {
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-semibold wrap-anywhere">{job.title}</p>
                 <p className="text-sm text-muted-foreground">
-                  {t("atsUi.careers.publishedOn", { date: date(job.published_at) })}
+                  {job.location && `${t("atsUi.careers.location", { location: job.location })} · `}
+                  {t("atsUi.careers.publishedOn", {
+                    date: date(job.published_at, job.org_timezone),
+                  })}
                   {job.closes_at &&
-                    ` · ${t("atsUi.careers.closesOn", { date: date(job.closes_at) })}`}
+                    ` · ${t("atsUi.careers.closesOn", { date: closingDay(job.closes_at, lang, job.org_timezone) })}`}
                 </p>
               </div>
               <span className="hidden text-sm font-medium sm:inline">

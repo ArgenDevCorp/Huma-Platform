@@ -28,6 +28,7 @@ export default {
     unreviewedCount_one: "{count} sin revisar",
     unreviewedCount_other: "{count} sin revisar",
     capacity: "Cupos: {filled} de {total}",
+    closesUntil: "Hasta el {date}",
     capacityShort: "Cupos cubiertos",
     open: "Abrir vacante",
     openDescription:
@@ -113,6 +114,12 @@ export default {
     saved: "Aviso guardado.",
     publishedToast: "Aviso publicado.",
     unpublishedToast: "Aviso retirado.",
+    closesOn: "Recibir postulaciones hasta",
+    closesOnHint:
+      "Opcional. Al terminar ese día (hora de la empresa) el aviso deja de verse en el portal y de recibir postulaciones.",
+    clearCloses: "Quitar fecha",
+    closesPast: "La fecha de cierre tiene que ser hoy o más adelante para publicar.",
+    closesUntil: "Recibe postulaciones hasta el {date}.",
   },
   form: {
     noQuestions: "Sin preguntas extra: la persona deja nombre, apellido y correo.",
@@ -276,6 +283,7 @@ export default {
     viewPosting: "Ver aviso",
     publishedOn: "Publicado el {date}",
     closesOn: "Cierra el {date}",
+    location: "Sede: {location}",
     emptyTitle: "No hay vacantes abiertas",
     emptyBody: "Esta empresa no tiene avisos publicados ahora. Volvé a mirar más adelante.",
     notFoundTitle: "No encontramos esta página",

@@ -9,7 +9,8 @@ import { failDb, PeopleError, type PeopleContext } from "@/server/people/context
 import { escapeLike } from "@/server/people/service";
 import { z } from "zod";
 
-const jobColumns = "id, organization_id, title, status, capacity, updated_at, description, version";
+const jobColumns =
+  "id, organization_id, title, status, capacity, updated_at, description, version, location_id";
 
 type JobRow = {
   id: string;
@@ -20,6 +21,7 @@ type JobRow = {
   updated_at: string;
   description: string | null;
   version: number;
+  location_id: string | null;
 };
 
 function mapJob(row: JobRow) {
@@ -27,6 +29,7 @@ function mapJob(row: JobRow) {
     ...row,
     orgId: row.organization_id,
     updatedAt: row.updated_at,
+    locationId: row.location_id,
   });
 }
 
@@ -156,6 +159,7 @@ function jobRpc(context: PeopleContext, input: RecruitingJobCommand) {
       p_description: input.description,
       p_capacity: input.capacity,
       p_applied_stage_name: input.appliedStageName,
+      p_location: input.locationId ?? null,
     });
   }
 
@@ -171,6 +175,7 @@ function jobRpc(context: PeopleContext, input: RecruitingJobCommand) {
         p_title: input.title,
         p_description: input.description,
         p_capacity: input.capacity,
+        p_location: input.locationId ?? null,
       });
     case "set_status":
       return context.db.rpc("recruiting_set_job_status", {
@@ -205,4 +210,13 @@ export async function commandJob(context: PeopleContext, input: RecruitingJobCom
   if (error?.code === "40001") return { kind: "conflict" } as const;
   if (error) failDb(error, `recruiting job ${input.action}`);
   return { kind: "ok", job: mapJob(data as JobRow) } as const;
+}
+
+const locationRowSchema = z.object({ id: z.guid(), city: z.string(), country: z.string() });
+
+/** Company locations for the vacancy's "Sede" (recruiters may lack the people module). */
+export async function listJobLocations(context: PeopleContext) {
+  const { data, error } = await context.db.rpc("recruiting_locations", { p_org: context.orgId });
+  if (error) failDb(error, "recruiting locations");
+  return z.array(locationRowSchema).parse(data ?? []);
 }

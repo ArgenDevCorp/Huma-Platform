@@ -32,6 +32,7 @@ export default {
     unreviewedCount_one: "{count} not reviewed",
     unreviewedCount_other: "{count} not reviewed",
     capacity: "Openings: {filled} of {total}",
+    closesUntil: "Until {date}",
     capacityShort: "Openings filled",
     open: "Open job",
     openDescription:
@@ -116,6 +117,12 @@ export default {
     saved: "Posting saved.",
     publishedToast: "Posting published.",
     unpublishedToast: "Posting unpublished.",
+    closesOn: "Accept applications until",
+    closesOnHint:
+      "Optional. When that day ends (company time) the posting leaves the portal and stops accepting applications.",
+    clearCloses: "Clear date",
+    closesPast: "The closing date must be today or later to publish.",
+    closesUntil: "Accepting applications until {date}.",
   },
   form: {
     noQuestions: "No extra questions: people leave first name, last name and email.",
@@ -279,6 +286,7 @@ export default {
     viewPosting: "View posting",
     publishedOn: "Published {date}",
     closesOn: "Closes {date}",
+    location: "Location: {location}",
     emptyTitle: "No open jobs",
     emptyBody: "This company has no postings right now. Check back later.",
     notFoundTitle: "We couldn't find this page",

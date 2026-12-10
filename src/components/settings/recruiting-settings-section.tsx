@@ -94,6 +94,7 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
     publicCareersEnabled: initial.publicCareersEnabled,
     publicApplyEnabled: initial.publicApplyEnabled,
     rejectionMailEnabled: initial.rejectionMailEnabled,
+    interviewMailEnabled: initial.interviewMailEnabled,
     retentionDays: initial.retentionDays === null ? "" : String(initial.retentionDays),
   });
   const [saved, setSaved] = useState(false);
@@ -107,11 +108,11 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
           publicCareersEnabled: value.publicCareersEnabled,
           publicApplyEnabled: value.publicCareersEnabled && value.publicApplyEnabled,
           rejectionMailEnabled: value.rejectionMailEnabled,
+          interviewMailEnabled: value.interviewMailEnabled,
           retentionDays: days,
         },
       }),
     onSuccess: async () => {
-      toast.success(t("atsUi.common.saved"));
       setSaved(true);
       toast.success(t("atsUi.common.saved"));
       await Promise.all([
@@ -121,7 +122,13 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
       ]);
     },
   });
-  const toggle = (key: "publicCareersEnabled" | "publicApplyEnabled" | "rejectionMailEnabled") =>
+  const toggle = (
+    key:
+      | "publicCareersEnabled"
+      | "publicApplyEnabled"
+      | "rejectionMailEnabled"
+      | "interviewMailEnabled",
+  ) =>
     function onChange(checked: boolean) {
       setSaved(false);
       setValue((current) => ({ ...current, [key]: checked }));
@@ -170,6 +177,23 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         checked={value.rejectionMailEnabled}
         onChange={toggle("rejectionMailEnabled")}
       />
+      <SwitchRow
+        id={`${prefix}-interview-mail`}
+        label={t("ats.settings.interviewMail")}
+        hint={t("ats.settings.interviewMailHint")}
+        checked={value.interviewMailEnabled}
+        onChange={toggle("interviewMailEnabled")}
+      />
+      {value.interviewMailEnabled && initial.interviewMailStale && (
+        <p role="status" className="-mt-2 text-xs text-amber-700">
+          {t("ats.settings.interviewMailStale")}
+        </p>
+      )}
+      {value.interviewMailEnabled && initial.emailSandbox && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          {t("ats.settings.interviewMailSandbox")}
+        </p>
+      )}
       <div className="grid gap-1.5">
         <Label htmlFor={`${prefix}-retention`}>{t("ats.settings.retention")}</Label>
         <Input

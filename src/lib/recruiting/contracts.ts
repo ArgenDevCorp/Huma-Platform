@@ -46,6 +46,8 @@ export const jobSchema = z.object({
   capacity: z.number().int().positive().safe(),
   updatedAt: timestamp,
   description: z.string().nullable().optional(),
+  /** Sede (public.locations of the same company). */
+  locationId: uuid.nullable().optional(),
 });
 
 export const jobDetailSchema = jobSchema.extend({
