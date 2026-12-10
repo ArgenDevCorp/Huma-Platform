@@ -151,7 +151,8 @@ PDA.
 
 1. **API v1, credenciales y PDA salen de este PR** y pasan al bloque posterior (rama
    `feat/b12-api-pda`, tareas en [`b12/B12-tareas-piloto-api-pda.md`](./b12/B12-tareas-piloto-api-pda.md)).
-   Sus migraciones se vuelven a numerar cuando se retomen.
+   La API v1 y las credenciales ya se rehicieron sobre el esquema actual (ver abajo); la PDA
+   sigue diferida en esa rama y sus migraciones se vuelven a numerar cuando se retome.
 2. **Motivos de rechazo: lista fija por empresa + nota interna.** Por defecto: perfil no se
    ajusta, experiencia insuficiente, expectativa salarial fuera de rango, retiró postulación o
    aceptó otra oferta, no se presentó a la entrevista, posición cubierta con otro candidato y
@@ -229,3 +230,26 @@ que no se filtra por vacante. Se purgan a los 90 días como el resto del histori
   (sede, área y responsable ya se editan en la pestaña Datos).
 - Textos legales (aviso de privacidad modelo, plazo de retención, correo de rechazo): se
   revisan con el abogado en B10.
+
+## API pública v1 (rama `feat/ats-api-v1`)
+
+Rehecha sobre el piloto actual (motivos de rechazo, visibilidad owner/admin, retención, equipo,
+sede, vencimiento), sin nada de PDA ni evaluaciones. Detalle funcional y de seguridad en
+[`docs/modules/ats.md`](../modules/ats.md#6-bis-api-pública-v1) y contrato en
+[`docs/api/ats-v1.openapi.yaml`](../api/ats-v1.openapi.yaml). Migración
+`20270126000000_ats_api_v1`.
+
+- **Apagada por defecto en tres niveles:** despliegue (`RECRUITING_API_ENABLED`, solo local sin
+  valor), piloto de la empresa y switch "API habilitada" (owners y admins con MFA). El switch de
+  plataforma también la apaga.
+- **Credenciales por empresa** con hash, permisos de lectura/escritura por recurso
+  (`jobs:read`, `applications:read`, `applications:write`, `candidates:read`), vencimiento de
+  hasta un año, último uso, revocación inmediata y auditoría. Toda acción pide `aal2`.
+- **Endpoints:** vacantes (listar, ver con etapas), postulaciones (listar, ver, crear desde
+  fuentes externas, mover, rechazar con motivo y nota), candidatos (con `candidates:read`, sin CV)
+  y motivos de rechazo. Idempotency-Key obligatoria en escrituras, paginación por cursor,
+  límites por IP y por credencial, errores con formato único.
+- **Diferido:** webhooks (sin diseño seguro todavía), descarga de CV por API, escritura de
+  vacantes, reabrir y contratar por API, rotación en un paso y PDA (rama `feat/b12-api-pda`).
+- **Antes de habilitarla para un cliente:** pentest de `/api/v1/*`, bypass de Cloudflare Access
+  solo para esa ruta y `RECRUITING_API_ENABLED=true` en el entorno.
