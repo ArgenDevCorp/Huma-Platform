@@ -134,6 +134,16 @@ describe("ATS API v1 gatekeeping", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("tells a client over the daily limit to come back in a day", async () => {
+    consume.mockImplementation(
+      async (scope, _subject, rules) =>
+        scope !== "ats-api-read" || rules[0].windowSeconds !== 86_400,
+    );
+    const response = await handleAtsApi(request("/api/v1/jobs"), { GET: "jobs.list" }, {}, deps());
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("86400");
+  });
+
   it("limits each credential separately for reads and writes", async () => {
     consume.mockImplementation(async (scope) => scope !== "ats-api-read");
     const response = await handleAtsApi(request("/api/v1/jobs"), { GET: "jobs.list" }, {}, deps());
@@ -363,6 +373,37 @@ describe("ATS API v1 writes", () => {
       deps(),
     );
     expect(response.status).toBe(413);
+  });
+
+  it("stops reading a streamed body without Content-Length at 16 KiB", async () => {
+    let pulled = 0;
+    const chunk = new TextEncoder().encode("x".repeat(4096));
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        // Endless: only the cap ends the read.
+        controller.enqueue(chunk);
+      },
+    });
+    const response = await handleAtsApi(
+      new Request("https://app.test/api/v1/applications", {
+        method: "POST",
+        body,
+        // @ts-expect-error Node needs duplex for a stream body (not in the DOM types).
+        duplex: "half",
+        headers: {
+          Authorization: `Bearer ${TOKEN}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": "key-0000001",
+        },
+      }),
+      { POST: "applications.create" },
+      {},
+      deps(),
+    );
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(10);
+    expect(rpc).not.toHaveBeenCalledWith("recruiting_api_create_application", expect.anything());
   });
 
   it("answers 400 to broken JSON", async () => {

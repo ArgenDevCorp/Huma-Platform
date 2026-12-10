@@ -7,8 +7,11 @@
 -- for a client.
 --
 -- Credentials: `huma_<uuid>.<64 hex>`. Only SHA-256 of the secret is stored; the token is
--- returned once. Management RPCs (authenticated) require owner/admin and an aal2 session for
--- every write. Data RPCs are executable only by service_role (the API Worker) and take the
+-- returned once. Management RPCs (authenticated) require owner/admin, and an aal2 session to
+-- turn the API on or issue a credential (turning it off and revoking only reduce access, so
+-- they work without MFA in an emergency). Credentials belong to the company: they outlive the
+-- admin who created it (the overview flags when that person is no longer an active owner or
+-- admin, so another admin can revoke them). Data RPCs are executable only by service_role (the API Worker) and take the
 -- credential id: each one re-checks revocation, expiry, both switches and the scope, and
 -- derives the company from the credential, never from the request.
 
@@ -59,6 +62,12 @@ create table private.recruiting_api_idempotency (
 );
 create index recruiting_api_idempotency_created_idx on private.recruiting_api_idempotency (created_at);
 revoke all on private.recruiting_api_idempotency from public, anon, authenticated, service_role;
+
+-- Keyset pagination of the API lists: newest first by (created_at, id) within the company.
+create index recruiting_jobs_org_created_idx
+  on public.recruiting_jobs (organization_id, created_at desc, id desc);
+create index recruiting_applications_org_created_idx
+  on public.recruiting_applications (organization_id, created_at desc, id desc);
 
 -- ---------------------------------------------------------------------------------------------
 -- Guards
@@ -164,6 +173,11 @@ begin
         'scopes', to_jsonb(c.scopes),
         'createdAt', c.created_at,
         'createdBy', nullif(trim(concat_ws(' ', p.first_name, p.last_name)), ''),
+        -- False when the creator left the company or is no longer owner/admin: the credential
+        -- keeps working (it is the company's), and the screen suggests reviewing it.
+        'creatorActive', exists (select 1 from public.memberships m
+                                 where (m.organization_id, m.user_id) = (p_org, c.created_by)
+                                   and m.status = 'active' and m.role in ('owner', 'admin')),
         'expiresAt', c.expires_at,
         'revokedAt', c.revoked_at,
         'lastUsedAt', c.last_used_at
@@ -178,8 +192,9 @@ $$;
 revoke all on function public.recruiting_api_overview(uuid) from public, anon, service_role;
 grant execute on function public.recruiting_api_overview(uuid) to authenticated;
 
--- Turning it on needs the pilot on. Turning it off is always allowed and stops every
--- credential at once (they are kept, so turning it back on restores them unless revoked).
+-- Turning it on needs the pilot on and an aal2 session. Turning it off only needs owner/admin
+-- (no MFA: it is the emergency stop) and stops every credential at once (they are kept, so
+-- turning it back on restores them unless revoked).
 create function public.recruiting_api_set_enabled(p_org uuid, p_enabled boolean)
 returns jsonb
 language plpgsql security definer set search_path = ''
@@ -188,9 +203,12 @@ declare
   v_settings private.recruiting_settings;
 begin
   perform private.require_access(p_org, array['recruiting']::public.app_module[], 'view');
-  perform private.recruiting_require_api_admin(p_org);
+  perform private.recruiting_require_settings_admin(p_org);
   if p_enabled is null then
     raise exception 'invalid' using errcode = '22023';
+  end if;
+  if p_enabled then
+    perform private.recruiting_require_api_admin(p_org);
   end if;
   select s.* into v_settings from private.recruiting_settings s where s.organization_id = p_org for update;
   if p_enabled and not coalesce(v_settings.enabled, false) then
@@ -254,7 +272,8 @@ $$;
 revoke all on function public.recruiting_api_issue_credential(uuid, text, text[], integer) from public, anon, service_role;
 grant execute on function public.recruiting_api_issue_credential(uuid, text, text[], integer) to authenticated;
 
--- Immediate and idempotent; allowed with the API or the pilot off.
+-- Immediate and idempotent; allowed with the API or the pilot off, and without MFA (it only
+-- reduces access, and must work in an emergency).
 create function public.recruiting_api_revoke_credential(p_org uuid, p_credential uuid)
 returns void
 language plpgsql security definer set search_path = ''
@@ -263,7 +282,7 @@ declare
   v_target private.recruiting_api_credentials;
 begin
   perform private.require_access(p_org, array['recruiting']::public.app_module[], 'view');
-  perform private.recruiting_require_api_admin(p_org);
+  perform private.recruiting_require_settings_admin(p_org);
   select c.* into v_target from private.recruiting_api_credentials c
   where (c.organization_id, c.id) = (p_org, p_credential)
   for update;
@@ -395,10 +414,14 @@ as $$
 $$;
 revoke all on function private.recruiting_api_job_json(public.recruiting_jobs) from public, anon, authenticated, service_role;
 
--- Candidate name and e-mail only with candidates:read. CVs are never exposed in v1: only
+-- Candidate name and e-mail only with candidates:read (p_with_candidate). candidate_id too:
+-- without that scope it would let a credential link an e-mail it submitted to every other
+-- application of that person (p_with_candidate_id, default p_with_candidate, adds only the id
+-- to write responses, which never carry names or e-mails). CVs are never exposed in v1: only
 -- whether one is attached.
 create function private.recruiting_api_application_json(
-  p_app public.recruiting_applications, p_with_candidate boolean, p_with_cv boolean default false
+  p_app public.recruiting_applications, p_with_candidate boolean, p_with_cv boolean default false,
+  p_with_candidate_id boolean default null
 )
 returns jsonb
 language sql stable security definer set search_path = ''
@@ -406,7 +429,6 @@ as $$
   select jsonb_build_object(
     'id', p_app.id,
     'job_id', p_app.job_id,
-    'candidate_id', p_app.candidate_id,
     'stage', (select jsonb_build_object('id', s.id, 'name', s.name, 'type', s.type) from public.recruiting_stages s
               where (s.organization_id, s.job_id, s.id) = (p_app.organization_id, p_app.job_id, p_app.stage_id)),
     'status', p_app.status,
@@ -416,6 +438,8 @@ as $$
     'created_at', p_app.created_at,
     'updated_at', p_app.updated_at
   )
+  || case when coalesce(p_with_candidate_id, p_with_candidate)
+       then jsonb_build_object('candidate_id', p_app.candidate_id) else '{}'::jsonb end
   || case when p_with_candidate then jsonb_build_object('candidate', (
        select jsonb_build_object('id', c.id, 'first_name', c.first_name, 'last_name', c.last_name, 'email', c.email)
        from public.recruiting_candidates c
@@ -427,7 +451,7 @@ as $$
          and f.replaced_at is null))
      else '{}'::jsonb end;
 $$;
-revoke all on function private.recruiting_api_application_json(public.recruiting_applications, boolean, boolean)
+revoke all on function private.recruiting_api_application_json(public.recruiting_applications, boolean, boolean, boolean)
   from public, anon, authenticated, service_role;
 
 create function private.recruiting_api_check_page(p_limit integer, p_after_created timestamptz, p_after_id uuid)
@@ -612,19 +636,21 @@ begin
   if not found then
     raise exception 'not_found' using errcode = 'P0002';
   end if;
+  -- The person's applications (jobs, stages, statuses) only with applications:read as well.
   return jsonb_build_object(
     'id', v_candidate.id,
     'first_name', v_candidate.first_name,
     'last_name', v_candidate.last_name,
     'email', v_candidate.email,
     'created_at', v_candidate.created_at,
-    'updated_at', v_candidate.updated_at,
-    'applications', coalesce((
+    'updated_at', v_candidate.updated_at
+  ) || case when private.recruiting_api_has_scope(p_credential, 'applications:read') then
+    jsonb_build_object('applications', coalesce((
       select jsonb_agg(jsonb_build_object('id', a.id, 'job_id', a.job_id, 'status', a.status, 'stage_id', a.stage_id,
         'created_at', a.created_at) order by a.created_at desc, a.id desc)
       from public.recruiting_applications a where (a.organization_id, a.candidate_id) = (v_org, p_candidate)),
-      '[]'::jsonb)
-  );
+      '[]'::jsonb))
+    else '{}'::jsonb end;
 end;
 $$;
 revoke all on function public.recruiting_api_get_candidate(uuid, uuid) from public, anon, authenticated;
@@ -654,6 +680,13 @@ begin
   select i.* into v_row from private.recruiting_api_idempotency i
   where (i.credential_id, i.idempotency_key) = (p_credential, p_key);
   if not found then
+    return null;
+  end if;
+  -- Replays last 24 hours even if the purge is behind: an older row is dropped and the key
+  -- counts as new.
+  if v_row.created_at <= now() - interval '24 hours' then
+    delete from private.recruiting_api_idempotency i
+    where (i.credential_id, i.idempotency_key) = (p_credential, p_key);
     return null;
   end if;
   if v_row.operation <> p_operation or v_row.request_hash <> p_request_hash then
@@ -730,7 +763,8 @@ begin
       where (a.organization_id, a.job_id, a.candidate_id) = (v_org, p_job, v_candidate);
       if found then
         return private.recruiting_api_remember(p_credential, v_org, p_idempotency_key, 'applications.create',
-          p_request_hash, 200, private.recruiting_api_application_json(v_app, false));
+          p_request_hash, 200, private.recruiting_api_application_json(v_app, false, false,
+          private.recruiting_api_has_scope(p_credential, 'candidates:read')));
       end if;
     end if;
   end if;
@@ -767,7 +801,8 @@ begin
   perform private.write_audit(v_org, 'recruiting.application.created', 'recruiting_application', v_app.id::text,
     jsonb_build_object('via', 'api', 'credentialId', p_credential, 'jobId', p_job));
   return private.recruiting_api_remember(p_credential, v_org, p_idempotency_key, 'applications.create',
-    p_request_hash, 201, private.recruiting_api_application_json(v_app, false));
+    p_request_hash, 201, private.recruiting_api_application_json(v_app, false, false,
+          private.recruiting_api_has_scope(p_credential, 'candidates:read')));
 end;
 $$;
 revoke all on function public.recruiting_api_create_application(uuid, text, text, uuid, text, text, text, text)
@@ -881,7 +916,8 @@ begin
       'reasonCode', v_code, 'via', 'api', 'credentialId', p_credential)
   );
   return private.recruiting_api_remember(p_credential, v_org, p_idempotency_key, v_operation, p_request_hash,
-    200, private.recruiting_api_application_json(v_app, false));
+    200, private.recruiting_api_application_json(v_app, false, false,
+          private.recruiting_api_has_scope(p_credential, 'candidates:read')));
 end;
 $$;
 revoke all on function public.recruiting_api_transition_application(uuid, text, text, uuid, text, integer, uuid, text, text)

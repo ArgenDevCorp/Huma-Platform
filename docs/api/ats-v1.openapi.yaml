@@ -14,12 +14,17 @@ info:
 
     Errors share one shape (`Error`). Writes require `Idempotency-Key` (8 to 128 characters of
     `A-Z a-z 0-9 _ . : -`): the same key with the same body within 24 hours replays the first
-    answer (header `Idempotent-Replayed: true`); with another body it is a 409.
+    answer (header `Idempotent-Replayed: true`); with another body it is a 409. After 24 hours
+    the key counts as new.
 
     Rate limits: 300 requests per minute per client IP; per credential 120 reads per minute
     (10 000 per day) and 30 writes per minute (2 000 per day). Exceeding them answers 429 with
-    `Retry-After` (60 seconds; a client over a daily limit keeps getting 429 until the window
-    ends).
+    `Retry-After`: the length of the longest window exceeded (60 seconds, or 86 400 for a daily
+    limit), an upper bound of the wait.
+
+    Every operation also answers with `default` (`Error`): 405 `method_not_allowed` for another
+    method, 500 `internal_error`, and 404 `not_found` on any path while the deployment does not
+    serve the API.
 
     Not in v1: CV download, webhooks, assessments (PDA), job writes.
 servers:
@@ -59,6 +64,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
   /api/v1/jobs/{jobId}:
     get:
       tags: [Jobs]
@@ -86,7 +92,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
   /api/v1/applications:
     get:
       tags: [Applications]
@@ -121,6 +129,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
     post:
       tags: [Applications]
       operationId: createApplication
@@ -171,6 +180,7 @@ paths:
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
   /api/v1/applications/{applicationId}:
     get:
       tags: [Applications]
@@ -199,7 +209,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
   /api/v1/applications/{applicationId}/move:
     post:
       tags: [Applications]
@@ -231,12 +243,16 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ApplicationEnvelope" }
+        "400": { $ref: "#/components/responses/BadJson" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
   /api/v1/applications/{applicationId}/reject:
     post:
       tags: [Applications]
@@ -271,18 +287,25 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ApplicationEnvelope" }
+        "400": { $ref: "#/components/responses/BadJson" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
   /api/v1/candidates/{candidateId}:
     get:
       tags: [Candidates]
       operationId: getCandidate
       summary: Get a candidate and their applications
-      description: "Scope `candidates:read`. No CV, form answers, notes or evaluations."
+      description: |
+        Scope `candidates:read`. `applications` (jobs, stages and statuses of the person) only
+        when the credential also has `applications:read`. No CV, form answers, notes or
+        evaluations.
       parameters:
         - { name: candidateId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -296,8 +319,7 @@ paths:
                 properties:
                   data:
                     type: object
-                    required:
-                      [id, first_name, last_name, email, created_at, updated_at, applications]
+                    required: [id, first_name, last_name, email, created_at, updated_at]
                     properties:
                       id: { type: string, format: uuid }
                       first_name: { type: string }
@@ -318,7 +340,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
   /api/v1/rejection-reasons:
     get:
       tags: [Applications]
@@ -348,7 +372,9 @@ paths:
                         builtin: { type: boolean }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        default: { $ref: "#/components/responses/Unexpected" }
 components:
   securitySchemes:
     bearer:
@@ -415,11 +441,16 @@ components:
       enum: [active, rejected, hired]
     Application:
       type: object
-      required: [id, job_id, candidate_id, stage, status, version, created_at, updated_at]
+      required: [id, job_id, stage, status, version, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         job_id: { type: string, format: uuid }
-        candidate_id: { type: string, format: uuid }
+        candidate_id:
+          type: string
+          format: uuid
+          description: |
+            Only with the `candidates:read` scope (also in write responses). Without it a
+            credential could link an e-mail it submitted to the other applications of that person.
         stage:
           type: object
           properties:
@@ -508,6 +539,9 @@ components:
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     Invalid:
       description: "Invalid query, body or Idempotency-Key (`invalid_request`, `idempotency_key_required`)"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unexpected:
+      description: "`method_not_allowed` (405), `internal_error` (500), or `not_found` (404) while the deployment does not serve the API"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     RateLimited:
       description: Too many requests (`rate_limited`)

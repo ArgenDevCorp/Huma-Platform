@@ -3,7 +3,7 @@
 -- insufficient scope), idempotency and the move/reject invariants.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(97);
+select plan(110);
 
 insert into public.organizations (id, name, slug, timezone) values
   ('10000000-0000-4000-8000-0000000ab001', 'API QA', 'ats-api-qa', 'UTC'),
@@ -126,6 +126,8 @@ select ok(not (public.recruiting_api_overview('10000000-0000-4000-8000-0000000ab
   'and never a secret, hash or token');
 select is(public.recruiting_api_overview('10000000-0000-4000-8000-0000000ab001') -> 'credentials' -> 0 ->> 'createdBy',
   null, 'an owner without a profile name shows no author');
+select is((public.recruiting_api_overview('10000000-0000-4000-8000-0000000ab001') -> 'credentials' -> 0 ->> 'creatorActive')::boolean,
+  true, 'a credential of an active owner is not flagged');
 
 set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000ab003","role":"authenticated","aal":"aal2"}';
 select throws_ok($$select public.recruiting_api_revoke_credential('10000000-0000-4000-8000-0000000ab001',
@@ -163,6 +165,16 @@ select is((select count(*) from public.recruiting_api_authenticate((select id fr
 reset role;
 select isnt((select last_used_at from private.recruiting_api_credentials where id = (select id from keys where name = 'full')),
   null, 'a successful authentication records the last use');
+
+-- Narrow credentials for the scope-leak cases (inserted directly; the issue path is covered above).
+insert into private.recruiting_api_credentials (id, organization_id, label, secret_hash, scopes, expires_at)
+values
+  ('90000000-0000-4000-8000-0000000ab002', '10000000-0000-4000-8000-0000000ab001', 'Escritura sin candidatos',
+   extensions.digest('writer', 'sha256'), array['applications:read', 'applications:write'], now() + interval '30 days'),
+  ('90000000-0000-4000-8000-0000000ab003', '10000000-0000-4000-8000-0000000ab001', 'Solo candidatos',
+   extensions.digest('cands', 'sha256'), array['candidates:read'], now() + interval '30 days');
+insert into keys (name, id) values
+  ('writer', '90000000-0000-4000-8000-0000000ab002'), ('cands', '90000000-0000-4000-8000-0000000ab003');
 
 -- d. Reads --------------------------------------------------------------------------------------
 set local request.jwt.claims = '{"role":"service_role"}';
@@ -209,6 +221,8 @@ select is((body ->> 'status')::integer, 201, 'a new application answers 201') fr
 select is(body -> 'body' ->> 'source', 'LinkedIn', 'with its source') from results where name = 'create';
 select ok(not (body ? 'candidate') and not (body -> 'body' ? 'candidate'), 'write responses carry no candidate data')
   from results where name = 'create';
+select ok(body -> 'body' ? 'candidate_id', 'but the candidate id when the credential has candidates:read')
+  from results where name = 'create';
 insert into ids select 'app', (body -> 'body' ->> 'id')::uuid, (body -> 'body' ->> 'version')::integer from results where name = 'create';
 select is((public.recruiting_api_create_application((select id from keys where name = 'full'), 'key-00000001',
   repeat('a', 64), '40000000-0000-4000-8000-0000000ab001', 'Ada', 'Synthetic', 'ada@example.invalid') ->> 'replayed')::boolean,
@@ -219,6 +233,22 @@ select throws_ok($$select public.recruiting_api_create_application((select id fr
 select is(public.recruiting_api_create_application((select id from keys where name = 'full'), 'key-00000002',
   repeat('c', 64), '40000000-0000-4000-8000-0000000ab001', 'Ada', 'Synthetic', 'ada@example.invalid') -> 'body' ->> 'id',
   (select id::text from ids where name = 'app'), 'the same person and job return the existing application');
+insert into results select 'reuse', public.recruiting_api_create_application((select id from keys where name = 'writer'),
+  'key-writer-01', repeat('c', 64), '40000000-0000-4000-8000-0000000ab001', 'Ada', 'Synthetic', 'ada@example.invalid');
+select is((body ->> 'status')::integer, 200, 'reusing an application answers 200, not 201') from results where name = 'reuse';
+select ok(not (body -> 'body' ? 'candidate_id'), 'without candidates:read the write response has no candidate id')
+  from results where name = 'reuse';
+select ok(not exists (select 1 from jsonb_array_elements(public.recruiting_api_list_applications(
+    (select id from keys where name = 'writer')) -> 'data') e where e ? 'candidate_id'),
+  'nor do the lists');
+select ok(public.recruiting_api_list_applications((select id from keys where name = 'full')) -> 'data' -> 0 ? 'candidate_id',
+  'with candidates:read the lists carry it');
+select ok(public.recruiting_api_get_candidate((select id from keys where name = 'full'),
+  (select (body -> 'body' ->> 'candidate_id')::uuid from results where name = 'create')) ? 'applications',
+  'a candidate comes with their applications given applications:read');
+select ok(not (public.recruiting_api_get_candidate((select id from keys where name = 'cands'),
+  (select (body -> 'body' ->> 'candidate_id')::uuid from results where name = 'create')) ? 'applications'),
+  'and without it only with name and e-mail');
 select throws_ok($$select public.recruiting_api_create_application((select id from keys where name = 'full'), 'key-00000003',
   repeat('d', 64), '40000000-0000-4000-8000-0000000ab003', 'Ada', 'Synthetic', 'ada@example.invalid')$$,
   'P0002', 'not_found', 'a job of another company is not found');
@@ -231,6 +261,23 @@ select throws_ok($$select public.recruiting_api_create_application((select id fr
 select throws_ok($$select public.recruiting_api_create_application((select id from keys where name = 'full'), 'key-00000005',
   repeat('e', 64), '40000000-0000-4000-8000-0000000ab001', 'Ada', 'Synthetic', 'not-an-email')$$,
   '22023', 'invalid', 'an invalid e-mail is rejected');
+reset role;
+insert into public.recruiting_jobs (id, organization_id, title, status, capacity) values
+  ('40000000-0000-4000-8000-0000000ab004', '10000000-0000-4000-8000-0000000ab001', 'Cupo cubierto', 'draft', 1);
+insert into public.recruiting_stages (id, organization_id, job_id, name, type, position) values
+  ('50000000-0000-4000-8000-0000000ab008', '10000000-0000-4000-8000-0000000ab001', '40000000-0000-4000-8000-0000000ab004', 'Recibida', 'applied', 0),
+  ('50000000-0000-4000-8000-0000000ab009', '10000000-0000-4000-8000-0000000ab001', '40000000-0000-4000-8000-0000000ab004', 'Contratada', 'hired', 1);
+insert into public.recruiting_candidates (id, organization_id, first_name, last_name, email) values
+  ('60000000-0000-4000-8000-0000000ab002', '10000000-0000-4000-8000-0000000ab001', 'Eva', 'Synthetic', 'eva@example.invalid');
+insert into public.recruiting_applications (id, organization_id, job_id, candidate_id, stage_id, status) values
+  ('70000000-0000-4000-8000-0000000ab002', '10000000-0000-4000-8000-0000000ab001', '40000000-0000-4000-8000-0000000ab004',
+   '60000000-0000-4000-8000-0000000ab002', '50000000-0000-4000-8000-0000000ab009', 'hired');
+update public.recruiting_jobs set status = 'open' where id = '40000000-0000-4000-8000-0000000ab004';
+set local request.jwt.claims = '{"role":"service_role"}';
+set local role service_role;
+select throws_ok($$select public.recruiting_api_create_application((select id from keys where name = 'full'), 'key-00000006',
+  repeat('f', 64), '40000000-0000-4000-8000-0000000ab004', 'Fede', 'Synthetic', 'fede@example.invalid')$$,
+  'P0001', 'capacity_reached', 'a job with every opening hired takes no applications');
 
 select is(public.recruiting_api_get_application((select id from keys where name = 'full'), (select id from ids where name = 'app'))
   -> 'candidate' ->> 'email', 'ada@example.invalid', 'with candidates:read the application shows the person');
@@ -240,8 +287,8 @@ select is((public.recruiting_api_get_application((select id from keys where name
   ->> 'has_cv')::boolean, false, 'only whether there is a CV, never the file');
 select ok(not (public.recruiting_api_list_applications((select id from keys where name = 'apps'))::text ~ 'ada@'),
   'lists without candidates:read carry no e-mail');
-select is(jsonb_array_length(public.recruiting_api_list_applications((select id from keys where name = 'full')) -> 'data'), 1,
-  'the list holds only the applications of the credential company');
+select is(jsonb_array_length(public.recruiting_api_list_applications((select id from keys where name = 'full')) -> 'data'), 2,
+  'the list holds only the applications of the credential company (Ada and the hired one)');
 select throws_ok($$select public.recruiting_api_get_application((select id from keys where name = 'full'),
   '70000000-0000-4000-8000-0000000ab001')$$, 'P0002', 'not_found', 'an application of another company is not found');
 select throws_ok($$select public.recruiting_api_get_candidate((select id from keys where name = 'full'),
@@ -306,11 +353,22 @@ insert into ids select 'mail', (public.recruiting_api_create_application((select
 insert into ids select 'withdrew', (public.recruiting_api_create_application((select id from keys where name = 'full'),
   'key-mail-0002', repeat('5', 64), '40000000-0000-4000-8000-0000000ab001', 'Ceci', 'Synthetic', 'ceci@example.invalid')
   -> 'body' ->> 'id')::uuid, 1;
+reset role;
+update public.recruiting_jobs set status = 'paused' where id = '40000000-0000-4000-8000-0000000ab001';
+set local request.jwt.claims = '{"role":"service_role"}';
+set local role service_role;
+select is((public.recruiting_api_transition_application((select id from keys where name = 'full'), 'move-paused',
+  repeat('8', 64), (select id from ids where name = 'withdrew'), 'move', 1, '50000000-0000-4000-8000-0000000ab002')
+  -> 'body' ->> 'version')::integer, 2, 'applications of a paused job can still be moved');
+reset role;
+update public.recruiting_jobs set status = 'open' where id = '40000000-0000-4000-8000-0000000ab001';
+set local request.jwt.claims = '{"role":"service_role"}';
+set local role service_role;
 select lives_ok($$select public.recruiting_api_transition_application((select id from keys where name = 'full'), 'reject-mail-1',
   repeat('6', 64), (select id from ids where name = 'mail'), 'reject', 1, null, 'position_filled')$$,
   'an API rejection with the rejection mail on works without a user');
 select lives_ok($$select public.recruiting_api_transition_application((select id from keys where name = 'full'), 'reject-mail-2',
-  repeat('7', 64), (select id from ids where name = 'withdrew'), 'reject', 1, null, 'withdrew')$$,
+  repeat('7', 64), (select id from ids where name = 'withdrew'), 'reject', 2, null, 'withdrew')$$,
   'and so does one for a withdrawal');
 reset role;
 select is((select count(*) from public.email_outbox where kind = 'recruiting_rejection'
@@ -323,10 +381,15 @@ where organization_id = '10000000-0000-4000-8000-0000000ab001';
 
 -- g. Switches -----------------------------------------------------------------------------------
 reset role;
-set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000ab001","role":"authenticated","aal":"aal2"}';
+set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000ab001","role":"authenticated","aal":"aal1"}';
 set local role authenticated;
+select lives_ok($$select public.recruiting_api_revoke_credential('10000000-0000-4000-8000-0000000ab001',
+  (select id from keys where name = 'jobs'))$$, 'the owner revokes a credential without MFA (emergency)');
 select is((public.recruiting_api_set_enabled('10000000-0000-4000-8000-0000000ab001', false) ->> 'apiEnabled')::boolean, false,
-  'the owner turns the API off');
+  'and turns the API off without MFA');
+set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000ab002","role":"authenticated","aal":"aal2"}';
+select throws_ok($$select public.recruiting_api_set_enabled('10000000-0000-4000-8000-0000000ab001', false)$$,
+  '42501', null, 'a member cannot turn it off');
 reset role;
 set local request.jwt.claims = '{"role":"service_role"}';
 set local role service_role;
@@ -358,7 +421,13 @@ select throws_ok($$select * from public.recruiting_api_issue_credential('1000000
   array['jobs:read'], 30)$$, 'P0001', 'credential_limit', 'up to ten usable credentials per company');
 reset role;
 update private.recruiting_api_idempotency set created_at = now() - interval '25 hours'
-where idempotency_key = 'key-00000001';
+where idempotency_key in ('key-00000001', 'key-00000002');
+set local request.jwt.claims = '{"role":"service_role"}';
+set local role service_role;
+select is((public.recruiting_api_create_application((select id from keys where name = 'full'), 'key-00000002',
+  repeat('9', 64), '40000000-0000-4000-8000-0000000ab001', 'Dora', 'Synthetic', 'dora@example.invalid') ->> 'status')::integer,
+  201, 'a key older than 24 hours counts as new even before the purge');
+reset role;
 select is(public.recruiting_api_purge_idempotency(), 1, 'replays older than a day are purged');
 
 select * from finish();

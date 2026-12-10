@@ -57,9 +57,9 @@ function credentialStatus(credential: RecruitingApiCredential, now: number) {
 }
 
 /**
- * ATS API v1 for owners and admins: the company switch and its credentials. Every change
- * needs an aal2 session (the RPCs check it again); without it the screen explains how to get
- * one and keeps the list read-only.
+ * ATS API v1 for owners and admins: the company switch and its credentials. Turning the API on
+ * and creating credentials need an aal2 session (the RPCs check it again); turning it off and
+ * revoking do not, so an admin without MFA can still stop a leak.
  */
 export function RecruitingApiSection({ orgId }: { orgId: string }) {
   const { t, lang } = useT();
@@ -108,11 +108,13 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
         {t("atsApi.loadError")}
       </p>
     );
-  // Hidden where the deployment does not serve /api/v1 (staging and production until the
-  // pentest): no credentials are minted that would go live when the flag flips.
-  if (!api.data || !api.data.pilotEnabled || !api.data.deployed) return null;
-  const { apiEnabled, mfa, credentials } = api.data;
+  if (!api.data || !api.data.pilotEnabled) return null;
+  const { apiEnabled, mfa, credentials, deployed } = api.data;
   const now = Date.now();
+  // Where the deployment does not serve /api/v1 (staging and production until the pentest) no
+  // credentials are minted that would go live when the flag flips. Unrevoked ones left from
+  // when it was served (a rollback) are still listed so they can be revoked.
+  if (!deployed && !credentials.some((credential) => !credential.revokedAt)) return null;
   const date = (iso: string) =>
     new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en", { dateStyle: "medium" }).format(
       new Date(iso),
@@ -130,7 +132,12 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
         </h3>
         <p className="max-w-2xl text-sm text-muted-foreground">{t("atsApi.description")}</p>
       </div>
-      {!mfa && (
+      {!deployed && (
+        <p className="max-w-2xl rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {t("atsApi.notDeployed")}
+        </p>
+      )}
+      {deployed && !mfa && (
         <div className="flex max-w-2xl flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <p className="flex-1">{t("atsApi.mfaRequired")}</p>
           <Button asChild size="sm" variant="outline">
@@ -138,21 +145,24 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
           </Button>
         </div>
       )}
-      <div className="flex max-w-2xl items-start justify-between gap-4">
-        <div className="space-y-1">
-          <Label htmlFor={`${prefix}-enabled`}>{t("atsApi.enabled")}</Label>
-          <p id={`${prefix}-enabled-hint`} className="text-xs text-muted-foreground">
-            {t("atsApi.enabledHint")}
-          </p>
+      {deployed && (
+        <div className="flex max-w-2xl items-start justify-between gap-4">
+          <div className="space-y-1">
+            <Label htmlFor={`${prefix}-enabled`}>{t("atsApi.enabled")}</Label>
+            <p id={`${prefix}-enabled-hint`} className="text-xs text-muted-foreground">
+              {t("atsApi.enabledHint")}
+            </p>
+          </div>
+          <Switch
+            id={`${prefix}-enabled`}
+            aria-describedby={`${prefix}-enabled-hint`}
+            checked={apiEnabled}
+            // Turning it off never needs MFA (emergency stop); turning it on does.
+            disabled={(!apiEnabled && !mfa) || busy}
+            onCheckedChange={(checked) => (checked ? setConfirmOn(true) : toggle.mutate(false))}
+          />
         </div>
-        <Switch
-          id={`${prefix}-enabled`}
-          aria-describedby={`${prefix}-enabled-hint`}
-          checked={apiEnabled}
-          disabled={!mfa || busy}
-          onCheckedChange={(checked) => (checked ? setConfirmOn(true) : toggle.mutate(false))}
-        />
-      </div>
+      )}
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -160,16 +170,18 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
             <h4 className="font-medium">{t("atsApi.credentials")}</h4>
             <p className="text-xs text-muted-foreground">{t("atsApi.credentialsHint")}</p>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            disabled={!mfa || !apiEnabled || busy}
-            title={!apiEnabled ? t("atsApi.createDisabled") : undefined}
-            onClick={() => setCreating(true)}
-          >
-            <Plus className="mr-1 h-4 w-4" aria-hidden />
-            {t("atsApi.create")}
-          </Button>
+          {deployed && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={!mfa || !apiEnabled || busy}
+              title={!apiEnabled ? t("atsApi.createDisabled") : undefined}
+              onClick={() => setCreating(true)}
+            >
+              <Plus className="mr-1 h-4 w-4" aria-hidden />
+              {t("atsApi.create")}
+            </Button>
+          )}
         </div>
         {credentials.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("atsApi.empty")}</p>
@@ -207,6 +219,11 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
                             {t("atsApi.createdBy", { name: credential.createdBy })}
                           </span>
                         )}
+                        {status === "active" && !credential.creatorActive && (
+                          <span className="mt-1 block text-amber-700">
+                            {t("atsApi.creatorInactive")}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="text-xs">{date(credential.expiresAt)}</TableCell>
                       <TableCell className="text-xs">
@@ -223,7 +240,7 @@ export function RecruitingApiSection({ orgId }: { orgId: string }) {
                             type="button"
                             size="sm"
                             variant="outline"
-                            disabled={!mfa || busy}
+                            disabled={busy}
                             onClick={() => setRevoking(credential)}
                           >
                             {t("atsApi.revoke")}

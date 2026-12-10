@@ -5,7 +5,7 @@ export default {
     "Conectá otro sistema (un portal de empleos, tu ATS o tu herramienta de datos) para leer vacantes y postulaciones, cargar postulaciones y moverlas de etapa.",
   loadError: "No se pudo cargar la configuración de la API.",
   mfaRequired:
-    "Para cambiar la API necesitás verificación en dos pasos. Activala en Mi cuenta, cerrá sesión y volvé a entrar con tu código.",
+    "Para habilitar la API o crear credenciales necesitás verificación en dos pasos. Activala en Mi cuenta, cerrá sesión y volvé a entrar con tu código. Apagarla y revocar credenciales funciona sin ella.",
   goToAccount: "Ir a Mi cuenta",
   enabled: "API habilitada",
   enabledHint:
@@ -31,6 +31,10 @@ export default {
     actions: "Acciones",
   },
   createdBy: "por {name}",
+  creatorInactive:
+    "Quien la creó ya no es owner ni admin. La credencial sigue funcionando: revisá si todavía hace falta.",
+  notDeployed:
+    "La API no está disponible en este entorno, pero estas credenciales siguen sin revocar. Podés revocarlas desde acá.",
   never: "Nunca",
   status: {
     active: "Activa",
@@ -48,7 +52,8 @@ export default {
     applications_read: "Etapa, estado y fuente, sin nombre ni correo de la persona.",
     applications_write:
       "Postulaciones desde otros sistemas, cambios de etapa y rechazos con motivo.",
-    candidates_read: "Nombre y correo de las personas. Los CV no se pueden descargar por la API.",
+    candidates_read:
+      "Nombre y correo de las personas. Con “Ver postulaciones”, también sus postulaciones. Los CV no se pueden descargar por la API.",
   },
   revoke: "Revocar",
   revokeTitle: "¿Revocar la credencial {name}?",

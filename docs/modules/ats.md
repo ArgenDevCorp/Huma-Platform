@@ -369,21 +369,31 @@ completo en [`docs/api/ats-v1.openapi.yaml`](../api/ats-v1.openapi.yaml). PR de 
 **Apagada en tres niveles, y apagada por defecto en los tres:**
 
 1. **Despliegue:** `RECRUITING_API_ENABLED` (`true`/`false`, var del Worker). Sin valor, solo
-   el servidor local la sirve; en staging y producción `/api/v1/*` responde 404. **Antes de
+   el servidor local la sirve. En staging y producción está fijada en `"false"` en `vars` de
+   `wrangler.jsonc` (los dos bloques, como `PAYSLIPS_ENABLED`), así que `/api/v1/*` responde
+   404 aunque al Worker le falte `APP_ENV`; prenderla es un cambio en ese archivo. **Antes de
    habilitarla para un cliente hace falta un pentest** de la API (y el bypass de Cloudflare
    Access para `/api/v1/*`, que hoy no existe).
 2. **Piloto:** `recruiting_settings.enabled`. Al apagarlo, la plataforma también apaga la API y
    al volver a prenderlo no se reabre sola (igual que el portal).
 3. **Empresa:** `recruiting_settings.api_enabled`, switch "API habilitada" en Configuración →
    Selección (owners y admins, con confirmación). Apagada, ninguna credencial autentica. La
-   sección de la API solo aparece en Configuración donde el despliegue la sirve.
+   sección de la API aparece en Configuración donde el despliegue la sirve; donde no, solo si
+   quedaron credenciales sin revocar (por ejemplo, después de un rollback del flag), y entonces
+   solo para listarlas y revocarlas.
 
 **Credenciales** (`private.recruiting_api_credentials`):
 
-- Las crean y revocan owners y admins desde Configuración → Selección → API. **Toda acción
-  pide sesión con MFA (`aal2`)**, aunque la empresa no exija MFA (`recruiting_require_api_admin`);
-  sin MFA la sección se ve en solo lectura con "Ir a Mi cuenta". El listado (solo metadatos) y la
+- Las crean y revocan owners y admins desde Configuración → Selección → API. **Prender la API y
+  crear credenciales pide sesión con MFA (`aal2`)**, aunque la empresa no exija MFA
+  (`recruiting_require_api_admin`). **Apagarla y revocar no lo piden**: solo reducen el acceso y
+  tienen que funcionar en una emergencia (decisión de la revisión de #141). Sin MFA la sección
+  muestra "Ir a Mi cuenta" y deja solo apagar y revocar. El listado (solo metadatos) y la
   revocación funcionan con la API apagada.
+- **Las credenciales son de la empresa, no de quien las creó** (decisión): siguen funcionando si
+  esa persona deja la empresa o deja de ser owner o admin. El listado lo marca
+  (`creatorActive`) con un aviso para que otro admin revise si hace falta revocarla. No hay
+  revocación automática al cambiar la membresía.
 - Formato `huma_<id>.<64 hex>`. El secreto se genera en la base, se muestra **una vez** en un
   diálogo que no se cierra con Escape ni clic afuera y no queda en caché; se guarda solo su
   SHA-256. Comparación en tiempo constante.
@@ -396,17 +406,19 @@ completo en [`docs/api/ats-v1.openapi.yaml`](../api/ats-v1.openapi.yaml). PR de 
 
 **Permisos (scopes)** y lo que ve cada uno:
 
-| Scope                | Permite                                                                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------- |
-| `jobs:read`          | Vacantes (todas las de la empresa, con área y sede) y sus etapas                                    |
-| `applications:read`  | Postulaciones (etapa, estado, fuente, versión, `has_cv`) y motivos de rechazo; sin nombre ni correo |
-| `applications:write` | Crear postulaciones, moverlas de etapa y rechazarlas con motivo                                     |
-| `candidates:read`    | Nombre y correo del candidato (en postulaciones y en `/candidates/{id}`)                            |
+| Scope                | Permite                                                                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jobs:read`          | Vacantes (todas las de la empresa, con área y sede) y sus etapas                                                                                                           |
+| `applications:read`  | Postulaciones (etapa, estado, fuente, versión; `has_cv` solo en el detalle) y motivos de rechazo; sin nombre, correo ni `candidate_id`                                     |
+| `applications:write` | Crear postulaciones, moverlas de etapa y rechazarlas con motivo                                                                                                            |
+| `candidates:read`    | Nombre, correo y `candidate_id` (en postulaciones y en `/candidates/{id}`); las postulaciones de la persona en `/candidates/{id}` solo si además tiene `applications:read` |
 
 Una credencial ve toda la empresa, como un owner o admin (no se filtra por equipo de vacante).
 Incluso una credencial solo con `applications:write` puede inferir si un correo ya se postuló a
 una vacante (crear responde 200 en vez de 201); por eso los permisos de escritura se dan solo a
-sistemas de confianza.
+sistemas de confianza. `candidate_id` solo sale con `candidates:read` (también en las respuestas
+de escritura): sin ese permiso, una credencial que carga un correo no puede usar el id para
+encontrar las otras postulaciones de esa persona.
 **Nunca expone:** CV (solo `has_cv`), respuestas del formulario, notas, evaluaciones, entrevistas
 ni la nota del rechazo.
 
@@ -423,13 +435,16 @@ prendió el correo, encola el mail de rechazo como la app. Reabrir y contratar q
 
 **Seguridad del HTTP** (`src/server/recruiting/api/handler.ts`): orden fijo despliegue → método
 (405) → límite por IP (300/min) → credencial (401 uniforme) → scope (403) → límite por credencial
-(lecturas 120/min y 10 000/día; escrituras 30/min y 2 000/día; 429 con `Retry-After`) → entrada.
+(lecturas 120/min y 10 000/día; escrituras 30/min y 2 000/día; 429 con `Retry-After` igual a la
+ventana más larga superada: 60 o 86 400 s) → entrada.
 Zod estricto en query y cuerpo (parámetros o campos desconocidos dan 422; los detalles nunca
-repiten el valor), cuerpo JSON de hasta 16 KiB, cursores opacos con orden `created_at`/`id`
+repiten el valor), cuerpo JSON de hasta 16 KiB (leído como stream y cortado al pasar el tope,
+aunque no venga `Content-Length`), cursores opacos con orden `created_at`/`id`
 descendente (25 por página, máximo 100). Las escrituras exigen `Idempotency-Key`: misma clave y
 mismo cuerpo repiten la respuesta (`Idempotent-Replayed: true`), otro cuerpo da 409. Las
-respuestas guardadas tienen solo IDs y estados, nunca datos personales, y se purgan a las 24 h
-(cron `recruiting.api_purge_idempotency`, minuto 41). Errores con un único formato
+respuestas guardadas tienen solo IDs y estados, nunca datos personales. Vencen a las 24 h aunque
+la purga se atrase (el RPC ignora y borra una fila más vieja), y el cron
+`recruiting.api_purge_idempotency` (minuto 41) borra en lotes hasta vaciar. Errores con un único formato
 `{ error: { code, message, request_id, details? } }`; un recurso de otra empresa es 404. Los logs
 llevan request id, operación y código de Postgres, nunca el token, su hash ni datos de
 candidatos.
@@ -450,7 +465,7 @@ rechazar, switch de plataforma, tope de credenciales y purga) y
   retomarla. Los webhooks salientes no tienen diseño seguro todavía (firma, rotación,
   reintentos, protección SSRF).
 - **API v1 antes de clientes:** pentest, bypass de Access para `/api/v1/*` y
-  `RECRUITING_API_ENABLED=true` en el entorno. Diferido de v1: descarga de CV por API (cuando
+  `RECRUITING_API_ENABLED` en `"true"` en `vars` de `wrangler.jsonc` del entorno. Diferido de v1: descarga de CV por API (cuando
   haya antivirus y un scope propio), escribir vacantes, reabrir y contratar por API, rotación de
   credenciales en un paso y límites configurables por credencial.
 - **Subida de CV desde el portal y antivirus:** cerrada hasta configurar ClamAV; decisión tomada:

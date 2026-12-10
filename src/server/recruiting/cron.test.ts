@@ -37,7 +37,21 @@ describe("recruiting cron", () => {
     expect(job?.shouldRun(new Date("2030-01-01T10:42:00Z"))).toBe(false);
     const rpc = vi.fn().mockResolvedValue({ data: 4, error: null });
     await expect(purgeApiIdempotency({ rpc })).resolves.toEqual({ deleted: 4 });
-    expect(rpc).toHaveBeenCalledWith("recruiting_api_purge_idempotency", { p_limit: 1000 });
+    expect(rpc).toHaveBeenCalledWith("recruiting_api_purge_idempotency", { p_limit: 5000 });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps purging API replays in batches until a short one", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: 5000, error: null })
+      .mockResolvedValueOnce({ data: 5000, error: null })
+      .mockResolvedValueOnce({ data: 12, error: null });
+    await expect(purgeApiIdempotency({ rpc })).resolves.toEqual({ deleted: 10_012 });
+    expect(rpc).toHaveBeenCalledTimes(3);
+    const capped = vi.fn().mockResolvedValue({ data: 5000, error: null });
+    await expect(purgeApiIdempotency({ rpc: capped }, 2)).resolves.toEqual({ deleted: 10_000 });
+    expect(capped).toHaveBeenCalledTimes(2);
   });
 
   it("fails loudly when the database refuses", async () => {

@@ -1,6 +1,7 @@
 /**
  * Settings → Selección → API: credentials of the ATS public API v1 for owners and admins. The
- * RPCs check owner/admin again and require an aal2 session for every change. The token of a
+ * RPCs check owner/admin again and require an aal2 session to turn the API on or issue a
+ * credential (turning it off and revoking work without MFA). The token of a
  * new credential is returned once by `issueRecruitingApiCredentialFn` and never stored in
  * plain text.
  */
@@ -25,6 +26,8 @@ const credential = z.object({
   scopes: z.array(z.enum(RECRUITING_API_SCOPES)),
   createdAt: z.string(),
   createdBy: z.string().nullable(),
+  /** False when the creator is no longer an active owner/admin (the credential still works). */
+  creatorActive: z.boolean(),
   expiresAt: z.string(),
   revokedAt: z.string().nullable(),
   lastUsedAt: z.string().nullable(),

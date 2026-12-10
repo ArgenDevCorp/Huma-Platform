@@ -128,9 +128,12 @@ secrets o firma legal.
 29. Con el abogado: aviso de privacidad modelo del formulario público, plazo de retención por
     defecto (365 días) y texto del correo de rechazo.
 30. Antivirus para los CV: ver punto 16. Sin ClamAV la subida anónima de CV queda cerrada.
-31. API v1 y PDA: siguen en la rama `feat/b12-api-pda` (credenciales, API de lectura, postulación
-    verificada por mail, proveedor simulado). La integración real con PDA queda aparte; las
-    migraciones se renumeran al retomar.
+31. API v1 y credenciales: en `develop` (#141), apagada. Antes de habilitarla para un cliente:
+    (a) pentest de `/api/v1/*`; (b) una regla de bypass de Cloudflare Access solo para
+    `/api/v1/*` (hoy Access la bloquea); (c) pasar `RECRUITING_API_ENABLED` a `"true"` en `vars`
+    de `wrangler.jsonc` del entorno (hoy fijada en `"false"` en staging y producción). La PDA
+    sigue en la rama `feat/b12-api-pda`; la integración real queda aparte y sus migraciones se
+    renumeran al retomar.
 
 **Resuelto en la integración nocturna:** el bug del login local (`PGRST201`, "más de una
 relación entre `memberships` y `organizations`", reportado en B10 A4 punto 5 y B5 T8) se
@@ -824,7 +827,9 @@ de arriba; el detalle:
 6. **Pentest antes de abrir el portal público** de empleos a clientes (B10 D, B12).
 7. **Con el abogado (B10):** el aviso de privacidad modelo del formulario público, el plazo de
    retención por defecto (365 días) y el texto del correo de rechazo.
-8. **API v1, credenciales y PDA:** bloque aparte en la rama `feat/b12-api-pda`, sin mergear.
+8. **API v1 y credenciales:** en `develop` (#141), apagada. Faltan el pentest, el bypass de
+   Access para `/api/v1/*` y `RECRUITING_API_ENABLED` en `"true"` en `wrangler.jsonc` (punto 31
+   de arriba). **PDA:** sigue en la rama `feat/b12-api-pda`, sin mergear.
 
 ### B22 — Personas (unificación de Legajos y Nómina)
 

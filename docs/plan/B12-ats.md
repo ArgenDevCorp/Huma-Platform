@@ -240,11 +240,13 @@ sede, vencimiento), sin nada de PDA ni evaluaciones. Detalle funcional y de segu
 `20270126000000_ats_api_v1`.
 
 - **Apagada por defecto en tres niveles:** despliegue (`RECRUITING_API_ENABLED`, solo local sin
-  valor), piloto de la empresa y switch "API habilitada" (owners y admins con MFA). El switch de
+  valor y fijada en `"false"` en `wrangler.jsonc` para staging y producción), piloto de la empresa y switch "API habilitada" (owners y admins con MFA). El switch de
   plataforma también la apaga.
 - **Credenciales por empresa** con hash, permisos de lectura/escritura por recurso
   (`jobs:read`, `applications:read`, `applications:write`, `candidates:read`), vencimiento de
-  hasta un año, último uso, revocación inmediata y auditoría. Toda acción pide `aal2`.
+  hasta un año, último uso, revocación inmediata y auditoría. Prender la API y crear piden
+  `aal2`; apagar y revocar no (emergencia). Son de la empresa: sobreviven a quien las creó, y el
+  listado avisa cuando esa persona ya no es owner ni admin.
 - **Endpoints:** vacantes (listar, ver con etapas), postulaciones (listar, ver, crear desde
   fuentes externas, mover, rechazar con motivo y nota), candidatos (con `candidates:read`, sin CV)
   y motivos de rechazo. Idempotency-Key obligatoria en escrituras, paginación por cursor,
@@ -252,4 +254,4 @@ sede, vencimiento), sin nada de PDA ni evaluaciones. Detalle funcional y de segu
 - **Diferido:** webhooks (sin diseño seguro todavía), descarga de CV por API, escritura de
   vacantes, reabrir y contratar por API, rotación en un paso y PDA (rama `feat/b12-api-pda`).
 - **Antes de habilitarla para un cliente:** pentest de `/api/v1/*`, bypass de Cloudflare Access
-  solo para esa ruta y `RECRUITING_API_ENABLED=true` en el entorno.
+  solo para esa ruta y `RECRUITING_API_ENABLED` en `"true"` en `vars` de `wrangler.jsonc`.

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   normalizeSupabaseUrl,
@@ -116,5 +118,12 @@ describe("parseRecruitingApiEnabled (ATS API v1)", () => {
     expect(parseRecruitingApiEnabled(undefined, "staging")).toBe(false);
     expect(parseRecruitingApiEnabled(undefined, "production")).toBe(false);
     expect(parseRecruitingApiEnabled("1", "production")).toBe(false);
+  });
+  it("every deployed Worker pins it off in wrangler.jsonc (never left to APP_ENV)", () => {
+    // A Worker without APP_ENV parses as "local"; the pinned var keeps /api/v1 off there too.
+    const config = readFileSync(join(__dirname, "..", "..", "wrangler.jsonc"), "utf8");
+    const blocks = [...config.matchAll(/"vars":\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    expect(blocks.length).toBe(2);
+    for (const block of blocks) expect(block).toMatch(/"RECRUITING_API_ENABLED":\s*"false"/);
   });
 });

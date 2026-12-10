@@ -185,13 +185,40 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   return result.data;
 }
 
+/**
+ * The body up to MAX_BODY_BYTES, read as a stream: a chunked body or a missing or false
+ * Content-Length never gets buffered whole (the read stops at the first byte over the cap).
+ */
+async function readCapped(request: Request): Promise<Uint8Array> {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw new ApiError(413, "payload_too_large");
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
 async function readJson(request: Request): Promise<unknown> {
   const type = request.headers.get("Content-Type") ?? "";
   if (!/^application\/json\s*(;|$)/i.test(type)) throw new ApiError(415, "unsupported_media_type");
   const declared = Number(request.headers.get("Content-Length") ?? "0");
   if (declared > MAX_BODY_BYTES) throw new ApiError(413, "payload_too_large");
-  const raw = await request.arrayBuffer();
-  if (raw.byteLength > MAX_BODY_BYTES) throw new ApiError(413, "payload_too_large");
+  const raw = await readCapped(request);
   try {
     return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
   } catch {
@@ -232,9 +259,14 @@ async function limit(
   subject: string,
   rules: readonly { max: number; windowSeconds: number }[],
 ) {
-  if (!(await deps.consume(scope, subject, [...rules]))) {
-    throw new ApiError(429, "rate_limited", undefined, rules[0].windowSeconds);
+  // One hit per rule, so Retry-After reflects the longest window that was exceeded (a client
+  // over the daily limit is told to come back in a day, not every minute).
+  let retryAfter = 0;
+  for (const rule of rules) {
+    if (!(await deps.consume(scope, subject, [rule])))
+      retryAfter = Math.max(retryAfter, rule.windowSeconds);
   }
+  if (retryAfter > 0) throw new ApiError(429, "rate_limited", undefined, retryAfter);
 }
 
 async function run(

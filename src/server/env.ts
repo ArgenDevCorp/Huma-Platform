@@ -50,8 +50,9 @@ export function parsePayslipsEnabled(raw: string | undefined, appEnv: AppEnv): b
 
 /**
  * ATS public API v1 deployment switch. `RECRUITING_API_ENABLED` ("true"/"false") wins; when it
- * is missing only the local dev server serves /api/v1. Staging and production keep it off until
- * the pentest (every company also has its own switch, off by default).
+ * is missing only the local dev server serves /api/v1. Deployed Workers pin it to "false" in
+ * wrangler.jsonc (both environments), so a Worker without APP_ENV (parsed as local) still keeps
+ * it off until the pentest (every company also has its own switch, off by default).
  */
 export function parseRecruitingApiEnabled(raw: string | undefined, appEnv: AppEnv): boolean {
   const value = raw?.trim().toLowerCase();

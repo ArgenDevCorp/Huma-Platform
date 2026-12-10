@@ -79,11 +79,21 @@ export async function purgeExpiredCandidates(deps: RecruitingCronDeps, maxBatche
   return { candidates, objects };
 }
 
-/** ATS API v1: Idempotency-Key replays expire after 24 hours (IDs and statuses only). */
-export async function purgeApiIdempotency(deps: RecruitingCronDeps) {
-  const { data, error } = await deps.rpc("recruiting_api_purge_idempotency", { p_limit: 1000 });
-  if (error) throw new Error("recruiting_api_purge_idempotency_failed");
-  const deleted = typeof data === "number" ? data : 0;
+/**
+ * ATS API v1: Idempotency-Key replays expire after 24 hours (IDs and statuses only). Batches
+ * until a short one so the hourly run keeps up with any write volume (the replay RPC also
+ * ignores rows older than 24 hours, so a late purge never extends a replay).
+ */
+export async function purgeApiIdempotency(deps: RecruitingCronDeps, maxBatches = 20) {
+  const batch = 5000;
+  let deleted = 0;
+  for (let i = 0; i < maxBatches; i++) {
+    const { data, error } = await deps.rpc("recruiting_api_purge_idempotency", { p_limit: batch });
+    if (error) throw new Error("recruiting_api_purge_idempotency_failed");
+    const count = typeof data === "number" ? data : 0;
+    deleted += count;
+    if (count < batch) break;
+  }
   if (deleted > 0) console.info("recruiting.api_idempotency.purged", { deleted });
   return { deleted };
 }
@@ -107,7 +117,7 @@ export const recruitingCronJobs: CronJob[] = [
     name: "recruiting.api_purge_idempotency",
     // Hourly at minute 41.
     shouldRun: (now) => now.getUTCMinutes() === 41,
-    budgetMs: 5_000,
+    budgetMs: 10_000,
     run: () => purgeApiIdempotency(defaultRecruitingCronDeps()),
   },
 ];

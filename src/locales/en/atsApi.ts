@@ -5,7 +5,7 @@ export default {
     "Connect another system (a job board, your ATS or your data tool) to read jobs and applications, add applications and move them between stages.",
   loadError: "Could not load the API settings.",
   mfaRequired:
-    "Changing the API requires two-step verification. Turn it on in My account, sign out and sign in again with your code.",
+    "Enabling the API or creating credentials requires two-step verification. Turn it on in My account, sign out and sign in again with your code. Turning the API off and revoking credentials work without it.",
   goToAccount: "Go to My account",
   enabled: "API enabled",
   enabledHint:
@@ -31,6 +31,10 @@ export default {
     actions: "Actions",
   },
   createdBy: "by {name}",
+  creatorInactive:
+    "Its creator is no longer an owner or admin. The credential still works: check whether it is still needed.",
+  notDeployed:
+    "The API is not available in this environment, but these credentials are not revoked. You can revoke them here.",
   never: "Never",
   status: {
     active: "Active",
@@ -48,7 +52,8 @@ export default {
     applications_read: "Stage, status and source, without the person's name or email.",
     applications_write:
       "Applications from other systems, stage changes and rejections with a reason.",
-    candidates_read: "Names and emails. CVs cannot be downloaded through the API.",
+    candidates_read:
+      "Names and emails. With “View applications”, also their applications. CVs cannot be downloaded through the API.",
   },
   revoke: "Revoke",
   revokeTitle: "Revoke the credential {name}?",
