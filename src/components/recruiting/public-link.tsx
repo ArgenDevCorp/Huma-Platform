@@ -115,10 +115,13 @@ export function CareersPortalNotice({
   links,
   canConfigure,
   timeZone,
+  showApplyBlock = true,
 }: {
   links: RecruitingPublicLinks;
   canConfigure: boolean;
   timeZone?: string;
+  /** Only while some posting is visible without applications (otherwise it says nothing). */
+  showApplyBlock?: boolean;
 }) {
   const { t } = useT();
   if (links.publicCareersEnabled) {
@@ -136,7 +139,9 @@ export function CareersPortalNotice({
           </code>
           <PublicLinkActions path={path} name={t("ats.links.careersUrl")} compact />
         </div>
-        <ApplyBlockedNotice links={links} canConfigure={canConfigure} timeZone={timeZone} />
+        {showApplyBlock && (
+          <ApplyBlockedNotice links={links} canConfigure={canConfigure} timeZone={timeZone} />
+        )}
       </div>
     );
   }

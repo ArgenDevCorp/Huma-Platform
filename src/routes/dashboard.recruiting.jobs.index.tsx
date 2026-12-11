@@ -126,6 +126,10 @@ function JobsPage() {
   };
   const postingByJob = new Map((postings.data ?? []).map((posting) => [posting.jobId, posting]));
   const canConfigure = member?.role === "owner" || member?.role === "admin";
+  // The "no recibe postulaciones" banner only while a loaded posting is visible without them.
+  const anyNoApply = [...uniqueJobs.values()].some(
+    (job) => postingVisibility(links.data, postingByJob.get(job.id), job.status) === "no_apply",
+  );
   const visibilityLabel = {
     portal_off: t("ats.links.portalOff"),
     not_published: t("ats.links.notPublished"),
@@ -221,6 +225,7 @@ function JobsPage() {
             links={links.data}
             canConfigure={canConfigure}
             timeZone={member?.organizationTimezone}
+            showApplyBlock={anyNoApply}
           />
         ) : undefined
       }
