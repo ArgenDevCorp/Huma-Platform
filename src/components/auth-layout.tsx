@@ -41,14 +41,21 @@ export function AuthLayout({
         <p className="text-xs text-muted-foreground">{t("auth.layout.copyright")}</p>
       </div>
 
-      {/* Right — institutional piece: lime background with the H Union, like the brief's cover */}
-      <div className="relative hidden overflow-hidden bg-lima text-ciruela lg:flex lg:flex-col lg:justify-between lg:p-12">
+      {/* Right — institutional piece: lime background with the H Union, like the brief's cover.
+          Pinned to the viewport height (the form column may be taller and scroll): the logo
+          scales with the height so the whole tagline stays visible down to 1280x720. */}
+      <div className="relative hidden overflow-hidden bg-lima text-ciruela lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-between lg:gap-6 lg:p-10 xl:p-12">
         <p className="text-xs font-semibold uppercase tracking-[0.28em]">
           {t("auth.layout.eyebrow")}
         </p>
-        <HumaIsotype variant="primary" className="mx-auto h-72 w-72 xl:h-80 xl:w-80" />
-        <div>
-          <p className="max-w-md font-display text-4xl font-extrabold leading-[1.05] tracking-tight">
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <HumaIsotype
+            variant="primary"
+            className="aspect-square h-auto max-h-full w-[min(20rem,42svh)] max-w-full"
+          />
+        </div>
+        <div className="pb-3">
+          <p className="max-w-md font-display text-3xl font-extrabold leading-[1.05] tracking-tight xl:text-4xl">
             {t("auth.layout.taglineBefore")}{" "}
             <span className="relative inline-block">
               {t("auth.layout.taglineHighlight")}
