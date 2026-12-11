@@ -35,6 +35,18 @@ describe("parsePeopleSearch", () => {
   });
 });
 
+describe("legacy views", () => {
+  it("aliases the old Historial view to Todos, keeping its filters", () => {
+    expect(
+      parsePeopleSearch({ view: "history", dept: "RRHH", lifecycle: "exited", page: "2" }),
+    ).toEqual({ view: "all", q: "", page: 2, dept: "RRHH", lifecycle: "exited" });
+  });
+  it("ignores prototype keys", () => {
+    expect(parsePeopleSearch({ view: "toString" }).view).toBe("current");
+    expect(parsePeopleSearch({ view: "__proto__" }).view).toBe("current");
+  });
+});
+
 describe("toPeopleQuery", () => {
   it("uses the default sort of each view", () => {
     expect(toPeopleQuery(parsePeopleSearch({ view: "all" })).sort).toEqual({
@@ -52,7 +64,7 @@ describe("toPeopleQuery", () => {
   });
   it("never sends exit filters outside exits", () => {
     const q = toPeopleQuery({
-      view: "history",
+      view: "all",
       q: "",
       page: 1,
       exitType: "resignation",

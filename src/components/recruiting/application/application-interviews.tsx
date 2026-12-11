@@ -248,7 +248,9 @@ export function ApplicationNotes(props: Props) {
               );
             }}
           >
-            <Label htmlFor={noteId}>{t("atsUi.notes.label")}</Label>
+            <Label htmlFor={noteId} required>
+              {t("atsUi.notes.label")}
+            </Label>
             <Textarea
               id={noteId}
               maxLength={4000}
@@ -603,7 +605,9 @@ export function ApplicationInterviews(props: Props) {
           >
             <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
               <div className="grid min-w-0 gap-1.5">
-                <Label htmlFor={`${formId}-date`}>{labels.date}</Label>
+                <Label htmlFor={`${formId}-date`} required>
+                  {labels.date}
+                </Label>
                 <Input
                   id={`${formId}-date`}
                   type="datetime-local"
@@ -613,7 +617,9 @@ export function ApplicationInterviews(props: Props) {
                 />
               </div>
               <div className="grid min-w-0 gap-1.5">
-                <Label htmlFor={`${formId}-minutes`}>{labels.duration}</Label>
+                <Label htmlFor={`${formId}-minutes`} required>
+                  {labels.duration}
+                </Label>
                 <Input
                   id={`${formId}-minutes`}
                   type="number"
@@ -720,7 +726,9 @@ export function ApplicationInterviews(props: Props) {
             >
               <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
                 <div className="grid min-w-0 gap-1.5">
-                  <Label htmlFor={`${formId}-r-date`}>{labels.date}</Label>
+                  <Label htmlFor={`${formId}-r-date`} required>
+                    {labels.date}
+                  </Label>
                   <Input
                     id={`${formId}-r-date`}
                     type="datetime-local"
@@ -730,7 +738,9 @@ export function ApplicationInterviews(props: Props) {
                   />
                 </div>
                 <div className="grid min-w-0 gap-1.5">
-                  <Label htmlFor={`${formId}-r-minutes`}>{labels.duration}</Label>
+                  <Label htmlFor={`${formId}-r-minutes`} required>
+                    {labels.duration}
+                  </Label>
                   <Input
                     id={`${formId}-r-minutes`}
                     type="number"

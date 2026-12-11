@@ -100,6 +100,7 @@ export default {
       react: "Do you want to reactivate this employee?",
       onb: "Do you want to start onboarding?",
     },
+    exitDateRule: "It can't be earlier than the hire date ({hire}).",
     otherReason: "Other reason",
     startOnboardingProcess: "Start onboarding process",
     moveToCurrent: "Move to current employees",

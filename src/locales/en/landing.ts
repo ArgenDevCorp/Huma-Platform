@@ -33,29 +33,42 @@ export default {
     subtitle: "Manage every stage of your employee experience from a single place.",
     showDetail: "Show details for {name}",
     hideDetail: "Hide details for {name}",
+    recruiting: {
+      name: "Recruiting",
+      question: "Are your openings managed across emails, spreadsheets and loose CVs?",
+      solution:
+        "Publish openings on your careers portal, receive applications and move them through stages, schedule interviews and turn the chosen candidate straight into a new hire.",
+      highlight: "Careers portal with your company's brand",
+    },
     onboarding: {
       name: "Onboarding",
       question: "Does every new hire mean a thousand tasks and messages to coordinate?",
       solution:
-        "With HUMA you organize the entire onboarding process in one place, from preboarding to the employee's first months.",
+        "With HUMA you organize the entire onboarding process in one place: preboarding, checklists by owner, a buddy and check-ins during the first months.",
     },
-    employees: {
-      name: "Employee directory",
+    people: {
+      name: "People and records",
       question: "Is your employee information scattered across different files?",
       solution:
-        "Centralize your team's information and quickly access current headcount, history, terminations and upcoming hires.",
-    },
-    records: {
-      name: "Employee records",
-      question: "Still searching for employee documents across folders and files?",
-      solution:
-        "Keep every person's records and documents in a single place, organized and easy to find.",
+        "Centralize your team: current staff, upcoming hires, exits and org chart. Every record keeps their data, documents and the history of positions and pay.",
     },
     documents: {
-      name: "Documents",
+      name: "Documents and e-signature",
       question: "Does sending, signing and filing documents still take several steps?",
       solution:
-        "Manage documents, signatures and filing from HUMA, and keep every document automatically linked to the right employee record.",
+        "Generate documents from templates, send them for electronic signature and have them filed in each person's record automatically.",
+    },
+    payslips: {
+      name: "Payslips",
+      question: "Does handing out payslips and collecting acknowledgements take days?",
+      solution:
+        "Upload the month's payslips in one step: HUMA matches each one to its person, sends it and records the signed acknowledgement.",
+    },
+    absences: {
+      name: "Absences and vacation",
+      question: "Are vacation and leave requested over chat and tracked in a spreadsheet?",
+      solution:
+        "Vacation balances, leave types, holidays and labor agreements in one place. People request time off and their leaders approve it looking at team coverage.",
     },
     offboarding: {
       name: "Offboarding",
@@ -92,6 +105,15 @@ export default {
       solution:
         "Create and reuse communication templates for onboarding, birthdays, anniversaries, surveys, events and much more.",
     },
+    portal: {
+      name: "Employee portal",
+      question: "Does HR spend all day answering how many vacation days each person has left?",
+      solution:
+        "Every person gets their own portal: they see their data and balance, request time off and follow their requests. Leaders approve from there.",
+      highlight: "Self-service for the whole team",
+    },
+    settingsNote:
+      "Every module has its own settings, so HUMA adapts to the way your company works.",
   },
   values: {
     closeness: "Closeness",
@@ -109,7 +131,7 @@ export default {
     followInstagram: "Follow us on Instagram",
   },
   footer: {
-    tagline: "© 2026 HUMA Labs. People management, made by people.",
+    tagline: "© 2026 HUMA Teams. People management, made by people.",
     privacy: "Privacy",
     terms: "Terms",
     security: "Security",

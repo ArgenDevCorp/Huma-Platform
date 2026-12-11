@@ -288,7 +288,11 @@ export const exportPayrollInput = z.object(payrollQuery);
 export type ExportPayrollInput = z.input<typeof exportPayrollInput>;
 
 /** B22 "Personas" list: the payroll query with the `all` view and a hire-year filter. */
-export const PEOPLE_VIEWS = ["current", "upcoming", "exits", "history", "all"] as const;
+/**
+ * "Historial" was merged into "Todos" (both listed everyone, only the columns differed): old
+ * `?view=history` links are aliased by `parsePeopleSearch` (LEGACY_PEOPLE_VIEWS).
+ */
+export const PEOPLE_VIEWS = ["current", "upcoming", "exits", "all"] as const;
 export type PeopleView = (typeof PEOPLE_VIEWS)[number];
 
 const { tab: _tab, ...payrollQueryRest } = payrollQuery;

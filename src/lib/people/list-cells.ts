@@ -38,6 +38,8 @@ export function cellText(
     case "exitDate":
       return formatDate(r.exitDate, locale);
     case "tenure":
+      // An upcoming hire has no tenure yet: "0 días" would read as a real value.
+      if (!r.hireDate || r.hireDate > today) return dash;
       return t("peopleList.tenureDays", {
         days: tenureDays({ joined: r.hireDate, exitDate: r.exitDate ?? "" }, today),
       });

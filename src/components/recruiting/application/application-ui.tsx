@@ -192,7 +192,12 @@ export function AddApplicationDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             {(["firstName", "lastName", "email"] as const).map((field) => (
               <div className={cn("grid gap-1.5", field === "email" && "sm:col-span-2")} key={field}>
-                <Label htmlFor={`${prefix}-${field}`}>{labels[field]}</Label>
+                <Label
+                  htmlFor={`${prefix}-${field}`}
+                  required={field === "firstName" || field === "lastName"}
+                >
+                  {labels[field]}
+                </Label>
                 <Input
                   id={`${prefix}-${field}`}
                   value={fields[field]}
@@ -511,7 +516,7 @@ export function ApplicationActions({
             )}
             {choice && choice.action !== "move" && (
               <div className="grid gap-1.5">
-                <Label htmlFor={reasonId}>
+                <Label htmlFor={reasonId} required={choice.action === "reopen"}>
                   {choice.action === "reject" ? labels.noteOptional : labels.reopenNote}
                 </Label>
                 <Textarea

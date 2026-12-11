@@ -224,7 +224,9 @@ function DayForm({
       }}
     >
       <div className="space-y-1.5">
-        <Label htmlFor={`day-date-${id}`}>{t("holidays.days.date")}</Label>
+        <Label htmlFor={`day-date-${id}`} required>
+          {t("holidays.days.date")}
+        </Label>
         <Input
           id={`day-date-${id}`}
           type="date"
@@ -234,7 +236,9 @@ function DayForm({
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`day-name-${id}`}>{t("holidays.days.name")}</Label>
+        <Label htmlFor={`day-name-${id}`} required>
+          {t("holidays.days.name")}
+        </Label>
         <Input
           id={`day-name-${id}`}
           required

@@ -3,7 +3,7 @@ export default {
     homeAriaLabel: "huma, inicio",
     demoModeLabel: "Acceso por invitación:",
     demoModeText: "las cuentas se crean solo al aceptar una invitación de tu empresa.",
-    copyright: "© 2026 HUMA Labs",
+    copyright: "© 2026 HUMA Teams",
     eyebrow: "Plataforma de RR.HH.",
     taglineBefore: "Recursos más simples, inteligentes y",
     taglineHighlight: "humanos",

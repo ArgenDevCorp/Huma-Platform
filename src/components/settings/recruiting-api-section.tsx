@@ -359,7 +359,9 @@ function CreateCredentialDialog(props: {
             <DialogDescription>{t("atsApi.form.description")}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-1.5">
-            <Label htmlFor={`${prefix}-label`}>{t("atsApi.form.name")}</Label>
+            <Label htmlFor={`${prefix}-label`} required>
+              {t("atsApi.form.name")}
+            </Label>
             <Input
               id={`${prefix}-label`}
               maxLength={60}

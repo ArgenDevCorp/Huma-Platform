@@ -300,7 +300,9 @@ function AdjustDialog({
           }}
         >
           <div className="space-y-1.5">
-            <Label htmlFor="adjust-kind">{t("absences.adjustKind.label")}</Label>
+            <Label htmlFor="adjust-kind" required>
+              {t("absences.adjustKind.label")}
+            </Label>
             <NativeSelect
               id="adjust-kind"
               value={kind}
@@ -315,7 +317,9 @@ function AdjustDialog({
             <p className="text-xs text-muted-foreground">{t(`absences.adjustKind.${kind}Help`)}</p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="adjust-days">{t("absences.adjust.days")}</Label>
+            <Label htmlFor="adjust-days" required>
+              {t("absences.adjust.days")}
+            </Label>
             <Input
               id="adjust-days"
               inputMode="decimal"
@@ -338,7 +342,9 @@ function AdjustDialog({
             )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="adjust-reason">{t("absences.adjust.reason")}</Label>
+            <Label htmlFor="adjust-reason" required>
+              {t("absences.adjust.reason")}
+            </Label>
             <Input
               id="adjust-reason"
               maxLength={200}

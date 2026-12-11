@@ -924,7 +924,9 @@ export function JobDataSection({
         <fieldset disabled={blocked || closed || !editable} className="grid gap-4">
           <legend className="sr-only">{labels.data}</legend>
           <div className="grid gap-1.5">
-            <Label htmlFor={`${prefix}-title`}>{labels.title}</Label>
+            <Label htmlFor={`${prefix}-title`} required>
+              {labels.title}
+            </Label>
             <Input
               id={`${prefix}-title`}
               required
@@ -944,7 +946,9 @@ export function JobDataSection({
             />
           </div>
           <div className="grid max-w-md gap-1.5">
-            <Label htmlFor={`${prefix}-capacity`}>{labels.capacity}</Label>
+            <Label htmlFor={`${prefix}-capacity`} required>
+              {labels.capacity}
+            </Label>
             <Input
               id={`${prefix}-capacity`}
               className="max-w-32"

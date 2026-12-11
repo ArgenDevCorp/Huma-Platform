@@ -527,7 +527,9 @@ function BlackoutDialog({
           }}
         >
           <div className="space-y-1.5">
-            <Label htmlFor="cov-bo-name">{t("coverageSettings.blackouts.name")}</Label>
+            <Label htmlFor="cov-bo-name" required>
+              {t("coverageSettings.blackouts.name")}
+            </Label>
             <Input
               id="cov-bo-name"
               required
@@ -538,7 +540,9 @@ function BlackoutDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="cov-bo-from">{t("coverageSettings.blackouts.from")}</Label>
+              <Label htmlFor="cov-bo-from" required>
+                {t("coverageSettings.blackouts.from")}
+              </Label>
               <Input
                 id="cov-bo-from"
                 type="date"
@@ -548,7 +552,9 @@ function BlackoutDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cov-bo-to">{t("coverageSettings.blackouts.to")}</Label>
+              <Label htmlFor="cov-bo-to" required>
+                {t("coverageSettings.blackouts.to")}
+              </Label>
               <Input
                 id="cov-bo-to"
                 type="date"

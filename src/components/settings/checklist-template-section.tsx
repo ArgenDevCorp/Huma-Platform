@@ -167,7 +167,9 @@ export function ChecklistTemplateSection({
           {canEdit ? (
             <div className="flex flex-col gap-2 @xl:flex-row @xl:items-end">
               <div className="min-w-0 flex-1 space-y-1">
-                <Label htmlFor={`${kind}-phase-${phase.id}`}>{t(k("phaseTitle"))}</Label>
+                <Label htmlFor={`${kind}-phase-${phase.id}`} required>
+                  {t(k("phaseTitle"))}
+                </Label>
                 <Input
                   id={`${kind}-phase-${phase.id}`}
                   value={phase.title}
@@ -232,7 +234,9 @@ export function ChecklistTemplateSection({
                   className="grid gap-2 rounded-lg border p-3 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_7rem_auto] @2xl:items-end"
                 >
                   <div className="space-y-1">
-                    <Label htmlFor={`${kind}-step-${step.id}`}>{t(k("stepTitle"))}</Label>
+                    <Label htmlFor={`${kind}-step-${step.id}`} required>
+                      {t(k("stepTitle"))}
+                    </Label>
                     <Input
                       id={`${kind}-step-${step.id}`}
                       value={step.title}
@@ -241,7 +245,9 @@ export function ChecklistTemplateSection({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`${kind}-owner-${step.id}`}>{t(k("owner"))}</Label>
+                    <Label htmlFor={`${kind}-owner-${step.id}`} required>
+                      {t(k("owner"))}
+                    </Label>
                     <Input
                       id={`${kind}-owner-${step.id}`}
                       value={step.owner}
@@ -252,7 +258,9 @@ export function ChecklistTemplateSection({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`${kind}-offset-${step.id}`}>{t(k("offset"))}</Label>
+                    <Label htmlFor={`${kind}-offset-${step.id}`} required>
+                      {t(k("offset"))}
+                    </Label>
                     <Input
                       id={`${kind}-offset-${step.id}`}
                       type="number"

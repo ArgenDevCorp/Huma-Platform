@@ -231,7 +231,9 @@ export function SigningFlow({
               }}
             >
               <div className="space-y-1">
-                <Label htmlFor="sig-code">{t("signaturePublic.otp.label")}</Label>
+                <Label htmlFor="sig-code" required>
+                  {t("signaturePublic.otp.label")}
+                </Label>
                 <Input
                   id="sig-code"
                   inputMode="numeric"
@@ -266,7 +268,9 @@ export function SigningFlow({
             </Label>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="sig-name">{t("signaturePublic.consent.nameLabel")}</Label>
+            <Label htmlFor="sig-name" required>
+              {t("signaturePublic.consent.nameLabel")}
+            </Label>
             <Input
               id="sig-name"
               autoComplete="name"
@@ -295,7 +299,9 @@ export function SigningFlow({
       {step === "consent" && declining && (
         <Card className="space-y-3 p-6">
           <h2 className="text-lg font-bold">{t("signaturePublic.decline.title")}</h2>
-          <Label htmlFor="sig-reason">{t("signaturePublic.decline.reasonLabel")}</Label>
+          <Label htmlFor="sig-reason" required>
+            {t("signaturePublic.decline.reasonLabel")}
+          </Label>
           <Textarea
             id="sig-reason"
             maxLength={1000}

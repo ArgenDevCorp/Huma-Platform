@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,6 +32,8 @@ import { useT } from "@/lib/i18n";
 import { useAbsenceMutations, useDebounced, usePreviewAbsenceDays } from "@/lib/absences/hooks";
 import { HALF_DAYS, type Absence, type AbsenceType, type HalfDay } from "@/lib/absences/types";
 import { checkAgainstMinimum } from "@/lib/absences/vacation-balance";
+import { absenceEndWindow } from "@/lib/absences/date-window";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { peopleErrorCode } from "@/lib/people/types";
 import { ALLOWED_FILE_TYPES } from "@/lib/files/limits";
 import { useCoverageCheck } from "@/lib/coverage/hooks";
@@ -100,7 +103,10 @@ export function AbsenceDialog({
   const singleDay = startOn === endOn;
   const halfDayOptions = HALF_DAYS.filter((h) => !(singleDay && h === "both"));
   const effectiveHalfDay: HalfDay = singleDay && halfDay === "both" ? "none" : halfDay;
-  const validRange = Boolean(startOn && endOn && endOn >= startOn);
+  // Same window as private.absence_from_json: end from the start up to start + 366 days.
+  const endWindow = absenceEndWindow(startOn);
+  const validRange =
+    dateBoundsError(startOn) === null && dateBoundsError(endOn, endWindow) === null;
   const countsBalance = Boolean(selectedType?.countsAgainstBalance);
   // Server preview (B17 decision 20), debounced 300 ms: days with unit, days off and warnings.
   const previewInput = useDebounced(
@@ -174,7 +180,8 @@ export function AbsenceDialog({
   const submit = async (confirmed = false) => {
     setError(null);
     if (!employeeId || !typeId || !startOn || !endOn) return setError(t("absences.form.required"));
-    if (endOn < startOn) return setError(t("absences.form.invalidRange"));
+    // DateInput already explains the rule inline; this only blocks the save.
+    if (!validRange) return;
     if (!confirmed) {
       const reasons: ConfirmReason[] = [];
       if (check?.exceeds) reasons.push("balance");
@@ -237,7 +244,9 @@ export function AbsenceDialog({
           }}
         >
           <div className="space-y-1.5">
-            <Label htmlFor="absence-employee">{t("absences.form.employee")}</Label>
+            <Label htmlFor="absence-employee" required>
+              {t("absences.form.employee")}
+            </Label>
             <NativeSelect
               id="absence-employee"
               value={employeeId}
@@ -253,7 +262,9 @@ export function AbsenceDialog({
             </NativeSelect>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="absence-type">{t("absences.form.type")}</Label>
+            <Label htmlFor="absence-type" required>
+              {t("absences.form.type")}
+            </Label>
             <NativeSelect
               id="absence-type"
               value={typeId}
@@ -269,25 +280,28 @@ export function AbsenceDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="absence-start">{t("absences.form.start")}</Label>
-              <Input
+              <Label htmlFor="absence-start" required>
+                {t("absences.form.start")}
+              </Label>
+              <DateInput
                 id="absence-start"
-                type="date"
                 value={startOn}
-                onChange={(e) => {
-                  setStartOn(e.target.value);
-                  if (endOn < e.target.value) setEndOn(e.target.value);
+                onChange={(v) => {
+                  setStartOn(v);
+                  if (endOn < v) setEndOn(v);
                 }}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="absence-end">{t("absences.form.end")}</Label>
-              <Input
+              <Label htmlFor="absence-end" required>
+                {t("absences.form.end")}
+              </Label>
+              <DateInput
                 id="absence-end"
-                type="date"
-                min={startOn}
+                min={endWindow.min}
+                max={endWindow.max}
                 value={endOn}
-                onChange={(e) => setEndOn(e.target.value)}
+                onChange={setEndOn}
               />
             </div>
           </div>

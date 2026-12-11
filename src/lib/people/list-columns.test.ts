@@ -16,4 +16,19 @@ describe("peopleColumns", () => {
     expect(keys).toContain("exitDate");
     expect(peopleColumns("exits", { exitDetails: true }).map((c) => c.key)).toContain("reason");
   });
+  it("Todos has the old Historial columns plus country", () => {
+    expect(peopleColumns("all", { exitDetails: true }).map((c) => c.key)).toEqual([
+      "fileNumber",
+      "name",
+      "position",
+      "department",
+      "country",
+      "hireDate",
+      "exitDate",
+      "tenure",
+      "workEmail",
+      "personalEmail",
+      "lifecycle",
+    ]);
+  });
 });

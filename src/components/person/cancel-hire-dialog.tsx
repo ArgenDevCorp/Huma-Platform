@@ -81,7 +81,9 @@ export function CancelHireDialog({
           <DialogDescription>{t("people.cancelHire.description", { date })}</DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <Label htmlFor="cancel-hire-reason">{t("people.cancelHire.reason")}</Label>
+          <Label htmlFor="cancel-hire-reason" required>
+            {t("people.cancelHire.reason")}
+          </Label>
           <Textarea
             id="cancel-hire-reason"
             value={reason}
