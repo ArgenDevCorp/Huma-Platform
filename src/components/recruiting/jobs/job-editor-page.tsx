@@ -3,7 +3,7 @@ import { PublicFormEditor } from "@/components/recruiting/jobs/public-form-edito
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { Briefcase, Pause, Play, Users } from "lucide-react";
+import { Briefcase, Ellipsis, Pause, Play, Users } from "lucide-react";
 import { toast } from "sonner";
 import {
   ConfirmAction,
@@ -26,6 +26,12 @@ import {
   UnderlineTabs,
 } from "@/components/recruiting/recruiting-ui";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
@@ -42,6 +48,7 @@ import { atsJobEditor as es } from "@/locales/es/atsJobEditor";
 import type { ClientSession } from "@/lib/auth.functions";
 import { rebaseDraft } from "@/lib/recruiting/job-draft";
 import { leavesPage } from "@/lib/navigation-guard";
+import { editorStatusActions, type JobOperation } from "@/lib/recruiting/job-actions";
 
 type Detail = Awaited<ReturnType<typeof getRecruitingJobFn>>;
 
@@ -60,6 +67,11 @@ function toCommand(orgId: string, command: JobEditorCommand): RecruitingJobComma
       return { ...target, action: "set_status", status: "open" };
     case "pause":
       return { ...target, action: "set_status", status: "paused" };
+    case "close":
+    case "discard":
+      return { ...target, action: "set_status", status: "closed" };
+    case "deleteStage":
+      return { ...target, action: "delete_stage", stageId: command.stageId };
     case "saveStage":
       return {
         ...target,
@@ -143,7 +155,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
   const [needsReview, setNeedsReview] = useState(false);
   const [postingDirty, setPostingDirty] = useState(false);
   const [formDirty, setFormDirty] = useState(false);
-  const [statusAction, setStatusAction] = useState<"open" | "pause">();
+  const [statusAction, setStatusAction] = useState<JobOperation>();
 
   const job = detail.data;
   // Archived locations are only kept for the vacancy that already has one (like holidays).
@@ -183,14 +195,16 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
     (field) => value[field as keyof JobEditorValue] !== baseline[field as keyof JobEditorValue],
   );
   const editable = !revoked && !!orgId && access === "edit" && (!jobId || job?.myAccess === "edit");
+  // A closed vacancy cannot be saved any more: leftover drafts are not worth a prompt (ATS-14).
+  const guarded = editable && job?.status !== "closed" && job?.status !== "archived";
   useBlocker({
     // Changing tabs keeps every panel mounted with its draft: only leaving the vacancy asks.
     shouldBlockFn: ({ current, next }) =>
       leavesPage(current, next) &&
-      editable &&
+      guarded &&
       (dirty || postingDirty || formDirty || running.current) &&
       !window.confirm(labels.discardDescription),
-    enableBeforeUnload: editable && (dirty || postingDirty || formDirty || mutation.isPending),
+    enableBeforeUnload: guarded && (dirty || postingDirty || formDirty || mutation.isPending),
   });
 
   const back = () =>
@@ -267,6 +281,21 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
         await refreshConflict();
         return;
       }
+      if (result.kind === "stage_in_use") {
+        toast.error(t("atsUi.editor.stageInUse"));
+        await detail.refetch();
+        return;
+      }
+      if (command.type === "discard") {
+        // ATS-04: the discarded draft leaves the active list; back to it.
+        toast.success(t("atsUi.editor.discarded"));
+        await navigate({
+          to: "/dashboard/recruiting/jobs",
+          search: { status: undefined },
+          ignoreBlocker: true,
+        });
+        return;
+      }
       if (command.type === "create") {
         toast.success(t("atsUi.editor.created"));
         await navigate({
@@ -282,9 +311,14 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
           ? t("atsUi.editor.teamSaved")
           : command.type === "saveStage" || command.type === "reorderStages"
             ? t("atsUi.editor.stageSaved")
-            : t("atsUi.common.saved"),
+            : command.type === "deleteStage"
+              ? t("atsUi.editor.stageDeleted")
+              : command.type === "close"
+                ? t("atsUi.editor.closed")
+                : t("atsUi.common.saved"),
       );
-      if (command.type === "update") setDraft(undefined);
+      // Closing drops the Datos draft too: a closed vacancy cannot save it.
+      if (command.type === "update" || command.type === "close") setDraft(undefined);
       else {
         setDraft((previous) =>
           previous && previous.version === command.expectedVersion
@@ -323,6 +357,23 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
     dispatch,
   };
   const status = job?.status;
+  const statusActions = editorStatusActions(status ?? "closed", editable);
+  const statusLabel = (operation: JobOperation) =>
+    operation === "open"
+      ? labels.open
+      : operation === "pause"
+        ? t("atsUi.editor.pause")
+        : operation === "close"
+          ? t("atsUi.editor.close")
+          : t("atsUi.editor.discard");
+  const statusDescription = (operation: JobOperation) =>
+    operation === "open"
+      ? labels.confirmOpen
+      : operation === "pause"
+        ? t("atsUi.editor.pauseDescription")
+        : operation === "close"
+          ? t("atsUi.editor.closeDescription")
+          : t("atsUi.editor.discardDescription");
   const tabs = (
     [
       { id: "data", label: t("atsUi.editor.tabs.data") },
@@ -369,7 +420,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
                   {t("atsUi.editor.applications")}
                 </Link>
               </Button>
-              {editable && status === "open" && (
+              {statusActions.primary === "pause" && (
                 <Button
                   variant="outline"
                   disabled={blocked}
@@ -379,7 +430,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
                   {t("atsUi.editor.pause")}
                 </Button>
               )}
-              {editable && (status === "draft" || status === "paused") && (
+              {statusActions.primary === "open" && (
                 <Button
                   disabled={blocked || dirty}
                   title={dirty ? t("atsUi.editor.saveFirst") : undefined}
@@ -389,12 +440,42 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
                   {labels.open}
                 </Button>
               )}
+              {statusActions.secondary.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      disabled={blocked}
+                      aria-label={t("atsUi.editor.moreActions")}
+                    >
+                      <Ellipsis aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {statusActions.secondary.map((operation) => (
+                      <DropdownMenuItem
+                        key={operation}
+                        className="text-red-700 focus:text-red-800"
+                        onSelect={() => setStatusAction(operation)}
+                      >
+                        {statusLabel(operation)}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </>
           )
         }
       />
       {editable && dirty && (status === "draft" || status === "paused") && (
         <p className="text-sm text-muted-foreground">{t("atsUi.editor.saveFirst")}</p>
+      )}
+      {job && !editable && (
+        <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+          {t("atsUi.editor.readOnlyHint")}
+        </p>
       )}
       {needsReview && !conflict && (
         <Button variant="outline" onClick={() => void refreshConflict()}>
@@ -481,55 +562,48 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
             <JobStagesSection {...sectionProps} />
           </TabPanel>
           <TabPanel id="posting" idPrefix="job-editor" active={current === "posting"}>
-            {editable ? (
-              <PostingEditor
-                key={job.id}
-                orgId={orgId}
-                jobId={job.id}
-                userId={session.user.id}
-                orgSlug={
-                  session.memberships.find((member) => member.organizationId === orgId)
-                    ?.organizationSlug
-                }
-                defaultTitle={job.title}
-                canPublish={job.status === "open"}
-                jobStatus={job.status}
-                canConfigure={isOrgAdmin}
-                timeZone={
-                  session.memberships.find((member) => member.organizationId === orgId)
-                    ?.organizationTimezone
-                }
-                onDirtyChange={setPostingDirty}
-                onGoToForm={() => onTabChange?.("form")}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">{labels.readOnly}</p>
-            )}
+            <PostingEditor
+              // Closing unpublishes the posting: remount to drop its draft (pausing keeps it).
+              key={`${job.id}:${editable}:${job.status === "closed"}`}
+              readOnly={!editable}
+              orgId={orgId}
+              jobId={job.id}
+              userId={session.user.id}
+              orgSlug={
+                session.memberships.find((member) => member.organizationId === orgId)
+                  ?.organizationSlug
+              }
+              defaultTitle={job.title}
+              jobStatus={job.status}
+              canConfigure={isOrgAdmin}
+              timeZone={
+                session.memberships.find((member) => member.organizationId === orgId)
+                  ?.organizationTimezone
+              }
+              onDirtyChange={setPostingDirty}
+              onGoToForm={() => onTabChange?.("form")}
+            />
           </TabPanel>
           <TabPanel id="form" idPrefix="job-editor" active={current === "form"}>
-            {editable ? (
-              <PublicFormEditor
-                key={`form-${job.id}`}
-                orgId={orgId}
-                jobId={job.id}
-                userId={session.user.id}
-                onDirtyChange={setFormDirty}
-                onGoToPosting={() => onTabChange?.("posting")}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">{labels.readOnly}</p>
-            )}
+            <PublicFormEditor
+              key={`form-${job.id}:${editable}:${job.status === "closed"}`}
+              readOnly={!editable}
+              orgId={orgId}
+              jobId={job.id}
+              userId={session.user.id}
+              onDirtyChange={setFormDirty}
+              onGoToPosting={() => onTabChange?.("posting")}
+            />
           </TabPanel>
         </>
       )}
       <ConfirmAction
         open={Boolean(statusAction)}
         onOpenChange={(open) => !open && setStatusAction(undefined)}
-        title={statusAction === "pause" ? t("atsUi.editor.pause") : labels.open}
-        description={
-          statusAction === "pause" ? t("atsUi.editor.pauseDescription") : labels.confirmOpen
-        }
-        action={statusAction === "pause" ? t("atsUi.editor.pause") : labels.open}
+        title={statusAction ? `${statusLabel(statusAction)} «${job?.title ?? ""}»` : ""}
+        description={statusAction ? statusDescription(statusAction) : ""}
+        action={statusAction ? statusLabel(statusAction) : ""}
+        destructive={statusAction === "close" || statusAction === "discard"}
         cancel={labels.cancel}
         onConfirm={() => {
           if (statusAction) dispatch({ type: statusAction });

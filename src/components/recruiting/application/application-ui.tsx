@@ -63,6 +63,7 @@ import type {
 } from "@/lib/recruiting/contracts";
 import type { RejectionReason } from "@/lib/recruiting/application-schemas";
 import { cn } from "@/lib/utils";
+import { rejectAvailability } from "@/lib/recruiting/rejection-reasons";
 import { atsApplication as spanish } from "@/locales/es/atsApplication";
 import { atsApplication as english } from "@/locales/en/atsApplication";
 
@@ -254,6 +255,8 @@ export function ApplicationActions({
   labels,
   pending,
   reasons,
+  reasonsStatus,
+  onRetryReasons,
   onTransition,
   variant = "menu",
   menuExtra,
@@ -263,8 +266,11 @@ export function ApplicationActions({
   stages: readonly RecruitingStage[];
   labels: Labels;
   pending?: boolean;
-  /** The company's active rejection reasons; rejecting is unavailable until they load. */
+  /** The company's rejection reasons (the dialog offers the active ones). */
   reasons?: readonly RejectionReason[];
+  /** Query state of the reasons: "Rechazar" stays and the dialog waits or offers a retry. */
+  reasonsStatus?: "pending" | "error" | "success";
+  onRetryReasons?: () => void;
   onTransition?: (row: ApplicationRow, transition: Transition) => void;
   variant?: "menu" | "buttons";
   /** Extra menu entries (e.g. "Abrir postulación"). */
@@ -281,13 +287,21 @@ export function ApplicationActions({
   const triggerId = useId();
   const activeReasons = (reasons ?? []).filter(({ active }) => active);
   const { next, previous, rejectStage } = stageMoves(row, stages);
-  const canReject = Boolean(onTransition && activeReasons.length && rejectStage);
+  // ATS-12: "Rechazar" no longer disappears while the reasons load, when they fail or when none
+  // is active.
+  const reasonsState = rejectAvailability(
+    reasonsStatus ?? (reasons ? "success" : "pending"),
+    activeReasons.length,
+  );
+  // With no active reason the dialog says so (confirm stays disabled) instead of hiding it.
+  const canReject = Boolean(onTransition && rejectStage);
   const active = row.status === "active" && onTransition;
   const canReopen = row.status === "rejected" && onTransition;
   const choose = (transition: TransitionChoice) => {
     setReason("");
     setReasonCode("");
     setChoice(transition);
+    if (transition.action === "reject" && reasonsState === "error") onRetryReasons?.();
   };
   const ready =
     choice?.action === "move" ||
@@ -458,7 +472,27 @@ export function ApplicationActions({
               setChoice(undefined);
             }}
           >
-            {choice?.action === "reject" && (
+            {choice?.action === "reject" && reasonsState === "loading" && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {labels.reasonsLoading}
+              </p>
+            )}
+            {choice?.action === "reject" && reasonsState === "error" && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+                <p className="text-destructive">{labels.reasonsError}</p>
+                {onRetryReasons && (
+                  <Button type="button" size="sm" variant="outline" onClick={onRetryReasons}>
+                    {labels.reasonsRetry}
+                  </Button>
+                )}
+              </div>
+            )}
+            {choice?.action === "reject" && reasonsState === "none" && (
+              <p role="alert" className="text-sm text-muted-foreground">
+                {labels.reasonsNone}
+              </p>
+            )}
+            {choice?.action === "reject" && reasonsState === "ready" && (
               <div className="grid gap-1.5">
                 <Label htmlFor={codeId}>{labels.reasonCode}</Label>
                 <Select value={reasonCode} onValueChange={setReasonCode}>

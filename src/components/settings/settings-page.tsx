@@ -43,8 +43,13 @@ export function SettingsPage({
         </div>
         {readOnlyNotice && <ReadOnlyNotice>{readOnlyNotice}</ReadOnlyNotice>}
         {anchors.length > 1 && (
-          <nav aria-label={t("settings.onThisPage")} className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          // Phones: one row of chips that scrolls sideways (no wrapping into a tall block) and
+          // taller chips that are easy to tap; from sm up they wrap as before.
+          <nav
+            aria-label={t("settings.onThisPage")}
+            className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:thin] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+          >
+            <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {t("settings.onThisPage")}
             </span>
             {anchors.map((a) => (
@@ -52,7 +57,7 @@ export function SettingsPage({
               <a
                 key={a.id}
                 href={`#${a.id}`}
-                className="rounded-full border border-border px-3 py-1 text-xs font-medium hover:bg-muted"
+                className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-border px-3 py-1 text-xs font-medium hover:bg-muted sm:min-h-0"
               >
                 {a.label}
               </a>

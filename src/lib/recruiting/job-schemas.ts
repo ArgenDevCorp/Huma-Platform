@@ -82,6 +82,14 @@ export const recruitingJobCommandSchema = z.discriminatedUnion("action", [
     .object({
       ...org,
       ...target,
+      action: z.literal("delete_stage"),
+      stageId: id,
+    })
+    .strict(),
+  z
+    .object({
+      ...org,
+      ...target,
       action: z.literal("reorder_stages"),
       stageIds: z.array(id).min(1),
     })

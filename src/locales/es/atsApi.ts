@@ -49,11 +49,11 @@ export default {
   },
   scopeHints: {
     jobs_read: "Vacantes con sus etapas.",
-    applications_read: "Etapa, estado y fuente, sin nombre ni correo de la persona.",
+    applications_read: "Etapa, estado y fuente, sin nombre ni mail de la persona.",
     applications_write:
       "Postulaciones desde otros sistemas, cambios de etapa y rechazos con motivo.",
     candidates_read:
-      "Nombre y correo de las personas. Con “Ver postulaciones”, también sus postulaciones. Los CV no se pueden descargar por la API.",
+      "Nombre y mail de las personas. Con “Ver postulaciones”, también sus postulaciones. Los CV no se pueden descargar por la API.",
   },
   revoke: "Revocar",
   revokeTitle: "¿Revocar la credencial {name}?",
@@ -73,7 +73,7 @@ export default {
   },
   token: {
     title: "Copiá la credencial ahora",
-    body: "Es la única vez que la vas a ver. Guardala en un gestor de secretos y no la compartas por correo ni chat. Si la perdés, revocala y creá otra.",
+    body: "Es la única vez que la vas a ver. Guardala en un gestor de secretos y no la compartas por mail ni chat. Si la perdés, revocala y creá otra.",
     label: "Credencial",
     copy: "Copiar",
     copied: "Credencial copiada.",

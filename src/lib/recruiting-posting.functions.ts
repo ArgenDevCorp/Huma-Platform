@@ -82,6 +82,40 @@ export const getRecruitingPostingFn = createServerFn({ method: "GET" })
     return row ? posting.parse(row) : null;
   });
 
+/**
+ * ATS-16 read-only view of the posting for the vacancy's readers. Without the salary: those
+ * columns are granted only to who can edit the posting (recruiting_job_posting_for_edit); this
+ * reads the team-readable columns under RLS.
+ */
+const viewColumns =
+  "slug,title,description,published,version,closes_at,work_mode,employment_type,seniority," +
+  "requirements,benefits";
+export const getRecruitingPostingViewFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(scope))
+  .handler(async ({ context, data }) => {
+    const { requireRecruiting } = await import("@/server/recruiting/context");
+    const { failDb } = await import("@/server/people/context");
+    const { db, orgId } = await requireRecruiting(context.session, data.orgId, "view");
+    const { data: row, error } = await db
+      .from("recruiting_job_postings")
+      .select(viewColumns)
+      .eq("organization_id", orgId)
+      .eq("job_id", data.jobId)
+      .maybeSingle();
+    if (error) failDb(error, "recruiting posting view");
+    return row
+      ? posting.parse({
+          ...(row as unknown as Record<string, unknown>),
+          salary_min: null,
+          salary_max: null,
+          salary_currency: null,
+          salary_period: null,
+          salary_published: false,
+        })
+      : null;
+  });
+
 export const saveRecruitingPostingFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(validateRecruitingInput(draft))

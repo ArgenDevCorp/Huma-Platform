@@ -207,6 +207,11 @@ function jobRpc(context: PeopleContext, input: RecruitingJobCommand) {
         p_name: input.name,
         p_type: input.type,
       });
+    case "delete_stage":
+      return context.db.rpc("recruiting_delete_stage", {
+        ...target,
+        p_stage: input.stageId,
+      });
     case "reorder_stages":
       return context.db.rpc("recruiting_reorder_stages", {
         ...target,
@@ -219,6 +224,9 @@ export async function commandJob(context: PeopleContext, input: RecruitingJobCom
   // PostgREST serializes a composite-returning RPC as a one-row result.
   const { data, error } = await jobRpc(context, input).single();
   if (error?.code === "40001") return { kind: "conflict" } as const;
+  // ATS-09: the stage has (or had) applications; the database refuses to delete it.
+  if (error?.code === "P0001" && error.message === "stage_in_use")
+    return { kind: "stage_in_use" } as const;
   if (error) failDb(error, `recruiting job ${input.action}`);
   return { kind: "ok", job: mapJob(data as JobRow) } as const;
 }

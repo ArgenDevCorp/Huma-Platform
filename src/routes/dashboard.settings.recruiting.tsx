@@ -69,6 +69,7 @@ function RecruitingSettings() {
   const anchors = enabled
     ? [
         { id: "general", label: t("ats.settings.generalTitle") },
+        { id: "privacy-notice", label: t("atsUi.settings.privacyTitle") },
         { id: "portal", label: t("careersPortal.settings.title") },
         { id: "reasons", label: t("ats.settings.reasonsTitle") },
         ...(recruitingApiVisible(api.data) ? [{ id: "api", label: t("atsApi.title") }] : []),
