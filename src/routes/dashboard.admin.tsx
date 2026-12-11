@@ -2,6 +2,11 @@ import { mailtoHref, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/humi";
 import { MemberEmployeeLinks } from "@/components/portal/member-employee-link";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { SsoSection } from "@/components/admin/sso-section";
+import {
+  MemberChangeDialog,
+  type PendingMemberChange,
+} from "@/components/admin/member-change-dialog";
+import { roleChangeConfirmation, statusChangeConfirmation } from "@/lib/admin/member-confirmation";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
@@ -563,6 +568,7 @@ function UsersAndInvitations({
   const [editing, setEditing] = useState<OrgMemberRow | null>(null);
   const [draft, setDraft] = useState<FullPermissionMatrix>(() => presetMatrix("custom"));
   const savePermissions = useMemberPermissionsMutation();
+  const [pendingChange, setPendingChange] = useState<PendingMemberChange | null>(null);
 
   const reload = () =>
     Promise.all([
@@ -723,15 +729,26 @@ function UsersAndInvitations({
                           <Select
                             value={m.role}
                             disabled={busy}
-                            onValueChange={(v) =>
-                              run(
-                                () =>
-                                  changeMemberRoleFn({
-                                    data: { membershipId: m.membershipId, role: v as MemberRole },
-                                  }),
-                                t("admin.members.toasts.roleChanged"),
-                              )
-                            }
+                            onValueChange={(v) => {
+                              const to = v as MemberRole;
+                              const apply = () =>
+                                run(
+                                  () =>
+                                    changeMemberRoleFn({
+                                      data: { membershipId: m.membershipId, role: to },
+                                    }),
+                                  t("admin.members.toasts.roleChanged"),
+                                );
+                              // PL-11: giving or taking full access asks first.
+                              const confirmation = roleChangeConfirmation(m.role, to);
+                              if (confirmation) {
+                                setPendingChange({
+                                  name: name || m.email || t("admin.members.noName"),
+                                  confirmation,
+                                  run: apply,
+                                });
+                              } else void apply();
+                            }}
                           >
                             <SelectTrigger className="h-8 w-40">
                               <SelectValue />
@@ -774,20 +791,30 @@ function UsersAndInvitations({
                             size="sm"
                             variant="outline"
                             disabled={busy}
-                            onClick={() =>
-                              run(
-                                () =>
-                                  suspendMemberFn({
-                                    data: {
-                                      membershipId: m.membershipId,
-                                      suspended: m.status === "active",
-                                    },
-                                  }),
-                                m.status === "active"
-                                  ? t("admin.members.toasts.suspended")
-                                  : t("admin.members.toasts.reactivated"),
-                              )
-                            }
+                            onClick={() => {
+                              const apply = () =>
+                                run(
+                                  () =>
+                                    suspendMemberFn({
+                                      data: {
+                                        membershipId: m.membershipId,
+                                        suspended: m.status === "active",
+                                      },
+                                    }),
+                                  m.status === "active"
+                                    ? t("admin.members.toasts.suspended")
+                                    : t("admin.members.toasts.reactivated"),
+                                );
+                              // PL-11: suspending asks first; reactivating applies at once.
+                              const confirmation = statusChangeConfirmation(m.status);
+                              if (confirmation) {
+                                setPendingChange({
+                                  name: name || m.email || t("admin.members.noName"),
+                                  confirmation,
+                                  run: apply,
+                                });
+                              } else void apply();
+                            }}
                           >
                             {m.status === "active"
                               ? t("admin.members.suspend")
@@ -801,6 +828,11 @@ function UsersAndInvitations({
               </tbody>
             </table>
           </Card>
+          <MemberChangeDialog
+            pending={pendingChange}
+            busy={busy}
+            onClose={() => setPendingChange(null)}
+          />
           {/* B14: members who are also employees use the portal with their own record. */}
           <MemberEmployeeLinks orgId={orgId} members={members} />
 
