@@ -151,6 +151,24 @@ export default {
     year: "Año",
     area: "Área",
     allAreas: "Todas las áreas",
+    filterByPeriod: "Filtrar por período",
+    periodLabel: "Período",
+    custom: "Personalizado",
+    customYear: "—",
+    apply: "Aplicar",
+    cancel: "Cancelar",
+    quick: "Accesos rápidos",
+    pickRange: "Tocá el primer día y después el último.",
+    invalidRange: "Elegí un primer y un último día, sin pasar de hoy.",
+    presets: {
+      thisMonth: "Este mes",
+      last3: "Últimos 3 meses",
+      last6: "Últimos 6 meses",
+      last12: "Últimos 12 meses",
+      thisYear: "Este año",
+    },
+    showValues: "Mostrar valores",
+    showValuesHint: "Muestra el número sobre cada barra y punto, también en las descargas.",
   },
   questions: {
     growing: "¿Estamos creciendo?",
@@ -302,12 +320,16 @@ export default {
     description: "Período {from} – {to} · {area}. Para cambiarlo, usá los filtros de arriba.",
     allAreas: "todas las áreas",
     format: "Formato de descarga",
-    pdfHint: "La página con todos los gráficos",
+    pdfHint: "Informe limpio con indicadores y gráficos",
     csvLabel: "CSV / Excel",
     csvHint: "Indicadores, evolución mensual y tablas",
     download: "Descargar",
     csvDone: "Resumen descargado en CSV",
     printHint: 'Elegí "Guardar como PDF" en la ventana de impresión.',
+    content: "Qué incluye el PDF",
+    contentAll: "Todo el tablero",
+    contentTab: "Solo la pestaña {tab}",
+    preparing: "Preparando el PDF…",
     csv: {
       heading: "Resumen de Analytics · HUMA",
       period: "Período",
@@ -375,5 +397,105 @@ export default {
     goalsError: "No pudimos guardar las metas.",
     goalsInvalid:
       "Revisá los valores: los porcentajes van de 0 a 100, el eNPS de −100 a +100 y el costo es un monto entero en dólares.",
+  },
+  report: {
+    title: "Resumen de Analytics",
+    company: "Empresa",
+    period: "Período",
+    area: "Área",
+    content: "Contenido",
+    generated: "Generado el {date} con HUMA",
+    valuesOn: "Con valores sobre los gráficos",
+  },
+  info: {
+    button: "Cómo se calcula: {title}",
+    heading: "¿De dónde sale?",
+    deltaPeriod:
+      "Variaciones: contra el período anterior de la misma cantidad de días (justo antes de “desde”) y contra las mismas fechas del año anterior. Si el valor de comparación es 0, la variación se muestra en 0.",
+    deltaPoint:
+      "Variaciones: contra el valor de un mes antes y de un año antes del último día del período. Si el valor de comparación es 0, la variación se muestra en 0.",
+    qGrowing:
+      "Ingresos menos bajas del período. La frase compara la nómina al último día del período con la de un año antes.",
+    qLeaving:
+      "Rotación anualizada del período: bajas ÷ nómina promedio (entre el primer y el último día) × 365 ÷ días del período × 100. El porcentaje de bajas tempranas cuenta las bajas con menos de 6 meses (182 días) de antigüedad.",
+    qWhy: "El motivo cargado más veces en las bajas del período (de su ficha de baja). El % de renuncias son las bajas de tipo renuncia sobre el total de bajas del período.",
+    qCost:
+      "Bajas del período × costo de reemplazo por persona ({cost}). Ese costo es un supuesto de la empresa: se edita en Metas. No sale de la liquidación.",
+    qClimate:
+      "Favorabilidad de la última encuesta de clima cerrada para toda la empresa: respuestas 4 o 5 sobre el total, en preguntas de escala. No depende de los filtros de período ni de área.",
+    alerts:
+      "Se generan comparando el período contra las metas: rotación sobre la meta (alta si la supera en 50%), áreas que rotan el doble del promedio en 12 meses (con 3 bajas o más), bajas tempranas sobre la meta (con 3 bajas o más), áreas con favorabilidad menor a 60%, eNPS bajo la meta y onboarding bajo la meta (con 3 ingresos o más).",
+    goals:
+      "Cada meta es un valor de la empresa que se edita en Metas. El valor actual sale del período y área filtrados; el clima, de la última encuesta cerrada.",
+    insights:
+      "Frases armadas con los datos del período: el área con más bajas, el % de bajas en los primeros 90 días, el área con mayor rotación anualizada, el área que más creció en 12 meses, la finalización de onboarding y el % de bajas voluntarias.",
+    kpiPayroll:
+      "Personas activas el último día del período: ingresaron ese día o antes y no tienen baja (o la baja es posterior). No cuenta ingresos futuros ni ingresos cancelados.",
+    kpiHires: "Personas con fecha de ingreso dentro del período.",
+    kpiExits: "Personas con fecha de baja dentro del período y hasta hoy.",
+    kpiTurnover:
+      "Bajas del período ÷ nómina promedio (promedio entre la nómina del primer y del último día) × 365 ÷ días del período × 100. Es una tasa llevada a 12 meses. La variación está en puntos porcentuales.",
+    kpiNet: "Ingresos menos bajas del período. La variación está en personas.",
+    kpiTenure:
+      "Promedio de años desde el ingreso de las personas activas el último día del período.",
+    kpiToExit:
+      "Promedio de años entre el ingreso y la baja de las bajas del período. Si en el período no hubo bajas, se usa el de todas las bajas hasta hoy.",
+    kpiOnb:
+      "Estimación: ingresos del período que ya cumplieron 30 días desde su ingreso, sobre el total de ingresos del período. No lee el checklist de onboarding. La variación está en puntos porcentuales.",
+    payrollEvolution:
+      "Por cada mes del año del último día del período: ingresos y bajas del mes, ingresos del mismo mes del año anterior y nómina activa a fin de mes (o a hoy en el mes en curso). Usa el área filtrada pero siempre muestra el año completo.",
+    cost: "Costo total = bajas del período × {cost} por reemplazo. Renuncias = bajas voluntarias × {cost}. Bajas tempranas = bajas con menos de 6 meses (182 días) × {cost}. Por persona = costo total ÷ nómina actual. El costo por reemplazo se edita en Metas.",
+    exitsByArea:
+      "Bajas del período por área y la rotación anualizada de cada área (bajas ÷ nómina promedio del área × 365 ÷ días × 100). Solo áreas con bajas.",
+    exitsByTenure:
+      "Bajas del período según la antigüedad al irse: menos de 3 meses (91 días), 3–6 meses, 6–12 meses, 1–2 años y 2 años o más.",
+    tenureByArea:
+      "Años promedio desde el ingreso de las personas activas el último día del período, por área.",
+    cumulative:
+      "Por cada mes transcurrido del año del último día del período: bajas desde el 1 de enero ÷ nómina promedio (1 de enero y fin de ese mes) × 100, sin anualizar. La línea punteada es lo mismo para el año anterior.",
+    early:
+      "Por cada mes transcurrido del año del último día del período: bajas con menos de 6 meses (182 días) de antigüedad, y su porcentaje sobre las bajas de ese mes.",
+    turnoverByCountry:
+      "Rotación anualizada del período por país de la sede de cada persona (bajas ÷ nómina promedio del país × 365 ÷ días × 100). Personas sin sede o sin país no entran.",
+    exitTypes:
+      "Bajas del período según el tipo cargado en la ficha de baja: renuncia (voluntaria) o desvinculación (involuntaria).",
+    exitReasons:
+      "Los 6 motivos más cargados en las fichas de baja del período. Las bajas sin motivo no entran.",
+    hiresByYear:
+      "Ingresos de cada año calendario, de los 5 años que terminan en el año del último día del período.",
+    growthByArea:
+      "Nómina activa de cada área el último día del período, contra la de un año antes.",
+    cohorts:
+      "Las personas que ingresaron en cada trimestre (los 8 trimestres hasta el del último día del período) y qué % seguía 3, 6 y 12 meses después de su propio ingreso. La celda queda vacía hasta que toda la cohorte cumplió ese plazo.",
+    compArea: "Personas activas el último día del período, por área.",
+    compCountry:
+      "Personas activas el último día del período, por país de su sede (sin sede o sin país: Sin dato). Se muestran los 5 con más personas y el resto suma en Otros.",
+    compAge:
+      "Personas activas el último día del período según la edad a esa fecha. Quien no tiene fecha de nacimiento cargada no entra.",
+    compGender: "Personas activas el último día del período según el género cargado en su ficha.",
+    compModality: "Personas activas el último día del período según su modalidad de trabajo.",
+    compTenure: "Personas activas el último día del período según los años desde su ingreso.",
+    anniversaries:
+      "Las próximas 4 personas activas hoy que cumplen años en la empresa dentro de los próximos 60 días. No depende del período.",
+    onbInProgress: "Ingresos del período que todavía no cumplieron 30 días desde su ingreso.",
+    onbStarted: "Todos los ingresos del período.",
+    onbCompleted:
+      "Ingresos del período que ya cumplieron 30 días desde su ingreso (estimación, no lee el checklist).",
+    onbRate: "Completados ÷ iniciados × 100.",
+    funnel:
+      "Estimación según los días desde el ingreso de cada persona del período: registro y bienvenida son todos los ingresos; documentación, 3 días o más; kit, 5 o más; contrato, 7 o más; onboarding completado, 30 o más. La encuesta de primer mes (si hay datos) son los que tienen 35 días o más × la participación real de esa encuesta.",
+    climateTurnover:
+      "Cada punto es un área: favorabilidad en la última encuesta de clima (áreas con 5 respuestas o más) contra su rotación anualizada de los últimos 12 meses. La correlación es de Pearson y necesita 4 áreas o más.",
+    climateParticipation: "Respuestas ÷ personas invitadas a la última encuesta de clima cerrada.",
+    climateResponses: "Respuestas de la última encuesta de clima cerrada para toda la empresa.",
+    climateFav:
+      "Respuestas 4 o 5 sobre el total, en las preguntas de escala de la última encuesta de clima cerrada.",
+    climateEnps:
+      "% de respuestas 9–10 menos % de respuestas 0–6 en la pregunta de recomendación. Necesita 5 respuestas o más.",
+    favByArea:
+      "Favorabilidad de cada área en la última encuesta de clima. Solo áreas con 5 respuestas o más.",
+    favByDimension:
+      "Favorabilidad de cada dimensión de la encuesta (respuestas 4 o 5 sobre el total).",
+    heatmap: "Favorabilidad de cada área en cada dimensión. Solo grupos con 5 respuestas o más.",
   },
 };

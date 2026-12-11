@@ -706,3 +706,83 @@ html:not(.dark) .careers-accent {
   --primary: var(--careers-accent);
   --primary-foreground: #ffffff;
 }
+
+/*
+ * Analytics PDF report ("Descargar resumen"): rendered off screen at paper width so every chart
+ * measures itself for the page, then printed alone (no sidebar, header, buttons or toasts).
+ */
+.analytics-report-root {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 680px;
+  pointer-events: none;
+}
+.analytics-report {
+  background: #fff;
+  color: var(--foreground);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.analytics-report > * + * {
+  margin-top: 2rem;
+}
+.analytics-report [data-report-hide] {
+  display: none !important;
+}
+/* Charts one below the other in block flow (the most reliable for page breaks). */
+.analytics-report .grid:not([data-stat-grid]) {
+  display: block !important;
+}
+.analytics-report .grid:not([data-stat-grid]) > * + * {
+  margin-top: 1rem;
+}
+.analytics-report [data-stat-grid] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.analytics-report .grid > * {
+  grid-column: auto !important;
+}
+/* No card, chart or table is cut across two pages; a title stays with what follows it. */
+.analytics-report section > :not(.grid),
+.analytics-report .grid > *,
+.analytics-report tr {
+  break-inside: avoid;
+}
+.analytics-report h2 {
+  break-after: avoid;
+}
+.analytics-report .overflow-x-auto {
+  overflow: visible !important;
+}
+/* Wide tables (heatmap, cohorts) fit the page width instead of running off it. */
+.analytics-report table {
+  table-layout: fixed;
+  width: 100% !important;
+  min-width: 0 !important;
+  font-size: 10px;
+}
+.analytics-report th,
+.analytics-report td {
+  padding-left: 2px !important;
+  padding-right: 2px !important;
+  overflow-wrap: break-word;
+}
+.analytics-report th {
+  font-size: 9px;
+}
+@media print {
+  html:has(body[data-analytics-report]),
+  body[data-analytics-report] {
+    background: #fff !important;
+  }
+  body[data-analytics-report] > :not(.analytics-report-root) {
+    display: none !important;
+  }
+  body[data-analytics-report] .analytics-report-root {
+    position: static;
+    width: 680px;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+}
