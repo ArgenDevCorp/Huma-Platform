@@ -695,7 +695,7 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
             label={save.isPending ? t("atsUi.common.saving") : t("atsUi.common.saveChanges")}
             hint={dirty ? t("atsUi.common.unsaved") : undefined}
             extra={
-              draft !== undefined && (
+              dirty && (
                 <Button type="button" variant="ghost" onClick={() => setDraft(undefined)}>
                   {t("atsUi.settings.discardChanges")}
                 </Button>

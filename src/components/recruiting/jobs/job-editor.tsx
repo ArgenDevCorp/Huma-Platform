@@ -651,10 +651,10 @@ export function JobStagesSection({ locale, snapshot, editable, blocked, dispatch
                 }
               />
             ) : (
-              <p className="flex items-center justify-between gap-2 py-2 text-sm">
+              <div className="flex items-center justify-between gap-2 py-2 text-sm">
                 {stage.name}
                 <ToneBadge tone="neutral">{tr(locale, `stages.${stage.type}`)}</ToneBadge>
-              </p>
+              </div>
             )}
           </li>
         ))}
