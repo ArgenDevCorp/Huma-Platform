@@ -71,7 +71,7 @@ import {
 } from "@/lib/people/hooks";
 import { usePeopleActions } from "@/lib/people/actions";
 import { checklistsQueryOptions } from "@/lib/people/queries";
-import { inOnboardingList } from "@/lib/people/model";
+import { inOnboardingList, resolveListTarget } from "@/lib/people/model";
 import { peopleErrorCode, type ChecklistRow, type ChecklistState } from "@/lib/people/types";
 import { addDays } from "@/lib/org-today";
 import {
@@ -603,13 +603,9 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   const { person: targetPerson } = Route.useSearch();
   // A link to someone who is not in the list (e.g. an active employee, from the profile): say
   // so and select nobody, instead of silently showing the first hire's checklist.
-  const targetMissing =
-    Boolean(targetPerson) &&
-    !selectedHire &&
-    !rawHires.some((h) => h.id === targetPerson || h.name === targetPerson);
-  const currentId = targetMissing
-    ? ""
-    : (rawHires.find((h) => h.id === selectedHire)?.id ?? rawHires[0]?.id ?? "");
+  const target = resolveListTarget(rawHires, selectedHire, targetPerson);
+  const targetMissing = target.missing;
+  const currentId = target.current?.id ?? "";
 
   // ---- Checklist persistence -------------------------------------------------------------
   // Only user edits are saved (never the load itself), debounced, one save at a time, with the

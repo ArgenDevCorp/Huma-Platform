@@ -74,3 +74,16 @@ export function itemActions(row: PayslipItemRow) {
     paper: live && row.hasOffline,
   };
 }
+
+/**
+ * Bulk cancel of the selected rows: only those the state allows. A payslip already viewed needs
+ * a reason (decision 54), so it is left out (`viewed`) for the row dialog.
+ */
+export function splitBulkCancel(selected: readonly PayslipItemRow[]): {
+  rows: PayslipItemRow[];
+  viewed: number;
+} {
+  const list = selected.filter((r) => itemActions(r).cancel);
+  const rows = list.filter((r) => !r.linkViewedAt);
+  return { rows, viewed: list.length - rows.length };
+}

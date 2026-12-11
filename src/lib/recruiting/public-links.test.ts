@@ -3,6 +3,7 @@ import {
   applyBlock,
   careersPath,
   isPostingVisible,
+  postingFormNotice,
   postingPath,
   postingVisibility,
 } from "./public-links";
@@ -53,5 +54,29 @@ describe("postingVisibility", () => {
   it("builds the careers paths", () => {
     expect(careersPath("acme")).toBe("/careers/acme");
     expect(postingPath("acme", "analista")).toBe("/careers/acme/analista");
+  });
+});
+
+describe("postingFormNotice", () => {
+  const base = { formLoaded: true, hasForm: false, postingLoaded: true, hasPosting: true };
+  it("asks to create the form, with a link to it, when the posting exists", () => {
+    expect(postingFormNotice(base)).toEqual({ key: "atsUi.posting.noForm", goToForm: true });
+  });
+  it("asks to save the posting first, without the link, when there is no posting yet", () => {
+    expect(postingFormNotice({ ...base, hasPosting: false })).toEqual({
+      key: "atsUi.posting.noPostingYet",
+      goToForm: false,
+    });
+  });
+  it("says nothing while the form loads or when it exists", () => {
+    expect(postingFormNotice({ ...base, formLoaded: false })).toBeNull();
+    expect(postingFormNotice({ ...base, hasForm: true })).toBeNull();
+    expect(postingFormNotice({ ...base, hasForm: true, hasPosting: false })).toBeNull();
+  });
+  it("does not claim the posting is missing before it has loaded", () => {
+    expect(postingFormNotice({ ...base, postingLoaded: false, hasPosting: false })).toEqual({
+      key: "atsUi.posting.noForm",
+      goToForm: true,
+    });
   });
 });

@@ -81,6 +81,26 @@ export const inOffboardingList = (
   p: Pick<PayrollPerson, "stage" | "lifecycle"> & { exitDate?: string | null },
 ) => Boolean(p.exitDate) && (p.lifecycle === "En proceso de baja" || p.stage === "offboarding");
 
+/**
+ * Who the Onboarding/Offboarding screen shows. A pick from the selector wins; otherwise the
+ * `?person=` link (an id, or a name in old links), else the first in the list. A link to someone
+ * not in the list selects nobody (`missing`), instead of silently showing someone else.
+ */
+export function resolveListTarget<T extends { id: string; name: string }>(
+  list: readonly T[],
+  selected: string,
+  target: string | undefined,
+): { current: T | undefined; missing: boolean } {
+  if (selected) {
+    return { current: list.find((p) => p.id === selected) ?? list[0], missing: false };
+  }
+  if (target) {
+    const hit = list.find((p) => p.id === target) ?? list.find((p) => p.name === target);
+    return hit ? { current: hit, missing: false } : { current: undefined, missing: true };
+  }
+  return { current: list[0], missing: false };
+}
+
 /** Were they on the payroll on that date? (already joined and not yet gone) */
 export const activeOn = (p: PayrollPerson, date: string) =>
   p.lifecycle !== "Próximo ingreso" && p.joined <= date && (!p.exitDate || p.exitDate > date);

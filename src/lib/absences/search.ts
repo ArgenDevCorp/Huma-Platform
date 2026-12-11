@@ -17,3 +17,11 @@ export function parseAbsencesSearch(raw: Record<string, unknown>): AbsencesSearc
       : undefined;
   return { tab, request };
 }
+
+/**
+ * Open (an id) or close (undefined) a request's dialog. The open request lives only in the URL:
+ * closing it drops `request`, so the same notification opens it again and a reload does not.
+ */
+export function withRequest(search: AbsencesSearch, request: string | undefined): AbsencesSearch {
+  return { ...search, tab: request ? "requests" : search.tab, request };
+}

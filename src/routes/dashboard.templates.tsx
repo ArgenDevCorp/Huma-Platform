@@ -66,19 +66,15 @@ import {
 import { TEMPLATE_VARIABLES } from "@/lib/email-templates/variables";
 import { isHtmlBody, htmlToText } from "@/lib/email-templates/rich-text";
 import { TemplateBodyPreview } from "@/components/templates/template-body-preview";
+import { parseTemplatesSearch, templatesTab, type TemplatesTab } from "@/lib/templates-search";
 
 /** TipTap is only needed to edit: separate chunk, loaded on demand. */
 const RichTemplateEditor = lazy(() => import("@/components/templates/rich-template-editor"));
 
-const TABS = ["templates", "documents", "blocks", "history"] as const;
-type TemplatesTab = (typeof TABS)[number];
-
 export const Route = createFileRoute("/dashboard/templates")({
   head: () => humaHead(translate("templates.head.title"), translate("templates.head.description")),
   // The tab is in the URL so the document template editor's "Volver" lands on Documentos.
-  validateSearch: (raw: Record<string, unknown>): { tab?: TemplatesTab } => ({
-    tab: TABS.find((tab) => tab !== "templates" && tab === raw.tab),
-  }),
+  validateSearch: parseTemplatesSearch,
   component: Templates,
 });
 
@@ -137,8 +133,7 @@ function Templates() {
   const isAdmin = role === "owner" || role === "admin";
   const { tab: searchTab } = Route.useSearch();
   const navigate = Route.useNavigate();
-  // History is for owners and admins only: anyone else falls back to the mail templates.
-  const tab = searchTab === "history" && !isAdmin ? "templates" : (searchTab ?? "templates");
+  const tab = templatesTab(searchTab, isAdmin);
 
   useEffect(() => clearLegacyTemplateStorage(), []);
 

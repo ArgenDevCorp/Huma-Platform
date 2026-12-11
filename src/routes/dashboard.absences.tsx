@@ -34,7 +34,7 @@ import { accessQueryOptions, rosterQueryOptions } from "@/lib/people/queries";
 import { useActiveOrg, useOrgCatalog, useOrgToday } from "@/lib/people/hooks";
 import { DEFAULT_TIMEZONE, addDays, orgToday } from "@/lib/org-today";
 import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
-import { parseAbsencesSearch, type AbsencesTab } from "@/lib/absences/search";
+import { parseAbsencesSearch, withRequest, type AbsencesTab } from "@/lib/absences/search";
 
 function monthRange(today: string) {
   const from = `${today.slice(0, 7)}-01`;
@@ -359,7 +359,10 @@ function AbsencesPage() {
             types={typeList}
             departments={catalog.departments}
             employees={employees}
-            initialOpen={request}
+            openId={request}
+            onOpenChange={(id) =>
+              void navigate({ search: (prev) => withRequest(prev, id), replace: true })
+            }
           />
         </TabsContent>
       </Tabs>

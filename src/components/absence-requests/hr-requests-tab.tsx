@@ -2,7 +2,7 @@
  * "Solicitudes" tab of the absences module (B14 T8). With absences:view everything is visible;
  * with absences:edit HR approves, rejects, reassigns and cancels (hr_override in the audit log).
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   DateRange,
@@ -56,15 +56,20 @@ export function HrRequestsTab({
   types,
   departments,
   employees,
-  initialOpen,
+  openId,
+  onOpenChange,
 }: {
   orgId: string;
   canEdit: boolean;
   types: AbsenceType[];
   departments: Named[];
   employees: Named[];
-  /** Request to open on arrival (a notification's link: `?tab=requests&request=<id>`). */
-  initialOpen?: string;
+  /**
+   * The request whose dialog is open. It lives in the URL (`?tab=requests&request=<id>`, also a
+   * notification's link): opening and closing go through `onOpenChange`, so closing clears it.
+   */
+  openId?: string;
+  onOpenChange: (id: string | undefined) => void;
 }) {
   const { t } = useT();
   // Portal requests start off (no row = off): say so, or the empty queue looks like "all done".
@@ -73,11 +78,6 @@ export function HrRequestsTab({
   const [typeId, setTypeId] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [approver, setApprover] = useState("");
-  const [open, setOpen] = useState<string | null>(initialOpen ?? null);
-  // Another notification while already on this tab: open its request too.
-  useEffect(() => {
-    if (initialOpen) setOpen(initialOpen);
-  }, [initialOpen]);
   const filters = {
     ...(status ? { status } : {}),
     ...(typeId ? { typeId } : {}),
@@ -181,7 +181,7 @@ export function HrRequestsTab({
               <button
                 type="button"
                 className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left text-sm hover:bg-muted/40"
-                onClick={() => setOpen(r.id)}
+                onClick={() => onOpenChange(r.id)}
               >
                 <span className="min-w-[10rem] font-medium">{r.employeeName}</span>
                 <span className="min-w-[8rem]">{typeLabel(r)}</span>
@@ -204,13 +204,14 @@ export function HrRequestsTab({
           ))}
         </ul>
       )}
-      {open && (
+      {openId && (
         <RequestDetail
+          key={openId}
           orgId={orgId}
-          id={open}
+          id={openId}
           canEdit={canEdit}
           employees={employees}
-          onClose={() => setOpen(null)}
+          onClose={() => onOpenChange(undefined)}
         />
       )}
     </Card>

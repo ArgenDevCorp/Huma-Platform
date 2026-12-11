@@ -57,7 +57,7 @@ import {
 } from "@/lib/people/hooks";
 import { usePeopleActions, PeopleActionError } from "@/lib/people/actions";
 import { checklistsQueryOptions } from "@/lib/people/queries";
-import { inOffboardingList } from "@/lib/people/model";
+import { inOffboardingList, resolveListTarget } from "@/lib/people/model";
 import { peopleErrorCode, type ChecklistState } from "@/lib/people/types";
 import { toast } from "sonner";
 import {
@@ -654,13 +654,9 @@ function OffboardingModule() {
   const { person: targetPerson } = Route.useSearch();
   // A link to someone not leaving (e.g. from an active employee's profile): say so and select
   // nobody, instead of silently showing another person's exit.
-  const targetMissing =
-    Boolean(targetPerson) &&
-    !selectedPerson &&
-    !leaving.some((p) => p.id === targetPerson || p.name === targetPerson);
-  const currentPerson = targetMissing
-    ? undefined
-    : (leaving.find((p) => p.id === selectedPerson) ?? leaving[0]);
+  const target = resolveListTarget(leaving, selectedPerson, targetPerson);
+  const targetMissing = target.missing;
+  const currentPerson = target.current;
   const currentId = currentPerson?.id ?? "";
   const currentExit = currentPerson?.exitDate ?? today;
   const currentState = stateFor(currentId, currentExit);

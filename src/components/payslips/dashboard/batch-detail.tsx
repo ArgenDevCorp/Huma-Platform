@@ -57,7 +57,12 @@ import {
   payslipSettingsQueryOptions,
 } from "@/lib/payslips/queries";
 import { PAYSLIP_STATUS_FILTERS, type PayslipItemFilter } from "@/lib/payslips/schemas";
-import { complianceRatio, itemActions, itemDisplayStatus } from "@/lib/payslips/status";
+import {
+  complianceRatio,
+  itemActions,
+  itemDisplayStatus,
+  splitBulkCancel,
+} from "@/lib/payslips/status";
 import type { PayslipEventRow, PayslipItemRow } from "@/lib/payslips/types";
 
 type Dialogs =
@@ -516,10 +521,8 @@ export function BatchDetail({ batchId }: { batchId: string }) {
               variant="ghost"
               disabled={busy || !selectedRows.some((r) => itemActions(r).cancel)}
               onClick={() => {
-                const list = selectedRows.filter((r) => itemActions(r).cancel);
                 // A viewed payslip needs a reason (decision 54): left for the row dialog.
-                const rows = list.filter((r) => !r.linkViewedAt);
-                const viewed = list.length - rows.length;
+                const { rows, viewed } = splitBulkCancel(selectedRows);
                 if (rows.length === 0) {
                   toast.warning(t("payslips.bulk.viewedSkipped", { count: viewed }));
                   return;
