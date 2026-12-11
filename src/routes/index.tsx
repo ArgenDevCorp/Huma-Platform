@@ -210,21 +210,25 @@ function ModulesSection() {
   const { t } = useT();
   return (
     <section id="modules" className={cn(MIDDLE_SECTION, SCREEN, "lg:py-10")}>
-      <div className="mx-auto w-full max-w-6xl px-6">
+      <div className="mx-auto w-full max-w-6xl px-6 xl:max-w-7xl">
         <SectionHeader
           tag={t("landing.modules.tag")}
           before={t("landing.modules.before")}
           highlight={t("landing.modules.highlight")}
-          className="mb-8"
+          className="mb-6"
         >
           {t("landing.modules.subtitle")}
         </SectionHeader>
 
-        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {/* 12 cards: 4 per row on desktop so the section still fits one screen. */}
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {MODULES.map((m) => (
             <ModuleCard key={m.id} m={m} />
           ))}
         </div>
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          {t("landing.modules.settingsNote")}
+        </p>
       </div>
     </section>
   );

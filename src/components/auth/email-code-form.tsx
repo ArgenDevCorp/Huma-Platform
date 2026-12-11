@@ -85,7 +85,9 @@ export function EmailCodeForm(props: {
       {!sent ? (
         <form onSubmit={send} className="space-y-3">
           <div className="space-y-2">
-            <Label htmlFor="code-email">{t("auth.fields.corporateEmail")}</Label>
+            <Label htmlFor="code-email" required>
+              {t("auth.fields.corporateEmail")}
+            </Label>
             <Input
               id="code-email"
               type="email"
@@ -107,7 +109,9 @@ export function EmailCodeForm(props: {
         <form onSubmit={verify} className="space-y-3">
           <p className="text-sm text-muted-foreground">{t("emailCode.sent")}</p>
           <div className="space-y-2">
-            <Label htmlFor="code-value">{t("emailCode.codeLabel")}</Label>
+            <Label htmlFor="code-value" required>
+              {t("emailCode.codeLabel")}
+            </Label>
             <Input
               id="code-value"
               inputMode="numeric"

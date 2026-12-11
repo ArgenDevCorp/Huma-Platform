@@ -12,6 +12,7 @@ import {
   type LifecycleLabel,
 } from "./mapping";
 import type { EmployeeStage, Lifecycle, RosterRow } from "./types";
+import { addMonths } from "@/lib/iso-date";
 
 export type PayrollPerson = Employee & {
   /** "LG-0001" */
@@ -133,6 +134,30 @@ export function resolveListTarget<T extends { id: string; name: string }>(
 export const activeOn = (p: PayrollPerson, date: string) =>
   p.lifecycle !== "Próximo ingreso" && p.joined <= date && (!p.exitDate || p.exitDate > date);
 
+/**
+ * Headcount change versus the same day of the previous month and of the previous year (day
+ * clamped to the month end: Mar 31 → Feb 28, Feb 29 → Feb 28). `year` is null when nobody in the
+ * roster had joined by then (no data a year back: a +N there would only mean "we started using
+ * HUMA"). Cancelled hires are never active (their exit date is their hire date).
+ */
+export function headcountChange(
+  people: readonly PayrollPerson[],
+  today: string,
+  /** The "Actuales" count, so the KPIs agree with each other. */
+  activeNow: number,
+): { month: number; year: number | null } {
+  const monthAgo = addMonths(today, -1);
+  const yearAgo = addMonths(today, -12);
+  const count = (date: string) => people.filter((p) => activeOn(p, date)).length;
+  const hasYearData = people.some(
+    (p) => p.lifecycle !== "Próximo ingreso" && !isCancelledHire(p) && p.joined <= yearAgo,
+  );
+  return {
+    month: activeNow - count(monthAgo),
+    year: hasYearData ? activeNow - count(yearAgo) : null,
+  };
+}
+
 export function buildPayrollModel(rows: readonly RosterRow[], today: string) {
   const all = rows.map((r) => toPayrollPerson(r, today));
   const active = all.filter(
@@ -141,10 +166,7 @@ export function buildPayrollModel(rows: readonly RosterRow[], today: string) {
   const upcoming = all.filter((p) => p.lifecycle === "Próximo ingreso" && p.stage !== "onboarding");
   const leaving = all.filter((p) => p.exitDate);
   const historical = all.filter((p) => p.lifecycle !== "Próximo ingreso" && !isCancelledHire(p));
-  // Headcount change versus the same day of the previous month.
-  const monthAgo = new Date(`${today}T12:00:00Z`);
-  monthAgo.setUTCMonth(monthAgo.getUTCMonth() - 1);
-  const activeMonthAgo = all.filter((p) => activeOn(p, monthAgo.toISOString().slice(0, 10))).length;
+  const change = headcountChange(all, today, active.length);
   return {
     all,
     active,
@@ -155,7 +177,10 @@ export function buildPayrollModel(rows: readonly RosterRow[], today: string) {
       active: active.length,
       exits: leaving.filter((p) => p.lifecycle === "Baja" && !isCancelledHire(p)).length,
       historical: historical.length,
-      delta: active.length - activeMonthAgo,
+      /** Versus the same day of the previous month. */
+      delta: change.month,
+      /** Versus the same day of the previous year; null without data that far back. */
+      deltaYear: change.year,
     },
   };
 }

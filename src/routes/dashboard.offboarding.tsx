@@ -1150,7 +1150,9 @@ function OffboardingModule() {
             ) : (
               <>
                 <div>
-                  <Label htmlFor="off-task-phase">{t("offboarding.taskDialog.phase")}</Label>
+                  <Label htmlFor="off-task-phase" required>
+                    {t("offboarding.taskDialog.phase")}
+                  </Label>
                   <Select
                     value={taskForm.phaseId}
                     onValueChange={(v) => setTaskForm({ ...taskForm, phaseId: v })}
@@ -1168,7 +1170,9 @@ function OffboardingModule() {
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="off-task-name">{t("offboarding.taskDialog.name")}</Label>
+                  <Label htmlFor="off-task-name" required>
+                    {t("offboarding.taskDialog.name")}
+                  </Label>
                   <Input
                     id="off-task-name"
                     className="mt-1"
@@ -1180,7 +1184,9 @@ function OffboardingModule() {
               </>
             )}
             <div>
-              <Label htmlFor="off-task-area">{t("offboarding.taskDialog.area")}</Label>
+              <Label htmlFor="off-task-area" required>
+                {t("offboarding.taskDialog.area")}
+              </Label>
               <Input
                 id="off-task-area"
                 className="mt-1"
@@ -1222,7 +1228,9 @@ function OffboardingModule() {
             </div>
             {taskDialog?.mode !== "assign" && (
               <div>
-                <Label htmlFor="off-task-due">{t("offboarding.taskDialog.due")}</Label>
+                <Label htmlFor="off-task-due" required>
+                  {t("offboarding.taskDialog.due")}
+                </Label>
                 <Input
                   id="off-task-due"
                   className="mt-1"
@@ -1262,7 +1270,9 @@ function OffboardingModule() {
             }}
           >
             <div>
-              <Label htmlFor="off-phase-name">{t("offboarding.phaseDialog.name")}</Label>
+              <Label htmlFor="off-phase-name" required>
+                {t("offboarding.phaseDialog.name")}
+              </Label>
               <Input
                 id="off-phase-name"
                 className="mt-1"

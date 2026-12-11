@@ -1,6 +1,6 @@
 // Shared new-hire form: Payroll ("Agregar nuevo colaborador") and
 // Records ("Crear nuevo legajo") open exactly this wizard.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +41,7 @@ import { peopleErrorCode, type DraftPayload, type ModuleAccess } from "@/lib/peo
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
+import { RequiredLegend, RequiredMark } from "@/components/ui/required-mark";
 import { useT } from "@/lib/i18n";
 import { resolveWorkEmail } from "@/lib/people/work-email";
 
@@ -239,10 +240,17 @@ function Field({
   children: React.ReactNode;
   className?: string;
 }) {
+  // The label is a <span> (the controls are Combos, Selects and Inputs), so the field is a
+  // labelled group: screen readers announce the label and its "(obligatorio)" on entering it.
+  const labelId = useId();
   return (
-    <div className={cn("space-y-1.5", className)}>
-      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {label} {required && <span className="text-rose-600">*</span>}
+    <div role="group" aria-labelledby={labelId} className={cn("space-y-1.5", className)}>
+      <span
+        id={labelId}
+        className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+      >
+        {label}
+        {required && <RequiredMark />}
       </span>
       {children}
       {error && <p className="text-xs text-rose-600">{error}</p>}
@@ -840,6 +848,7 @@ export function NewHireWizard({
               ),
             )}
           </div>
+          {step <= 2 && <RequiredLegend />}
 
           {step === 1 && (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1034,6 +1043,7 @@ export function NewHireWizard({
                     <Field label={t("newHire.fields.birthday")} required error={err("birthday")}>
                       <Input
                         type="date"
+                        max={today}
                         value={form.birthday}
                         onChange={(e) => set("birthday", e.target.value)}
                         onBlur={() => touch("birthday")}

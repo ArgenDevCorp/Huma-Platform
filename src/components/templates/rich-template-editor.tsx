@@ -589,6 +589,7 @@ export default function RichTemplateEditor({
   onChange,
   variables,
   ariaLabel,
+  required,
   blocks,
   pageBreaks,
   variableGroups,
@@ -598,6 +599,8 @@ export default function RichTemplateEditor({
   onChange: (html: string) => void;
   variables: readonly string[];
   ariaLabel: string;
+  /** Exposes aria-required (a contenteditable cannot be the target of a label's htmlFor). */
+  required?: boolean;
   /** Company blocks that can be inserted (B16); omitted → no block menu. */
   blocks?: readonly EditorBlock[];
   /** Offer page breaks (documents only). */
@@ -636,6 +639,7 @@ export default function RichTemplateEditor({
           "template-content tiptap-editor min-h-[16rem] px-4 py-3 text-sm leading-relaxed focus:outline-none",
         "aria-label": ariaLabel,
         "aria-multiline": "true",
+        ...(required ? { "aria-required": "true" } : {}),
         role: "textbox",
       },
     },

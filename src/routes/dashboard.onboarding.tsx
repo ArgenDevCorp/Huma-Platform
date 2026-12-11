@@ -1392,7 +1392,9 @@ function OnboardingContent({
               }}
             >
               <div>
-                <Label htmlFor="task-name">{t("onboarding.taskDialog.name")}</Label>
+                <Label htmlFor="task-name" required>
+                  {t("onboarding.taskDialog.name")}
+                </Label>
                 <Input
                   id="task-name"
                   required
@@ -1402,7 +1404,7 @@ function OnboardingContent({
                 />
               </div>
               <div className="space-y-1">
-                <Label id="task-area-label" htmlFor="task-area">
+                <Label id="task-area-label" htmlFor="task-area" required>
                   {t("onboarding.taskDialog.area")}
                 </Label>
                 <Combobox
@@ -1457,7 +1459,9 @@ function OnboardingContent({
                 )}
               </div>
               <div>
-                <Label htmlFor="task-deadline">{t("onboarding.taskDialog.deadline")}</Label>
+                <Label htmlFor="task-deadline" required>
+                  {t("onboarding.taskDialog.deadline")}
+                </Label>
                 <Input
                   id="task-deadline"
                   required
@@ -1533,7 +1537,9 @@ function OnboardingContent({
               }}
             >
               <div className="space-y-1">
-                <Label htmlFor="phase-name">{t("onboarding.phaseDialog.name")}</Label>
+                <Label htmlFor="phase-name" required>
+                  {t("onboarding.phaseDialog.name")}
+                </Label>
                 <Input
                   id="phase-name"
                   autoFocus

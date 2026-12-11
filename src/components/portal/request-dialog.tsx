@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/date-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { previewMyRequestFn } from "@/lib/absence-requests.functions";
@@ -29,6 +29,8 @@ import type {
   RequestPreview,
 } from "@/lib/absence-requests/types";
 import type { HalfDay } from "@/lib/absences/vacation-balance";
+import { portalRequestWindow } from "@/lib/absences/date-window";
+import { clampDate, dateBoundsError } from "@/lib/date-bounds";
 import { useT } from "@/lib/i18n";
 import { toast } from "sonner";
 
@@ -62,9 +64,29 @@ export function RequestDialog({
   );
   const pickDefault = () =>
     editing?.typeId ?? types.find((ty) => ty.key === "vacation")?.id ?? types[0]?.id ?? "";
+  const windowFor = (ty: PortalRequestType | undefined, start: string) =>
+    portalRequestWindow({
+      kind: ty?.selfService === "notice" ? "notice" : "request",
+      today: overview.today,
+      minNoticeDays: ty?.minNoticeDays ?? 0,
+      hireDate: overview.employee.hireDate,
+      exitDate: overview.employee.exitDate,
+      startOn: start,
+    });
+  // A new request opens on the first day the server accepts (today, or later with min notice),
+  // so the dialog never opens already showing a date error.
+  const defaultStart = (id: string) =>
+    editing?.startOn ??
+    clampDate(
+      overview.today,
+      windowFor(
+        types.find((ty) => ty.id === id),
+        overview.today,
+      ).start,
+    );
   const [typeId, setTypeId] = useState(pickDefault);
-  const [startOn, setStartOn] = useState(editing?.startOn ?? overview.today);
-  const [endOn, setEndOn] = useState(editing?.endOn ?? overview.today);
+  const [startOn, setStartOn] = useState(() => defaultStart(pickDefault()));
+  const [endOn, setEndOn] = useState(() => editing?.endOn ?? defaultStart(pickDefault()));
   const [halfDay, setHalfDay] = useState<HalfDay>(editing?.halfDay ?? "none");
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [preview, setPreview] = useState<RequestPreview | null>(null);
@@ -72,9 +94,10 @@ export function RequestDialog({
 
   useEffect(() => {
     if (!open) return;
-    setTypeId(pickDefault());
-    setStartOn(editing?.startOn ?? overview.today);
-    setEndOn(editing?.endOn ?? overview.today);
+    const id = pickDefault();
+    setTypeId(id);
+    setStartOn(defaultStart(id));
+    setEndOn(editing?.endOn ?? defaultStart(id));
     setHalfDay(editing?.halfDay ?? "none");
     setNotes(editing?.notes ?? "");
     setPreview(null);
@@ -82,7 +105,13 @@ export function RequestDialog({
   }, [open, editing?.id]);
 
   const type: PortalRequestType | undefined = types.find((ty) => ty.id === typeId);
-  const valid = !!type && endOn >= startOn && (halfDay !== "both" || endOn > startOn);
+  // Same windows as private.absence_request_validate; DateInput explains them inline.
+  const bounds = windowFor(type, startOn);
+  const valid =
+    !!type &&
+    dateBoundsError(startOn, bounds.start) === null &&
+    dateBoundsError(endOn, bounds.end) === null &&
+    (halfDay !== "both" || endOn > startOn);
 
   useEffect(() => {
     if (!open || !valid) {
@@ -183,7 +212,9 @@ export function RequestDialog({
         ) : (
           <div className="space-y-4">
             <div className="space-y-1">
-              <Label htmlFor="req-type">{t("absenceRequests.dialog.type")}</Label>
+              <Label htmlFor="req-type" required>
+                {t("absenceRequests.dialog.type")}
+              </Label>
               <select
                 id="req-type"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -214,25 +245,30 @@ export function RequestDialog({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="req-from">{t("absenceRequests.dialog.from")}</Label>
-                <Input
+                <Label htmlFor="req-from" required>
+                  {t("absenceRequests.dialog.from")}
+                </Label>
+                <DateInput
                   id="req-from"
-                  type="date"
+                  min={bounds.start.min}
+                  max={bounds.start.max}
                   value={startOn}
-                  onChange={(e) => {
-                    setStartOn(e.target.value);
-                    if (e.target.value > endOn) setEndOn(e.target.value);
+                  onChange={(v) => {
+                    setStartOn(v);
+                    if (v > endOn) setEndOn(v);
                   }}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="req-to">{t("absenceRequests.dialog.to")}</Label>
-                <Input
+                <Label htmlFor="req-to" required>
+                  {t("absenceRequests.dialog.to")}
+                </Label>
+                <DateInput
                   id="req-to"
-                  type="date"
-                  min={startOn}
+                  min={bounds.end.min}
+                  max={bounds.end.max}
                   value={endOn}
-                  onChange={(e) => setEndOn(e.target.value)}
+                  onChange={setEndOn}
                 />
               </div>
             </div>

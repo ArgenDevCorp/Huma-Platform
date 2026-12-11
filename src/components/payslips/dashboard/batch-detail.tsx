@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n";
 import { useCatalog } from "@/lib/admin/hooks";
@@ -826,13 +827,18 @@ function ActionDialogs({
               </p>
             )}
             {(dialog.kind === "void" || dialog.kind === "cancel") && (
-              <Textarea
-                aria-label={t("payslips.dialogs.reason")}
-                placeholder={t("payslips.dialogs.reason")}
-                maxLength={500}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
+              <div className="space-y-1">
+                <Label htmlFor="ps-dialog-reason" required={needsReason}>
+                  {t("payslips.dialogs.reason")}
+                </Label>
+                <Textarea
+                  id="ps-dialog-reason"
+                  aria-required={needsReason || undefined}
+                  maxLength={500}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </div>
             )}
             {(dialog.kind === "replace" || dialog.kind === "offline") && (
               <Input

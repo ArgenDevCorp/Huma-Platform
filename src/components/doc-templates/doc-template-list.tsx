@@ -241,7 +241,9 @@ function CreateDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="dt-name">{t("docTemplates.create.name")}</Label>
+            <Label htmlFor="dt-name" required>
+              {t("docTemplates.create.name")}
+            </Label>
             <Input
               id="dt-name"
               value={name}

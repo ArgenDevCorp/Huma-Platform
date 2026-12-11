@@ -134,3 +134,6 @@ export type EmployeeRegime = {
     category: string | null;
   }[];
 };
+
+/** Earliest effective date of an agreement assignment (assign_labor_agreement rule; the latest is today + 366). */
+export const ASSIGNMENT_MIN_DATE = "2000-01-01";

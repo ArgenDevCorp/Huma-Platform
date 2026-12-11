@@ -91,11 +91,13 @@ const BY_VIEW: Record<PeopleView, PeopleColumnKey[]> = {
     "rehireable",
     "lifecycle",
   ],
-  history: [
+  // The old "Historial" columns plus country (the two views were merged).
+  all: [
     "fileNumber",
     "name",
     "position",
     "department",
+    "country",
     "hireDate",
     "exitDate",
     "tenure",
@@ -103,7 +105,6 @@ const BY_VIEW: Record<PeopleView, PeopleColumnKey[]> = {
     "personalEmail",
     "lifecycle",
   ],
-  all: ["fileNumber", "name", "position", "department", "country", "hireDate", "lifecycle"],
 };
 
 export const EXIT_DETAIL_COLUMNS: ReadonlySet<PeopleColumnKey> = new Set([

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { useT } from "@/lib/i18n";
 import { useOrgCatalog } from "@/lib/people/hooks";
 import {
@@ -194,7 +196,9 @@ export function SurveyTemplateDialog({
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="sv-name">{t("surveys.templateDialog.name")}</Label>
+                <Label htmlFor="sv-name" required>
+                  {t("surveys.templateDialog.name")}
+                </Label>
                 <Input
                   id="sv-name"
                   className="mt-1"
@@ -473,9 +477,18 @@ export function LaunchSurveyDialog({
     const closes = Date.parse(closesAt);
     return closes > opens + 3_600_000 && closes <= opens + 90 * 86_400_000;
   })();
+  const datesOk =
+    dateBoundsError(opensOn, { min: today, required: false }) === null &&
+    dateBoundsError(closesOn, { min: opensOn || today }) === null;
   const tooSmall = counts !== null && counts.eligible < MIN_GROUP;
   const canSubmit =
-    !!audience && counts !== null && !tooSmall && windowOk && !launching && !preview.isPending;
+    !!audience &&
+    counts !== null &&
+    !tooSmall &&
+    windowOk &&
+    datesOk &&
+    !launching &&
+    !preview.isPending;
 
   const toggle = (list: string[], id: string) =>
     list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
@@ -529,7 +542,9 @@ export function LaunchSurveyDialog({
           }}
         >
           <div>
-            <Label htmlFor="ls-name">{t("surveys.launchDialog.editionName")}</Label>
+            <Label htmlFor="ls-name" required>
+              {t("surveys.launchDialog.editionName")}
+            </Label>
             <Input
               id="ls-name"
               className="mt-1"
@@ -540,7 +555,9 @@ export function LaunchSurveyDialog({
           </div>
 
           <div>
-            <Label htmlFor="ls-audience">{t("surveyReport.screen.launch.audience")}</Label>
+            <Label htmlFor="ls-audience" required>
+              {t("surveyReport.screen.launch.audience")}
+            </Label>
             <Select value={type} onValueChange={(v) => setType(v as AudienceType)}>
               <SelectTrigger id="ls-audience" className="mt-1">
                 <SelectValue />
@@ -638,31 +655,32 @@ export function LaunchSurveyDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="ls-open">{t("surveyReport.screen.launch.opensAt")}</Label>
-              <Input
+              <DateInput
                 id="ls-open"
-                className="mt-1"
-                type="date"
+                wrapperClassName="mt-1"
                 min={today}
+                required={false}
                 value={opensOn}
-                onChange={(e) => setOpensOn(e.target.value)}
+                onChange={setOpensOn}
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
                 {t("surveyReport.screen.launch.opensAtHint")}
               </p>
             </div>
             <div>
-              <Label htmlFor="ls-close">{t("surveyReport.screen.launch.closesAt")}</Label>
-              <Input
+              <Label htmlFor="ls-close" required>
+                {t("surveyReport.screen.launch.closesAt")}
+              </Label>
+              <DateInput
                 id="ls-close"
-                className="mt-1"
-                type="date"
+                wrapperClassName="mt-1"
                 min={opensOn || today}
                 value={closesOn}
-                onChange={(e) => setClosesOn(e.target.value)}
+                onChange={setClosesOn}
               />
             </div>
           </div>
-          {!windowOk && closesOn && (
+          {!windowOk && datesOk && (
             <p className="text-xs text-destructive">
               {t("surveyReport.screen.launch.invalidWindow")}
             </p>
