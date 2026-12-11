@@ -3,9 +3,10 @@ import { humaHead } from "@/lib/page-head";
 import { translate, useT } from "@/lib/i18n";
 import { LEGAL_CONTACT, LegalPage } from "@/components/legal-page";
 
-// DRAFT_LEGAL (B5): the survey anonymity texts are drafts pending legal review. They only show
-// in development builds until the user and their lawyer approve them (docs/plan/PENDIENTES-USUARIO.md).
-const SHOW_SURVEY_LEGAL_DRAFT = import.meta.env.DEV;
+// Survey texts (anonymous and identified surveys, minimum of 3): approved by owner decision on
+// 2026-12-11, without a lawyer review (docs/plan/PENDIENTES-USUARIO.md). They match the
+// survey_privacy_v2 platform flag, on since migration 20270207000000.
+const PRIVACY_UPDATED = new Date(2026, 11, 11);
 
 export const Route = createFileRoute("/privacy")({
   head: () =>
@@ -16,7 +17,11 @@ export const Route = createFileRoute("/privacy")({
 function Privacy() {
   const { t } = useT();
   return (
-    <LegalPage title={t("legal.privacy.title")} intro={t("legal.privacy.intro")}>
+    <LegalPage
+      title={t("legal.privacy.title")}
+      intro={t("legal.privacy.intro")}
+      updated={PRIVACY_UPDATED}
+    >
       <section>
         <h2>{t("legal.privacy.whoWeAre.heading")}</h2>
         <p>
@@ -38,9 +43,7 @@ function Privacy() {
           </li>
           <li>
             <b>{t("legal.privacy.dataWeProcess.surveysLabel")}</b>
-            {SHOW_SURVEY_LEGAL_DRAFT
-              ? t("legal.privacy.dataWeProcess.surveysTextDraft")
-              : t("legal.privacy.dataWeProcess.surveysText")}
+            {t("legal.privacy.dataWeProcess.surveysText")}
           </li>
           <li>
             <b>{t("legal.privacy.dataWeProcess.contactsLabel")}</b>{" "}
@@ -57,16 +60,17 @@ function Privacy() {
         </ul>
         <p>{t("legal.privacy.purposes.noSale")}</p>
       </section>
-      {SHOW_SURVEY_LEGAL_DRAFT ? (
-        <section>
-          <h2>{t("legal.privacy.surveysAnonymityDraft.heading")}</h2>
-          <p>{t("legal.privacy.surveysAnonymityDraft.companySees")}</p>
-          <p>{t("legal.privacy.surveysAnonymityDraft.companyDoesNotSee")}</p>
-          <p>{t("legal.privacy.surveysAnonymityDraft.limit")}</p>
-          <p>{t("legal.privacy.surveysAnonymityDraft.roles")}</p>
-          <p>{t("legal.privacy.surveysAnonymityDraft.retention")}</p>
-        </section>
-      ) : null}
+      <section id="surveys">
+        <h2>{t("legal.privacy.surveys.heading")}</h2>
+        <p>{t("legal.privacy.surveys.types")}</p>
+        <p>{t("legal.privacy.surveys.anonymousSees")}</p>
+        <p>{t("legal.privacy.surveys.anonymousDoesNotSee")}</p>
+        <p>{t("legal.privacy.surveys.anonymousLimit")}</p>
+        <p>{t("legal.privacy.surveys.identified")}</p>
+        <p>{t("legal.privacy.surveys.previous")}</p>
+        <p>{t("legal.privacy.surveys.roles")}</p>
+        <p>{t("legal.privacy.surveys.retention")}</p>
+      </section>
       <section>
         <h2>{t("legal.privacy.sharing.heading")}</h2>
         <p>{t("legal.privacy.sharing.body")}</p>

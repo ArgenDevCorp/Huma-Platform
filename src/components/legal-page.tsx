@@ -13,14 +13,17 @@ export const LEGAL_CONTACT = "opsbyhuma@gmail.com";
 export function LegalPage({
   title,
   intro,
+  updated: updatedDate = LEGAL_UPDATED_DATE,
   children,
 }: {
   title: string;
   intro: string;
+  /** Last update of this page, when it differs from the shared LEGAL_UPDATED. */
+  updated?: Date;
   children: ReactNode;
 }) {
   const { t, lang } = useT();
-  const updated = LEGAL_UPDATED_DATE.toLocaleDateString(lang === "en" ? "en-US" : "es-AR", {
+  const updated = updatedDate.toLocaleDateString(lang === "en" ? "en-US" : "es-AR", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

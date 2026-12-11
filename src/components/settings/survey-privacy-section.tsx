@@ -1,6 +1,6 @@
 /**
  * Minimum group size and identified surveys (platform flag `survey_privacy_v2`). Read only: the
- * flag is not settable from the app until the legal texts are updated.
+ * flag is operator-only (on since migration 20270207000000, owner decision).
  */
 import { useT } from "@/lib/i18n";
 import { useSurveyFeatures } from "@/lib/surveys/hooks";
@@ -20,7 +20,7 @@ export function SurveyPrivacySection() {
       <p className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">
         {identifiedAvailable
           ? t("surveyReport.screen.privacy.identifiedOn")
-          : t("surveyReport.screen.privacy.pendingLegal")}
+          : t("surveyReport.screen.privacy.identifiedOff")}
       </p>
     </div>
   );

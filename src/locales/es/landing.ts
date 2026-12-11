@@ -157,6 +157,13 @@ export default {
       tagData: "Datos",
       tagDecisions: "Decisiones",
     },
+    maxi: {
+      from: "Cofundador y CTO",
+      text: "Especialista en tecnología con más de 8 años de experiencia, más de 6 de ellos construyendo software en una empresa de recursos humanos. Lidera el producto y la tecnología de HUMA.",
+      tagTech: "Tecnología",
+      tagProduct: "Producto",
+      tagHrSoftware: "Software de RR.HH.",
+    },
     closing: "Juntas creamos HUMA: la claridad de los datos y la calidez de RR.HH.,",
     closingHighlight: "en una misma plataforma.",
   },

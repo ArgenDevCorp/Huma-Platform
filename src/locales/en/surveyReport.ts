@@ -326,13 +326,13 @@ export default {
       hint: "They are sent on their own, without launching a campaign. Each one is turned on or off for the whole company.",
       onboarding: "First-month survey",
       onboardingHint:
-        "Invites each new hire after 30 days. It is anonymous: results by closed quarter, with at least 5 answers.",
+        "Invites each new hire after 30 days. It is anonymous: results by closed quarter, with at least 3 answers.",
       exit: "Exit survey",
       exitHint:
-        "Invites each person when their exit starts. It is anonymous: results by closed quarter, with at least 5 answers.",
+        "Invites each person when their exit starts. It is anonymous: results by closed quarter, with at least 3 answers.",
       saved: "Preference saved",
     },
-    // DRAFT_LEGAL: pending legal review (B5).
+    // Identified surveys: enabled by owner decision (2026-12-11), without a lawyer review.
     identity: {
       fields: { name: "name", position: "position", team: "team" },
       badge: "Identified",
@@ -340,7 +340,7 @@ export default {
       reportHint:
         "Each response with the data the person saw before answering: {fields}. Every view is recorded in the audit log.",
       reportNotClosed: "Identified responses are shown once the campaign closes.",
-      reportUnavailable: "Identified surveys are turned off until the legal texts are updated.",
+      reportUnavailable: "Identified surveys are turned off on the platform.",
       reportEmpty: "No responses yet.",
       respondent: "Person",
       noAnswer: "—",
@@ -353,13 +353,13 @@ export default {
       minGroupHint:
         "Groups with fewer responses are not shown separately and count only in the company total. Each campaign keeps the minimum in force when it was launched.",
       identifiedOn: "Identified surveys are available when launching a campaign.",
-      pendingLegal:
-        "The proposed minimum of 3 and identified surveys are turned on once the legal texts are updated. Until then, every survey is anonymous with groups of 5.",
+      identifiedOff:
+        "Identified surveys are turned off on the platform: every survey is anonymous.",
     },
     identifiedReportNotice:
-      "DRAFT — pending legal review. Identified survey: each response carries {fields}. Aggregated results only show groups of {min} people or more, one cut at a time.",
+      "Identified survey: each response carries {fields}. Aggregated results only show groups of {min} people or more, one cut at a time.",
     anonymityNotice:
-      "DRAFT — pending legal review. Answers are anonymous: who answered what is not stored. The company only sees results of groups of {min} people or more, one cut at a time and only after the campaign closes, and comments with no data about who wrote them.",
+      "Answers are anonymous: who answered what is not stored. The company only sees results of groups of {min} people or more, one cut at a time and only after the campaign closes, and comments with no data about who wrote them.",
     errors: {
       forbidden: "You do not have permission to do this.",
       not_found: "The survey was not found.",
@@ -369,8 +369,7 @@ export default {
       audience_changed: "The recipient list changed while launching. Try again.",
       campaign_not_open: "The campaign is no longer open.",
       lifecycle_already_open: "There is already an open continuous campaign of that type.",
-      identified_unavailable:
-        "Identified surveys are turned off until the legal texts are updated.",
+      identified_unavailable: "Identified surveys are turned off on the platform.",
       link_secret_missing:
         "Link signing is not configured on the server: launching is blocked until it is.",
       rate_limited: "Too many attempts. Wait a moment.",

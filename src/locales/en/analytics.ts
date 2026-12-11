@@ -303,7 +303,7 @@ export default {
     vsPrevious: "Vs. previous edition",
     noPrevious: "No previous edition",
     favByArea: "Favorability by department",
-    favByAreaSubtitle: "% of 4 or 5 answers · departments with 5 or more responses",
+    favByAreaSubtitle: "% of 4 or 5 answers · departments with 3 or more responses",
     favEvolution: "Favorability over time",
     favEvolutionSubtitle: "Company-wide climate surveys and pulses",
     fav: "Favorability",
@@ -380,14 +380,14 @@ export default {
   climateLive: {
     favHint: "4 or 5 answers over the total, on scale questions.",
     enpsHint: "% of 9–10 minus % of 0–6.",
-    enpsMissing: "The survey has no eNPS question or had fewer than 5 answers.",
+    enpsMissing: "The survey has no eNPS question or had fewer than 3 answers.",
     responses: "Responses",
-    responsesHint: "Only groups with 5 or more answers are shown.",
+    responsesHint: "Only groups with 3 or more answers are shown.",
     hiddenGroups_one:
-      "{count} area is hidden because it has fewer than 5 answers (or so it cannot be deduced from the total).",
+      "{count} area is hidden because it has fewer than 3 answers (or so it cannot be deduced from the total).",
     hiddenGroups_other:
-      "{count} areas are hidden because they have fewer than 5 answers (or so they cannot be deduced from the total).",
-    noData: "There is no closed company-wide climate survey with 5 or more answers yet.",
+      "{count} areas are hidden because they have fewer than 3 answers (or so they cannot be deduced from the total).",
+    noData: "There is no closed company-wide climate survey with 3 or more answers yet.",
     forbidden: "You need view access to Surveys to see climate.",
     loading: "Loading climate results…",
     error: "We could not load the climate results.",
@@ -483,18 +483,18 @@ export default {
     funnel:
       "Estimate by days since joining for each hire of the period: registered and welcome are every hire; documents, 3 days or more; kit, 5 or more; contract, 7 or more; onboarding done, 30 or more. The first-month survey (when there is data) is people with 35 days or more × that survey's real participation.",
     climateTurnover:
-      "Each point is a department: favorability in the latest climate survey (departments with 5 answers or more) against its annualized turnover over the last 12 months. The correlation is Pearson's and needs 4 departments or more.",
+      "Each point is a department: favorability in the latest climate survey (departments with 3 answers or more) against its annualized turnover over the last 12 months. The correlation is Pearson's and needs 4 departments or more.",
     climateParticipation: "Answers ÷ people invited to the latest closed climate survey.",
     climateResponses: "Answers to the latest company-wide climate survey that closed.",
     climateFav:
       "Answers 4 or 5 over all answers, in the scale questions of the latest closed climate survey. For negatively worded statements the scale is reversed: 1 or 2 counts as favorable.",
     climateEnps:
-      "% of 9–10 answers minus % of 0–6 answers in the recommendation question. It needs 5 answers or more.",
+      "% of 9–10 answers minus % of 0–6 answers in the recommendation question. It needs 3 answers or more.",
     favByArea:
-      "Favorability of each department in the latest climate survey. Only departments with 5 answers or more.",
+      "Favorability of each department in the latest climate survey. Only departments with 3 answers or more.",
     favByDimension:
       "Favorability of each survey dimension: answers 4 or 5 over all answers (1 or 2 for negatively worded statements).",
     heatmap:
-      "Favorability of each department in each dimension. Only groups with 5 answers or more.",
+      "Favorability of each department in each dimension. Only groups with 3 answers or more.",
   },
 };

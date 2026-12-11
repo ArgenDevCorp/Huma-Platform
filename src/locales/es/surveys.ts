@@ -403,7 +403,7 @@ export default {
     unfavorable: "Desfavorable",
     n: "Respuestas",
     total: "Total",
-    hiddenGroup: "Grupo oculto (menos de 5)",
+    hiddenGroup: "Grupo oculto (menos de 3)",
   },
   tenureBand: {
     lt_1y: "Menos de 1 año",

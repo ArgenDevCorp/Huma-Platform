@@ -142,14 +142,13 @@ export default {
       slot: "Franja",
     },
   },
-  // B5. DRAFT_LEGAL: el aviso de anonimato es un borrador pendiente de revisión legal.
+  // B5. Aviso de anonimato aprobado por decisión del dueño (2026-12-11), sin revisión de abogado.
   surveyInvitation: {
     subject: "{company}: tu opinión en «{campaign}»",
     body: "{company} te invita a responder la encuesta «{campaign}». Te lleva pocos minutos.",
-    // DRAFT_LEGAL: pendiente de revisión legal (B5).
     anonymity:
       "Tus respuestas son anónimas: no guardamos quién respondió qué. {company} solo ve resultados de grupos de {min} personas o más.",
-    // DRAFT_LEGAL: encuestas identificadas (flag de plataforma apagado hasta la revisión legal).
+    // Encuestas identificadas (flag de plataforma survey_privacy_v2, encendido).
     identified:
       "Esta encuesta no es anónima: cada respuesta se guarda con tu {fields}. La ven las personas de {company} con permiso de edición en Encuestas, cuando la campaña cierra.",
     identifiedFields: { name: "nombre", position: "puesto", team: "equipo" },

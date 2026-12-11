@@ -85,7 +85,7 @@ function aggregate(
       groups,
     };
   });
-  return { status: "ok", minGroup: 5, n: raw.length, cut, hiddenGroups: hidden, questions };
+  return { status: "ok", minGroup: MIN_GROUP, n: raw.length, cut, hiddenGroups: hidden, questions };
 }
 
 // Reference: the old per-person formulas of `analyzeSurvey` (favorability 4–5 / 1–2).
@@ -154,7 +154,7 @@ describe("analyzeAggregated (port of the per-person analysis)", () => {
   });
 
   it("only shows groups the server left visible and counts the hidden ones", () => {
-    const small = [...raw, ...generate(3, 7, ["Legales"])];
+    const small = [...raw, ...generate(MIN_GROUP - 1, 7, ["Legales"])];
     const rep = analyzeAggregated(
       { ...input("department"), results: aggregate(small, "department") },
       t,

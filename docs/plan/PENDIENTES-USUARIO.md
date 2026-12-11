@@ -1,6 +1,6 @@
 # Pendientes del usuario
 
-Actualizado el 2026-12-10 sobre `origin/develop` y `origin/main` (último merge a `main`: #136).
+Actualizado el 2026-12-11 sobre `origin/develop` y `origin/main` (último merge a `main`: #136).
 Staging está en `dev.humateams.com` y producción en `humateams.com`; las secciones de más abajo
 se escribieron cuando el dominio era `sekai.com.ar` y ya se pasaron al dominio actual.
 
@@ -58,12 +58,13 @@ secrets o firma legal.
 
 **P2: antes del primer cliente**
 
-9. Revisión legal (abogado): textos de anonimato de encuestas marcados `DRAFT_LEGAL` (B5),
-   plazos de borrado frente a backups (B10 B4), plazos de aviso de incidentes (B10 C5),
-   retención de invitaciones de encuestas, y la frase de la ayuda del portal de empleos "HUMA no
-   decide la contratación" (`careersPortal.help.platform`, es/en, marcada `DRAFT_LEGAL`, B12
-   P1.9). Sigue pendiente (`security.tsx` y `privacy.tsx` no se
-   tocan hasta que responda).
+9. Revisión legal (abogado): plazos de borrado frente a backups (B10 B4), plazos de aviso de
+   incidentes (B10 C5) y la frase de la ayuda del portal de empleos "HUMA no decide la
+   contratación" (`careersPortal.help.platform`, es/en, marcada `DRAFT_LEGAL`, B12 P1.9). Sigue
+   pendiente (`security.tsx` y `terms.tsx` no se tocan hasta que responda).
+   ~~Textos de anonimato de encuestas (B5) y retención de invitaciones~~ **Resuelto por decisión
+   del dueño el 2026-12-11, sin revisión de abogado:** `privacy.tsx` ya tiene el texto final de
+   encuestas anónimas e identificadas y el mínimo de 3 (ver "Portal y encuestas").
 10. Monitor externo gratis de `/healthz` con bypass de Access para esa ruta (B10 C2).
     **Verificar.**
 11. CSP: ~~agregar `frame-src https://challenges.cloudflare.com`~~ **hecho** (#30, #35; está en
@@ -139,11 +140,19 @@ secrets o firma legal.
 
 **P6: portal y encuestas (lote "portal-encuestas", sección propia más abajo)**
 
-32. **Abogado: texto de encuestas y encuestas identificadas.** El grupo mínimo de 3 y las
-    encuestas identificadas están hechos pero **apagados** (flag de plataforma
-    `survey_privacy_v2`). No se prenden hasta que el abogado apruebe el texto y resuelva la
-    contradicción que se explica en la sección "Portal y encuestas".
-33. **Confirmar los valores por defecto del directorio del portal** (qué campos ve todo el
+32. ~~**Abogado: texto de encuestas y encuestas identificadas.**~~ **Resuelto por decisión del
+    dueño (2026-12-11), sin revisión de abogado:** flag `survey_privacy_v2` prendido (migración
+    `20270207000000`), mínimo de 3 y encuestas identificadas disponibles, política de privacidad
+    actualizada. Quedan dos cosas: `/security` y `/terms` siguen diciendo "grupos de 5" (ver
+    "Portal y encuestas", punto 3) y la foto y el LinkedIn de Maximiliano en la landing (punto 33).
+33. **Landing, "Quiénes somos": foto y LinkedIn de Maximiliano Sincovich.** La tarjeta
+    (Cofundador y CTO) muestra un avatar neutro con sus iniciales ("MS") y no tiene link a
+    LinkedIn. Pasá la foto (cuadrada, mínimo 400 px) y la URL de LinkedIn para reemplazarlos
+    (`src/components/landing/about-section.tsx`). Revisá también los textos que se agregaron
+    sin tu redacción: las etiquetas "Tecnología", "Producto" y "Software de RR.HH." (en inglés
+    "Technology", "Product", "HR software") y la bio en inglés. El subtítulo ("Somos Tati y
+    Ailu") y el cierre ("Juntas creamos HUMA") no se tocaron: decidí si suman a Maximiliano.
+34. **Confirmar los valores por defecto del directorio del portal** (qué campos ve todo el
     mundo y si el calendario muestra quién está ausente). Cada empresa los cambia en Ajustes →
     Portal de empleados. Confirmá también dos reglas: el calendario muestra ausencias solo desde
     el mes pasado hasta un año adelante, y los próximos ingresos con cuenta del portal no ven
@@ -667,20 +676,26 @@ Pasos tuyos:
 Contrato: [`docs/B5-DESIGN.md`](../B5-DESIGN.md). Nada de esto bloquea el desarrollo; sí
 bloquea **ofrecer encuestas a clientes**.
 
-1. **Texto legal de anonimato (con tu abogado).** Los agentes dejan claves i18n nuevas con un
+1. ~~**Texto legal de anonimato (con tu abogado).**~~ **Resuelto por decisión del dueño
+   (2026-12-11), sin abogado:** `/privacy` muestra el texto final (sección 4 "Encuestas
+   anónimas e identificadas"); los avisos de la página pública, el mail y la pantalla de
+   Encuestas ya no dicen "borrador". `/security` y `/terms` siguen con su texto (ver "Portal y
+   encuestas", punto 3). Texto original del pendiente: Los agentes dejan claves i18n nuevas con un
    texto **BORRADOR** marcado `// DRAFT_LEGAL` (lista exacta en `docs/B5-DESIGN.md` §10:
    privacidad, nueva sección "Encuestas y anonimato", seguridad, aviso de la página pública y
    del mail, términos). Hay que aprobar o reemplazar ese texto, incluido el límite: HUMA no
    guarda quién respondió qué, pero no garantiza anonimato frente a un análisis forense de la
    base, y la empresa sabe a quién invitó y a quién le llegaron recordatorios.
-2. **Retención de invitaciones** (decidir con el abogado): por defecto se conservan mientras la
+2. ~~**Retención de invitaciones**~~ **Resuelto por decisión del dueño (2026-12-11):** queda el
+   default, y la política de privacidad lo dice. Texto original: por defecto se conservan mientras la
    empresa sea cliente; se puede pedir una purga N días después de cerrar cada campaña.
 3. **Plan de Resend:** el plan gratis manda 100 mails por día. Una campaña de más de ~90
    personas tarda más de un día en salir (reintenta sola). Si querés campañas grandes en un
    día, hace falta un plan pago de Resend (decisión tuya; no se contrató nada).
 4. **Decisiones tomadas por defecto** (cambiables): sin "IA" en textos ("resumen automático");
    encuestas de primer mes y salida automáticas pero desactivables por empresa; nunca al mail
-   personal; sin encuestas no anónimas; los resultados se ven recién al cerrar la campaña
+   personal; sin encuestas no anónimas (cambiado el 2026-12-11: las identificadas están
+   disponibles, avisadas antes de responder); los resultados se ven recién al cerrar la campaña
    (mientras está abierta solo la participación).
 
 ### B5 T2 — Servidor, mails y cron de encuestas
@@ -815,7 +830,14 @@ bloquea **ofrecer encuestas a clientes**.
 Detalle técnico: [`docs/modules/encuestas.md`](../modules/encuestas.md) y
 [`docs/modules/portal.md`](../modules/portal.md).
 
-### Encuestas: revisión legal antes de prender el flag
+### Encuestas: flag prendido por decisión del dueño (2026-12-11)
+
+**Resuelto sin revisión de abogado, por decisión del dueño.** La migración
+`20270207000000_survey_privacy_flag_on.sql` prende `survey_privacy_v2` en todos los ambientes
+al aplicarse (staging con el merge a `main`, producción cuando la apliques). `/privacy`
+(actualizada el 11/12/2026) adapta el texto propuesto a los dos tipos de encuesta: "nunca de
+manera individual" vale solo para las anónimas, y las identificadas dicen qué datos se
+comparten y que se avisa antes de responder (opción (a) de abajo). Lo que sigue es el historial.
 
 1. **Texto propuesto por tu socio**, para revisar con el abogado (textual):
 
@@ -827,19 +849,25 @@ Detalle técnico: [`docs/modules/encuestas.md`](../modules/encuestas.md) y
    identificadas muestran las respuestas de cada persona con su nombre, puesto o equipo. Las dos
    cosas no pueden quedar así en el texto legal. Opciones: (a) el texto aclara que vale para las
    encuestas anónimas y que las identificadas lo avisan antes de responder (es lo que hace la
-   app); (b) no ofrecer encuestas identificadas. Hasta que el abogado decida, el flag sigue
-   apagado.
-3. **Textos que hay que actualizar al prender el flag** (congelados hasta la revisión):
+   app); (b) no ofrecer encuestas identificadas. **Se eligió (a)** (2026-12-11).
+3. **Textos que hay que actualizar al prender el flag.** **Hechos** (2026-12-11): `/privacy`, los
+   avisos de encuestas, el mail, la pantalla de Encuestas, las encuestas del ciclo de vida,
+   Analytics y la ayuda. `audience_too_small` ya hablaba del "grupo mínimo vigente".
+   **Pendiente:** `/security` (`legal.security.access.surveys`: "grupos de menos de 5") y
+   `/terms` no se tocaron (siguen esperando al abogado por otros temas); hoy contradicen el
+   mínimo de 3. Texto original:
    los textos legales de `src/locales/{es,en}/legal.ts` que muestran `/privacy`, `/security` y
    los términos (hoy hablan de grupos de 5 y de encuestas solo anónimas), el texto de `audience_too_small` y los textos de las encuestas del
    ciclo de vida que dicen "mínimo de 5".
 4. **Encuestas automáticas del ciclo de vida:** las campañas que ya están abiertas conservan
    el mínimo de 5 (son continuas: no se cierran solas). Las que se abran con el flag prendido
-   toman 3, igual que las encuestas puntuales. Si preferís que la de salida quede en 5 (con
-   pocas bajas por mes, 3 respuestas identifican más fácil), avisá y la dejamos fija.
-5. **Cómo prender el flag (solo operador, nunca desde la app):** en el SQL editor de Supabase
-   del ambiente (usuario `postgres`; la tabla no tiene permisos para ningún rol de la API),
-   después de mergear los textos aprobados:
+   toman 3, igual que las encuestas puntuales. **Decidido (2026-12-11):** la de salida sigue la
+   regla general (3), sin un 5 especial. Las de ingreso y salida que ya estaban abiertas en
+   cada empresa siguen en 5 hasta que se cierren (no se tocan respuestas dadas con la promesa
+   de 5).
+5. **Cómo cambiar el flag (solo operador, nunca desde la app).** Ya lo prende la migración;
+   para apagarlo en un ambiente, en el SQL editor de Supabase (usuario `postgres`; la tabla no
+   tiene permisos para ningún rol de la API), lo mismo con `false`:
 
    ```sql
    update private.platform_flags
