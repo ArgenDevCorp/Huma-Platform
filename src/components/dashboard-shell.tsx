@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   ClipboardList,
   HeartPulse,
+  Megaphone,
   Settings,
   LogOut,
   Calendar as CalendarIcon,
@@ -154,6 +155,13 @@ const NAV_DEFAULT: NavItem[] = [
     to: "/dashboard/surveys",
     labelKey: "shell.nav.surveys",
     icon: HeartPulse,
+    exact: false,
+  },
+  {
+    id: "news",
+    to: "/dashboard/news",
+    labelKey: "shell.nav.news",
+    icon: Megaphone,
     exact: false,
   },
   {

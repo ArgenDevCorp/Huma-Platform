@@ -159,7 +159,13 @@ describe("settingsGroups", () => {
     const company = groups.find((g) => g.id === "company")!;
     expect(company.see && company.edit).toBe(true);
     expect(company.sections.sandbox.see).toBe(false);
-    expect(visible(ctx("admin"))).toEqual(["company", "notifications"]);
+    expect(visible(ctx("admin"))).toEqual(["company", "notifications", "portal"]);
+  });
+
+  it("portal directory settings: owners and admins only, never by module access", () => {
+    expect(editable(ctx("owner"))).toContain("portal");
+    expect(editable(ctx("admin"))).toContain("portal");
+    expect(visible(ctx("member", { home: "edit", records: "edit" }))).not.toContain("portal");
   });
 
   it("absences view only: sees Calendario laboral and Ausencias, edits neither", () => {

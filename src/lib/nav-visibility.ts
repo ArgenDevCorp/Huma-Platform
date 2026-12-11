@@ -3,6 +3,7 @@
  * so the menu preferences never list an item the sidebar does not show. Pure.
  */
 import { canFollowLink } from "@/lib/module-links";
+import { canManageNews } from "@/lib/news/types";
 import type { ModuleAccess } from "@/lib/people/types";
 import { settingsNavVisible } from "@/lib/settings/groups";
 
@@ -15,6 +16,8 @@ export function isNavVisible(id: string, access: ModuleAccess, isOrgAdmin: boole
   if (id === "overview") return true;
   if (id === "settings") return settingsNavVisible(access, isOrgAdmin);
   if (id === "admin") return isOrgAdmin;
+  // Company news (portal): owners/admins and members with Inicio at edit.
+  if (id === "news") return canManageNews(isOrgAdmin, access.home);
   if (id === "org-chart") return canFollowLink(access, "/dashboard/org-chart");
   if (id === "people") return canFollowLink(access, "/dashboard/people");
   if (id === "recruiting") return access.recruiting === "view" || access.recruiting === "edit";

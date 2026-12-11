@@ -9,6 +9,7 @@ export default {
     calendar: "Calendars",
     analytics: "Analytics",
     surveys: "Surveys",
+    news: "News",
     templates: "Templates",
     absences: "Absences",
     payslips: "Payslips",

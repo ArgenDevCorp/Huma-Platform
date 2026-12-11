@@ -136,6 +136,7 @@ function PortalShell() {
 /**
  * B14 part B: portal sections; "Mi equipo" only with reports, approvals or a delegation;
  * "Mis pendientes" only with onboarding tasks to do (the page itself is always reachable).
+ * Directorio, Calendario and Mi perfil are for every employee.
  */
 function PortalNav({ orgId }: { orgId: string }) {
   const { t } = useT();
@@ -173,6 +174,15 @@ function PortalNav({ orgId }: { orgId: string }) {
           ) : null}
         </Link>
       ) : null}
+      <Link to="/portal/directory" className={cls} activeProps={active}>
+        {t("directory.nav.directory")}
+      </Link>
+      <Link to="/portal/calendar" className={cls} activeProps={active}>
+        {t("directory.nav.calendar")}
+      </Link>
+      <Link to="/portal/profile" className={cls} activeProps={active}>
+        {t("directory.nav.profile")}
+      </Link>
     </nav>
   );
 }
