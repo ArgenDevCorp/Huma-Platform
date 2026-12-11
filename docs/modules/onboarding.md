@@ -43,13 +43,17 @@ Cada tarea tiene **un** responsable, en este orden:
    a una persona con nombre, así que no se abre a toda el área;
 4. con área "Líder de área" (también sin tildes, o "Team lead" de la plantilla en inglés; el
    texto entero, sin distinguir mayúsculas) → **el jefe directo de quien ingresa** (el "Jefe
-   directo" del legajo, `employees.manager_id`, si no está de baja). Decisión del usuario
+   directo" del legajo, `employees.manager_id`, solo si está en etapa activa u onboarding: uno en proceso de baja,
+   de baja o que todavía no ingresó cuenta como "sin jefe directo"). Solo se mira el área del
+   paso (`area`), nunca el texto del responsable (`owner`), igual en el editor y en la base. Decisión del usuario
    (2026-12-11). Gana aunque la empresa tenga un área que se llame "Líder de área": estas
    tareas nunca se mandan a un área. Si el ingreso **no tiene jefe directo**, la tarea no le
    llega a nadie en el portal hasta que RR.HH. lo cargue en el legajo; el editor lo avisa
    (aviso arriba del checklist, responsable "Jefe directo (sin asignar)" en la tarea y aviso
    en el diálogo de la tarea). Con jefe directo, el editor muestra su nombre como responsable
-   (igual que con el referente) con la etiqueta "Jefe directo";
+   (igual que con el referente) con la etiqueta "Jefe directo". Límite conocido: si el jefe no
+   tiene acceso al portal (sin cuenta o revocada), el editor igual muestra su nombre; la tarea
+   le aparece cuando entre al portal, pero no recibe mail;
 5. si no, con área → **las personas activas del área** (etapa activa, onboarding u offboarding)
    que tienen portal, nunca la persona que ingresa. El área escrita se compara con el nombre de
    las áreas sin distinguir mayúsculas; si dice varias ("Ventas / IT", separadas por `,` `;` o
@@ -97,7 +101,11 @@ a esa persona (ver `PENDIENTES-USUARIO.md`).
 - Solo tareas con persona elegida y las de "Líder de área" (al jefe directo). Cuando RR.HH.
   carga o cambia el jefe directo de alguien que está ingresando, el nuevo jefe recibe el mail
   con las tareas de "Líder de área" pendientes del checklist guardado (trigger
-  `employees_onboarding_manager_changed`). Las del referente ya van en los mails del referente
+  `employees_onboarding_manager_changed`, sobre `manager_id` y `stage`); también cuando quien
+  ingresa pasa a ingreso/onboarding con el jefe ya cargado. La clave del mail es la del checklist
+  (versión y pasos): si el jefe vuelve a ser uno que ya lo recibió (A → B → A sin guardar el
+  checklist en el medio), A no recibe otro mail; ya fue avisado y las ve en el portal. Si el jefe
+  cambia con un mail en cola, ese mail sale sin tareas y el worker lo suprime (`nothing_pending`). Las del referente ya van en los mails del referente
   (asignación y recordatorio diario) y las de un área no se mandan por mail: el área no tiene
   responsable y mandarle a todo el área sería ruido.
 - El mail lleva solo ids; el texto se arma al enviarlo con las tareas que **siguen** pendientes

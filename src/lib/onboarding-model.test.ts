@@ -237,7 +237,7 @@ describe("leader steps go to the direct manager", () => {
   it("a picked or typed person and the referente win over the label", () => {
     const step = { owner: "Líder de área", area: "Líder de área" };
     expect(isManagerStep(step)).toBe(true);
-    expect(isManagerStep({ owner: "Líder de área" })).toBe(true);
+    expect(isManagerStep({ owner: "Líder de área" })).toBe(false); // area only, like the DB
     expect(isManagerStep({ ...step, personId: "p1", person: "Ana" })).toBe(false);
     expect(isManagerStep({ ...step, person: "Ana" })).toBe(false);
     expect(isManagerStep({ ...step, assignee: "buddy" })).toBe(false);
@@ -257,7 +257,14 @@ describe("leader steps go to the direct manager", () => {
         title: "P",
         subtitle: "",
         steps: [
-          { id: 1, title: "Reunión", done: false, owner: "Líder de área", due: "2026-12-12" },
+          {
+            id: 1,
+            title: "Reunión",
+            done: false,
+            owner: "Líder de área",
+            area: "Líder de área",
+            due: "2026-12-12",
+          },
         ],
       },
     ];

@@ -913,7 +913,10 @@ function OnboardingContent({
   const managerOf = (hireId: string): string | null => {
     const managerId = rawHires.find((h) => h.id === hireId)?.managerId;
     const manager = managerId ? model.all.find((p) => p.id === managerId) : undefined;
-    return manager && manager.lifecycle !== "Baja" ? manager.name : null;
+    // Same as the database (private.onboarding_hire_manager): only an active or onboarding manager.
+    return manager && (manager.stage === "active" || manager.stage === "onboarding")
+      ? manager.name
+      : null;
   };
 
   const phasesFor = (hireId: string, joinedIso: string) =>

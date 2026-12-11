@@ -87,7 +87,7 @@ create or replace function pg_temp.audit_via() returns text language sql securit
     and action = 'onboarding_task.completed';
 $$;
 
-select plan(22);
+select plan(27);
 
 select ok(private.onboarding_is_leader_area('Líder de área') and private.onboarding_is_leader_area(' lider  de AREA ')
   and private.onboarding_is_leader_area('Team lead'), 'the leader label matches with or without accents, any case, and "Team lead"');
@@ -164,6 +164,32 @@ update public.employees set manager_id = null where id = '50000000-0000-0000-000
 select pg_temp.as_service();
 select is(public.onboarding_task_mail_context((select id from pg_temp.outbox('50000000-0000-0000-0000-0000000000e4'))) -> 'params' -> 'tasks',
   '[]'::jsonb, 'once they are no longer the manager the mail has nothing pending');
+
+-- ---------------------------------------------------------------- manager eligibility and stage
+-- A manager on their way out (offboarding) no longer gets the leader steps.
+reset role;
+update public.employees set stage = 'offboarding', exit_date = '2027-12-31' where id = '50000000-0000-0000-0000-0000000000e1';
+select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
+select is(pg_temp.mine(), '{}'::text[], 'an offboarding manager does not see the leader steps');
+reset role;
+update public.employees set stage = 'active', exit_date = null where id = '50000000-0000-0000-0000-0000000000e1';
+select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
+select is(pg_temp.mine(), array['a1:1:manager', 'a1:2:manager', 'a1:6:manager'], 'back to active, they see them again');
+
+-- The manager is set while the hire is not in onboarding: no mail until the hire enters it.
+reset role;
+update public.employees set stage = 'active' where id = '50000000-0000-0000-0000-0000000000a2';
+update public.employees set manager_id = '50000000-0000-0000-0000-0000000000e2' where id = '50000000-0000-0000-0000-0000000000a2';
+select is((select count(*)::int from pg_temp.outbox('50000000-0000-0000-0000-0000000000e2')), 0,
+  'no mail while the hire is not in onboarding');
+update public.employees set stage = 'onboarding' where id = '50000000-0000-0000-0000-0000000000a2';
+select is((select array_agg(params::text) from pg_temp.outbox('50000000-0000-0000-0000-0000000000e2')),
+  array['{"stepIds": [1], "employeeId": "50000000-0000-0000-0000-0000000000a2"}'],
+  'entering onboarding with the manager set mails them the pending leader steps');
+
+-- A hire can never be their own manager (check constraint; onboarding_task_mine also excludes it).
+select throws_ok($$update public.employees set manager_id = id where id = '50000000-0000-0000-0000-0000000000a2'$$,
+  '23514', null, 'a hire cannot be their own manager');
 
 select * from finish();
 rollback;

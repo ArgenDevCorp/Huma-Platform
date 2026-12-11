@@ -16,7 +16,8 @@
 --
 -- Mail: the manager gets the same `onboarding_task_assigned` mail as a picked person (automation
 -- off by default; only with live portal access). When HR sets or changes the manager of a hire in
--- onboarding, the new manager is mailed the pending leader steps (trigger on employees).
+-- onboarding, or a hire with manager enters onboarding, the manager is mailed the pending leader
+-- steps (trigger on employees). The manager must be active or onboarding.
 
 -- Whether a free-text area is the leader label (mirror: src/lib/onboarding-model.ts isLeaderArea).
 create or replace function private.onboarding_is_leader_area(p_area text)
@@ -62,14 +63,15 @@ as $$
     and (s ->> 'id') ~ '^[0-9]{1,15}$';
 $$;
 
--- The hire's direct manager, when not exited (null otherwise).
+-- The hire's direct manager, when active or onboarding (null otherwise: a manager on their way out
+-- (offboarding), not yet hired (upcoming_hire) or exited does not get the leader steps).
 create or replace function private.onboarding_hire_manager(p_org uuid, p_hire uuid)
 returns uuid
 language sql stable security definer set search_path = ''
 as $$
   select m.id from public.employees h
   join public.employees m on m.organization_id = h.organization_id and m.id = h.manager_id
-  where h.organization_id = p_org and h.id = p_hire and m.stage <> 'exited';
+  where h.organization_id = p_org and h.id = p_hire and m.stage in ('active', 'onboarding');
 $$;
 
 create or replace function private.onboarding_task_mine(p_org uuid, p_hire uuid, p_via text,
@@ -164,7 +166,10 @@ begin
 end;
 $$;
 
--- A new manager of a hire in onboarding gets the pending leader steps of the saved checklist.
+-- A new manager of a hire in onboarding gets the pending leader steps of the saved checklist; so
+-- does the manager of a hire that enters upcoming_hire / onboarding with the manager already set.
+-- The key is the one of the checklist save, so a repeat (stage upcoming_hire -> onboarding, or
+-- A -> B -> A without a save in between) mails nobody twice: A was already told once.
 create or replace function private.onboarding_manager_changed_notify()
 returns trigger
 language plpgsql volatile security definer set search_path = ''
@@ -174,8 +179,8 @@ declare
   v_version integer;
   v_steps bigint[];
 begin
-  if new.manager_id is null or new.manager_id is not distinct from old.manager_id
-     or new.stage not in ('upcoming_hire', 'onboarding') then
+  if new.manager_id is null or new.stage not in ('upcoming_hire', 'onboarding')
+     or (new.manager_id is not distinct from old.manager_id and new.stage is not distinct from old.stage) then
     return null;
   end if;
   if not exists (select 1 from public.email_automations a where a.organization_id = new.organization_id
@@ -203,7 +208,7 @@ end;
 $$;
 
 create trigger employees_onboarding_manager_changed
-  after update of manager_id on public.employees
+  after update of manager_id, stage on public.employees
   for each row execute function private.onboarding_manager_changed_notify();
 
 create or replace function public.onboarding_task_mail_context(p_id uuid)

@@ -39,7 +39,8 @@ export function isManagerStep(
   step: Pick<OnbStep, "owner" | "assignee" | "area" | "person" | "personId">,
 ): boolean {
   if (step.assignee === "buddy" || step.personId || step.person?.trim()) return false;
-  return isLeaderArea(step.area ?? step.owner);
+  // Only the area, like the database: a legacy step with just `owner` is not a manager step.
+  return isLeaderArea(step.area);
 }
 
 /**
