@@ -6,6 +6,11 @@ export default {
   template: "Plantilla",
   pickTemplate: "Elegí una plantilla publicada",
   noTemplates: "No hay plantillas publicadas.",
+  createTemplate: "Crear plantilla",
+  askAdmin:
+    "Pedile a un administrador o a alguien con permiso de edición en Plantillas que publique una.",
+  templatesLoadError: "No pudimos cargar las plantillas.",
+  retryLoad: "Reintentar",
   locale: "Idioma",
   mode: "Qué hacer con el documento",
   modes: {
