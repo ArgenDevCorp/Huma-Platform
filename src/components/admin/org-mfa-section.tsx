@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,8 @@ export function OrgMfaSection(props: { organizationId: string; userId: string; i
   const queryClient = useQueryClient();
   // Same key as "Mi cuenta", so a change here also refreshes the personal notes there.
   const statusKey = ["auth", "mfa-status", props.userId, props.organizationId];
-  const { data: status } = useQuery({ queryKey: statusKey, queryFn: () => getMfaStatusFn() });
+  const statusQuery = useQuery({ queryKey: statusKey, queryFn: () => getMfaStatusFn() });
+  const status = statusQuery.data;
   const [busy, setBusy] = useState(false);
   const signedIn = status?.signedIn ? status : null;
 
@@ -55,7 +57,14 @@ export function OrgMfaSection(props: { organizationId: string; userId: string; i
           <p className="mt-1 text-xs text-muted-foreground">{t("admin.orgSecurity.ownerOnly")}</p>
         )}
       </div>
-      {!signedIn ? (
+      {statusQuery.isError && !status ? (
+        <div role="alert" className="space-y-2 text-sm">
+          <p className="text-destructive">{t("admin.orgSecurity.loadError")}</p>
+          <Button type="button" size="sm" variant="outline" onClick={() => statusQuery.refetch()}>
+            {t("settings.retry")}
+          </Button>
+        </div>
+      ) : !signedIn ? (
         <p className="text-sm text-muted-foreground" aria-busy="true">
           …
         </p>
@@ -69,7 +78,14 @@ export function OrgMfaSection(props: { organizationId: string; userId: string; i
           {props.isOwner &&
             (signedIn.aal !== "aal2" ? (
               <p className="text-sm text-muted-foreground">
-                {t("auth.account.enforcementNeedsMfa")}
+                {t("auth.account.enforcementNeedsMfa")}{" "}
+                <Link
+                  to="/dashboard/account"
+                  hash="mfa"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {t("admin.orgSecurity.enableOwnMfa")}
+                </Link>
               </p>
             ) : signedIn.enforcedAt ? (
               <Button

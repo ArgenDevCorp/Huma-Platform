@@ -21,7 +21,7 @@ export function mailtoHref(to: string, subject?: string, body?: string): string 
   return `mailto:${to}${query ? `?${query}` : ""}`;
 }
 
-export type HumiLink = { label: string; to: string };
+export type HumiLink = { label: string; to: string; hash?: string };
 export type HumiChoice =
   | { kind: "section"; id: string; label: string }
   | { kind: "task"; section: string; id: string; label: string }
@@ -43,6 +43,8 @@ type GuideTask = {
   keys: string[];
   stepKeys: string[];
   tipKey?: string;
+  /** Where the task is done, when it is not the section's own page. */
+  link?: { labelKey: string; to: string; hash?: string };
 };
 type GuideSection = {
   id: string;
@@ -52,6 +54,13 @@ type GuideSection = {
   keys: string[];
   tasks: GuideTask[];
 };
+
+/** Theme, language and menu: their block in the preferences of Mi cuenta. */
+const accountPreference = (hash: "appearance" | "language" | "menu") => ({
+  labelKey: "humi.goToAccount",
+  to: "/dashboard/account",
+  hash,
+});
 
 /** New hires: the same wizard opens from Payroll and from Records. */
 const HIRE_STEPS = [
@@ -771,15 +780,16 @@ export const GUIDE: GuideSection[] = [
   {
     id: "settings",
     labelKey: "humi.guide.settings.label",
-    // Theme, language and menu live in Mi cuenta (PL-08); the index of Ajustes sends someone
-    // without company or module settings there too.
-    to: "/dashboard/account",
+    // "Ir a Ajustes" goes to Ajustes (its index sends someone without company or module settings
+    // to Mi cuenta); theme, language and menu live in Mi cuenta (PL-08), so those tasks link there.
+    to: "/dashboard/settings",
     introKey: "humi.guide.settings.intro",
     keys: ["ajustes", "configuracion", "preferencias", "personalizar"],
     tasks: [
       {
         id: "theme",
         titleKey: "humi.guide.settings.tasks.theme.title",
+        link: accountPreference("appearance"),
         keys: ["modo oscuro", "modo claro", "tema", "dark", "oscuro"],
         stepKeys: [
           "humi.guide.settings.tasks.theme.steps.s1",
@@ -789,6 +799,7 @@ export const GUIDE: GuideSection[] = [
       {
         id: "language",
         titleKey: "humi.guide.settings.tasks.language.title",
+        link: accountPreference("language"),
         keys: ["idioma", "ingles", "english", "espanol", "lenguaje"],
         stepKeys: [
           "humi.guide.settings.tasks.language.steps.s1",
@@ -798,6 +809,7 @@ export const GUIDE: GuideSection[] = [
       {
         id: "menu",
         titleKey: "humi.guide.settings.tasks.menu.title",
+        link: accountPreference("menu"),
         keys: ["personalizar menu", "ordenar menu", "ocultar seccion", "reordenar", "menu lateral"],
         stepKeys: [
           "humi.guide.settings.tasks.menu.steps.s1",
@@ -887,7 +899,9 @@ export function taskReply(sectionId: string, taskId: string): HumiReply {
   return {
     text: translate("humi.taskHeading", { title: translate(t.titleKey) }),
     steps: t.tipKey ? [...steps, `💡 ${translate(t.tipKey)}`] : steps,
-    links: [goTo(s)],
+    links: [
+      t.link ? { label: translate(t.link.labelKey), to: t.link.to, hash: t.link.hash } : goTo(s),
+    ],
     choices: [...others, back()],
   };
 }

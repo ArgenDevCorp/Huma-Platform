@@ -77,7 +77,7 @@ export default {
     pendingHint: "The connection becomes active the first time an owner or admin signs in with it.",
     enforceTitle: "Require corporate sign-in",
     enforceDescription:
-      "Needs at least one active connection and mandatory two-factor for owners and admins.",
+      "Needs at least one active connection and required two-step verification for owners and administrators.",
     enforceOn: "Require with 7 days notice",
     enforceNow: "Require now",
     enforceOff: "Stop requiring",
@@ -99,7 +99,7 @@ export default {
     acceptOnly:
       "This company requires its corporate sign-in. Accept the invitation with that button.",
     mfaLocked:
-      "You cannot turn off mandatory two-factor while the company requires corporate sign-in.",
+      "You cannot stop requiring two-step verification while the company requires corporate sign-in.",
     errors: {
       sso_enforced_locked: "Connection details cannot change while corporate sign-in is required.",
       invalid_domains: "Check the domains: they must look like mycompany.com.",
@@ -107,8 +107,10 @@ export default {
       last_active_connection:
         "This is the last active connection: stop requiring corporate sign-in first.",
       no_active_connection: "You need at least one active (tested) connection to require it.",
-      mfa_enforcement_required: "First turn on mandatory two-factor for owners and admins.",
-      forbidden: "You are not allowed to do this. You may need to sign in with two-factor.",
+      mfa_enforcement_required:
+        "First turn on required two-step verification for owners and administrators.",
+      forbidden:
+        "You are not allowed to do this. You may need to sign in with two-step verification.",
       failed: "We could not save the change. Try again.",
     },
   },

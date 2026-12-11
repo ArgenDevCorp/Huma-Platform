@@ -8,6 +8,7 @@ export default {
     "¡Hola, soy Humi! Espero que estés teniendo un gran día. ¿En qué puedo ayudarte? Elegí la sección sobre la que querés que te ayude:",
   otherPrompt: "¡Ok! Contame con qué puedo ayudarte. Escribilo con tus palabras.",
   goTo: "Ir a {section}",
+  goToAccount: "Ir a Mi cuenta",
   sectionPrompt: "{intro} ¿Con qué te ayudo?",
   taskHeading: "{title}, paso a paso:",
   smallTalk: {

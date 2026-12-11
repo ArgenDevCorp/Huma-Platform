@@ -8,6 +8,7 @@ export default {
     "Hi, I'm Humi! I hope you're having a great day. How can I help you? Choose the section you'd like help with:",
   otherPrompt: "OK! Tell me what I can help you with. Write it in your own words.",
   goTo: "Go to {section}",
+  goToAccount: "Go to My account",
   sectionPrompt: "{intro} What can I help you with?",
   taskHeading: "{title}, step by step:",
   smallTalk: {

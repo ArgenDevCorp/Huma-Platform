@@ -95,8 +95,13 @@ vecino en el orden por defecto (`withMissingMenuItems`).
 
 La exigencia de verificación en dos pasos para toda la empresa está en **Administración →
 Seguridad de la organización** (`#org-security`), junto al ingreso corporativo (SSO). La ven
-owners y admins; solo el owner la cambia (`set_mfa_enforcement` vuelve a controlar owner y
-`aal2`), igual que antes en Mi cuenta.
+propietarios y administradores; solo el propietario la cambia (`set_mfa_enforcement` vuelve a
+controlar propietario y `aal2`), igual que antes en Mi cuenta. Si el propietario todavía no tiene
+su propia verificación en dos pasos, la tarjeta enlaza a Mi cuenta → verificación en dos pasos
+(`/dashboard/account#mfa`). Si no se puede leer el estado, muestra el error y "Reintentar".
+
+En Humi, "Ir a Ajustes" lleva a `/dashboard/settings`; las tareas de tema, idioma y menú enlazan a
+Mi cuenta (`#appearance`, `#language`, `#menu`).
 
 ## Botón Configurar en cada módulo
 

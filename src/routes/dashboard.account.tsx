@@ -101,10 +101,16 @@ function Account() {
         <AccountSection />
       </section>
 
-      <section className="space-y-4 rounded-lg border p-5">
+      <section
+        id="mfa"
+        aria-labelledby="mfa-title"
+        className="scroll-mt-24 space-y-4 rounded-lg border p-5"
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold">{t("auth.account.mfaTitle")}</h2>
+            <h2 id="mfa-title" className="text-lg font-bold">
+              {t("auth.account.mfaTitle")}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">{t("auth.account.mfaDescription")}</p>
           </div>
           {signedIn ? (
