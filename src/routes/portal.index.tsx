@@ -1,193 +1,123 @@
-import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
-import { DateRange, HalfDayNote } from "@/components/absence-requests/request-bits";
-import { Button } from "@/components/ui/button";
+import { createFileRoute, useRouteContext } from "@tanstack/react-router";
+import { WidgetError, WidgetSkeleton } from "@/components/portal/portal-card";
+import { ActionWidget } from "@/components/portal/widgets/action-widget";
+import {
+  AGENDA_DAYS,
+  AgendaWidget,
+  OutTodayWidget,
+} from "@/components/portal/widgets/calendar-widgets";
+import { HomeHero } from "@/components/portal/widgets/home-hero";
+import { LinksWidget, MyInfoWidget } from "@/components/portal/widgets/info-widgets";
+import { NewsWidget } from "@/components/portal/widgets/news-widget";
+import { VacationWidget } from "@/components/portal/widgets/vacation-widget";
 import { usePortalOverview } from "@/lib/absence-requests/hooks";
-import type { PortalOverview } from "@/lib/absence-requests/types";
-import { useT } from "@/lib/i18n";
+import { usePortalCalendar } from "@/lib/directory/hooks";
+import { portalViewerListed } from "@/lib/directory/logic";
+import { DEFAULT_TIMEZONE, addDays, orgToday } from "@/lib/org-today";
 import { usePortalMe, usePortalTasks } from "@/lib/portal/hooks";
-import { BalanceGrid } from "@/components/portal/balance-grid";
-import { PostCard } from "@/components/news/post-card";
-import { usePortalPosts } from "@/lib/directory/hooks";
+import type { PortalMe } from "@/lib/portal/types";
 
 export const Route = createFileRoute("/portal/")({
   component: PortalHome,
 });
 
+/**
+ * Portal home dashboard: hero with quick actions, then "Requiere tu acción" and news in the main
+ * column and vacation, who is out, agenda, my info and company links on the side. Every widget
+ * loads and fails on its own.
+ */
 function PortalHome() {
-  const { t } = useT();
   const { portalOrgId } = useRouteContext({ from: "/portal" });
   const orgId = portalOrgId ?? "";
   const me = usePortalMe(orgId);
-  const year = new Date().getFullYear();
-  const overview = usePortalOverview(orgId, year);
-  const tasks = usePortalTasks(orgId);
-  const taskCount = tasks.data?.length ?? 0;
 
-  if (me.isPending) return <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>;
+  if (me.isPending) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="h-36 animate-pulse rounded-2xl bg-primary/10 motion-reduce:animate-none" />
+        <WidgetSkeleton rows={4} />
+      </div>
+    );
+  }
   if (me.isError || !me.data) {
     return (
-      <div className="rounded-md border border-border bg-card p-6 text-center">
-        <p className="text-sm">{t("portal.error")}</p>
-        <button
-          type="button"
-          className="mt-3 text-sm font-semibold text-primary hover:underline"
-          onClick={() => void me.refetch()}
-        >
-          {t("portal.retry")}
-        </button>
+      <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-6">
+        <WidgetError onRetry={() => void me.refetch()} />
       </div>
     );
   }
-  const data = me.data;
+  return <Dashboard orgId={orgId} me={me.data} logoUrl={me.data.organization.logoUrl} />;
+}
+
+function Dashboard({
+  orgId,
+  me,
+  logoUrl,
+}: {
+  orgId: string;
+  me: PortalMe;
+  logoUrl: string | null;
+}) {
+  const tz = me.organization.timezone || DEFAULT_TIMEZONE;
+  const today = orgToday(tz);
+  const listed = portalViewerListed(me, today);
+  const overview = usePortalOverview(orgId, Number(today.slice(0, 4)));
+  const tasks = usePortalTasks(orgId);
+  // One calendar read for the agenda and who is out (not for viewers who are not listed yet).
+  const cal = usePortalCalendar(listed ? orgId : "", today, addDays(today, AGENDA_DAYS - 1));
+  const o = overview.data;
+  const canRequestVacation = !!o?.canRequest && o.types.some((t) => t.selfService === "request");
+  const canNotice = !!o?.canRequest && o.types.some((t) => t.selfService === "notice");
+
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl">{t("portal.home.hello", { name: data.firstName })}</h1>
-      <PortalNews orgId={orgId} />
-      <div className="rounded-md border border-border bg-card p-4 text-sm">
-        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {data.position ? (
-            <div>
-              <dt className="text-xs text-muted-foreground">{t("portal.home.position")}</dt>
-              <dd>{data.position}</dd>
-            </div>
-          ) : null}
-          {data.department ? (
-            <div>
-              <dt className="text-xs text-muted-foreground">{t("portal.home.department")}</dt>
-              <dd>{data.department}</dd>
-            </div>
-          ) : null}
-          {data.managerName ? (
-            <div>
-              <dt className="text-xs text-muted-foreground">{t("portal.home.manager")}</dt>
-              <dd>{data.managerName}</dd>
-            </div>
-          ) : null}
-          <div>
-            <dt className="text-xs text-muted-foreground">{t("portal.home.hireDate")}</dt>
-            <dd>{data.hireDate}</dd>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <HomeHero
+        firstName={me.firstName}
+        lastName={me.lastName}
+        orgName={me.organization.name}
+        logoUrl={logoUrl}
+        timeZone={tz}
+        today={today}
+        canRequestVacation={canRequestVacation}
+        canNotice={canNotice}
+        pendingApprovals={me.pendingApprovals}
+      />
+      {/*
+        Mobile order: actions → vacation → who is out → agenda → news → my info → links.
+        Desktop: actions, news, agenda + my info in the main column; vacation, who is out and
+        links on the side. The few widgets placed differently are rendered once per layout; the
+        hidden copy is display:none (out of the accessibility tree) and shares the query cache.
+      */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
+          <ActionWidget
+            today={today}
+            timeZone={tz}
+            pendingApprovals={me.pendingApprovals}
+            tasks={tasks}
+            overview={overview}
+          />
+          <div className="space-y-6 lg:hidden">
+            <VacationWidget overview={overview} id="portal-vacation-m" hideCta />
+            {listed && <OutTodayWidget cal={cal} today={today} id="portal-out-m" />}
+            {listed && <AgendaWidget cal={cal} today={today} id="portal-agenda-m" />}
           </div>
-        </dl>
-      </div>
-      {taskCount > 0 && (
-        <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <p>{t("portal.tasks.homeCount", { count: taskCount })}</p>
-          <Button asChild size="sm">
-            <Link to="/portal/tasks">{t("portal.tasks.homeLink")}</Link>
-          </Button>
+          {listed && <NewsWidget orgId={orgId} today={today} timeZone={tz} />}
+          <div className="hidden gap-6 lg:grid lg:grid-cols-2">
+            {listed && <AgendaWidget cal={cal} today={today} />}
+            <MyInfoWidget me={me} today={today} />
+          </div>
         </div>
-      )}
-      {overview.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>
-      ) : overview.isError || !overview.data ? (
-        <div className="rounded-md border border-border bg-card p-4 text-center text-sm">
-          <p>{t("absenceRequests.loadError")}</p>
-          <button
-            type="button"
-            className="mt-2 font-semibold text-primary hover:underline"
-            onClick={() => void overview.refetch()}
-          >
-            {t("absenceRequests.retry")}
-          </button>
-        </div>
-      ) : (
-        <AbsencesCard overview={overview.data} />
-      )}
-    </section>
-  );
-}
-
-/** Published company news (pinned first); hidden while there is none. */
-function PortalNews({ orgId }: { orgId: string }) {
-  const { t } = useT();
-  const posts = usePortalPosts(orgId);
-  if (posts.isPending || (posts.data && posts.data.length === 0)) return null;
-  if (posts.isError || !posts.data) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t("directory.errors.load")}{" "}
-        <button
-          type="button"
-          className="font-semibold text-primary hover:underline"
-          onClick={() => void posts.refetch()}
-        >
-          {t("directory.errors.retry")}
-        </button>
-      </p>
-    );
-  }
-  return (
-    <section aria-labelledby="portal-news" className="space-y-3">
-      <h2 id="portal-news" className="text-lg font-semibold">
-        {t("directory.news.title")}
-      </h2>
-      {posts.data.map((p) => (
-        <PostCard key={p.id} post={p} />
-      ))}
-    </section>
-  );
-}
-
-function AbsencesCard({ overview }: { overview: PortalOverview }) {
-  const { t } = useT();
-  const pending = overview.requests.filter((r) => r.status === "pending").length;
-  const typeName = (id: string) => {
-    const ty = overview.types.find((x) => x.id === id);
-    return ty ? (ty.key ? t(`absences.typeKeys.${ty.key}`) : ty.name) : null;
-  };
-  const hasRequest = overview.types.some((ty) => ty.selfService === "request");
-  const hasNotice = overview.types.some((ty) => ty.selfService === "notice");
-  return (
-    <div className="space-y-4 rounded-md border border-border bg-card p-4">
-      <h2 className="text-lg font-semibold">
-        {t("absenceRequests.balance.title", { year: overview.year })}
-      </h2>
-      <BalanceGrid overview={overview} />
-      {overview.canRequest ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {hasRequest && (
-            <Button asChild>
-              <Link to="/portal/requests" search={{ new: "request" }}>
-                {t("absenceRequests.home.requestVacation")}
-              </Link>
-            </Button>
-          )}
-          {hasNotice && (
-            <Button asChild variant="outline">
-              <Link to="/portal/requests" search={{ new: "notice" }}>
-                {t("absenceRequests.home.reportAbsence")}
-              </Link>
-            </Button>
-          )}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">{t("absenceRequests.home.disabled")}</p>
-      )}
-      {pending > 0 && (
-        <p className="text-sm">
-          {t("absenceRequests.home.pendingCount", { count: pending })}{" "}
-          <Link to="/portal/requests" className="font-semibold text-primary hover:underline">
-            {t("absenceRequests.home.seeRequests")}
-          </Link>
-        </p>
-      )}
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">{t("absenceRequests.home.upcoming")}</h3>
-        {overview.upcoming.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("absenceRequests.home.noUpcoming")}</p>
-        ) : (
-          <ul className="space-y-1 text-sm">
-            {overview.upcoming.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-2">
-                <span className="font-medium">
-                  {typeName(a.typeId) ?? t("absenceRequests.absence")}
-                </span>
-                <DateRange startOn={a.startOn} endOn={a.endOn} />
-                <HalfDayNote halfDay={a.halfDay} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <aside className="min-w-0 space-y-6 lg:col-span-4">
+          <div className="hidden space-y-6 lg:block">
+            <VacationWidget overview={overview} />
+            {listed && <OutTodayWidget cal={cal} today={today} />}
+          </div>
+          <div className="lg:hidden">
+            <MyInfoWidget me={me} today={today} id="portal-info-m" />
+          </div>
+          <LinksWidget orgId={orgId} />
+        </aside>
       </div>
     </div>
   );

@@ -181,6 +181,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "portal_directory_settings", scope: "org", orderBy: ["organization_id"] },
   { table: "employee_directory_profiles", scope: "org", orderBy: ["employee_id"] },
   { table: "company_posts", scope: "org", orderBy: ["id"] },
+  { table: "company_links", scope: "org", orderBy: ["position"] },
   // B21 part C: per-organization SSO connections (identifiers only, no secrets).
   { table: "org_sso_connections", scope: "org", orderBy: ["id"] },
   { table: "audit_log", scope: "org", orderBy: ["id"] },

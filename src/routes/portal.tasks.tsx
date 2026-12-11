@@ -37,7 +37,7 @@ function PortalTasks() {
     return <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>;
   if (tasks.isError) {
     return (
-      <div className="rounded-md border border-border bg-card p-6 text-center">
+      <div className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-6 text-center">
         <p className="text-sm">{t("portal.tasks.loadError")}</p>
         <button
           type="button"
@@ -74,18 +74,21 @@ function PortalTasks() {
   };
 
   return (
-    <section className="space-y-4">
+    <section className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl">{t("portal.tasks.title")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("portal.tasks.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("portal.tasks.subtitle")}</p>
       </div>
       {groups.length === 0 ? (
-        <div className="rounded-md border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+        <div className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-6 text-center text-sm text-muted-foreground">
           {t("portal.tasks.empty")}
         </div>
       ) : (
         groups.map((g) => (
-          <div key={g.employeeId} className="space-y-2 rounded-md border border-border bg-card p-4">
+          <div
+            key={g.employeeId}
+            className="space-y-2 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-4"
+          >
             <div>
               <h2 className="text-base font-semibold">{g.hireName}</h2>
               {g.hireDate && (

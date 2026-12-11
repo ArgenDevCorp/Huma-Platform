@@ -46,6 +46,7 @@ import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalCalendarRouteImport } from './routes/portal.calendar'
 import { Route as PortalDirectoryRouteImport } from './routes/portal.directory'
+import { Route as PortalNewsRouteImport } from './routes/portal.news'
 import { Route as PortalProfileRouteImport } from './routes/portal.profile'
 import { Route as PortalRequestsRouteImport } from './routes/portal.requests'
 import { Route as PortalTasksRouteImport } from './routes/portal.tasks'
@@ -278,6 +279,11 @@ const PortalCalendarRoute = PortalCalendarRouteImport.update({
 const PortalDirectoryRoute = PortalDirectoryRouteImport.update({
   id: '/directory',
   path: '/directory',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalNewsRoute = PortalNewsRouteImport.update({
+  id: '/news',
+  path: '/news',
   getParentRoute: () => PortalRoute,
 } as any)
 const PortalProfileRoute = PortalProfileRouteImport.update({
@@ -578,6 +584,7 @@ export interface FileRoutesByFullPath {
   '/p/$token': typeof PTokenRoute
   '/portal/calendar': typeof PortalCalendarRoute
   '/portal/directory': typeof PortalDirectoryRoute
+  '/portal/news': typeof PortalNewsRoute
   '/portal/profile': typeof PortalProfileRoute
   '/portal/requests': typeof PortalRequestsRoute
   '/portal/tasks': typeof PortalTasksRoute
@@ -661,6 +668,7 @@ export interface FileRoutesByTo {
   '/p/$token': typeof PTokenRoute
   '/portal/calendar': typeof PortalCalendarRoute
   '/portal/directory': typeof PortalDirectoryRoute
+  '/portal/news': typeof PortalNewsRoute
   '/portal/profile': typeof PortalProfileRoute
   '/portal/requests': typeof PortalRequestsRoute
   '/portal/tasks': typeof PortalTasksRoute
@@ -748,6 +756,7 @@ export interface FileRoutesById {
   '/p/$token': typeof PTokenRoute
   '/portal/calendar': typeof PortalCalendarRoute
   '/portal/directory': typeof PortalDirectoryRoute
+  '/portal/news': typeof PortalNewsRoute
   '/portal/profile': typeof PortalProfileRoute
   '/portal/requests': typeof PortalRequestsRoute
   '/portal/tasks': typeof PortalTasksRoute
@@ -836,6 +845,7 @@ export interface FileRouteTypes {
     | '/p/$token'
     | '/portal/calendar'
     | '/portal/directory'
+    | '/portal/news'
     | '/portal/profile'
     | '/portal/requests'
     | '/portal/tasks'
@@ -919,6 +929,7 @@ export interface FileRouteTypes {
     | '/p/$token'
     | '/portal/calendar'
     | '/portal/directory'
+    | '/portal/news'
     | '/portal/profile'
     | '/portal/requests'
     | '/portal/tasks'
@@ -1005,6 +1016,7 @@ export interface FileRouteTypes {
     | '/p/$token'
     | '/portal/calendar'
     | '/portal/directory'
+    | '/portal/news'
     | '/portal/profile'
     | '/portal/requests'
     | '/portal/tasks'
@@ -1347,6 +1359,13 @@ declare module '@tanstack/react-router' {
       path: '/directory'
       fullPath: '/portal/directory'
       preLoaderRoute: typeof PortalDirectoryRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/news': {
+      id: '/portal/news'
+      path: '/news'
+      fullPath: '/portal/news'
+      preLoaderRoute: typeof PortalNewsRouteImport
       parentRoute: typeof PortalRoute
     }
     '/portal/profile': {
@@ -1795,6 +1814,7 @@ const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
 interface PortalRouteChildren {
   PortalCalendarRoute: typeof PortalCalendarRoute
   PortalDirectoryRoute: typeof PortalDirectoryRoute
+  PortalNewsRoute: typeof PortalNewsRoute
   PortalProfileRoute: typeof PortalProfileRoute
   PortalRequestsRoute: typeof PortalRequestsRoute
   PortalTasksRoute: typeof PortalTasksRoute
@@ -1805,6 +1825,7 @@ interface PortalRouteChildren {
 const PortalRouteChildren: PortalRouteChildren = {
   PortalCalendarRoute: PortalCalendarRoute,
   PortalDirectoryRoute: PortalDirectoryRoute,
+  PortalNewsRoute: PortalNewsRoute,
   PortalProfileRoute: PortalProfileRoute,
   PortalRequestsRoute: PortalRequestsRoute,
   PortalTasksRoute: PortalTasksRoute,
