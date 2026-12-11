@@ -68,3 +68,21 @@ export function homeNews(input: {
   ).filter((n) => allowed.has(n.category));
   return { today, items };
 }
+
+/**
+ * PL-13: what Inicio shows for the news query. A failed load with nothing cached is an error
+ * (with a retry), never "no hires / exits / events"; a failed background refetch keeps the
+ * data already shown.
+ */
+export type HomeNewsView =
+  | { state: "loading"; items: null }
+  | { state: "error"; items: null }
+  | { state: "ready"; items: NewsItem[] };
+
+export function homeNewsView(
+  data: { items: NewsItem[] } | undefined,
+  isError: boolean,
+): HomeNewsView {
+  if (data) return { state: "ready", items: data.items };
+  return isError ? { state: "error", items: null } : { state: "loading", items: null };
+}

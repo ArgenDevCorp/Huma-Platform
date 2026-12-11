@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedNewsCategories, homeNews } from "@/lib/home-news";
+import { allowedNewsCategories, homeNews, homeNewsView } from "@/lib/home-news";
 import { yearlyDate } from "@/lib/people-events";
 import { legacyEventsToImport } from "@/lib/calendar/legacy";
 import type { CompanyEvent } from "@/lib/calendar/types";
@@ -290,5 +290,15 @@ describe("legacy calendar import", () => {
   it("ignores anything that is not an array", () => {
     expect(legacyEventsToImport({ a: 1 })).toEqual([]);
     expect(legacyEventsToImport(null)).toEqual([]);
+  });
+});
+
+describe("homeNewsView (PL-13)", () => {
+  it("is an error, not empty categories, when the first load fails", () => {
+    expect(homeNewsView(undefined, true)).toEqual({ state: "error", items: null });
+    expect(homeNewsView(undefined, false)).toEqual({ state: "loading", items: null });
+  });
+  it("keeps what was already shown when a background refetch fails", () => {
+    expect(homeNewsView({ items: [] }, true)).toEqual({ state: "ready", items: [] });
   });
 });
