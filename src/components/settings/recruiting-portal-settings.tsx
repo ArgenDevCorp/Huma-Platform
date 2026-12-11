@@ -49,11 +49,16 @@ export function PortalSettingsSection({ orgId }: { orgId: string }) {
     // ATS-10: a failed load says so with a retry instead of hiding the whole card.
     if (!settings.isError) return null;
     return (
-      <SectionError
-        message={t("atsUi.settings.loadError")}
-        retrying={settings.isFetching}
-        onRetry={() => void settings.refetch()}
-      />
+      <section aria-labelledby={`${prefix}-title`} className="space-y-4 rounded-lg border p-5">
+        <h3 id={`${prefix}-title`} className="text-lg font-semibold">
+          {t("careersPortal.settings.title")}
+        </h3>
+        <SectionError
+          message={t("atsUi.settings.loadError")}
+          retrying={settings.isFetching}
+          onRetry={() => void settings.refetch()}
+        />
+      </section>
     );
   }
   return (

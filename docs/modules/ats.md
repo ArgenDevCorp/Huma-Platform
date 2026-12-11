@@ -119,10 +119,11 @@ aplican al instante y también confirman con toast.
    etapas eligiendo el tipo, salvo Recibida (ATS-09): una etapa intermedia nueva entra **antes**
    de Contratada y Descartada (no al final), y Contratada o Descartada solo se ofrecen si el
    circuito no tiene una (`newStageTypes`; la base lo valida en `recruiting_save_stage`). **Eliminar
-   etapa** (menú de la etapa, con confirmación) solo existe para una etapa por la que nunca pasó
-   una postulación, que no sea Recibida ni la única Contratada o Descartada (`stageDeletable`);
-   `recruiting_delete_stage` lo vuelve a comprobar con la etapa bloqueada, responde
-   `stage_in_use` si tiene o tuvo postulaciones (la UI lo explica) y audita
+   etapa** (menú de la etapa, con confirmación) se ofrece para toda etapa que no sea Recibida ni
+   la única Contratada o Descartada (`stageDeletable`; el cliente no sabe qué etapas tuvieron
+   postulaciones). `recruiting_delete_stage` borra solo una etapa por la que nunca pasó una
+   postulación: lo comprueba con la etapa bloqueada, responde `stage_in_use` si tiene o tuvo
+   postulaciones (la UI lo explica y sugiere renombrarla o moverla) y audita
    `recruiting.job.stage_deleted`.
 4. **Aviso público:** título público, identificador de la URL y descripción. Solo se publica con
    la vacante abierta. Un aviso ya publicado de una vacante **pausada** se puede seguir editando

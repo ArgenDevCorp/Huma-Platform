@@ -195,14 +195,16 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
     (field) => value[field as keyof JobEditorValue] !== baseline[field as keyof JobEditorValue],
   );
   const editable = !revoked && !!orgId && access === "edit" && (!jobId || job?.myAccess === "edit");
+  // A closed vacancy cannot be saved any more: leftover drafts are not worth a prompt (ATS-14).
+  const guarded = editable && job?.status !== "closed" && job?.status !== "archived";
   useBlocker({
     // Changing tabs keeps every panel mounted with its draft: only leaving the vacancy asks.
     shouldBlockFn: ({ current, next }) =>
       leavesPage(current, next) &&
-      editable &&
+      guarded &&
       (dirty || postingDirty || formDirty || running.current) &&
       !window.confirm(labels.discardDescription),
-    enableBeforeUnload: editable && (dirty || postingDirty || formDirty || mutation.isPending),
+    enableBeforeUnload: guarded && (dirty || postingDirty || formDirty || mutation.isPending),
   });
 
   const back = () =>
@@ -315,7 +317,8 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
                 ? t("atsUi.editor.closed")
                 : t("atsUi.common.saved"),
       );
-      if (command.type === "update") setDraft(undefined);
+      // Closing drops the Datos draft too: a closed vacancy cannot save it.
+      if (command.type === "update" || command.type === "close") setDraft(undefined);
       else {
         setDraft((previous) =>
           previous && previous.version === command.expectedVersion
