@@ -55,7 +55,7 @@ export default {
     job_changed: "Cambio de puesto y equipo",
     profile_updated: "Datos actualizados",
     sensitive_updated: "Datos sensibles actualizados",
-    buddy_changed: "Cambio de buddy",
+    buddy_changed: "Cambio de referente",
     preboarding_submitted: "Preboarding enviado",
     compensation_changed: "Cambio de sueldo",
     absence: "Ausencia",
@@ -150,7 +150,7 @@ export default {
     withdrawn: "Retirada",
     cancelled: "Cancelada",
   },
-  pulseAudience: { new_hire: "Ingresante", buddy: "Buddy", manager: "Líder" },
+  pulseAudience: { new_hire: "Ingresante", buddy: "Referente", manager: "Líder" },
   pulseStatus: {
     sent: "enviado",
     responded: "respondido",

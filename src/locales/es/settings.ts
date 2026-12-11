@@ -39,7 +39,7 @@ export default {
     onboarding: {
       title: "Onboarding",
       description:
-        "Checklists de onboarding y offboarding de la empresa, kit de buddy y check-ins de onboarding.",
+        "Checklists de onboarding y offboarding de la empresa, kit de referente y check-ins de onboarding.",
       offboardingOnly: "Checklist de offboarding de la empresa.",
     },
     surveys: {
@@ -88,7 +88,7 @@ export default {
       "Día: 0 es la fecha de ingreso; un número negativo es antes (por ejemplo, -3 = tres días antes) y uno positivo, después.",
     offsetOffboarding:
       "Día: 0 es el último día; un número negativo es antes (por ejemplo, -14 = dos semanas antes) y uno positivo, después.",
-    buddy: "Buddy",
+    buddy: "Referente",
     stepUp: "Subir la tarea {name}",
     stepDown: "Bajar la tarea {name}",
     stepDelete: "Eliminar la tarea {name}",
@@ -118,7 +118,7 @@ export default {
       stepOffset: "El día de cada tarea tiene que ser un número entero entre -365 y 730.",
       stepId: "Hay tareas repetidas. Recargá la página.",
       automation: "Hay una automatización inválida. Recargá la página.",
-      assignee: "Solo las tareas de onboarding pueden asignarse al buddy.",
+      assignee: "Solo las tareas de onboarding pueden asignarse al referente.",
     },
   },
   readOnly: {
@@ -286,9 +286,9 @@ export default {
           "Cuando un ingresante completa su preboarding, avisa por mail a los miembros con acceso a Onboarding que activen el aviso más abajo.",
       },
       onboarding_buddy_reminder: {
-        title: "Recordatorio al buddy",
+        title: "Recordatorio al referente",
         description:
-          "Manda al buddy de cada ingreso un resumen de sus tareas del checklist vencidas o que vencen en los próximos días. Como mucho un mail por día; se corta cuando termina el onboarding.",
+          "Manda al referente de cada ingreso un resumen de sus tareas del checklist vencidas o que vencen en los próximos días. Como mucho un mail por día; se corta cuando termina el onboarding.",
       },
     },
     subscription: {

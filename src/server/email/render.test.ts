@@ -156,7 +156,7 @@ describe("buddy mails (B13)", () => {
       appUrl: APP,
       linkUrl: `${APP}/k/tok`,
     });
-    expect(out.subject).toBe("Sos buddy de Hugo <b>Nuevo</b> en Acme <b>SA</b>");
+    expect(out.subject).toBe("Sos referente de Hugo <b>Nuevo</b> en Acme <b>SA</b>");
     expect(out.html).toContain("Hugo &lt;b&gt;Nuevo&lt;/b&gt;");
     expect(out.html).not.toContain("<script>");
     expect(out.text).toContain("Ingresa el 9 de marzo de 2026.");
@@ -175,7 +175,7 @@ describe("buddy mails (B13)", () => {
 
   it("renders the reminder without a link", () => {
     const out = renderEmail(ctx({ kind: "buddy_reminder", params }), { appUrl: APP });
-    expect(out.subject).toBe("Recordatorio: tareas de buddy con Hugo <b>Nuevo</b>");
+    expect(out.subject).toBe("Recordatorio: tareas de referente con Hugo <b>Nuevo</b>");
     expect(out.text).toContain("- Café con el equipo Bcc: x (");
     expect(out.html).not.toContain("href=");
   });
@@ -367,7 +367,7 @@ describe("B20 onboarding mails", () => {
       }),
       { appUrl: APP },
     );
-    expect(out.text).toContain("Bruno: todavía no tiene buddy");
+    expect(out.text).toContain("Bruno: todavía no tiene referente");
     expect(out.text).not.toContain("low_overall");
     expect(out.text).toContain("tareas vencidas: 2");
   });
