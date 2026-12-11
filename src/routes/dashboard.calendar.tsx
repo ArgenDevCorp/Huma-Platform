@@ -1173,7 +1173,8 @@ function CalendarContent() {
                       </span>
                     </div>
                     <p className="mt-0.5 truncate text-sm font-semibold">
-                      {e.person ?? e.title.replace(/^.*· /, "")}
+                      {/* Holiday names may contain "·" (e.g. "… · provisorio"): keep them whole. */}
+                      {e.person ?? (e.type === "holiday" ? e.title : e.title.replace(/^.*· /, ""))}
                     </p>
                     {e.team && (
                       <p className="truncate text-[11px] text-muted-foreground">

@@ -239,9 +239,14 @@ begin
     v_key := 'auto:onboarding_task_assigned:' || new.employee_id || ':' || r.person_id || ':'
       || md5(array_to_string(r.steps, ','));
     continue when exists (select 1 from public.email_outbox o where o.idempotency_key = v_key);
-    perform private.email_enqueue_auto(new.organization_id, 'onboarding_task_assigned', 'onboarding_task_assigned',
-      null, 'employee', r.person_id, v_mail,
-      jsonb_build_object('employeeId', new.employee_id, 'stepIds', to_jsonb(r.steps)), v_key);
+    -- The mail never blocks HR's save (quota is already handled inside email_enqueue_auto).
+    begin
+      perform private.email_enqueue_auto(new.organization_id, 'onboarding_task_assigned', 'onboarding_task_assigned',
+        null, 'employee', r.person_id, v_mail,
+        jsonb_build_object('employeeId', new.employee_id, 'stepIds', to_jsonb(r.steps)), v_key);
+    exception when others then
+      raise warning 'onboarding_task_assigned: enqueue failed (%)', sqlstate;
+    end;
   end loop;
   return null;
 end;
