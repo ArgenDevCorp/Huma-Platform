@@ -21,6 +21,7 @@ import {
 } from "@/lib/email-automations.functions";
 import {
   DATE_AUTOMATIONS,
+  ONBOARDING_SECTION_AUTOMATIONS,
   MAX_REMINDER_DAYS,
   MIN_REMINDER_DAYS,
   SUGGESTED_CATALOG_KEY,
@@ -286,17 +287,67 @@ export function EmailAutomationsSection() {
     <div className="space-y-4">
       {automations && (
         <Card className="px-5 py-1">
-          {automations.map((s) => (
-            <AutomationRow
-              key={`${s.type}:${s.reminderDays}`}
-              setting={s}
-              templates={templates ?? []}
-              timezone={timezone}
-            />
-          ))}
+          {automations
+            .filter((s) => !ONBOARDING_SECTION_AUTOMATIONS.includes(s.type))
+            .map((s) => (
+              <AutomationRow
+                key={`${s.type}:${s.reminderDays}`}
+                setting={s}
+                templates={templates ?? []}
+                timezone={timezone}
+              />
+            ))}
         </Card>
       )}
       {subscription && <SubscriptionCard enabled={subscription.enabled} />}
     </div>
+  );
+}
+
+/**
+ * Ajustes → Onboarding: mail to the person responsible of an onboarding task when it is
+ * assigned to them (automation `onboarding_task_assigned`, off by default). Only owner/admin
+ * change it (the RPC checks again); the rest see the state as text.
+ */
+export function OnboardingTaskMailSetting() {
+  const { t } = useT();
+  const query = useEmailAutomations();
+  const save = useSaveAutomation();
+  if (query.isPending) {
+    return <p className="text-sm text-muted-foreground">{t("settings.automations.loading")}</p>;
+  }
+  if (query.isError || !query.data) {
+    return <p className="text-sm text-destructive">{t("settings.automations.loadError")}</p>;
+  }
+  const setting = query.data.automations?.find((a) => a.type === "onboarding_task_assigned");
+  const id = "automation-onboarding_task_assigned";
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <Label htmlFor={id} className="text-sm font-semibold">
+            {t("settings.automations.types.onboarding_task_assigned.title")}
+          </Label>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {t("settings.automations.types.onboarding_task_assigned.description")}
+          </p>
+          {!setting && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("settings.automations.onlyAdmins")}
+            </p>
+          )}
+        </div>
+        {setting && (
+          <Switch
+            id={id}
+            checked={setting.enabled}
+            disabled={save.isPending}
+            onCheckedChange={(enabled) =>
+              save.mutate({ type: "onboarding_task_assigned", enabled })
+            }
+          />
+        )}
+      </div>
+    </Card>
   );
 }

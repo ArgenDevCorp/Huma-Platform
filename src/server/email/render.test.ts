@@ -181,6 +181,35 @@ describe("buddy mails (B13)", () => {
   });
 });
 
+describe("onboarding task assigned", () => {
+  const params = {
+    employeeId: "h1",
+    stepIds: [1, 2],
+    newHire: { firstName: "Hugo", lastName: "<b>Nuevo</b>", hireDate: "2026-03-09" },
+    tasks: [
+      { title: "Preparar notebook", due: "2020-01-01" },
+      { title: "Alta en Slack", due: "" },
+    ],
+  };
+
+  it("lists the tasks and links to the portal", () => {
+    const out = renderEmail(ctx({ kind: "onboarding_task_assigned", params }), { appUrl: APP });
+    expect(out.subject).toBe("Tenés tareas del onboarding de Hugo <b>Nuevo</b>");
+    expect(out.html).toContain("Hugo &lt;b&gt;Nuevo&lt;/b&gt;");
+    expect(out.text).toContain("- Preparar notebook (vencida el");
+    expect(out.text).toContain("- Alta en Slack");
+    expect(out.html).toContain(`href="${APP}/portal/tasks"`);
+  });
+
+  it("is suppressed when no task is left", () => {
+    expect(() =>
+      renderEmail(ctx({ kind: "onboarding_task_assigned", params: { ...params, tasks: [] } }), {
+        appUrl: APP,
+      }),
+    ).toThrow(RenderError);
+  });
+});
+
 describe("rich template bodies", () => {
   it("renders sanitized HTML with escaped variables and a text part", () => {
     const out = renderEmail(

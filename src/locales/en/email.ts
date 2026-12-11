@@ -218,6 +218,13 @@ export default {
     subject: "Reminder: buddy tasks with {newHire}",
     body: "You have pending buddy tasks with {newHire} at {company}:",
   },
+  // Onboarding task assigned to a person (automation onboarding_task_assigned).
+  onboardingTaskAssigned: {
+    subject: "You have onboarding tasks for {newHire}",
+    body: "At {company} you were assigned onboarding tasks for {newHire}:",
+    portal: "You can mark them as done from “My tasks” in your portal.",
+    cta: "See my tasks",
+  },
   // B20: onboarding check-ins (identified, never "anonymous survey") and HR mails.
   onboardingPulse: {
     subjectNewHire: "How is your onboarding at {company} going? {stage} check-in",

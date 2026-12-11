@@ -250,7 +250,13 @@ export default {
     unarchivedToast: "Desarchivada.",
     loadError: "No pudimos cargar las áreas y sedes.",
   },
+  onboardingTaskMail: {
+    title: "Seguimiento de tareas",
+    description:
+      "Quién ve y completa cada tarea del checklist en su portal («Mis pendientes») y el aviso por mail al responsable.",
+  },
   automations: {
+    onlyAdmins: "Solo owners y admins pueden activarlo o desactivarlo.",
     loading: "Cargando…",
     loadError: "No pudimos cargar los mails automáticos.",
     saved: "Cambios guardados.",
@@ -289,6 +295,11 @@ export default {
         title: "Recordatorio al referente",
         description:
           "Manda al referente de cada ingreso un resumen de sus tareas del checklist vencidas o que vencen en los próximos días. Como mucho un mail por día; se corta cuando termina el onboarding.",
+      },
+      onboarding_task_assigned: {
+        title: "Aviso de tareas de onboarding asignadas",
+        description:
+          "Cuando en un checklist de onboarding elegís a una persona como responsable de una tarea, le llega un mail a su mail laboral con la tarea y el link a «Mis pendientes» de su portal. Un mail por asignación, sin repetir. Las tareas del referente ya van en sus mails, y las de un área no se avisan por mail: las ven en el portal las personas del área.",
       },
     },
     subscription: {

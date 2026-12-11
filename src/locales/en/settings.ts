@@ -245,7 +245,13 @@ export default {
     unarchivedToast: "Unarchived.",
     loadError: "We couldn't load departments and locations.",
   },
+  onboardingTaskMail: {
+    title: "Task follow-up",
+    description:
+      "Who sees and completes each checklist task in their portal (“My tasks”) and the mail notice to the responsible.",
+  },
   automations: {
+    onlyAdmins: "Only owners and admins can turn it on or off.",
     loading: "Loading…",
     loadError: "We couldn't load the automatic emails.",
     saved: "Changes saved.",
@@ -283,6 +289,11 @@ export default {
         title: "Buddy reminder",
         description:
           "Sends each onboarding buddy a summary of their checklist tasks that are overdue or due in the next days. At most one mail a day; it stops when the onboarding ends.",
+      },
+      onboarding_task_assigned: {
+        title: "Notice of assigned onboarding tasks",
+        description:
+          "When you pick a person as responsible of a task in an onboarding checklist, they get a mail at their work address with the task and the link to “My tasks” in their portal. One mail per assignment, never repeated. Buddy tasks already go in the buddy mails, and area tasks are not mailed: the people of the area see them in the portal.",
       },
     },
     subscription: {

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { usePortalOverview } from "@/lib/absence-requests/hooks";
 import type { PortalOverview } from "@/lib/absence-requests/types";
 import { useT } from "@/lib/i18n";
-import { usePortalMe } from "@/lib/portal/hooks";
+import { usePortalMe, usePortalTasks } from "@/lib/portal/hooks";
 import { BalanceGrid } from "@/components/portal/balance-grid";
 
 export const Route = createFileRoute("/portal/")({
@@ -18,6 +18,8 @@ function PortalHome() {
   const me = usePortalMe(orgId);
   const year = new Date().getFullYear();
   const overview = usePortalOverview(orgId, year);
+  const tasks = usePortalTasks(orgId);
+  const taskCount = tasks.data?.length ?? 0;
 
   if (me.isPending) return <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>;
   if (me.isError || !me.data) {
@@ -64,6 +66,14 @@ function PortalHome() {
           </div>
         </dl>
       </div>
+      {taskCount > 0 && (
+        <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <p>{t("portal.tasks.homeCount", { count: taskCount })}</p>
+          <Button asChild size="sm">
+            <Link to="/portal/tasks">{t("portal.tasks.homeLink")}</Link>
+          </Button>
+        </div>
+      )}
       {overview.isPending ? (
         <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>
       ) : overview.isError || !overview.data ? (

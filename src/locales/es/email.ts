@@ -221,6 +221,13 @@ export default {
     subject: "Recordatorio: tareas de referente con {newHire}",
     body: "Tenés tareas pendientes como referente de {newHire} en {company}:",
   },
+  // Onboarding task assigned to a person (automation onboarding_task_assigned).
+  onboardingTaskAssigned: {
+    subject: "Tenés tareas del onboarding de {newHire}",
+    body: "En {company} te asignaron tareas del onboarding de {newHire}:",
+    portal: "Podés marcarlas como hechas desde «Mis pendientes» en tu portal.",
+    cta: "Ver mis pendientes",
+  },
   // B20: onboarding check-ins (identified, never "anonymous survey") and HR mails.
   onboardingPulse: {
     subjectNewHire: "¿Cómo va tu incorporación a {company}? Check-in de {stage}",

@@ -44,6 +44,7 @@ import { Route as KTokenRouteImport } from './routes/k.$token'
 import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as PortalRequestsRouteImport } from './routes/portal.requests'
+import { Route as PortalTasksRouteImport } from './routes/portal.tasks'
 import { Route as PortalTeamRouteImport } from './routes/portal.team'
 import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$token'
 import { Route as RTokenRouteImport } from './routes/r.$token'
@@ -262,6 +263,11 @@ const PortalIndexRoute = PortalIndexRouteImport.update({
 const PortalRequestsRoute = PortalRequestsRouteImport.update({
   id: '/requests',
   path: '/requests',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalTasksRoute = PortalTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
   getParentRoute: () => PortalRoute,
 } as any)
 const PortalTeamRoute = PortalTeamRouteImport.update({
@@ -540,6 +546,7 @@ export interface FileRoutesByFullPath {
   '/k/$token': typeof KTokenRoute
   '/p/$token': typeof PTokenRoute
   '/portal/requests': typeof PortalRequestsRoute
+  '/portal/tasks': typeof PortalTasksRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
   '/r/$token': typeof RTokenRoute
@@ -617,6 +624,7 @@ export interface FileRoutesByTo {
   '/k/$token': typeof KTokenRoute
   '/p/$token': typeof PTokenRoute
   '/portal/requests': typeof PortalRequestsRoute
+  '/portal/tasks': typeof PortalTasksRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
   '/r/$token': typeof RTokenRoute
@@ -698,6 +706,7 @@ export interface FileRoutesById {
   '/k/$token': typeof KTokenRoute
   '/p/$token': typeof PTokenRoute
   '/portal/requests': typeof PortalRequestsRoute
+  '/portal/tasks': typeof PortalTasksRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
   '/r/$token': typeof RTokenRoute
@@ -780,6 +789,7 @@ export interface FileRouteTypes {
     | '/k/$token'
     | '/p/$token'
     | '/portal/requests'
+    | '/portal/tasks'
     | '/portal/team'
     | '/preboarding/$token'
     | '/r/$token'
@@ -857,6 +867,7 @@ export interface FileRouteTypes {
     | '/k/$token'
     | '/p/$token'
     | '/portal/requests'
+    | '/portal/tasks'
     | '/portal/team'
     | '/preboarding/$token'
     | '/r/$token'
@@ -937,6 +948,7 @@ export interface FileRouteTypes {
     | '/k/$token'
     | '/p/$token'
     | '/portal/requests'
+    | '/portal/tasks'
     | '/portal/team'
     | '/preboarding/$token'
     | '/r/$token'
@@ -1261,6 +1273,13 @@ declare module '@tanstack/react-router' {
       path: '/requests'
       fullPath: '/portal/requests'
       preLoaderRoute: typeof PortalRequestsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/tasks': {
+      id: '/portal/tasks'
+      path: '/tasks'
+      fullPath: '/portal/tasks'
+      preLoaderRoute: typeof PortalTasksRouteImport
       parentRoute: typeof PortalRoute
     }
     '/portal/team': {
@@ -1676,12 +1695,14 @@ const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
 
 interface PortalRouteChildren {
   PortalRequestsRoute: typeof PortalRequestsRoute
+  PortalTasksRoute: typeof PortalTasksRoute
   PortalTeamRoute: typeof PortalTeamRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
   PortalRequestsRoute: PortalRequestsRoute,
+  PortalTasksRoute: PortalTasksRoute,
   PortalTeamRoute: PortalTeamRoute,
   PortalIndexRoute: PortalIndexRoute,
 }
