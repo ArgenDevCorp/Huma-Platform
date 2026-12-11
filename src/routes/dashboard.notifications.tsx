@@ -124,6 +124,18 @@ function NotificationsPage() {
         )}
       </Card>
 
+      {/* A failed "Ver más" (or a failed refresh with items already shown) keeps the list: say
+          so next to the button, which retries. */}
+      {pages.isError && server.length > 0 && !pages.isFetching && (
+        <div role="alert" className="flex flex-wrap items-center justify-center gap-3 text-sm">
+          <p className="text-destructive">{t("shell.notifications.loadError")}</p>
+          {!pages.hasNextPage && (
+            <Button variant="outline" size="sm" onClick={() => pages.refetch()}>
+              {t("settings.retry")}
+            </Button>
+          )}
+        </div>
+      )}
       {pages.hasNextPage && (
         <div className="flex justify-center">
           <Button
@@ -133,7 +145,9 @@ function NotificationsPage() {
           >
             {pages.isFetchingNextPage
               ? t("shell.notifications.loading")
-              : t("shell.notifications.loadMore")}
+              : pages.isFetchNextPageError
+                ? t("settings.retry")
+                : t("shell.notifications.loadMore")}
           </Button>
         </div>
       )}
