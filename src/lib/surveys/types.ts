@@ -32,7 +32,19 @@ export type SurveyTemplateItem = {
   description: string | null;
   questions: SurveyQuestion[];
   updatedAt: string | null;
+  /**
+   * Catalog entries only (id null): the company's archived copy of this HUMA template, if any
+   * (sent to people with surveys:edit). Editing or using the entry first asks which version to keep.
+   */
+  archivedCopyId?: string | null;
 };
+
+/** A catalog entry whose company copy is archived: edit or use asks restore vs. HUMA's version. */
+export function archivedCopyOf(
+  t: Pick<SurveyTemplateItem, "id" | "archivedCopyId">,
+): string | null {
+  return t.id === null && t.archivedCopyId ? t.archivedCopyId : null;
+}
 
 export type SurveyCampaignItem = {
   id: string;
@@ -117,9 +129,37 @@ export type SurveySettings = {
   lifecycleExitEnabled: boolean;
 };
 
-export type AnalyticsGoals = { favorabilityTarget: number; enpsTarget: number };
+/** Every Analytics goal of the organization (`analytics_goals`, OPS-12). */
+export type AnalyticsGoals = {
+  favorabilityTarget: number;
+  enpsTarget: number;
+  /** Maximum annualized turnover (%). */
+  turnoverTarget: number;
+  /** Maximum exits before 6 months, as % of exits. */
+  earlyExitTarget: number;
+  /** Minimum onboarding completion (%). */
+  onboardingTarget: number;
+  /** Estimated cost of replacing a person (USD). */
+  costPerExit: number;
+};
 
-export const DEFAULT_ANALYTICS_GOALS: AnalyticsGoals = { favorabilityTarget: 70, enpsTarget: 20 };
+/** The suggested values (also the column defaults of `analytics_goals`). */
+export const DEFAULT_ANALYTICS_GOALS: AnalyticsGoals = {
+  favorabilityTarget: 70,
+  enpsTarget: 20,
+  turnoverTarget: 12,
+  earlyExitTarget: 25,
+  onboardingTarget: 90,
+  costPerExit: 6000,
+};
+
+/** An archived company template (OPS-06: "Archivadas" with Restaurar). */
+export type ArchivedSurveyTemplate = {
+  id: string;
+  categoryKey: CategoryKey;
+  name: string;
+  archivedAt: string;
+};
 
 export const SURVEY_ERROR_STATUS = {
   unauthenticated: 401,
@@ -168,13 +208,15 @@ export type SubmitSurveyResult = {
     | "invalid_answers";
 };
 
-/** Climate block for Analytics (`getAnalyticsClimateFn`). */
+/**
+ * Climate block for Analytics (`getAnalyticsClimateFn`). The goals come from their own query
+ * (`getAnalyticsGoalsFn`), so a failed climate aggregation never hides or resets them.
+ */
 export type AnalyticsClimate =
-  | { status: "forbidden_surveys"; goals: AnalyticsGoals }
-  | { status: "none"; goals: AnalyticsGoals }
+  | { status: "forbidden_surveys" }
+  | { status: "none" }
   | {
       status: "ok";
-      goals: AnalyticsGoals;
       campaign: { id: string; name: string; closedAt: string | null };
       summary: ClimateSummary;
     };

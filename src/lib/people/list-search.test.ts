@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parsePeopleSearch, toPeoplePageInput, toPeopleQuery } from "./list-search";
+import {
+  DEFAULT_PEOPLE_SEARCH,
+  parsePeopleSearch,
+  peopleSearchStorageKey,
+  recallPeopleSearch,
+  rememberPeopleSearch,
+  toPeoplePageInput,
+  toPeopleQuery,
+} from "./list-search";
 
 describe("parsePeopleSearch", () => {
   it("falls back to defaults", () => {
@@ -74,5 +82,59 @@ describe("toPeopleQuery", () => {
       page: 3,
       pageSize: 25,
     });
+  });
+});
+
+describe("people list search memory (PL-12)", () => {
+  const memory = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      m,
+    };
+  };
+
+  it("returns the list as the user left it, per organization", () => {
+    const s = memory();
+    const search = parsePeopleSearch({
+      view: "exits",
+      q: "ana",
+      page: 3,
+      sort: "exitDate",
+      dir: "desc",
+      exitType: "termination",
+    });
+    rememberPeopleSearch(s, "org-1", search);
+    expect(recallPeopleSearch(s, "org-1")).toEqual(search);
+    expect(recallPeopleSearch(s, "org-2")).toEqual(DEFAULT_PEOPLE_SEARCH);
+  });
+
+  it("falls back to the default list on missing, broken or tampered values", () => {
+    const s = memory();
+    expect(recallPeopleSearch(undefined, "org-1")).toEqual(DEFAULT_PEOPLE_SEARCH);
+    expect(recallPeopleSearch(s, null)).toEqual(DEFAULT_PEOPLE_SEARCH);
+    s.setItem(peopleSearchStorageKey("org-1"), "{not json");
+    expect(recallPeopleSearch(s, "org-1")).toEqual(DEFAULT_PEOPLE_SEARCH);
+    s.setItem(peopleSearchStorageKey("org-1"), "[1,2]");
+    expect(recallPeopleSearch(s, "org-1")).toEqual(DEFAULT_PEOPLE_SEARCH);
+    s.setItem(
+      peopleSearchStorageKey("org-1"),
+      JSON.stringify({ view: "nope", page: -4, sort: "salary", reason: "x" }),
+    );
+    expect(recallPeopleSearch(s, "org-1")).toEqual(DEFAULT_PEOPLE_SEARCH);
+  });
+
+  it("never throws when storage is blocked", () => {
+    const blocked = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(() => rememberPeopleSearch(blocked, "org-1", DEFAULT_PEOPLE_SEARCH)).not.toThrow();
+    expect(recallPeopleSearch(blocked, "org-1")).toEqual(DEFAULT_PEOPLE_SEARCH);
   });
 });

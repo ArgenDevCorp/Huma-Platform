@@ -9,6 +9,7 @@ export const valueKeys: Record<string, string> = {
   "Próximo ingreso": "payroll.lifecycle.upcoming",
   Renuncia: "payroll.exitTypes.resignation",
   Desvinculación: "payroll.exitTypes.termination",
+  "Ingreso cancelado": "payroll.exitTypes.hireCancelled",
   Presencial: "payroll.modality.onsite",
   Híbrido: "payroll.modality.hybrid",
   Remoto: "payroll.modality.remote",

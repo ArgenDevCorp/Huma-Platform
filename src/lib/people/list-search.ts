@@ -148,3 +148,54 @@ export function toPeopleQuery(search: PeopleSearch, exitDetails = true): ExportP
 export function toPeoplePageInput(search: PeopleSearch, exitDetails = true): PeoplePageInput {
   return { ...toPeopleQuery(search, exitDetails), page: search.page, pageSize: PEOPLE_PAGE_SIZE };
 }
+
+/**
+ * PL-12: the person page's "Volver" returns to the list as the user left it (view, search,
+ * filters, sort and page). The last list search is kept per organization in sessionStorage
+ * (this tab only; nothing sensitive beyond what the URL already had) and parsed again on read.
+ */
+export const DEFAULT_PEOPLE_SEARCH: PeopleSearch = { view: "current", q: "", page: 1 };
+
+type SearchStorage = Pick<Storage, "getItem" | "setItem">;
+
+export const peopleSearchStorageKey = (orgId: string) => `huma.people.listSearch.${orgId}`;
+
+export function rememberPeopleSearch(
+  storage: SearchStorage | undefined,
+  orgId: string | null | undefined,
+  search: PeopleSearch,
+): void {
+  if (!storage || !orgId) return;
+  try {
+    storage.setItem(peopleSearchStorageKey(orgId), JSON.stringify(search));
+  } catch {
+    // Storage full or blocked: "Volver" falls back to the default list.
+  }
+}
+
+export function recallPeopleSearch(
+  storage: SearchStorage | undefined,
+  orgId: string | null | undefined,
+): PeopleSearch {
+  if (!storage || !orgId) return DEFAULT_PEOPLE_SEARCH;
+  try {
+    const raw = storage.getItem(peopleSearchStorageKey(orgId));
+    if (!raw) return DEFAULT_PEOPLE_SEARCH;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return DEFAULT_PEOPLE_SEARCH;
+    }
+    return parsePeopleSearch(parsed as Record<string, unknown>);
+  } catch {
+    return DEFAULT_PEOPLE_SEARCH;
+  }
+}
+
+/** The browser's sessionStorage, or undefined on the server / when blocked. */
+export function sessionSearchStorage(): SearchStorage | undefined {
+  try {
+    return typeof window === "undefined" ? undefined : window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}

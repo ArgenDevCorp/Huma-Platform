@@ -106,4 +106,46 @@ describe("onboarding tick", () => {
     expect(logs).not.toContain(ORG);
     expect(logs).not.toContain("a".repeat(64));
   });
+  it("materializes from the company template, or the default in the company language", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const template = {
+      phases: [
+        {
+          id: "only",
+          title: "Única fase",
+          subtitle: "",
+          steps: [{ id: 7001, title: "Firmar contrato", owner: "RRHH", offsetDays: -2 }],
+        },
+      ],
+    };
+    const { deps, calls } = fake({
+      onboarding_materialize_due: {
+        data: [
+          {
+            organization_id: ORG,
+            employee_id: EMP,
+            hire_date: "2027-01-04",
+            template,
+            locale: "es",
+          },
+          {
+            organization_id: ORG,
+            employee_id: BUD,
+            hire_date: "2027-01-04",
+            template: null,
+            locale: "en",
+          },
+        ],
+        error: null,
+      },
+    });
+    await runOnboardingTick(deps, new Date("2027-01-01T13:09:00Z"));
+    const mat = calls.find((c) => c.fn === "onboarding_materialize_checklists")!;
+    const items = mat.args.p_items as {
+      state: { phases: { title: string; steps: { id: number; title: string; due: string }[] }[] };
+    }[];
+    expect(items[0].state.phases).toHaveLength(1);
+    expect(items[0].state.phases[0].steps[0]).toMatchObject({ id: 7001, due: "2027-01-02" });
+    expect(items[1].state.phases[0].title).toBe("Phase 1 · Pre-boarding");
+  });
 });

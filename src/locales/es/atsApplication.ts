@@ -48,6 +48,11 @@ export const atsApplication = {
   confirm: "Confirmar",
   reasonCode: "Motivo del rechazo",
   reasonPlaceholder: "Elegí un motivo",
+  reasonsLoading: "Cargando los motivos de rechazo…",
+  reasonsError: "No se pudieron cargar los motivos de rechazo.",
+  reasonsNone:
+    "No hay motivos de rechazo disponibles. Una persona administradora los configura en Ajustes → Selección.",
+  reasonsRetry: "Volver a intentar",
   note: "Nota interna",
   noteOptional: "Nota interna (opcional)",
   reopenNote: "Por qué se reabre",

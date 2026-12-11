@@ -86,6 +86,20 @@ export const archiveSurveyTemplateFn = createServerFn({ method: "POST" })
     withSurveys(context.session, ["surveys"], "edit", (s, ctx) => s.archiveTemplate(ctx, data.id)),
   );
 
+/** OPS-06: the archived templates and their restore (surveys:edit, like archiving). */
+export const listArchivedSurveyTemplatesFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(({ context }) =>
+    withSurveys(context.session, ["surveys"], "edit", (s, ctx) => s.listArchivedTemplates(ctx)),
+  );
+
+export const restoreSurveyTemplateFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validate(templateIdInput))
+  .handler(({ data, context }) =>
+    withSurveys(context.session, ["surveys"], "edit", (s, ctx) => s.restoreTemplate(ctx, data.id)),
+  );
+
 export const previewSurveyAudienceFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(validate(previewAudienceInput))
@@ -174,6 +188,13 @@ export const getAnalyticsClimateFn = createServerFn({ method: "GET" })
     withSurveys(context.session, ["analytics"], "view", async (s, ctx) =>
       s.getAnalyticsClimate(ctx, data.lang ?? (await s.orgLang(ctx))),
     ),
+  );
+
+/** Goals and cost per exit of Analytics (`analytics_goals`), apart from the climate block. */
+export const getAnalyticsGoalsFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(({ context }) =>
+    withSurveys(context.session, ["analytics"], "view", (s, ctx) => s.getAnalyticsGoals(ctx)),
   );
 
 export const setAnalyticsGoalsFn = createServerFn({ method: "POST" })

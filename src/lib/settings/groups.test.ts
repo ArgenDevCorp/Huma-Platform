@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MemberRole } from "@/lib/admin/types";
 import { APP_MODULES, type AccessLevel, type ModuleAccess } from "@/lib/people/types";
 import {
+  ACCOUNT_PATH,
   LEGACY_SETTINGS_HASH,
   SETTINGS_GROUP_IDS,
   settingsGroups,
@@ -35,7 +36,6 @@ const editable = (c: SettingsCtx) =>
 function legacyPage({ role, access: a, recruiting }: SettingsCtx) {
   const isOrgAdmin = role === "owner" || role === "admin";
   return {
-    account: true,
     company: isOrgAdmin,
     automations: isOrgAdmin || a.onboarding !== "none",
     leaderAlerts: isOrgAdmin,
@@ -48,6 +48,9 @@ function legacyPage({ role, access: a, recruiting }: SettingsCtx) {
     agreements: a.absences !== "none" || a.payroll !== "none" || a.records !== "none",
     buddyKit: a.onboarding !== "none",
     pulses: a.onboarding !== "none",
+    // PL-07 (new sections): each checklist template with its module's view.
+    onboardingChecklist: a.onboarding !== "none",
+    offboardingChecklist: a.offboarding !== "none",
     absenceTypes: a.absences !== "none",
     absenceRequests: a.absences !== "none",
     coverage: a.absences !== "none",
@@ -130,10 +133,18 @@ describe("settingsGroups", () => {
     expect(settingsGroups(ctx("owner")).map((g) => g.id)).toEqual([...SETTINGS_GROUP_IDS]);
   });
 
-  it("shows a plain member only Preferencias", () => {
-    expect(visible(ctx("member"))).toEqual(["preferences"]);
-    expect(editable(ctx("member"))).toEqual(["preferences"]);
-    expect(visible(ctx(undefined))).toEqual(["preferences"]);
+  it("shows a plain member no group: the preferences live in Mi cuenta (PL-08)", () => {
+    expect(visible(ctx("member"))).toEqual([]);
+    expect(editable(ctx("member"))).toEqual([]);
+    expect(visible(ctx(undefined))).toEqual([]);
+    expect(SETTINGS_GROUP_IDS).not.toContain("preferences");
+  });
+
+  it("Encuestas: seen with surveys view, edited with surveys edit (OPS-11)", () => {
+    expect(visible(ctx("member", { surveys: "view" }))).toEqual(["surveys"]);
+    expect(editable(ctx("member", { surveys: "view" }))).toEqual([]);
+    expect(editable(ctx("member", { surveys: "edit" }))).toEqual(["surveys"]);
+    expect(visible(ctx("admin"))).not.toContain("surveys");
   });
 
   it("owner with everything and the Selección pilot on", () => {
@@ -148,36 +159,46 @@ describe("settingsGroups", () => {
     const company = groups.find((g) => g.id === "company")!;
     expect(company.see && company.edit).toBe(true);
     expect(company.sections.sandbox.see).toBe(false);
-    expect(visible(ctx("admin"))).toEqual(["preferences", "company", "notifications"]);
+    expect(visible(ctx("admin"))).toEqual(["company", "notifications"]);
   });
 
   it("absences view only: sees Calendario laboral and Ausencias, edits neither", () => {
     const c = ctx("member", { absences: "view" });
-    expect(visible(c)).toEqual(["preferences", "calendar", "absences"]);
-    expect(editable(c)).toEqual(["preferences"]);
+    expect(visible(c)).toEqual(["calendar", "absences"]);
+    expect(editable(c)).toEqual([]);
   });
 
   it("absences edit: Configurar on Ausencias and Calendario laboral", () => {
     const c = ctx("leader", { absences: "edit" });
-    expect(editable(c)).toEqual(["preferences", "calendar", "absences"]);
+    expect(editable(c)).toEqual(["calendar", "absences"]);
   });
 
   it("onboarding view: sees notices (personal opt-in), structure and onboarding read-only", () => {
     const c = ctx("member", { onboarding: "view" });
-    expect(visible(c)).toEqual(["preferences", "structure", "notifications", "onboarding"]);
-    expect(editable(c)).toEqual(["preferences"]);
-    expect(editable(ctx("member", { onboarding: "edit" }))).toEqual(["preferences", "onboarding"]);
+    expect(visible(c)).toEqual(["structure", "notifications", "onboarding"]);
+    expect(editable(c)).toEqual([]);
+    expect(editable(ctx("member", { onboarding: "edit" }))).toEqual(["onboarding"]);
+  });
+
+  it("PL-07: offboarding users reach the Onboarding group for the offboarding template only", () => {
+    const view = settingsGroups(ctx("member", { offboarding: "view" })).find(
+      (g) => g.id === "onboarding",
+    )!;
+    expect(view.see).toBe(true);
+    expect(view.edit).toBe(false);
+    expect(view.sections.offboardingChecklist).toEqual({ see: true, edit: false });
+    expect(view.sections.onboardingChecklist.see).toBe(false);
+    expect(view.sections.buddyKit.see).toBe(false);
+    const edit = settingsSections(ctx("member", { offboarding: "edit", onboarding: "view" }));
+    expect(edit.offboardingChecklist).toEqual({ see: true, edit: true });
+    expect(edit.onboardingChecklist).toEqual({ see: true, edit: false });
   });
 
   it("structure is edited with payroll edit only", () => {
     // Payroll sees the labor agreements (Calendario laboral) but editing them needs absences.
-    expect(editable(ctx("member", { payroll: "edit" }))).toEqual(["preferences", "structure"]);
-    expect(visible(ctx("member", { payroll: "edit" }))).toEqual([
-      "preferences",
-      "structure",
-      "calendar",
-    ]);
-    expect(editable(ctx("member", { records: "edit" }))).toEqual(["preferences"]);
+    expect(editable(ctx("member", { payroll: "edit" }))).toEqual(["structure"]);
+    expect(visible(ctx("member", { payroll: "edit" }))).toEqual(["structure", "calendar"]);
+    expect(editable(ctx("member", { records: "edit" }))).toEqual([]);
   });
 
   it.each([
@@ -202,25 +223,27 @@ describe("settingsIndexTarget", () => {
     SETTINGS_GROUP_IDS.map((id) => ({ id, see: ids.includes(id) }));
 
   it("sends the legacy #recruiting anchor (links and mails already sent) to Selección", () => {
-    expect(settingsIndexTarget("recruiting", groups(["preferences"]))).toEqual({
+    expect(settingsIndexTarget("recruiting", groups([]))).toEqual({
       to: "/dashboard/settings/recruiting",
       hash: undefined,
     });
-    expect(settingsIndexTarget("#recruiting", groups(["preferences"])).to).toBe(
+    expect(settingsIndexTarget("#recruiting", groups([])).to).toBe(
       "/dashboard/settings/recruiting",
     );
   });
 
   it("otherwise goes to the first visible group", () => {
-    expect(settingsIndexTarget("", groups(["preferences", "company"]))).toEqual({
-      to: "/dashboard/settings/preferences",
+    expect(settingsIndexTarget("", groups(["company", "absences"]))).toEqual({
+      to: "/dashboard/settings/company",
     });
     expect(settingsIndexTarget("", groups(["absences"]))).toEqual({
       to: "/dashboard/settings/absences",
     });
-    expect(settingsIndexTarget("unknown", groups([]))).toEqual({
-      to: "/dashboard/settings/preferences",
-    });
+  });
+
+  it("sends someone without groups to Mi cuenta, never back to the index", () => {
+    expect(settingsIndexTarget("", groups([]))).toEqual({ to: ACCOUNT_PATH });
+    expect(settingsIndexTarget("unknown", groups([]))).toEqual({ to: "/dashboard/account" });
   });
 
   it("only maps anchors that existed on the single page", () => {

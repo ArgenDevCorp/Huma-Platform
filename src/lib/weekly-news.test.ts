@@ -27,6 +27,7 @@ const person = (over: Partial<PayrollPerson>): PayrollPerson => ({
   exitType: "—",
   rehireable: null,
   lifecycle: "Activo",
+  hireCancelled: false,
   ...over,
 });
 

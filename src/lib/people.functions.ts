@@ -8,6 +8,8 @@ import { z } from "zod";
 
 import { authMiddleware } from "@/lib/auth.functions";
 import {
+  cancelHireInput,
+  checklistTemplateInput,
   checklistsInput,
   draftIdInput,
   employeeIdInput,
@@ -18,6 +20,8 @@ import {
   peoplePageInput,
   personalPatch,
   saveChecklistInput,
+  resetChecklistTemplateInput,
+  saveChecklistTemplateInput,
   saveDraftInput,
   sensitivePatch,
   startOffboardingInput,
@@ -145,6 +149,24 @@ export const completeOnboardingFn = createServerFn({ method: "POST" })
     ),
   );
 
+/** PL-04: same permission as hiring (payroll or records edit). */
+export const cancelHireFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validate(cancelHireInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, EDIT_PEOPLE, "edit", (s, c) => s.cancelHire(c, data)),
+  );
+
+/** PL-04: undoes a cancelled hire; same permission as cancelling it. */
+export const reopenCancelledHireFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validate(employeeIdInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, EDIT_PEOPLE, "edit", (s, c) =>
+      s.reopenCancelledHire(c, data.employeeId),
+    ),
+  );
+
 export const startOffboardingFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(validate(startOffboardingInput))
@@ -256,6 +278,30 @@ export const saveChecklistFn = createServerFn({ method: "POST" })
   .validator(validate(saveChecklistInput))
   .handler(({ data, context }) =>
     withPeople(context.session, [data.kind], "edit", (s, c) => s.saveChecklist(c, data)),
+  );
+
+// PL-07: company checklist templates (read with the module's view, edited with its edit).
+export const getChecklistTemplateFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validate(checklistTemplateInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, [data.kind], "view", (s, c) =>
+      s.getChecklistTemplate(c, data.kind),
+    ),
+  );
+
+export const saveChecklistTemplateFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validate(saveChecklistTemplateInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, [data.kind], "edit", (s, c) => s.saveChecklistTemplate(c, data)),
+  );
+
+export const resetChecklistTemplateFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validate(resetChecklistTemplateInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, [data.kind], "edit", (s, c) => s.resetChecklistTemplate(c, data)),
   );
 
 // ---------------------------------------------------------------------------

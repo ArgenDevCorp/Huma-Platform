@@ -3,9 +3,13 @@ import {
   checklistFor,
   checklistPending,
   checklistStats,
+  isStaleLifecycleError,
   markStepDone,
   offboardingChecklistFor,
+  onboardingLifecycleButton,
+  pendingStepCount,
   pendingAcross,
+  selectionAfterFinish,
   validIsoDate,
   validTask,
 } from "@/lib/onboarding-model";
@@ -103,5 +107,86 @@ describe("reorderTask", () => {
   });
   it("ignores unknown ids", () => {
     expect(reorderTask(steps, 9, 1)).toBe(steps);
+  });
+});
+
+describe("pendingStepCount (PL-01)", () => {
+  it("counts undone steps, without hidden steps or hidden phases", () => {
+    const phases = markStepDone(checklistFor("2026-11-02"), 101);
+    expect(pendingStepCount(phases)).toBe(10);
+    expect(pendingStepCount(phases, [102, 101])).toBe(9);
+    expect(pendingStepCount(phases, [], ["pre"])).toBe(7);
+    const all = phases.map((p) => ({ ...p, steps: p.steps.map((s) => ({ ...s, done: true })) }));
+    expect(pendingStepCount(all)).toBe(0);
+  });
+});
+
+describe("onboardingLifecycleButton (PL-01, PL-02)", () => {
+  const today = "2026-11-10";
+  it("offers start to upcoming hires at any date and finish from the hire date on", () => {
+    expect(
+      onboardingLifecycleButton({ stage: "upcoming_hire", joinedIso: "2026-11-01" }, today, true),
+    ).toBe("start");
+    expect(
+      onboardingLifecycleButton({ stage: "upcoming_hire", joinedIso: "2026-12-01" }, today, true),
+    ).toBe("start");
+    expect(onboardingLifecycleButton({ stage: "onboarding", joinedIso: today }, today, true)).toBe(
+      "finish",
+    );
+    expect(
+      onboardingLifecycleButton({ stage: "onboarding", joinedIso: "2026-11-11" }, today, true),
+    ).toBe("finishLater");
+  });
+  it("offers nothing without onboarding edit or for other stages", () => {
+    expect(
+      onboardingLifecycleButton({ stage: "onboarding", joinedIso: today }, today, false),
+    ).toBeNull();
+    expect(
+      onboardingLifecycleButton({ stage: "active", joinedIso: today }, today, true),
+    ).toBeNull();
+  });
+});
+
+describe("selectionAfterFinish", () => {
+  const list = [
+    { id: "a", name: "Ana" },
+    { id: "b", name: "Bruno" },
+    { id: "c", name: "Carla" },
+  ];
+  it("selects the next hire when the finished one was selected", () => {
+    expect(selectionAfterFinish(list, "b", "b", undefined)).toEqual({
+      select: "c",
+      clearLink: false,
+    });
+    expect(selectionAfterFinish(list, "c", "c", undefined)).toEqual({
+      select: "b",
+      clearLink: false,
+    });
+    expect(selectionAfterFinish([list[0]], "a", "a", undefined)).toEqual({
+      select: "",
+      clearLink: false,
+    });
+  });
+  it("keeps the selection when someone else was finished", () => {
+    expect(selectionAfterFinish(list, "a", "b", undefined)).toEqual({
+      select: null,
+      clearLink: false,
+    });
+  });
+  it("drops a ?person= link to the finished person (by id or by name)", () => {
+    expect(selectionAfterFinish(list, "b", "b", "b")).toEqual({ select: "c", clearLink: true });
+    expect(selectionAfterFinish(list, "b", "b", "Bruno")).toEqual({
+      select: "c",
+      clearLink: true,
+    });
+    expect(selectionAfterFinish(list, "a", "b", "b")).toEqual({ select: null, clearLink: false });
+  });
+});
+
+describe("isStaleLifecycleError", () => {
+  it("refreshes on invalid_transition and not_found only", () => {
+    expect(isStaleLifecycleError("invalid_transition")).toBe(true);
+    expect(isStaleLifecycleError("not_found")).toBe(true);
+    expect(isStaleLifecycleError("forbidden")).toBe(false);
   });
 });

@@ -29,6 +29,7 @@ import type {
 import { absentPeriodRange } from "@/lib/absences/periods";
 import {
   countRange,
+  inBalancesYear,
   personLedger,
   previewAgainstLedger,
   type PersonAbsence,
@@ -408,8 +409,6 @@ export async function getVacationBalances(
   input: z.output<typeof balancesInput>,
 ): Promise<VacationBalancesPage> {
   const today = orgToday(ctx.timezone);
-  const yearStart = `${input.year}-01-01`;
-  const yearEnd = `${input.year}-12-31`;
   const [roster, types, ledgerStart] = await Promise.all([
     fetchAllRoster(ctx.db, ctx.orgId),
     listAbsenceTypes(ctx).then((r) => r.types),
@@ -423,8 +422,7 @@ export async function getVacationBalances(
         (!input.employeeId || p.id === input.employeeId) &&
         (!input.departmentId || p.departmentId === input.departmentId) &&
         (!search || p.fullName.toLowerCase().includes(search)) &&
-        p.hireDate <= yearEnd &&
-        (!p.exitDate || p.exitDate >= yearStart),
+        inBalancesYear(p, input.year),
     )
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
   const pageSize = BALANCES_PAGE_SIZE;

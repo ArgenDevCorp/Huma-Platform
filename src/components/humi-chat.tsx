@@ -155,6 +155,7 @@ export function HumiChat() {
                           <Link
                             key={l.to + l.label}
                             to={l.to}
+                            hash={l.hash}
                             className="inline-flex items-center gap-1 rounded-full border border-ciruela/20 bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-rosa/25"
                           >
                             {l.label} <ArrowRight className="h-3 w-3" />

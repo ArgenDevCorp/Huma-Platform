@@ -24,13 +24,15 @@ import {
   RecruitingPageHeader,
   SearchBox,
 } from "@/components/recruiting/recruiting-ui";
-import { Columns3, List, Pencil, SearchX, Share2, Users } from "lucide-react";
+import { Columns3, Eye, List, Pencil, Play, SearchX, Share2, Users } from "lucide-react";
+import { ConfirmAction } from "@/components/recruiting/jobs/job-editor";
+import { emptyPipeline } from "@/lib/recruiting/job-actions";
 import { toast } from "sonner";
 import { translate, useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
 import { listRecruitingApplicationsFn } from "@/lib/recruiting-applications.functions";
-import { recruitingJobQuery } from "@/lib/recruiting/job-queries";
+import { recruitingJobQuery, useRecruitingJobCommand } from "@/lib/recruiting/job-queries";
 import { applicationListInputSchema, type ApplicationListInput } from "@/lib/recruiting/contracts";
 import {
   recruitingApplicationsQuery,
@@ -83,6 +85,8 @@ function Pipeline() {
   const { t } = useT();
   const routerNavigate = useRouterNavigate();
   const add = useAddRecruitingApplication();
+  const jobCommand = useRecruitingJobCommand();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const transition = useTransitionRecruitingApplication();
   const parsedFilters = applicationListInputSchema.safeParse({
     jobId,
@@ -276,6 +280,35 @@ function Pipeline() {
   const setSearchParams = (patch: Partial<typeof routeSearch>) =>
     void navigate({ search: { ...routeSearch, ...patch }, replace: true });
   const openAdd = editable && vacancy.status === "open";
+  // ATS-15: an empty draft or paused vacancy says how to start receiving applications.
+  const empty = emptyPipeline(vacancy.status, editable);
+  const emptyMessage = {
+    open: t("atsUi.pipeline.emptyBody"),
+    openReadOnly: t("atsUi.pipeline.emptyOpenReadOnly"),
+    draft: t("atsUi.pipeline.emptyDraft"),
+    paused: t("atsUi.pipeline.emptyPaused"),
+    closed: t("atsUi.pipeline.emptyClosed"),
+  }[empty.message];
+  const openJob = () => {
+    if (jobCommand.isPending) return;
+    jobCommand.mutate(
+      {
+        orgId,
+        action: "set_status",
+        jobId,
+        expectedVersion: vacancy.version,
+        status: "open",
+      },
+      {
+        onSuccess: async (result) => {
+          if (result.kind === "ok") toast.success(t("atsUi.common.saved"));
+          else toast.error(labels.conflict);
+          await job.refetch();
+        },
+        onError: () => toast.error(labels.failed),
+      },
+    );
+  };
 
   return (
     <section className="space-y-6 pb-20 md:pb-0" aria-labelledby="recruiting-pipeline-heading">
@@ -302,14 +335,12 @@ function Pipeline() {
         }
         actions={
           <>
-            {editable && (
-              <Button variant="outline" asChild>
-                <Link to="/dashboard/recruiting/jobs/$jobId/edit" params={{ jobId }}>
-                  <Pencil aria-hidden="true" />
-                  {labels.editJob}
-                </Link>
-              </Button>
-            )}
+            <Button variant="outline" asChild>
+              <Link to="/dashboard/recruiting/jobs/$jobId/edit" params={{ jobId }}>
+                {editable ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                {editable ? labels.editJob : t("atsUi.pipeline.viewJob")}
+              </Link>
+            </Button>
             {openAdd && (
               <AddApplicationDialog
                 labels={labels}
@@ -472,6 +503,8 @@ function Pipeline() {
               labels={labels}
               pending={Boolean(pendingId)}
               reasons={reasons.data}
+              reasonsStatus={reasons.status}
+              onRetryReasons={() => void reasons.refetch()}
               onTransition={mutable ? (target, command) => void move(target, command) : undefined}
               menuExtra={
                 <DropdownMenuItem
@@ -510,26 +543,55 @@ function Pipeline() {
         <EmptyState
           icon={Users}
           title={t("atsUi.pipeline.emptyTitle")}
-          description={openAdd ? t("atsUi.pipeline.emptyBody") : t("atsUi.pipeline.emptyClosed")}
+          description={emptyMessage}
           action={
-            openAdd && (
-              <>
-                <Button onClick={() => setAddOpen(true)}>{labels.add}</Button>
-                <Button variant="outline" asChild>
-                  <Link
-                    to="/dashboard/recruiting/jobs/$jobId/edit"
-                    params={{ jobId }}
-                    search={{ tab: "posting" }}
-                  >
-                    <Share2 aria-hidden="true" />
-                    {t("atsUi.pipeline.shareJob")}
-                  </Link>
-                </Button>
-              </>
+            empty.action ? (
+              <Button onClick={() => setConfirmOpen(true)} disabled={jobCommand.isPending}>
+                <Play aria-hidden="true" />
+                {empty.action === "open"
+                  ? t("atsUi.pipeline.openJob")
+                  : t("atsUi.pipeline.resumeJob")}
+              </Button>
+            ) : (
+              openAdd && (
+                <>
+                  <Button onClick={() => setAddOpen(true)}>{labels.add}</Button>
+                  <Button variant="outline" asChild>
+                    <Link
+                      to="/dashboard/recruiting/jobs/$jobId/edit"
+                      params={{ jobId }}
+                      search={{ tab: "posting" }}
+                    >
+                      <Share2 aria-hidden="true" />
+                      {t("atsUi.pipeline.shareJob")}
+                    </Link>
+                  </Button>
+                </>
+              )
             )
           }
         />
       )}
+      <ConfirmAction
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={
+          empty.action === "resume" ? t("atsUi.pipeline.resumeJob") : t("atsUi.pipeline.openJob")
+        }
+        description={
+          empty.action === "resume"
+            ? t("atsUi.pipeline.resumeDescription")
+            : t("atsUi.jobs.openDescription")
+        }
+        action={
+          empty.action === "resume" ? t("atsUi.pipeline.resumeJob") : t("atsUi.pipeline.openJob")
+        }
+        cancel={labels.cancel}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          openJob();
+        }}
+      />
       {query.isFetchNextPageError && <p role="alert">{labels.loadError}</p>}
       {query.hasNextPage && (
         <Button

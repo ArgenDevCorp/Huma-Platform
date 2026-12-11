@@ -288,3 +288,18 @@ export function previewAgainstLedger(input: {
     exceeds,
   };
 }
+
+/**
+ * Who gets a row in Saldos de vacaciones for `year`: people employed at some point of that
+ * year. PL-04: a cancelled hire never worked here (its exit date is the planned hire date).
+ */
+export function inBalancesYear(
+  person: { hireDate: string; exitDate: string | null; hireCancelled: boolean },
+  year: number,
+): boolean {
+  return (
+    !person.hireCancelled &&
+    person.hireDate <= `${year}-12-31` &&
+    (!person.exitDate || person.exitDate >= `${year}-01-01`)
+  );
+}

@@ -7,7 +7,8 @@ export const ROSTER_COLUMNS =
   "id, file_number, external_ref, first_name, last_name, full_name, work_email, position, " +
   "department_id, department_name, location_id, country, city, manager_id, manager_name, " +
   "modality, contract_type, work_schedule, gender, gender_other, birth_date, hire_date, " +
-  "exit_date, stage, personal_email, exit_type, exit_reason, rehire_eligible, exit_status";
+  "exit_date, stage, personal_email, exit_type, exit_reason, rehire_eligible, exit_status, " +
+  "hire_cancelled";
 
 /** PostgREST `max_rows` (supabase/config.toml). */
 export const PAGE = 1000;
@@ -47,6 +48,7 @@ export function toRosterRow(r: Raw): RosterRow {
     exitReason: s(r.exit_reason),
     rehireEligible: typeof r.rehire_eligible === "boolean" ? r.rehire_eligible : null,
     exitStatus: (r.exit_status ?? null) as RosterRow["exitStatus"],
+    hireCancelled: r.hire_cancelled === true,
   };
 }
 

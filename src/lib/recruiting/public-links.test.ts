@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyBlock,
+  canSavePublished,
   careersPath,
   isPostingVisible,
   postingFormNotice,
@@ -78,5 +79,18 @@ describe("postingFormNotice", () => {
       key: "atsUi.posting.noForm",
       goToForm: true,
     });
+  });
+});
+
+describe("canSavePublished (ATS-08)", () => {
+  it("publishes only on an open vacancy", () => {
+    expect(canSavePublished("open", false)).toBe(true);
+    expect(canSavePublished("paused", false)).toBe(false);
+    expect(canSavePublished("draft", false)).toBe(false);
+  });
+  it("keeps a published posting editable while the vacancy is paused", () => {
+    expect(canSavePublished("paused", true)).toBe(true);
+    expect(canSavePublished("open", true)).toBe(true);
+    expect(canSavePublished("closed", true)).toBe(false);
   });
 });

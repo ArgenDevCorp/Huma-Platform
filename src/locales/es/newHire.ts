@@ -69,7 +69,10 @@ export default {
   errors: {
     invalidEmail: "Formato de mail inválido",
     duplicateEmail: "Ya existe un colaborador con este mail corporativo",
-    duplicateDoc: "Ya existe un colaborador con este documento",
+    duplicateDoc:
+      "Ya existe un colaborador con este documento. Si es un ingreso cancelado, reabrilo desde su legajo en Personas → Bajas",
+    duplicateEmailCancelled:
+      "Este mail es de un ingreso cancelado. Reabrilo desde su legajo en Personas → Bajas en lugar de cargar uno nuevo",
     tooYoung: "Debe tener 16 años o más a la fecha de ingreso",
     futureBirthday: "La fecha de nacimiento no puede ser futura",
     invalidDocNumber: "Número de documento inválido",

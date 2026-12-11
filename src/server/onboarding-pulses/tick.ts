@@ -89,7 +89,12 @@ export async function runOnboardingTick(
           {
             organizationId: r.organization_id,
             employeeId: r.employee_id,
-            state: { phases: checklistFor(hire), hiddenStepIds: [], hiddenPhaseIds: [] },
+            // PL-07: the company template (null = built-in default in the company language).
+            state: {
+              phases: checklistFor(hire, r.template, r.locale),
+              hiddenStepIds: [],
+              hiddenPhaseIds: [],
+            },
           },
         ];
       });

@@ -37,7 +37,7 @@ function OnboardingHealthPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>{t("onboardingHealth.pageTitle")}</PageTitle>
         <div className="flex flex-wrap items-center gap-2">
-          <ModuleSettingsButton group="onboarding" hash="pulses" />
+          <ModuleSettingsButton group="onboarding" hash="pulses" section="pulses" />
           <Button asChild variant="ghost">
             <Link to="/dashboard/onboarding">
               <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />

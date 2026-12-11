@@ -16,7 +16,7 @@ import type {
 
 export type LifecycleLabel = "Activo" | "En proceso de baja" | "Baja" | "Próximo ingreso";
 export type ModalityLabel = "Presencial" | "Híbrido" | "Remoto";
-export type ExitTypeLabel = "Renuncia" | "Desvinculación";
+export type ExitTypeLabel = "Renuncia" | "Desvinculación" | "Ingreso cancelado";
 export type EmployeeGenderLabel = "Mujer" | "Hombre" | "No binario";
 
 export const LIFECYCLE_LABEL: Record<Lifecycle, LifecycleLabel> = {
@@ -35,6 +35,7 @@ export const MODALITY_LABEL: Record<WorkModality, ModalityLabel> = {
 export const EXIT_TYPE_LABEL: Record<ExitType, ExitTypeLabel> = {
   resignation: "Renuncia",
   termination: "Desvinculación",
+  hire_cancelled: "Ingreso cancelado",
 };
 
 export const CONTRACT_TYPE_LABEL: Record<ContractType, string> = {

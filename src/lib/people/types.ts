@@ -38,8 +38,11 @@ export type Gender = (typeof GENDERS)[number];
 export const DOCUMENT_TYPES = ["dni", "passport", "other"] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
-export const EXIT_TYPES = ["resignation", "termination"] as const;
+/** Every stored exit type; `hire_cancelled` marks a hire that never happened (PL-04). */
+export const EXIT_TYPES = ["resignation", "termination", "hire_cancelled"] as const;
 export type ExitType = (typeof EXIT_TYPES)[number];
+/** Exit types an offboarding may choose (a cancelled hire has its own action). */
+export const OFFBOARDING_EXIT_TYPES = ["resignation", "termination"] as const;
 
 export const EXIT_STATUSES = ["in_progress", "completed", "cancelled"] as const;
 export type ExitStatus = (typeof EXIT_STATUSES)[number];
@@ -74,6 +77,8 @@ export type LifecycleEventType =
   | "location_changed"
   | "manager_changed"
   | "buddy_changed"
+  | "hire_cancelled"
+  | "hire_reopened"
   | "profile_updated"
   | "sensitive_updated";
 
@@ -133,6 +138,11 @@ export type RosterRow = {
   exitReason: string | null;
   rehireEligible: boolean | null;
   exitStatus: ExitStatus | null;
+  /**
+   * PL-04: the hire was cancelled before it happened. Not an exit detail: every people viewer
+   * reads it (exitType is null without exit-detail access), so counts and events use this.
+   */
+  hireCancelled: boolean;
 };
 
 export type EmergencyContact = { name: string; relation: EmergencyRelation; phone: string };

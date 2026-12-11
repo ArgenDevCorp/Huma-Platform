@@ -66,6 +66,7 @@ export default {
   exitTypes: {
     resignation: "Renuncia",
     termination: "Desvinculación",
+    hireCancelled: "Ingreso cancelado",
   },
   modality: {
     onsite: "Presencial",
@@ -131,6 +132,12 @@ export default {
     exitStartedTitle: "Baja iniciada",
     exitStartedBodyWithDate: "{name} fue enviado al flujo de Offboarding. Fecha de egreso: {date}.",
     exitStartedBody: "{name} fue enviado al flujo de Offboarding.",
+    onboardingCompletedTitle: "Onboarding finalizado",
+    onboardingCompletedBody: "{name} terminó su onboarding y ya figura como activo.",
+    hireCancelledTitle: "Ingreso cancelado",
+    hireCancelledBody: "Se canceló el ingreso de {name}. El legajo queda en Bajas para auditoría.",
+    hireReopenedTitle: "Ingreso reabierto",
+    hireReopenedBody: "Se reabrió el ingreso de {name}. Vuelve a figurar como próximo ingreso.",
     exitCancelledTitle: "Baja cancelada",
     exitCancelledBody: "Se canceló la baja de {name}.",
     reactivatedTitle: "Colaborador reactivado",

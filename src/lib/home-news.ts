@@ -4,7 +4,7 @@
  */
 import type { Lang } from "@/lib/i18n";
 import { orgToday } from "@/lib/org-today";
-import { buildPayrollModel } from "@/lib/people/model";
+import { buildPayrollModel, isCancelledHire } from "@/lib/people/model";
 import type { AccessLevel, AppModule, ModuleAccess, RosterRow } from "@/lib/people/types";
 import type { CompanyEvent } from "@/lib/calendar/types";
 import { weeklyNews, type HolidayLite, type NewsCategory, type NewsItem } from "@/lib/weekly-news";
@@ -59,7 +59,8 @@ export function homeNews(input: {
       }))
     : [];
   const items = weeklyNews(
-    model.all,
+    // PL-04: a cancelled hire is neither a hire nor an exit of the week.
+    model.all.filter((p) => !isCancelledHire(p)),
     custom,
     onboardingIds,
     today,
@@ -67,4 +68,22 @@ export function homeNews(input: {
     allowed.has("holidays") ? (input.holidays ?? []) : [],
   ).filter((n) => allowed.has(n.category));
   return { today, items };
+}
+
+/**
+ * PL-13: what Inicio shows for the news query. A failed load with nothing cached is an error
+ * (with a retry), never "no hires / exits / events"; a failed background refetch keeps the
+ * data already shown.
+ */
+export type HomeNewsView =
+  | { state: "loading"; items: null }
+  | { state: "error"; items: null }
+  | { state: "ready"; items: NewsItem[] };
+
+export function homeNewsView(
+  data: { items: NewsItem[] } | undefined,
+  isError: boolean,
+): HomeNewsView {
+  if (data) return { state: "ready", items: data.items };
+  return isError ? { state: "error", items: null } : { state: "loading", items: null };
 }

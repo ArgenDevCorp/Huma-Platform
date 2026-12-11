@@ -1,20 +1,15 @@
 export default {
   meta: {
     title: "Ajustes",
-    description: "Idioma, logos y preferencias de tu espacio de trabajo en HUMA.",
+    description: "Configuración de la empresa y de cada módulo en HUMA.",
   },
   title: "AJUSTES",
   nav: {
     label: "Secciones de ajustes",
-    personal: "Personal",
     company: "Organización",
     modules: "Módulos",
   },
   groups: {
-    preferences: {
-      title: "Preferencias",
-      description: "Apariencia, idioma y orden del menú. Se guardan en este navegador.",
-    },
     company: {
       title: "Empresa",
       description:
@@ -43,7 +38,14 @@ export default {
     },
     onboarding: {
       title: "Onboarding",
-      description: "Kit de buddy y check-ins de onboarding.",
+      description:
+        "Checklists de onboarding y offboarding de la empresa, kit de buddy y check-ins de onboarding.",
+      offboardingOnly: "Checklist de offboarding de la empresa.",
+    },
+    surveys: {
+      title: "Encuestas",
+      description:
+        "Encuestas automáticas del ciclo de vida: la del primer mes de cada ingreso y la de salida.",
     },
     recruiting: {
       title: "Selección",
@@ -58,17 +60,76 @@ export default {
   configureModule: "Configurar {module}",
   onThisPage: "En esta página",
   retry: "Reintentar",
+  checklistTemplate: {
+    onboardingTitle: "Checklist de onboarding",
+    onboardingDescription:
+      "Fases y tareas con las que arranca el checklist de cada ingreso nuevo. Los días se cuentan desde la fecha de ingreso.",
+    offboardingTitle: "Checklist de offboarding",
+    offboardingDescription:
+      "Fases y tareas con las que arranca el checklist de cada baja nueva. Los días se cuentan desde el último día.",
+    default: "Plantilla predeterminada de HUMA",
+    custom: "Plantilla de la empresa",
+    onlyNew:
+      "Los cambios se aplican a los checklists nuevos; los que ya empezaron no se modifican.",
+    loading: "Cargando la plantilla…",
+    loadError: "No pudimos cargar la plantilla.",
+    retry: "Reintentar",
+    phaseTitle: "Fase",
+    phaseSubtitle: "Descripción",
+    phaseUp: "Subir la fase {name}",
+    phaseDown: "Bajar la fase {name}",
+    phaseDelete: "Eliminar la fase {name}",
+    noSteps: "Esta fase no tiene tareas.",
+    stepTitle: "Tarea",
+    owner: "Responsable",
+    offset: "Día",
+    offsetValue: "Día {day}",
+    offsetOnboarding:
+      "Día: 0 es la fecha de ingreso; un número negativo es antes (por ejemplo, -3 = tres días antes) y uno positivo, después.",
+    offsetOffboarding:
+      "Día: 0 es el último día; un número negativo es antes (por ejemplo, -14 = dos semanas antes) y uno positivo, después.",
+    buddy: "Buddy",
+    stepUp: "Subir la tarea {name}",
+    stepDown: "Bajar la tarea {name}",
+    stepDelete: "Eliminar la tarea {name}",
+    addStep: "Agregar tarea",
+    addPhase: "Agregar fase",
+    save: "Guardar cambios",
+    discard: "Descartar cambios",
+    reset: "Restaurar la predeterminada",
+    summary: "{phases} fases · {steps} tareas",
+    saved: "Guardaste la plantilla. Se usa en los checklists nuevos.",
+    stale: "Alguien más cambió la plantilla. Cargamos la versión actual.",
+    resetTitle: "¿Volver a la plantilla predeterminada?",
+    resetBody:
+      "Se borra la plantilla de la empresa y los checklists nuevos vuelven a usar la de HUMA. Los checklists que ya empezaron no cambian.",
+    resetCancel: "Cancelar",
+    resetConfirm: "Restaurar",
+    resetDone: "Volviste a la plantilla predeterminada.",
+    errors: {
+      noPhases: "La plantilla necesita al menos una fase.",
+      tooManyPhases: "La plantilla puede tener hasta 20 fases.",
+      phaseTitle: "Cada fase necesita un nombre (hasta 120 caracteres).",
+      phaseSubtitle: "La descripción de una fase puede tener hasta 200 caracteres.",
+      phaseId: "Hay fases repetidas. Recargá la página.",
+      tooManySteps: "Cada fase puede tener hasta 50 tareas y la plantilla, hasta 200.",
+      stepTitle: "Cada tarea necesita un nombre (hasta 200 caracteres).",
+      stepOwner: "Cada tarea necesita un responsable (hasta 120 caracteres).",
+      stepOffset: "El día de cada tarea tiene que ser un número entero entre -365 y 730.",
+      stepId: "Hay tareas repetidas. Recargá la página.",
+      automation: "Hay una automatización inválida. Recargá la página.",
+      assignee: "Solo las tareas de onboarding pueden asignarse al buddy.",
+    },
+  },
   readOnly: {
     absences: "Solo lectura: para cambiar estos ajustes necesitás permiso de edición en Ausencias.",
     onboarding:
       "Solo lectura: para cambiar estos ajustes necesitás permiso de edición en Onboarding.",
+    offboarding:
+      "Solo lectura: para cambiar este checklist necesitás permiso de edición en Offboarding.",
     holidays:
       "Solo lectura: para cambiar los feriados necesitás permiso de edición en Calendarios o en Ausencias.",
-  },
-  preferences: {
-    securityHint:
-      "La contraseña, la verificación en dos pasos, las passkeys y las sesiones abiertas están en",
-    securityLink: "Mi cuenta",
+    surveys: "Solo lectura: para cambiar estos ajustes necesitás permiso de edición en Encuestas.",
   },
   menuItems: {
     people: "Personas",
@@ -107,7 +168,6 @@ export default {
       "Arrastrá los ítems para reordenar el menú lateral y usá el interruptor para mostrar u ocultar cada sección.",
     enableSection: "Activar sección",
     disableSection: "Desactivar sección",
-    alwaysVisible: "Siempre visible",
     restoreOrder: "Restaurar orden",
   },
   company: {
@@ -128,8 +188,6 @@ export default {
       "Este logo será utilizado en documentos oficiales y exportaciones generadas desde HUMA, como reportes, resúmenes inteligentes y archivos PDF. Recomendamos subir una imagen PNG con fondo transparente de aproximadamente 260 × 80 px y un tamaño máximo de 1 MB.",
   },
   sections: {
-    account: "Mi cuenta",
-    accountDescription: "Preferencias personales guardadas en este navegador.",
     company: "Empresa",
     companyDescription:
       "Datos de la empresa que ven todos los miembros. Solo propietarios y administradores pueden cambiarlos.",

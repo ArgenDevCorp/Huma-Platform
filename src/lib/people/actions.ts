@@ -8,6 +8,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
   cancelExitFn,
+  cancelHireFn,
+  reopenCancelledHireFn,
   completeOffboardingFn,
   completeOnboardingFn,
   deleteDraftFn,
@@ -79,7 +81,23 @@ export function usePeopleActions() {
           () => startOnboardingFn(byId(person)),
           () => notify.onboardingStarted(person.name),
         ),
-      completeOnboarding: (person: PersonRef) => run(() => completeOnboardingFn(byId(person))),
+      completeOnboarding: (person: PersonRef) =>
+        run(
+          () => completeOnboardingFn(byId(person)),
+          () => notify.onboardingCompleted(person.name),
+        ),
+      /** PL-04: soft cancel of a hire that never happened (kept for audit). */
+      cancelHire: (person: PersonRef, reason: string) =>
+        run(
+          () => cancelHireFn({ data: { employeeId: person.id, reason } }),
+          () => notify.hireCancelled(person.name),
+        ),
+      /** PL-04: undoes a cancelled hire (back to an upcoming hire). */
+      reopenHire: (person: PersonRef) =>
+        run(
+          () => reopenCancelledHireFn(byId(person)),
+          () => notify.hireReopened(person.name),
+        ),
       startOffboarding: (person: PersonRef, details: OffboardingDetails) =>
         run(
           () => startOffboardingFn({ data: { employeeId: person.id, ...details } }),

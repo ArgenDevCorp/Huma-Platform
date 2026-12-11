@@ -25,6 +25,8 @@ export type PayrollPerson = Employee & {
   exitType: string;
   rehireable: boolean | null;
   lifecycle: LifecycleLabel;
+  /** PL-04: see RosterRow.hireCancelled (readable without exit-detail access). */
+  hireCancelled: boolean;
 };
 
 /** Accepts DD/MM/YYYY (old demo data) and returns ISO; ISO passes through. */
@@ -38,7 +40,8 @@ export function deriveLifecycle(
   row: Pick<RosterRow, "exitDate" | "hireDate" | "stage">,
   today: string,
 ): Lifecycle {
-  if (row.exitDate) return row.exitDate > today ? "leaving" : "exited";
+  // PL-04: a cancelled hire is exited at once, although its exit date is the future hire date.
+  if (row.exitDate) return row.stage === "exited" || row.exitDate <= today ? "exited" : "leaving";
   if (row.hireDate > today && row.stage !== "active") return "upcoming";
   return "active";
 }
@@ -66,15 +69,37 @@ export function toPayrollPerson(row: RosterRow, today: string): PayrollPerson {
     personalEmail: row.personalEmail ?? "",
     exitDate: row.exitDate ?? "",
     reason: row.exitReason ?? "",
-    exitType: row.exitType ? EXIT_TYPE_LABEL[row.exitType] : "—",
+    // A cancelled hire is not an exit detail, so it is labelled even when exitType is redacted.
+    exitType: row.hireCancelled
+      ? EXIT_TYPE_LABEL.hire_cancelled
+      : row.exitType
+        ? EXIT_TYPE_LABEL[row.exitType]
+        : "—",
     rehireable: row.rehireEligible,
     lifecycle,
+    hireCancelled: row.hireCancelled,
   };
 }
 
-/** In the Onboarding screen's list (design rule 1.6): stage onboarding or upcoming hire. */
+/**
+ * In the Onboarding screen's list (design rule 1.6): stage onboarding or upcoming hire. PL-02:
+ * stage upcoming_hire stays listed after its hire date ("Ingreso sin onboarding iniciado"),
+ * since nothing moves it to active on its own.
+ */
 export const inOnboardingList = (p: Pick<PayrollPerson, "stage" | "lifecycle">) =>
-  p.stage === "onboarding" || p.lifecycle === "Próximo ingreso";
+  p.stage === "onboarding" || p.stage === "upcoming_hire" || p.lifecycle === "Próximo ingreso";
+
+/** PL-02: the hire date arrived but nobody started the onboarding. */
+export const onboardingNotStarted = (
+  p: Pick<PayrollPerson, "stage" | "joined">,
+  today: string,
+): boolean => p.stage === "upcoming_hire" && p.joined <= today;
+
+/**
+ * PL-04: a hire that was cancelled before it happened (kept for audit, never counted). Keyed on
+ * the roster flag, not on exitType, which is null for viewers without exit details.
+ */
+export const isCancelledHire = (p: Pick<PayrollPerson, "hireCancelled">) => p.hireCancelled;
 
 /** In the Offboarding screen's list (rule 1.6): an exit date, and leaving or stage offboarding. */
 export const inOffboardingList = (
@@ -112,7 +137,7 @@ export function buildPayrollModel(rows: readonly RosterRow[], today: string) {
   );
   const upcoming = all.filter((p) => p.lifecycle === "Próximo ingreso" && p.stage !== "onboarding");
   const leaving = all.filter((p) => p.exitDate);
-  const historical = all.filter((p) => p.lifecycle !== "Próximo ingreso");
+  const historical = all.filter((p) => p.lifecycle !== "Próximo ingreso" && !isCancelledHire(p));
   // Headcount change versus the same day of the previous month.
   const monthAgo = new Date(`${today}T12:00:00Z`);
   monthAgo.setUTCMonth(monthAgo.getUTCMonth() - 1);
@@ -125,7 +150,7 @@ export function buildPayrollModel(rows: readonly RosterRow[], today: string) {
     historical,
     counts: {
       active: active.length,
-      exits: leaving.filter((p) => p.lifecycle === "Baja").length,
+      exits: leaving.filter((p) => p.lifecycle === "Baja" && !isCancelledHire(p)).length,
       historical: historical.length,
       delta: active.length - activeMonthAgo,
     },

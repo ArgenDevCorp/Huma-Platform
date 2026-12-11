@@ -1,20 +1,15 @@
 export default {
   meta: {
     title: "Settings",
-    description: "Language, logos and preferences for your HUMA workspace.",
+    description: "Settings of the company and of each module in HUMA.",
   },
   title: "SETTINGS",
   nav: {
     label: "Settings sections",
-    personal: "Personal",
     company: "Organization",
     modules: "Modules",
   },
   groups: {
-    preferences: {
-      title: "Preferences",
-      description: "Appearance, language and menu order. Saved in this browser.",
-    },
     company: {
       title: "Company",
       description:
@@ -42,7 +37,14 @@ export default {
     },
     onboarding: {
       title: "Onboarding",
-      description: "Buddy kit and onboarding check-ins.",
+      description:
+        "The company's onboarding and offboarding checklists, buddy kit and onboarding check-ins.",
+      offboardingOnly: "The company's offboarding checklist.",
+    },
+    surveys: {
+      title: "Surveys",
+      description:
+        "Automatic lifecycle surveys: each new hire's first-month survey and the exit survey.",
     },
     recruiting: {
       title: "Recruiting",
@@ -57,14 +59,72 @@ export default {
   configureModule: "Configure {module}",
   onThisPage: "On this page",
   retry: "Retry",
+  checklistTemplate: {
+    onboardingTitle: "Onboarding checklist",
+    onboardingDescription:
+      "Phases and tasks every new hire's checklist starts with. Days count from the start date.",
+    offboardingTitle: "Offboarding checklist",
+    offboardingDescription:
+      "Phases and tasks every new exit's checklist starts with. Days count from the last day.",
+    default: "HUMA default template",
+    custom: "Company template",
+    onlyNew: "Changes apply to new checklists; the ones already started do not change.",
+    loading: "Loading the template…",
+    loadError: "We could not load the template.",
+    retry: "Retry",
+    phaseTitle: "Phase",
+    phaseSubtitle: "Description",
+    phaseUp: "Move phase {name} up",
+    phaseDown: "Move phase {name} down",
+    phaseDelete: "Delete phase {name}",
+    noSteps: "This phase has no tasks.",
+    stepTitle: "Task",
+    owner: "Owner",
+    offset: "Day",
+    offsetValue: "Day {day}",
+    offsetOnboarding:
+      "Day: 0 is the start date; a negative number is before (for example, -3 = three days before) and a positive one, after.",
+    offsetOffboarding:
+      "Day: 0 is the last day; a negative number is before (for example, -14 = two weeks before) and a positive one, after.",
+    buddy: "Buddy",
+    stepUp: "Move task {name} up",
+    stepDown: "Move task {name} down",
+    stepDelete: "Delete task {name}",
+    addStep: "Add task",
+    addPhase: "Add phase",
+    save: "Save changes",
+    discard: "Discard changes",
+    reset: "Restore the default",
+    summary: "{phases} phases · {steps} tasks",
+    saved: "Template saved. New checklists use it.",
+    stale: "Someone else changed the template. We loaded the current version.",
+    resetTitle: "Go back to the default template?",
+    resetBody:
+      "The company template is deleted and new checklists use the HUMA one again. Checklists already started do not change.",
+    resetCancel: "Cancel",
+    resetConfirm: "Restore",
+    resetDone: "You went back to the default template.",
+    errors: {
+      noPhases: "The template needs at least one phase.",
+      tooManyPhases: "The template can have up to 20 phases.",
+      phaseTitle: "Every phase needs a name (up to 120 characters).",
+      phaseSubtitle: "A phase description can have up to 200 characters.",
+      phaseId: "There are repeated phases. Reload the page.",
+      tooManySteps: "Each phase can have up to 50 tasks and the template up to 200.",
+      stepTitle: "Every task needs a name (up to 200 characters).",
+      stepOwner: "Every task needs an owner (up to 120 characters).",
+      stepOffset: "Each task's day must be a whole number between -365 and 730.",
+      stepId: "There are repeated tasks. Reload the page.",
+      automation: "There is an invalid automation. Reload the page.",
+      assignee: "Only onboarding tasks can be assigned to the buddy.",
+    },
+  },
   readOnly: {
     absences: "Read only: changing these settings requires edit access to Absences.",
     onboarding: "Read only: changing these settings requires edit access to Onboarding.",
+    offboarding: "Read only: changing this checklist requires edit access to Offboarding.",
     holidays: "Read only: changing holidays requires edit access to Calendars or Absences.",
-  },
-  preferences: {
-    securityHint: "Your password, two-step verification, passkeys and open sessions are in",
-    securityLink: "My account",
+    surveys: "Read only: changing these settings requires edit access to Surveys.",
   },
   menuItems: {
     people: "People",
@@ -103,7 +163,6 @@ export default {
       "Drag items to reorder the sidebar and use the switch to show or hide each section.",
     enableSection: "Enable section",
     disableSection: "Disable section",
-    alwaysVisible: "Always shown",
     restoreOrder: "Restore default order",
   },
   company: {
@@ -124,8 +183,6 @@ export default {
       "This logo will be used in official documents and exports generated from HUMA, such as reports, intelligent summaries and PDF files. We recommend a PNG image with a transparent background, around 260 × 80 px and up to 1 MB.",
   },
   sections: {
-    account: "My account",
-    accountDescription: "Personal preferences saved in this browser.",
     company: "Company",
     companyDescription:
       "Company details every member sees. Only owners and admins can change them.",
