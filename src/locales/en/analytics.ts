@@ -152,7 +152,6 @@ export default {
     area: "Department",
     allAreas: "All departments",
     filterByPeriod: "Filter by period",
-    periodLabel: "Period",
     custom: "Custom",
     customYear: "—",
     apply: "Apply",
@@ -410,9 +409,10 @@ export default {
     button: "How it is calculated: {title}",
     heading: "Where does it come from?",
     deltaPeriod:
-      "Changes: against the previous period of the same number of days (right before “from”) and against the same dates of the previous year. When the comparison value is 0, the change shows 0.",
+      "Changes: against the previous period of the same number of days (right before “from”) and against the same dates of the previous year.",
     deltaPoint:
-      "Changes: against the value one month and one year before the last day of the period. When the comparison value is 0, the change shows 0.",
+      "Changes: against the value one month and one year before the last day of the period.",
+    deltaZero: "The change is a percentage: when the comparison value is 0, it shows 0.",
     qGrowing:
       "Hires minus exits in the period. The sentence compares the headcount on the last day of the period with the one a year earlier.",
     qLeaving:

@@ -57,23 +57,31 @@ export function ChartCard({
 }: Props) {
   const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
 
   const getSvg = () =>
     ref.current?.querySelector("svg.recharts-surface, svg") as SVGSVGElement | null;
 
   /**
    * Standalone markup of the chart: the theme variables it uses on screen are replaced by their
-   * current values (a downloaded file has no stylesheet), data labels included.
+   * light-theme values (a downloaded file has no stylesheet and goes on a white background, also
+   * from the dark theme: the brand colors of the bars are made for it), data labels included.
    */
   const serialize = (svg: SVGSVGElement) => {
     const clone = svg.cloneNode(true) as SVGSVGElement;
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    const styles = getComputedStyle(svg);
-    clone.setAttribute("font-family", styles.fontFamily);
-    return inlineCssVars(new XMLSerializer().serializeToString(clone), (name) =>
-      styles.getPropertyValue(name),
-    );
+    const html = document.documentElement;
+    const dark = html.classList.contains("dark");
+    // Synchronous: styles are recomputed and restored before the next paint (no flicker).
+    if (dark) html.classList.remove("dark");
+    try {
+      const styles = getComputedStyle(svg);
+      clone.setAttribute("font-family", styles.fontFamily);
+      return inlineCssVars(new XMLSerializer().serializeToString(clone), (name) =>
+        styles.getPropertyValue(name),
+      );
+    } finally {
+      if (dark) html.classList.add("dark");
+    }
   };
 
   const downloadSVG = () => {
@@ -90,10 +98,6 @@ export function ChartCard({
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
     const str = serialize(svg);
-    // Same background as the card, so the labels keep their contrast in the dark theme too.
-    const background = cardRef.current
-      ? getComputedStyle(cardRef.current).backgroundColor
-      : "#ffffff";
     const img = new Image();
     const blob = new Blob([str], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -103,7 +107,7 @@ export function ChartCard({
       canvas.width = rect.width * scale;
       canvas.height = rect.height * scale;
       const ctx = canvas.getContext("2d")!;
-      ctx.fillStyle = background;
+      ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       canvas.toBlob((b) => b && download(`${filename}.png`, b), "image/png");
@@ -118,7 +122,7 @@ export function ChartCard({
   };
 
   return (
-    <Card ref={cardRef} className={`p-5 break-inside-avoid ${className ?? ""}`}>
+    <Card className={`p-5 break-inside-avoid ${className ?? ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1">

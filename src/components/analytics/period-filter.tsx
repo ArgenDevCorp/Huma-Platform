@@ -14,6 +14,7 @@ import {
   PERIOD_PRESETS,
   activePreset,
   isValidPeriod,
+  nextRangeDraft,
   presetRange,
   type PeriodRange,
 } from "@/lib/analytics/period";
@@ -67,13 +68,15 @@ export function PeriodFilter({
 
   return (
     <div className="flex flex-col gap-1">
-      <Label className="text-xs text-muted-foreground">{t("analytics.filters.periodLabel")}</Label>
+      <Label className="text-xs text-muted-foreground">
+        {t("analytics.filters.filterByPeriod")}
+      </Label>
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
             className="w-full justify-start gap-2 text-left font-normal sm:w-auto"
-            aria-label={`${t("analytics.filters.filterByPeriod")}: ${fmt(value.from)} – ${fmt(value.to)}`}
+            aria-label={`${t("analytics.filters.filterByPeriod")}: ${preset ? `${t(`analytics.filters.presets.${preset}`)}, ` : ""}${fmt(value.from)} – ${fmt(value.to)}`}
           >
             <CalendarIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="truncate">
@@ -128,12 +131,9 @@ export function PeriodFilter({
                 selected={selected}
                 month={month}
                 onMonthChange={setMonth}
-                onSelect={(r) =>
-                  setDraft({
-                    from: r?.from ? toIso(r.from) : undefined,
-                    to: r?.to ? toIso(r.to) : undefined,
-                  })
-                }
+                // Our own click rule (nextRangeDraft) instead of the picker's: a click on a
+                // complete range starts a new one.
+                onSelect={(_r, clicked) => setDraft((d) => nextRangeDraft(d, toIso(clicked)))}
                 captionLayout="dropdown"
                 startMonth={new Date(FIRST_PERIOD_YEAR, 0, 1)}
                 endMonth={toDate(today)}

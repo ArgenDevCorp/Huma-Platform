@@ -152,7 +152,6 @@ export default {
     area: "Área",
     allAreas: "Todas las áreas",
     filterByPeriod: "Filtrar por período",
-    periodLabel: "Período",
     custom: "Personalizado",
     customYear: "—",
     apply: "Aplicar",
@@ -411,9 +410,10 @@ export default {
     button: "Cómo se calcula: {title}",
     heading: "¿De dónde sale?",
     deltaPeriod:
-      "Variaciones: contra el período anterior de la misma cantidad de días (justo antes de “desde”) y contra las mismas fechas del año anterior. Si el valor de comparación es 0, la variación se muestra en 0.",
+      "Variaciones: contra el período anterior de la misma cantidad de días (justo antes de “desde”) y contra las mismas fechas del año anterior.",
     deltaPoint:
-      "Variaciones: contra el valor de un mes antes y de un año antes del último día del período. Si el valor de comparación es 0, la variación se muestra en 0.",
+      "Variaciones: contra el valor de un mes antes y de un año antes del último día del período.",
+    deltaZero: "La variación es un porcentaje: si el valor de comparación es 0, se muestra en 0.",
     qGrowing:
       "Ingresos menos bajas del período. La frase compara la nómina al último día del período con la de un año antes.",
     qLeaving:

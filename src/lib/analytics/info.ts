@@ -57,10 +57,15 @@ export type AnalyticsInfoId = (typeof ANALYTICS_INFO_IDS)[number];
 
 export const infoKey = (id: AnalyticsInfoId) => `analytics.info.${id}`;
 
+/** KPIs whose changes are percentages (`pctChange` in people.ts: 0 when the base is 0). */
+const PCT_CHANGE_KPIS = new Set(["payroll", "hires", "exits", "tenure", "toExit"]);
+
 /**
  * Explanation keys of a period KPI: its own text plus how its two changes are computed. The
  * headcount and tenure compare points in time (one month / one year before the last day); the
  * rest compare the previous period of the same length and the same dates a year earlier.
+ * Turnover and onboarding change in percentage points and the net change in people (plain
+ * differences), so only the percentage ones carry the "base 0 shows 0" note.
  */
 export function kpiInfoKeys(key: string): string[] {
   const id = `kpi${key.charAt(0).toUpperCase()}${key.slice(1)}` as AnalyticsInfoId;
@@ -68,5 +73,5 @@ export function kpiInfoKeys(key: string): string[] {
     key === "payroll" || key === "tenure"
       ? "analytics.info.deltaPoint"
       : "analytics.info.deltaPeriod";
-  return [infoKey(id), delta];
+  return [infoKey(id), delta, ...(PCT_CHANGE_KPIS.has(key) ? ["analytics.info.deltaZero"] : [])];
 }

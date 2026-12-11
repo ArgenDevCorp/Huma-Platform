@@ -7,6 +7,7 @@ import {
   monthYearOf,
   monthYearRange,
   periodYears,
+  nextRangeDraft,
   presetRange,
   rangeForSelects,
 } from "./period";
@@ -115,5 +116,30 @@ describe("month / year selects", () => {
     expect(years[0]).toBe(2026);
     expect(years.at(-1)).toBe(2019);
     expect(years).toHaveLength(8);
+  });
+});
+
+describe("nextRangeDraft", () => {
+  it("starts a new range when the current one is complete", () => {
+    expect(nextRangeDraft({ from: "2026-01-01", to: TODAY }, "2026-06-01")).toEqual({
+      from: "2026-06-01",
+      to: undefined,
+    });
+    expect(nextRangeDraft({}, "2026-06-01")).toEqual({ from: "2026-06-01", to: undefined });
+  });
+
+  it("closes the range with the second click, in either order", () => {
+    expect(nextRangeDraft({ from: "2026-06-01" }, "2026-08-31")).toEqual({
+      from: "2026-06-01",
+      to: "2026-08-31",
+    });
+    expect(nextRangeDraft({ from: "2026-06-01" }, "2026-03-15")).toEqual({
+      from: "2026-03-15",
+      to: "2026-06-01",
+    });
+    expect(nextRangeDraft({ from: "2026-06-01" }, "2026-06-01")).toEqual({
+      from: "2026-06-01",
+      to: "2026-06-01",
+    });
   });
 });

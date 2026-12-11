@@ -130,3 +130,14 @@ export function rangeForSelects(year: number, month: MonthValue, today: string):
     presetRange("thisYear", today)
   );
 }
+
+/**
+ * Range calendar click: the first click starts a range, the second closes it (in either order),
+ * and a click on a complete range starts a new one, so the first day can always be moved.
+ */
+export function nextRangeDraft(draft: Partial<PeriodRange>, clicked: string): Partial<PeriodRange> {
+  if (!draft.from || draft.to) return { from: clicked, to: undefined };
+  return clicked < draft.from
+    ? { from: clicked, to: draft.from }
+    : { from: draft.from, to: clicked };
+}
