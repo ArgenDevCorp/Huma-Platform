@@ -13,6 +13,7 @@ export const SETTINGS_GROUP_IDS = [
   "structure",
   "calendar",
   "notifications",
+  "portal",
   "absences",
   "onboarding",
   "surveys",
@@ -35,12 +36,14 @@ export type SettingsSectionId =
   | "agreements"
   | "automations"
   | "leaderAlerts"
+  | "portalDirectory"
   | "absenceTypes"
   | "absenceRequests"
   | "coverage"
   | "buddyKit"
   | "pulses"
   | "onboardingChecklist"
+  | "onboardingTaskMail"
   | "offboardingChecklist"
   | "surveysLifecycle"
   | "recruiting";
@@ -54,6 +57,8 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
   { id: "structure", nav: "company", sections: ["structure"] },
   { id: "calendar", nav: "company", sections: ["holidays", "agreements"] },
   { id: "notifications", nav: "company", sections: ["automations", "leaderAlerts"] },
+  // Employee portal: directory fields and the calendar's absences (owner/admin).
+  { id: "portal", nav: "company", sections: ["portalDirectory"] },
   {
     id: "absences",
     nav: "modules",
@@ -64,7 +69,13 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
   {
     id: "onboarding",
     nav: "modules",
-    sections: ["onboardingChecklist", "buddyKit", "pulses", "offboardingChecklist"],
+    sections: [
+      "onboardingChecklist",
+      "onboardingTaskMail",
+      "buddyKit",
+      "pulses",
+      "offboardingChecklist",
+    ],
   },
   { id: "surveys", nav: "modules", sections: ["surveysLifecycle"] },
   { id: "recruiting", nav: "modules", sections: ["recruiting"] },
@@ -112,12 +123,15 @@ export function settingsSections({
     // Automation rows: owner/admin; the preboarding notice opt-in: anyone with onboarding view.
     automations: gate(isOrgAdmin || onboarding, isOrgAdmin),
     leaderAlerts: gate(isOrgAdmin, isOrgAdmin),
+    portalDirectory: gate(isOrgAdmin, isOrgAdmin),
     absenceTypes: gate(absences, access.absences === "edit"),
     absenceRequests: gate(absences, access.absences === "edit"),
     coverage: gate(absences, access.absences === "edit"),
     buddyKit: gate(onboarding, access.onboarding === "edit"),
     pulses: gate(onboarding, access.onboarding === "edit"),
     onboardingChecklist: gate(onboarding, access.onboarding === "edit"),
+    // Mail to the responsible of an onboarding task: an email automation (owner/admin edit).
+    onboardingTaskMail: gate(onboarding, isOrgAdmin),
     offboardingChecklist: gate(access.offboarding !== "none", access.offboarding === "edit"),
     // OPS-11: the automatic onboarding and exit surveys (same rights as the server functions).
     surveysLifecycle: gate(access.surveys !== "none", access.surveys === "edit"),

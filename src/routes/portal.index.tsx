@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/button";
 import { usePortalOverview } from "@/lib/absence-requests/hooks";
 import type { PortalOverview } from "@/lib/absence-requests/types";
 import { useT } from "@/lib/i18n";
-import { usePortalMe } from "@/lib/portal/hooks";
+import { usePortalMe, usePortalTasks } from "@/lib/portal/hooks";
 import { BalanceGrid } from "@/components/portal/balance-grid";
+import { PostCard } from "@/components/news/post-card";
+import { usePortalPosts } from "@/lib/directory/hooks";
 
 export const Route = createFileRoute("/portal/")({
   component: PortalHome,
@@ -18,6 +20,8 @@ function PortalHome() {
   const me = usePortalMe(orgId);
   const year = new Date().getFullYear();
   const overview = usePortalOverview(orgId, year);
+  const tasks = usePortalTasks(orgId);
+  const taskCount = tasks.data?.length ?? 0;
 
   if (me.isPending) return <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>;
   if (me.isError || !me.data) {
@@ -38,6 +42,7 @@ function PortalHome() {
   return (
     <section className="space-y-4">
       <h1 className="text-2xl">{t("portal.home.hello", { name: data.firstName })}</h1>
+      <PortalNews orgId={orgId} />
       <div className="rounded-md border border-border bg-card p-4 text-sm">
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {data.position ? (
@@ -64,6 +69,14 @@ function PortalHome() {
           </div>
         </dl>
       </div>
+      {taskCount > 0 && (
+        <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <p>{t("portal.tasks.homeCount", { count: taskCount })}</p>
+          <Button asChild size="sm">
+            <Link to="/portal/tasks">{t("portal.tasks.homeLink")}</Link>
+          </Button>
+        </div>
+      )}
       {overview.isPending ? (
         <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>
       ) : overview.isError || !overview.data ? (
@@ -80,6 +93,37 @@ function PortalHome() {
       ) : (
         <AbsencesCard overview={overview.data} />
       )}
+    </section>
+  );
+}
+
+/** Published company news (pinned first); hidden while there is none. */
+function PortalNews({ orgId }: { orgId: string }) {
+  const { t } = useT();
+  const posts = usePortalPosts(orgId);
+  if (posts.isPending || (posts.data && posts.data.length === 0)) return null;
+  if (posts.isError || !posts.data) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("directory.errors.load")}{" "}
+        <button
+          type="button"
+          className="font-semibold text-primary hover:underline"
+          onClick={() => void posts.refetch()}
+        >
+          {t("directory.errors.retry")}
+        </button>
+      </p>
+    );
+  }
+  return (
+    <section aria-labelledby="portal-news" className="space-y-3">
+      <h2 id="portal-news" className="text-lg font-semibold">
+        {t("directory.news.title")}
+      </h2>
+      {posts.data.map((p) => (
+        <PostCard key={p.id} post={p} />
+      ))}
     </section>
   );
 }

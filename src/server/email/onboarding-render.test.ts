@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   isOnboardingHrContext,
   isOnboardingPulseContext,
+  isOnboardingTaskContext,
   mergeOnboardingHrVars,
   mergeOnboardingPulseVars,
+  mergeOnboardingTaskVars,
 } from "./onboarding-render";
 
 describe("onboarding render vars", () => {
@@ -53,5 +55,38 @@ describe("onboarding render vars", () => {
     const p = out.params as { counts: Record<string, number>; items: unknown[] };
     expect(p.counts).toEqual({ checkIn: 2, overdue: 1, noBuddy: 0 });
     expect(p.items).toEqual([{ name: "Ana Pérez", reason: "check_in" }]);
+  });
+
+  it("task mail: hire name and tasks only, malformed tasks dropped", () => {
+    expect(isOnboardingTaskContext({ kind: "onboarding_task_assigned" })).toBe(true);
+    expect(isOnboardingTaskContext({ kind: "onboarding_digest" })).toBe(false);
+    const out = mergeOnboardingTaskVars(
+      { kind: "onboarding_task_assigned", params: { employeeId: "h1", stepIds: [1] } },
+      {
+        params: {
+          newHire: { firstName: "Hugo", lastName: "Nuevo", hireDate: "2026-03-09", salary: 1 },
+          tasks: [
+            { title: "Notebook", due: "2026-03-08" },
+            { title: "" },
+            "x",
+            { title: "Slack", due: "bad" },
+          ],
+          answers: "x",
+        },
+      },
+    );
+    const p = out.params as Record<string, unknown>;
+    expect(p.employeeId).toBe("h1");
+    expect(p.newHire).toEqual({ firstName: "Hugo", lastName: "Nuevo", hireDate: "2026-03-09" });
+    expect(p.tasks).toEqual([
+      { title: "Notebook", due: "2026-03-08" },
+      { title: "Slack", due: "" },
+    ]);
+    expect(p).not.toHaveProperty("answers");
+    expect(
+      mergeOnboardingTaskVars({ kind: "onboarding_task_assigned" }, null).params,
+    ).toMatchObject({
+      tasks: [],
+    });
   });
 });

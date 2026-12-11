@@ -29,6 +29,7 @@ import { Route as DashboardAdminRouteImport } from './routes/dashboard.admin'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardCalendarRouteImport } from './routes/dashboard.calendar'
 import { Route as DashboardDocumentsRouteImport } from './routes/dashboard.documents'
+import { Route as DashboardNewsRouteImport } from './routes/dashboard.news'
 import { Route as DashboardNotificationsRouteImport } from './routes/dashboard.notifications'
 import { Route as DashboardOffboardingRouteImport } from './routes/dashboard.offboarding'
 import { Route as DashboardOnboardingRouteImport } from './routes/dashboard.onboarding'
@@ -43,7 +44,11 @@ import { Route as DashboardTemplatesRouteImport } from './routes/dashboard.templ
 import { Route as KTokenRouteImport } from './routes/k.$token'
 import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
+import { Route as PortalCalendarRouteImport } from './routes/portal.calendar'
+import { Route as PortalDirectoryRouteImport } from './routes/portal.directory'
+import { Route as PortalProfileRouteImport } from './routes/portal.profile'
 import { Route as PortalRequestsRouteImport } from './routes/portal.requests'
+import { Route as PortalTasksRouteImport } from './routes/portal.tasks'
 import { Route as PortalTeamRouteImport } from './routes/portal.team'
 import { Route as PreboardingTokenRouteImport } from './routes/preboarding.$token'
 import { Route as RTokenRouteImport } from './routes/r.$token'
@@ -71,6 +76,7 @@ import { Route as DashboardSettingsCalendarRouteImport } from './routes/dashboar
 import { Route as DashboardSettingsCompanyRouteImport } from './routes/dashboard.settings.company'
 import { Route as DashboardSettingsNotificationsRouteImport } from './routes/dashboard.settings.notifications'
 import { Route as DashboardSettingsOnboardingRouteImport } from './routes/dashboard.settings.onboarding'
+import { Route as DashboardSettingsPortalRouteImport } from './routes/dashboard.settings.portal'
 import { Route as DashboardSettingsPreferencesRouteImport } from './routes/dashboard.settings.preferences'
 import { Route as DashboardSettingsRecruitingRouteImport } from './routes/dashboard.settings.recruiting'
 import { Route as DashboardSettingsStructureRouteImport } from './routes/dashboard.settings.structure'
@@ -188,6 +194,11 @@ const DashboardDocumentsRoute = DashboardDocumentsRouteImport.update({
   path: '/documents',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardNewsRoute = DashboardNewsRouteImport.update({
+  id: '/news',
+  path: '/news',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardNotificationsRoute = DashboardNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
@@ -259,9 +270,29 @@ const PortalIndexRoute = PortalIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PortalRoute,
 } as any)
+const PortalCalendarRoute = PortalCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalDirectoryRoute = PortalDirectoryRouteImport.update({
+  id: '/directory',
+  path: '/directory',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalProfileRoute = PortalProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalRequestsRoute = PortalRequestsRouteImport.update({
   id: '/requests',
   path: '/requests',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalTasksRoute = PortalTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
   getParentRoute: () => PortalRoute,
 } as any)
 const PortalTeamRoute = PortalTeamRouteImport.update({
@@ -410,6 +441,11 @@ const DashboardSettingsOnboardingRoute =
     path: '/onboarding',
     getParentRoute: () => DashboardSettingsRoute,
   } as any)
+const DashboardSettingsPortalRoute = DashboardSettingsPortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
+  getParentRoute: () => DashboardSettingsRoute,
+} as any)
 const DashboardSettingsPreferencesRoute =
   DashboardSettingsPreferencesRouteImport.update({
     id: '/preferences',
@@ -526,6 +562,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
   '/dashboard/documents': typeof DashboardDocumentsRoute
+  '/dashboard/news': typeof DashboardNewsRoute
   '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
@@ -539,7 +576,11 @@ export interface FileRoutesByFullPath {
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
   '/p/$token': typeof PTokenRoute
+  '/portal/calendar': typeof PortalCalendarRoute
+  '/portal/directory': typeof PortalDirectoryRoute
+  '/portal/profile': typeof PortalProfileRoute
   '/portal/requests': typeof PortalRequestsRoute
+  '/portal/tasks': typeof PortalTasksRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
   '/r/$token': typeof RTokenRoute
@@ -564,6 +605,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings/company': typeof DashboardSettingsCompanyRoute
   '/dashboard/settings/notifications': typeof DashboardSettingsNotificationsRoute
   '/dashboard/settings/onboarding': typeof DashboardSettingsOnboardingRoute
+  '/dashboard/settings/portal': typeof DashboardSettingsPortalRoute
   '/dashboard/settings/preferences': typeof DashboardSettingsPreferencesRoute
   '/dashboard/settings/recruiting': typeof DashboardSettingsRecruitingRoute
   '/dashboard/settings/structure': typeof DashboardSettingsStructureRoute
@@ -604,6 +646,7 @@ export interface FileRoutesByTo {
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
   '/dashboard/documents': typeof DashboardDocumentsRoute
+  '/dashboard/news': typeof DashboardNewsRoute
   '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
@@ -616,7 +659,11 @@ export interface FileRoutesByTo {
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
   '/p/$token': typeof PTokenRoute
+  '/portal/calendar': typeof PortalCalendarRoute
+  '/portal/directory': typeof PortalDirectoryRoute
+  '/portal/profile': typeof PortalProfileRoute
   '/portal/requests': typeof PortalRequestsRoute
+  '/portal/tasks': typeof PortalTasksRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
   '/r/$token': typeof RTokenRoute
@@ -641,6 +688,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings/company': typeof DashboardSettingsCompanyRoute
   '/dashboard/settings/notifications': typeof DashboardSettingsNotificationsRoute
   '/dashboard/settings/onboarding': typeof DashboardSettingsOnboardingRoute
+  '/dashboard/settings/portal': typeof DashboardSettingsPortalRoute
   '/dashboard/settings/preferences': typeof DashboardSettingsPreferencesRoute
   '/dashboard/settings/recruiting': typeof DashboardSettingsRecruitingRoute
   '/dashboard/settings/structure': typeof DashboardSettingsStructureRoute
@@ -684,6 +732,7 @@ export interface FileRoutesById {
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
   '/dashboard/documents': typeof DashboardDocumentsRoute
+  '/dashboard/news': typeof DashboardNewsRoute
   '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
@@ -697,7 +746,11 @@ export interface FileRoutesById {
   '/dashboard/templates': typeof DashboardTemplatesRoute
   '/k/$token': typeof KTokenRoute
   '/p/$token': typeof PTokenRoute
+  '/portal/calendar': typeof PortalCalendarRoute
+  '/portal/directory': typeof PortalDirectoryRoute
+  '/portal/profile': typeof PortalProfileRoute
   '/portal/requests': typeof PortalRequestsRoute
+  '/portal/tasks': typeof PortalTasksRoute
   '/portal/team': typeof PortalTeamRoute
   '/preboarding/$token': typeof PreboardingTokenRoute
   '/r/$token': typeof RTokenRoute
@@ -722,6 +775,7 @@ export interface FileRoutesById {
   '/dashboard/settings/company': typeof DashboardSettingsCompanyRoute
   '/dashboard/settings/notifications': typeof DashboardSettingsNotificationsRoute
   '/dashboard/settings/onboarding': typeof DashboardSettingsOnboardingRoute
+  '/dashboard/settings/portal': typeof DashboardSettingsPortalRoute
   '/dashboard/settings/preferences': typeof DashboardSettingsPreferencesRoute
   '/dashboard/settings/recruiting': typeof DashboardSettingsRecruitingRoute
   '/dashboard/settings/structure': typeof DashboardSettingsStructureRoute
@@ -766,6 +820,7 @@ export interface FileRouteTypes {
     | '/dashboard/analytics'
     | '/dashboard/calendar'
     | '/dashboard/documents'
+    | '/dashboard/news'
     | '/dashboard/notifications'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
@@ -779,7 +834,11 @@ export interface FileRouteTypes {
     | '/dashboard/templates'
     | '/k/$token'
     | '/p/$token'
+    | '/portal/calendar'
+    | '/portal/directory'
+    | '/portal/profile'
     | '/portal/requests'
+    | '/portal/tasks'
     | '/portal/team'
     | '/preboarding/$token'
     | '/r/$token'
@@ -804,6 +863,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/company'
     | '/dashboard/settings/notifications'
     | '/dashboard/settings/onboarding'
+    | '/dashboard/settings/portal'
     | '/dashboard/settings/preferences'
     | '/dashboard/settings/recruiting'
     | '/dashboard/settings/structure'
@@ -844,6 +904,7 @@ export interface FileRouteTypes {
     | '/dashboard/analytics'
     | '/dashboard/calendar'
     | '/dashboard/documents'
+    | '/dashboard/news'
     | '/dashboard/notifications'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
@@ -856,7 +917,11 @@ export interface FileRouteTypes {
     | '/dashboard/templates'
     | '/k/$token'
     | '/p/$token'
+    | '/portal/calendar'
+    | '/portal/directory'
+    | '/portal/profile'
     | '/portal/requests'
+    | '/portal/tasks'
     | '/portal/team'
     | '/preboarding/$token'
     | '/r/$token'
@@ -881,6 +946,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/company'
     | '/dashboard/settings/notifications'
     | '/dashboard/settings/onboarding'
+    | '/dashboard/settings/portal'
     | '/dashboard/settings/preferences'
     | '/dashboard/settings/recruiting'
     | '/dashboard/settings/structure'
@@ -923,6 +989,7 @@ export interface FileRouteTypes {
     | '/dashboard/analytics'
     | '/dashboard/calendar'
     | '/dashboard/documents'
+    | '/dashboard/news'
     | '/dashboard/notifications'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
@@ -936,7 +1003,11 @@ export interface FileRouteTypes {
     | '/dashboard/templates'
     | '/k/$token'
     | '/p/$token'
+    | '/portal/calendar'
+    | '/portal/directory'
+    | '/portal/profile'
     | '/portal/requests'
+    | '/portal/tasks'
     | '/portal/team'
     | '/preboarding/$token'
     | '/r/$token'
@@ -961,6 +1032,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/company'
     | '/dashboard/settings/notifications'
     | '/dashboard/settings/onboarding'
+    | '/dashboard/settings/portal'
     | '/dashboard/settings/preferences'
     | '/dashboard/settings/recruiting'
     | '/dashboard/settings/structure'
@@ -1158,6 +1230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardDocumentsRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/news': {
+      id: '/dashboard/news'
+      path: '/news'
+      fullPath: '/dashboard/news'
+      preLoaderRoute: typeof DashboardNewsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/notifications': {
       id: '/dashboard/notifications'
       path: '/notifications'
@@ -1256,11 +1335,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalIndexRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/portal/calendar': {
+      id: '/portal/calendar'
+      path: '/calendar'
+      fullPath: '/portal/calendar'
+      preLoaderRoute: typeof PortalCalendarRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/directory': {
+      id: '/portal/directory'
+      path: '/directory'
+      fullPath: '/portal/directory'
+      preLoaderRoute: typeof PortalDirectoryRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/profile': {
+      id: '/portal/profile'
+      path: '/profile'
+      fullPath: '/portal/profile'
+      preLoaderRoute: typeof PortalProfileRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/portal/requests': {
       id: '/portal/requests'
       path: '/requests'
       fullPath: '/portal/requests'
       preLoaderRoute: typeof PortalRequestsRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/tasks': {
+      id: '/portal/tasks'
+      path: '/tasks'
+      fullPath: '/portal/tasks'
+      preLoaderRoute: typeof PortalTasksRouteImport
       parentRoute: typeof PortalRoute
     }
     '/portal/team': {
@@ -1452,6 +1559,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSettingsOnboardingRouteImport
       parentRoute: typeof DashboardSettingsRoute
     }
+    '/dashboard/settings/portal': {
+      id: '/dashboard/settings/portal'
+      path: '/portal'
+      fullPath: '/dashboard/settings/portal'
+      preLoaderRoute: typeof DashboardSettingsPortalRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
     '/dashboard/settings/preferences': {
       id: '/dashboard/settings/preferences'
       path: '/preferences'
@@ -1573,6 +1687,7 @@ interface DashboardSettingsRouteChildren {
   DashboardSettingsCompanyRoute: typeof DashboardSettingsCompanyRoute
   DashboardSettingsNotificationsRoute: typeof DashboardSettingsNotificationsRoute
   DashboardSettingsOnboardingRoute: typeof DashboardSettingsOnboardingRoute
+  DashboardSettingsPortalRoute: typeof DashboardSettingsPortalRoute
   DashboardSettingsPreferencesRoute: typeof DashboardSettingsPreferencesRoute
   DashboardSettingsRecruitingRoute: typeof DashboardSettingsRecruitingRoute
   DashboardSettingsStructureRoute: typeof DashboardSettingsStructureRoute
@@ -1586,6 +1701,7 @@ const DashboardSettingsRouteChildren: DashboardSettingsRouteChildren = {
   DashboardSettingsCompanyRoute: DashboardSettingsCompanyRoute,
   DashboardSettingsNotificationsRoute: DashboardSettingsNotificationsRoute,
   DashboardSettingsOnboardingRoute: DashboardSettingsOnboardingRoute,
+  DashboardSettingsPortalRoute: DashboardSettingsPortalRoute,
   DashboardSettingsPreferencesRoute: DashboardSettingsPreferencesRoute,
   DashboardSettingsRecruitingRoute: DashboardSettingsRecruitingRoute,
   DashboardSettingsStructureRoute: DashboardSettingsStructureRoute,
@@ -1603,6 +1719,7 @@ interface DashboardRouteChildren {
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
   DashboardCalendarRoute: typeof DashboardCalendarRoute
   DashboardDocumentsRoute: typeof DashboardDocumentsRoute
+  DashboardNewsRoute: typeof DashboardNewsRoute
   DashboardNotificationsRoute: typeof DashboardNotificationsRoute
   DashboardOffboardingRoute: typeof DashboardOffboardingRoute
   DashboardOnboardingRoute: typeof DashboardOnboardingRoute
@@ -1638,6 +1755,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
   DashboardCalendarRoute: DashboardCalendarRoute,
   DashboardDocumentsRoute: DashboardDocumentsRoute,
+  DashboardNewsRoute: DashboardNewsRoute,
   DashboardNotificationsRoute: DashboardNotificationsRoute,
   DashboardOffboardingRoute: DashboardOffboardingRoute,
   DashboardOnboardingRoute: DashboardOnboardingRoute,
@@ -1675,13 +1793,21 @@ const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
 )
 
 interface PortalRouteChildren {
+  PortalCalendarRoute: typeof PortalCalendarRoute
+  PortalDirectoryRoute: typeof PortalDirectoryRoute
+  PortalProfileRoute: typeof PortalProfileRoute
   PortalRequestsRoute: typeof PortalRequestsRoute
+  PortalTasksRoute: typeof PortalTasksRoute
   PortalTeamRoute: typeof PortalTeamRoute
   PortalIndexRoute: typeof PortalIndexRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
+  PortalCalendarRoute: PortalCalendarRoute,
+  PortalDirectoryRoute: PortalDirectoryRoute,
+  PortalProfileRoute: PortalProfileRoute,
   PortalRequestsRoute: PortalRequestsRoute,
+  PortalTasksRoute: PortalTasksRoute,
   PortalTeamRoute: PortalTeamRoute,
   PortalIndexRoute: PortalIndexRoute,
 }

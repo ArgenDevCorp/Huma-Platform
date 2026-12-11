@@ -9,11 +9,12 @@ import { SurveyForm } from "@/components/survey-public/survey-form";
 import { formatSurveyDate, type SurveyAnswers } from "@/components/survey-public/model";
 import { resolveSurveyFn, submitSurveyFn } from "@/lib/survey-public.functions";
 import { SURVEY_TOKEN } from "@/lib/surveys/schemas";
-import type { ResolvedSurvey } from "@/lib/surveys/types";
+import { joinList } from "@/lib/surveys/identity";
+import type { ResolvedSurvey, SurveyIdentityField } from "@/lib/surveys/types";
 import { translate, useT } from "@/lib/i18n";
 
 type LoaderResult = ResolvedSurvey | { status: "error" };
-type PageState = LoaderResult | { status: "done" };
+type PageState = LoaderResult | { status: "done"; identityFields: SurveyIdentityField[] };
 type OpenSurvey = Extract<ResolvedSurvey, { status: "open" }>;
 
 export const Route = createFileRoute("/s/$token")({
@@ -65,7 +66,15 @@ function SurveyPage() {
   const submit = async (answers: SurveyAnswers) => {
     try {
       const { status } = await submitSurveyFn({ data: { token, answers } });
-      if (status === "ok") setOverride({ status: "done" });
+      if (status === "ok")
+        setOverride({
+          status: "done",
+          // Identified campaigns never get the "nothing identifies you" closing text.
+          identityFields:
+            state.status === "open" && state.campaign.identityMode === "identified"
+              ? state.campaign.identityFields
+              : [],
+        });
       else if (status !== "invalid_answers") setOverride({ status } as PageState);
       return status;
     } catch {
@@ -93,7 +102,18 @@ function SurveyPage() {
               <SurveyMessageCard
                 icon={<CheckCircle2 className="h-8 w-8" />}
                 title={t("surveyPublic.done.title")}
-                description={t("surveyPublic.done.description")}
+                description={
+                  state.identityFields.length > 0
+                    ? t("surveyPublic.done.descriptionIdentified", {
+                        fields: joinList(
+                          state.identityFields.map((f) =>
+                            t(`surveyReport.screen.identity.fields.${f}`),
+                          ),
+                          lang,
+                        ),
+                      })
+                    : t("surveyPublic.done.description")
+                }
               />
             ) : state.status === "responded" ? (
               <SurveyMessageCard
@@ -181,8 +201,21 @@ function OpenSurveyView({
           </p>
         )}
       </header>
-      <AnonymityNotice />
-      <SurveyForm questions={survey.questions} onSubmit={onSubmit} />
+      <AnonymityNotice
+        minGroup={survey.campaign.minGroup}
+        identityMode={survey.campaign.identityMode}
+        identityFields={survey.campaign.identityFields}
+        company={survey.org.displayName}
+      />
+      <SurveyForm
+        questions={survey.questions}
+        onSubmit={onSubmit}
+        textWarning={
+          survey.campaign.identityMode === "identified"
+            ? t("surveyPublic.form.textWarningIdentified")
+            : undefined
+        }
+      />
     </div>
   );
 }

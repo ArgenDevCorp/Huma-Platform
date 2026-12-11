@@ -11,6 +11,7 @@ const P0001_CODES: readonly SurveyErrorCode[] = [
   "audience_changed",
   "campaign_not_open",
   "lifecycle_already_open",
+  "identified_unavailable",
 ];
 
 export function mapSurveyDbError(error: DbError | null | undefined): SurveyErrorCode {

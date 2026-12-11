@@ -11,6 +11,8 @@ import { isLeaderAlertContext, mergeLeaderAlertVars } from "./leader-alert-rende
 import { isAbsenceRequestContext, mergeAbsenceRequestVars } from "./absence-request-render";
 import {
   isOnboardingHrContext,
+  isOnboardingTaskContext,
+  mergeOnboardingTaskVars,
   isOnboardingPulseContext,
   mergeOnboardingHrVars,
   mergeOnboardingPulseVars,
@@ -146,6 +148,12 @@ export function supabaseQueue(db: SupabaseClient = createAdminClient()): OutboxQ
         return mergeOnboardingPulseVars(
           ctx,
           await call<unknown>("onboarding_pulse_mail_context", { p_id: id }),
+        );
+      }
+      if (isOnboardingTaskContext(ctx)) {
+        return mergeOnboardingTaskVars(
+          ctx,
+          await call<unknown>("onboarding_task_mail_context", { p_id: id }),
         );
       }
       if (isOnboardingHrContext(ctx)) {

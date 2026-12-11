@@ -256,6 +256,16 @@ export default {
         "Emails go out in the next few minutes. Answers are accepted until {date}.",
       submit: "Launch campaign",
       submitting: "Launching…",
+      identityTitle: "Response privacy",
+      identityAnonymous: "Anonymous (recommended)",
+      identityAnonymousHint: "Nobody stores who answered what. Only grouped results are shown.",
+      identityIdentified: "Identified",
+      identityIdentifiedHint:
+        "Each response carries the data you choose. People see this clearly before answering.",
+      identityFieldsLabel: "Data attached to each response",
+      identityNoFields: "Choose at least one item or keep it anonymous.",
+      identifiedNotice:
+        "Identified survey: each response will carry {fields}. Only people with edit access to Surveys see it, once the campaign closes.",
     },
     campaigns: {
       title: "Campaigns",
@@ -323,17 +333,44 @@ export default {
       saved: "Preference saved",
     },
     // DRAFT_LEGAL: pending legal review (B5).
+    identity: {
+      fields: { name: "name", position: "position", team: "team" },
+      badge: "Identified",
+      reportTitle: "Identified responses",
+      reportHint:
+        "Each response with the data the person saw before answering: {fields}. Every view is recorded in the audit log.",
+      reportNotClosed: "Identified responses are shown once the campaign closes.",
+      reportUnavailable: "Identified surveys are turned off until the legal texts are updated.",
+      reportEmpty: "No responses yet.",
+      respondent: "Person",
+      noAnswer: "—",
+      yes: "Yes",
+      no: "No",
+    },
+    privacy: {
+      title: "Results privacy",
+      minGroup: "Minimum group size: {min} responses.",
+      minGroupHint:
+        "Groups with fewer responses are not shown separately and count only in the company total. Each campaign keeps the minimum in force when it was launched.",
+      identifiedOn: "Identified surveys are available when launching a campaign.",
+      pendingLegal:
+        "The proposed minimum of 3 and identified surveys are turned on once the legal texts are updated. Until then, every survey is anonymous with groups of 5.",
+    },
+    identifiedReportNotice:
+      "DRAFT — pending legal review. Identified survey: each response carries {fields}. Aggregated results only show groups of {min} people or more, one cut at a time.",
     anonymityNotice:
-      "DRAFT — pending legal review. Answers are anonymous: who answered what is not stored. The company only sees results of groups of 5 people or more, one cut at a time and only after the campaign closes, and comments with no data about who wrote them.",
+      "DRAFT — pending legal review. Answers are anonymous: who answered what is not stored. The company only sees results of groups of {min} people or more, one cut at a time and only after the campaign closes, and comments with no data about who wrote them.",
     errors: {
       forbidden: "You do not have permission to do this.",
       not_found: "The survey was not found.",
       invalid: "Check the survey data.",
       audience_too_small:
-        "At least 5 people with a work email are needed to launch an anonymous survey.",
+        "Not enough people with a work email to launch the survey with the current minimum group.",
       audience_changed: "The recipient list changed while launching. Try again.",
       campaign_not_open: "The campaign is no longer open.",
       lifecycle_already_open: "There is already an open continuous campaign of that type.",
+      identified_unavailable:
+        "Identified surveys are turned off until the legal texts are updated.",
       link_secret_missing:
         "Link signing is not configured on the server: launching is blocked until it is.",
       rate_limited: "Too many attempts. Wait a moment.",

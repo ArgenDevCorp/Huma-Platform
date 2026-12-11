@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { SimulatedBadge } from "@/components/email-sandbox/sandbox-copy";
 import { SANDBOX_REASON } from "@/lib/email-sandbox/model";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
@@ -444,10 +445,15 @@ function Templates() {
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-3">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <label
+                    htmlFor="mail-template-name"
+                    className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                  >
                     {tr("templates.editor.name")}
+                    {mode === "edit" && <RequiredMark />}
                   </label>
                   <Input
+                    id="mail-template-name"
                     value={draft.name}
                     maxLength={120}
                     disabled={mode === "view"}
@@ -455,10 +461,15 @@ function Templates() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <label
+                    htmlFor="mail-template-subject"
+                    className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                  >
                     {tr("templates.editor.subject")}
+                    {mode === "edit" && <RequiredMark />}
                   </label>
                   <Input
+                    id="mail-template-subject"
                     value={draft.subject}
                     maxLength={200}
                     disabled={mode === "view"}
@@ -468,6 +479,7 @@ function Templates() {
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {tr("templates.editor.body")}
+                    {mode === "edit" && <RequiredMark />}
                   </label>
                   {mode === "edit" ? (
                     <Suspense
@@ -482,6 +494,7 @@ function Templates() {
                         variables={TEMPLATE_VARIABLES}
                         blocks={editorBlocks}
                         ariaLabel={tr("templates.editor.body")}
+                        required
                         onChange={(body) =>
                           setDraft((d) => {
                             if (!d) return d;

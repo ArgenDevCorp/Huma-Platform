@@ -208,8 +208,9 @@ export default {
       signature_reminder: "Recordatorio de firma",
       signature_otp: "Código de firma",
       signature_receipt: "Comprobante de firma",
-      buddy_assigned: "Asignación de buddy",
-      buddy_reminder: "Recordatorio de buddy",
+      buddy_assigned: "Asignación de referente",
+      buddy_reminder: "Recordatorio de referente",
+      onboarding_task_assigned: "Tareas de onboarding asignadas",
       other: "Mail",
     },
     status: {

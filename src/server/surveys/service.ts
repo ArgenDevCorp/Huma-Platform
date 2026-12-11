@@ -29,6 +29,8 @@ import {
   type CategoryKey,
   type SurveyAudience,
   type SurveyCampaignItem,
+  type SurveyFeatures,
+  type IdentifiedResponses,
   type SurveyCut,
   type SurveyKind,
   type SurveyLaunchPreview,
@@ -43,11 +45,19 @@ import { newDerivedLink } from "../links";
 import { createAdminClient } from "../supabase";
 import { meets, type PeopleContext } from "../people/context";
 import { failSurvey, SurveyError } from "./errors";
+import {
+  audienceTooSmall,
+  DEFAULT_MIN_GROUP,
+  parseIdentity,
+  parseMinGroup,
+} from "@/lib/surveys/identity";
+
+const CAMPAIGN_COLUMNS =
+  "id, name, kind, category_key, template_id, status, questions, closed_at, opens_at, min_group, identity_mode, identity_fields";
 
 type Ctx = Pick<PeopleContext, "db" | "orgId" | "ip" | "access">;
 
 const MAX_INVITES = 1000;
-const MIN_GROUP = 5;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -298,7 +308,12 @@ export async function restoreTemplate(ctx: Ctx, id: string): Promise<{ ok: true 
 // Launch
 // ---------------------------------------------------------------------------
 
-type PreviewRow = { eligible?: unknown; excludedNoEmail?: unknown; warning?: unknown };
+type PreviewRow = {
+  eligible?: unknown;
+  excludedNoEmail?: unknown;
+  warning?: unknown;
+  minGroup?: unknown;
+};
 
 async function previewRaw(ctx: Ctx, audience: SurveyAudience) {
   const r =
@@ -311,6 +326,17 @@ async function previewRaw(ctx: Ctx, audience: SurveyAudience) {
     eligible,
     excludedNoEmail: Number(r.excludedNoEmail ?? 0) || 0,
     warning: r.warning === "similar_audience" ? ("similar_audience" as const) : null,
+    minGroup: parseMinGroup(r.minGroup),
+  };
+}
+
+/** Identified surveys and the minimum a new campaign gets (platform flag, off by default). */
+export async function getFeatures(ctx: Ctx): Promise<SurveyFeatures> {
+  const r =
+    (await rpc<Record<string, unknown>>(ctx, "survey_features", { p_org: ctx.orgId })) ?? {};
+  return {
+    identifiedAvailable: r.identifiedAvailable === true,
+    minGroup: parseMinGroup(r.minGroup),
   };
 }
 
@@ -320,7 +346,12 @@ export async function previewAudience(
   audience: SurveyAudience,
 ): Promise<SurveyLaunchPreview> {
   const p = await previewRaw(ctx, audience);
-  return { eligible: p.eligible.length, excludedNoEmail: p.excludedNoEmail, warning: p.warning };
+  return {
+    eligible: p.eligible.length,
+    excludedNoEmail: p.excludedNoEmail,
+    warning: p.warning,
+    minGroup: p.minGroup,
+  };
 }
 
 export type LaunchDeps = {
@@ -373,10 +404,15 @@ export async function launchSurvey(
     opensAt: input.opensAt ?? null,
     closesAt: input.closesAt,
     reminderOffsetsDays: input.reminderOffsetsDays,
+    // The database refuses identified surveys while the platform flag is off.
+    identityMode: input.identityMode ?? "anonymous",
+    identityFields: input.identityMode === "identified" ? (input.identityFields ?? []) : [],
   };
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const preview = await previewRaw(ctx, input.audience);
-    if (preview.eligible.length < MIN_GROUP) throw new SurveyError("audience_too_small");
+    if (audienceTooSmall(preview.eligible.length, preview.minGroup)) {
+      throw new SurveyError("audience_too_small");
+    }
     if (preview.eligible.length > MAX_INVITES) throw new SurveyError("invalid");
     const invites = [];
     for (const employeeId of preview.eligible) {
@@ -483,6 +519,7 @@ function parseParticipation(raw: unknown): SurveyParticipation {
 export async function listCampaigns(ctx: Ctx, now = new Date()): Promise<SurveyCampaignItem[]> {
   const rows =
     (await rpc<CampaignListRow[]>(ctx, "list_survey_campaigns", { p_org: ctx.orgId })) ?? [];
+  const terms = await campaignTerms(ctx);
   return Promise.all(
     rows.map(async (r) => {
       let participation: SurveyParticipation | null = null;
@@ -509,6 +546,7 @@ export async function listCampaigns(ctx: Ctx, now = new Date()): Promise<SurveyC
         createdAt: r.created_at,
         participation,
         periods: r.kind === "one_off" ? [] : closedQuarters(r.opens_at, now),
+        ...(terms.get(r.id) ?? DEFAULT_TERMS),
       };
     }),
   );
@@ -549,12 +587,42 @@ type CampaignRow = {
   questions: unknown;
   closed_at: string | null;
   opens_at: string;
+  min_group: number;
+  identity_mode: string;
+  identity_fields: string[];
 };
+
+type CampaignTerms = Pick<SurveyCampaignItem, "minGroup" | "identityMode" | "identityFields">;
+const DEFAULT_TERMS: CampaignTerms = {
+  minGroup: DEFAULT_MIN_GROUP,
+  identityMode: "anonymous",
+  identityFields: [],
+};
+
+function termsOf(r: Pick<CampaignRow, "min_group" | "identity_mode" | "identity_fields">) {
+  const identity = parseIdentity(r.identity_mode, r.identity_fields);
+  return {
+    minGroup: parseMinGroup(r.min_group),
+    identityMode: identity.mode,
+    identityFields: identity.fields,
+  } satisfies CampaignTerms;
+}
+
+/** Privacy terms frozen at launch, by campaign (readable with surveys view). */
+async function campaignTerms(ctx: Ctx): Promise<Map<string, CampaignTerms>> {
+  const { data, error } = await ctx.db
+    .from("survey_campaigns")
+    .select("id, min_group, identity_mode, identity_fields")
+    .eq("organization_id", ctx.orgId);
+  if (error) failSurvey(error, "campaign_terms");
+  type Row = Pick<CampaignRow, "id" | "min_group" | "identity_mode" | "identity_fields">;
+  return new Map(((data ?? []) as Row[]).map((r) => [r.id, termsOf(r)]));
+}
 
 async function getCampaign(ctx: Ctx, campaignId: string): Promise<CampaignRow> {
   const { data, error } = await ctx.db
     .from("survey_campaigns")
-    .select("id, name, kind, category_key, template_id, status, questions, closed_at, opens_at")
+    .select(CAMPAIGN_COLUMNS)
     .eq("organization_id", ctx.orgId)
     .eq("id", campaignId)
     .maybeSingle();
@@ -584,7 +652,7 @@ async function previousCampaign(ctx: Ctx, c: CampaignRow): Promise<CampaignRow |
   if (c.kind !== "one_off" || !c.closed_at) return null;
   let query = ctx.db
     .from("survey_campaigns")
-    .select("id, name, kind, category_key, template_id, status, questions, closed_at, opens_at")
+    .select(CAMPAIGN_COLUMNS)
     .eq("organization_id", ctx.orgId)
     .eq("kind", "one_off")
     .eq("status", "closed")
@@ -622,7 +690,7 @@ export async function getResults(
   const current = await results(ctx, campaign.id, input.cut, period);
   const meta = { id: campaign.id, name: campaign.name };
   if (current.status !== "ok") {
-    return { status: current.status, campaign: meta, minGroup: MIN_GROUP };
+    return { status: current.status, campaign: meta, minGroup: parseMinGroup(campaign.min_group) };
   }
   const questions = parseQuestions(campaign.questions);
   const prev = await previousCampaign(ctx, campaign);
@@ -784,7 +852,7 @@ export async function getAnalyticsClimate(ctx: Ctx, lang: Lang): Promise<Analyti
   if (!meets(ctx.access, ["surveys"], "view")) return { status: "forbidden_surveys" };
   const { data, error } = await ctx.db
     .from("survey_campaigns")
-    .select("id, name, kind, category_key, template_id, status, questions, closed_at, opens_at")
+    .select(CAMPAIGN_COLUMNS)
     .eq("organization_id", ctx.orgId)
     .eq("kind", "one_off")
     .eq("category_key", "climate")
@@ -802,5 +870,53 @@ export async function getAnalyticsClimate(ctx: Ctx, lang: Lang): Promise<Analyti
     status: "ok",
     campaign: { id: campaign.id, name: campaign.name, closedAt: campaign.closed_at },
     summary: climateFromAggregated(current, parseQuestions(campaign.questions), labels),
+  };
+}
+
+/**
+ * Individual responses of a closed identified campaign (surveys edit; the database refuses while
+ * the platform flag is off and audits every read).
+ */
+export async function getIdentifiedResponses(
+  ctx: Ctx,
+  campaignId: string,
+): Promise<IdentifiedResponses> {
+  const campaign = await getCampaign(ctx, campaignId);
+  if (termsOf(campaign).identityMode !== "identified") return { status: "anonymous" };
+  const { data, error } = await ctx.db.rpc("survey_identified_responses", {
+    p_org: ctx.orgId,
+    p_campaign: campaignId,
+    p_ip: ctx.ip,
+  });
+  if (error) {
+    if (/\bidentified_unavailable\b/.test(`${error.message ?? ""}`))
+      return { status: "unavailable" };
+    failSurvey(error, "survey_identified_responses");
+  }
+  const r = (data ?? {}) as Record<string, unknown>;
+  if (r.status !== "ok") return { status: r.status === "not_closed" ? "not_closed" : "anonymous" };
+  const fields = parseIdentity("identified", r.fields).fields;
+  const rows = Array.isArray(r.responses) ? (r.responses as Record<string, unknown>[]) : [];
+  return {
+    status: "ok",
+    fields,
+    questions: parseQuestions(campaign.questions).map((q) => ({
+      id: q.id,
+      text: q.text,
+      type: q.type,
+    })),
+    responses: rows.map((row) => {
+      const who = (row.respondent ?? {}) as Record<string, unknown>;
+      const respondent: Partial<Record<(typeof fields)[number], string>> = {};
+      for (const f of fields) if (typeof who[f] === "string") respondent[f] = who[f] as string;
+      const answers: Record<string, string | number | boolean | null> = {};
+      if (row.answers && typeof row.answers === "object") {
+        for (const [k, v] of Object.entries(row.answers as Record<string, unknown>)) {
+          if (typeof v === "string" || typeof v === "number" || typeof v === "boolean")
+            answers[k] = v;
+        }
+      }
+      return { respondent, answers };
+    }),
   };
 }

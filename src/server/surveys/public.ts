@@ -12,6 +12,7 @@ import { logoPublicUrl } from "../admin/branding";
 import { hashLinkToken } from "../links";
 import { createAdminClient } from "../supabase";
 import { SurveyError } from "./errors";
+import { parseIdentity, parseMinGroup } from "@/lib/surveys/identity";
 
 const RESOLVE_STATUSES = new Set(["responded", "closed", "invalid", "rate_limited"]);
 const SUBMIT_STATUSES = new Set([
@@ -70,7 +71,14 @@ export async function resolveSurvey(
     return {
       status: "open",
       org: { displayName: str(org.displayName), logoUrl: logoPath ? deps.logoUrl(logoPath) : null },
-      campaign: { name: str(campaign.name), closesAt: str(campaign.closesAt) || null },
+      campaign: {
+        name: str(campaign.name),
+        closesAt: str(campaign.closesAt) || null,
+        minGroup: parseMinGroup(campaign.minGroup),
+        ...(({ mode, fields }) => ({ identityMode: mode, identityFields: fields }))(
+          parseIdentity(campaign.identityMode, campaign.identityFields),
+        ),
+      },
       questions: parsed.data as SurveyQuestion[],
     };
   }

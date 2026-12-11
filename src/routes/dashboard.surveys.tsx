@@ -19,7 +19,6 @@ import {
   useSurveyTemplates,
 } from "@/lib/surveys/hooks";
 import { CATEGORY_KEYS, categoryLabelKey } from "@/lib/surveys/dimensions";
-import { MIN_GROUP } from "@/lib/surveys/analysis";
 import {
   surveyErrorCode,
   type CategoryKey,
@@ -338,6 +337,9 @@ function CampaignRow({
               {statusLabel}
             </Badge>
             <Badge variant="outline">{tr(categoryLabelKey(c.categoryKey))}</Badge>
+            {c.identityMode === "identified" && (
+              <Badge variant="outline">{tr("surveyReport.screen.identity.badge")}</Badge>
+            )}
             {isLifecycle && (
               <Badge variant="outline">
                 {c.kind === "lifecycle_onboarding"
@@ -369,7 +371,7 @@ function CampaignRow({
             <>
               <p className="mt-1 text-xs">
                 {p.responded === null
-                  ? tr("surveyReport.screen.campaigns.respondedFew", { min: MIN_GROUP })
+                  ? tr("surveyReport.screen.campaigns.respondedFew", { min: c.minGroup })
                   : tr("surveyReport.screen.campaigns.responded", {
                       responded: p.responded,
                       invited: p.invited,
@@ -577,6 +579,8 @@ function Surveys() {
         opensAt: req.opensAt,
         closesAt: req.closesAt,
         reminderOffsetsDays: req.reminderOffsetsDays,
+        identityMode: req.identityMode,
+        identityFields: req.identityFields,
       });
       setLaunching(null);
       setTab("results");

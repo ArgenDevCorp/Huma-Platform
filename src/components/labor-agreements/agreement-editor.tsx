@@ -28,16 +28,20 @@ function Field({
   id,
   label,
   help,
+  required,
   children,
 }: {
   id: string;
   label: string;
   help?: string;
+  required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id} required={required}>
+        {label}
+      </Label>
       {children}
       {help && <p className="text-xs text-muted-foreground">{help}</p>}
     </div>
@@ -118,7 +122,7 @@ export function AgreementEditor({
             }}
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
-              <Field id="agr-name" label={t("laborAgreements.editor.name")}>
+              <Field id="agr-name" label={t("laborAgreements.editor.name")} required>
                 <Input
                   id="agr-name"
                   maxLength={120}

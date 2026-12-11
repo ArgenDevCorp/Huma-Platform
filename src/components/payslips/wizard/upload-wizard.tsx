@@ -11,7 +11,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
+import { RequiredLegend } from "@/components/ui/required-mark";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
@@ -533,11 +536,15 @@ export function UploadWizard({
 
       {step === "details" && (
         <Card className="space-y-4 p-6">
+          <RequiredLegend />
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="ps-month">{t("payslips.wizard.period")}</Label>
+              <Label htmlFor="ps-month" required>
+                {t("payslips.wizard.period")}
+              </Label>
               <Input
                 id="ps-month"
+                aria-required
                 type="month"
                 value={details.month}
                 onChange={(e) => {
@@ -570,18 +577,24 @@ export function UploadWizard({
               </select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="ps-label">{t("payslips.wizard.label")}</Label>
+              <Label htmlFor="ps-label" required>
+                {t("payslips.wizard.label")}
+              </Label>
               <Input
                 id="ps-label"
+                aria-required
                 maxLength={80}
                 value={details.label}
                 onChange={(e) => setDetails((d) => ({ ...d, label: e.target.value }))}
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="ps-doc">{t("payslips.wizard.documentName")}</Label>
+              <Label htmlFor="ps-doc" required>
+                {t("payslips.wizard.documentName")}
+              </Label>
               <Input
                 id="ps-doc"
+                aria-required
                 maxLength={200}
                 value={details.documentName}
                 onChange={(e) => setDetails((d) => ({ ...d, documentName: e.target.value }))}
@@ -589,12 +602,12 @@ export function UploadWizard({
             </div>
             <div className="space-y-1">
               <Label htmlFor="ps-due">{t("payslips.wizard.dueDate")}</Label>
-              <Input
+              <DateInput
                 id="ps-due"
-                type="date"
                 min={today}
+                required={false}
                 value={details.dueDate}
-                onChange={(e) => setDetails((d) => ({ ...d, dueDate: e.target.value }))}
+                onChange={(dueDate) => setDetails((d) => ({ ...d, dueDate }))}
               />
             </div>
             <div className="space-y-2">
@@ -630,7 +643,12 @@ export function UploadWizard({
           </div>
           <div className="flex justify-end">
             <Button
-              disabled={!details.month || !details.label.trim() || !details.documentName.trim()}
+              disabled={
+                !details.month ||
+                !details.label.trim() ||
+                !details.documentName.trim() ||
+                dateBoundsError(details.dueDate, { min: today, required: false }) !== null
+              }
               onClick={() => setStep("file")}
             >
               {t("payslips.wizard.next")}

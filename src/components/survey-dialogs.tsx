@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { useT } from "@/lib/i18n";
 import { useOrgCatalog } from "@/lib/people/hooks";
 import {
@@ -30,7 +32,7 @@ import {
   categoryLabelKey,
   dimensionLabelKey,
 } from "@/lib/surveys/dimensions";
-import { usePreviewSurveyAudience } from "@/lib/surveys/hooks";
+import { usePreviewSurveyAudience, useSurveyFeatures } from "@/lib/surveys/hooks";
 import { MAX_QUESTIONS } from "@/lib/surveys/schemas";
 import type {
   CategoryKey,
@@ -40,7 +42,15 @@ import type {
   SurveyQuestion,
   SurveyTemplateItem,
 } from "@/lib/surveys/types";
-import { MIN_GROUP } from "@/lib/surveys/analysis";
+import {
+  ANONYMOUS,
+  audienceTooSmall,
+  DEFAULT_MIN_GROUP,
+  joinList,
+  launchIdentity,
+  type SurveyIdentity,
+} from "@/lib/surveys/identity";
+import { SURVEY_IDENTITY_FIELDS, type SurveyIdentityField } from "@/lib/surveys/types";
 
 const NAME_MAX = 120;
 const DESCRIPTION_MAX = 500;
@@ -194,7 +204,9 @@ export function SurveyTemplateDialog({
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="sv-name">{t("surveys.templateDialog.name")}</Label>
+                <Label htmlFor="sv-name" required>
+                  {t("surveys.templateDialog.name")}
+                </Label>
                 <Input
                   id="sv-name"
                   className="mt-1"
@@ -391,6 +403,8 @@ export type LaunchRequest = {
   opensAt: string | null;
   closesAt: string;
   reminderOffsetsDays: number[];
+  identityMode: SurveyIdentity["mode"];
+  identityFields: SurveyIdentityField[];
 };
 
 /** Launch a template: audience, dates and reminders, with the server's recipient preview. */
@@ -410,7 +424,7 @@ export function LaunchSurveyDialog({
   onClose: () => void;
   onLaunch: (req: LaunchRequest) => void;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const catalog = useOrgCatalog();
   const preview = usePreviewSurveyAudience();
   const [name, setName] = useState("");
@@ -422,6 +436,10 @@ export function LaunchSurveyDialog({
   const [closesOn, setClosesOn] = useState(addDays(today, 14));
   const [reminders, setReminders] = useState<number[]>([3]);
   const [counts, setCounts] = useState<SurveyLaunchPreview | null>(null);
+  // Identified surveys only appear when the platform flag allows them (off until legal review).
+  const features = useSurveyFeatures(!!template);
+  const identifiedAvailable = features.data?.identifiedAvailable === true;
+  const [identity, setIdentity] = useState<SurveyIdentity>(ANONYMOUS);
 
   useEffect(() => {
     if (!template) return;
@@ -434,6 +452,7 @@ export function LaunchSurveyDialog({
     setClosesOn(addDays(today, 14));
     setReminders([3]);
     setCounts(null);
+    setIdentity(ANONYMOUS);
   }, [template, today]);
 
   const audience = useMemo<SurveyAudience | null>(() => {
@@ -473,9 +492,22 @@ export function LaunchSurveyDialog({
     const closes = Date.parse(closesAt);
     return closes > opens + 3_600_000 && closes <= opens + 90 * 86_400_000;
   })();
-  const tooSmall = counts !== null && counts.eligible < MIN_GROUP;
+  const datesOk =
+    dateBoundsError(opensOn, { min: today, required: false }) === null &&
+    dateBoundsError(closesOn, { min: opensOn || today }) === null;
+  const tooSmall = counts !== null && audienceTooSmall(counts.eligible, counts.minGroup);
+  const identityOk = identity.mode === "anonymous" || identity.fields.length > 0;
+  const sent = launchIdentity(features.data, identity);
+  const fieldList = sent.identityFields.map((f) => t(`surveyReport.screen.identity.fields.${f}`));
   const canSubmit =
-    !!audience && counts !== null && !tooSmall && windowOk && !launching && !preview.isPending;
+    !!audience &&
+    counts !== null &&
+    !tooSmall &&
+    windowOk &&
+    datesOk &&
+    identityOk &&
+    !launching &&
+    !preview.isPending;
 
   const toggle = (list: string[], id: string) =>
     list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
@@ -525,11 +557,14 @@ export function LaunchSurveyDialog({
               opensAt,
               closesAt,
               reminderOffsetsDays: [...reminders].sort((a, b) => b - a),
+              ...sent,
             });
           }}
         >
           <div>
-            <Label htmlFor="ls-name">{t("surveys.launchDialog.editionName")}</Label>
+            <Label htmlFor="ls-name" required>
+              {t("surveys.launchDialog.editionName")}
+            </Label>
             <Input
               id="ls-name"
               className="mt-1"
@@ -540,7 +575,9 @@ export function LaunchSurveyDialog({
           </div>
 
           <div>
-            <Label htmlFor="ls-audience">{t("surveyReport.screen.launch.audience")}</Label>
+            <Label htmlFor="ls-audience" required>
+              {t("surveyReport.screen.launch.audience")}
+            </Label>
             <Select value={type} onValueChange={(v) => setType(v as AudienceType)}>
               <SelectTrigger id="ls-audience" className="mt-1">
                 <SelectValue />
@@ -617,7 +654,7 @@ export function LaunchSurveyDialog({
                   )}
                   {tooSmall && (
                     <p className="text-destructive">
-                      {t("surveyReport.screen.launch.tooSmall", { min: MIN_GROUP })}
+                      {t("surveyReport.screen.launch.tooSmall", { min: counts.minGroup })}
                     </p>
                   )}
                   {counts.warning === "similar_audience" && (
@@ -638,31 +675,32 @@ export function LaunchSurveyDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="ls-open">{t("surveyReport.screen.launch.opensAt")}</Label>
-              <Input
+              <DateInput
                 id="ls-open"
-                className="mt-1"
-                type="date"
+                wrapperClassName="mt-1"
                 min={today}
+                required={false}
                 value={opensOn}
-                onChange={(e) => setOpensOn(e.target.value)}
+                onChange={setOpensOn}
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
                 {t("surveyReport.screen.launch.opensAtHint")}
               </p>
             </div>
             <div>
-              <Label htmlFor="ls-close">{t("surveyReport.screen.launch.closesAt")}</Label>
-              <Input
+              <Label htmlFor="ls-close" required>
+                {t("surveyReport.screen.launch.closesAt")}
+              </Label>
+              <DateInput
                 id="ls-close"
-                className="mt-1"
-                type="date"
+                wrapperClassName="mt-1"
                 min={opensOn || today}
                 value={closesOn}
-                onChange={(e) => setClosesOn(e.target.value)}
+                onChange={setClosesOn}
               />
             </div>
           </div>
-          {!windowOk && closesOn && (
+          {!windowOk && datesOk && (
             <p className="text-xs text-destructive">
               {t("surveyReport.screen.launch.invalidWindow")}
             </p>
@@ -693,8 +731,79 @@ export function LaunchSurveyDialog({
             )}
           </fieldset>
 
+          {identifiedAvailable && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">
+                {t("surveyReport.screen.launch.identityTitle")}
+              </legend>
+              {(["anonymous", "identified"] as const).map((mode) => (
+                <label key={mode} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="ls-identity"
+                    className="mt-1"
+                    checked={identity.mode === mode}
+                    onChange={() => setIdentity((cur) => ({ ...cur, mode }))}
+                  />
+                  <span>
+                    <span className="font-medium">
+                      {t(
+                        mode === "anonymous"
+                          ? "surveyReport.screen.launch.identityAnonymous"
+                          : "surveyReport.screen.launch.identityIdentified",
+                      )}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t(
+                        mode === "anonymous"
+                          ? "surveyReport.screen.launch.identityAnonymousHint"
+                          : "surveyReport.screen.launch.identityIdentifiedHint",
+                      )}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              {identity.mode === "identified" && (
+                <div className="ml-6 space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    {t("surveyReport.screen.launch.identityFieldsLabel")}
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    {SURVEY_IDENTITY_FIELDS.map((f) => (
+                      <label key={f} className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={identity.fields.includes(f)}
+                          onCheckedChange={() =>
+                            setIdentity((cur) => ({
+                              ...cur,
+                              fields: cur.fields.includes(f)
+                                ? cur.fields.filter((x) => x !== f)
+                                : [...cur.fields, f],
+                            }))
+                          }
+                        />
+                        {t(`surveyReport.screen.identity.fields.${f}`)}
+                      </label>
+                    ))}
+                  </div>
+                  {!identityOk && (
+                    <p className="text-xs text-destructive">
+                      {t("surveyReport.screen.launch.identityNoFields")}
+                    </p>
+                  )}
+                </div>
+              )}
+            </fieldset>
+          )}
+
           <p className="rounded-xl bg-muted/60 p-3 text-[11px] leading-relaxed text-muted-foreground">
-            {t("surveyReport.screen.anonymityNotice")}
+            {sent.identityMode === "identified"
+              ? t("surveyReport.screen.launch.identifiedNotice", {
+                  fields: joinList(fieldList, lang),
+                })
+              : t("surveyReport.screen.anonymityNotice", {
+                  min: counts?.minGroup ?? features.data?.minGroup ?? DEFAULT_MIN_GROUP,
+                })}
           </p>
 
           <DialogFooter>

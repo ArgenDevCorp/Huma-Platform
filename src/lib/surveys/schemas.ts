@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 import { CATEGORY_KEYS, DIMENSION_KEYS, QUESTION_TYPES } from "./dimensions";
-import type { SurveyQuestion } from "./types";
+import { SURVEY_IDENTITY_FIELDS, SURVEY_IDENTITY_MODES, type SurveyQuestion } from "./types";
 
 export const uuid = z.guid();
 
@@ -87,8 +87,14 @@ export const launchSurveyInput = z
     opensAt: isoDateTime.nullish(),
     closesAt: isoDateTime,
     reminderOffsetsDays: z.array(z.number().int().min(1).max(30)).max(3).default([3]),
+    // Absent = anonymous. The database refuses identified surveys while the flag is off.
+    identityMode: z.enum(SURVEY_IDENTITY_MODES).optional(),
+    identityFields: z.array(z.enum(SURVEY_IDENTITY_FIELDS)).max(3).optional(),
   })
   .superRefine((v, ctx) => {
+    if ((v.identityMode === "identified") !== (v.identityFields?.length ?? 0) > 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["identityFields"], message: "identity" });
+    }
     const opens = v.opensAt ? Date.parse(v.opensAt) : Date.now();
     const closes = Date.parse(v.closesAt);
     if (!(closes > opens + 3_600_000) || closes > opens + 90 * 86_400_000) {

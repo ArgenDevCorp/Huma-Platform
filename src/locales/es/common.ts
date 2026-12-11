@@ -24,4 +24,6 @@ export default {
   next: "Siguiente",
   all: "Todos",
   language: "Idioma",
+  clear: "Quitar",
+  useTyped: "Usar «{value}»",
 };

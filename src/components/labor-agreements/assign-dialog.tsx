@@ -13,9 +13,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { useT } from "@/lib/i18n";
+import { ASSIGNMENT_MIN_DATE } from "@/lib/labor-agreements/types";
+import { addDays } from "@/lib/org-today";
 import { useAgreementMutations } from "@/lib/labor-agreements/hooks";
 import type { AgreementsOverview } from "@/lib/labor-agreements/types";
 import { peopleErrorCode } from "@/lib/people/types";
@@ -73,7 +77,12 @@ export function AssignDialog({
     });
 
   const submit = () => {
-    if (selected.size === 0 || !effectiveFrom) {
+    const dateOk =
+      dateBoundsError(effectiveFrom, {
+        min: ASSIGNMENT_MIN_DATE,
+        max: addDays(overview.today, 366),
+      }) === null;
+    if (selected.size === 0 || !dateOk) {
       toast.error(t("laborAgreements.assign.required"));
       return;
     }
@@ -119,12 +128,15 @@ export function AssignDialog({
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="assign-from">{t("laborAgreements.assign.effectiveFrom")}</Label>
-            <Input
+            <Label htmlFor="assign-from" required>
+              {t("laborAgreements.assign.effectiveFrom")}
+            </Label>
+            <DateInput
               id="assign-from"
-              type="date"
+              min={ASSIGNMENT_MIN_DATE}
+              max={addDays(overview.today, 366)}
               value={effectiveFrom}
-              onChange={(e) => setEffectiveFrom(e.target.value)}
+              onChange={setEffectiveFrom}
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">

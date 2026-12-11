@@ -15,6 +15,7 @@ const person = (over: Partial<PayrollPerson>): PayrollPerson => ({
   fileNumber: "LG-0001",
   stage: "active",
   departmentId: "d-ventas",
+  locationId: null,
   managerId: null,
   joined: "2024-03-01",
   birthday: "1990-01-01",

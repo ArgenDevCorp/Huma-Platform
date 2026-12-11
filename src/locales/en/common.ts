@@ -24,4 +24,6 @@ export default {
   next: "Next",
   all: "All",
   language: "Language",
+  clear: "Clear",
+  useTyped: "Use “{value}”",
 };

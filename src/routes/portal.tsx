@@ -6,17 +6,20 @@ import {
   useNavigate,
   useRouteContext,
   useRouter,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { HumaLogo } from "@/components/huma-logo";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Button } from "@/components/ui/button";
 import { logoutFn, requirePortalSessionFn } from "@/lib/auth.functions";
+import { portalViewerListed } from "@/lib/directory/logic";
 import { translate, useT } from "@/lib/i18n";
+import { DEFAULT_TIMEZONE, orgToday } from "@/lib/org-today";
 import { humaHead } from "@/lib/page-head";
-import { usePortalMe, useSwitchPortalOrganization } from "@/lib/portal/hooks";
+import { usePortalMe, usePortalTasks, useSwitchPortalOrganization } from "@/lib/portal/hooks";
 import { portalKeys } from "@/lib/portal/queries";
 
 export const Route = createFileRoute("/portal")({
@@ -133,23 +136,50 @@ function PortalShell() {
   );
 }
 
-/** B14 part B: portal sections; "Mi equipo" only with reports, approvals or a delegation. */
+/**
+ * B14 part B: portal sections; "Mi equipo" only with reports, approvals or a delegation;
+ * "Mis pendientes" only with onboarding tasks to do (the page itself is always reachable).
+ * Directorio and Calendario from the hire date (not for upcoming hires); Mi perfil always.
+ */
 function PortalNav({ orgId }: { orgId: string }) {
   const { t } = useT();
   const me = usePortalMe(orgId);
+  const tasks = usePortalTasks(orgId);
+  const taskCount = tasks.data?.length ?? 0;
   const pending = me.data?.pendingApprovals ?? 0;
   const showTeam = !!me.data && (me.data.hasReports || pending > 0 || me.data.delegatedToMe);
+  const listed = portalViewerListed(
+    me.data,
+    orgToday(me.data?.organization.timezone || DEFAULT_TIMEZONE),
+  );
   const cls =
     "shrink-0 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
   const active = { className: `${cls} bg-muted font-semibold text-foreground` };
+  const row = useRef<HTMLElement>(null);
+  const pathname = useRouterState({ select: (st) => st.location.pathname });
+  // Narrow screens: keep the active section in view in the scrollable row.
+  useEffect(() => {
+    const el = row.current;
+    const current = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el || !current || el.scrollWidth <= el.clientWidth) return;
+    el.scrollLeft = Math.max(0, current.offsetLeft - el.offsetLeft - 16);
+  }, [pathname, showTeam, taskCount, listed]);
   return (
-    <nav className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-4 pb-2">
+    <nav ref={row} className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-4 pb-2">
       <Link to="/portal" activeOptions={{ exact: true }} className={cls} activeProps={active}>
         {t("absenceRequests.nav.home")}
       </Link>
       <Link to="/portal/requests" className={cls} activeProps={active}>
         {t("absenceRequests.nav.requests")}
       </Link>
+      {taskCount > 0 ? (
+        <Link to="/portal/tasks" className={cls} activeProps={active}>
+          {t("portal.tasks.nav")}
+          <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
+            {taskCount}
+          </span>
+        </Link>
+      ) : null}
       {showTeam ? (
         <Link to="/portal/team" className={cls} activeProps={active}>
           {t("absenceRequests.nav.team")}
@@ -160,6 +190,19 @@ function PortalNav({ orgId }: { orgId: string }) {
           ) : null}
         </Link>
       ) : null}
+      {listed ? (
+        <>
+          <Link to="/portal/directory" className={cls} activeProps={active}>
+            {t("directory.nav.directory")}
+          </Link>
+          <Link to="/portal/calendar" className={cls} activeProps={active}>
+            {t("directory.nav.calendar")}
+          </Link>
+        </>
+      ) : null}
+      <Link to="/portal/profile" className={cls} activeProps={active}>
+        {t("directory.nav.profile")}
+      </Link>
     </nav>
   );
 }

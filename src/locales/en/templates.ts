@@ -210,6 +210,7 @@ export default {
       signature_receipt: "Signature receipt",
       buddy_assigned: "Buddy assignment",
       buddy_reminder: "Buddy reminder",
+      onboarding_task_assigned: "Assigned onboarding tasks",
       other: "Email",
     },
     status: {

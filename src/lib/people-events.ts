@@ -7,6 +7,8 @@ export type PeopleEvent = {
   title: string;
   team: string;
   person: string;
+  /** The employee behind the event (location filter of the calendar). */
+  employeeId: string;
   auto: boolean;
 };
 const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
@@ -35,6 +37,7 @@ export function peopleEvents(people: PayrollPerson[], year: number): PeopleEvent
             title: `${title} · ${p.name}`,
             team: p.dept,
             person: p.name,
+            employeeId: p.id,
             auto: true,
           });
       };

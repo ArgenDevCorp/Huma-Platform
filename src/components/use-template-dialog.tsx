@@ -235,7 +235,9 @@ export function UseTemplateDialog({
 
         {pickTemplate && (
           <div>
-            <Label htmlFor="ut-template">{t("templates.send.template")}</Label>
+            <Label htmlFor="ut-template" required>
+              {t("templates.send.template")}
+            </Label>
             <Select
               value={current ? refKey(current.ref) : ""}
               onValueChange={(v) => {
@@ -350,7 +352,9 @@ export function UseTemplateDialog({
             )}
             {manualVars.map((k) => (
               <div key={k}>
-                <Label htmlFor={`ut-${k}`}>{t(MANUAL_VARS[k])}</Label>
+                <Label htmlFor={`ut-${k}`} required>
+                  {t(MANUAL_VARS[k])}
+                </Label>
                 <Input
                   id={`ut-${k}`}
                   className="mt-1"

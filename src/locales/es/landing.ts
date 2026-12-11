@@ -34,29 +34,42 @@ export default {
     subtitle: "Gestioná cada etapa de la experiencia de tus colaboradores desde un solo lugar.",
     showDetail: "Ver detalle de {name}",
     hideDetail: "Ocultar detalle de {name}",
+    recruiting: {
+      name: "Selección",
+      question: "¿Las búsquedas se manejan entre mails, planillas y CVs sueltos?",
+      solution:
+        "Publicá búsquedas en tu portal de empleos, recibí postulaciones y movelas por etapas, coordiná entrevistas y pasá a la persona elegida directo a su ingreso.",
+      highlight: "Portal de empleos con la marca de tu empresa",
+    },
     onboarding: {
       name: "Onboarding",
       question: "¿Cada nuevo ingreso implica mil tareas y mensajes para coordinar?",
       solution:
-        "Con HUMA organizás todo el proceso de onboarding en un solo lugar, desde el preboarding hasta los primeros meses del colaborador.",
+        "Con HUMA organizás todo el proceso de onboarding en un solo lugar: preboarding, checklists por responsable, buddy y check-ins de los primeros meses.",
     },
-    employees: {
-      name: "Base de colaboradores",
+    people: {
+      name: "Personas y legajos",
       question: "¿Tenés información de tus colaboradores repartida en distintos archivos?",
       solution:
-        "Centralizá la información de tu equipo y accedé rápidamente a la nómina actual, históricos, bajas y próximos ingresos.",
-    },
-    records: {
-      name: "Legajos",
-      question: "¿Todavía buscás documentos de colaboradores entre carpetas y archivos?",
-      solution:
-        "Centralizá los legajos y documentos de cada persona en un único lugar, organizados y fáciles de encontrar.",
+        "Centralizá a tu equipo: actuales, próximos ingresos, bajas y organigrama. Cada legajo guarda sus datos, documentos y la historia de puestos y compensaciones.",
     },
     documents: {
-      name: "Documentos",
+      name: "Documentos y firma electrónica",
       question: "¿Enviar, firmar y guardar documentos todavía requiere varios pasos?",
       solution:
-        "Gestioná documentos, firmas y archivado desde HUMA y mantené cada documento automáticamente asociado al legajo correspondiente.",
+        "Generá documentos desde plantillas, envialos a firma electrónica y guardalos solos en el legajo de cada persona.",
+    },
+    payslips: {
+      name: "Recibos de sueldo",
+      question: "¿Repartir los recibos y juntar las conformidades lleva días?",
+      solution:
+        "Subí los recibos del mes en un solo paso: HUMA reconoce a quién corresponde cada uno, los envía y registra la firma de conformidad.",
+    },
+    absences: {
+      name: "Ausencias y vacaciones",
+      question: "¿Las vacaciones y licencias se piden por chat y se anotan en una planilla?",
+      solution:
+        "Saldos de vacaciones, tipos de licencia, feriados y convenios en un solo lugar. Las personas piden y sus líderes aprueban mirando la cobertura del equipo.",
     },
     offboarding: {
       name: "Offboarding",
@@ -93,6 +106,15 @@ export default {
       solution:
         "Creá y reutilizá plantillas de comunicación para onboarding, cumpleaños, aniversarios, encuestas, eventos y mucho más.",
     },
+    portal: {
+      name: "Portal del colaborador",
+      question: "¿RR.HH. responde todo el día cuántos días de vacaciones le quedan a cada uno?",
+      solution:
+        "Cada persona entra a su propio portal: ve sus datos y su saldo, pide ausencias y sigue sus solicitudes. Los líderes aprueban desde ahí.",
+      highlight: "Autoservicio para todo el equipo",
+    },
+    settingsNote:
+      "Cada módulo tiene su propia configuración, así HUMA se adapta a cómo trabaja tu empresa.",
   },
   values: {
     closeness: "Cercanía",
@@ -110,7 +132,7 @@ export default {
     followInstagram: "Seguinos en Instagram",
   },
   footer: {
-    tagline: "© 2026 HUMA Labs. Gestión de personas, hecha por personas.",
+    tagline: "© 2026 HUMA Teams. Gestión de personas, hecha por personas.",
     privacy: "Privacidad",
     terms: "Términos",
     security: "Seguridad",

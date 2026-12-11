@@ -40,6 +40,12 @@ export type OnbStep = {
   automation?: string;
   area?: string;
   person?: string;
+  /**
+   * Employee responsible for the step (picked from the list). Their portal shows it under
+   * "Mis pendientes" and they may complete it (portal_complete_onboarding_task). Steps with only
+   * a free-text `person` (older checklists) have no portal owner until someone picks them again.
+   */
+  personId?: string;
   /** B13: the step is a task of the onboarding buddy (validated by save_employee_checklist). */
   assignee?: "buddy" | null;
 };

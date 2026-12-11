@@ -41,6 +41,11 @@ export default {
         "The company's onboarding and offboarding checklists, buddy kit and onboarding check-ins.",
       offboardingOnly: "The company's offboarding checklist.",
     },
+    portal: {
+      title: "Employee portal",
+      description:
+        "Which data the portal directory shows and whether the calendar shows who is out. Owners and admins only.",
+    },
     surveys: {
       title: "Surveys",
       description:
@@ -140,6 +145,7 @@ export default {
     calendar: "Calendars",
     analytics: "Analytics",
     surveys: "Surveys",
+    news: "News",
     templates: "Templates",
     absences: "Absences",
     admin: "Administration",
@@ -245,7 +251,13 @@ export default {
     unarchivedToast: "Unarchived.",
     loadError: "We couldn't load departments and locations.",
   },
+  onboardingTaskMail: {
+    title: "Task follow-up",
+    description:
+      "Mail notice to the responsible person when a checklist task is assigned to them. The task shows up in their portal's “My tasks” with or without this notice.",
+  },
   automations: {
+    onlyAdmins: "Only owners and admins can turn it on or off.",
     loading: "Loading…",
     loadError: "We couldn't load the automatic emails.",
     saved: "Changes saved.",
@@ -283,6 +295,11 @@ export default {
         title: "Buddy reminder",
         description:
           "Sends each onboarding buddy a summary of their checklist tasks that are overdue or due in the next days. At most one mail a day; it stops when the onboarding ends.",
+      },
+      onboarding_task_assigned: {
+        title: "Notice of assigned onboarding tasks",
+        description:
+          "When you pick a person as responsible of a task in an onboarding checklist, they get a mail at their work address with the task and the link to “My tasks” in their portal (only if they have portal access). One mail per assignment: saving without changes does not repeat it, but if the task comes back to that person after going to someone else, they are notified again. Buddy tasks already go in the buddy mails, and area tasks are not mailed: the people of the area see them in the portal.",
       },
     },
     subscription: {

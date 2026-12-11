@@ -1,7 +1,7 @@
 export default {
   meta: {
     title: "Survey · HUMA",
-    description: "Anonymous survey from your company.",
+    description: "Survey from your company.",
   },
   error: {
     title: "We couldn't load the survey",
@@ -35,6 +35,8 @@ export default {
     title: "Thanks for answering!",
     description:
       "Your answer was saved without any data that identifies you. You can close this page now.",
+    descriptionIdentified:
+      "Your answer was saved with your {fields}, as we told you before you answered. You can close this page now.",
   },
   form: {
     closesAt: "You can answer until {date}",
@@ -56,13 +58,20 @@ export default {
     textPlaceholder: "Write your answer (optional)",
     charCount: "{count} / {max}",
     textWarning: "Don't include your name or anything that identifies you.",
+    textWarningIdentified: "Don't write health details or information about other people.",
   },
   // DRAFT_LEGAL: pending legal review (B5). Draft text, not approved.
   anonymity: {
     title: "Your answer is anonymous",
-    body: "We don't store who answered what: your answer is saved without your name or email, only with the day, your department, your location and a tenure range. Your company only sees grouped results of 5 people or more, and comments without any of your data. Your company does know whom it invited and whether you already answered, so it doesn't send you reminders.",
+    body: "We don't store who answered what: your answer is saved without your name or email, only with the day, your department, your location and a tenure range. Your company only sees grouped results of {min} people or more, and comments without any of your data. Your company does know whom it invited and whether you already answered, so it doesn't send you reminders.",
     limit:
       "HUMA does not store the link between your invitation and your answer, but cannot guarantee anonymity against a forensic technical analysis of the database.",
     draft: "Text under legal review.",
+  },
+  // DRAFT_LEGAL: identified surveys (platform flag off until the legal review).
+  identified: {
+    title: "This survey is not anonymous",
+    body: "{company} chose an identified survey: each response is saved with your {fields}. People at {company} with edit access to Surveys see it, once the campaign closes. Answering is optional.",
+    note: "Don't write health data or data about other people.",
   },
 };

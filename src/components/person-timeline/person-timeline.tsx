@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/date-input";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { Label } from "@/components/ui/label";
 import { percentChange } from "@/lib/compensation/money";
 import { useT } from "@/lib/i18n";
@@ -123,20 +124,21 @@ export function PersonTimeline({
         </div>
         <div className="space-y-1">
           <Label htmlFor="timeline-asof">{t("timeline.viewAsOf")}</Label>
-          <div className="flex gap-2">
-            <Input
+          <div className="flex items-start gap-2">
+            <DateInput
               id="timeline-asof"
-              type="date"
               max={today}
               value={asOf}
-              onChange={(e) => setAsOf(e.target.value)}
+              onChange={setAsOf}
+              required={false}
               className="w-40"
+              wrapperClassName="max-w-[14rem]"
             />
             <Button
               variant="outline"
               size="sm"
               className="h-9"
-              disabled={!asOf || asOf > today}
+              disabled={!asOf || dateBoundsError(asOf, { max: today }) !== null}
               onClick={() => setSnapshotOn(asOf)}
             >
               {t("timeline.viewAsOf")}

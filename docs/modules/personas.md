@@ -81,3 +81,40 @@ Ver [Ajustes → Plantillas de checklist](configuracion.md#plantillas-de-checkli
   vuelve a validar con `parsePeopleSearch` al leerla.
 - PL-13, Inicio: si fallan las novedades de la semana se muestra un error con "Reintentar" en
   lugar de "no hay ingresos / bajas / eventos" (`homeNewsView`).
+
+## Tanda de notas "personas-landing" (2026-12-11)
+
+- **Vistas de la lista:** "Historial" y "Todos" listaban casi a las mismas personas (Historial
+  sin los próximos ingresos) con columnas distintas. Quedó una sola vista, **Todos** (`all`),
+  con las columnas de Historial más el país: N° legajo, nombre, puesto, área, país, ingreso,
+  fecha de baja, antigüedad, mail laboral, mail personal y estado. Filtros: área, puesto, país,
+  estado y año de ingreso; orden por defecto N° legajo ↑. Los próximos ingresos ahora aparecen
+  también acá (se filtran con Estado). `PEOPLE_VIEWS` ya no tiene `history`;
+  `parsePeopleSearch` traduce `?view=history` (links viejos y la búsqueda guardada de PL-12) a
+  `all` con `LEGACY_PEOPLE_VIEWS`. La pestaña `history` de Nómina (`payrollQuery.tab`) y la
+  pestaña Historial de la ficha (B19) no cambian.
+- **KPI "Variación de actuales":** muestra las dos comparaciones (decisión del dueño): contra el
+  mismo día del mes anterior y contra el mismo día del año anterior (`headcountChange` en
+  `src/lib/people/model.ts`; el día se ajusta al fin de mes con `addMonths` de
+  `src/lib/iso-date.ts`, así el 31/03 compara con el 28/02 y no con el 03/03). Si nadie del
+  roster había ingresado hace un año se muestra "Sin datos del año anterior" en lugar de un +N
+  engañoso. Los ingresos cancelados nunca cuentan.
+- **Fechas con mínimo o máximo:** `DateInput` (`src/components/date-input.tsx`) limita el
+  selector con `min`/`max` y, si la fecha se escribe a mano fuera de rango o incompleta, muestra
+  el error en línea con el rango permitido (`dateBoundsError` y `dateBoundsMessage` en
+  `src/lib/date-bounds.ts`); el formulario no deja guardar mientras tanto. Aplicado en: agregar
+  cambio histórico (desde el ingreso hasta ayer o la baja), "Ver al" de la línea de tiempo,
+  compensación (ingreso a baja o un año adelante, la regla de `record_compensation`), fecha de
+  baja (no antes del ingreso), vencimiento al enviar documentos y recibos (desde hoy), apertura y
+  cierre de encuestas, ausencias (fin entre el inicio y el inicio + 366 días, regla de
+  `absence_from_json`), solicitudes y avisos del portal (`src/lib/absences/date-window.ts`, la
+  regla de `absence_request_validate`: una solicitud empieza entre hoy + la anticipación mínima
+  del tipo y hoy + 366, un aviso entre hoy − 7 y hoy + 366, nunca antes del ingreso ni después
+  de la baja; el inicio por defecto ya cae dentro de esa ventana), delegaciones de aprobación, días de convenio (dentro del año) y asignación de convenio
+  (2000-01-01 a hoy + 366, regla de `assign_labor_agreement`). El alta de una persona limita la
+  fecha de nacimiento a hoy (ya validaba el error).
+- **Campos obligatorios:** `Label` y `FormLabel` aceptan `required` y muestran `RequiredMark`
+  (`src/components/ui/required-mark.tsx`): un `*` visible, oculto para lectores de pantalla, más
+  el texto "obligatorio" solo para ellos. Los formularios con varios obligatorios muestran
+  `RequiredLegend` (`* obligatorio`). Se marcan solo los campos que la validación exige (zod,
+  condición del botón o regla del servidor), no los opcionales.

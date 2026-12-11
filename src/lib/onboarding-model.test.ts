@@ -10,6 +10,7 @@ import {
   pendingStepCount,
   pendingAcross,
   selectionAfterFinish,
+  stepResponsible,
   validIsoDate,
   validTask,
 } from "@/lib/onboarding-model";
@@ -87,6 +88,37 @@ describe("pendingAcross", () => {
   it("marks done only for the person who completed the step", () => {
     expect(rows.find((r) => r.personId === "A" && r.stepId === 101)?.done).toBe(true);
     expect(rows.find((r) => r.personId === "B" && r.stepId === 101)?.done).toBe(false);
+  });
+});
+
+describe("stepResponsible (referente tasks)", () => {
+  const step = { owner: "RR.HH. · Laura", assignee: null };
+  it("keeps the stored owner for area / person tasks", () => {
+    expect(stepResponsible(step, "Marta")).toBe("RR.HH. · Laura");
+  });
+  it("shows the hire's referente for referente tasks, resolved per person", () => {
+    expect(stepResponsible({ ...step, assignee: "buddy" }, "Marta")).toBe("Marta");
+    expect(stepResponsible({ ...step, assignee: "buddy" }, "Pablo")).toBe("Pablo");
+  });
+  it("says so when the hire has no referente yet", () => {
+    expect(stepResponsible({ ...step, assignee: "buddy" }, null)).toBe("Referente (sin asignar)");
+  });
+  it("pendingAcross resolves the referente of each hire", () => {
+    const phases = checklistFor("2026-11-02").map((p) => ({
+      ...p,
+      steps: p.steps.map((s) => (s.id === 101 ? { ...s, assignee: "buddy" as const } : s)),
+    }));
+    const rows = pendingAcross(
+      [
+        { id: "A", name: "Ana", phases, buddyName: "Marta" },
+        { id: "B", name: "Bruno", phases, buddyName: null },
+      ],
+      "2026-10-31",
+    );
+    const owner = (id: string) =>
+      rows.find((r) => r.personId === id && r.stepId === 101)?.task.owner;
+    expect(owner("A")).toBe("Marta");
+    expect(owner("B")).toBe("Referente (sin asignar)");
   });
 });
 

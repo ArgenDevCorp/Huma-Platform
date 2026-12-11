@@ -167,6 +167,23 @@ export const exportSurveyResultsCsvFn = createServerFn({ method: "GET" })
     ),
   );
 
+/** Identified surveys and the minimum for new campaigns (platform flag `survey_privacy_v2`). */
+export const getSurveyFeaturesFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(({ context }) =>
+    withSurveys(context.session, ["surveys"], "view", (s, ctx) => s.getFeatures(ctx)),
+  );
+
+/** Individual responses of a closed identified campaign (surveys edit, audited, flag on). */
+export const getIdentifiedResponsesFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validate(campaignIdInput))
+  .handler(({ data, context }) =>
+    withSurveys(context.session, ["surveys"], "edit", (s, ctx) =>
+      s.getIdentifiedResponses(ctx, data.campaignId),
+    ),
+  );
+
 export const getSurveySettingsFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(({ context }) =>

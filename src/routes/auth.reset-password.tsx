@@ -96,7 +96,9 @@ function ResetPassword() {
     <AuthLayout title={t("auth.resetPassword.title")} subtitle={t("auth.resetPassword.subtitle")}>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="password">{t("auth.resetPassword.newPassword")}</Label>
+          <Label htmlFor="password" required>
+            {t("auth.resetPassword.newPassword")}
+          </Label>
           <Input
             id="password"
             type="password"
@@ -108,7 +110,9 @@ function ResetPassword() {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirm-password">{t("auth.resetPassword.confirmPassword")}</Label>
+          <Label htmlFor="confirm-password" required>
+            {t("auth.resetPassword.confirmPassword")}
+          </Label>
           <Input
             id="confirm-password"
             type="password"

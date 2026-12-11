@@ -6,6 +6,7 @@
  */
 import enEmail from "@/locales/en/email";
 import esEmail from "@/locales/es/email";
+import { joinList, parseIdentity, parseMinGroup } from "@/lib/surveys/identity";
 import type { RenderContext } from "./context";
 import { leaderAlertParts } from "./leader-alert-render";
 import {
@@ -291,7 +292,24 @@ function systemParts(
         lang,
         tz,
       );
-      const anonymity = interpolate(c.surveyInvitation.anonymity, { company });
+      // Identified campaigns (platform flag) never get the anonymity promise.
+      const identity = parseIdentity(
+        Array.isArray(ctx.params.identityFields) ? "identified" : "anonymous",
+        ctx.params.identityFields,
+      );
+      const anonymity =
+        identity.mode === "identified"
+          ? interpolate(c.surveyInvitation.identified, {
+              company,
+              fields: joinList(
+                identity.fields.map((f) => c.surveyInvitation.identifiedFields[f]),
+                lang,
+              ),
+            })
+          : interpolate(c.surveyInvitation.anonymity, {
+              company,
+              min: String(parseMinGroup(ctx.params.minGroup)),
+            });
       if (ctx.kind === "survey_reminder") {
         return {
           subject: interpolate(c.surveyReminder.subject, { company, campaign }),
@@ -457,6 +475,31 @@ ${message}`,
         ],
         cta: { label: c.buddyAssigned.cta, url: opts.linkUrl },
         note: expires ? interpolate(c.buddyAssigned.expires, { date: expires }) : undefined,
+      };
+    }
+    case "onboarding_task_assigned": {
+      // Tasks read at render time (still pending and still the recipient's); none: suppressed.
+      const hire = obj(ctx.params.newHire);
+      const newHire =
+        headerSafe([str(hire.firstName), str(hire.lastName)].join(" "), 160) ||
+        c.buddy.newHireFallback;
+      const tasks = buddyTasks(ctx.params.tasks);
+      if (tasks.length === 0) throw new RenderError("nothing_pending");
+      const today = todayIn(tz);
+      const line = (t: BuddyTask) =>
+        t.due
+          ? `- ${t.title} (${interpolate(t.due < today ? c.buddy.overdue : c.buddy.due, { date: formatDay(t.due, lang) })})`
+          : `- ${t.title}`;
+      const t = c.onboardingTaskAssigned;
+      return {
+        subject: interpolate(t.subject, { newHire }),
+        greeting: true,
+        paragraphs: [
+          interpolate(t.body, { company, newHire }),
+          tasks.map(line).join("\n"),
+          t.portal,
+        ],
+        cta: { label: t.cta, url: new URL("/portal/tasks", opts.appUrl).toString() },
       };
     }
     case "payslip_escalation": {

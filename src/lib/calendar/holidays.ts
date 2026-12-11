@@ -8,7 +8,23 @@
  */
 import type { CalendarHoliday } from "@/lib/holidays/types";
 
-export type HolidayCalendarEntry = { id: string; date: string; title: string };
+export type HolidayCalendarEntry = {
+  id: string;
+  date: string;
+  title: string;
+  /** Country of the day (ISO alpha-2) or null; the calendar shows its flag. */
+  countryCode: string | null;
+};
+
+/**
+ * Flag emoji of an ISO 3166-1 alpha-2 code (regional indicator pair), or null for anything
+ * else. Some systems (Windows) draw the pair as the two letters, which is the text fallback.
+ */
+export function countryFlag(code: string | null | undefined): string | null {
+  const c = (code ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(c)) return null;
+  return String.fromCodePoint(...[...c].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
+}
 
 export function holidayCalendarEvents(
   holidays: readonly CalendarHoliday[],
@@ -33,9 +49,10 @@ export function holidayCalendarEvents(
     }
     if (h.status === "provisional") extra.push(opts.labels.provisional);
     out.push({
-      id: `holiday-${h.scope}-${h.date}-${h.name}`,
+      id: `holiday-${h.scope}-${h.date}-${h.name}-${h.countryCode ?? ""}`,
       date: h.date,
       title: extra.length ? `${h.name} (${extra.join(" · ")})` : h.name,
+      countryCode: h.countryCode ?? null,
     });
   }
   return out;

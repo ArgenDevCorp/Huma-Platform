@@ -65,6 +65,7 @@ import {
   type EmployeeDetail,
 } from "@/lib/people/types";
 import { cn } from "@/lib/utils";
+import { RequiredLegend, RequiredMark } from "@/components/ui/required-mark";
 
 const SELECT_CLASS =
   "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
@@ -75,17 +76,20 @@ function Field({
   hint,
   children,
   id,
+  required,
 }: {
   label: string;
   error?: string;
   hint?: string;
   children: React.ReactNode;
   id: string;
+  required?: boolean;
 }) {
   return (
     <div className="space-y-1">
       <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
         {label}
+        {required && <RequiredMark />}
       </label>
       {children}
       {hint && !error && <p className="text-[11px] text-muted-foreground">{hint}</p>}
@@ -337,10 +341,12 @@ function EditBody({
 
           <TabsContent value="work" className="space-y-3 pt-2">
             {readOnlyNote(access.work)}
+            <RequiredLegend />
             <fieldset disabled={!access.work || saving} className="grid gap-3 sm:grid-cols-2">
               <Field
                 id={fid("firstName")}
                 label={t("employeeEdit.fields.firstName")}
+                required
                 error={errorFor("work", "firstName")}
               >
                 <Input
@@ -389,6 +395,7 @@ function EditBody({
               <Field
                 id={fid("departmentName")}
                 label={t("employeeEdit.fields.department")}
+                required
                 error={errorFor("work", "departmentName")}
               >
                 <Input
@@ -452,6 +459,7 @@ function EditBody({
               <Field
                 id={fid("modality")}
                 label={t("employeeEdit.fields.modality")}
+                required
                 error={errorFor("work", "modality")}
               >
                 <select
@@ -543,6 +551,7 @@ function EditBody({
               <Field
                 id={fid("hireDate")}
                 label={t("employeeEdit.fields.hireDate")}
+                required
                 error={errorFor("work", "hireDate")}
                 hint={hireDateEditable ? undefined : t("employeeEdit.hints.hireDateLocked")}
               >
@@ -558,6 +567,7 @@ function EditBody({
                 <Field
                   id={fid("effectiveOn")}
                   label={t("employeeEdit.fields.effectiveOn")}
+                  required
                   error={errorFor("work", "effectiveOn")}
                   hint={t("employeeEdit.hints.effectiveOn")}
                 >

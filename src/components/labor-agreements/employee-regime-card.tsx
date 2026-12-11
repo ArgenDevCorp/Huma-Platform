@@ -8,10 +8,14 @@ import { Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCountryName } from "@/components/settings/location-region-select";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { useT } from "@/lib/i18n";
+import { ASSIGNMENT_MIN_DATE } from "@/lib/labor-agreements/types";
+import { addDays } from "@/lib/org-today";
 import {
   useAgreementAccess,
   useAgreementMutations,
@@ -36,6 +40,9 @@ export function EmployeeRegimeCard({ employeeId }: { employeeId: string }) {
   if (!access.canView || !regime.data) return null;
   const r = regime.data;
   const onError = (err: unknown) => toast.error(t(`people.errors.${peopleErrorCode(err)}`));
+  const regimeDateOk =
+    dateBoundsError(from || r.today, { min: ASSIGNMENT_MIN_DATE, max: addDays(r.today, 366) }) ===
+    null;
   const country = countryName(r.region.countryCode);
   const region = r.region.subdivisionName ? `${r.region.subdivisionName}, ${country}` : country;
 
@@ -118,6 +125,7 @@ export function EmployeeRegimeCard({ employeeId }: { employeeId: string }) {
           className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_10rem_1fr_auto] sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
+            if (!regimeDateOk) return;
             assign.mutate(
               {
                 employeeIds: [employeeId],
@@ -159,11 +167,12 @@ export function EmployeeRegimeCard({ employeeId }: { employeeId: string }) {
             <Label htmlFor={`regime-from-${employeeId}`}>
               {t("laborAgreements.regime.change")}
             </Label>
-            <Input
+            <DateInput
               id={`regime-from-${employeeId}`}
-              type="date"
+              min={ASSIGNMENT_MIN_DATE}
+              max={addDays(r.today, 366)}
               value={from || r.today}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={setFrom}
             />
           </div>
           <div className="space-y-1">
@@ -177,7 +186,7 @@ export function EmployeeRegimeCard({ employeeId }: { employeeId: string }) {
               onChange={(e) => setCategory(e.target.value)}
             />
           </div>
-          <Button type="submit" disabled={assign.isPending}>
+          <Button type="submit" disabled={assign.isPending || !regimeDateOk}>
             {t("laborAgreements.regime.changeSave")}
           </Button>
           <p className="text-xs text-muted-foreground sm:col-span-4">

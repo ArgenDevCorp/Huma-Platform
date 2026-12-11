@@ -62,7 +62,33 @@ export type SurveyCampaignItem = {
   participation: SurveyParticipation | null;
   /** Closed calendar quarters with results (lifecycle campaigns), `YYYY-Qn`. */
   periods: string[];
+  /** Minimum group size frozen at launch (5 until the legal texts change). */
+  minGroup: number;
+  identityMode: SurveyIdentityMode;
+  identityFields: SurveyIdentityField[];
 };
+
+/** Anonymous (default) or identified with the chosen respondent data (platform flag). */
+export const SURVEY_IDENTITY_MODES = ["anonymous", "identified"] as const;
+export type SurveyIdentityMode = (typeof SURVEY_IDENTITY_MODES)[number];
+export const SURVEY_IDENTITY_FIELDS = ["name", "position", "team"] as const;
+export type SurveyIdentityField = (typeof SURVEY_IDENTITY_FIELDS)[number];
+
+/** `survey_features`: what a new campaign may use. */
+export type SurveyFeatures = { identifiedAvailable: boolean; minGroup: number };
+
+/** `survey_identified_responses` (flag on, closed identified campaigns only). */
+export type IdentifiedResponses =
+  | { status: "anonymous" | "not_closed" | "unavailable" }
+  | {
+      status: "ok";
+      fields: SurveyIdentityField[];
+      questions: { id: string; text: string; type: QuestionType }[];
+      responses: {
+        respondent: Partial<Record<SurveyIdentityField, string>>;
+        answers: Record<string, string | number | boolean | null>;
+      }[];
+    };
 
 export type ParticipationGroup = {
   key: string | null;
@@ -115,6 +141,8 @@ export type SurveyLaunchPreview = {
   eligible: number;
   excludedNoEmail: number;
   warning: "similar_audience" | null;
+  /** Minimum audience (and group size) a campaign launched now gets. */
+  minGroup: number;
 };
 
 export type SurveyLaunchResult = {
@@ -170,6 +198,7 @@ export const SURVEY_ERROR_STATUS = {
   audience_changed: 409,
   campaign_not_open: 409,
   lifecycle_already_open: 409,
+  identified_unavailable: 409,
   link_secret_missing: 503,
   rate_limited: 429,
   failed: 500,
@@ -191,7 +220,15 @@ export type ResolvedSurvey =
       status: "open";
       // Public URL of the B9 logo (org-branding bucket), never a storage path.
       org: { displayName: string; logoUrl: string | null };
-      campaign: { name: string; closesAt: string | null };
+      campaign: {
+        name: string;
+        closesAt: string | null;
+        /** Minimum group size of the campaign (what the anonymity notice promises). */
+        minGroup: number;
+        /** Identified campaigns tell the person, before answering, what is attached. */
+        identityMode: SurveyIdentityMode;
+        identityFields: SurveyIdentityField[];
+      };
       questions: SurveyQuestion[];
     }
   | { status: "not_open"; opensAt: string | null }

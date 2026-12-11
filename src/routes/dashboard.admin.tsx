@@ -861,7 +861,9 @@ function UsersAndInvitations({
               </div>
               <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                 <div className="space-y-1.5">
-                  <Label htmlFor="member-invite-email">{t("admin.members.email")}</Label>
+                  <Label htmlFor="member-invite-email" required>
+                    {t("admin.members.email")}
+                  </Label>
                   <Input
                     id="member-invite-email"
                     type="email"

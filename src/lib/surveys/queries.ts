@@ -3,6 +3,8 @@ import { queryOptions } from "@tanstack/react-query";
 import {
   getAnalyticsClimateFn,
   getAnalyticsGoalsFn,
+  getIdentifiedResponsesFn,
+  getSurveyFeaturesFn,
   getSurveyParticipationFn,
   getSurveyResultsFn,
   getSurveySettingsFn,
@@ -24,6 +26,9 @@ export const surveyKeys = {
   results: (orgId: string, campaignId: string, cut: SurveyCut, period: string | null, lang: Lang) =>
     ["surveys", orgId, "results", campaignId, cut, period, lang] as const,
   settings: (orgId: string) => ["surveys", orgId, "settings"] as const,
+  features: (orgId: string) => ["surveys", orgId, "features"] as const,
+  identified: (orgId: string, campaignId: string) =>
+    ["surveys", orgId, "identified", campaignId] as const,
   climate: (orgId: string, lang: Lang) => ["surveys", orgId, "climate", lang] as const,
   // Under "surveys" so every survey mutation (and set_analytics_goals) refreshes it; no lang.
   analyticsGoals: (orgId: string) => ["surveys", orgId, "analytics-goals"] as const,
@@ -64,6 +69,15 @@ export const surveyResultsQueryOptions = (
   queryOptions({
     queryKey: surveyKeys.results(orgId, campaignId, cut, period, lang),
     queryFn: () => getSurveyResultsFn({ data: { campaignId, cut, period, lang } }),
+  });
+
+export const surveyFeaturesQueryOptions = (orgId: string) =>
+  queryOptions({ queryKey: surveyKeys.features(orgId), queryFn: () => getSurveyFeaturesFn() });
+
+export const identifiedResponsesQueryOptions = (orgId: string, campaignId: string) =>
+  queryOptions({
+    queryKey: surveyKeys.identified(orgId, campaignId),
+    queryFn: () => getIdentifiedResponsesFn({ data: { campaignId } }),
   });
 
 export const surveySettingsQueryOptions = (orgId: string) =>

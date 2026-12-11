@@ -519,9 +519,8 @@ export function GenerateDocumentDialog({
                 <div className="grid gap-3 sm:grid-cols-2">
                   {fields.map((f) => (
                     <div key={f.key} className="space-y-1">
-                      <Label htmlFor={`gen-${f.key}`} className="text-xs">
+                      <Label htmlFor={`gen-${f.key}`} className="text-xs" required={f.required}>
                         {f.label}
-                        {f.required ? " *" : ""}
                       </Label>
                       {f.type === "long_text" ? (
                         <Textarea

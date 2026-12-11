@@ -58,7 +58,6 @@ export const VIEW_FILTERS: Record<PeopleView, readonly (keyof PeopleSearch)[]> =
   current: ["dept", "position", "country", "modality", "joinedYear"],
   upcoming: ["dept", "position", "country", "modality", "joinedYear"],
   exits: ["dept", "position", "lifecycle", "joinedYear", "exitType", "reason"],
-  history: ["dept", "position", "lifecycle", "joinedYear"],
   all: ["dept", "position", "country", "lifecycle", "joinedYear"],
 };
 
@@ -71,9 +70,13 @@ const int = (v: unknown) => {
   return Number.isInteger(n) ? n : undefined;
 };
 
+/** Views that no longer exist, mapped to the one that replaced them (old links, saved state). */
+export const LEGACY_PEOPLE_VIEWS: ReadonlyMap<string, PeopleView> = new Map([["history", "all"]]);
+
 /** Never throws: invalid values fall back to defaults. */
 export function parsePeopleSearch(raw: Record<string, unknown>): PeopleSearch {
-  const view = oneOf(raw.view, PEOPLE_VIEWS) ?? "current";
+  const legacy = typeof raw.view === "string" ? LEGACY_PEOPLE_VIEWS.get(raw.view) : undefined;
+  const view = oneOf(raw.view, PEOPLE_VIEWS) ?? legacy ?? "current";
   const page = int(raw.page);
   const year = int(raw.joinedYear);
   const out: PeopleSearch = {

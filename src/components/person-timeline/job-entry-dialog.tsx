@@ -14,8 +14,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RequiredLegend, RequiredMark } from "@/components/ui/required-mark";
+import { dateBoundsError } from "@/lib/date-bounds";
+import { formatDate } from "@/lib/people/display";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldsWithLaterRow, jobStateAt } from "@/lib/job-history/fold";
 import { useJobHistory, useJobHistoryMutations } from "@/lib/job-history/hooks";
@@ -71,6 +75,7 @@ export function JobEntryDialog({
   const current = useMemo(() => jobStateAt(rows, "9999-12-31"), [rows]);
   const fields = [...included];
   const later = fieldsWithLaterRow(rows, effectiveOn, fields);
+  const dateError = dateBoundsError(effectiveOn, { min: hireDate, max: maxDate });
   const affects = fields.filter(
     (f) => !later.includes(f) && (values[f] ?? current[f] ?? "") !== (current[f] ?? ""),
   );
@@ -91,6 +96,7 @@ export function JobEntryDialog({
       toast.error(t("jobHistory.noFields"));
       return;
     }
+    if (dateError) return;
     const entry: Record<string, string | null> = { effectiveOn, reason: reason.trim() };
     for (const f of fields) entry[ENTRY_KEY[f]] = values[f] ? values[f]! : null;
     try {
@@ -148,55 +154,70 @@ export function JobEntryDialog({
           <DialogDescription>{t("jobHistory.description")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
+          <RequiredLegend />
           <div className="space-y-1">
-            <Label htmlFor="job-entry-date">{t("jobHistory.effectiveOn")}</Label>
-            <Input
+            <Label htmlFor="job-entry-date" required>
+              {t("jobHistory.effectiveOn")}
+            </Label>
+            <DateInput
               id="job-entry-date"
-              type="date"
               min={hireDate}
               max={maxDate}
               value={effectiveOn}
-              onChange={(e) => setEffectiveOn(e.target.value)}
+              onChange={setEffectiveOn}
+              rule={t("jobHistory.effectiveOnRule", {
+                hire: formatDate(hireDate, t("payroll.locale")),
+                max: formatDate(maxDate, t("payroll.locale")),
+              })}
             />
           </div>
-          {JOB_FIELDS.map((f) => {
-            const opts = options(f);
-            const on = included.has(f);
-            return (
-              <div key={f} className="space-y-1">
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={on} onChange={() => toggle(f)} />
-                  {t(`timeline.fields.${f}`)}
-                </label>
-                {on &&
-                  (opts ? (
-                    <select
-                      aria-label={t(`timeline.fields.${f}`)}
-                      className={selectClass}
-                      value={values[f] ?? ""}
-                      onChange={(e) => setValues((v) => ({ ...v, [f]: e.target.value }))}
-                    >
-                      {opts.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <Input
-                      aria-label={t(`timeline.fields.${f}`)}
-                      maxLength={120}
-                      value={values[f] ?? ""}
-                      onChange={(e) => setValues((v) => ({ ...v, [f]: e.target.value }))}
-                    />
-                  ))}
-              </div>
-            );
-          })}
+          <fieldset className="space-y-3">
+            <legend className="mb-1 text-sm font-medium">
+              {t("jobHistory.fieldsLegend")}
+              <RequiredMark />
+            </legend>
+            {JOB_FIELDS.map((f) => {
+              const opts = options(f);
+              const on = included.has(f);
+              return (
+                <div key={f} className="space-y-1">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={on} onChange={() => toggle(f)} />
+                    {t(`timeline.fields.${f}`)}
+                  </label>
+                  {on &&
+                    (opts ? (
+                      <select
+                        aria-label={t(`timeline.fields.${f}`)}
+                        className={selectClass}
+                        value={values[f] ?? ""}
+                        onChange={(e) => setValues((v) => ({ ...v, [f]: e.target.value }))}
+                      >
+                        {opts.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Input
+                        aria-label={t(`timeline.fields.${f}`)}
+                        maxLength={120}
+                        value={values[f] ?? ""}
+                        onChange={(e) => setValues((v) => ({ ...v, [f]: e.target.value }))}
+                      />
+                    ))}
+                </div>
+              );
+            })}
+          </fieldset>
           <div className="space-y-1">
-            <Label htmlFor="job-entry-reason">{t("jobHistory.reason")}</Label>
+            <Label htmlFor="job-entry-reason" required>
+              {t("jobHistory.reason")}
+            </Label>
             <Textarea
               id="job-entry-reason"
+              aria-required
               maxLength={200}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -220,7 +241,7 @@ export function JobEntryDialog({
           </Button>
           <Button
             onClick={submit}
-            disabled={add.isPending || !reason.trim() || fields.length === 0}
+            disabled={add.isPending || !reason.trim() || fields.length === 0 || dateError !== null}
           >
             {t("jobHistory.save")}
           </Button>
@@ -264,9 +285,12 @@ export function VoidJobEntryDialog({
           <DialogDescription>{t("jobHistory.voidDescription")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-1">
-          <Label htmlFor="job-void-reason">{t("jobHistory.voidReason")}</Label>
+          <Label htmlFor="job-void-reason" required>
+            {t("jobHistory.voidReason")}
+          </Label>
           <Textarea
             id="job-void-reason"
+            aria-required
             maxLength={200}
             value={reason}
             onChange={(e) => setReason(e.target.value)}

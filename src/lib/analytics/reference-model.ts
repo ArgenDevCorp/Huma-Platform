@@ -5,6 +5,7 @@
  */
 import { activeOn, type PayrollPerson } from "@/lib/people/model";
 import { translate } from "@/lib/i18n";
+import { formatDecimal } from "./format";
 
 export type Direction = "higherGood" | "lowerGood" | "neutral";
 export type KpiKey =
@@ -61,6 +62,8 @@ const shift = (date: string, { y = 0, m = 0, d = 0 }) => {
   return x.toISOString().slice(0, 10);
 };
 const r1 = (n: number) => Math.round(n * 10) / 10;
+/** r1 as text in the reader's language (1,4 in Spanish, 1.4 in English). */
+const f1 = (n: number) => formatDecimal(r1(n), translate("analytics.locale"));
 const pctChange = (now: number, before: number) =>
   before ? r1(((now - before) / before) * 100) : 0;
 const countBy = <T>(xs: T[], key: (x: T) => string) => {
@@ -171,7 +174,7 @@ export function referenceAnalyticsModel(allPeople: PayrollPerson[], f: Analytics
     {
       key: "turnover",
       label: translate("analytics.kpis.turnover"),
-      value: `${r1(turnover(f.from, to))}%`,
+      value: `${f1(turnover(f.from, to))}%`,
       unit: translate("analytics.kpis.unitAnnualized"),
       monthly: r1(turnover(f.from, to) - turnover(prevFrom, prevTo)),
       yearly: r1(turnover(f.from, to) - turnover(lyFrom, lyTo)),
@@ -189,7 +192,7 @@ export function referenceAnalyticsModel(allPeople: PayrollPerson[], f: Analytics
     {
       key: "tenure",
       label: translate("analytics.kpis.tenure"),
-      value: translate("analytics.kpis.years", { value: r1(avgTenure(to)) }),
+      value: translate("analytics.kpis.years", { value: f1(avgTenure(to)) }),
       monthly: pctChange(avgTenure(to), avgTenure(shift(to, { m: -1 }))),
       yearly: pctChange(avgTenure(to), avgTenure(shift(to, { y: -1 }))),
       dir: "higherGood",
@@ -198,7 +201,7 @@ export function referenceAnalyticsModel(allPeople: PayrollPerson[], f: Analytics
       key: "toExit",
       label: translate("analytics.kpis.toExit"),
       value: translate("analytics.kpis.years", {
-        value: r1(avgToExit(exits.length ? exits : allExits)),
+        value: f1(avgToExit(exits.length ? exits : allExits)),
       }),
       monthly: pctChange(avgToExit(exits), avgToExit(prevExits)),
       yearly: pctChange(avgToExit(exits), avgToExit(lyExits)),
