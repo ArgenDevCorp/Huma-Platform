@@ -3,7 +3,7 @@ import { usePulseParticipation } from "@/lib/onboarding-health/hooks";
 import { toCsv } from "@/lib/csv";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +46,12 @@ import {
   type MonthValue,
   type PeriodRange,
 } from "@/lib/analytics/period";
-import { chartLabel } from "@/lib/analytics/chart-labels";
+import {
+  chartLabel,
+  isLabelledPoint,
+  pairedLabelSide,
+  payrollLabelPlan,
+} from "@/lib/analytics/chart-labels";
 import { analyticsLocale, formatDay, formatDecimal, labelPillWidth } from "@/lib/analytics/format";
 import { infoKey, kpiInfoKeys, type AnalyticsInfoId } from "@/lib/analytics/info";
 import { InfoHint } from "@/components/info-hint";
@@ -171,6 +176,16 @@ const ONB_KPI_INFO = ["onbInProgress", "onbStarted", "onbCompleted", "onbRate"] 
 const PALETTE = [VIOLET, VIOLET_SOFT, ROSE, TURQ, TURQ_SOFT, VIOLET_GHOST];
 
 // ---------- Helpers ----------
+/** ResponsiveContainer that also hands its current width to the chart (labels that need room). */
+function MeasuredChart({ children }: { children: (width: number) => ReactElement }) {
+  const [width, setWidth] = useState(0);
+  return (
+    <ResponsiveContainer width="100%" height="100%" onResize={(w) => setWidth(w)}>
+      {children(width)}
+    </ResponsiveContainer>
+  );
+}
+
 /**
  * Data label on a small card-coloured pill (pure SVG, so the PNG / SVG downloads keep it). The
  * payroll line uses it over the hires / exits bars: their labels can sit at the same height, and
@@ -479,6 +494,8 @@ function Analytics() {
   const monthlyChart = monthly.map((m) =>
     m.payroll ? m : { ...m, hires: null, exits: null, payroll: null },
   );
+  // Latest month with data: its payroll label is always shown (see isLabelledPoint).
+  const lastPayrollIndex = monthlyChart.reduce((last, m, i) => (m.payroll ? i : last), -1);
   const favByArea = (climateOk?.summary.departments ?? [])
     .map((x) => ({ area: x.label, value: x.fav }))
     .sort((x, y) => y.value - x.value);
@@ -647,13 +664,39 @@ function Analytics() {
 
   // Every block of the page: on screen the chosen tab; in the PDF report the chosen scope, with
   // no animation (it would be printed mid-way) and without buttons (data-report-hide).
-  const valueLabels = (position: "top" | "right" | "bottom", unit = "", hideZero = false) =>
+  const valueLabels = (position: "top" | "right", unit = "", hideZero = false) =>
     showValues ? (
       <LabelList
         position={position}
         fontSize={11}
         fill="var(--foreground)"
         formatter={(v: unknown) => chartLabel(v, locale, unit, hideZero)}
+      />
+    ) : null;
+  // Cumulative turnover: per month, the higher line labels above and the lower one below.
+  const pairedLabels = (own: "current" | "prev", other: "current" | "prev") =>
+    showValues ? (
+      <LabelList
+        dataKey={own}
+        content={(p) => {
+          const row = cumulativeTurnover[Number(p.index)];
+          const text = chartLabel(p.value, locale, "%", true);
+          const x = Number(p.x);
+          const y = Number(p.y);
+          if (!row || !text || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+          const above = pairedLabelSide(row[own], row[other], own === "current") === "above";
+          return (
+            <text
+              x={x}
+              y={above ? y - 8 : y + 16}
+              textAnchor="middle"
+              fontSize={11}
+              fill="var(--foreground)"
+            >
+              {text}
+            </text>
+          );
+        }}
       />
     ) : null;
   // Room for the labels above the bars and to the right of horizontal ones.
@@ -898,84 +941,96 @@ function Analytics() {
               info={info("payrollEvolution")}
             >
               <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  {/* Each measure with its own axis, and months that have not passed yet stay empty. */}
-                  <ComposedChart data={monthlyChart} margin={chartMargin}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
-                    <YAxis
-                      yAxisId="l"
-                      stroke="var(--muted-foreground)"
-                      fontSize={12}
-                      allowDecimals={false}
-                    />
-                    <YAxis
-                      yAxisId="r"
-                      orientation="right"
-                      stroke="var(--muted-foreground)"
-                      fontSize={12}
-                      domain={["dataMin - 10", "dataMax + 10"]}
-                      allowDecimals={false}
-                    />
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar
-                      isAnimationActive={anim}
-                      yAxisId="l"
-                      dataKey="hiresPrev"
-                      name={t("analytics.payrollSection.hiresPrevYear")}
-                      fill={VIOLET_GHOST}
-                      radius={[6, 6, 0, 0]}
-                    />
-                    {/* Labels: none on last year's ghost bars and no zeros, so they never stack. */}
-                    <Bar
-                      isAnimationActive={anim}
-                      yAxisId="l"
-                      dataKey="hires"
-                      name={t("analytics.payrollSection.hires")}
-                      fill={VIOLET}
-                      radius={[6, 6, 0, 0]}
-                    >
-                      {valueLabels("top", "", true)}
-                    </Bar>
-                    <Bar
-                      isAnimationActive={anim}
-                      yAxisId="l"
-                      dataKey="exits"
-                      name={t("analytics.payrollSection.exits")}
-                      fill={ROSE}
-                      radius={[6, 6, 0, 0]}
-                    >
-                      {valueLabels("top", "", true)}
-                    </Bar>
-                    <Line
-                      isAnimationActive={anim}
-                      yAxisId="r"
-                      type="linear"
-                      dataKey="payroll"
-                      name={t("analytics.payrollSection.endOfMonth")}
-                      stroke={TURQ}
-                      strokeWidth={2.5}
-                      dot={{ r: 3 }}
-                      connectNulls={false}
-                    >
-                      {/* On a pill above the bars' labels, so the two never read as one number. */}
-                      {showValues && (
-                        <LabelList
+                <MeasuredChart>
+                  {(chartWidth) => {
+                    // Narrow screens: no bar labels and every few payroll pills (chart-labels.ts).
+                    const plan = payrollLabelPlan(chartWidth, monthlyChart.length);
+                    return (
+                      /* Each measure with its own axis, and months that have not passed yet stay empty. */
+                      <ComposedChart data={monthlyChart} margin={chartMargin}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                        <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
+                        <YAxis
+                          yAxisId="l"
+                          stroke="var(--muted-foreground)"
+                          fontSize={12}
+                          allowDecimals={false}
+                        />
+                        <YAxis
+                          yAxisId="r"
+                          orientation="right"
+                          stroke="var(--muted-foreground)"
+                          fontSize={12}
+                          domain={["dataMin - 10", "dataMax + 10"]}
+                          allowDecimals={false}
+                        />
+                        <Tooltip contentStyle={tooltipStyle} />
+                        <Legend wrapperStyle={{ fontSize: 12 }} />
+                        <Bar
+                          isAnimationActive={anim}
+                          yAxisId="l"
+                          dataKey="hiresPrev"
+                          name={t("analytics.payrollSection.hiresPrevYear")}
+                          fill={VIOLET_GHOST}
+                          radius={[6, 6, 0, 0]}
+                        />
+                        {/* Labels: none on last year's ghost bars and no zeros, so they never stack. */}
+                        <Bar
+                          isAnimationActive={anim}
+                          yAxisId="l"
+                          dataKey="hires"
+                          name={t("analytics.payrollSection.hires")}
+                          fill={VIOLET}
+                          radius={[6, 6, 0, 0]}
+                        >
+                          {plan.bars && valueLabels("top", "", true)}
+                        </Bar>
+                        <Bar
+                          isAnimationActive={anim}
+                          yAxisId="l"
+                          dataKey="exits"
+                          name={t("analytics.payrollSection.exits")}
+                          fill={ROSE}
+                          radius={[6, 6, 0, 0]}
+                        >
+                          {plan.bars && valueLabels("top", "", true)}
+                        </Bar>
+                        <Line
+                          isAnimationActive={anim}
+                          yAxisId="r"
+                          type="linear"
                           dataKey="payroll"
-                          content={(p) => (
-                            <PillLabel
-                              x={p.x}
-                              y={p.y}
-                              text={chartLabel(p.value, locale)}
-                              stroke={TURQ}
+                          name={t("analytics.payrollSection.endOfMonth")}
+                          stroke={TURQ}
+                          strokeWidth={2.5}
+                          dot={{ r: 3 }}
+                          connectNulls={false}
+                        >
+                          {/* On a pill above the bars' labels, so the two never read as one number. */}
+                          {showValues && (
+                            <LabelList
+                              dataKey="payroll"
+                              content={(p) =>
+                                isLabelledPoint(
+                                  Number(p.index),
+                                  lastPayrollIndex,
+                                  plan.lineStep,
+                                ) ? (
+                                  <PillLabel
+                                    x={p.x}
+                                    y={p.y}
+                                    text={chartLabel(p.value, locale)}
+                                    stroke={TURQ}
+                                  />
+                                ) : null
+                              }
                             />
                           )}
-                        />
-                      )}
-                    </Line>
-                  </ComposedChart>
-                </ResponsiveContainer>
+                        </Line>
+                      </ComposedChart>
+                    );
+                  }}
+                </MeasuredChart>
               </div>
             </ChartCard>
           </section>
@@ -1183,8 +1238,7 @@ function Analytics() {
                         strokeWidth={2}
                         fill="none"
                       >
-                        {/* Below the line: this year's labels go above, so they never overlap. */}
-                        {valueLabels("bottom", "%")}
+                        {pairedLabels("prev", "current")}
                       </Area>
                       <Area
                         isAnimationActive={anim}
@@ -1195,7 +1249,7 @@ function Analytics() {
                         fill={VIOLET}
                         fillOpacity={0.25}
                       >
-                        {valueLabels("top", "%")}
+                        {pairedLabels("current", "prev")}
                       </Area>
                     </AreaChart>
                   </ResponsiveContainer>

@@ -32,8 +32,10 @@ Los números de personas se calculan en la base (`public.analytics_people`, arma
 - **Mostrar valores**: pone el número sobre cada barra, punto de línea y porción. Vale también
   para las descargas PNG / SVG de cada gráfico y para el PDF. Para que no se pisen: en "Ingresos,
   bajas y nómina total" las barras del año anterior no llevan número, los ceros no se muestran y
-  la nómina va en una etiqueta con fondo; en la rotación acumulada el año anterior va debajo de
-  la línea; las porciones en 0 no llevan número.
+  la nómina va en una etiqueta con fondo; en pantallas angostas ese gráfico no numera las barras y
+  muestra la nómina cada algunos meses (siempre el último), según el ancho
+  (`payrollLabelPlan` en `src/lib/analytics/chart-labels.ts`); en la rotación acumulada, en cada mes la línea más
+  alta lleva el número arriba y la más baja abajo (sin ceros); las porciones en 0 no llevan número.
 - Mientras llegan los datos de un período nuevo, los gráficos se ven atenuados y "Descargar
   resumen" queda deshabilitado (así el PDF o el CSV nunca muestran fechas nuevas sobre números
   viejos).
