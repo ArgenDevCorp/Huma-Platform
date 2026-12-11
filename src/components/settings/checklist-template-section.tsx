@@ -162,9 +162,9 @@ export function ChecklistTemplateSection({
       </div>
 
       {draft.phases.map((phase, i) => (
-        <Card key={phase.id} className="space-y-3 p-4">
+        <Card key={phase.id} className="@container space-y-3 p-4">
           {canEdit ? (
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex flex-col gap-2 @xl:flex-row @xl:items-end">
               <div className="min-w-0 flex-1 space-y-1">
                 <Label htmlFor={`${kind}-phase-${phase.id}`}>{t(k("phaseTitle"))}</Label>
                 <Input
@@ -228,7 +228,7 @@ export function ChecklistTemplateSection({
               canEdit ? (
                 <li
                   key={step.id}
-                  className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_7rem_auto] sm:items-end"
+                  className="grid gap-2 rounded-lg border p-3 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_7rem_auto] @2xl:items-end"
                 >
                   <div className="space-y-1">
                     <Label htmlFor={`${kind}-step-${step.id}`}>{t(k("stepTitle"))}</Label>

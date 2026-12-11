@@ -475,10 +475,10 @@ function LifecycleButton({
   if (!hire.lifecycle) return null;
   const start = hire.lifecycle === "start";
   const later = hire.lifecycle === "finishLater";
-  const button = (
+  const button = (cls?: string) => (
     <Button
       variant="outline"
-      className={cn("gap-1.5", className)}
+      className={cn("gap-1.5", cls)}
       disabled={later}
       onClick={(e) => {
         e.stopPropagation();
@@ -489,19 +489,15 @@ function LifecycleButton({
       {start ? t("onboarding.lifecycle.start") : t("onboarding.lifecycle.finish")}
     </Button>
   );
-  if (!later) return button;
-  // A disabled button gets no pointer events: the tooltip goes on a focusable wrapper.
+  if (!later) return button(className);
+  // Why it is disabled, as visible text (a tooltip has no hover on touch screens).
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span tabIndex={0} className={cn("inline-flex", className)}>
-          {button}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="top" className="max-w-xs">
+    <div className={cn("space-y-1", className)}>
+      {button(className?.includes("w-full") ? "w-full" : undefined)}
+      <p className="text-center text-xs text-muted-foreground">
         {t("onboarding.lifecycle.finishLater", { date: hire.joined })}
-      </TooltipContent>
-    </Tooltip>
+      </p>
+    </div>
   );
 }
 

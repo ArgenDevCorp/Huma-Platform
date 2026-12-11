@@ -19,8 +19,8 @@ futura (es el caso de un ingreso cancelado).
 - "Finalizar onboarding" está en la tarjeta de la persona y en el encabezado de su checklist
   (Onboarding: edición). Pide confirmación y dice cuántas tareas visibles quedan pendientes
   (`pendingStepCount`). Usa `complete_onboarding` (pasa a activo y escribe `audit_log`).
-- Antes de la fecha de ingreso el botón se muestra deshabilitado con una explicación
-  (`onboardingLifecycleButton`). **La base no lo bloquea**: `complete_onboarding` sigue
+- Antes de la fecha de ingreso el botón se muestra deshabilitado, con la explicación como texto
+  visible debajo (sirve también en pantallas táctiles; `onboardingLifecycleButton`). **La base no lo bloquea**: `complete_onboarding` sigue
   aceptando una fecha futura (lo cubre un test existente); el control es solo de interfaz.
 
 ## Cancelar un ingreso (PL-04)
@@ -34,10 +34,12 @@ futura (es el caso de un ingreso cancelado).
   - revoca los enlaces de preboarding vivos;
   - evento de historia `hire_cancelled` (sin el motivo) y `audit_log`
     `employee.hire_cancelled` (`fromStage`, `hireDate`, `revokedLinks`).
-- Nunca se borra nada: la persona sale de las listas activas y queda para auditoría (vista
-  "Todos" e historial, con tipo de baja "Ingreso cancelado").
-- No cuenta como ingreso ni como baja en las métricas (`analytics_people`) ni en el historial
-  de bajas del modelo. `start_onboarding` y `reactivate_employee` la rechazan
+- Nunca se borra nada: la persona sale de las listas activas (Actuales, Próximos ingresos,
+  Onboarding y Offboarding) y queda para auditoría en las vistas Bajas y Todos de Personas, con
+  tipo de baja "Ingreso cancelado" (también se puede filtrar por ese tipo).
+- No cuenta como ingreso ni como baja: ni en los contadores de Personas, ni en las métricas
+  (`analytics_people`), ni en las novedades de Inicio, ni en los eventos del calendario
+  (`peopleEvents`). `start_onboarding` y `reactivate_employee` la rechazan
   (`invalid_transition`).
 - Si la persona venía de Selección, su postulación sigue como "contratada"; no se toca.
 
