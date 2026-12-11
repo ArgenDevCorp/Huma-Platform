@@ -45,15 +45,15 @@ grant select on public.checklist_templates to service_role;
 -- ---------------------------------------------------------------------------
 create or replace function private.checklist_template_valid(p_kind public.checklist_kind, p_template jsonb)
 returns boolean
-language plpgsql immutable set search_path = ''
+language plpgsql stable set search_path = ''
 as $$
 declare
   ph jsonb;
   s jsonb;
   v_id numeric;
   v_offset numeric;
-  v_phase_ids text[] := '{}';
-  v_step_ids numeric[] := '{}';
+  v_phase_ids text[] := array[]::text[];
+  v_step_ids numeric[] := array[]::numeric[];
 begin
   -- Sequential checks: SQL does not promise short-circuit evaluation, and a cast or
   -- jsonb_array_length on the wrong json type would raise instead of returning false.
