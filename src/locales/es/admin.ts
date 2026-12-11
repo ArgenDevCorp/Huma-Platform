@@ -204,6 +204,25 @@ export default {
     copy: "Copiar enlace",
     copied: "Enlace copiado",
     roles: { owner: "Propietario", admin: "Administrador", leader: "Líder", member: "Miembro" },
+    confirm: {
+      promoteTitle: "¿Hacer {role} a {name}?",
+      promote_admin:
+        "Va a tener acceso total a todos los módulos, incluidos sueldos y legajos, y va a poder invitar, suspender y cambiar los permisos de otros miembros (salvo propietarios).",
+      promote_owner:
+        "Va a tener acceso total y lo reservado a propietarios: gestionar a otros propietarios, el inicio de sesión único (SSO), la seguridad obligatoria y el entorno de prueba. Vos seguís siendo propietario: la empresa pasa a tener un propietario más.",
+      promoteAction: "Hacer {role}",
+      demoteTitle: "¿Pasar a {name} a {role}?",
+      demote_admin:
+        "Pierde el acceso total: desde ahora solo ve los módulos que le habilites en sus permisos y ya no gestiona miembros.",
+      demote_owner:
+        "Deja de ser propietario: pierde la gestión de propietarios, el SSO, la seguridad obligatoria y el entorno de prueba. Si pasa a líder o miembro, también pierde el acceso total.",
+      demoteAction: "Cambiar rol",
+      suspendTitle: "¿Suspender a {name}?",
+      suspend:
+        "No va a poder entrar a HUMA hasta que lo reactives. Sus datos, permisos y su legajo no cambian.",
+      suspendAction: "Suspender",
+      cancel: "Cancelar",
+    },
     colAccess: "Acceso",
     fullAccess: "Acceso total",
     fullAccessHint: "Propietarios y administradores tienen acceso total a todos los módulos.",

@@ -4,6 +4,7 @@ import {
   getEmployeeDetailFn,
   getEmployeeOverviewFn,
   getMyAccessFn,
+  getChecklistTemplateFn,
   getOrgCatalogFn,
   listChecklistsFn,
   listDraftsFn,
@@ -33,6 +34,8 @@ export const peopleKeys = {
     ["people", orgId, "checklists", kind] as const,
   checklist: (orgId: string, kind: ChecklistKind, employeeId: string) =>
     ["people", orgId, "checklist", kind, employeeId] as const,
+  checklistTemplate: (orgId: string, kind: ChecklistKind) =>
+    ["people", orgId, "checklist-template", kind] as const,
 };
 
 export const rosterQueryOptions = (orgId: string) =>
@@ -75,4 +78,11 @@ export const checklistsQueryOptions = (orgId: string, kind: ChecklistKind) =>
   queryOptions({
     queryKey: peopleKeys.checklists(orgId, kind),
     queryFn: () => listChecklistsFn({ data: { kind } }),
+  });
+
+/** PL-07: the company template of a kind (or the built-in default in the company language). */
+export const checklistTemplateQueryOptions = (orgId: string, kind: ChecklistKind) =>
+  queryOptions({
+    queryKey: peopleKeys.checklistTemplate(orgId, kind),
+    queryFn: () => getChecklistTemplateFn({ data: { kind } }),
   });

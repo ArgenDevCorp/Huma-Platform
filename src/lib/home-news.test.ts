@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedNewsCategories, homeNews } from "@/lib/home-news";
+import { allowedNewsCategories, homeNews, homeNewsView } from "@/lib/home-news";
 import { yearlyDate } from "@/lib/people-events";
 import { legacyEventsToImport } from "@/lib/calendar/legacy";
 import type { CompanyEvent } from "@/lib/calendar/types";
@@ -37,6 +37,7 @@ const row = (over: Partial<RosterRow>): RosterRow => ({
   exitReason: null,
   rehireEligible: null,
   exitStatus: null,
+  hireCancelled: false,
   ...over,
 });
 
@@ -126,6 +127,44 @@ describe("home news: year boundary", () => {
       "anniversaries:2027-01-03",
     ]);
     expect(news.items.find((i) => i.category === "anniversaries")?.detail).toContain("5");
+  });
+});
+
+describe("home news: cancelled hires (PL-04)", () => {
+  it("is neither a hire nor an exit of the week", () => {
+    const rows = [
+      row({
+        id: "00000000-0000-0000-0000-000000000003",
+        fullName: "Cancelada",
+        stage: "exited",
+        hireDate: "2026-12-31",
+        exitDate: "2026-12-31",
+        exitType: "hire_cancelled",
+        exitReason: "Rechazó la oferta",
+        exitStatus: "completed",
+        hireCancelled: true,
+      }),
+      row({
+        id: "00000000-0000-0000-0000-000000000004",
+        fileNumber: 4,
+        fullName: "Ingresa",
+        stage: "upcoming_hire",
+        hireDate: "2027-01-02",
+      }),
+    ];
+    const news = homeNews({
+      rows,
+      events: [],
+      access: OWNER,
+      timezone: TZ,
+      now: new Date("2026-12-29T15:00:00Z"),
+    });
+    expect(news.items.filter((i) => i.category === "hires" || i.category === "exits")).toHaveLength(
+      1,
+    );
+    expect(
+      news.items.some((i) => i.title.includes("Cancelada") || i.detail.includes("Cancelada")),
+    ).toBe(false);
   });
 });
 
@@ -290,5 +329,15 @@ describe("legacy calendar import", () => {
   it("ignores anything that is not an array", () => {
     expect(legacyEventsToImport({ a: 1 })).toEqual([]);
     expect(legacyEventsToImport(null)).toEqual([]);
+  });
+});
+
+describe("homeNewsView (PL-13)", () => {
+  it("is an error, not empty categories, when the first load fails", () => {
+    expect(homeNewsView(undefined, true)).toEqual({ state: "error", items: null });
+    expect(homeNewsView(undefined, false)).toEqual({ state: "loading", items: null });
+  });
+  it("keeps what was already shown when a background refetch fails", () => {
+    expect(homeNewsView({ items: [] }, true)).toEqual({ state: "ready", items: [] });
   });
 });

@@ -127,7 +127,7 @@ export function LifecycleActionDialog({
       if (kind === "off")
         await actions.startOffboarding(ref, {
           exitDate: details.exitDate,
-          exitType: fromLabel.exitType(details.type) ?? "resignation",
+          exitType: details.type === "Desvinculación" ? "termination" : "resignation",
           reason: details.reason === "Otro" ? other.trim() : details.reason,
           rehireEligible: details.rehireable,
           personalEmail: details.personalEmail.trim(),

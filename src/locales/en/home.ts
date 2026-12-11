@@ -1,4 +1,7 @@
 export default {
+  loadErrorTitle: "We could not load this week's news",
+  loadErrorBody: "Hires, exits and events of the week did not load. Try again.",
+  retry: "Retry",
   intlLocale: "en-US",
   meta: {
     title: "Home",

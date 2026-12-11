@@ -40,6 +40,8 @@ export type SettingsSectionId =
   | "coverage"
   | "buddyKit"
   | "pulses"
+  | "onboardingChecklist"
+  | "offboardingChecklist"
   | "surveysLifecycle"
   | "recruiting";
 
@@ -57,7 +59,13 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
     nav: "modules",
     sections: ["absenceTypes", "absenceRequests", "coverage"],
   },
-  { id: "onboarding", nav: "modules", sections: ["buddyKit", "pulses"] },
+  // PL-07: the checklist templates of both modules live here (offboarding viewers see the group
+  // for its offboarding template only).
+  {
+    id: "onboarding",
+    nav: "modules",
+    sections: ["onboardingChecklist", "buddyKit", "pulses", "offboardingChecklist"],
+  },
   { id: "surveys", nav: "modules", sections: ["surveysLifecycle"] },
   { id: "recruiting", nav: "modules", sections: ["recruiting"] },
 ];
@@ -109,6 +117,8 @@ export function settingsSections({
     coverage: gate(absences, access.absences === "edit"),
     buddyKit: gate(onboarding, access.onboarding === "edit"),
     pulses: gate(onboarding, access.onboarding === "edit"),
+    onboardingChecklist: gate(onboarding, access.onboarding === "edit"),
+    offboardingChecklist: gate(access.offboarding !== "none", access.offboarding === "edit"),
     // OPS-11: the automatic onboarding and exit surveys (same rights as the server functions).
     surveysLifecycle: gate(access.surveys !== "none", access.surveys === "edit"),
     // B12: with the pilot off only the data requests stay, while the company still has data.

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { humaHead } from "@/lib/page-head";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import {
   Cake,
   PartyPopper,
@@ -9,6 +10,8 @@ import {
   LogOut,
   ChevronRight,
   CalendarOff,
+  AlertTriangle,
+  RefreshCw,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -16,6 +19,7 @@ import { useModuleAccess, useOrgToday } from "@/lib/people/hooks";
 import { accessQueryOptions } from "@/lib/people/queries";
 import { canFollowLink } from "@/lib/module-links";
 import { useHomeNews } from "@/lib/calendar/hooks";
+import { homeNewsView } from "@/lib/home-news";
 import { homeNewsQueryOptions } from "@/lib/calendar/queries";
 import { absentPanelQueryOptions } from "@/lib/absences/queries";
 import { AbsentPanel, canSeeAbsentPanel } from "@/components/absences/absent-panel";
@@ -220,10 +224,11 @@ function HomeNews() {
   const { t, lang } = useT();
   const access = useModuleAccess();
   const orgDay = useOrgToday();
-  const { data, isError } = useHomeNews();
+  const { data, isError, refetch, isFetching } = useHomeNews();
   const today = data?.today ?? orgDay;
-  // A failed fetch shows the empty state instead of loading placeholders forever.
-  const news: NewsItem[] | null = data?.items ?? (isError ? [] : null);
+  // PL-13: a failed first load is an error with a retry, never "nothing this week".
+  const view = homeNewsView(data, isError);
+  const news: NewsItem[] | null = view.items;
   // The greeting name lives in the browser: it is read on mount.
   const [name, setName] = useState("");
   useEffect(() => {
@@ -302,77 +307,95 @@ function HomeNews() {
 
       {canSeeAbsentPanel(access) && <AbsentPanel />}
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        {[CATEGORIES.filter((c) => c.column === 0), CATEGORIES.filter((c) => c.column === 1)].map(
-          (column, ci) => (
-            <div key={ci} className="min-w-0 space-y-4">
-              {column.map((c) => {
-                const items = byCat(c.id);
-                const open = expanded.has(c.id);
-                const visible = open ? items : items.slice(0, MAX_ROWS);
-                return (
-                  <Card key={c.id} id={c.id} className="scroll-mt-24 p-5">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className={cn("grid h-10 w-10 shrink-0 place-items-center", c.tint)}>
-                          <c.icon className="h-5 w-5" />
-                        </span>
-                        <div>
-                          <h2 className="text-lg">{t(c.titleKey)}</h2>
-                          <p className="text-xs text-muted-foreground">
-                            {items.length} {t(c.hintKey, { weeks: UPCOMING_WEEKS + 1 })}
-                          </p>
-                        </div>
-                      </div>
-                      {canFollowLink(access, c.all.to) && (
-                        <Link
-                          to={c.all.to as never}
-                          className="text-xs font-semibold text-primary hover:underline"
-                        >
-                          {t(c.all.labelKey)} →
-                        </Link>
-                      )}
-                    </div>
-                    {news === null ? (
-                      <div className="h-16 animate-pulse rounded-2xl bg-muted/60" />
-                    ) : items.length ? (
-                      <>
-                        <ul className="space-y-2">
-                          {visible.map((it) => (
-                            <NewsRow key={it.id} item={it} today={today} />
-                          ))}
-                        </ul>
-                        {items.length > MAX_ROWS && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpanded((s) => {
-                                const n = new Set(s);
-                                if (n.has(c.id)) n.delete(c.id);
-                                else n.add(c.id);
-                                return n;
-                              })
-                            }
-                            className="mt-3 w-full rounded-md border border-border py-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-ciruela/40 hover:text-foreground"
-                          >
-                            {open
-                              ? t("home.showLess")
-                              : t("home.showMore", { count: items.length - MAX_ROWS })}
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                        {t(c.emptyKey)}
-                      </p>
-                    )}
-                  </Card>
-                );
-              })}
+      {view.state === "error" ? (
+        <Card role="alert" className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden />
+            <div className="min-w-0">
+              <p className="font-semibold">{t("home.loadErrorTitle")}</p>
+              <p className="text-sm text-muted-foreground">{t("home.loadErrorBody")}</p>
             </div>
-          ),
-        )}
-      </div>
+          </div>
+          <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+            <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
+            {t("home.retry")}
+          </Button>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          {[CATEGORIES.filter((c) => c.column === 0), CATEGORIES.filter((c) => c.column === 1)].map(
+            (column, ci) => (
+              <div key={ci} className="min-w-0 space-y-4">
+                {column.map((c) => {
+                  const items = byCat(c.id);
+                  const open = expanded.has(c.id);
+                  const visible = open ? items : items.slice(0, MAX_ROWS);
+                  return (
+                    <Card key={c.id} id={c.id} className="scroll-mt-24 p-5">
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={cn("grid h-10 w-10 shrink-0 place-items-center", c.tint)}
+                          >
+                            <c.icon className="h-5 w-5" />
+                          </span>
+                          <div>
+                            <h2 className="text-lg">{t(c.titleKey)}</h2>
+                            <p className="text-xs text-muted-foreground">
+                              {items.length} {t(c.hintKey, { weeks: UPCOMING_WEEKS + 1 })}
+                            </p>
+                          </div>
+                        </div>
+                        {canFollowLink(access, c.all.to) && (
+                          <Link
+                            to={c.all.to as never}
+                            className="text-xs font-semibold text-primary hover:underline"
+                          >
+                            {t(c.all.labelKey)} →
+                          </Link>
+                        )}
+                      </div>
+                      {news === null ? (
+                        <div className="h-16 animate-pulse rounded-2xl bg-muted/60" />
+                      ) : items.length ? (
+                        <>
+                          <ul className="space-y-2">
+                            {visible.map((it) => (
+                              <NewsRow key={it.id} item={it} today={today} />
+                            ))}
+                          </ul>
+                          {items.length > MAX_ROWS && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpanded((s) => {
+                                  const n = new Set(s);
+                                  if (n.has(c.id)) n.delete(c.id);
+                                  else n.add(c.id);
+                                  return n;
+                                })
+                              }
+                              className="mt-3 w-full rounded-md border border-border py-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-ciruela/40 hover:text-foreground"
+                            >
+                              {open
+                                ? t("home.showLess")
+                                : t("home.showMore", { count: items.length - MAX_ROWS })}
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+                          {t(c.emptyKey)}
+                        </p>
+                      )}
+                    </Card>
+                  );
+                })}
+              </div>
+            ),
+          )}
+        </div>
+      )}
     </div>
   );
 }

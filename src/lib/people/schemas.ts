@@ -3,6 +3,7 @@
  * functions (validation) and the client (input types).
  */
 import { z } from "zod";
+import { templateError } from "@/lib/checklist-templates/model";
 import {
   CHECKLIST_KINDS,
   CONTRACT_TYPES,
@@ -12,6 +13,7 @@ import {
   GENDERS,
   LANGUAGE_CODES,
   LIFECYCLES,
+  OFFBOARDING_EXIT_TYPES,
   WORK_MODALITIES,
   WORK_SCHEDULES,
 } from "./types";
@@ -73,6 +75,13 @@ export const cbuSchema = z
   .refine(isValidCbu, "invalid cbu");
 
 export const employeeIdInput = z.object({ employeeId: uuid });
+
+/** PL-04 "Cancelar ingreso": the reason is required (stored like an exit reason). */
+export const cancelHireInput = z.object({
+  employeeId: uuid,
+  reason: z.string().trim().min(1).max(200),
+});
+export type CancelHireInput = z.input<typeof cancelHireInput>;
 
 export const hireInput = z
   .object({
@@ -145,7 +154,7 @@ export type HireInput = z.input<typeof hireInput>;
 export const startOffboardingInput = z.object({
   employeeId: uuid,
   exitDate: isoDate,
-  exitType: z.enum(EXIT_TYPES),
+  exitType: z.enum(OFFBOARDING_EXIT_TYPES),
   reason: z.string().trim().min(1).max(200),
   rehireEligible: z.boolean().nullable(),
   personalEmail: z.union([email, z.literal("")]),
@@ -335,3 +344,18 @@ export const issuePreboardingLinkInput = z.object({
   employeeId: uuid,
   collectSensitive: z.boolean().optional(),
 });
+
+/** PL-07: company checklist template of one kind (validated like the database does). */
+export const checklistTemplateInput = z.object({ kind: checklistKind });
+/** Reset is optimistic like saving: the version that was loaded (0 = none yet). */
+export const resetChecklistTemplateInput = z.object({
+  kind: checklistKind,
+  expectedVersion: z.number().int().min(0),
+});
+export const saveChecklistTemplateInput = z
+  .object({
+    kind: checklistKind,
+    template: z.object({ phases: z.array(z.unknown()).min(1).max(20) }),
+    expectedVersion: z.number().int().min(0),
+  })
+  .refine((v) => templateError(v.kind, v.template) === null, "invalid template");

@@ -201,6 +201,25 @@ export default {
     linkReady: "Invitation link for {email}",
     copy: "Copy link",
     copied: "Link copied",
+    confirm: {
+      promoteTitle: "Make {name} {role}?",
+      promote_admin:
+        "They get full access to every module, payroll and records included, and can invite, suspend and change the permissions of other members (except owners).",
+      promote_owner:
+        "They get full access plus what only owners do: managing other owners, single sign-on (SSO), required security and the sandbox. You stay an owner: the company gets one more owner.",
+      promoteAction: "Make {role}",
+      demoteTitle: "Change {name} to {role}?",
+      demote_admin:
+        "They lose full access: from now on they only see the modules their permissions allow and no longer manage members.",
+      demote_owner:
+        "They stop being an owner: they lose owner management, SSO, required security and the sandbox. If they become leader or member, they also lose full access.",
+      demoteAction: "Change role",
+      suspendTitle: "Suspend {name}?",
+      suspend:
+        "They cannot sign in to HUMA until you reactivate them. Their data, permissions and record do not change.",
+      suspendAction: "Suspend",
+      cancel: "Cancel",
+    },
     roles: { owner: "Owner", admin: "Admin", leader: "Leader", member: "Member" },
     colAccess: "Access",
     fullAccess: "Full access",

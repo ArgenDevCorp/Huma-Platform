@@ -6,7 +6,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { AlertTriangle, FilePlus2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,6 +32,7 @@ import { useT } from "@/lib/i18n";
 import { useActiveOrg, usePayrollModel } from "@/lib/people/hooks";
 import { useDocPermissions, useDocTemplates } from "@/lib/doc-templates/hooks";
 import { parseGenerationCsv } from "@/lib/doc-templates/csv-import";
+import { templatesListState } from "@/lib/doc-templates/dialog-state";
 import {
   cancelGenerationJobFn,
   createGenerationJobFn,
@@ -90,6 +92,12 @@ export function GenerateDocumentDialog({
   const { orgId } = useActiveOrg();
   const list = useDocTemplates(uiLocale);
   const published = (list.data?.templates ?? []).filter((x) => x.currentVersionId && !x.archived);
+  const listState = templatesListState({
+    isLoading: list.isLoading,
+    isError: list.isError,
+    published: published.length,
+    canEditTemplates: perms.editTemplates,
+  });
 
   const [templateId, setTemplateId] = useState("");
   const [resume, setResume] = useState<Resume | null>(null);
@@ -346,8 +354,26 @@ export function GenerateDocumentDialog({
               : t("docGeneration.batchTitle")}
           </DialogTitle>
         </DialogHeader>
-        {published.length === 0 && !list.isLoading ? (
-          <p className="text-sm text-muted-foreground">{t("docGeneration.noTemplates")}</p>
+        {listState === "error" ? (
+          <div role="alert" className="space-y-3 text-sm">
+            <p className="text-muted-foreground">{t("docGeneration.templatesLoadError")}</p>
+            <Button variant="outline" onClick={() => void list.refetch()}>
+              {t("docGeneration.retryLoad")}
+            </Button>
+          </div>
+        ) : listState === "empty-create" || listState === "empty-ask" ? (
+          <div className="space-y-3 text-sm">
+            <p className="text-muted-foreground">{t("docGeneration.noTemplates")}</p>
+            {listState === "empty-create" ? (
+              <Button asChild className="gap-1.5">
+                <Link to="/dashboard/templates" search={{ tab: "documents" }} onClick={close}>
+                  <FilePlus2 className="h-4 w-4" /> {t("docGeneration.createTemplate")}
+                </Link>
+              </Button>
+            ) : (
+              <p className="text-muted-foreground">{t("docGeneration.askAdmin")}</p>
+            )}
+          </div>
         ) : (
           <div className="space-y-4">
             {!employee && !progress && !resume && resumable.length > 0 && (

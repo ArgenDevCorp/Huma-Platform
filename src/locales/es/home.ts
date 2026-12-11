@@ -1,4 +1,7 @@
 export default {
+  loadErrorTitle: "No pudimos cargar las novedades",
+  loadErrorBody: "Los ingresos, bajas y eventos de la semana no se cargaron. Probá de nuevo.",
+  retry: "Reintentar",
   intlLocale: "es-AR",
   meta: {
     title: "Inicio",

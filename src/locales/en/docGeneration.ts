@@ -6,6 +6,10 @@ export default {
   template: "Template",
   pickTemplate: "Pick a published template",
   noTemplates: "There are no published templates.",
+  createTemplate: "Create template",
+  askAdmin: "Ask an administrator or someone with edit access to Templates to publish one.",
+  templatesLoadError: "We could not load the templates.",
+  retryLoad: "Retry",
   locale: "Language",
   mode: "What to do with the document",
   modes: {

@@ -132,6 +132,27 @@ export const notify = {
         : translate("payroll.notifications.exitStartedBody", { name }),
     });
   },
+  onboardingCompleted(name: string) {
+    push({
+      kind: "onboarding",
+      title: translate("payroll.notifications.onboardingCompletedTitle"),
+      body: translate("payroll.notifications.onboardingCompletedBody", { name }),
+    });
+  },
+  hireCancelled(name: string) {
+    push({
+      kind: "info",
+      title: translate("payroll.notifications.hireCancelledTitle"),
+      body: translate("payroll.notifications.hireCancelledBody", { name }),
+    });
+  },
+  hireReopened(name: string) {
+    push({
+      kind: "info",
+      title: translate("payroll.notifications.hireReopenedTitle"),
+      body: translate("payroll.notifications.hireReopenedBody", { name }),
+    });
+  },
   exitCancelled(name: string) {
     push({
       kind: "info",
