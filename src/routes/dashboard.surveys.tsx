@@ -26,10 +26,11 @@ import {
   type SurveyCampaignItem,
   type SurveyQuestion,
   type SurveyTemplateItem,
+  archivedCopyOf,
 } from "@/lib/surveys/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 import {
@@ -441,6 +442,11 @@ function Surveys() {
   } | null>(null);
   const [launching, setLaunching] = useState<SurveyTemplateItem | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  // Catalog entry with an archived company copy: which version to keep before editing or using it.
+  const [archivedChoice, setArchivedChoice] = useState<{
+    template: SurveyTemplateItem;
+    then: "edit" | "use";
+  } | null>(null);
   const [analyzed, setAnalyzed] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [fYear, setFYear] = useState("all");
@@ -491,6 +497,49 @@ function Surveys() {
     if (!t.humaKey) throw new Error("not_found");
     const r = await tplMut.copyHuma.mutateAsync(t.humaKey);
     return r.id;
+  };
+
+  const editOrUse = (t: SurveyTemplateItem, then: "edit" | "use") => {
+    if (archivedCopyOf(t)) setArchivedChoice({ template: t, then });
+    else if (then === "edit") setDialog({ mode: "edit", template: t });
+    else setLaunching(t);
+  };
+
+  /** Restores the company's archived copy as it was, or replaces it with HUMA's version. */
+  const resolveArchived = async (keep: "mine" | "huma") => {
+    const c = archivedChoice;
+    const archivedId = c ? archivedCopyOf(c.template) : null;
+    setArchivedChoice(null);
+    if (!c || !archivedId) return;
+    try {
+      if (keep === "mine") {
+        await tplMut.restore.mutateAsync(archivedId);
+      } else {
+        // copyHuma restores the archived row as is; the upsert then applies HUMA's texts.
+        const { id } = await tplMut.copyHuma.mutateAsync(c.template.humaKey ?? "");
+        await tplMut.upsert.mutateAsync({
+          id,
+          payload: {
+            name: c.template.name,
+            description: c.template.description,
+            categoryKey: c.template.categoryKey,
+            questions: c.template.questions,
+          },
+        });
+      }
+      const fresh = (await templatesQ.refetch()).data?.find((x) => x.id === archivedId);
+      if (!fresh) throw new Error("not_found");
+      toast.success(
+        keep === "mine"
+          ? tr("surveyReport.screen.templates.restored", { name: fresh.name })
+          : tr("surveyReport.screen.templates.usedHuma", { name: fresh.name }),
+      );
+      setOpenCat(fresh.categoryKey);
+      if (c.then === "edit") setDialog({ mode: "edit", template: fresh });
+      else setLaunching(fresh);
+    } catch (e) {
+      toast.error(errorText(e));
+    }
   };
 
   const saveTemplate = async (payload: {
@@ -679,8 +728,8 @@ function Surveys() {
                 open={openCat === c}
                 onToggle={() => setOpenCat(openCat === c ? "" : c)}
                 onView={(t) => setDialog({ mode: "view", template: t })}
-                onEdit={(t) => setDialog({ mode: "edit", template: t })}
-                onUse={setLaunching}
+                onEdit={(t) => editOrUse(t, "edit")}
+                onUse={(t) => editOrUse(t, "use")}
                 onArchive={(t) => setConfirm({ kind: "archive", template: t })}
                 canEdit={canEdit}
               />
@@ -784,6 +833,32 @@ function Surveys() {
         onClose={() => setLaunching(null)}
         onLaunch={(r) => void launch(r)}
       />
+      <AlertDialog open={!!archivedChoice} onOpenChange={(v) => !v && setArchivedChoice(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {tr("surveyReport.screen.templates.archivedChoiceTitle", {
+                name: archivedChoice?.template.name ?? "",
+              })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("surveyReport.screen.templates.archivedChoiceBody")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel>{tr("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: "outline" })}
+              onClick={() => void resolveArchived("huma")}
+            >
+              {tr("surveyReport.screen.templates.archivedChoiceHuma")}
+            </AlertDialogAction>
+            <AlertDialogAction onClick={() => void resolveArchived("mine")}>
+              {tr("surveyReport.screen.templates.archivedChoiceMine")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!confirm} onOpenChange={(v) => !v && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

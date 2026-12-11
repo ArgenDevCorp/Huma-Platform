@@ -177,10 +177,35 @@ export function climateSummaryOf(climate: AnalyticsClimate | undefined): Climate
   };
 }
 
-/** Goals stored per organization (`analytics_goals`); the suggested values until they load. */
-export function goalsWithClimate(climate: AnalyticsClimate | undefined): Goals {
-  if (!climate) return DEFAULT_GOALS;
-  return goalsFromServer(climate.goals);
+/**
+ * State of the organization's goals (`getAnalyticsGoalsFn`). While they load or after a failed
+ * first load there are no goals to show or edit: the suggested values are never presented as the
+ * company's, and the dialog never opens over them (saving would overwrite all six).
+ */
+export type GoalsLoad =
+  | { status: "ready"; goals: Goals }
+  | { status: "loading" }
+  | { status: "error" };
+
+export function goalsLoad(q: { data?: AnalyticsGoals; isError: boolean }): GoalsLoad {
+  // A failed refetch keeps the last goals that loaded.
+  if (q.data) return { status: "ready", goals: goalsFromServer(q.data) };
+  return q.isError ? { status: "error" } : { status: "loading" };
+}
+
+/**
+ * The goals dialog draft when the stored goals change while it is open (a refetch, a save from
+ * another tab): an untouched draft follows the new values, an edited one is kept.
+ */
+export function reseedGoalsDraft(
+  draft: GoalsDraft,
+  seed: Goals,
+  goals: Goals,
+): { draft: GoalsDraft; seed: Goals } {
+  const pristine = (Object.keys(draft) as (keyof Goals)[]).every(
+    (k) => draft[k] === String(seed[k]),
+  );
+  return pristine ? { draft: goalsDraftOf(goals), seed: goals } : { draft, seed };
 }
 
 /** Climate vs. turnover by area: favorability from the latest survey and turnover over the last 12 months. */

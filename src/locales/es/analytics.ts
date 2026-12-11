@@ -113,6 +113,9 @@ export default {
     met: "Cumple",
     notMet: "No cumple",
     updated: "Metas actualizadas",
+    loading: "Cargando las metas…",
+    loadError: "No pudimos cargar las metas ni el costo por baja de la empresa.",
+    retry: "Reintentar",
   },
   alerts: {
     turnover: "La rotación anualizada es {value}%, por encima de la meta de {goal}%.",

@@ -209,6 +209,12 @@ export default {
       archivedOn: "archivada el {date}",
       restore: "Restaurar",
       restored: "Plantilla «{name}» restaurada",
+      archivedChoiceTitle: "Tenés una versión archivada de «{name}»",
+      archivedChoiceBody:
+        "Podés restaurar la versión de tu empresa, con tus cambios, o usar la de HUMA. Si usás la de HUMA, reemplaza el nombre, la descripción y las preguntas de tu versión archivada.",
+      archivedChoiceMine: "Restaurar la mía",
+      archivedChoiceHuma: "Usar la de HUMA",
+      usedHuma: "Ahora «{name}» tiene la versión de HUMA",
       customBadge: "De la empresa",
       copyBadge: "Copia editada",
       empty: "No hay plantillas en esta categoría.",

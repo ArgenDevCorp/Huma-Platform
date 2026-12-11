@@ -1,11 +1,13 @@
 -- OPS-06: copying a HUMA catalog template whose company copy was archived used to return the
 -- archived row, so the next edit saved into a row nobody sees ("Guardado" and no change).
 --
--- 1. upsert_survey_template (p_id null + humaKey): an archived copy is restored (archived_at
---    null) with the payload the person acted on (the catalog version they saw), audited as
---    'survey_template.restored'. Lifecycle copies are left archived: archiving them is how a
---    company keeps its own version out (survey_ensure_lifecycle_templates), and the catalog never
---    lists them, so the old behavior (return the id) stays for them.
+-- 1. upsert_survey_template (p_id null + humaKey): an archived copy is restored as it was
+--    (archived_at null, the company's name, description and questions kept), audited as
+--    'survey_template.restored' {via: 'catalog'}. The payload never overwrites it here: the app
+--    asks first (restore the company's version, or use HUMA's, which is a separate explicit
+--    update audited as 'survey_template.updated'). Lifecycle copies are left archived: archiving
+--    them is how a company keeps its own version out (survey_ensure_lifecycle_templates), and the
+--    catalog never lists them, so the old behavior (return the id) stays for them.
 -- 2. restore_survey_template: the "Archivadas" list of Encuestas restores any archived template
 --    (lifecycle included: that is an explicit choice), audited the same way.
 -- Same body as 20261218000100_surveys.sql otherwise.
@@ -56,8 +58,7 @@ begin
       for update;
       if v_archived is not null and v_existing_category <> 'lifecycle' then
         update public.survey_templates t
-        set archived_at = null, name = trim(v_name), description = v_description,
-            category_key = v_category, questions = v_questions
+        set archived_at = null
         where t.organization_id = p_org and t.id = v_id;
         perform private.write_audit(p_org, 'survey_template.restored', 'survey_template', v_id::text,
           jsonb_build_object('via', 'catalog'), p_ip);

@@ -32,7 +32,19 @@ export type SurveyTemplateItem = {
   description: string | null;
   questions: SurveyQuestion[];
   updatedAt: string | null;
+  /**
+   * Catalog entries only (id null): the company's archived copy of this HUMA template, if any
+   * (sent to people with surveys:edit). Editing or using the entry first asks which version to keep.
+   */
+  archivedCopyId?: string | null;
 };
+
+/** A catalog entry whose company copy is archived: edit or use asks restore vs. HUMA's version. */
+export function archivedCopyOf(
+  t: Pick<SurveyTemplateItem, "id" | "archivedCopyId">,
+): string | null {
+  return t.id === null && t.archivedCopyId ? t.archivedCopyId : null;
+}
 
 export type SurveyCampaignItem = {
   id: string;
@@ -196,13 +208,15 @@ export type SubmitSurveyResult = {
     | "invalid_answers";
 };
 
-/** Climate block for Analytics (`getAnalyticsClimateFn`). */
+/**
+ * Climate block for Analytics (`getAnalyticsClimateFn`). The goals come from their own query
+ * (`getAnalyticsGoalsFn`), so a failed climate aggregation never hides or resets them.
+ */
 export type AnalyticsClimate =
-  | { status: "forbidden_surveys"; goals: AnalyticsGoals }
-  | { status: "none"; goals: AnalyticsGoals }
+  | { status: "forbidden_surveys" }
+  | { status: "none" }
   | {
       status: "ok";
-      goals: AnalyticsGoals;
       campaign: { id: string; name: string; closedAt: string | null };
       summary: ClimateSummary;
     };

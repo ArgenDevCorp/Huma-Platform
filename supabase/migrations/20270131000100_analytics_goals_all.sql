@@ -3,16 +3,18 @@
 -- src/lib/analytics-model.ts), so an organization without a row (or with an old row) sees the same
 -- numbers as before.
 --
--- set_analytics_goals now takes every goal as one jsonb object (all keys required); the old
--- (uuid, integer, integer, inet) signature is dropped with it.
+-- set_analytics_goals now takes every goal as one jsonb object (all keys required). The old
+-- (uuid, integer, integer, inet) overload stays for one release: deploy.yml pushes migrations
+-- before the worker, so the running worker (or a worker-only rollback) still calls it with
+-- p_favorability/p_enps. Its body (20261218000100_surveys.sql) only touches those two columns, so
+-- the other four keep their stored values or the defaults; same require_access and audit. Drop it
+-- in a later migration once the worker that calls the jsonb version is live.
 
 alter table public.analytics_goals
   add column turnover_target smallint not null default 12 check (turnover_target between 0 and 100),
   add column early_exit_target smallint not null default 25 check (early_exit_target between 0 and 100),
   add column onboarding_target smallint not null default 90 check (onboarding_target between 0 and 100),
   add column cost_per_exit integer not null default 6000 check (cost_per_exit between 0 and 10000000);
-
-drop function public.set_analytics_goals(uuid, integer, integer, inet);
 
 -- p_goals: {favorability, enps, turnover, earlyExit, onboarding, costPerExit}, integers only.
 create function public.set_analytics_goals(p_org uuid, p_goals jsonb, p_ip inet default null)

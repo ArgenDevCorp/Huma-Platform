@@ -20,6 +20,7 @@ import {
 } from "@/lib/surveys.functions";
 import {
   analyticsClimateQueryOptions,
+  analyticsGoalsQueryOptions,
   archivedSurveyTemplatesQueryOptions,
   surveyCampaignsQueryOptions,
   surveyKeys,
@@ -85,6 +86,11 @@ export function useAnalyticsClimate(enabled = true) {
   const { orgId } = useActiveOrg();
   const { lang } = useT();
   return useQuery({ ...analyticsClimateQueryOptions(orgId, lang), enabled: enabled && !!orgId });
+}
+
+export function useAnalyticsGoals(enabled = true) {
+  const { orgId } = useActiveOrg();
+  return useQuery({ ...analyticsGoalsQueryOptions(orgId), enabled: enabled && !!orgId });
 }
 
 function useInvalidateSurveys() {

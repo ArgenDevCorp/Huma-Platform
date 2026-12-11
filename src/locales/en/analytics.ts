@@ -113,6 +113,9 @@ export default {
     met: "Met",
     notMet: "Not met",
     updated: "Goals updated",
+    loading: "Loading the goals…",
+    loadError: "We couldn't load the company's goals or cost per exit.",
+    retry: "Try again",
   },
   alerts: {
     turnover: "Annualized turnover is {value}%, above the {goal}% goal.",

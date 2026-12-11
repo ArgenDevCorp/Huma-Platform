@@ -190,6 +190,13 @@ export const getAnalyticsClimateFn = createServerFn({ method: "GET" })
     ),
   );
 
+/** Goals and cost per exit of Analytics (`analytics_goals`), apart from the climate block. */
+export const getAnalyticsGoalsFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(({ context }) =>
+    withSurveys(context.session, ["analytics"], "view", (s, ctx) => s.getAnalyticsGoals(ctx)),
+  );
+
 export const setAnalyticsGoalsFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(validate(analyticsGoalsInput))

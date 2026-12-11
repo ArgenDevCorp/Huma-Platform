@@ -202,6 +202,12 @@ export default {
       archivedOn: "archived on {date}",
       restore: "Restore",
       restored: "Template “{name}” restored",
+      archivedChoiceTitle: "You have an archived version of “{name}”",
+      archivedChoiceBody:
+        "You can restore your company's version, with your changes, or use HUMA's. Using HUMA's replaces the name, description and questions of your archived version.",
+      archivedChoiceMine: "Restore mine",
+      archivedChoiceHuma: "Use HUMA's",
+      usedHuma: "“{name}” now has HUMA's version",
       customBadge: "Company template",
       copyBadge: "Edited copy",
       empty: "There are no templates in this category.",

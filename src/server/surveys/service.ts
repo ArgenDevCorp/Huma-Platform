@@ -189,6 +189,21 @@ export async function listTemplates(ctx: Ctx, lang: Lang): Promise<SurveyTemplat
     if ((await ensureLifecycleTemplates(ctx, have)) > 0) return listTemplates(ctx, lang);
   }
   const copied = new Set(rows.map((r) => r.huma_key).filter(Boolean));
+  // A catalog entry whose company copy is archived points to it, so editing or using the entry
+  // asks first: restore the company's version or replace it with HUMA's (never silently).
+  const archivedCopies = new Map<string, string>();
+  if (meets(ctx.access, ["surveys"], "edit")) {
+    const { data: archived, error: archivedError } = await ctx.db
+      .from("survey_templates")
+      .select("id, huma_key")
+      .eq("organization_id", ctx.orgId)
+      .not("archived_at", "is", null)
+      .not("huma_key", "is", null);
+    if (archivedError) failSurvey(archivedError, "list_templates");
+    for (const r of (archived ?? []) as { id: string; huma_key: string }[]) {
+      archivedCopies.set(r.huma_key, r.id);
+    }
+  }
   const own: SurveyTemplateItem[] = rows.map((r) => ({
     id: r.id,
     source: r.source,
@@ -210,6 +225,7 @@ export async function listTemplates(ctx: Ctx, lang: Lang): Promise<SurveyTemplat
       description: c.description,
       questions: c.questions,
       updatedAt: null,
+      archivedCopyId: archivedCopies.get(c.humaKey) ?? null,
     }));
   return [...own, ...catalog];
 }
@@ -765,8 +781,7 @@ export async function setAnalyticsGoals(ctx: Ctx, goals: AnalyticsGoals): Promis
  * `surveys:view` the block answers `forbidden_surveys` (not 403) so the rest still renders.
  */
 export async function getAnalyticsClimate(ctx: Ctx, lang: Lang): Promise<AnalyticsClimate> {
-  const goals = await getAnalyticsGoals(ctx);
-  if (!meets(ctx.access, ["surveys"], "view")) return { status: "forbidden_surveys", goals };
+  if (!meets(ctx.access, ["surveys"], "view")) return { status: "forbidden_surveys" };
   const { data, error } = await ctx.db
     .from("survey_campaigns")
     .select("id, name, kind, category_key, template_id, status, questions, closed_at, opens_at")
@@ -779,13 +794,12 @@ export async function getAnalyticsClimate(ctx: Ctx, lang: Lang): Promise<Analyti
     .limit(1);
   if (error) failSurvey(error, "climate_campaign");
   const campaign = ((data ?? []) as CampaignRow[])[0];
-  if (!campaign) return { status: "none", goals };
+  if (!campaign) return { status: "none" };
   const current = await results(ctx, campaign.id, "department", null);
-  if (current.status !== "ok") return { status: "none", goals };
+  if (current.status !== "ok") return { status: "none" };
   const labels = await groupLabels(ctx, "department", resultKeys(current), lang);
   return {
     status: "ok",
-    goals,
     campaign: { id: campaign.id, name: campaign.name, closedAt: campaign.closed_at },
     summary: climateFromAggregated(current, parseQuestions(campaign.questions), labels),
   };

@@ -1,6 +1,7 @@
--- OPS-06: an archived copy of a HUMA template is restored (not edited in the dark) when the
--- catalog entry is used again; restore_survey_template. OPS-12: every Analytics goal and the cost
--- per exit in analytics_goals (set_analytics_goals with a jsonb of goals). Permissions and audit.
+-- OPS-06: an archived copy of a HUMA template is restored as it was (not edited in the dark, not
+-- overwritten by the catalog text) when the catalog entry is used again; restore_survey_template. OPS-12: every Analytics goal and the cost
+-- per exit in analytics_goals (set_analytics_goals with a jsonb of goals; the old two-goal overload
+-- kept for one release). Permissions and audit.
 begin;
 create extension if not exists pgtap with schema extensions;
 
@@ -73,7 +74,7 @@ insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-4000-8000-0000000c06a1', 'analytics', 'edit'),
   ('20000000-0000-4000-8000-0000000c06a2', 'analytics', 'view');
 
-select plan(35);
+select plan(40);
 
 -- ---------------------------------------------------------------- OPS-06: catalog copy restore
 select pg_temp.login('00000000-0000-4000-8000-0000000c06e1');
@@ -81,7 +82,8 @@ select set_config('test.copy', public.upsert_survey_template('10000000-0000-4000
   jsonb_build_object('name', 'Pulso', 'categoryKey', 'pulse', 'questions', pg_temp.qs(), 'humaKey', 'pulse-semanal'))::text, true);
 select is(pg_temp.audits('survey_template.created'), 1, 'the first copy of a HUMA template is created and audited');
 select public.upsert_survey_template('10000000-0000-4000-8000-0000000c0601', current_setting('test.copy')::uuid,
-  jsonb_build_object('name', 'Pulso editado', 'categoryKey', 'pulse', 'questions', pg_temp.qs()));
+  jsonb_build_object('name', 'Pulso editado', 'categoryKey', 'pulse', 'questions',
+    jsonb_set(pg_temp.qs(), '{0,text}', '"Pregunta propia"')));
 select lives_ok($$select public.archive_survey_template('10000000-0000-4000-8000-0000000c0601', current_setting('test.copy')::uuid)$$,
   'the copy is archived');
 select is(public.upsert_survey_template('10000000-0000-4000-8000-0000000c0601', null,
@@ -89,8 +91,9 @@ select is(public.upsert_survey_template('10000000-0000-4000-8000-0000000c0601', 
   current_setting('test.copy')::uuid, 'using the catalog entry again returns the same copy');
 select is((select archived_at from public.survey_templates where id = current_setting('test.copy')::uuid), null,
   'and restores it instead of handing back an archived row');
-select is((select name from public.survey_templates where id = current_setting('test.copy')::uuid), 'Pulso del catálogo',
-  'with the catalog version the person acted on');
+select is((select name || ':' || (questions -> 0 ->> 'text') from public.survey_templates
+  where id = current_setting('test.copy')::uuid), 'Pulso editado:Pregunta propia',
+  'keeping the company''s own name and questions (the catalog text never overwrites them)');
 select is(pg_temp.audits('survey_template.restored'), 1, 'the restore is audited');
 select is(pg_temp.audit_meta('survey_template.restored', 'via'), 'catalog', 'with where it came from');
 select is(public.upsert_survey_template('10000000-0000-4000-8000-0000000c0601', current_setting('test.copy')::uuid,
@@ -176,6 +179,25 @@ select is((select array[favorability_target, enps_target, turnover_target, early
   from public.analytics_goals where organization_id = '10000000-0000-4000-8000-0000000c0601'),
   array[75, -5, 10, 20, 95, 8000], 'every goal and the cost per exit are stored');
 select is(pg_temp.audit_meta('analytics_goals.updated', 'costPerExit'), '8000', 'and audited with the new values');
+
+-- The old (uuid, integer, integer, inet) overload stays for one release (worker deployed after
+-- the migrations): it still checks access, audits, and keeps the other four goals.
+select pg_temp.login('00000000-0000-4000-8000-0000000c06a2');
+select throws_ok($$select public.set_analytics_goals('10000000-0000-4000-8000-0000000c0601', 60, 0)$$,
+  '42501', null, 'the old signature still denies analytics:view');
+select pg_temp.as_anon();
+select throws_ok($$select public.set_analytics_goals('10000000-0000-4000-8000-0000000c0601', 60, 0)$$,
+  '42501', null, 'and anon');
+select pg_temp.login('00000000-0000-4000-8000-0000000c06a1');
+select lives_ok($$select public.set_analytics_goals('10000000-0000-4000-8000-0000000c0601', 60, 0)$$,
+  'the old signature still saves favorability and eNPS');
+select pg_temp.logout();
+select is((select array[favorability_target, enps_target, turnover_target, early_exit_target, onboarding_target, cost_per_exit]::int[]
+  from public.analytics_goals where organization_id = '10000000-0000-4000-8000-0000000c0601'),
+  array[60, 0, 10, 20, 95, 8000], 'without touching the other four goals');
+select is((select count(*)::int from public.audit_log
+  where organization_id = '10000000-0000-4000-8000-0000000c0601' and action = 'analytics_goals.updated'
+    and metadata ->> 'favorability' = '60'), 1, 'and is audited');
 
 select * from finish();
 rollback;
