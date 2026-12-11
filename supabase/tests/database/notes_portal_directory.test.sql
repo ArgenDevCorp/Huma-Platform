@@ -101,7 +101,7 @@ begin
   return v;
 end $$;
 
-select plan(63);
+select plan(70);
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Defaults and who is listed.
@@ -206,6 +206,25 @@ select throws_ok($$select public.portal_directory('10000000-0000-0000-0000-00000
   'an upcoming hire with a portal account does not see the directory yet');
 select throws_ok($$select public.portal_calendar('10000000-0000-0000-0000-000000000001', '2026-07-01', '2026-07-31')$$,
   '42501', null, 'an upcoming hire with a portal account does not see who is out yet');
+-- Preboarding: onboarding already started but the hire date is still ahead (the hire can still be
+-- cancelled), so the person is neither listed nor a viewer.
+reset role;
+update public.employees set stage = 'onboarding' where id = '50000000-0000-0000-0000-0000000000e4';
+select is(pg_temp.entry('e4'), null, 'an onboarding hire whose hire date is ahead is not listed');
+select pg_temp.login('00000000-0000-0000-0000-0000000000c4');
+select throws_ok($$select public.portal_directory('10000000-0000-0000-0000-000000000001')$$, '42501', null,
+  'an onboarding hire before the hire date does not see the directory yet');
+select throws_ok($$select public.portal_calendar('10000000-0000-0000-0000-000000000001', '2026-07-01', '2026-07-31')$$,
+  '42501', null, 'an onboarding hire before the hire date does not see who is out yet');
+reset role;
+update public.employees set hire_date = current_date where id = '50000000-0000-0000-0000-0000000000e4';
+select is(pg_temp.entry('e4') ->> 'firstName', 'Nuevo', 'from the hire date the onboarding person is listed');
+select pg_temp.login('00000000-0000-0000-0000-0000000000c4');
+select lives_ok($$select public.portal_directory('10000000-0000-0000-0000-000000000001')$$,
+  'from the hire date the onboarding person sees the directory');
+reset role;
+update public.employees set stage = 'upcoming_hire', hire_date = current_date + 30
+where id = '50000000-0000-0000-0000-0000000000e4';
 reset role;
 update public.employees set stage = 'offboarding', exit_date = current_date where id = '50000000-0000-0000-0000-0000000000e6';
 select is(pg_temp.entry('e6') ->> 'firstName', 'Lea', 'offboarding stays listed until the exit date');
@@ -306,15 +325,28 @@ reset role;
 insert into public.absences (organization_id, employee_id, type_id, start_on, end_on, notes) values
   ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e2',
    (select id from public.absence_types where organization_id = '10000000-0000-0000-0000-000000000001' order by sort_order limit 1),
-   '2026-07-13', '2026-07-17', 'private note');
+   current_date + 10, current_date + 14, 'private note');
 insert into public.absences (organization_id, employee_id, type_id, start_on, end_on, cancelled_at) values
   ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e3',
    (select id from public.absence_types where organization_id = '10000000-0000-0000-0000-000000000001' order by sort_order limit 1),
-   '2026-07-20', '2026-07-21', now());
+   current_date + 15, current_date + 16, now());
+-- An old absence, outside the window the calendar shows.
+insert into public.absences (organization_id, employee_id, type_id, start_on, end_on) values
+  ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e2',
+   (select id from public.absence_types where organization_id = '10000000-0000-0000-0000-000000000001' order by sort_order limit 1),
+   current_date - 120, current_date - 118);
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select is(public.portal_calendar('10000000-0000-0000-0000-000000000001', '2026-07-01', '2026-07-31') -> 'absences',
-  '[{"employeeId": "50000000-0000-0000-0000-0000000000e2", "firstName": "Beto", "lastName": "Full", "startOn": "2026-07-13", "endOn": "2026-07-17"}]'::jsonb,
+select is(public.portal_calendar('10000000-0000-0000-0000-000000000001', current_date, current_date + 31) -> 'absences',
+  jsonb_build_array(jsonb_build_object('employeeId', '50000000-0000-0000-0000-0000000000e2', 'firstName', 'Beto',
+    'lastName', 'Full', 'startOn', current_date + 10, 'endOn', current_date + 14)),
   'absences: who and dates only (no type, notes or cancelled ones)');
+select is(public.portal_calendar('10000000-0000-0000-0000-000000000001', current_date - 125, current_date - 100) -> 'absences',
+  '[]'::jsonb, 'absences older than last month are never returned (no absence history)');
+select is(public.portal_calendar('10000000-0000-0000-0000-000000000001', current_date, current_date + 31)
+    - 'from' - 'to' - 'holidays' - 'birthdays' - 'absences' - 'showAbsences',
+  jsonb_build_object('absencesFrom', (date_trunc('month', current_date) - interval '1 month')::date,
+    'absencesTo', (date_trunc('month', current_date) + interval '13 months' - interval '1 day')::date),
+  'the absence window runs from the first day of last month to the end of the month a year ahead');
 select is(public.portal_calendar('10000000-0000-0000-0000-000000000001', '2026-07-01', '2026-07-31') -> 'birthdays',
   '[{"employeeId": "50000000-0000-0000-0000-0000000000e2", "firstName": "Beto", "lastName": "Full", "date": "2026-07-15"}]'::jsonb,
   'birthdays: only opted-in people when the company shows birthdays');
@@ -333,7 +365,8 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select lives_ok($$select public.save_portal_directory_settings('10000000-0000-0000-0000-000000000001',
   '{"visibleFields": ["position"], "showAbsences": false}')$$, 'the owner hides birthdays and absences');
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select is(public.portal_calendar('10000000-0000-0000-0000-000000000001', '2026-07-01', '2026-07-31') - 'from' - 'to' - 'holidays',
+select is(public.portal_calendar('10000000-0000-0000-0000-000000000001', current_date, current_date + 31)
+    - 'from' - 'to' - 'holidays' - 'absencesFrom' - 'absencesTo',
   '{"birthdays": [], "absences": [], "showAbsences": false}'::jsonb,
   'with birthdays and absences hidden, the calendar shows neither');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');

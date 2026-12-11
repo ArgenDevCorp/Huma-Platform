@@ -56,7 +56,7 @@ create or replace function pg_temp.audits(act text) returns int language sql sec
   where organization_id = '10000000-0000-0000-0000-000000000001' and action = act;
 $$;
 
-select plan(38);
+select plan(39);
 
 -- Who writes.
 select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
@@ -111,6 +111,15 @@ select is((select jsonb_agg(p ->> 'title') from jsonb_array_elements(public.port
   '["Feriado", "Bienvenida"]'::jsonb, 'the portal shows published posts, pinned first');
 select is((select array_agg(k order by k) from jsonb_object_keys(public.portal_company_posts('10000000-0000-0000-0000-000000000001') -> 0) k),
   array['body', 'id', 'pinned', 'publishedAt', 'title'], 'portal posts carry no author or edit data');
+-- Internal news: an upcoming hire with a portal account sees none until the hire date.
+reset role;
+update public.employees set stage = 'upcoming_hire', hire_date = current_date + 20
+where id = '50000000-0000-0000-0000-0000000000e1';
+select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
+select is(public.portal_company_posts('10000000-0000-0000-0000-000000000001'), '[]'::jsonb,
+  'an upcoming hire with a portal account sees no internal news yet');
+reset role;
+update public.employees set stage = 'active', hire_date = '2021-01-01' where id = '50000000-0000-0000-0000-0000000000e1';
 select pg_temp.login('00000000-0000-0000-0000-0000000000c2');
 select is(public.portal_company_posts('10000000-0000-0000-0000-000000000002'), '[]'::jsonb,
   'another organization''s portal sees none of these posts');

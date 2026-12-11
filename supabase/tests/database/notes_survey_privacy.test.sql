@@ -116,7 +116,7 @@ create or replace function pg_temp.audits(act text) returns int language sql sec
   where organization_id = '10000000-0000-0000-0000-000000000001' and action = act;
 $$;
 
-select plan(43);
+select plan(46);
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Flag off (as shipped): minimum 5, identified unavailable.
@@ -225,10 +225,33 @@ select throws_ok($$insert into public.survey_responses (organization_id, campaig
   values ('10000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-0000000000f5', current_date, 'gt_3y', '{}', '{"email": "x"}')$$,
   '23514', null, 'respondent data only accepts name, position and team');
 
+-- Lifecycle campaigns take the minimum in force when they open (never a value from the caller).
+insert into public.survey_campaigns (id, organization_id, kind, name, category_key, audience, questions,
+  reminder_offsets_days, min_group)
+values ('70000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-000000000001', 'lifecycle_exit', 'Exit',
+  'lifecycle', '{"type": "lifecycle"}', pg_temp.qs(), '{}', 9);
+select is((select min_group::int from public.survey_campaigns where id = '70000000-0000-0000-0000-0000000000e1'), 5,
+  'flag off: a new lifecycle campaign opens with minimum 5');
+
 -- ---------------------------------------------------------------------------------------------
 -- 3. Flag on (operator): minimum 3 for new campaigns, identified available.
 -- ---------------------------------------------------------------------------------------------
 select pg_temp.flag(true);
+select is((select min_group::int from public.survey_campaigns where id = '70000000-0000-0000-0000-0000000000e1'), 5,
+  'flag on: an open lifecycle campaign keeps 5');
+update public.survey_campaigns set status = 'closed', closed_at = now()
+where id = '70000000-0000-0000-0000-0000000000e1';
+select pg_temp.as_service();
+select public.survey_ensure_lifecycle_templates(jsonb_build_array(
+  jsonb_build_object('humaKey', 'lifecycle-onboarding', 'locale', 'es', 'name', 'Primer mes', 'questions', pg_temp.qs()),
+  jsonb_build_object('humaKey', 'lifecycle-exit', 'locale', 'es', 'name', 'Salida', 'questions', pg_temp.qs()),
+  jsonb_build_object('humaKey', 'lifecycle-onboarding', 'locale', 'en', 'name', 'First month', 'questions', pg_temp.qs()),
+  jsonb_build_object('humaKey', 'lifecycle-exit', 'locale', 'en', 'name', 'Exit', 'questions', pg_temp.qs())));
+select count(*) from public.survey_lifecycle_due(now() + interval '1 minute');
+reset role;
+select is((select array_agg(c.kind::text || ':' || c.min_group order by c.kind) from public.survey_campaigns c
+           where c.organization_id = '10000000-0000-0000-0000-000000000001' and c.kind <> 'one_off' and c.status = 'open'),
+  array['lifecycle_onboarding:3', 'lifecycle_exit:3'], 'flag on: lifecycle campaigns opened by the cron take minimum 3');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
 select is(public.survey_features('10000000-0000-0000-0000-000000000001'),
   '{"identifiedAvailable": true, "minGroup": 3}'::jsonb, 'features with the flag on: minimum 3, identified');

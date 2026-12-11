@@ -24,9 +24,13 @@ export function PortalDirectorySection({ canEdit }: { canEdit: boolean }) {
   const settings = useDirectorySettings(canEdit);
   const save = useSaveDirectorySettings();
   const [fields, setFields] = useState<DirectoryField[]>([]);
+  // Reset the checkboxes only when the saved fields change (not when saving the absences switch
+  // replaces the cached object), so unsaved ticks survive.
+  const savedFields = settings.data?.visibleFields.join(",");
   useEffect(() => {
-    if (settings.data) setFields(settings.data.visibleFields);
-  }, [settings.data]);
+    if (savedFields !== undefined)
+      setFields(savedFields ? (savedFields.split(",") as DirectoryField[]) : []);
+  }, [savedFields]);
 
   if (settings.isPending) return <p className="text-sm text-muted-foreground">…</p>;
   if (settings.isError || !settings.data) {

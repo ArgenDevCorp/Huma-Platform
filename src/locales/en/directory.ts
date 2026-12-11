@@ -39,6 +39,8 @@ export default {
     empty: "Nobody matches that search.",
     more: "Show more ({count} left)",
     leader: "Leader: {name}",
+    place: "Works in {value}",
+    nationality: "Nationality: {value}",
     birthday: "Birthday on {date}",
     email: "Send an email",
     whatsapp: "Message on WhatsApp",
@@ -68,6 +70,7 @@ export default {
     preview: "How your colleagues see you",
     nothing: "Only your name.",
     noData: "This is not in your record yet.",
+    noWhatsapp: "Add your number above so your colleagues can see it.",
   },
   calendar: {
     title: "Calendar",
@@ -82,6 +85,7 @@ export default {
     birthday: "{name}'s birthday",
     out: "Who is out",
     noneOut: "Nobody has absences this month.",
+    absencesWindow: "We show who is out from last month up to a year ahead.",
     absencesOff: "The company does not show absences in the calendar.",
     range: "{from} to {to}",
     privacy: "We only show who and which days, never the reason for the absence.",
@@ -145,6 +149,7 @@ export default {
     off: "No",
   },
   errors: {
+    notYet: "You will see the directory, the calendar and the news from your start date.",
     load: "We could not load this information.",
     retry: "Retry",
     save: "We could not save the changes. Try again.",

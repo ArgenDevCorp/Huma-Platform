@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   absencesInRange,
+  absencesOutsideWindow,
   birthdayLabel,
   calendarAgenda,
   canShowOrgChart,
@@ -12,6 +13,9 @@ import {
   outOn,
   portalChartCollapsed,
   parseDirectoryFields,
+  portalViewerListed,
+  PROFILE_TOGGLES,
+  profileFieldMissing,
   shiftMonth,
   toDirectoryProfile,
   toDirectorySettings,
@@ -230,5 +234,88 @@ describe("dates", () => {
     );
     expect(absencesInRange(cal).map((a) => a.employeeId)).toEqual(["p4", "p3"]);
     expect(outOn(cal, "2026-07-15").map((a) => a.employeeId)).toEqual(["p3"]);
+  });
+});
+
+describe("absence window of the calendar", () => {
+  const cal = (from: string, to: string, extra: Record<string, unknown> = {}) =>
+    toPortalCalendar({
+      from,
+      to,
+      absencesFrom: "2026-11-01",
+      absencesTo: "2027-12-31",
+      ...extra,
+    });
+
+  it("parses the window and ignores malformed dates", () => {
+    expect(cal("2026-12-01", "2026-12-31").absencesFrom).toBe("2026-11-01");
+    expect(cal("2026-12-01", "2026-12-31", { absencesTo: "soon" }).absencesTo).toBeNull();
+  });
+
+  it("explains the months outside the window instead of saying nobody is out", () => {
+    expect(absencesOutsideWindow(cal("2026-11-01", "2026-11-30"))).toBe(false);
+    expect(absencesOutsideWindow(cal("2027-12-01", "2027-12-31"))).toBe(false);
+    expect(absencesOutsideWindow(cal("2026-10-01", "2026-10-31"))).toBe(true);
+    expect(absencesOutsideWindow(cal("2028-01-01", "2028-01-31"))).toBe(true);
+  });
+
+  it("an older server without a window never hides the list", () => {
+    expect(absencesOutsideWindow(toPortalCalendar({ from: "2020-01-01", to: "2020-01-31" }))).toBe(
+      false,
+    );
+  });
+});
+
+describe("portal viewer listed (directory, calendar and news)", () => {
+  const today = "2026-12-11";
+  it("hides them from upcoming hires and from onboarding before the hire date", () => {
+    expect(portalViewerListed({ stage: "upcoming_hire", hireDate: "2026-12-01" }, today)).toBe(
+      false,
+    );
+    expect(portalViewerListed({ stage: "onboarding", hireDate: "2026-12-12" }, today)).toBe(false);
+  });
+
+  it("shows them from the hire date and to active or offboarding people", () => {
+    expect(portalViewerListed({ stage: "onboarding", hireDate: today }, today)).toBe(true);
+    expect(portalViewerListed({ stage: "active", hireDate: "2030-01-01" }, today)).toBe(true);
+    expect(portalViewerListed({ stage: "offboarding", hireDate: "2020-01-01" }, today)).toBe(true);
+  });
+
+  it("does not hide the links while the profile loads", () => {
+    expect(portalViewerListed(undefined, today)).toBe(true);
+  });
+});
+
+describe("profile: turned on but missing", () => {
+  const toggle = (key: string) => PROFILE_TOGGLES.find((x) => x.key === key)!;
+  const profile = (over: Record<string, unknown>, entry: Record<string, unknown> = {}) =>
+    toDirectoryProfile({
+      fields: ["birthday", "nationality", "languages", "whatsapp"],
+      showBirthday: true,
+      showNationality: true,
+      showLanguages: true,
+      showWhatsapp: true,
+      whatsapp: null,
+      entry: person({ id: "me", ...entry }),
+      ...over,
+    });
+
+  it("flags the fields the person turned on that have no value", () => {
+    const p = profile({});
+    expect(profileFieldMissing(p, toggle("showBirthday"))).toBe(true);
+    expect(profileFieldMissing(p, toggle("showNationality"))).toBe(true);
+    expect(profileFieldMissing(p, toggle("showLanguages"))).toBe(true);
+    expect(profileFieldMissing(p, toggle("showWhatsapp"))).toBe(true);
+  });
+
+  it("does not flag fields with a value, turned off, or hidden by the company", () => {
+    const p = profile(
+      { whatsapp: "+54 9 11 5555 0000", showLanguages: false, fields: ["birthday", "whatsapp"] },
+      { birthday: "07-15", nationality: "Uruguaya" },
+    );
+    expect(profileFieldMissing(p, toggle("showBirthday"))).toBe(false);
+    expect(profileFieldMissing(p, toggle("showWhatsapp"))).toBe(false);
+    expect(profileFieldMissing(p, toggle("showLanguages"))).toBe(false);
+    expect(profileFieldMissing(p, toggle("showNationality"))).toBe(false);
   });
 });

@@ -154,14 +154,20 @@ begin
 end;
 $$;
 
--- Published posts for the employee portal (pinned first, newest first).
+-- Published posts for the employee portal (pinned first, newest first). Internal: same audience
+-- as the directory, so an upcoming hire with a portal account gets none until the hire date.
 create or replace function public.portal_company_posts(p_org uuid, p_limit integer default 20)
 returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
+declare
+  v_emp uuid := private.current_employee(p_org);
 begin
-  if private.current_employee(p_org) is null then
+  if v_emp is null then
     raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if not private.directory_viewer_listed(p_org, v_emp) then
+    return '[]'::jsonb;
   end if;
   return coalesce((
     select jsonb_agg(private.company_post_json(x) - 'createdAt' - 'updatedAt' order by x.pinned desc, x.published_at desc, x.id)

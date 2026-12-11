@@ -6,8 +6,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useDirectoryProfile, useSaveDirectoryProfile } from "@/lib/directory/hooks";
-import { birthdayLabel, fullName, isValidWhatsapp } from "@/lib/directory/logic";
-import type { DirectoryProfile, PersonalDirectoryField } from "@/lib/directory/types";
+import {
+  birthdayLabel,
+  fullName,
+  isValidWhatsapp,
+  PROFILE_TOGGLES,
+  profileFieldMissing,
+  type ProfileToggle,
+} from "@/lib/directory/logic";
+import type { DirectoryProfile } from "@/lib/directory/types";
 import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
 
@@ -15,16 +22,6 @@ export const Route = createFileRoute("/portal/profile")({
   head: () => humaHead(translate("directory.meta.profile"), translate("directory.meta.profile")),
   component: PortalProfilePage,
 });
-
-const TOGGLES: ReadonlyArray<{
-  key: "showBirthday" | "showNationality" | "showLanguages" | "showWhatsapp";
-  field: PersonalDirectoryField;
-}> = [
-  { key: "showBirthday", field: "birthday" },
-  { key: "showNationality", field: "nationality" },
-  { key: "showLanguages", field: "languages" },
-  { key: "showWhatsapp", field: "whatsapp" },
-];
 
 function PortalProfilePage() {
   const { t } = useT();
@@ -61,7 +58,7 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: DirectoryProf
   const dirty = trimmed !== (profile.whatsapp ?? "");
 
   const onError = () => toast.error(t("directory.errors.save"));
-  const toggle = (key: (typeof TOGGLES)[number]["key"], value: boolean) =>
+  const toggle = (key: ProfileToggle["key"], value: boolean) =>
     save.mutate({ [key]: value }, { onError });
   const saveWhatsapp = () =>
     save.mutate(
@@ -77,12 +74,16 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: DirectoryProf
         e.managerName ? t("directory.directory.leader", { name: e.managerName }) : null,
         e.office,
         e.modality ? t(`directory.modality.${e.modality}`) : null,
-        [e.region, e.country].filter(Boolean).join(", ") || null,
+        e.region || e.country
+          ? t("directory.directory.place", {
+              value: [e.region, e.country].filter(Boolean).join(", "),
+            })
+          : null,
         e.workEmail,
         e.birthday
           ? t("directory.directory.birthday", { date: birthdayLabel(e.birthday, lang) })
           : null,
-        e.nationality,
+        e.nationality ? t("directory.directory.nationality", { value: e.nationality }) : null,
         e.languages?.map((c) => t(`employeeEdit.language.${c}`)).join(", ") ?? null,
         e.whatsapp,
       ].filter((x): x is string => !!x)
@@ -133,7 +134,8 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: DirectoryProf
       <div className="space-y-3 rounded-md border border-border bg-card p-4">
         <h2 className="text-base font-semibold">{t("directory.profile.show")}</h2>
         <ul className="space-y-3">
-          {TOGGLES.map(({ key, field }) => {
+          {PROFILE_TOGGLES.map((item) => {
+            const { key, field } = item;
             const companyOff = !profile.fields.includes(field);
             const id = `dir-${key}`;
             return (
@@ -152,6 +154,13 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: DirectoryProf
                 {companyOff && (
                   <p className="text-xs text-muted-foreground">
                     {t("directory.profile.companyOff")}
+                  </p>
+                )}
+                {profileFieldMissing(profile, item) && (
+                  <p className="text-xs text-muted-foreground">
+                    {field === "whatsapp"
+                      ? t("directory.profile.noWhatsapp")
+                      : t("directory.profile.noData")}
                   </p>
                 )}
               </li>

@@ -1,7 +1,7 @@
 export default {
   meta: {
     title: "Survey · HUMA",
-    description: "Anonymous survey from your company.",
+    description: "Survey from your company.",
   },
   error: {
     title: "We couldn't load the survey",
@@ -35,6 +35,8 @@ export default {
     title: "Thanks for answering!",
     description:
       "Your answer was saved without any data that identifies you. You can close this page now.",
+    descriptionIdentified:
+      "Your answer was saved with your {fields}, as we told you before you answered. You can close this page now.",
   },
   form: {
     closesAt: "You can answer until {date}",

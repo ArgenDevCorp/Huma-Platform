@@ -145,7 +145,9 @@ secrets o firma legal.
     contradicción que se explica en la sección "Portal y encuestas".
 33. **Confirmar los valores por defecto del directorio del portal** (qué campos ve todo el
     mundo y si el calendario muestra quién está ausente). Cada empresa los cambia en Ajustes →
-    Portal de empleados.
+    Portal de empleados. Confirmá también dos reglas: el calendario muestra ausencias solo desde
+    el mes pasado hasta un año adelante, y los próximos ingresos con cuenta del portal no ven
+    directorio, calendario ni novedades hasta su fecha de ingreso.
 
 **Resuelto en la integración nocturna:** el bug del login local (`PGRST201`, "más de una
 relación entre `memberships` y `organizations`", reportado en B10 A4 punto 5 y B5 T8) se
@@ -831,8 +833,10 @@ Detalle técnico: [`docs/modules/encuestas.md`](../modules/encuestas.md) y
    los textos legales de `src/locales/{es,en}/legal.ts` que muestran `/privacy`, `/security` y
    los términos (hoy hablan de grupos de 5 y de encuestas solo anónimas), el texto de `audience_too_small` y los textos de las encuestas del
    ciclo de vida que dicen "mínimo de 5".
-4. **Encuestas automáticas del ciclo de vida:** las campañas que ya existen conservan el mínimo
-   de 5. Las nuevas toman 3 recién con el flag prendido.
+4. **Encuestas automáticas del ciclo de vida:** las campañas que ya están abiertas conservan
+   el mínimo de 5 (son continuas: no se cierran solas). Las que se abran con el flag prendido
+   toman 3, igual que las encuestas puntuales. Si preferís que la de salida quede en 5 (con
+   pocas bajas por mes, 3 respuestas identifican más fácil), avisá y la dejamos fija.
 5. **Cómo prender el flag (solo operador, nunca desde la app):** en el SQL editor de Supabase
    del ambiente (usuario `postgres`; la tabla no tiene permisos para ningún rol de la API),
    después de mergear los textos aprobados:
@@ -851,8 +855,11 @@ Detalle técnico: [`docs/modules/encuestas.md`](../modules/encuestas.md) y
 6. **Valores por defecto (confirmalos):** el directorio muestra nombre, puesto, líder, área,
    oficina y email laboral. Cumpleaños, nacionalidad, idiomas y WhatsApp necesitan además que
    cada persona los active (apagados por defecto). El calendario muestra quién está ausente
-   (solo nombre y fechas). Las novedades las publican owners, admins y quien tenga Inicio:
-   edición.
+   (solo nombre y fechas), desde el mes pasado hasta un año adelante: no se puede ver el
+   historial de ausencias de nadie. Las novedades las publican owners, admins y quien tenga
+   Inicio: edición, y las ven los empleados desde su fecha de ingreso (un próximo ingreso con
+   cuenta del portal todavía no las ve; si querés publicar mensajes de bienvenida para quienes
+   todavía no entraron, avisá y lo abrimos).
 7. **Aviso de privacidad (abogado):** el directorio y el calendario muestran datos de
    compañeros a todos los empleados de la empresa. Conviene que el aviso de privacidad lo
    mencione (cumpleaños sin año y solo con consentimiento de la persona; ausencias sin motivo).

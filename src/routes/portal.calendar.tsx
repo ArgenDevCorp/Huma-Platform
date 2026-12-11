@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 import { usePortalCalendar } from "@/lib/directory/hooks";
 import {
   absencesInRange,
+  absencesOutsideWindow,
   calendarAgenda,
   fullName,
   monthBounds,
   shiftMonth,
 } from "@/lib/directory/logic";
 import { translate, useT } from "@/lib/i18n";
+import { peopleErrorCode } from "@/lib/people/types";
 import { DEFAULT_TIMEZONE, orgToday } from "@/lib/org-today";
 import { humaHead } from "@/lib/page-head";
 
@@ -78,6 +80,10 @@ function PortalCalendarPage() {
 
       {cal.isPending ? (
         <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>
+      ) : cal.isError && peopleErrorCode(cal.error) === "forbidden" ? (
+        <div className="rounded-md border border-border bg-card p-6 text-center">
+          <p className="text-sm text-muted-foreground">{t("directory.errors.notYet")}</p>
+        </div>
       ) : cal.isError || !cal.data ? (
         <div className="rounded-md border border-border bg-card p-6 text-center">
           <p className="text-sm">{t("directory.errors.load")}</p>
@@ -140,6 +146,10 @@ function PortalCalendarPage() {
             <h3 className="text-sm font-semibold">{t("directory.calendar.out")}</h3>
             {!cal.data.showAbsences ? (
               <p className="text-sm text-muted-foreground">{t("directory.calendar.absencesOff")}</p>
+            ) : absencesOutsideWindow(cal.data) ? (
+              <p className="text-sm text-muted-foreground">
+                {t("directory.calendar.absencesWindow")}
+              </p>
             ) : absencesInRange(cal.data).length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("directory.calendar.noneOut")}</p>
             ) : (

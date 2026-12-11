@@ -114,4 +114,7 @@ export type PortalCalendar = {
   birthdays: CalendarBirthday[];
   absences: CalendarAbsence[];
   showAbsences: boolean;
+  /** Window of absences the server returns (from the first day of last month, a year ahead). */
+  absencesFrom: string | null;
+  absencesTo: string | null;
 };

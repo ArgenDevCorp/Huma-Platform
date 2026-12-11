@@ -1,7 +1,7 @@
 export default {
   meta: {
     title: "Encuesta · HUMA",
-    description: "Encuesta anónima de tu empresa.",
+    description: "Encuesta de tu empresa.",
   },
   error: {
     title: "No pudimos cargar la encuesta",
@@ -35,6 +35,8 @@ export default {
     title: "¡Gracias por responder!",
     description:
       "Tu respuesta quedó guardada sin ningún dato que te identifique. Ya podés cerrar esta página.",
+    descriptionIdentified:
+      "Tu respuesta quedó guardada con tu {fields}, como te avisamos antes de responder. Ya podés cerrar esta página.",
   },
   form: {
     closesAt: "Podés responder hasta el {date}",

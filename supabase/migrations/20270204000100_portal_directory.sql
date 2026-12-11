@@ -11,7 +11,9 @@
 --   hybrid people.
 -- * Employees never read these tables: everything goes through security definer RPCs bound to
 --   private.current_employee that build each row with the allowed columns only. Listed people:
---   onboarding, active, and offboarding until their exit date (no upcoming or exited records).
+--   active, onboarding from their hire date, and offboarding until their exit date (no upcoming
+--   hires, not even in preboarding, and no exited records). Unlisted viewers (upcoming hires
+--   with a portal account) do not see the directory or the calendar yet.
 -- * portal_calendar: holidays of the viewer, opted-in birthdays, and absences as name + dates
 --   only (never the type, notes, half day or the request), when the company shows absences.
 
@@ -83,13 +85,15 @@ as $$
     array['position', 'leader', 'department', 'office', 'work_email']::text[]);
 $$;
 
--- Whether an employee is listed in the directory today: onboarding, active, and offboarding
--- until the exit date (same rule as a live portal account).
+-- Whether an employee is listed in the directory today: active, onboarding once the hire date
+-- arrived (preboarding can start earlier and the hire can still be cancelled), and offboarding
+-- until the exit date.
 create or replace function private.directory_listed(e public.employees, p_today date)
 returns boolean
 language sql stable set search_path = ''
 as $$
-  select e.stage in ('onboarding', 'active')
+  select e.stage = 'active'
+    or (e.stage = 'onboarding' and e.hire_date <= p_today)
     or (e.stage = 'offboarding' and (e.exit_date is null or e.exit_date >= p_today));
 $$;
 
@@ -250,7 +254,9 @@ begin
 end;
 $$;
 
--- Company calendar of the portal for [p_from, p_to] (at most 93 days).
+-- Company calendar of the portal for [p_from, p_to] (at most 93 days). Holidays and birthdays for
+-- any month; absences only from the first day of last month to the end of the month a year ahead
+-- (absencesFrom / absencesTo), so nobody can rebuild colleagues' absence history.
 create or replace function public.portal_calendar(p_org uuid, p_from date, p_to date)
 returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -266,6 +272,8 @@ declare
   v_holidays jsonb;
   v_birthdays jsonb := '[]'::jsonb;
   v_absences jsonb := '[]'::jsonb;
+  v_abs_from date;
+  v_abs_to date;
 begin
   if v_emp is null or not private.directory_viewer_listed(p_org, v_emp) then
     raise exception 'forbidden' using errcode = '42501';
@@ -275,6 +283,8 @@ begin
   end if;
   v_fields := private.directory_visible_fields(p_org);
   v_today := private.org_today(p_org);
+  v_abs_from := (date_trunc('month', v_today) - interval '1 month')::date;
+  v_abs_to := (date_trunc('month', v_today) + interval '13 months' - interval '1 day')::date;
   select e.location_id into v_location from public.employees e where e.organization_id = p_org and e.id = v_emp;
   select r.country_code, r.subdivision_code into v_country, v_sub from private.location_region(p_org, v_location) r;
   v_show_absences := coalesce((select s.show_absences from public.portal_directory_settings s
@@ -326,12 +336,12 @@ begin
     from public.absences a
     join public.employees e on e.organization_id = a.organization_id and e.id = a.employee_id
     where a.organization_id = p_org and a.cancelled_at is null
-      and a.start_on <= p_to and a.end_on >= p_from
+      and a.start_on <= least(p_to, v_abs_to) and a.end_on >= greatest(p_from, v_abs_from)
       and private.directory_listed(e, v_today);
   end if;
 
   return jsonb_build_object('from', p_from, 'to', p_to, 'holidays', v_holidays, 'birthdays', v_birthdays,
-    'absences', v_absences, 'showAbsences', v_show_absences);
+    'absences', v_absences, 'showAbsences', v_show_absences, 'absencesFrom', v_abs_from, 'absencesTo', v_abs_to);
 end;
 $$;
 

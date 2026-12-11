@@ -7,8 +7,9 @@
 -- * private.survey_min_group() is the single source of the minimum: 5 with the flag off, the
 --   proposed 3 with it on. Each campaign freezes the minimum it was launched with
 --   (survey_campaigns.min_group, existing rows = 5) so turning the flag on never re-slices
---   responses given under the "groups of 5" promise. Lifecycle campaigns keep the column default
---   (5) until they are recreated.
+--   responses given under the "groups of 5" promise. A new lifecycle campaign (survey_lifecycle_due)
+--   also takes private.survey_min_group() when it opens (trigger survey_campaigns_lifecycle_min);
+--   the ones already open keep 5.
 -- * Identified campaigns (identity_mode = 'identified' with the chosen respondent fields) are
 --   rejected by launch_survey while the flag is off, and survey_identified_responses refuses to
 --   answer while it is off, whatever campaigns exist.
@@ -72,6 +73,22 @@ $$;
 create trigger survey_campaigns_terms_frozen before update on public.survey_campaigns
   for each row execute function private.survey_campaign_terms_frozen();
 
+-- Lifecycle campaigns are opened by survey_lifecycle_due without a min_group: they take the
+-- single minimum in force when they open (5 with the flag off), like a one-off launch.
+create function private.survey_campaign_lifecycle_min()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.kind in ('lifecycle_onboarding', 'lifecycle_exit') then
+    new.min_group := private.survey_min_group();
+  end if;
+  return new;
+end;
+$$;
+create trigger survey_campaigns_lifecycle_min before insert on public.survey_campaigns
+  for each row execute function private.survey_campaign_lifecycle_min();
+
 -- Respondent data of an identified campaign: only the fields chosen at launch.
 alter table public.survey_responses
   add column respondent jsonb
@@ -133,7 +150,7 @@ as $$
 $$;
 
 revoke all on function private.platform_flag(text), private.survey_min_group(),
-  private.survey_campaign_terms_frozen(), private.survey_suppress(jsonb, text[], integer),
+  private.survey_campaign_terms_frozen(), private.survey_campaign_lifecycle_min(), private.survey_suppress(jsonb, text[], integer),
   private.survey_mail_params(uuid, uuid)
   from public, anon, authenticated, service_role;
 

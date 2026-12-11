@@ -15,8 +15,10 @@ import {
   type DirectoryField,
   type DirectoryPerson,
   type DirectoryProfile,
+  type DirectoryProfilePatch,
   type DirectorySettings,
   type PortalCalendar,
+  type PersonalDirectoryField,
   type PortalDirectory,
   type WorkModality,
 } from "./types";
@@ -151,6 +153,8 @@ export function toPortalCalendar(v: unknown): PortalCalendar {
     birthdays,
     absences,
     showAbsences: r.showAbsences !== false,
+    absencesFrom: ISO_DATE.test(str(r.absencesFrom)) ? str(r.absencesFrom) : null,
+    absencesTo: ISO_DATE.test(str(r.absencesTo)) ? str(r.absencesTo) : null,
   };
 }
 
@@ -290,4 +294,51 @@ export function absencesInRange(cal: PortalCalendar): CalendarAbsence[] {
 /** Names of the people out on `date`. */
 export function outOn(cal: PortalCalendar, date: string): CalendarAbsence[] {
   return cal.absences.filter((a) => a.startOn <= date && a.endOn >= date);
+}
+
+/**
+ * Whether the range shown falls outside the absence window the server returns (older than last
+ * month or more than a year ahead): the page explains it instead of saying nobody is out.
+ */
+export function absencesOutsideWindow(cal: PortalCalendar): boolean {
+  if (!cal.absencesFrom || !cal.absencesTo) return false;
+  return cal.to < cal.absencesFrom || cal.from > cal.absencesTo;
+}
+
+/**
+ * Whether the portal viewer already sees the directory, the calendar and the news: not an upcoming
+ * hire, and an onboarding person only from the hire date (same rule as the database; an
+ * offboarding person after the exit date gets the page's "not yet" state from the server).
+ */
+export function portalViewerListed(
+  me: { stage: string; hireDate: string } | null | undefined,
+  today: string,
+): boolean {
+  if (!me) return true;
+  if (me.stage === "upcoming_hire") return false;
+  if (me.stage === "onboarding") return me.hireDate <= today;
+  return true;
+}
+
+/** Profile toggles and the entry field each one controls. */
+export const PROFILE_TOGGLES = [
+  { key: "showBirthday", field: "birthday" },
+  { key: "showNationality", field: "nationality" },
+  { key: "showLanguages", field: "languages" },
+  { key: "showWhatsapp", field: "whatsapp" },
+] as const satisfies ReadonlyArray<{
+  key: keyof DirectoryProfilePatch;
+  field: PersonalDirectoryField;
+}>;
+export type ProfileToggle = (typeof PROFILE_TOGGLES)[number];
+
+/**
+ * A field the person turned on and the company shows, but that colleagues still do not see because
+ * the value is missing (no birth date, nationality or languages in the record, no WhatsApp).
+ */
+export function profileFieldMissing(profile: DirectoryProfile, toggle: ProfileToggle): boolean {
+  if (!profile[toggle.key] || !profile.fields.includes(toggle.field)) return false;
+  if (toggle.field === "whatsapp") return !profile.whatsapp;
+  const value = profile.entry?.[toggle.field];
+  return value === null || value === undefined || (Array.isArray(value) && value.length === 0);
 }

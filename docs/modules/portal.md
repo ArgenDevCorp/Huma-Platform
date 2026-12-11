@@ -10,10 +10,14 @@ Lista de las personas de la empresa con búsqueda (nombre, puesto, área o email
 acentos) y filtro por área. La vista **Organigrama** (`?view=chart`) reutiliza
 `OrgChartCanvas` en solo lectura y existe solo si la empresa muestra el campo Líder.
 
-Quién aparece: personas en onboarding, activas, y en proceso de baja hasta su fecha de baja. No
-aparecen próximos ingresos (tampoco los cancelados) ni bajas. Un líder que no aparece en el
-directorio no se muestra como líder de nadie. Quien mira también tiene que estar listado: un
-próximo ingreso con cuenta del portal todavía no ve el directorio ni el calendario.
+Quién aparece: personas activas, en onboarding **desde su fecha de ingreso**, y en proceso de
+baja hasta su fecha de baja. No aparecen próximos ingresos, tampoco los que ya empezaron el
+preboarding (onboarding con la fecha de ingreso por delante, que todavía se pueden cancelar), ni
+los cancelados ni las bajas. Un líder que no aparece en el directorio no se muestra como líder de
+nadie. Quien mira también tiene que estar listado (`private.directory_viewer_listed`): un próximo
+ingreso con cuenta del portal no ve Directorio ni Calendario en el menú, y si entra por el link
+ve "Vas a ver el directorio, el calendario y las novedades desde tu fecha de ingreso" en lugar de
+un error.
 
 ### Qué datos se ven (dos llaves)
 
@@ -36,7 +40,9 @@ próximo ingreso con cuenta del portal todavía no ve el directorio ni el calend
 ### Mi perfil (`/portal/profile`)
 
 Cada persona carga su WhatsApp y prende o apaga sus cuatro datos personales. Si la empresa no
-muestra un dato, el switch avisa que nadie lo verá. Al final hay una vista previa de cómo la ven
+muestra un dato, el switch avisa que nadie lo verá. Si la persona lo prende pero el dato no está
+cargado en su legajo (fecha de nacimiento, nacionalidad o idiomas) o no cargó su WhatsApp, el
+switch lo explica. Al final hay una vista previa de cómo la ven
 sus compañeros. Cada cambio escribe `audit_log` (`directory_profile.updated`) con los nombres de
 los campos, nunca los valores.
 
@@ -56,7 +62,10 @@ Por mes:
   29 de febrero se muestra el 28 en años no bisiestos.
 - **Quién está fuera**: ausencias confirmadas y no canceladas, solo **nombre y fechas**. Nunca
   el tipo, el motivo, las notas, el medio día ni los pedidos pendientes. La empresa lo puede
-  apagar en Ajustes.
+  apagar en Ajustes. Solo desde el primer día del mes pasado hasta el último día del mes un año
+  adelante (`absencesFrom` y `absencesTo` de `portal_calendar`): nadie puede reconstruir el
+  historial de ausencias de un compañero recorriendo meses viejos. Fuera de esa ventana el
+  calendario sigue mostrando feriados y cumpleaños y explica que las ausencias no se muestran.
 
 ## Novedades
 
@@ -64,7 +73,9 @@ Por mes:
   **Inicio: edición**. Crear, editar, fijar, publicar, despublicar y eliminar. Todo escribe
   `audit_log` (`company_post.created`, `.updated`, `.published`, `.unpublished`, `.deleted`).
 - **Empleados**: en el inicio del portal, las publicadas, fijadas primero y después las más
-  nuevas (hasta 20). Los borradores nunca llegan al portal.
+  nuevas (hasta 20). Los borradores nunca llegan al portal. Son internas: el mismo público que
+  el directorio, así que un próximo ingreso con cuenta del portal no ve novedades hasta su fecha
+  de ingreso (`portal_company_posts` devuelve una lista vacía, sin error).
 - El texto admite un Markdown reducido: párrafos, títulos `#`, listas `-` y `1.`, citas `>`,
   `**negrita**`, `*cursiva*`, `` `código` `` y enlaces `[texto](https://...)`. Se dibuja con
   elementos de React (`src/lib/news/markdown.ts` y `src/components/news/safe-markdown.tsx`): el

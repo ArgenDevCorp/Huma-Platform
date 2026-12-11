@@ -326,7 +326,11 @@ describe("survey mails", () => {
         kind,
         org: { displayName: "Acme", locale: "es", timezone: "America/Argentina/Buenos_Aires" },
         recipient: { firstName: "Ana" },
-        params: { campaignName: "Clima", minGroup: 3, identityFields: ["name", "team"] },
+        params: {
+          campaignName: "Clima",
+          minGroup: 3,
+          identityFields: ["name", "position", "team"],
+        },
         link: { purpose: "survey", nonce: "AAECAwQFBgcICQoLDA0ODw", expiresAt: null },
       });
       const out = renderEmail(ctx, {
@@ -334,7 +338,8 @@ describe("survey mails", () => {
         linkUrl: "https://app.example/s/x",
       });
       expect(out.text).toContain("Esta encuesta no es anónima");
-      expect(out.text).toContain("nombre, equipo");
+      // A natural list, like the answer page ("nombre, puesto y equipo").
+      expect(out.text).toContain("nombre, puesto y equipo");
       expect(out.text).not.toContain("anónimas");
     },
   );

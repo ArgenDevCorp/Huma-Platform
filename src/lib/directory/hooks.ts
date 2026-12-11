@@ -90,7 +90,13 @@ export function useSaveDirectorySettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (patch: Partial<DirectorySettings>) => saveDirectorySettingsFn({ data: patch }),
-    onSuccess: (settings) => qc.setQueryData(directoryKeys.settings(orgId), settings),
+    onSuccess: (settings) => {
+      qc.setQueryData(directoryKeys.settings(orgId), settings);
+      // An owner/admin who is also an employee sees the change in their own portal right away.
+      void qc.invalidateQueries({ queryKey: directoryKeys.directory(orgId) });
+      void qc.invalidateQueries({ queryKey: directoryKeys.profile(orgId) });
+      void qc.invalidateQueries({ queryKey: ["portal", orgId, "calendar"] });
+    },
   });
 }
 
@@ -125,7 +131,11 @@ export function useCompanyPosts(enabled: boolean) {
 function useInvalidateNews() {
   const { orgId } = useActiveOrg();
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: directoryKeys.news(orgId) });
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: directoryKeys.news(orgId) }),
+      qc.invalidateQueries({ queryKey: directoryKeys.posts(orgId) }),
+    ]);
 }
 
 export function useSaveCompanyPost() {

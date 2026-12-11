@@ -6,7 +6,7 @@
  */
 import enEmail from "@/locales/en/email";
 import esEmail from "@/locales/es/email";
-import { parseIdentity, parseMinGroup } from "@/lib/surveys/identity";
+import { joinList, parseIdentity, parseMinGroup } from "@/lib/surveys/identity";
 import type { RenderContext } from "./context";
 import { leaderAlertParts } from "./leader-alert-render";
 import {
@@ -301,7 +301,10 @@ function systemParts(
         identity.mode === "identified"
           ? interpolate(c.surveyInvitation.identified, {
               company,
-              fields: identity.fields.map((f) => c.surveyInvitation.identifiedFields[f]).join(", "),
+              fields: joinList(
+                identity.fields.map((f) => c.surveyInvitation.identifiedFields[f]),
+                lang,
+              ),
             })
           : interpolate(c.surveyInvitation.anonymity, {
               company,

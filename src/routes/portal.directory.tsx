@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
   Cake,
+  Flag,
   Globe2,
   Languages,
   Mail,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/directory/logic";
 import type { DirectoryPerson } from "@/lib/directory/types";
 import { translate, useT } from "@/lib/i18n";
+import { peopleErrorCode } from "@/lib/people/types";
 import { buildForest, layoutForest } from "@/lib/org-chart/tree";
 import { humaHead } from "@/lib/page-head";
 import { cn } from "@/lib/utils";
@@ -72,6 +74,13 @@ function PortalDirectoryPage() {
 
   if (directory.isPending)
     return <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>;
+  if (directory.isError && peopleErrorCode(directory.error) === "forbidden") {
+    return (
+      <div className="rounded-md border border-border bg-card p-6 text-center">
+        <p className="text-sm text-muted-foreground">{t("directory.errors.notYet")}</p>
+      </div>
+    );
+  }
   if (directory.isError || !directory.data) {
     return (
       <div className="rounded-md border border-border bg-card p-6 text-center">
@@ -224,10 +233,16 @@ function PersonCard({ person: p }: { person: DirectoryPerson }) {
               .join(" · ")}
           </li>
         )}
-        {(place || p.nationality) && (
+        {place && (
           <li className="flex items-center gap-1.5">
             <Globe2 aria-hidden className="h-3.5 w-3.5 shrink-0" />
-            {[place, p.nationality].filter(Boolean).join(" · ")}
+            {t("directory.directory.place", { value: place })}
+          </li>
+        )}
+        {p.nationality && (
+          <li className="flex items-center gap-1.5">
+            <Flag aria-hidden className="h-3.5 w-3.5 shrink-0" />
+            {t("directory.directory.nationality", { value: p.nationality })}
           </li>
         )}
         {p.languages && (

@@ -39,6 +39,8 @@ export default {
     empty: "No encontramos a nadie con esa búsqueda.",
     more: "Mostrar más ({count} restantes)",
     leader: "Líder: {name}",
+    place: "Trabaja en {value}",
+    nationality: "Nacionalidad: {value}",
     birthday: "Cumple el {date}",
     email: "Escribir un email",
     whatsapp: "Escribir por WhatsApp",
@@ -68,6 +70,7 @@ export default {
     preview: "Así te ven tus compañeros",
     nothing: "Solo tu nombre.",
     noData: "Todavía no cargaron este dato en tu legajo.",
+    noWhatsapp: "Cargá tu número arriba para que tus compañeros lo vean.",
   },
   calendar: {
     title: "Calendario",
@@ -82,6 +85,7 @@ export default {
     birthday: "Cumpleaños de {name}",
     out: "Quién está fuera",
     noneOut: "Nadie tiene ausencias cargadas este mes.",
+    absencesWindow: "Mostramos quién está fuera desde el mes pasado y hasta un año adelante.",
     absencesOff: "La empresa no muestra las ausencias en el calendario.",
     range: "{from} al {to}",
     privacy: "Solo mostramos quién y qué días, nunca el motivo de la ausencia.",
@@ -146,6 +150,7 @@ export default {
     off: "No",
   },
   errors: {
+    notYet: "Vas a ver el directorio, el calendario y las novedades desde tu fecha de ingreso.",
     load: "No pudimos cargar esta información.",
     retry: "Reintentar",
     save: "No pudimos guardar los cambios. Probá de nuevo.",

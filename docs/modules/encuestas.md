@@ -19,8 +19,10 @@ apagado todo funciona como antes: anónimas y grupo mínimo de 5.
 - Participación, resultados, cortes, filtros y mails usan el mínimo de la campaña. Un grupo con
   menos respuestas que el mínimo no se muestra por separado: se suma al total de la empresa
   (supresión primaria y secundaria en `private.survey_suppress`, que nunca baja de 3).
-- Las encuestas automáticas del ciclo de vida que ya existen conservan 5 hasta que se crea una
-  campaña nueva.
+- Las encuestas automáticas del ciclo de vida también toman `private.survey_min_group()` al
+  abrirse (trigger `survey_campaigns_lifecycle_min`, porque `survey_lifecycle_due` no fija el
+  mínimo). Las que ya están abiertas conservan 5; con el flag prendido, la próxima que se abra
+  (después de cerrar la actual) toma 3.
 - Quedan en 5 a propósito (más conservador): el pulso de onboarding, la cobertura de equipo, el
   aviso de encuestas parecidas y el umbral del gráfico de participación en Analytics.
 
