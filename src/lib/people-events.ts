@@ -1,4 +1,4 @@
-import type { PayrollPerson } from "@/lib/people/model";
+import { isCancelledHire, type PayrollPerson } from "@/lib/people/model";
 import { translate } from "@/lib/i18n";
 export type PeopleEvent = {
   id: string;
@@ -21,7 +21,9 @@ export function yearlyDate(date: string, year: number): string {
 }
 
 export function peopleEvents(people: PayrollPerson[], year: number): PeopleEvent[] {
+  // PL-04: a cancelled hire never started nor left; it has no hire, exit or yearly events.
   return people
+    .filter((p) => !isCancelledHire(p))
     .flatMap((p) => {
       const events: PeopleEvent[] = [];
       const add = (type: PeopleEvent["type"], date: string, title: string) => {

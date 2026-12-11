@@ -41,7 +41,20 @@ import { useActiveOrg } from "@/lib/people/hooks";
 import { checklistTemplateQueryOptions, peopleKeys } from "@/lib/people/queries";
 import { peopleErrorCode } from "@/lib/people/types";
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Key-order independent (jsonb returns keys in its own order). */
+const canonical = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(canonical)
+    : v && typeof v === "object"
+      ? Object.fromEntries(
+          Object.entries(v)
+            .filter(([, x]) => x !== undefined)
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([key, x]) => [key, canonical(x)]),
+        )
+      : v;
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
 export function ChecklistTemplateSection({
   kind,
@@ -259,7 +272,13 @@ export function ChecklistTemplateSection({
                         <Checkbox
                           checked={step.assignee === "buddy"}
                           onCheckedChange={(v) =>
-                            setStep(i, j, { assignee: v === true ? "buddy" : null })
+                            update((d) => {
+                              // Drop the key when off, so toggling back leaves no diff.
+                              const { assignee: _drop, ...rest } = d.phases[i].steps[j];
+                              d.phases[i].steps[j] =
+                                v === true ? { ...rest, assignee: "buddy" } : rest;
+                              return d;
+                            })
                           }
                         />
                         {t(k("buddy"))}

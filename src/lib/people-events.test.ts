@@ -59,6 +59,21 @@ describe("peopleEvents", () => {
     expect(lastDay({ "E-1043": restored })).toBe(false);
   });
 
+  it("PL-04: a cancelled hire has no hire nor exit event", () => {
+    const events = peopleEvents(
+      modelOf({
+        "E-1043": {
+          stage: "exited",
+          hireDate: "2026-11-10",
+          exitDate: "2026-11-10",
+          exit: { exitType: "hire_cancelled", reason: "Rechazó la oferta", status: "completed" },
+        },
+      }).all,
+      2026,
+    ).filter((e) => e.person === "Lucas Pereira");
+    expect(events).toEqual([]);
+  });
+
   it("skips birthdays and anniversaries for people who already left", () => {
     const types = peopleEvents(modelOf({ "E-1045": leaving("2026-10-20") }).all, 2026)
       .filter((e) => e.person === "Liam Carter")

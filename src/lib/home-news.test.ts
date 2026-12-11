@@ -129,6 +129,43 @@ describe("home news: year boundary", () => {
   });
 });
 
+describe("home news: cancelled hires (PL-04)", () => {
+  it("is neither a hire nor an exit of the week", () => {
+    const rows = [
+      row({
+        id: "00000000-0000-0000-0000-000000000003",
+        fullName: "Cancelada",
+        stage: "exited",
+        hireDate: "2026-12-31",
+        exitDate: "2026-12-31",
+        exitType: "hire_cancelled",
+        exitReason: "Rechazó la oferta",
+        exitStatus: "completed",
+      }),
+      row({
+        id: "00000000-0000-0000-0000-000000000004",
+        fileNumber: 4,
+        fullName: "Ingresa",
+        stage: "upcoming_hire",
+        hireDate: "2027-01-02",
+      }),
+    ];
+    const news = homeNews({
+      rows,
+      events: [],
+      access: OWNER,
+      timezone: TZ,
+      now: new Date("2026-12-29T15:00:00Z"),
+    });
+    expect(news.items.filter((i) => i.category === "hires" || i.category === "exits")).toHaveLength(
+      1,
+    );
+    expect(
+      news.items.some((i) => i.title.includes("Cancelada") || i.detail.includes("Cancelada")),
+    ).toBe(false);
+  });
+});
+
 describe("home news: Feb 29 birthdays", () => {
   it("falls on Feb 28 in non-leap years and on Feb 29 in leap years", () => {
     expect(yearlyDate("2000-02-29", 2027)).toBe("2027-02-28");

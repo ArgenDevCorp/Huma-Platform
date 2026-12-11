@@ -1,4 +1,4 @@
-# Personas: ingresos, onboarding y bajas (tanda "personas", 2027-01)
+# Personas: ingresos, onboarding y bajas (tanda "personas", 2026-12)
 
 Complementa [B13](../plan/B13-personas.md) y [B22](../plan/B22-unificacion-legajo-nomina.md)
 con los cambios de la tanda de backlog PL-01, PL-02, PL-04, PL-07, PL-10 a PL-13.
