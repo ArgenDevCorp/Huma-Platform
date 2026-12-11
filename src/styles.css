@@ -740,6 +740,10 @@ html:not(.dark) .careers-accent {
 .analytics-report [data-stat-grid] {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
+/* Report header: label | value, not two equal halves. */
+.analytics-report [data-report-meta] {
+  grid-template-columns: auto minmax(0, 1fr) !important;
+}
 .analytics-report .grid > * {
   grid-column: auto !important;
 }

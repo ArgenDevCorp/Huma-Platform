@@ -328,7 +328,6 @@ export default {
     content: "Qué incluye el PDF",
     contentAll: "Todo el tablero",
     contentTab: "Solo la pestaña {tab}",
-    preparing: "Preparando el PDF…",
     csv: {
       heading: "Resumen de Analytics · HUMA",
       period: "Período",
@@ -422,7 +421,7 @@ export default {
     qCost:
       "Bajas del período × costo de reemplazo por persona ({cost}). Ese costo es un supuesto de la empresa: se edita en Metas. No sale de la liquidación.",
     qClimate:
-      "Favorabilidad de la última encuesta de clima cerrada para toda la empresa: respuestas 4 o 5 sobre el total, en preguntas de escala. No depende de los filtros de período ni de área.",
+      "Favorabilidad de la última encuesta de clima cerrada para toda la empresa: respuestas 4 o 5 sobre el total, en preguntas de escala (en las afirmaciones redactadas en negativo la escala se invierte: 1 o 2 es favorable). No depende de los filtros de período ni de área.",
     alerts:
       "Se generan comparando el período contra las metas: rotación sobre la meta (alta si la supera en 50%), áreas que rotan el doble del promedio en 12 meses (con 3 bajas o más), bajas tempranas sobre la meta (con 3 bajas o más), áreas con favorabilidad menor a 60%, eNPS bajo la meta y onboarding bajo la meta (con 3 ingresos o más).",
     goals:
@@ -444,7 +443,7 @@ export default {
       "Estimación: ingresos del período que ya cumplieron 30 días desde su ingreso, sobre el total de ingresos del período. No lee el checklist de onboarding. La variación está en puntos porcentuales.",
     payrollEvolution:
       "Por cada mes del año del último día del período: ingresos y bajas del mes, ingresos del mismo mes del año anterior y nómina activa a fin de mes (o a hoy en el mes en curso). Usa el área filtrada pero siempre muestra el año completo.",
-    cost: "Costo total = bajas del período × {cost} por reemplazo. Renuncias = bajas voluntarias × {cost}. Bajas tempranas = bajas con menos de 6 meses (182 días) × {cost}. Por persona = costo total ÷ nómina actual. El costo por reemplazo se edita en Metas.",
+    cost: "Costo total = bajas del período × {cost} por reemplazo. Renuncias = bajas voluntarias × {cost}. Bajas tempranas = bajas con menos de 6 meses (182 días) × {cost}. Por persona = costo total ÷ nómina al último día del período. El costo por reemplazo se edita en Metas.",
     exitsByArea:
       "Bajas del período por área y la rotación anualizada de cada área (bajas ÷ nómina promedio del área × 365 ÷ días × 100). Solo áreas con bajas.",
     exitsByTenure:
@@ -489,13 +488,13 @@ export default {
     climateParticipation: "Respuestas ÷ personas invitadas a la última encuesta de clima cerrada.",
     climateResponses: "Respuestas de la última encuesta de clima cerrada para toda la empresa.",
     climateFav:
-      "Respuestas 4 o 5 sobre el total, en las preguntas de escala de la última encuesta de clima cerrada.",
+      "Respuestas 4 o 5 sobre el total, en las preguntas de escala de la última encuesta de clima cerrada. En las afirmaciones redactadas en negativo la escala se invierte: 1 o 2 es favorable.",
     climateEnps:
       "% de respuestas 9–10 menos % de respuestas 0–6 en la pregunta de recomendación. Necesita 5 respuestas o más.",
     favByArea:
       "Favorabilidad de cada área en la última encuesta de clima. Solo áreas con 5 respuestas o más.",
     favByDimension:
-      "Favorabilidad de cada dimensión de la encuesta (respuestas 4 o 5 sobre el total).",
+      "Favorabilidad de cada dimensión de la encuesta: respuestas 4 o 5 sobre el total (1 o 2 en las afirmaciones redactadas en negativo).",
     heatmap: "Favorabilidad de cada área en cada dimensión. Solo grupos con 5 respuestas o más.",
   },
 };

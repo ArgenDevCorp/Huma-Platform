@@ -41,10 +41,24 @@ export function minusMonths(date: string, months: number): string {
 }
 
 /**
+ * First day of the rolling `months` months that end on `today`. Two candidates, the later wins:
+ * - the day after (today minus N months), clamped: 15 Jun → 16 Mar, 30 May → 1 Mar;
+ * - (the day after today) minus N months: on the last day of a month it gives whole months,
+ *   30 Jun → 1 Apr and 28 Feb → 1 Sep (6 months), where the first one would add a day of a
+ *   fourth or seventh month (31 Mar, 31 Aug).
+ * Taking the later one never adds a day and keeps the start moving forward with `today`.
+ */
+function rollingStart(today: string, months: number): string {
+  const a = nextDay(minusMonths(today, months));
+  const b = minusMonths(nextDay(today), months);
+  return a > b ? a : b;
+}
+
+/**
  * Range of a preset, always ending today:
  * - thisMonth: from the 1st of the current month;
- * - last3 / last6 / last12: the rolling N months that end today (the day after today minus N
- *   months, so 31 May → 1 Mar to 31 May);
+ * - last3 / last6 / last12: the rolling N months that end today (see `rollingStart`: 31 May →
+ *   1 Mar to 31 May, 30 Jun → 1 Apr to 30 Jun, 15 Jun → 16 Mar to 15 Jun);
  * - thisYear: from 1 January.
  */
 export function presetRange(preset: PeriodPreset, today: string): PeriodRange {
@@ -54,11 +68,11 @@ export function presetRange(preset: PeriodPreset, today: string): PeriodRange {
     case "thisYear":
       return { from: `${today.slice(0, 4)}-01-01`, to: today };
     case "last3":
-      return { from: nextDay(minusMonths(today, 3)), to: today };
+      return { from: rollingStart(today, 3), to: today };
     case "last6":
-      return { from: nextDay(minusMonths(today, 6)), to: today };
+      return { from: rollingStart(today, 6), to: today };
     case "last12":
-      return { from: nextDay(minusMonths(today, 12)), to: today };
+      return { from: rollingStart(today, 12), to: today };
   }
 }
 

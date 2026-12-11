@@ -28,9 +28,43 @@ describe("presetRange", () => {
     expect(presetRange("last3", "2026-05-31")).toEqual({ from: "2026-03-01", to: "2026-05-31" });
     // Leap year: 31 May 2024 - 3 months = 29 Feb.
     expect(presetRange("last3", "2024-05-31")).toEqual({ from: "2024-03-01", to: "2024-05-31" });
-    // Crosses the year.
-    expect(presetRange("last6", "2026-02-28")).toEqual({ from: "2025-08-29", to: "2026-02-28" });
+    // Crosses the year: 28 Feb closes February, so the 6 months are Sep to Feb.
+    expect(presetRange("last6", "2026-02-28")).toEqual({ from: "2025-09-01", to: "2026-02-28" });
     expect(presetRange("last12", "2024-02-29")).toEqual({ from: "2023-03-01", to: "2024-02-29" });
+  });
+
+  it("takes whole months when today is the last day of a 30-day or shorter month", () => {
+    // Never a day of a fourth / seventh month (31 Mar, 31 Dec, 31 Jan, 31 Aug).
+    expect(presetRange("last3", "2026-06-30")).toEqual({ from: "2026-04-01", to: "2026-06-30" });
+    expect(presetRange("last6", "2026-06-30")).toEqual({ from: "2026-01-01", to: "2026-06-30" });
+    expect(presetRange("last3", "2026-04-30")).toEqual({ from: "2026-02-01", to: "2026-04-30" });
+    expect(presetRange("last6", "2026-09-30")).toEqual({ from: "2026-04-01", to: "2026-09-30" });
+    expect(presetRange("last3", "2026-02-28")).toEqual({ from: "2025-12-01", to: "2026-02-28" });
+  });
+
+  it("keeps the day for mid-month and late days of long months", () => {
+    expect(presetRange("last3", "2026-06-15")).toEqual({ from: "2026-03-16", to: "2026-06-15" });
+    // 29 / 30 May minus 3 months clamp to 28 Feb: the range starts on 1 Mar, never on 28 Feb.
+    expect(presetRange("last3", "2026-05-29")).toEqual({ from: "2026-03-01", to: "2026-05-29" });
+    expect(presetRange("last3", "2026-05-30")).toEqual({ from: "2026-03-01", to: "2026-05-30" });
+    expect(presetRange("last3", "2026-06-29")).toEqual({ from: "2026-03-30", to: "2026-06-29" });
+  });
+
+  it("never moves the start backwards as today moves forward", () => {
+    let day = "2023-01-01";
+    let prev = { last3: "", last6: "", last12: "" };
+    while (day <= "2026-12-31") {
+      const next = {
+        last3: presetRange("last3", day).from,
+        last6: presetRange("last6", day).from,
+        last12: presetRange("last12", day).from,
+      };
+      for (const k of ["last3", "last6", "last12"] as const) expect(next[k] >= prev[k]).toBe(true);
+      prev = next;
+      const d = new Date(`${day}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + 1);
+      day = d.toISOString().slice(0, 10);
+    }
   });
 
   it("this month on the 1st is a single day", () => {

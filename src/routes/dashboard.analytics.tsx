@@ -47,6 +47,7 @@ import {
   type PeriodRange,
 } from "@/lib/analytics/period";
 import { chartLabel } from "@/lib/analytics/chart-labels";
+import { analyticsLocale, formatDay, formatDecimal, labelPillWidth } from "@/lib/analytics/format";
 import { infoKey, kpiInfoKeys, type AnalyticsInfoId } from "@/lib/analytics/info";
 import { InfoHint } from "@/components/info-hint";
 import { PeriodFilter } from "@/components/analytics/period-filter";
@@ -170,6 +171,63 @@ const ONB_KPI_INFO = ["onbInProgress", "onbStarted", "onbCompleted", "onbRate"] 
 const PALETTE = [VIOLET, VIOLET_SOFT, ROSE, TURQ, TURQ_SOFT, VIOLET_GHOST];
 
 // ---------- Helpers ----------
+/**
+ * Data label on a small card-coloured pill (pure SVG, so the PNG / SVG downloads keep it). The
+ * payroll line uses it over the hires / exits bars: their labels can sit at the same height, and
+ * plain text would fuse into a wrong number ("6" + "286" read as "6286").
+ */
+function PillLabel({
+  x,
+  y,
+  text,
+  stroke,
+}: {
+  x?: number | string;
+  y?: number | string;
+  text: string;
+  stroke: string;
+}) {
+  const cx = Number(x);
+  const cy = Number(y);
+  if (!text || !Number.isFinite(cx) || !Number.isFinite(cy)) return null;
+  const w = labelPillWidth(text);
+  return (
+    <g>
+      <rect
+        x={cx - w / 2}
+        y={cy - 25}
+        width={w}
+        height={17}
+        rx={8.5}
+        fill="var(--card)"
+        stroke={stroke}
+        strokeWidth={1}
+      />
+      <text
+        x={cx}
+        y={cy - 12.5}
+        textAnchor="middle"
+        fontSize={11}
+        fontWeight={600}
+        fill="var(--foreground)"
+      >
+        {text}
+      </text>
+    </g>
+  );
+}
+
+/** Pie leader line, drawn only for slices that have a value (an empty slice has no label). */
+function PieLabelLine(p: {
+  value?: unknown;
+  points?: { x: number; y: number }[];
+  stroke?: string;
+}) {
+  const [a, b] = p.points ?? [];
+  if (!Number(p.value) || !a || !b) return <g />;
+  return <path d={`M${a.x},${a.y}L${b.x},${b.y}`} stroke={p.stroke} fill="none" />;
+}
+
 function DeltaPill({
   value,
   suffix,
@@ -181,6 +239,7 @@ function DeltaPill({
   dir?: Direction;
   unit?: string;
 }) {
+  const { lang } = useT();
   const Icon = value >= 0 ? TrendingUp : TrendingDown;
   const good = dir === "neutral" ? value >= 0 : dir === "higherGood" ? value >= 0 : value <= 0;
   return (
@@ -192,7 +251,7 @@ function DeltaPill({
     >
       <Icon className="h-3 w-3" />
       {value > 0 ? "+" : ""}
-      {value}
+      {formatDecimal(value, analyticsLocale(lang))}
       {unit} {suffix}
     </span>
   );
@@ -288,6 +347,7 @@ const MONTH_LONG_KEYS = [
 // ---------- Page ----------
 function Analytics() {
   const { t, lang } = useT();
+  const locale = analyticsLocale(lang);
   // People figures are computed on the server (public.analytics_people); "today" is the
   // organization's date.
   const today = useOrgToday();
@@ -344,6 +404,9 @@ function Analytics() {
     "HUMA";
   const peopleQuery = useAnalyticsPeople({ from, to, area }, access !== "none");
   const raw = peopleQuery.data;
+  // After "Aplicar" the previous period stays on screen until the new one arrives: it is dimmed
+  // and the summary download waits, so a PDF / CSV never puts new dates over old numbers.
+  const stale = peopleQuery.isPlaceholderData;
   const a = useMemo(
     () => (raw ? buildAnalyticsModel(raw, { area, firstMonthSurveyRate }) : null),
     // lang: the model's labels are translated when it is built.
@@ -506,7 +569,7 @@ function Analytics() {
     },
     {
       q: t("analytics.questions.leaving"),
-      value: `${sm.turnover}%`,
+      value: `${formatDecimal(sm.turnover, locale)}%`,
       answer: t("analytics.questions.leavingAnswer", { early: sm.earlyShare }),
       status: goalsReady
         ? {
@@ -584,8 +647,7 @@ function Analytics() {
 
   // Every block of the page: on screen the chosen tab; in the PDF report the chosen scope, with
   // no animation (it would be printed mid-way) and without buttons (data-report-hide).
-  const locale = lang === "en" ? "en-US" : "es-AR";
-  const valueLabels = (position: "top" | "right", unit = "", hideZero = false) =>
+  const valueLabels = (position: "top" | "right" | "bottom", unit = "", hideZero = false) =>
     showValues ? (
       <LabelList
         position={position}
@@ -864,9 +926,8 @@ function Analytics() {
                       name={t("analytics.payrollSection.hiresPrevYear")}
                       fill={VIOLET_GHOST}
                       radius={[6, 6, 0, 0]}
-                    >
-                      {valueLabels("top")}
-                    </Bar>
+                    />
+                    {/* Labels: none on last year's ghost bars and no zeros, so they never stack. */}
                     <Bar
                       isAnimationActive={anim}
                       yAxisId="l"
@@ -875,7 +936,7 @@ function Analytics() {
                       fill={VIOLET}
                       radius={[6, 6, 0, 0]}
                     >
-                      {valueLabels("top")}
+                      {valueLabels("top", "", true)}
                     </Bar>
                     <Bar
                       isAnimationActive={anim}
@@ -885,7 +946,7 @@ function Analytics() {
                       fill={ROSE}
                       radius={[6, 6, 0, 0]}
                     >
-                      {valueLabels("top")}
+                      {valueLabels("top", "", true)}
                     </Bar>
                     <Line
                       isAnimationActive={anim}
@@ -898,7 +959,20 @@ function Analytics() {
                       dot={{ r: 3 }}
                       connectNulls={false}
                     >
-                      {valueLabels("top")}
+                      {/* On a pill above the bars' labels, so the two never read as one number. */}
+                      {showValues && (
+                        <LabelList
+                          dataKey="payroll"
+                          content={(p) => (
+                            <PillLabel
+                              x={p.x}
+                              y={p.y}
+                              text={chartLabel(p.value, locale)}
+                              stroke={TURQ}
+                            />
+                          )}
+                        />
+                      )}
                     </Line>
                   </ComposedChart>
                 </ResponsiveContainer>
@@ -1109,7 +1183,8 @@ function Analytics() {
                         strokeWidth={2}
                         fill="none"
                       >
-                        {valueLabels("top", "%")}
+                        {/* Below the line: this year's labels go above, so they never overlap. */}
+                        {valueLabels("bottom", "%")}
                       </Area>
                       <Area
                         isAnimationActive={anim}
@@ -1232,9 +1307,11 @@ function Analytics() {
                         paddingAngle={2}
                         label={
                           showValues
-                            ? (e: { value?: unknown }) => chartLabel(e.value, locale)
+                            ? (e: { value?: unknown }) => chartLabel(e.value, locale, "", true)
                             : false
                         }
+                        // An empty slice gets no label, so no leader line either.
+                        labelLine={showValues ? PieLabelLine : false}
                       >
                         {exitTypes.map((_, i) => (
                           <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
@@ -1484,12 +1561,7 @@ function Analytics() {
                             fill={VIOLET}
                             radius={[0, 6, 6, 0]}
                           >
-                            <LabelList
-                              dataKey="value"
-                              position="right"
-                              fontSize={11}
-                              fill="var(--foreground)"
-                            />
+                            {valueLabels("right")}
                           </Bar>
                         </BarChart>
                       ) : (
@@ -1539,30 +1611,33 @@ function Analytics() {
                 </div>
               </ChartCard>
 
-              <Card className="p-5 lg:col-span-3">
-                <div className="flex items-center gap-2">
-                  <Award className="h-4 w-4 text-primary" />
-                  <h3 className="font-semibold">{t("analytics.composition.anniversaries")}</h3>
-                  <InfoHint
-                    title={t("analytics.composition.anniversaries")}
-                    textKeys={[infoKey("anniversaries")]}
-                  />
-                </div>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-stat-grid>
-                  {upcomingAnniversaries.map((p) => (
-                    <div key={p.name} className="rounded-lg border border-border bg-card p-4">
-                      <p className="text-sm font-medium">{p.name}</p>
-                      <p className="text-xs text-muted-foreground">{p.area}</p>
-                      <div className="mt-2 flex items-center justify-between">
-                        <span className="text-xs text-muted-foreground">{p.date}</span>
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                          {t("analytics.composition.years", { count: p.years })}
-                        </span>
+              {/* Named people: on screen only. The PDF report is aggregate (no personal data). */}
+              {!v.report && (
+                <Card className="p-5 lg:col-span-3">
+                  <div className="flex items-center gap-2">
+                    <Award className="h-4 w-4 text-primary" />
+                    <h3 className="font-semibold">{t("analytics.composition.anniversaries")}</h3>
+                    <InfoHint
+                      title={t("analytics.composition.anniversaries")}
+                      textKeys={[infoKey("anniversaries")]}
+                    />
+                  </div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-stat-grid>
+                    {upcomingAnniversaries.map((p) => (
+                      <div key={p.name} className="rounded-lg border border-border bg-card p-4">
+                        <p className="text-sm font-medium">{p.name}</p>
+                        <p className="text-xs text-muted-foreground">{p.area}</p>
+                        <div className="mt-2 flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">{p.date}</span>
+                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                            {t("analytics.composition.years", { count: p.years })}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
+                    ))}
+                  </div>
+                </Card>
+              )}
             </div>
           </section>
         )}
@@ -1885,7 +1960,12 @@ function Analytics() {
           <div className="min-w-0">
             <PeriodFilter value={period} today={today} onApply={setPeriod} />
           </div>
-          <Button onClick={() => setDownloadOpen(true)} variant="outline" className="gap-2">
+          <Button
+            onClick={() => setDownloadOpen(true)}
+            variant="outline"
+            className="gap-2"
+            disabled={stale}
+          >
             <Download className="h-4 w-4" /> {t("analytics.filters.downloadSummary")}
           </Button>
         </div>
@@ -1989,7 +2069,9 @@ function Analytics() {
         })}
       </div>
 
-      {renderSections({ section, report: false })}
+      <div aria-busy={stale} className={cn("space-y-10 transition-opacity", stale && "opacity-60")}>
+        {renderSections({ section, report: false })}
+      </div>
 
       <GoalsDialog
         open={canEdit && goalsOpen && goalsReady}
@@ -2002,7 +2084,7 @@ function Analytics() {
         open={downloadOpen}
         onOpenChange={setDownloadOpen}
         data={a}
-        period={{ from, to, area }}
+        period={{ from: raw.from, to: raw.to, area }}
         section={section}
         onPrint={(scope) => setReport(scope)}
       />
@@ -2010,7 +2092,7 @@ function Analytics() {
         <AnalyticsReport onDone={() => setReport(null)}>
           <ReportHeader
             company={companyName}
-            period={period}
+            period={{ from: raw.from, to: raw.to }}
             area={area}
             scope={report}
             showValues={showValues}
@@ -2025,8 +2107,6 @@ function Analytics() {
 type SectionId = (typeof SECTIONS)[number]["id"];
 /** What the PDF report includes: the whole dashboard or one tab. */
 type ReportScope = { section: SectionId };
-
-const fmtDay = (d: string) => d.split("-").reverse().join("/");
 
 /** Header of the PDF report: no app chrome, only what the reader needs to place the numbers. */
 function ReportHeader({
@@ -2043,6 +2123,8 @@ function ReportHeader({
   showValues: boolean;
 }) {
   const { t, lang } = useT();
+  const locale = analyticsLocale(lang);
+  const fmtDay = (d: string) => formatDay(d, locale);
   const sectionLabel = SECTIONS.find((s) => s.id === scope.section)?.labelKey;
   const rows: [string, string][] = [
     [t("analytics.report.company"), company],
@@ -2065,7 +2147,12 @@ function ReportHeader({
       <h1 className="mt-1 font-display text-3xl font-extrabold leading-tight">
         {t("analytics.report.title")}
       </h1>
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-stat-grid>
+      {/* data-report-meta: keeps label | value columns (the report CSS sets stat grids to 2). */}
+      <dl
+        className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm"
+        data-stat-grid
+        data-report-meta
+      >
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-muted-foreground">{k}</dt>
@@ -2075,7 +2162,11 @@ function ReportHeader({
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">
         {t("analytics.report.generated", {
-          date: new Date().toLocaleDateString(lang === "en" ? "en-US" : "es-AR"),
+          date: new Date().toLocaleDateString(locale, {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+          }),
         })}
         {showValues ? ` · ${t("analytics.report.valuesOn")}` : ""}
       </p>
@@ -2145,11 +2236,11 @@ function DownloadDialog({
   section: SectionId;
   onPrint: (scope: ReportScope) => void;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [fmtType, setFmtType] = useState<"pdf" | "csv">("pdf");
   const [scope, setScope] = useState<"all" | "tab">("all");
   const tabLabel = t(SECTIONS.find((s) => s.id === section)?.labelKey ?? "analytics.sections.all");
-  const fmt = (d: string) => d.split("-").reverse().join("/");
+  const fmt = (d: string) => formatDay(d, analyticsLocale(lang));
 
   const downloadCsv = () => {
     const rows: (string | number)[][] = [

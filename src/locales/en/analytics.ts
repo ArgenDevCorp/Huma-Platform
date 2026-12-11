@@ -328,7 +328,6 @@ export default {
     content: "What the PDF includes",
     contentAll: "The whole dashboard",
     contentTab: "Only the {tab} tab",
-    preparing: "Preparing the PDF…",
     csv: {
       heading: "Analytics summary · HUMA",
       period: "Period",
@@ -421,7 +420,7 @@ export default {
     qCost:
       "Exits in the period × replacement cost per person ({cost}). That cost is a company assumption, edited in Goals. It does not come from payroll.",
     qClimate:
-      "Favorability of the latest company-wide climate survey that closed: answers 4 or 5 over all answers, in scale questions. It does not depend on the period or department filters.",
+      "Favorability of the latest company-wide climate survey that closed: answers 4 or 5 over all answers, in scale questions (for negatively worded statements the scale is reversed: 1 or 2 counts as favorable). It does not depend on the period or department filters.",
     alerts:
       "They compare the period with the goals: turnover above the goal (high when 50% above it), departments turning over twice the 12-month average (3 exits or more), early exits above the goal (3 exits or more), departments with favorability under 60%, eNPS below the goal and onboarding below the goal (3 hires or more).",
     goals:
@@ -442,7 +441,7 @@ export default {
       "Estimate: hires of the period that already reached 30 days since joining, over all hires of the period. It does not read the onboarding checklist. The change is in percentage points.",
     payrollEvolution:
       "For each month of the year of the period's last day: hires and exits of the month, hires of the same month a year earlier and active headcount at month end (or today for the current month). It uses the department filter but always shows the whole year.",
-    cost: "Total cost = exits in the period × {cost} per replacement. Resignations = voluntary exits × {cost}. Early exits = exits with less than 6 months (182 days) × {cost}. Per person = total cost ÷ current headcount. The replacement cost is edited in Goals.",
+    cost: "Total cost = exits in the period × {cost} per replacement. Resignations = voluntary exits × {cost}. Early exits = exits with less than 6 months (182 days) × {cost}. Per person = total cost ÷ headcount on the period's last day. The replacement cost is edited in Goals.",
     exitsByArea:
       "Exits in the period by department and each department's annualized turnover (exits ÷ the department's average headcount × 365 ÷ days × 100). Only departments with exits.",
     exitsByTenure:
@@ -488,12 +487,13 @@ export default {
     climateParticipation: "Answers ÷ people invited to the latest closed climate survey.",
     climateResponses: "Answers to the latest company-wide climate survey that closed.",
     climateFav:
-      "Answers 4 or 5 over all answers, in the scale questions of the latest closed climate survey.",
+      "Answers 4 or 5 over all answers, in the scale questions of the latest closed climate survey. For negatively worded statements the scale is reversed: 1 or 2 counts as favorable.",
     climateEnps:
       "% of 9–10 answers minus % of 0–6 answers in the recommendation question. It needs 5 answers or more.",
     favByArea:
       "Favorability of each department in the latest climate survey. Only departments with 5 answers or more.",
-    favByDimension: "Favorability of each survey dimension (answers 4 or 5 over all answers).",
+    favByDimension:
+      "Favorability of each survey dimension: answers 4 or 5 over all answers (1 or 2 for negatively worded statements).",
     heatmap:
       "Favorability of each department in each dimension. Only groups with 5 answers or more.",
   },

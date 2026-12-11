@@ -15,7 +15,9 @@ Los números de personas se calculan en la base (`public.analytics_people`, arma
 
 - **Período** ("Filtrar por período"). Un botón que muestra el período elegido y abre:
   - accesos rápidos: este mes, últimos 3 / 6 / 12 meses y este año. "Últimos N meses" son los N
-    meses corridos que terminan hoy (31 may → 1 mar a 31 may; el día se ajusta al fin de mes);
+    meses corridos que terminan hoy: 15 jun → 16 mar a 15 jun. Si hoy es el último día del mes
+    son N meses enteros (31 may → 1 mar a 31 may, 30 jun → 1 abr a 30 jun), sin sumar un día de
+    otro mes;
   - un calendario de rango (primer día y último día, nunca después de hoy, desde 2019);
   - **Aplicar** y **Cancelar**: nada cambia hasta aplicar.
 - **Mes** y **Año**: eligen un mes entero o un año entero (cortado en hoy). Si el período es
@@ -28,7 +30,13 @@ Los números de personas se calculan en la base (`public.analytics_people`, arma
     pueden sumar bien con esas definiciones sin cambiar el cálculo del servidor.
 - **Área**: una o todas.
 - **Mostrar valores**: pone el número sobre cada barra, punto de línea y porción. Vale también
-  para las descargas PNG / SVG de cada gráfico y para el PDF.
+  para las descargas PNG / SVG de cada gráfico y para el PDF. Para que no se pisen: en "Ingresos,
+  bajas y nómina total" las barras del año anterior no llevan número, los ceros no se muestran y
+  la nómina va en una etiqueta con fondo; en la rotación acumulada el año anterior va debajo de
+  la línea; las porciones en 0 no llevan número.
+- Mientras llegan los datos de un período nuevo, los gráficos se ven atenuados y "Descargar
+  resumen" queda deshabilitado (así el PDF o el CSV nunca muestran fechas nuevas sobre números
+  viejos).
 
 La lógica de períodos está en `src/lib/analytics/period.ts` (con tests).
 
@@ -58,3 +66,6 @@ se calcula (textos en `src/locales/<idioma>/analytics.ts`, `info`; lista en
     Se arma fuera de pantalla al ancho de la hoja, sin animaciones y siempre en tema claro, y se
     imprime solo (`body[data-analytics-report]` en `src/styles.css`). Ningún gráfico ni tarjeta
     se corta entre dos páginas; las tablas anchas se ajustan al ancho de la hoja.
+  - El PDF no incluye nombres de personas: la tarjeta de próximos aniversarios queda solo en
+    pantalla (el informe es agregado).
+  - Fechas y números van en el formato del idioma (es-AR: 1,4%; en-US: 1.4%).
