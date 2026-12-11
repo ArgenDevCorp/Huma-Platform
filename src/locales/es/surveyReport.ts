@@ -367,7 +367,7 @@ export default {
         "El mínimo propuesto de 3 y las encuestas identificadas se activan cuando se actualicen los textos legales. Hasta entonces, todas las encuestas son anónimas con grupos de 5.",
     },
     anonymityNotice:
-      "BORRADOR — pendiente de revisión legal. Las respuestas son anónimas: no se guarda quién respondió qué. La empresa solo ve resultados de grupos de 5 personas o más, un corte por vez y recién al cerrar la campaña, y los comentarios sin datos de quién los escribió.",
+      "BORRADOR — pendiente de revisión legal. Las respuestas son anónimas: no se guarda quién respondió qué. La empresa solo ve resultados de grupos de {min} personas o más, un corte por vez y recién al cerrar la campaña, y los comentarios sin datos de quién los escribió.",
     errors: {
       forbidden: "No tenés permiso para hacer esto.",
       not_found: "No se encontró la encuesta.",

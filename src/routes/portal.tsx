@@ -6,9 +6,10 @@ import {
   useNavigate,
   useRouteContext,
   useRouter,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { HumaLogo } from "@/components/huma-logo";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -148,8 +149,17 @@ function PortalNav({ orgId }: { orgId: string }) {
   const cls =
     "shrink-0 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
   const active = { className: `${cls} bg-muted font-semibold text-foreground` };
+  const row = useRef<HTMLElement>(null);
+  const pathname = useRouterState({ select: (st) => st.location.pathname });
+  // Narrow screens: keep the active section in view in the scrollable row.
+  useEffect(() => {
+    const el = row.current;
+    const current = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el || !current || el.scrollWidth <= el.clientWidth) return;
+    el.scrollLeft = Math.max(0, current.offsetLeft - el.offsetLeft - 16);
+  }, [pathname, showTeam]);
   return (
-    <nav className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-4 pb-2">
+    <nav ref={row} className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-4 pb-2">
       <Link to="/portal" activeOptions={{ exact: true }} className={cls} activeProps={active}>
         {t("absenceRequests.nav.home")}
       </Link>

@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { OrgChartCanvas } from "@/components/org-chart/org-chart-canvas";
 import { NODE_HEIGHT, NODE_WIDTH } from "@/components/org-chart/org-chart-node";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -27,15 +28,19 @@ import {
   canShowOrgChart,
   directoryDepartments,
   directoryOrgChart,
+  portalChartCollapsed,
   filterDirectory,
   fullName,
   whatsappHref,
 } from "@/lib/directory/logic";
 import type { DirectoryPerson } from "@/lib/directory/types";
 import { translate, useT } from "@/lib/i18n";
-import { buildForest, defaultCollapsed, layoutForest } from "@/lib/org-chart/tree";
+import { buildForest, layoutForest } from "@/lib/org-chart/tree";
 import { humaHead } from "@/lib/page-head";
 import { cn } from "@/lib/utils";
+
+/** People rendered per step (the directory can have hundreds). */
+const PAGE = 40;
 
 const search = z.object({ view: z.enum(["list", "chart"]).optional() });
 
@@ -48,12 +53,15 @@ export const Route = createFileRoute("/portal/directory")({
 
 function PortalDirectoryPage() {
   const { t } = useT();
-  const { portalOrgId } = useRouteContext({ from: "/portal" });
+  const { portalOrgId, session } = useRouteContext({ from: "/portal" });
   const orgId = portalOrgId ?? "";
+  const viewerId =
+    session.employeeAccounts.find((a) => a.organizationId === portalOrgId)?.employeeId ?? null;
   const { view = "list" } = Route.useSearch();
   const directory = usePortalDirectory(orgId);
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("all");
+  const [limit, setLimit] = useState(PAGE);
 
   const people = useMemo(() => directory.data?.people ?? [], [directory.data]);
   const areas = useMemo(() => directoryDepartments(people), [people]);
@@ -115,7 +123,7 @@ function PortalDirectoryPage() {
 
       {view === "chart" ? (
         chartOn ? (
-          <PortalOrgChart people={people} />
+          <PortalOrgChart people={people} viewerId={viewerId} />
         ) : (
           <p className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
             {t("directory.directory.orgChartOff")}
@@ -131,7 +139,10 @@ function PortalDirectoryPage() {
               />
               <Input
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setLimit(PAGE);
+                }}
                 placeholder={t("directory.directory.search")}
                 aria-label={t("directory.directory.search")}
                 className="pl-9"
@@ -139,7 +150,13 @@ function PortalDirectoryPage() {
             </div>
             {areas.length > 1 && (
               <div className="sm:w-56">
-                <Select value={area} onValueChange={setArea}>
+                <Select
+                  value={area}
+                  onValueChange={(v) => {
+                    setArea(v);
+                    setLimit(PAGE);
+                  }}
+                >
                   <SelectTrigger aria-label={t("directory.directory.area")}>
                     <SelectValue />
                   </SelectTrigger>
@@ -164,10 +181,15 @@ function PortalDirectoryPage() {
             </p>
           ) : (
             <ul className="grid gap-3 sm:grid-cols-2">
-              {shown.map((p) => (
+              {shown.slice(0, limit).map((p) => (
                 <PersonCard key={p.id} person={p} />
               ))}
             </ul>
+          )}
+          {shown.length > limit && (
+            <Button variant="outline" className="w-full" onClick={() => setLimit((l) => l + PAGE)}>
+              {t("directory.directory.more", { count: shown.length - limit })}
+            </Button>
           )}
           <p className="text-xs text-muted-foreground">{t("directory.directory.privacy")}</p>
         </>
@@ -258,9 +280,16 @@ function PersonCard({ person: p }: { person: DirectoryPerson }) {
 }
 
 /** Read-only org chart of the listed people (leaders as the directory shows them). */
-function PortalOrgChart({ people }: { people: readonly DirectoryPerson[] }) {
+function PortalOrgChart({
+  people,
+  viewerId,
+}: {
+  people: readonly DirectoryPerson[];
+  viewerId: string | null;
+}) {
   const forest = useMemo(() => buildForest(directoryOrgChart(people)), [people]);
-  const [collapsed, setCollapsed] = useState(() => defaultCollapsed(forest, 2));
+  const [collapsed, setCollapsed] = useState(() => portalChartCollapsed(forest, viewerId));
+  const start = viewerId && forest.byId.has(viewerId) ? viewerId : null;
   const layout = useMemo(
     () =>
       layoutForest(forest, {
@@ -283,8 +312,8 @@ function PortalOrgChart({ people }: { people: readonly DirectoryPerson[] }) {
     <OrgChartCanvas
       layout={layout}
       dimmed={new Set()}
-      highlightId={null}
-      centerNonce={0}
+      highlightId={start}
+      centerNonce={start ? 1 : 0}
       fitNonce={0}
       canOpen={false}
       onOpen={() => {}}

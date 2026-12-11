@@ -10,6 +10,7 @@ import {
   isValidWhatsapp,
   monthBounds,
   outOn,
+  portalChartCollapsed,
   parseDirectoryFields,
   shiftMonth,
   toDirectoryProfile,
@@ -18,6 +19,7 @@ import {
   toPortalDirectory,
   whatsappHref,
 } from "./logic";
+import { buildForest } from "@/lib/org-chart/tree";
 
 const person = (over: Record<string, unknown>) => ({
   id: "p1",
@@ -136,6 +138,28 @@ describe("org chart view", () => {
       expect.objectContaining({ id: "p1", managerId: null, fullName: "Ana Pérez" }),
       expect.objectContaining({ id: "p2", managerId: "p1", location: "CABA" }),
     ]);
+  });
+  it("opens the chart down to the viewer and their reports", () => {
+    const people = toPortalDirectory({
+      people: [
+        person({ id: "ceo" }),
+        person({ id: "lead", managerId: "ceo" }),
+        person({ id: "me", managerId: "lead" }),
+        person({ id: "mine", managerId: "me" }),
+        person({ id: "mine2", managerId: "mine" }),
+        person({ id: "other", managerId: "ceo" }),
+        person({ id: "otherTeam", managerId: "other" }),
+      ],
+    }).people;
+    const forest = buildForest(directoryOrgChart(people));
+    expect([...portalChartCollapsed(forest, null)].sort()).toEqual(["lead", "me", "mine", "other"]);
+    expect([...portalChartCollapsed(forest, "nobody")].sort()).toEqual([
+      "lead",
+      "me",
+      "mine",
+      "other",
+    ]);
+    expect([...portalChartCollapsed(forest, "me")].sort()).toEqual(["mine", "other"]);
   });
 });
 

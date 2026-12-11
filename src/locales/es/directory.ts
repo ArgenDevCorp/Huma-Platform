@@ -37,6 +37,7 @@ export default {
     count_one: "{count} persona",
     count_other: "{count} personas",
     empty: "No encontramos a nadie con esa búsqueda.",
+    more: "Mostrar más ({count} restantes)",
     leader: "Líder: {name}",
     birthday: "Cumple el {date}",
     email: "Escribir un email",

@@ -45,6 +45,7 @@ import type {
 import {
   ANONYMOUS,
   audienceTooSmall,
+  DEFAULT_MIN_GROUP,
   launchIdentity,
   type SurveyIdentity,
 } from "@/lib/surveys/identity";
@@ -797,7 +798,9 @@ export function LaunchSurveyDialog({
           <p className="rounded-xl bg-muted/60 p-3 text-[11px] leading-relaxed text-muted-foreground">
             {sent.identityMode === "identified"
               ? t("surveyReport.screen.launch.identifiedNotice", { fields: fieldList.join(", ") })
-              : t("surveyReport.screen.anonymityNotice")}
+              : t("surveyReport.screen.anonymityNotice", {
+                  min: counts?.minGroup ?? features.data?.minGroup ?? DEFAULT_MIN_GROUP,
+                })}
           </p>
 
           <DialogFooter>

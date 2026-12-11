@@ -357,7 +357,7 @@ export default {
         "The proposed minimum of 3 and identified surveys are turned on once the legal texts are updated. Until then, every survey is anonymous with groups of 5.",
     },
     anonymityNotice:
-      "DRAFT — pending legal review. Answers are anonymous: who answered what is not stored. The company only sees results of groups of 5 people or more, one cut at a time and only after the campaign closes, and comments with no data about who wrote them.",
+      "DRAFT — pending legal review. Answers are anonymous: who answered what is not stored. The company only sees results of groups of {min} people or more, one cut at a time and only after the campaign closes, and comments with no data about who wrote them.",
     errors: {
       forbidden: "You do not have permission to do this.",
       not_found: "The survey was not found.",

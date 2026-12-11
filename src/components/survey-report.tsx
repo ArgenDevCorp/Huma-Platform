@@ -706,7 +706,7 @@ function ReportBody({
       </section>
 
       <Card className="p-3 text-center text-[11px] text-muted-foreground">
-        {t("surveyReport.screen.anonymityNotice")}
+        {t("surveyReport.screen.anonymityNotice", { min: r.minGroup })}
       </Card>
     </div>
   );

@@ -12,7 +12,12 @@ import { isValidWhatsapp } from "@/lib/directory/logic";
 import { useT } from "@/lib/i18n";
 import { useModuleAccess } from "@/lib/people/hooks";
 
-const OPT_INS = ["showBirthday", "showNationality", "showLanguages", "showWhatsapp"] as const;
+const OPT_INS = [
+  ["showBirthday", "birthday"],
+  ["showNationality", "nationality"],
+  ["showLanguages", "languages"],
+  ["showWhatsapp", "whatsapp"],
+] as const;
 
 export function DirectoryContactCard({ employeeId }: { employeeId: string }) {
   const { t } = useT();
@@ -83,9 +88,9 @@ export function DirectoryContactCard({ employeeId }: { employeeId: string }) {
           {t("directory.contact.optIns")}
         </p>
         <ul className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
-          {OPT_INS.map((k) => (
+          {OPT_INS.map(([k, field]) => (
             <li key={k} className="flex justify-between gap-2">
-              <span>{t(`directory.profile.toggles.${k}`)}</span>
+              <span>{t(`directory.fields.${field}`)}</span>
               <span className="text-muted-foreground">
                 {data[k] ? t("directory.contact.on") : t("directory.contact.off")}
               </span>

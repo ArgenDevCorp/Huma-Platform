@@ -3,6 +3,7 @@
  * search, the org chart view, contact links and the month grid. No React, unit tested.
  */
 import { addDays } from "@/lib/org-today";
+import { defaultCollapsed, expandTo, type OrgForest } from "@/lib/org-chart/tree";
 import type { OrgChartPerson } from "@/lib/org-chart/types";
 import {
   DEFAULT_DIRECTORY_FIELDS,
@@ -200,6 +201,18 @@ export function directoryOrgChart(people: readonly DirectoryPerson[]): OrgChartP
     location: p.office,
     managerId: p.managerId && ids.has(p.managerId) ? p.managerId : null,
   }));
+}
+
+/**
+ * Collapsed set the portal org chart starts with: the top level only, opened down to the viewer
+ * and their own reports, so a large company opens on "where am I" instead of a wide flat row.
+ */
+export function portalChartCollapsed(forest: OrgForest, viewerId: string | null): Set<string> {
+  const base = defaultCollapsed(forest, 1);
+  if (!viewerId || !forest.byId.has(viewerId)) return base;
+  const next = expandTo(forest, base, viewerId);
+  next.delete(viewerId);
+  return next;
 }
 
 /** wa.me link for a WhatsApp number (digits only, with country code), or null. */
