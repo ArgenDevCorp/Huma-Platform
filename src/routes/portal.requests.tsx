@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { BalanceSummary } from "@/components/portal/widgets/vacation-widget";
 import { Button } from "@/components/ui/button";
 import {
   useCancelApproved,
@@ -70,7 +71,7 @@ function PortalRequests() {
   }
   if (overview.isError || !overview.data) {
     return (
-      <div className="rounded-md border border-border bg-card p-6 text-center">
+      <div className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-6 text-center">
         <p className="text-sm">{t("absenceRequests.loadError")}</p>
         <Button variant="outline" className="mt-3" onClick={() => void overview.refetch()}>
           {t("absenceRequests.retry")}
@@ -107,9 +108,9 @@ function PortalRequests() {
   };
 
   return (
-    <section className="space-y-4">
+    <section className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl">{t("absenceRequests.list.title")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("absenceRequests.list.title")}</h1>
         {data.canRequest && (
           <Button onClick={() => setDialog({ editing: null })}>
             {t("absenceRequests.list.newRequest")}
@@ -119,8 +120,8 @@ function PortalRequests() {
       {!data.canRequest && (
         <p className="text-sm text-muted-foreground">{t("absenceRequests.home.disabled")}</p>
       )}
-      <div className="rounded-md border border-border bg-card p-4">
-        <BalanceGrid overview={data} />
+      <div className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-5 sm:p-6">
+        {data.balance ? <BalanceSummary balance={data.balance} /> : <BalanceGrid overview={data} />}
       </div>
       <div className="flex flex-wrap gap-3 text-sm">
         <label className="flex items-center gap-2">
@@ -167,7 +168,7 @@ function PortalRequests() {
             return (
               <li
                 key={r.id}
-                className="space-y-2 rounded-md border border-border bg-card p-4 text-sm"
+                className="space-y-2 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-4 text-sm"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">

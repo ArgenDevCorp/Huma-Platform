@@ -6,13 +6,17 @@ import {
   useNavigate,
   useRouteContext,
   useRouter,
-  useRouterState,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { LogOut } from "lucide-react";
+import { useState } from "react";
 import { HumaLogo } from "@/components/huma-logo";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import {
+  PortalBottomBar,
+  PortalMobileHeader,
+  PortalSidebar,
+  PortalUserMenu,
+} from "@/components/portal/portal-shell-nav";
+import { portalNavItems } from "@/components/portal/nav-items";
 import { Button } from "@/components/ui/button";
 import { logoutFn, requirePortalSessionFn } from "@/lib/auth.functions";
 import { portalViewerListed } from "@/lib/directory/logic";
@@ -47,6 +51,7 @@ function PortalShell() {
   const switchOrg = useSwitchPortalOrganization();
   const [loggingOut, setLoggingOut] = useState(false);
   const account = session.employeeAccounts.find((a) => a.organizationId === portalOrgId);
+  const orgId = !noAccount && portalOrgId ? portalOrgId : "";
 
   const onLogout = async () => {
     setLoggingOut(true);
@@ -58,69 +63,33 @@ function PortalShell() {
     }
   };
 
-  const onSwitch = async (orgId: string) => {
-    await switchOrg.mutateAsync(orgId);
+  const onSwitch = async (id: string) => {
+    await switchOrg.mutateAsync(id);
     await router.invalidate();
   };
 
-  return (
-    <div className="flex min-h-dvh flex-col bg-background">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-2 px-4">
-          <Link to="/portal" className="flex min-w-0 items-center gap-2">
-            <HumaLogo size="sm" />
-            {account ? (
-              <span className="truncate text-sm text-muted-foreground">
-                {account.organizationName}
-              </span>
-            ) : null}
-          </Link>
-          <div className="flex items-center gap-1">
-            <LanguageSwitcher />
-            {session.memberships.length > 0 ? (
-              <Link
-                to="/dashboard"
-                className="rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                {t("portal.shell.dashboard")}
-              </Link>
-            ) : null}
-            <button
-              type="button"
-              onClick={onLogout}
-              disabled={loggingOut}
-              aria-label={t("portal.shell.logOut")}
-              className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-        {session.employeeAccounts.length > 1 ? (
-          <div className="mx-auto max-w-3xl px-4 pb-2">
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              {t("portal.shell.company")}
-              <select
-                className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
-                value={portalOrgId ?? ""}
-                onChange={(e) => void onSwitch(e.target.value)}
-                disabled={switchOrg.isPending}
-              >
-                {session.employeeAccounts.map((a) => (
-                  <option key={a.organizationId} value={a.organizationId}>
-                    {a.organizationName}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        ) : null}
-        {!noAccount && portalOrgId ? <PortalNav orgId={portalOrgId} /> : null}
-      </header>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
-        {noAccount ? (
-          <div className="rounded-md border border-border bg-card p-6 text-center">
-            <h1 className="text-xl">{t("portal.noAccount.title")}</h1>
+  const skip = (
+    <a
+      href="#portal-main"
+      className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+    >
+      {t("portalUx.nav.skip")}
+    </a>
+  );
+
+  if (!orgId) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-background">
+        {skip}
+        <header className="flex h-16 items-center justify-between border-b border-border px-4">
+          <HumaLogo size="sm" />
+          <Button variant="ghost" size="sm" onClick={() => void onLogout()} disabled={loggingOut}>
+            {t("portal.shell.logOut")}
+          </Button>
+        </header>
+        <main id="portal-main" className="mx-auto w-full max-w-xl flex-1 px-4 py-10">
+          <div className="rounded-xl border border-border bg-card p-8 text-center">
+            <h1 className="text-xl font-semibold">{t("portal.noAccount.title")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{t("portal.noAccount.body")}</p>
             {session.memberships.length > 0 ? (
               <Button asChild className="mt-4">
@@ -128,20 +97,66 @@ function PortalShell() {
               </Button>
             ) : null}
           </div>
-        ) : (
-          <Outlet />
-        )}
-      </main>
-    </div>
+        </main>
+      </div>
+    );
+  }
+
+  const orgName = account?.organizationName ?? "";
+  const switcher =
+    session.employeeAccounts.length > 1 ? (
+      <label className="block space-y-1 text-xs text-muted-foreground">
+        {t("portal.shell.company")}
+        <select
+          className="block min-h-9 w-full rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
+          value={portalOrgId ?? ""}
+          onChange={(e) => void onSwitch(e.target.value)}
+          disabled={switchOrg.isPending}
+        >
+          {session.employeeAccounts.map((a) => (
+            <option key={a.organizationId} value={a.organizationId}>
+              {a.organizationName}
+            </option>
+          ))}
+        </select>
+      </label>
+    ) : null;
+
+  return (
+    <PortalFrame
+      orgId={orgId}
+      orgName={orgName}
+      switcher={switcher}
+      skip={skip}
+      showDashboard={session.memberships.length > 0}
+      onLogout={() => void onLogout()}
+      loggingOut={loggingOut}
+    />
   );
 }
 
 /**
- * B14 part B: portal sections; "Mi equipo" only with reports, approvals or a delegation;
- * "Mis pendientes" only with onboarding tasks to do (the page itself is always reachable).
- * Directorio and Calendario from the hire date (not for upcoming hires); Mi perfil always.
+ * B14 part B visibility: "Mi equipo" only with reports, approvals or a delegation; "Mis
+ * pendientes" only with onboarding tasks to do (the page itself is always reachable).
+ * Directorio, Calendario and Novedades from the hire date (not for upcoming hires).
  */
-function PortalNav({ orgId }: { orgId: string }) {
+function PortalFrame({
+  orgId,
+  orgName,
+  switcher,
+  skip,
+  showDashboard,
+  onLogout,
+  loggingOut,
+}: {
+  orgId: string;
+  orgName: string;
+  switcher: React.ReactNode;
+  skip: React.ReactNode;
+  showDashboard: boolean;
+  onLogout: () => void;
+  loggingOut: boolean;
+}) {
   const { t } = useT();
   const me = usePortalMe(orgId);
   const tasks = usePortalTasks(orgId);
@@ -152,57 +167,48 @@ function PortalNav({ orgId }: { orgId: string }) {
     me.data,
     orgToday(me.data?.organization.timezone || DEFAULT_TIMEZONE),
   );
-  const cls =
-    "shrink-0 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground";
-  const active = { className: `${cls} bg-muted font-semibold text-foreground` };
-  const row = useRef<HTMLElement>(null);
-  const pathname = useRouterState({ select: (st) => st.location.pathname });
-  // Narrow screens: keep the active section in view in the scrollable row.
-  useEffect(() => {
-    const el = row.current;
-    const current = el?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!el || !current || el.scrollWidth <= el.clientWidth) return;
-    el.scrollLeft = Math.max(0, current.offsetLeft - el.offsetLeft - 16);
-  }, [pathname, showTeam, taskCount, listed]);
+  const logoUrl = me.data?.organization.logoUrl ?? null;
+  const items = portalNavItems({ taskCount, pendingApprovals: pending, showTeam, listed }, t);
+  const userProps = {
+    firstName: me.data?.firstName ?? "",
+    lastName: me.data?.lastName ?? "",
+    showDashboard,
+    onLogout,
+    loggingOut,
+  };
   return (
-    <nav ref={row} className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-4 pb-2">
-      <Link to="/portal" activeOptions={{ exact: true }} className={cls} activeProps={active}>
-        {t("absenceRequests.nav.home")}
-      </Link>
-      <Link to="/portal/requests" className={cls} activeProps={active}>
-        {t("absenceRequests.nav.requests")}
-      </Link>
-      {taskCount > 0 ? (
-        <Link to="/portal/tasks" className={cls} activeProps={active}>
-          {t("portal.tasks.nav")}
-          <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
-            {taskCount}
-          </span>
-        </Link>
-      ) : null}
-      {showTeam ? (
-        <Link to="/portal/team" className={cls} activeProps={active}>
-          {t("absenceRequests.nav.team")}
-          {pending > 0 ? (
-            <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
-              {pending}
-            </span>
-          ) : null}
-        </Link>
-      ) : null}
-      {listed ? (
-        <>
-          <Link to="/portal/directory" className={cls} activeProps={active}>
-            {t("directory.nav.directory")}
-          </Link>
-          <Link to="/portal/calendar" className={cls} activeProps={active}>
-            {t("directory.nav.calendar")}
-          </Link>
-        </>
-      ) : null}
-      <Link to="/portal/profile" className={cls} activeProps={active}>
-        {t("directory.nav.profile")}
-      </Link>
-    </nav>
+    <div className="flex min-h-dvh bg-background">
+      {skip}
+      <PortalSidebar
+        items={items}
+        orgName={orgName}
+        logoUrl={logoUrl}
+        orgSwitcher={switcher}
+        user={<PortalUserMenu {...userProps} />}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PortalMobileHeader
+          orgName={orgName}
+          logoUrl={logoUrl}
+          user={<PortalUserMenu {...userProps} compact />}
+        />
+        {switcher ? (
+          <div className="border-b border-border px-4 py-2 md:hidden">{switcher}</div>
+        ) : null}
+        <main
+          id="portal-main"
+          tabIndex={-1}
+          className="w-full flex-1 px-4 pb-24 pt-6 focus:outline-none sm:px-6 md:pb-10 lg:px-10 lg:pt-8"
+        >
+          <Outlet />
+        </main>
+      </div>
+      <PortalBottomBar
+        items={items}
+        showDashboard={showDashboard}
+        onLogout={onLogout}
+        loggingOut={loggingOut}
+      />
+    </div>
   );
 }

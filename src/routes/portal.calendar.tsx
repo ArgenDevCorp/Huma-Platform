@@ -2,6 +2,7 @@ import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { Cake, ChevronLeft, ChevronRight, Flag } from "lucide-react";
 import { formatDay } from "@/components/absence-requests/request-bits";
+import { PersonAvatar } from "@/components/portal/person-avatar";
 import { Button } from "@/components/ui/button";
 import { usePortalCalendar } from "@/lib/directory/hooks";
 import {
@@ -44,12 +45,12 @@ function PortalCalendarPage() {
     }).format(new Date(`${iso}T12:00:00Z`));
 
   return (
-    <section className="space-y-4">
+    <section className="mx-auto max-w-6xl space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl">{t("directory.calendar.title")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("directory.calendar.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("directory.calendar.subtitle")}</p>
       </div>
-      <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-card p-2">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-2">
         <Button
           variant="ghost"
           size="icon"
@@ -81,11 +82,11 @@ function PortalCalendarPage() {
       {cal.isPending ? (
         <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>
       ) : cal.isError && peopleErrorCode(cal.error) === "forbidden" ? (
-        <div className="rounded-md border border-border bg-card p-6 text-center">
+        <div className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-6 text-center">
           <p className="text-sm text-muted-foreground">{t("directory.errors.notYet")}</p>
         </div>
       ) : cal.isError || !cal.data ? (
-        <div className="rounded-md border border-border bg-card p-6 text-center">
+        <div className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-6 text-center">
           <p className="text-sm">{t("directory.errors.load")}</p>
           <button
             type="button"
@@ -96,8 +97,8 @@ function PortalCalendarPage() {
           </button>
         </div>
       ) : (
-        <>
-          <div className="space-y-2 rounded-md border border-border bg-card p-4">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="space-y-2 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-5">
             <h3 className="text-sm font-semibold">{t("directory.calendar.holidays")}</h3>
             {calendarAgenda(cal.data).length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("directory.calendar.nothing")}</p>
@@ -108,7 +109,7 @@ function PortalCalendarPage() {
                     <span
                       className={
                         d.date === today
-                          ? "w-16 shrink-0 font-semibold text-primary"
+                          ? "w-16 shrink-0 rounded-md bg-secondary px-1.5 font-semibold text-foreground"
                           : "w-16 shrink-0 text-muted-foreground"
                       }
                     >
@@ -117,10 +118,9 @@ function PortalCalendarPage() {
                     <ul className="min-w-0 space-y-1">
                       {d.holidays.map((h) => (
                         <li key={`h-${h.date}`} className="flex items-center gap-1.5">
-                          <Flag
-                            aria-hidden
-                            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                          />
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#dfeafa] text-[#3a1747]">
+                            <Flag aria-hidden className="h-3.5 w-3.5" />
+                          </span>
                           {(lang === "en" ? h.nameEn : h.nameEs) ??
                             (h.kind === "holiday"
                               ? t("directory.calendar.holiday")
@@ -129,10 +129,9 @@ function PortalCalendarPage() {
                       ))}
                       {d.birthdays.map((b) => (
                         <li key={`b-${b.employeeId}`} className="flex items-center gap-1.5">
-                          <Cake
-                            aria-hidden
-                            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                          />
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#ffe3ef] text-[#3a1747]">
+                            <Cake aria-hidden className="h-3.5 w-3.5" />
+                          </span>
                           {t("directory.calendar.birthday", { name: fullName(b) })}
                         </li>
                       ))}
@@ -142,7 +141,7 @@ function PortalCalendarPage() {
               </ul>
             )}
           </div>
-          <div className="space-y-2 rounded-md border border-border bg-card p-4">
+          <div className="space-y-2 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-5">
             <h3 className="text-sm font-semibold">{t("directory.calendar.out")}</h3>
             {!cal.data.showAbsences ? (
               <p className="text-sm text-muted-foreground">{t("directory.calendar.absencesOff")}</p>
@@ -158,9 +157,12 @@ function PortalCalendarPage() {
                   {absencesInRange(cal.data).map((a, i) => (
                     <li
                       key={`${a.employeeId}-${a.startOn}-${i}`}
-                      className="flex flex-wrap justify-between gap-x-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-x-3 py-2"
                     >
-                      <span className="font-medium">{fullName(a)}</span>
+                      <span className="flex items-center gap-2 font-medium">
+                        <PersonAvatar firstName={a.firstName} lastName={a.lastName} size="xs" />
+                        {fullName(a)}
+                      </span>
                       <span className="text-muted-foreground">
                         {a.startOn === a.endOn
                           ? formatDay(a.startOn, lang)
@@ -176,7 +178,7 @@ function PortalCalendarPage() {
               </>
             )}
           </div>
-        </>
+        </div>
       )}
     </section>
   );

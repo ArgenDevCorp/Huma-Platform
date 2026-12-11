@@ -1,6 +1,7 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PersonAvatar } from "@/components/portal/person-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,7 +34,7 @@ function PortalProfilePage() {
     return <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>;
   if (profile.isError || !profile.data) {
     return (
-      <div className="rounded-md border border-border bg-card p-6 text-center">
+      <div className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-6 text-center">
         <p className="text-sm">{t("directory.errors.load")}</p>
         <button
           type="button"
@@ -90,13 +91,13 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: DirectoryProf
     : [];
 
   return (
-    <section className="space-y-4">
+    <section className="mx-auto max-w-3xl space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl">{t("directory.profile.title")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("directory.profile.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("directory.profile.subtitle")}</p>
       </div>
 
-      <div className="space-y-3 rounded-md border border-border bg-card p-4">
+      <div className="space-y-3 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-5">
         <h2 className="text-base font-semibold">{t("directory.profile.contact")}</h2>
         <form
           className="flex flex-col gap-2 sm:flex-row sm:items-end"
@@ -131,7 +132,7 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: DirectoryProf
         </p>
       </div>
 
-      <div className="space-y-3 rounded-md border border-border bg-card p-4">
+      <div className="space-y-3 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-5">
         <h2 className="text-base font-semibold">{t("directory.profile.show")}</h2>
         <ul className="space-y-3">
           {PROFILE_TOGGLES.map((item) => {
@@ -147,13 +148,16 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: DirectoryProf
                   <Switch
                     id={id}
                     checked={profile[key]}
-                    disabled={save.isPending}
+                    disabled={save.isPending || companyOff}
+                    aria-describedby={companyOff ? `${id}-off` : undefined}
                     onCheckedChange={(v) => toggle(key, v)}
                   />
                 </div>
                 {companyOff && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("directory.profile.companyOff")}
+                  <p id={`${id}-off`}>
+                    <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                      {t("directory.profile.companyOff")}
+                    </span>
                   </p>
                 )}
                 {profileFieldMissing(profile, item) && (
@@ -170,9 +174,12 @@ function ProfileForm({ orgId, profile }: { orgId: string; profile: DirectoryProf
       </div>
 
       {e && (
-        <div className="space-y-2 rounded-md border border-dashed border-border p-4 text-sm">
+        <div className="space-y-3 rounded-xl border border-dashed border-border p-5 text-sm">
           <h2 className="text-base font-semibold">{t("directory.profile.preview")}</h2>
-          <p className="font-semibold">{fullName(e)}</p>
+          <div className="flex items-center gap-3">
+            <PersonAvatar firstName={e.firstName} lastName={e.lastName} size="md" />
+            <p className="font-semibold">{fullName(e)}</p>
+          </div>
           {preview.length === 0 ? (
             <p className="text-muted-foreground">{t("directory.profile.nothing")}</p>
           ) : (

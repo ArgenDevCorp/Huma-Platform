@@ -4,6 +4,42 @@ Complementa [B14](../plan/B14-autoservicio-ausencias.md) (portal y pedidos de au
 portal suma tres secciones para todos los empleados: **Directorio**, **Calendario** y **Mi
 perfil**, y las **Novedades** de la empresa en el inicio.
 
+## Estructura y navegación (rediseño 2026-12)
+
+- **App shell** (`src/routes/portal.tsx`, `src/components/portal/portal-shell-nav.tsx`): en
+  desktop una barra lateral fija con el logo de la empresa (o sus iniciales), las secciones con
+  ícono y badge (Pendientes = tareas de onboarding; Mi equipo = aprobaciones) y abajo el menú de la cuenta
+  (Mi perfil, panel de administración si tiene membresía, idioma, salir). En tablet la barra queda
+  solo con íconos; en mobile hay un header de 56 px y una barra inferior (Inicio, Mis
+  solicitudes, Calendario, Más). Las reglas de visibilidad no cambiaron
+  (`src/components/portal/nav-items.ts`, con tests). Skip-link "Ir al contenido",
+  `aria-current` y badges con texto para lectores de pantalla. Decisión: los badges no se suman.
+  "Pendientes" solo aparece si hay tareas de onboarding (regla de visibilidad existente) y las
+  aprobaciones van en "Mi equipo", que es donde se resuelven; en mobile, si esa sección cae en
+  "Más", el badge queda en "Más". El header mobile tiene logo y avatar; el avatar abre el menú
+  de la cuenta (`aria-label` "Menú de tu cuenta", `aria-haspopup="menu"`).
+- **Inicio** (`/portal`): banner compacto (ciruela de un solo tono) con fecha larga, saludo
+  según la hora de la zona de la empresa y acciones rápidas (Pedir vacaciones; Avisar ausencia y
+  Revisar aprobaciones en una fila de dos en mobile). Desktop: columna principal con **Requiere
+  tu acción** (aprobaciones, tareas de onboarding por vencimiento y mis pedidos pendientes, con
+  la antigüedad calculada en el día de la empresa; `src/lib/portal/home.ts`, con tests),
+  **Novedades** (lista plana de las 3 primeras, "Ver todas" → `/portal/news`) y, en dos
+  columnas, **Agenda** y **Mi info**; columna lateral con **Mis vacaciones**, **Quién está
+  fuera hoy** y **Enlaces de la empresa**. Mobile: acción → vacaciones → quién está fuera →
+  agenda → novedades → mi info → enlaces (en mobile el widget de vacaciones no repite el botón
+  del banner). **Agenda**: feriados y cumpleaños de los próximos 30 días (una sola consulta a
+  `portal_calendar` para agenda y ausencias). **Quién está fuera hoy**: avatar, nombre y
+  "Vuelve el …" (siguiente día hábil, salteando fines de semana y feriados). **Mi info**: puesto,
+  área, líder ("Sin asignar" si no tiene) y antigüedad. Cada widget tiene su carga (skeleton con
+  `aria-busy`), su estado vacío y su error con "Reintentar".
+- **Novedades** (`/portal/news`): todas las publicadas, mismo RPC que el widget.
+- **Enlaces de la empresa**: hasta 12 links `https://`, editables por owners y admins en Ajustes
+  → Portal ("Enlaces útiles"). Se abren en otra pestaña con `rel="noopener noreferrer"`. Si no
+  hay ninguno, el widget no aparece. Guardar reemplaza la lista y escribe
+  `company_links.updated` en `audit_log`.
+- Pendiente (P1): portada propia de la empresa, saldo por tipo de licencia, vista de mes del
+  calendario, documentos y encuestas en el portal, autor de las novedades.
+
 ## Directorio (`/portal/directory`)
 
 Lista de las personas de la empresa con búsqueda (nombre, puesto, área o email laboral, sin
@@ -88,7 +124,9 @@ Cada cambio escribe `portal_directory_settings.updated` en `audit_log`.
 
 ## Referencia técnica
 
-- Migraciones: `20270204000100_portal_directory.sql` y `20270204000200_company_posts.sql`.
+- Migraciones: `20270204000100_portal_directory.sql`, `20270204000200_company_posts.sql` y
+  `20270206000000_portal_company_links.sql` (`company_links`; RPCs `portal_company_links`,
+  `admin_company_links`, `admin_save_company_links`; pgTAP `portal_company_links.test.sql`).
 - Tablas (RLS forzada, sin grants para `authenticated`; solo lectura de `service_role` para la
   exportación de la empresa): `portal_directory_settings`, `employee_directory_profiles`,
   `company_posts`.

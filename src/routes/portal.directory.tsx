@@ -14,6 +14,7 @@ import {
 import { z } from "zod";
 import { OrgChartCanvas } from "@/components/org-chart/org-chart-canvas";
 import { NODE_HEIGHT, NODE_WIDTH } from "@/components/org-chart/org-chart-node";
+import { PersonAvatar } from "@/components/portal/person-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -76,14 +77,14 @@ function PortalDirectoryPage() {
     return <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>;
   if (directory.isError && peopleErrorCode(directory.error) === "forbidden") {
     return (
-      <div className="rounded-md border border-border bg-card p-6 text-center">
+      <div className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-6 text-center">
         <p className="text-sm text-muted-foreground">{t("directory.errors.notYet")}</p>
       </div>
     );
   }
   if (directory.isError || !directory.data) {
     return (
-      <div className="rounded-md border border-border bg-card p-6 text-center">
+      <div className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-6 text-center">
         <p className="text-sm">{t("directory.errors.load")}</p>
         <button
           type="button"
@@ -101,9 +102,9 @@ function PortalDirectoryPage() {
   const tabActive = "bg-muted font-semibold text-foreground";
 
   return (
-    <section className="space-y-4">
+    <section className="mx-auto max-w-6xl space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl">{t("directory.directory.title")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("directory.directory.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("directory.directory.subtitle")}</p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -134,7 +135,7 @@ function PortalDirectoryPage() {
         chartOn ? (
           <PortalOrgChart people={people} viewerId={viewerId} />
         ) : (
-          <p className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-4 text-sm text-muted-foreground">
             {t("directory.directory.orgChartOff")}
           </p>
         )
@@ -185,18 +186,22 @@ function PortalDirectoryPage() {
             {t("directory.directory.count", { count: shown.length })}
           </p>
           {shown.length === 0 ? (
-            <p className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
+            <p className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-4 text-sm text-muted-foreground">
               {t("directory.directory.empty")}
             </p>
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {shown.slice(0, limit).map((p) => (
                 <PersonCard key={p.id} person={p} />
               ))}
             </ul>
           )}
           {shown.length > limit && (
-            <Button variant="outline" className="w-full" onClick={() => setLimit((l) => l + PAGE)}>
+            <Button
+              variant="outline"
+              className="mx-auto flex w-full sm:w-72"
+              onClick={() => setLimit((l) => l + PAGE)}
+            >
               {t("directory.directory.more", { count: shown.length - limit })}
             </Button>
           )}
@@ -213,14 +218,17 @@ function PersonCard({ person: p }: { person: DirectoryPerson }) {
   const place = [p.region, p.country].filter(Boolean).join(", ");
   const details = [p.position, p.department].filter(Boolean).join(" · ");
   return (
-    <li className="min-w-0 space-y-2 rounded-md border border-border bg-card p-4 text-sm">
-      <div className="min-w-0">
-        <p className="font-semibold [overflow-wrap:anywhere]">{fullName(p)}</p>
-        {details && <p className="text-muted-foreground [overflow-wrap:anywhere]">{details}</p>}
+    <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-5 text-sm shadow-[0_1px_2px_rgb(58_23_71/0.06)]">
+      <div className="flex min-w-0 items-center gap-3">
+        <PersonAvatar firstName={p.firstName} lastName={p.lastName} size="md" />
+        <div className="min-w-0">
+          <p className="font-semibold [overflow-wrap:anywhere]">{fullName(p)}</p>
+          {details && <p className="text-muted-foreground [overflow-wrap:anywhere]">{details}</p>}
+        </div>
       </div>
       <ul className="space-y-1 text-xs text-muted-foreground">
         {p.managerName && (
-          <li className="flex items-center gap-1.5">
+          <li className="flex items-center gap-1.5 text-foreground/80">
             <UserRound aria-hidden className="h-3.5 w-3.5 shrink-0" />
             {t("directory.directory.leader", { name: p.managerName })}
           </li>
@@ -265,7 +273,7 @@ function PersonCard({ person: p }: { person: DirectoryPerson }) {
         )}
       </ul>
       {(p.workEmail || wa) && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+        <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3">
           {p.workEmail && (
             <a
               href={`mailto:${p.workEmail}`}

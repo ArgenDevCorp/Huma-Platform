@@ -13,7 +13,7 @@ export function PostCard({ post }: { post: CompanyPost }) {
   const long = post.body.length > LONG;
   const [open, setOpen] = useState(false);
   return (
-    <article className="space-y-2 rounded-md border border-border bg-card p-4">
+    <article className="space-y-2 rounded-xl border border-border bg-card p-5 shadow-[0_1px_2px_rgb(58_23_71/0.06)] sm:p-6">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{post.title}</h3>
         {post.pinned && (
