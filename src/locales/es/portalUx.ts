@@ -49,7 +49,7 @@ export default {
     available_one: "día disponible",
     available_other: "días disponibles",
     pending: "Pendientes",
-    total: "Te corresponden",
+    total: "Total",
     barLabel: "Usaste {used} y tenés {pending} pendientes de {total} días.",
   },
   agenda: {
@@ -74,6 +74,7 @@ export default {
     months_one: "{count} mes en {org}",
     months_other: "{count} meses en {org}",
   },
+  team: { delegate: "Delegar aprobaciones" },
   links: {
     title: "Enlaces de la empresa",
     newTab: "(se abre en otra pestaña)",

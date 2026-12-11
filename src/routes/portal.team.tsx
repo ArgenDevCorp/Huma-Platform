@@ -74,11 +74,24 @@ function PortalTeam() {
     return <p className="text-sm text-muted-foreground">{t("absenceRequests.team.noPending")}</p>;
   }
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl">{t("absenceRequests.team.title")}</h1>
+    <section className="mx-auto max-w-4xl space-y-6">
+      <h1 className="text-2xl font-semibold tracking-tight">{t("absenceRequests.team.title")}</h1>
       <Approvals orgId={orgId} />
       {me.data?.hasReports && <TeamCalendar orgId={orgId} />}
-      <Delegations orgId={orgId} canDelegate={me.data?.hasReports === true} />
+      <details className="group rounded-xl border border-border bg-card p-5 shadow-[0_1px_2px_rgb(58_23_71/0.06)]">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold">
+          {t("portalUx.team.delegate")}
+          <span
+            aria-hidden
+            className="text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          >
+            ▾
+          </span>
+        </summary>
+        <div className="pt-4">
+          <Delegations orgId={orgId} canDelegate={me.data?.hasReports === true} />
+        </div>
+      </details>
     </section>
   );
 }
@@ -167,7 +180,7 @@ function Approvals({ orgId }: { orgId: string }) {
           {(list.data ?? []).map((item) => (
             <li
               key={item.assignmentId}
-              className="space-y-2 rounded-md border border-border bg-card p-4 text-sm"
+              className="space-y-2 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-4 text-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">{item.employeeName}</span>
@@ -477,7 +490,7 @@ function Delegations({ orgId, canDelegate }: { orgId: string; canDelegate: boole
         </ul>
       )}
       {canDelegate && (
-        <div className="space-y-3 rounded-md border border-border bg-card p-4">
+        <div className="space-y-3 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-4">
           <p className="text-sm text-muted-foreground">
             {t("absenceRequests.team.delegationHint")}
           </p>

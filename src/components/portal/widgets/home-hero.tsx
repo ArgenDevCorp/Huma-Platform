@@ -36,9 +36,9 @@ export function HomeHero({
     >
       {/* Brand shapes (lima, rosa, celeste) – decorative only. */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#e8fd65] opacity-90" />
-        <div className="absolute right-28 top-16 h-40 w-40 rounded-full bg-[#ff9ec7] opacity-80 mix-blend-normal" />
-        <div className="absolute -bottom-20 right-4 h-44 w-44 rounded-full bg-[#a9c9ee] opacity-70" />
+        <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#e8fd65] opacity-60" />
+        <div className="absolute right-28 top-16 h-40 w-40 rounded-full bg-[#ff9ec7] opacity-50 mix-blend-normal" />
+        <div className="absolute -bottom-20 right-4 h-44 w-44 rounded-full bg-[#a9c9ee] opacity-40" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#3a1747] via-[#3a1747]/95 to-[#3a1747]/10" />
       </div>
       <div className="relative flex flex-col gap-5 p-5 sm:p-7 lg:flex-row lg:items-end lg:justify-between">
@@ -97,7 +97,7 @@ export function HomeHero({
               <Button
                 asChild
                 variant="outline"
-                className="min-h-11 border-white/30 bg-transparent text-[#f7f5ee] hover:bg-white/10 hover:text-[#f7f5ee] focus-visible:ring-[#e8fd65]"
+                className="min-h-11 border-white/30 bg-[#3a1747]/85 text-[#f7f5ee] backdrop-blur hover:bg-white/10 hover:text-[#f7f5ee] focus-visible:ring-[#e8fd65]"
               >
                 <Link to="/portal/requests" search={{ new: "notice" }}>
                   <TriangleAlert aria-hidden />
@@ -109,7 +109,7 @@ export function HomeHero({
               <Button
                 asChild
                 variant="outline"
-                className="min-h-11 border-white/30 bg-transparent text-[#f7f5ee] hover:bg-white/10 hover:text-[#f7f5ee] focus-visible:ring-[#e8fd65]"
+                className="min-h-11 border-white/30 bg-[#3a1747]/85 text-[#f7f5ee] backdrop-blur hover:bg-white/10 hover:text-[#f7f5ee] focus-visible:ring-[#e8fd65]"
               >
                 <Link to="/portal/team">
                   <CheckSquare aria-hidden />
