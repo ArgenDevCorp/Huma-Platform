@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { csvForPayslipItems } from "./csv";
-import { complianceRatio, itemActions, itemDisplayStatus } from "./status";
+import { complianceRatio, itemActions, itemDisplayStatus, splitBulkCancel } from "./status";
 import type { PayslipBatchStats, PayslipItemRow } from "./types";
 
 const stats = (over: Partial<PayslipBatchStats>): PayslipBatchStats => ({
@@ -93,5 +93,24 @@ describe("payslip csv", () => {
     const csv = csvForPayslipItems([row({})], "es");
     expect(csv).toContain(`"'=HYPERLINK(1)"`);
     expect(csv.split("\r\n")[0]).not.toMatch(/CUIL|mail/i);
+  });
+});
+
+describe("splitBulkCancel", () => {
+  it("cancels the pending and expired rows not viewed yet", () => {
+    const pending = row({ id: "p" });
+    const expired = row({ id: "x", displayStatus: "expired" });
+    expect(splitBulkCancel([pending, expired])).toEqual({ rows: [pending, expired], viewed: 0 });
+  });
+  it("leaves out the viewed ones (they need a reason) and counts them", () => {
+    const fresh = row({ id: "p" });
+    const viewed = row({ id: "v", linkViewedAt: "2026-12-02T10:00:00Z" });
+    expect(splitBulkCancel([fresh, viewed])).toEqual({ rows: [fresh], viewed: 1 });
+    expect(splitBulkCancel([viewed])).toEqual({ rows: [], viewed: 1 });
+  });
+  it("ignores rows that cannot be cancelled, viewed or not", () => {
+    const signed = row({ id: "s", displayStatus: "signed", linkViewedAt: "2026-12-02T10:00:00Z" });
+    const ready = row({ id: "r", itemStatus: "ready" });
+    expect(splitBulkCancel([signed, ready])).toEqual({ rows: [], viewed: 0 });
   });
 });

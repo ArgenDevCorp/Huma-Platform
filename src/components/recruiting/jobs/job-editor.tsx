@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Ellipsis, Plus, UserMinus, UserPlus } from "lucide-react";
 import {
   AlertDialog,
@@ -401,7 +402,12 @@ export function JobTeamSection({
   blocked,
   dispatch,
   members,
-}: SectionProps & { members?: readonly { userId: string; label: string }[] }) {
+  canManageMembers = false,
+}: SectionProps & {
+  members?: readonly { userId: string; label: string }[];
+  /** Owners and admins: they give the Selección permission in Administración. */
+  canManageMembers?: boolean;
+}) {
   const labels = locale === "es" ? es : en;
   if (!snapshot)
     return <p className="text-sm text-muted-foreground">{tr(locale, "editor.noTeamYet")}</p>;
@@ -441,13 +447,32 @@ export function JobTeamSection({
               </li>
             ))}
           </ul>
-          {available.length > 0 && (
+          {available.length > 0 ? (
             <AddTeamMember
               members={available}
               labels={labels}
               disabled={blocked}
               onSave={(userId, role, access) => dispatch({ type: "setTeam", userId, role, access })}
             />
+          ) : (
+            members && (
+              // Only members with the Selección permission are eligible (given by hand, in no
+              // preset): say why there is nobody to add and where that is changed.
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 text-sm text-muted-foreground"
+              >
+                <p className="min-w-0 flex-1">
+                  {labels.noTeamCandidates}{" "}
+                  {canManageMembers ? labels.noTeamCandidatesAdmin : labels.noTeamCandidatesMember}
+                </p>
+                {canManageMembers && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/dashboard/admin">{labels.goToPermissions}</Link>
+                  </Button>
+                )}
+              </div>
+            )
           )}
         </>
       ) : (

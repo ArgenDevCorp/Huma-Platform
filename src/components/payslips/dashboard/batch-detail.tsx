@@ -6,7 +6,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Loader2, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,12 @@ import {
   payslipSettingsQueryOptions,
 } from "@/lib/payslips/queries";
 import { PAYSLIP_STATUS_FILTERS, type PayslipItemFilter } from "@/lib/payslips/schemas";
-import { complianceRatio, itemActions, itemDisplayStatus } from "@/lib/payslips/status";
+import {
+  complianceRatio,
+  itemActions,
+  itemDisplayStatus,
+  splitBulkCancel,
+} from "@/lib/payslips/status";
 import type { PayslipEventRow, PayslipItemRow } from "@/lib/payslips/types";
 
 type Dialogs =
@@ -67,6 +72,8 @@ type Dialogs =
   | { kind: "replace"; row: PayslipItemRow }
   | { kind: "offline"; row: PayslipItemRow }
   | { kind: "cancelBatch" }
+  /** Bulk cancel of the selected payslips not viewed yet (viewed ones need a reason, one by one). */
+  | { kind: "cancelBulk"; rows: PayslipItemRow[]; viewed: number }
   | null;
 
 function StatusBadge({ row }: { row: PayslipItemRow }) {
@@ -125,6 +132,38 @@ export function BatchDetail({ batchId }: { batchId: string }) {
       toast.error(t(payslipErrorKey(error)));
       return false;
     }
+  };
+
+  // Bulk cancel: one call per payslip, one summary toast, the bar disabled meanwhile.
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const busy = bulkBusy || act.isPending;
+  const cancelMany = async (list: PayslipItemRow[], viewed: number) => {
+    setBulkBusy(true);
+    let done = 0;
+    let failed = 0;
+    let lastError: unknown;
+    try {
+      for (const r of list) {
+        try {
+          await act.mutateAsync(() => cancelPayslipFn({ data: { itemId: r.id } }));
+          done += 1;
+        } catch (error) {
+          failed += 1;
+          lastError = error;
+        }
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+    if (done > 0) toast.success(t("payslips.bulk.cancelledCount", { count: done }));
+    if (viewed > 0) toast.warning(t("payslips.bulk.viewedSkipped", { count: viewed }));
+    if (failed > 0) {
+      toast.error(t("payslips.bulk.cancelFailed", { count: failed }), {
+        description: t(payslipErrorKey(lastError)),
+      });
+    }
+    setSelected(new Set());
+    return true;
   };
 
   const batch = batchQ.data?.batch;
@@ -442,7 +481,7 @@ export function BatchDetail({ batchId }: { batchId: string }) {
             <Button
               size="sm"
               variant="outline"
-              disabled={!selectedRows.some((r) => itemActions(r).remind)}
+              disabled={busy || !selectedRows.some((r) => itemActions(r).remind)}
               onClick={async () => {
                 const ids = selectedRows
                   .filter((r) => itemActions(r).remind)
@@ -461,7 +500,7 @@ export function BatchDetail({ batchId }: { batchId: string }) {
             <Button
               size="sm"
               variant="outline"
-              disabled={!selectedRows.some((r) => itemDisplayStatus(r) === "expired")}
+              disabled={busy || !selectedRows.some((r) => itemDisplayStatus(r) === "expired")}
               onClick={async () => {
                 const ids = selectedRows
                   .filter((r) => itemDisplayStatus(r) === "expired")
@@ -480,23 +519,16 @@ export function BatchDetail({ batchId }: { batchId: string }) {
             <Button
               size="sm"
               variant="ghost"
-              disabled={!selectedRows.some((r) => itemActions(r).cancel)}
-              onClick={async () => {
-                const list = selectedRows.filter((r) => itemActions(r).cancel);
-                let viewed = 0;
-                for (const r of list) {
-                  // A viewed payslip needs a reason (decision 54): left for the row dialog.
-                  if (r.linkViewedAt) {
-                    viewed += 1;
-                    continue;
-                  }
-                  await run(
-                    () => cancelPayslipFn({ data: { itemId: r.id } }),
-                    "payslips.toast.cancelled",
-                  );
+              disabled={busy || !selectedRows.some((r) => itemActions(r).cancel)}
+              onClick={() => {
+                // A viewed payslip needs a reason (decision 54): left for the row dialog.
+                const { rows, viewed } = splitBulkCancel(selectedRows);
+                if (rows.length === 0) {
+                  toast.warning(t("payslips.bulk.viewedSkipped", { count: viewed }));
+                  return;
                 }
-                if (viewed > 0) toast.warning(t("payslips.bulk.viewedSkipped", { count: viewed }));
-                setSelected(new Set());
+                // Irreversible, like the row action: confirm with the count first.
+                setDialog({ kind: "cancelBulk", rows, viewed });
               }}
             >
               {t("payslips.bulk.cancel")}
@@ -639,6 +671,7 @@ export function BatchDetail({ batchId }: { batchId: string }) {
         batchId={batchId}
         lang={lang}
         run={run}
+        cancelMany={cancelMany}
         canSeeNetwork={canEdit}
         taxId={settingsQ.data?.taxId ?? null}
       />
@@ -652,6 +685,7 @@ function ActionDialogs({
   batchId,
   lang,
   run,
+  cancelMany,
   canSeeNetwork,
   taxId,
 }: {
@@ -660,6 +694,7 @@ function ActionDialogs({
   batchId: string;
   lang: string;
   run: (fn: () => Promise<unknown>, ok: string) => Promise<boolean>;
+  cancelMany: (rows: PayslipItemRow[], viewed: number) => Promise<boolean>;
   canSeeNetwork: boolean;
   taxId: string | null;
 }) {
@@ -697,10 +732,26 @@ function ActionDialogs({
   const needsReason = dialog?.kind === "void" || (dialog?.kind === "cancel" && !!row?.linkViewedAt);
   const reasonOk = !needsReason || (reason.trim().length >= 3 && reason.trim().length <= 500);
 
+  // One submission at a time: a double click must not send the action twice (the ref, because
+  // two clicks can land before the disabled state renders).
+  const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
   const submit = async () => {
-    if (!dialog) return;
+    if (!dialog || inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      await submitDialog(dialog);
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  };
+  const submitDialog = async (dialog: NonNullable<Dialogs>) => {
     let ok = false;
-    if (dialog.kind === "cancelBatch") {
+    if (dialog.kind === "cancelBulk") {
+      ok = await cancelMany(dialog.rows, dialog.viewed);
+    } else if (dialog.kind === "cancelBatch") {
       ok = await run(
         () => cancelPayslipBatchFn({ data: { batchId } }),
         "payslips.toast.batchCancelled",
@@ -744,7 +795,9 @@ function ActionDialogs({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {row?.fullName ? `${row.fullName} · ` : ""}
-            {t(`payslips.dialogs.${dialog.kind}.hint`)}
+            {dialog.kind === "cancelBulk"
+              ? t("payslips.dialogs.cancelBulk.body", { count: dialog.rows.length })
+              : t(`payslips.dialogs.${dialog.kind}.hint`)}
           </DialogDescription>
         </DialogHeader>
         {dialog.kind === "timeline" ? (
@@ -762,6 +815,11 @@ function ActionDialogs({
           </ul>
         ) : (
           <div className="space-y-3">
+            {dialog.kind === "cancelBulk" && dialog.viewed > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {t("payslips.dialogs.cancelBulk.viewed", { count: dialog.viewed })}
+              </p>
+            )}
             {dialog.kind === "cancel" && row?.linkViewedAt && (
               <p role="alert" className="text-sm text-destructive">
                 {t("payslips.dialogs.cancel.viewedWarning")}
@@ -808,9 +866,14 @@ function ActionDialogs({
           {dialog.kind !== "timeline" && (
             <Button
               variant={
-                dialog.kind === "cancelBatch" || dialog.kind === "void" ? "destructive" : "default"
+                dialog.kind === "cancelBatch" ||
+                dialog.kind === "cancelBulk" ||
+                dialog.kind === "void"
+                  ? "destructive"
+                  : "default"
               }
               disabled={
+                submitting ||
                 !reasonOk ||
                 !replaceOk ||
                 ((dialog.kind === "replace" || dialog.kind === "offline") && !file)

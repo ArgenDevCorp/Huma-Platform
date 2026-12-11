@@ -125,6 +125,8 @@ export default {
     saved: "Draft saved.",
     unsaved: "Unsaved changes",
     leaveConfirm: "There are unsaved changes. Leave anyway?",
+    leaveStay: "Keep editing",
+    leaveDiscard: "Leave without saving",
     publish: "Publish",
     publishTitle: "Publish version {n}",
     publishBody:

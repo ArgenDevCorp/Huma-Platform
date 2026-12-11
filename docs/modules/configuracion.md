@@ -101,6 +101,13 @@ Es un componente compartido: `src/components/settings/module-settings-button.tsx
 Otros accesos directos:
 
 - El aviso "portal apagado" de Vacantes lleva a `#general` de Selección.
+- "Visible, pero no recibe postulaciones" (postulación apagada o pausada) tiene su propio
+  "Configurar" a `#general` de Selección, en Vacantes y en el editor del aviso (owners y admins).
+- En el editor de una vacante, la pestaña Equipo sin nadie elegible lleva a Administración
+  ("Ir a permisos") para dar el permiso Selección (owners y admins).
+- Ausencias → Solicitudes con los pedidos desde el portal apagados avisa y muestra "Configurar"
+  a `/dashboard/settings/absences#requests` (Ausencias: edición). Las notificaciones de pedidos
+  y avisos abren `/dashboard/absences?tab=requests&request=<id>`.
 - La notificación y el mail de postulaciones pausadas llevan a `/dashboard/settings/recruiting`.
 - En el asistente de Recibos, si falta el CUIT:
   - owners y admins tienen un enlace a `/dashboard/settings/company#fiscal`;

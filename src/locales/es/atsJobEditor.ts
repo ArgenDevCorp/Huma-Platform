@@ -63,6 +63,12 @@ export const atsJobEditor = {
   you: "vos",
   removeSelfBlocked:
     "No podés quitarte a vos mismo ni bajar tu acceso: pedíselo a otra persona con edición o a una persona administradora.",
+  noTeamCandidates:
+    "No hay nadie más para sumar: solo pueden estar en el equipo las personas con permiso de Selección.",
+  noTeamCandidatesAdmin: "Para sumar a alguien, dale el permiso Selección en Administración.",
+  noTeamCandidatesMember:
+    "Para sumar a alguien, pedile a una persona administradora que le dé el permiso Selección.",
+  goToPermissions: "Ir a permisos",
   teamHint:
     "Rol y acceso se guardan apenas los cambiás. Lectura: ve la vacante y sus postulaciones. Edición: además las mueve y edita la vacante. No podés quitarte ni bajarte el acceso a vos mismo.",
   capacityLocked: "Los cupos solo se cambian mientras la vacante es borrador. Ya está {status}.",

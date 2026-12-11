@@ -4,6 +4,7 @@ export default {
     description: "Bajas en curso con su checklist de salida y tareas pendientes por persona.",
   },
   pageTitle: "OFFBOARDING",
+  notInList: "Esta persona no tiene una baja en curso. Elegí una persona de la lista.",
   step: {
     completeAria: "Completar {title}",
     assign: "Asignar",

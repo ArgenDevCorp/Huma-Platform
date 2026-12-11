@@ -57,6 +57,7 @@ import {
 } from "@/lib/people/hooks";
 import { usePeopleActions, PeopleActionError } from "@/lib/people/actions";
 import { checklistsQueryOptions } from "@/lib/people/queries";
+import { inOffboardingList, resolveListTarget } from "@/lib/people/model";
 import { peopleErrorCode, type ChecklistState } from "@/lib/people/types";
 import { toast } from "sonner";
 import {
@@ -540,9 +541,7 @@ function OffboardingModule() {
   const canCancel = access.offboarding === "edit" || access.payroll === "edit";
   const actions = usePeopleActions();
   // Rule 1.6: offboarding list = lifecycle leaving or stage offboarding.
-  const leaving = model.leaving.filter(
-    (p) => p.lifecycle === "En proceso de baja" || p.stage === "offboarding",
-  );
+  const leaving = model.leaving.filter(inOffboardingList);
   const [cancelPerson, setCancelPerson] = useState<{ id: string; name: string } | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [completingId, setCompletingId] = useState<string | null>(null);
@@ -652,7 +651,12 @@ function OffboardingModule() {
   };
 
   const [selectedPerson, setSelectedPerson] = useState("");
-  const currentPerson = leaving.find((p) => p.id === selectedPerson) ?? leaving[0];
+  const { person: targetPerson } = Route.useSearch();
+  // A link to someone not leaving (e.g. from an active employee's profile): say so and select
+  // nobody, instead of silently showing another person's exit.
+  const target = resolveListTarget(leaving, selectedPerson, targetPerson);
+  const targetMissing = target.missing;
+  const currentPerson = target.current;
   const currentId = currentPerson?.id ?? "";
   const currentExit = currentPerson?.exitDate ?? today;
   const currentState = stateFor(currentId, currentExit);
@@ -906,7 +910,6 @@ function OffboardingModule() {
       60,
     );
   };
-  const { person: targetPerson } = Route.useSearch();
   useEffect(() => {
     const hit =
       targetPerson && leaving.find((p) => p.id === targetPerson || p.name === targetPerson);
@@ -931,6 +934,15 @@ function OffboardingModule() {
   return (
     <div className="space-y-8">
       <PageTitle>{t("offboarding.pageTitle")}</PageTitle>
+
+      {targetMissing && (
+        <p
+          role="status"
+          className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground"
+        >
+          {t("offboarding.notInList")}
+        </p>
+      )}
 
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-2">

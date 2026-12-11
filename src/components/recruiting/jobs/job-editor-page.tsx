@@ -41,6 +41,7 @@ import { atsJobEditor as en } from "@/locales/en/atsJobEditor";
 import { atsJobEditor as es } from "@/locales/es/atsJobEditor";
 import type { ClientSession } from "@/lib/auth.functions";
 import { rebaseDraft } from "@/lib/recruiting/job-draft";
+import { leavesPage } from "@/lib/navigation-guard";
 
 type Detail = Awaited<ReturnType<typeof getRecruitingJobFn>>;
 
@@ -183,7 +184,9 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
   );
   const editable = !revoked && !!orgId && access === "edit" && (!jobId || job?.myAccess === "edit");
   useBlocker({
-    shouldBlockFn: () =>
+    // Changing tabs keeps every panel mounted with its draft: only leaving the vacancy asks.
+    shouldBlockFn: ({ current, next }) =>
+      leavesPage(current, next) &&
       editable &&
       (dirty || postingDirty || formDirty || running.current) &&
       !window.confirm(labels.discardDescription),
@@ -471,6 +474,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
                 userId,
                 label: displayName,
               }))}
+              canManageMembers={isOrgAdmin}
             />
           </TabPanel>
           <TabPanel id="stages" idPrefix="job-editor" active={current === "stages"}>
@@ -510,6 +514,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
                 jobId={job.id}
                 userId={session.user.id}
                 onDirtyChange={setFormDirty}
+                onGoToPosting={() => onTabChange?.("posting")}
               />
             ) : (
               <p className="text-sm text-muted-foreground">{labels.readOnly}</p>

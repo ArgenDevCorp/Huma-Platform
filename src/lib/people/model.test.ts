@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildPayrollModel, deriveLifecycle, toPayrollPerson } from "./model";
+import {
+  buildPayrollModel,
+  deriveLifecycle,
+  inOffboardingList,
+  inOnboardingList,
+  resolveListTarget,
+  toPayrollPerson,
+} from "./model";
 import { demoRoster } from "./test-fixtures";
 import type { EmployeeStage, Lifecycle, RosterRow } from "./types";
 
@@ -81,5 +88,53 @@ describe("buildPayrollModel leads", () => {
     expect(byId.get("C-03")!.lead).toBe("—");
     const names = new Set(m.all.map((p) => p.name));
     for (const p of m.all) if (p.lead !== "—") expect(names.has(p.lead), p.id).toBe(true);
+  });
+});
+
+describe("module lists (profile 'Abrir' and ?person=)", () => {
+  const person = (over: Partial<RosterRow>) => toPayrollPerson(row(over), TODAY);
+  it("lists onboarding and upcoming hires in Onboarding, not active employees", () => {
+    expect(inOnboardingList(person({ stage: "onboarding", hireDate: "2026-11-20" }))).toBe(true);
+    expect(inOnboardingList(person({ stage: "upcoming_hire", hireDate: "2026-12-20" }))).toBe(true);
+    expect(
+      inOnboardingList(person({ stage: "active", hireDate: "2025-01-01", exitDate: null })),
+    ).toBe(false);
+  });
+  it("lists people leaving in Offboarding, not active ones or completed exits", () => {
+    expect(inOffboardingList(person({ stage: "offboarding", exitDate: "2026-12-20" }))).toBe(true);
+    expect(inOffboardingList(person({ stage: "active", exitDate: "2026-12-20" }))).toBe(true);
+    expect(inOffboardingList(person({ stage: "active", exitDate: null }))).toBe(false);
+    expect(inOffboardingList(person({ stage: "exited", exitDate: "2026-11-01" }))).toBe(false);
+  });
+});
+
+describe("resolveListTarget", () => {
+  const list = [
+    { id: "a", name: "Ana" },
+    { id: "b", name: "Bruno" },
+  ];
+  it("shows the first person when there is no pick and no link", () => {
+    expect(resolveListTarget(list, "", undefined)).toEqual({ current: list[0], missing: false });
+  });
+  it("selects the linked person, by id or by name (old links)", () => {
+    expect(resolveListTarget(list, "", "b")).toEqual({ current: list[1], missing: false });
+    expect(resolveListTarget(list, "", "Bruno")).toEqual({ current: list[1], missing: false });
+  });
+  it("selects nobody when the linked person is not in the list", () => {
+    expect(resolveListTarget(list, "", "z")).toEqual({ current: undefined, missing: true });
+    expect(resolveListTarget([], "", "z")).toEqual({ current: undefined, missing: true });
+  });
+  it("lets a pick from the selector win over the link", () => {
+    expect(resolveListTarget(list, "a", "z")).toEqual({ current: list[0], missing: false });
+    expect(resolveListTarget(list, "b", "a")).toEqual({ current: list[1], missing: false });
+  });
+  it("falls back to the first person when the pick left the list", () => {
+    expect(resolveListTarget(list, "gone", undefined)).toEqual({
+      current: list[0],
+      missing: false,
+    });
+  });
+  it("handles an empty list", () => {
+    expect(resolveListTarget([], "", undefined)).toEqual({ current: undefined, missing: false });
   });
 });

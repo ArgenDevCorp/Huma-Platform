@@ -36,8 +36,17 @@ import {
   type WorkMode,
 } from "@/lib/recruiting/posting-facts";
 import { getRecruitingPublicLinksFn } from "@/lib/recruiting-links.functions";
-import { CareersPortalNotice, PublicLinkField } from "@/components/recruiting/public-link";
-import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
+import {
+  ApplyBlockedNotice,
+  CareersPortalNotice,
+  PublicLinkField,
+} from "@/components/recruiting/public-link";
+import {
+  isPostingVisible,
+  postingFormNotice,
+  postingPath,
+  postingVisibility,
+} from "@/lib/recruiting/public-links";
 import { addDays, DEFAULT_TIMEZONE, orgDayStart, orgToday } from "@/lib/org-today";
 
 type Props = {
@@ -229,7 +238,14 @@ export function PostingEditor({
     Boolean(draft) &&
     JSON.stringify({ ...fields, version: 0 }) !== JSON.stringify({ ...baseline, version: 0 });
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
-  const noForm = form.isSuccess && !form.data;
+  // The form can only be saved once the posting exists (recruiting_save_public_form answers
+  // posting_required): before that, say so instead of sending the user to the form.
+  const formNotice = postingFormNotice({
+    formLoaded: form.isSuccess,
+    hasForm: Boolean(form.data),
+    postingLoaded: query.isSuccess,
+    hasPosting: Boolean(query.data),
+  });
   const visibility = postingVisibility(
     links.data,
     query.data ? { published: query.data.published, closesAt: query.data.closes_at } : undefined,
@@ -237,7 +253,9 @@ export function PostingEditor({
   );
   const slug = links.data?.orgSlug ?? orgSlug;
   const publicPath =
-    visibility === "public" && slug && query.data ? postingPath(slug, query.data.slug) : undefined;
+    isPostingVisible(visibility) && slug && query.data
+      ? postingPath(slug, query.data.slug)
+      : undefined;
 
   return (
     <Card aria-labelledby={`${prefix}-title`} role="region" className="grid gap-4 p-5">
@@ -274,14 +292,14 @@ export function PostingEditor({
             if (problem !== "conflict" && !save.isPending) save.mutate(publish);
           }}
         >
-          {noForm && (
+          {formNotice && (
             <div
               role="status"
               className="flex flex-wrap items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <p className="min-w-0 flex-1">{t("atsUi.posting.noForm")}</p>
-              {onGoToForm && (
+              <p className="min-w-0 flex-1">{t(formNotice.key)}</p>
+              {onGoToForm && formNotice.goToForm && (
                 <Button type="button" size="sm" variant="outline" onClick={onGoToForm}>
                   {t("atsUi.posting.goToForm")}
                 </Button>
@@ -295,6 +313,13 @@ export function PostingEditor({
           )}
           {links.data && !links.data.publicCareersEnabled && (
             <CareersPortalNotice links={links.data} canConfigure={canConfigure} />
+          )}
+          {links.data && visibility === "no_apply" && (
+            <ApplyBlockedNotice
+              links={links.data}
+              canConfigure={canConfigure}
+              timeZone={timeZone}
+            />
           )}
           {published && links.isError && (
             <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
@@ -315,7 +340,7 @@ export function PostingEditor({
           {links.data && published && visibility === "not_open" && (
             <p className="text-sm text-muted-foreground">{t("ats.links.jobNotOpen")}</p>
           )}
-          {links.data && visibility === "public" && loaded?.closesOn && (
+          {links.data && isPostingVisible(visibility) && loaded?.closesOn && (
             <p className="text-sm text-muted-foreground">
               {t("atsUi.posting.closesUntil", {
                 date: new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {

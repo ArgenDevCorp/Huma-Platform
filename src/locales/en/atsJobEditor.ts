@@ -62,6 +62,12 @@ export const atsJobEditor = {
   you: "you",
   removeSelfBlocked:
     "You cannot remove yourself or lower your own access: ask another person with edit access or an administrator.",
+  noTeamCandidates:
+    "There is nobody else to add: only people with the Recruiting permission can join the team.",
+  noTeamCandidatesAdmin: "To add someone, give them the Recruiting permission in Administration.",
+  noTeamCandidatesMember:
+    "To add someone, ask an administrator to give them the Recruiting permission.",
+  goToPermissions: "Go to permissions",
   teamHint:
     "Role and access are saved as soon as you change them. View: sees the vacancy and its applications. Edit: can also move them and edit the vacancy. You cannot remove yourself or lower your own access.",
   capacityLocked: "Openings can only change while the vacancy is a draft. It is {status} now.",

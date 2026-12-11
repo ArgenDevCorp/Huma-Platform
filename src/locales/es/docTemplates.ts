@@ -125,6 +125,8 @@ export default {
     saved: "Borrador guardado.",
     unsaved: "Cambios sin guardar",
     leaveConfirm: "Hay cambios sin guardar. ¿Salir igual?",
+    leaveStay: "Seguir editando",
+    leaveDiscard: "Salir sin guardar",
     publish: "Publicar",
     publishTitle: "Publicar la versión {n}",
     publishBody: "La versión {n} queda fija y pasa a ser la vigente; lo ya generado no cambia.",

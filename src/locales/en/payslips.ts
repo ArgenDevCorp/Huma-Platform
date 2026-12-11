@@ -217,7 +217,12 @@ export default {
     reissue: "Resend link",
     cancel: "Cancel",
     retryFailed: "Retry {count} failed",
-    viewedSkipped: "{count} already viewed payslips were skipped.",
+    viewedSkipped_one: "{count} already viewed payslip was skipped.",
+    viewedSkipped_other: "{count} already viewed payslips were skipped.",
+    cancelledCount_one: "{count} payslip cancelled.",
+    cancelledCount_other: "{count} payslips cancelled.",
+    cancelFailed_one: "{count} payslip couldn't be cancelled.",
+    cancelFailed_other: "{count} payslips couldn't be cancelled.",
   },
   detail: {
     colEmployee: "Employee",
@@ -254,6 +259,17 @@ export default {
     },
     offline: { title: "Record paper signature", hint: "Upload the scanned signed payslip." },
     cancelBatch: { title: "Cancel batch", hint: "Every unsigned payslip is cancelled." },
+    cancelBulk: {
+      title: "Cancel selected payslips",
+      body_one:
+        "You are about to cancel {count} payslip. This cannot be undone: its link stops working.",
+      body_other:
+        "You are about to cancel {count} payslips. This cannot be undone: their links stop working.",
+      viewed_one:
+        "{count} already viewed payslip is left out: cancel it from its row, with a reason.",
+      viewed_other:
+        "{count} already viewed payslips are left out: cancel them from their rows, with a reason.",
+    },
   },
   settings: {
     open: "Settings",

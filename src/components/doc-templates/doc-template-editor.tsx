@@ -4,7 +4,7 @@
  * Read-only without templates:edit.
  */
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { Link, useBlocker, useRouteContext } from "@tanstack/react-router";
 import { AlertTriangle, ArrowLeft, Download, Lock, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { TemplateBodyPreview } from "@/components/templates/template-body-preview";
 import { useT } from "@/lib/i18n";
+import { leavesPage } from "@/lib/navigation-guard";
 import { expandBlocks } from "@/lib/email-templates/rich-text";
 import { useActiveOrg, useOrgToday, usePayrollModel } from "@/lib/people/hooks";
 import { classifyTemplate, CUSTOM_FIELD_KEY } from "@/lib/doc-templates/variables";
@@ -100,15 +101,13 @@ export function DocTemplateEditor({ templateId }: { templateId: string }) {
     );
   }, [detail, dirty]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const h = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-  }, [dirty]);
+  // Unsaved changes: leaving the page (the back link, the menu, the browser) asks first; the
+  // browser's own prompt covers closing or reloading the tab.
+  const leave = useBlocker({
+    shouldBlockFn: ({ current, next }) => dirty && leavesPage(current, next),
+    enableBeforeUnload: dirty,
+    withResolver: true,
+  });
 
   const liveBlocks = useMemo(() => (blocksQ.data ?? []).filter((b) => !b.archived), [blocksQ.data]);
   const blockMap = useMemo(
@@ -194,6 +193,7 @@ export function DocTemplateEditor({ templateId }: { templateId: string }) {
     <div className="space-y-4">
       <Link
         to="/dashboard/templates"
+        search={{ tab: "documents" }}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> {t("docTemplates.editor.back")}
@@ -502,6 +502,23 @@ export function DocTemplateEditor({ templateId }: { templateId: string }) {
               }
             >
               {t("docTemplates.history.restore")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={leave.status === "blocked"} onOpenChange={(v) => !v && leave.reset?.()}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("docTemplates.editor.unsaved")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("docTemplates.editor.leaveConfirm")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => leave.reset?.()}>
+              {t("docTemplates.editor.leaveStay")}
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => leave.proceed?.()}>
+              {t("docTemplates.editor.leaveDiscard")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
