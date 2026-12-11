@@ -225,6 +225,9 @@ function ModulesSection() {
             <ModuleCard key={m.id} m={m} />
           ))}
         </div>
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          {t("landing.modules.settingsNote")}
+        </p>
       </div>
     </section>
   );

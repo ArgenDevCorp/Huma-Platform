@@ -4,132 +4,90 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import {
   BarChart3,
+  Briefcase,
   CalendarDays,
   ChevronDown,
   ClipboardCheck,
   FileSignature,
-  FolderOpen,
   LogOut,
   Mail,
   MessageSquareText,
+  Palmtree,
+  Receipt,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
 export type ModuleItem = {
-  icon: LucideIcon;
-  /** Stable identifier (also the React key). */
+  /** Stable identifier (also the React key and the i18n key under `landing.modules`). */
   id: ModuleId;
-  nameKey: string;
   /** Short subtitle below the name. */
   subtitleKey?: string;
-  questionKey: string;
-  solutionKey: string;
-  highlightKey?: string;
-  preview: string[];
-  tint: string;
+  /** Uses `solutionAuto`/`highlightAuto` instead of `solution`/`highlight` (surveys, B5 T7). */
+  auto?: boolean;
+  /** Has a `highlight` badge in the detail. */
+  highlight?: boolean;
+  icon: LucideIcon;
 };
 
 type ModuleId =
+  | "recruiting"
   | "onboarding"
-  | "employees"
-  | "records"
+  | "people"
   | "documents"
+  | "payslips"
+  | "absences"
   | "offboarding"
   | "calendars"
-  | "analytics"
   | "surveys"
-  | "templates";
+  | "analytics"
+  | "templates"
+  | "portal";
 
-export const MODULES: ModuleItem[] = [
-  {
-    icon: ClipboardCheck,
-    id: "onboarding",
-    nameKey: "landing.modules.onboarding.name",
-    questionKey: "landing.modules.onboarding.question",
-    solutionKey: "landing.modules.onboarding.solution",
-    preview: ["Pre-boarding", "Día 1", "Primera semana", "Seguimiento"],
-    tint: "#FF9EC7",
-  },
-  {
-    icon: Users,
-    id: "employees",
-    nameKey: "landing.modules.employees.name",
-    questionKey: "landing.modules.employees.question",
-    solutionKey: "landing.modules.employees.solution",
-    preview: ["Colaboradores actuales", "Próximos ingresos", "Bajas", "Historial"],
-    tint: "#E8FD65",
-  },
-  {
-    icon: FolderOpen,
-    id: "records",
-    nameKey: "landing.modules.records.name",
-    questionKey: "landing.modules.records.question",
-    solutionKey: "landing.modules.records.solution",
-    preview: ["Personal", "Laboral", "Compensaciones", "Recibos"],
-    tint: "#E8FD65",
-  },
-  {
-    icon: FileSignature,
-    id: "documents",
-    nameKey: "landing.modules.documents.name",
-    questionKey: "landing.modules.documents.question",
-    solutionKey: "landing.modules.documents.solution",
-    preview: ["Enviar a firma", "Pendientes", "Firmados", "Archivado automático"],
-    tint: "#FF9EC7",
-  },
-  {
-    icon: LogOut,
-    id: "offboarding",
-    nameKey: "landing.modules.offboarding.name",
-    questionKey: "landing.modules.offboarding.question",
-    solutionKey: "landing.modules.offboarding.solution",
-    preview: ["Comunicación", "Devolución de equipos", "Documentación final"],
-    tint: "#FF9EC7",
-  },
-  {
-    icon: CalendarDays,
-    id: "calendars",
-    nameKey: "landing.modules.calendars.name",
-    questionKey: "landing.modules.calendars.question",
-    solutionKey: "landing.modules.calendars.solution",
-    preview: ["Cumpleaños", "Aniversarios", "Ingresos", "Egresos"],
-    tint: "#E8FD65",
-  },
-  {
-    icon: BarChart3,
-    id: "analytics",
-    nameKey: "landing.modules.analytics.name",
-    questionKey: "landing.modules.analytics.question",
-    solutionKey: "landing.modules.analytics.solution",
-    preview: ["Rotación", "Ingresos y bajas", "Evolución de nómina"],
-    tint: "#FF9EC7",
-  },
-  {
-    icon: MessageSquareText,
-    id: "surveys",
-    nameKey: "landing.modules.surveys.name",
-    questionKey: "landing.modules.surveys.question",
-    solutionKey: "landing.modules.surveys.solutionAuto",
-    highlightKey: "landing.modules.surveys.highlightAuto",
-    preview: ["Pulso", "Clima", "Capacitaciones", "Eventos"],
-    tint: "#FF9EC7",
-  },
-  {
-    icon: Mail,
-    id: "templates",
-    nameKey: "landing.modules.templates.name",
-    questionKey: "landing.modules.templates.question",
-    solutionKey: "landing.modules.templates.solution",
-    preview: ["Bienvenida", "Cumpleaños", "Documentación", "Encuestas"],
-    tint: "#E8FD65",
-  },
+const ICONS: Record<ModuleId, LucideIcon> = {
+  recruiting: Briefcase,
+  onboarding: ClipboardCheck,
+  people: Users,
+  documents: FileSignature,
+  payslips: Receipt,
+  absences: Palmtree,
+  offboarding: LogOut,
+  calendars: CalendarDays,
+  surveys: MessageSquareText,
+  analytics: BarChart3,
+  templates: Mail,
+  portal: UserRound,
+};
+
+/** The product's current screens, in the order a person goes through them (hire → exit). */
+const ORDER: Omit<ModuleItem, "icon">[] = [
+  { id: "recruiting", highlight: true },
+  { id: "onboarding" },
+  { id: "people" },
+  { id: "documents" },
+  { id: "payslips" },
+  { id: "absences" },
+  { id: "portal", highlight: true },
+  { id: "offboarding" },
+  { id: "calendars" },
+  { id: "surveys", auto: true, highlight: true },
+  { id: "analytics" },
+  { id: "templates" },
 ];
+
+export const MODULES: ModuleItem[] = ORDER.map((m) => ({
+  ...m,
+  icon: ICONS[m.id],
+}));
+
+const key = (m: ModuleItem, field: "name" | "question" | "solution" | "highlight") =>
+  `landing.modules.${m.id}.${field}${m.auto && (field === "solution" || field === "highlight") ? "Auto" : ""}`;
 
 export function ModuleCard({ m }: { m: ModuleItem }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
-  const name = t(m.nameKey);
+  const name = t(key(m, "name"));
   return (
     <div
       className={cn(
@@ -148,7 +106,7 @@ export function ModuleCard({ m }: { m: ModuleItem }) {
               {t(m.subtitleKey)}
             </p>
           )}
-          <p className="mt-1 text-sm leading-snug text-muted-foreground">{t(m.questionKey)}</p>
+          <p className="mt-1 text-sm leading-snug text-muted-foreground">{t(key(m, "question"))}</p>
         </div>
         <button
           type="button"
@@ -167,10 +125,10 @@ export function ModuleCard({ m }: { m: ModuleItem }) {
 
       {open && (
         <div className="mt-4 border-t border-border/50 pt-3">
-          <p className="text-sm leading-relaxed text-foreground/90">{t(m.solutionKey)}</p>
-          {m.highlightKey ? (
+          <p className="text-sm leading-relaxed text-foreground/90">{t(key(m, "solution"))}</p>
+          {m.highlight ? (
             <p className="mt-3 inline-flex items-center gap-2 rounded-none bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              {t(m.highlightKey)}
+              {t(key(m, "highlight"))}
             </p>
           ) : null}
         </div>
