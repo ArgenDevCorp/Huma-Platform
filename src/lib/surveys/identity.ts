@@ -1,6 +1,6 @@
 /**
- * Survey identity and minimum group size (platform flag `survey_privacy_v2`, off until the legal
- * texts change). Pure: the launch dialog, the public answer page, the mails and the report decide
+ * Survey identity and minimum group size (platform flag `survey_privacy_v2`, on since migration
+ * 20270207000000 by owner decision). Pure: the launch dialog, the public answer page, the mails and the report decide
  * what to show from these helpers, and the database enforces the same rules again.
  */
 import {
@@ -10,8 +10,12 @@ import {
   type SurveyIdentityMode,
 } from "./types";
 
-/** Minimum group size while the flag is off (what privacy.tsx promises today). */
-export const DEFAULT_MIN_GROUP = 5;
+/**
+ * Minimum group size in force: the same value as `private.survey_min_group()` with the flag on
+ * (what privacy.tsx promises). Campaigns launched before keep their own frozen minimum (5), which
+ * the server always sends; this is only the fallback when a value is missing.
+ */
+export const DEFAULT_MIN_GROUP = 3;
 
 export type SurveyIdentity = { mode: SurveyIdentityMode; fields: SurveyIdentityField[] };
 

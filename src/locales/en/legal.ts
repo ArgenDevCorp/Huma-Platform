@@ -30,11 +30,9 @@ export default {
       employeesText:
         ", depending on what the company uploads: employment data (job title, department, start date, work arrangement), personal data (ID document, date of birth, nationality, contact details), emergency contacts and employee file documents.",
       surveysLabel: "Survey responses",
+      // Owner decision (2026-12-11), without a lawyer review: anonymous and identified, minimum 3.
       surveysText:
-        ", which are shown aggregated and never per person in groups of fewer than 5 responses.",
-      // DRAFT_LEGAL: pendiente de revisión legal (B5).
-      surveysTextDraft:
-        " (DRAFT — pending legal review): stored without the identity of who answered. Each response keeps only the day, the area, the location and a tenure band (under 1 year, 1 to 3, over 3); comments are shown without any attribute.",
+        ", which in anonymous surveys are always shown grouped and never individually. When a group has fewer than 3 responses, its results are not shown separately and are added to the company total. In identified surveys, each response is also saved with the person's name, position and/or team, and the person is clearly told so before answering (see section 4).",
       contactsLabel: "From people who contact us",
       contactsText:
         "through the website: name, email, company, country and the information in the form.",
@@ -47,37 +45,42 @@ export default {
       improve: "Improving the platform with aggregated, anonymized information.",
       noSale: "We do not sell personal data or use it for third-party advertising.",
     },
-    // B5 (T7): new section, shown only while the draft is under review (see privacy.tsx).
-    // DRAFT_LEGAL: pendiente de revisión legal (B5).
-    surveysAnonymityDraft: {
-      heading: "Surveys and anonymity (DRAFT — pending legal review)",
-      companySees:
-        "What the company sees: only aggregated results for groups of 5 or more responses, one breakdown at a time (area, location or tenure, never combined) and only once the campaign closes. Comments are shown without any data about who wrote them, in random order.",
-      companyDoesNotSee:
-        "What it does not see: who answered what. HUMA does not store the link between the invited person and their response, and no one at the company (administrators included) can read individual responses.",
-      limit:
+    // Owner decision (2026-12-11), without a lawyer review (docs/plan/PENDIENTES-USUARIO.md).
+    surveys: {
+      heading: "4. Anonymous and identified surveys",
+      types:
+        "Each survey is either anonymous or identified. The company chooses the type when launching it and cannot change it afterwards. The invited person sees which type it is before answering, in the invitation email and above the form. The automatic onboarding and exit surveys are always anonymous.",
+      anonymousSees:
+        "Anonymous surveys, what the company sees: only grouped results, never individual responses, one breakdown at a time (area, location or tenure, never combined) and only once the campaign closes. When a group has fewer than 3 responses, its results are not shown separately and are added to the company total. Comments are shown without any data about who wrote them, in random order.",
+      anonymousDoesNotSee:
+        "Anonymous surveys, what it does not see: who answered what. The response is saved without name or email, only with the day, the area, the location and a tenure band (under 1 year, 1 to 3, over 3). HUMA does not store the link between the invited person and their response, and no one at the company (administrators included) can read individual responses.",
+      anonymousLimit:
         "Limit: the company does know whom it invited and to whom we sent reminders because they had not answered yet. The invitation and the response are recorded at the same moment, so HUMA does not guarantee anonymity against a forensic analysis of the database.",
+      identified:
+        "Identified surveys: each response is saved with the person's data that the company chose when launching it (name, position and/or team). Before answering, the person sees a prominent notice that the survey is not anonymous and which data is shared. Individual responses with that data are only visible to people at the company with edit access to Surveys (for example, HR), only once the campaign closes, and every view is recorded. Grouped results follow the same 3-response rule. Answering is optional.",
+      previous:
+        "Surveys launched before 12/11/2026 keep the terms they were launched with: they are anonymous and their groups need 5 or more responses.",
       roles:
         "The client company is the data controller for these responses and HUMA acts as the data processor, under Argentine Law 25,326.",
       retention:
         "Responses are kept while the company is a client and are deleted together with its data when it leaves. Invitations are kept so the same person is not invited twice.",
     },
     sharing: {
-      heading: "4. Who we share it with",
+      heading: "5. Who we share it with",
       body: "Only with providers we need to operate (for example, cloud hosting and email delivery), under confidentiality agreements, or when required by a competent authority. If a provider is located outside Argentina, we require adequate levels of protection.",
     },
     retention: {
-      heading: "5. How long we keep it",
+      heading: "6. How long we keep it",
       body: "For as long as the company keeps its account active. When the service ends, the company can export its information; we then delete it within 90 days, except for anything we must retain due to legal obligations.",
     },
     rights: {
-      heading: "6. Your rights",
+      heading: "7. Your rights",
       body: "Under Personal Data Protection Law 25,326, you may request access to, rectification, updating or deletion of your data. If you are an employee of a client company, we recommend contacting your company first; you can also write to us at",
       authority:
         "The Agency for Access to Public Information, as the supervisory authority for Law 25,326, handles complaints and claims regarding non-compliance with personal data protection regulations.",
     },
     changes: {
-      heading: "7. Changes",
+      heading: "8. Changes",
       body: "If we change this policy, we will update the date above and notify client companies in advance when the change is significant.",
     },
   },

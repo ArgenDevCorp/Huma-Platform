@@ -421,7 +421,7 @@ export default {
             s1: 'In Surveys, click "View" on a survey, or check the results section.',
             s2: "You see participation by area, metrics, trends and a suggested action plan.",
             s2Real:
-              "Results appear when the campaign closes: metrics, breakdowns by area, location or tenure, comments and a suggested action plan. Groups with fewer than 5 responses are not shown.",
+              "Results appear when the campaign closes: metrics, breakdowns by area, location or tenure, comments and a suggested action plan. Groups with fewer than 3 responses are not shown.",
           },
           tip: "For now, the engagement results are sample data.",
           tipReal: "Responses are anonymous: no one at the company can see who answered what.",

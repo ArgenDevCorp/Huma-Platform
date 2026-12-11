@@ -5,7 +5,16 @@ import { SocialStickers } from "@/components/landing/social";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
-const FOUNDERS = [
+type Founder = {
+  name: string;
+  /** Neutral initials avatar until the real photo arrives (docs/plan/PENDIENTES-USUARIO.md). */
+  initials?: string;
+  fromKey: string;
+  textKey: string;
+  tagKeys: readonly string[];
+};
+
+const FOUNDERS: readonly Founder[] = [
   {
     name: "Tati",
     fromKey: "landing.about.tati.from",
@@ -26,11 +35,23 @@ const FOUNDERS = [
       "landing.about.ailu.tagDecisions",
     ],
   },
-] as const;
+  {
+    name: "Maximiliano Sincovich",
+    initials: "MS",
+    fromKey: "landing.about.maxi.from",
+    textKey: "landing.about.maxi.text",
+    tagKeys: [
+      "landing.about.maxi.tagTech",
+      "landing.about.maxi.tagProduct",
+      "landing.about.maxi.tagHrSoftware",
+    ],
+  },
+];
 
 /**
- * About us: Tati and Ailu's story. Both cards are the same (same background, size
- * and name sticker); the closing reuses the manual's plum block and adds the social links.
+ * About us: Tati and Ailu's story, plus Maximiliano (co-founder & CTO). Every card is the same
+ * (same background, size and name sticker); the closing reuses the manual's plum block and adds
+ * the social links.
  */
 export function AboutSection({ className }: { className?: string }) {
   const { t } = useT();
@@ -45,19 +66,38 @@ export function AboutSection({ className }: { className?: string }) {
           {t("landing.about.subtitle")}
         </SectionHeader>
 
-        <div className="relative mx-auto mt-14 grid max-w-4xl gap-10 sm:grid-cols-2 sm:gap-8">
-          {FOUNDERS.map((f) => (
+        <div className="relative mx-auto mt-14 grid max-w-4xl gap-10 sm:grid-cols-2 sm:gap-8 lg:max-w-6xl lg:grid-cols-3">
+          {FOUNDERS.map((f, i) => (
             <article
               key={f.name}
               className={cn(
                 "relative flex flex-col px-6 pb-6 pt-10 transition-transform duration-300 hover:-translate-y-1",
+                // The third card sits centred under the first two until there is room for three.
+                i === 2 &&
+                  "sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-md lg:col-span-1 lg:max-w-none",
                 CARD,
               )}
             >
-              <span className="absolute -top-5 left-5 -rotate-[4deg] bg-rosa px-5 py-1.5 font-display text-2xl font-extrabold text-ciruela shadow-[3px_3px_0_0_#E8FD65]">
+              <span
+                className={cn(
+                  "absolute -top-5 left-5 -rotate-[4deg] whitespace-nowrap bg-rosa px-5 py-1.5 font-display font-extrabold text-ciruela shadow-[3px_3px_0_0_#E8FD65]",
+                  // A full name gets a smaller sticker so it stays on one line on phones.
+                  f.name.length > 12 ? "text-xl" : "text-2xl",
+                )}
+              >
                 {f.name}
               </span>
-              <p className="text-xs font-bold uppercase tracking-[0.14em]">{t(f.fromKey)}</p>
+              <div className="flex items-center gap-3">
+                {f.initials && (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ciruela/20 bg-crema font-display text-base font-extrabold text-ciruela dark:bg-transparent dark:text-crema"
+                  >
+                    {f.initials}
+                  </span>
+                )}
+                <p className="text-xs font-bold uppercase tracking-[0.14em]">{t(f.fromKey)}</p>
+              </div>
               <p className="mt-3 text-sm leading-relaxed text-ciruela/85 dark:text-crema/85">
                 {t(f.textKey)}
               </p>
@@ -73,8 +113,10 @@ export function AboutSection({ className }: { className?: string }) {
               </div>
             </article>
           ))}
-          {/* The hand-drawn "+" between the two: two worlds that add up. */}
-          <HandPlus className="absolute left-1/2 top-1/2 hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 text-rosa sm:block" />
+          {/* The hand-drawn "+" between the cards: worlds that add up. */}
+          <HandPlus className="absolute left-1/2 top-[25%] hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 text-rosa sm:block lg:hidden" />
+          <HandPlus className="absolute left-1/3 top-1/2 hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 text-rosa lg:block" />
+          <HandPlus className="absolute left-2/3 top-1/2 hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 text-rosa lg:block" />
         </div>
 
         {/* Closing in a plum block, like in the manual's applications. */}

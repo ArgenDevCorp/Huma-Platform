@@ -64,11 +64,11 @@ describe("public survey flow", () => {
     expect(r).toEqual({
       status: "open",
       org: { displayName: "Acme", logoUrl: "https://cdn/org/logo.png" },
-      // Defaults while the platform flag is off: anonymous, groups of 5.
+      // Defaults when the server sends no terms: anonymous, the current minimum (3).
       campaign: {
         name: "Clima",
         closesAt: "2026-12-20T00:00:00Z",
-        minGroup: 5,
+        minGroup: 3,
         identityMode: "anonymous",
         identityFields: [],
       },
@@ -200,7 +200,7 @@ describe("survey launch", () => {
       eligible: 7,
       excludedNoEmail: 2,
       warning: null,
-      minGroup: 5,
+      minGroup: 3,
     });
   });
 
@@ -254,7 +254,7 @@ describe("survey launch", () => {
   });
 
   it("refuses small audiences and a missing secret before writing", async () => {
-    const small = fakeCtx(() => ({ eligible: eligible(4), excludedNoEmail: 0 }));
+    const small = fakeCtx(() => ({ eligible: eligible(2), excludedNoEmail: 0 }));
     await expect(launchSurvey(small.ctx, launchInput, okLink)).rejects.toThrow(
       "audience_too_small",
     );
@@ -309,7 +309,7 @@ describe("survey mails", () => {
       });
       expect(out.subject).not.toMatch(/[\r\n]/);
       expect(out.subject).toContain("Clima Bcc: x");
-      expect(out.text).toContain("grupos de 5 personas o más");
+      expect(out.text).toContain("grupos de 3 personas o más");
       expect(out.text).toContain("20 de diciembre de 2026");
       expect(out.html).toContain('href="https://app.example/s/x"');
       expect(out.html).not.toContain("<b>");

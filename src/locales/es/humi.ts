@@ -422,7 +422,7 @@ export default {
             s1: 'En Encuestas tocá "Ver" en una encuesta, o mirá la sección de resultados.',
             s2: "Ves participación por área, indicadores, evolución y un plan de acción sugerido.",
             s2Real:
-              "Los resultados aparecen cuando la campaña cierra: indicadores, cortes por área, sede o antigüedad, comentarios y un plan de acción sugerido. Grupos de menos de 5 respuestas no se muestran.",
+              "Los resultados aparecen cuando la campaña cierra: indicadores, cortes por área, sede o antigüedad, comentarios y un plan de acción sugerido. Grupos de menos de 3 respuestas no se muestran.",
           },
           tip: "Por ahora los resultados de clima son datos de ejemplo.",
           tipReal:

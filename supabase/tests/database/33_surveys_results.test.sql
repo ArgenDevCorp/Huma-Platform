@@ -120,13 +120,15 @@ create or replace function pg_temp.payload(audience jsonb, name text default 'Pu
     'audience', audience, 'opensAt', opens, 'closesAt', closes, 'reminderOffsetsDays', jsonb_build_array(3)));
 $$;
 
--- Direct campaign row (as the test owner) for result tests.
+-- Direct campaign row (as the test owner) for result tests. These rows freeze the B5 minimum of 5,
+-- like the campaigns launched before the survey_privacy_v2 flag was turned on: the suppression rules
+-- below are written for 5. The current minimum of 3 is covered in notes_survey_privacy.test.sql.
 create or replace function pg_temp.campaign(id uuid, status public.survey_status default 'closed',
   org uuid default '10000000-0000-0000-0000-000000000001') returns void language sql as $$
   insert into public.survey_campaigns (id, organization_id, name, category_key, audience, questions, status, opens_at,
-    closes_at, closed_at)
+    closes_at, closed_at, min_group)
   values (id, org, 'C ' || left(id::text, 8), 'pulse', '{"type": "all"}', pg_temp.qs(), status, now() - interval '5 days',
-    now() + interval '5 days', case when status = 'open' then null else now() end);
+    now() + interval '5 days', case when status = 'open' then null else now() end, 5);
 $$;
 
 -- n synthetic responses in a department (optional answers controlled by flags).

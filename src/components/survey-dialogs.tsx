@@ -436,7 +436,7 @@ export function LaunchSurveyDialog({
   const [closesOn, setClosesOn] = useState(addDays(today, 14));
   const [reminders, setReminders] = useState<number[]>([3]);
   const [counts, setCounts] = useState<SurveyLaunchPreview | null>(null);
-  // Identified surveys only appear when the platform flag allows them (off until legal review).
+  // Identified surveys only appear when the platform flag allows them (on since 20270207000000).
   const features = useSurveyFeatures(!!template);
   const identifiedAvailable = features.data?.identifiedAvailable === true;
   const [identity, setIdentity] = useState<SurveyIdentity>(ANONYMOUS);

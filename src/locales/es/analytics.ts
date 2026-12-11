@@ -303,7 +303,7 @@ export default {
     vsPrevious: "Vs. edición anterior",
     noPrevious: "Sin edición anterior",
     favByArea: "Favorabilidad por área",
-    favByAreaSubtitle: "% de respuestas 4 o 5 · áreas con 5 respuestas o más",
+    favByAreaSubtitle: "% de respuestas 4 o 5 · áreas con 3 respuestas o más",
     favEvolution: "Evolución de favorabilidad",
     favEvolutionSubtitle: "Encuestas de clima y pulsos de toda la empresa",
     fav: "Favorabilidad",
@@ -380,15 +380,15 @@ export default {
   climateLive: {
     favHint: "Respuestas 4 o 5 sobre el total, en preguntas de escala.",
     enpsHint: "% de 9–10 menos % de 0–6.",
-    enpsMissing: "La encuesta no tiene pregunta de eNPS o tuvo menos de 5 respuestas.",
+    enpsMissing: "La encuesta no tiene pregunta de eNPS o tuvo menos de 3 respuestas.",
     responses: "Respuestas",
-    responsesHint: "Solo se muestran grupos con 5 respuestas o más.",
+    responsesHint: "Solo se muestran grupos con 3 respuestas o más.",
     hiddenGroups_one:
-      "{count} área queda oculta por tener menos de 5 respuestas (o para que no se deduzca restando del total).",
+      "{count} área queda oculta por tener menos de 3 respuestas (o para que no se deduzca restando del total).",
     hiddenGroups_other:
-      "{count} áreas quedan ocultas por tener menos de 5 respuestas (o para que no se deduzcan restando del total).",
+      "{count} áreas quedan ocultas por tener menos de 3 respuestas (o para que no se deduzcan restando del total).",
     noData:
-      "Todavía no hay una encuesta de clima cerrada para toda la empresa con 5 respuestas o más.",
+      "Todavía no hay una encuesta de clima cerrada para toda la empresa con 3 respuestas o más.",
     forbidden: "Para ver el clima necesitás permiso de lectura en Encuestas.",
     loading: "Cargando resultados de clima…",
     error: "No pudimos cargar los resultados de clima.",
@@ -484,17 +484,17 @@ export default {
     funnel:
       "Estimación según los días desde el ingreso de cada persona del período: registro y bienvenida son todos los ingresos; documentación, 3 días o más; kit, 5 o más; contrato, 7 o más; onboarding completado, 30 o más. La encuesta de primer mes (si hay datos) son los que tienen 35 días o más × la participación real de esa encuesta.",
     climateTurnover:
-      "Cada punto es un área: favorabilidad en la última encuesta de clima (áreas con 5 respuestas o más) contra su rotación anualizada de los últimos 12 meses. La correlación es de Pearson y necesita 4 áreas o más.",
+      "Cada punto es un área: favorabilidad en la última encuesta de clima (áreas con 3 respuestas o más) contra su rotación anualizada de los últimos 12 meses. La correlación es de Pearson y necesita 4 áreas o más.",
     climateParticipation: "Respuestas ÷ personas invitadas a la última encuesta de clima cerrada.",
     climateResponses: "Respuestas de la última encuesta de clima cerrada para toda la empresa.",
     climateFav:
       "Respuestas 4 o 5 sobre el total, en las preguntas de escala de la última encuesta de clima cerrada. En las afirmaciones redactadas en negativo la escala se invierte: 1 o 2 es favorable.",
     climateEnps:
-      "% de respuestas 9–10 menos % de respuestas 0–6 en la pregunta de recomendación. Necesita 5 respuestas o más.",
+      "% de respuestas 9–10 menos % de respuestas 0–6 en la pregunta de recomendación. Necesita 3 respuestas o más.",
     favByArea:
-      "Favorabilidad de cada área en la última encuesta de clima. Solo áreas con 5 respuestas o más.",
+      "Favorabilidad de cada área en la última encuesta de clima. Solo áreas con 3 respuestas o más.",
     favByDimension:
       "Favorabilidad de cada dimensión de la encuesta: respuestas 4 o 5 sobre el total (1 o 2 en las afirmaciones redactadas en negativo).",
-    heatmap: "Favorabilidad de cada área en cada dimensión. Solo grupos con 5 respuestas o más.",
+    heatmap: "Favorabilidad de cada área en cada dimensión. Solo grupos con 3 respuestas o más.",
   },
 };

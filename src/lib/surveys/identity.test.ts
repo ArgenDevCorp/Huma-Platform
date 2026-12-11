@@ -49,6 +49,8 @@ describe("survey identity", () => {
 
   it("falls back to the default minimum", () => {
     expect(parseMinGroup(3)).toBe(3);
+    // Same value as private.survey_min_group() with survey_privacy_v2 on (20270207000000).
+    expect(DEFAULT_MIN_GROUP).toBe(3);
     expect(parseMinGroup(5)).toBe(5);
     expect(parseMinGroup(2)).toBe(DEFAULT_MIN_GROUP);
     expect(parseMinGroup("x")).toBe(DEFAULT_MIN_GROUP);

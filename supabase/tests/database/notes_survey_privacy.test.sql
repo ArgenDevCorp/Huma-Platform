@@ -1,4 +1,5 @@
--- Surveys behind the survey_privacy_v2 platform flag: single minimum (5 off / 3 on) frozen per
+-- Surveys behind the survey_privacy_v2 platform flag (on since 20270207000000; the test turns it
+-- off to keep covering the off branch): single minimum (5 off / 3 on) frozen per
 -- campaign, identified campaigns (launch, disclosure on resolve, respondent snapshot on submit,
 -- mail params, individual read) refused while the flag is off. Permission denial, organization
 -- scoping and audit_log.
@@ -116,13 +117,21 @@ create or replace function pg_temp.audits(act text) returns int language sql sec
   where organization_id = '10000000-0000-0000-0000-000000000001' and action = act;
 $$;
 
-select plan(46);
+select plan(48);
 
 -- ---------------------------------------------------------------------------------------------
--- 1. Flag off (as shipped): minimum 5, identified unavailable.
+-- 1. The flag ships on (20270207000000, owner decision): minimum 3 and identified surveys. The
+--    off branch (5, identified refused) stays covered: an operator can still turn it off.
 -- ---------------------------------------------------------------------------------------------
-select is((select enabled from private.platform_flags where key = 'survey_privacy_v2'), false,
-  'the survey_privacy_v2 flag ships off');
+select is((select enabled from private.platform_flags where key = 'survey_privacy_v2'), true,
+  'the survey_privacy_v2 flag ships on');
+select is((select column_default from information_schema.columns
+           where table_schema = 'public' and table_name = 'survey_campaigns' and column_name = 'min_group'),
+  '3', 'the min_group column default matches the single minimum (3)');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select is(public.survey_features('10000000-0000-0000-0000-000000000001'),
+  '{"identifiedAvailable": true, "minGroup": 3}'::jsonb, 'features as shipped: minimum 3, identified');
+select pg_temp.flag(false);
 select ok(not has_table_privilege('authenticated', 'private.platform_flags', 'select')
           and not has_table_privilege('authenticated', 'private.platform_flags', 'update')
           and not has_table_privilege('service_role', 'private.platform_flags', 'update'),

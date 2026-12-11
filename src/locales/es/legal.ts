@@ -30,11 +30,9 @@ export default {
       employeesText:
         ", según lo que cargue la empresa: datos laborales (puesto, área, fecha de ingreso, modalidad), datos personales (documento, fecha de nacimiento, nacionalidad, contacto), contactos de emergencia y documentación del legajo.",
       surveysLabel: "Respuestas a encuestas",
+      // Decisión del dueño (2026-12-11), sin revisión de abogado: anónimas e identificadas, mínimo 3.
       surveysText:
-        ", que se muestran agrupadas y nunca por persona en grupos de menos de 5 respuestas.",
-      // DRAFT_LEGAL: pendiente de revisión legal (B5).
-      surveysTextDraft:
-        " (BORRADOR — pendiente de revisión legal): se guardan sin identidad de quién respondió. De cada respuesta solo queda el día, el área, la sede y una banda de antigüedad (menos de 1 año, 1 a 3, más de 3); los comentarios se muestran sin ningún atributo.",
+        ", que en las encuestas anónimas se muestran siempre de forma agrupada y nunca de manera individual. Cuando un grupo tiene menos de 3 respuestas, sus resultados no se muestran por separado y se suman al total de la empresa. En las encuestas identificadas, cada respuesta se guarda además con el nombre, el puesto y/o el equipo de la persona, y eso se le avisa con claridad antes de responder (ver sección 4).",
       contactsLabel: "De quienes nos contactan",
       contactsText: "desde la web: nombre, mail, empresa, país y la información del formulario.",
     },
@@ -46,37 +44,42 @@ export default {
       improve: "Mejorar la plataforma con información agregada y anonimizada.",
       noSale: "No vendemos datos personales ni los usamos para publicidad de terceros.",
     },
-    // B5 (T7): new section, shown only while the draft is under review (see privacy.tsx).
-    // DRAFT_LEGAL: pendiente de revisión legal (B5).
-    surveysAnonymityDraft: {
-      heading: "Encuestas y anonimato (BORRADOR — pendiente de revisión legal)",
-      companySees:
-        "Qué ve la empresa: solo resultados agregados de grupos de 5 respuestas o más, un corte por vez (área, sede o antigüedad, sin cruzarlos) y recién cuando la campaña cierra. Los comentarios se muestran sin datos de quién los escribió y en orden aleatorio.",
-      companyDoesNotSee:
-        "Qué no ve: quién respondió qué. HUMA no guarda el vínculo entre la persona invitada y su respuesta, y nadie de la empresa (ni sus administradores) puede leer respuestas individuales.",
-      limit:
+    // Decisión del dueño (2026-12-11), sin revisión de abogado (docs/plan/PENDIENTES-USUARIO.md).
+    surveys: {
+      heading: "4. Encuestas anónimas e identificadas",
+      types:
+        "Cada encuesta es anónima o identificada. La empresa elige el tipo al lanzarla y no puede cambiarlo después. La persona invitada ve de qué tipo es antes de responder, en el mail de invitación y arriba del formulario. Las encuestas automáticas de ingreso y de salida son siempre anónimas.",
+      anonymousSees:
+        "Encuestas anónimas, qué ve la empresa: solo resultados agrupados, nunca respuestas individuales, un corte por vez (área, sede o antigüedad, sin cruzarlos) y recién cuando la campaña cierra. Cuando un grupo tiene menos de 3 respuestas, sus resultados no se muestran por separado y se suman al total de la empresa. Los comentarios se muestran sin datos de quién los escribió y en orden aleatorio.",
+      anonymousDoesNotSee:
+        "Encuestas anónimas, qué no ve: quién respondió qué. La respuesta se guarda sin nombre ni mail, solo con el día, el área, la sede y una banda de antigüedad (menos de 1 año, 1 a 3, más de 3). HUMA no guarda el vínculo entre la persona invitada y su respuesta, y nadie de la empresa (ni sus administradores) puede leer respuestas individuales.",
+      anonymousLimit:
         "Límite: la empresa sí sabe a quién invitó y a quién le mandamos recordatorios porque todavía no había respondido. La invitación y la respuesta se registran en el mismo momento, por lo que HUMA no garantiza el anonimato frente a un análisis forense de la base de datos.",
+      identified:
+        "Encuestas identificadas: cada respuesta se guarda con los datos de la persona que la empresa eligió al lanzarla (nombre, puesto y/o equipo). Antes de responder, la persona ve un aviso destacado de que la encuesta no es anónima y de qué datos se comparten. Las respuestas individuales con esos datos solo las ven las personas de la empresa con permiso de edición en Encuestas (por ejemplo, RR.HH.), recién cuando la campaña cierra, y cada consulta queda registrada. Los resultados agrupados siguen la misma regla de 3 respuestas. Responder es voluntario.",
+      previous:
+        "Las encuestas lanzadas antes del 11/12/2026 conservan las condiciones con las que se lanzaron: son anónimas y sus grupos necesitan 5 respuestas o más.",
       roles:
         "La empresa cliente es la responsable del tratamiento de estas respuestas y HUMA actúa como encargada, según la Ley 25.326.",
       retention:
         "Las respuestas se conservan mientras la empresa sea cliente y se eliminan junto con sus datos al darse de baja. Las invitaciones se conservan para no invitar dos veces a la misma persona.",
     },
     sharing: {
-      heading: "4. Con quién los compartimos",
+      heading: "5. Con quién los compartimos",
       body: "Solo con proveedores que necesitamos para operar (por ejemplo, alojamiento en la nube y envío de mails), bajo acuerdos de confidencialidad, o cuando lo exija una autoridad competente. Si algún proveedor está fuera de Argentina, exigimos niveles de protección adecuados.",
     },
     retention: {
-      heading: "5. Cuánto tiempo los guardamos",
+      heading: "6. Cuánto tiempo los guardamos",
       body: "Mientras la empresa mantenga su cuenta activa. Al finalizar el servicio, la empresa puede exportar su información; después la eliminamos dentro de los 90 días, salvo lo que debamos conservar por obligación legal.",
     },
     rights: {
-      heading: "6. Tus derechos",
+      heading: "7. Tus derechos",
       body: "Según la Ley 25.326 de Protección de Datos Personales, podés pedir acceso, rectificación, actualización o supresión de tus datos. Si sos colaborador de una empresa cliente, te recomendamos hacerlo primero con tu empresa; también podés escribirnos a",
       authority:
         "La Agencia de Acceso a la Información Pública, como órgano de control de la Ley 25.326, atiende denuncias y reclamos relacionados con el incumplimiento de las normas sobre protección de datos personales.",
     },
     changes: {
-      heading: "7. Cambios",
+      heading: "8. Cambios",
       body: "Si cambiamos esta política, actualizamos la fecha de arriba y avisamos a las empresas clientes con anticipación cuando el cambio sea importante.",
     },
   },
