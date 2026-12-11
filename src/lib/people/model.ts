@@ -18,6 +18,8 @@ export type PayrollPerson = Employee & {
   fileNumber: string;
   stage: EmployeeStage;
   departmentId: string;
+  /** Work location (null = none); the calendar filters people events by it. */
+  locationId: string | null;
   managerId: string | null;
   personalEmail: string;
   exitDate: string;
@@ -65,6 +67,7 @@ export function toPayrollPerson(row: RosterRow, today: string): PayrollPerson {
     fileNumber: formatFileNumber(row.fileNumber),
     stage: row.stage,
     departmentId: row.departmentId,
+    locationId: row.locationId ?? null,
     managerId: row.managerId,
     personalEmail: row.personalEmail ?? "",
     exitDate: row.exitDate ?? "",

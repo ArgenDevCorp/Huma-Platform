@@ -307,6 +307,27 @@ export async function listCalendarHolidays(
   return { holidays: calendarHolidays({ entries, settings, locations, agreementDays }) };
 }
 
+/** Two upper-case letters, or null (the calendar shows its flag). */
+function normalizeCountry(code: string | null | undefined): string | null {
+  const c = (code ?? "").trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(c) ? c : null;
+}
+
+/**
+ * Country of a catalog / company day: the entry's country (or its subdivision's prefix), the
+ * location's region for a company day of one location, otherwise the company default.
+ */
+function holidayCountry(
+  e: HolidayEntry,
+  locations: readonly { id: string; region: Region }[],
+  defaultRegion: Region,
+): string | null {
+  const own = normalizeCountry(e.countryCode) ?? normalizeCountry(e.subdivisionCode?.slice(0, 2));
+  if (own) return own;
+  const loc = e.locationId ? locations.find((l) => l.id === e.locationId) : undefined;
+  return normalizeCountry(loc?.region.countryCode ?? defaultRegion.countryCode);
+}
+
 /** Pure part of `listCalendarHolidays` (tested). */
 export function calendarHolidays(input: {
   entries: readonly HolidayEntry[];
@@ -337,6 +358,7 @@ export function calendarHolidays(input: {
       status: e.status,
       locationIds: everyone ? null : ids,
       appliesWithoutLocation: withoutLocation,
+      countryCode: holidayCountry(e, input.locations, defaultRegion),
     });
   }
   for (const r of input.agreementDays) {
@@ -349,13 +371,14 @@ export function calendarHolidays(input: {
       status: "confirmed",
       locationIds: null,
       appliesWithoutLocation: true,
+      countryCode: normalizeCountry(defaultRegion.countryCode),
     });
   }
-  // One row per (date, name, scope), merging locations: the same day may exist in several
+  // One row per (date, name, scope, country), merging locations: the same day may exist in several
   // agreements or in several subdivisions (e.g. 10/11/2026 in CABA and in Córdoba).
   const merged = new Map<string, CalendarHoliday>();
   for (const h of out) {
-    const k = `${h.date}|${h.scope}|${h.name}`;
+    const k = `${h.date}|${h.scope}|${h.name}|${h.countryCode ?? ""}`;
     const prev = merged.get(k);
     if (!prev) {
       merged.set(k, h);

@@ -130,5 +130,15 @@ export default {
     provisional: "provisional",
     agreement: "union",
     withoutLocation: "no location",
+    countryFlag: "Holiday in {country}",
+  },
+  filters: {
+    location: "Filter by location",
+    clear: "Clear filters",
+    hintAll: "Showing every category. Tap one or more to see only those.",
+    hintSome_one: "Showing {count} category. Tap it again to remove it.",
+    hintSome_other: "Showing {count} categories. Tap one again to remove it.",
+    locationNote:
+      "By location: holidays where they apply, plus birthdays, hires, exits and absences of the people at that location. Company events and key dates always show.",
   },
 };
