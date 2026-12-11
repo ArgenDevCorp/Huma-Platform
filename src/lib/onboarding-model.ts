@@ -14,6 +14,18 @@ export function validIsoDate(value: string): boolean {
 export function validTask(task: { title: string; area: string; due: string }) {
   return Boolean(task.title.trim() && task.area.trim() && validIsoDate(task.due));
 }
+/**
+ * Who is shown as responsible of a step. A step assigned to the referente (buddy) shows that
+ * hire's live referente, resolved per person; without one, "Referente (sin asignar)". The stored
+ * owner (area / person) is kept untouched, so unassigning the step shows it again.
+ */
+export function stepResponsible(
+  step: Pick<OnbStep, "owner" | "assignee">,
+  buddyName: string | null | undefined,
+): string {
+  if (step.assignee !== "buddy") return step.owner;
+  return buddyName?.trim() || translate("onboarding.buddy.unassignedResponsible");
+}
 export function markStepDone(phases: OnbPhase[], stepId: number): OnbPhase[] {
   return phases.map((p) => ({
     ...p,
@@ -25,12 +37,12 @@ export function markStepDone(phases: OnbPhase[], stepId: number): OnbPhase[] {
  * row gets its own id and we store which person and step it belongs to.
  */
 export function pendingAcross(
-  people: { id: string; name: string; phases: OnbPhase[] }[],
+  people: { id: string; name: string; phases: OnbPhase[]; buddyName?: string | null }[],
   today: string,
 ) {
   return people
     .flatMap((p) =>
-      checklistPending(p.phases, p.name, today).map((task) => ({
+      checklistPending(p.phases, p.name, today, p.buddyName).map((task) => ({
         task,
         personId: p.id,
         stepId: task.id,
@@ -54,6 +66,7 @@ export function checklistPending(
   phases: OnbPhase[],
   person: string,
   today: string,
+  buddyName?: string | null,
 ): (Next7Task & { due: string; days: number })[] {
   return phases
     .flatMap((p) => p.steps)
@@ -64,7 +77,7 @@ export function checklistPending(
         id: s.id,
         title: s.title,
         person,
-        owner: s.owner,
+        owner: stepResponsible(s, buddyName),
         when:
           days <= 0
             ? days < 0
