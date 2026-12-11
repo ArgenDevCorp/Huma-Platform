@@ -356,6 +356,8 @@ export default {
       pendingLegal:
         "The proposed minimum of 3 and identified surveys are turned on once the legal texts are updated. Until then, every survey is anonymous with groups of 5.",
     },
+    identifiedReportNotice:
+      "DRAFT — pending legal review. Identified survey: each response carries {fields}. Aggregated results only show groups of {min} people or more, one cut at a time.",
     anonymityNotice:
       "DRAFT — pending legal review. Answers are anonymous: who answered what is not stored. The company only sees results of groups of {min} people or more, one cut at a time and only after the campaign closes, and comments with no data about who wrote them.",
     errors: {
@@ -363,7 +365,7 @@ export default {
       not_found: "The survey was not found.",
       invalid: "Check the survey data.",
       audience_too_small:
-        "At least 5 people with a work email are needed to launch an anonymous survey.",
+        "Not enough people with a work email to launch the survey with the current minimum group.",
       audience_changed: "The recipient list changed while launching. Try again.",
       campaign_not_open: "The campaign is no longer open.",
       lifecycle_already_open: "There is already an open continuous campaign of that type.",

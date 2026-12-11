@@ -56,6 +56,7 @@ export default {
     textPlaceholder: "Write your answer (optional)",
     charCount: "{count} / {max}",
     textWarning: "Don't include your name or anything that identifies you.",
+    textWarningIdentified: "Don't write health details or information about other people.",
   },
   // DRAFT_LEGAL: pending legal review (B5). Draft text, not approved.
   anonymity: {

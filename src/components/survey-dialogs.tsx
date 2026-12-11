@@ -46,6 +46,7 @@ import {
   ANONYMOUS,
   audienceTooSmall,
   DEFAULT_MIN_GROUP,
+  joinList,
   launchIdentity,
   type SurveyIdentity,
 } from "@/lib/surveys/identity";
@@ -423,7 +424,7 @@ export function LaunchSurveyDialog({
   onClose: () => void;
   onLaunch: (req: LaunchRequest) => void;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const catalog = useOrgCatalog();
   const preview = usePreviewSurveyAudience();
   const [name, setName] = useState("");
@@ -797,7 +798,9 @@ export function LaunchSurveyDialog({
 
           <p className="rounded-xl bg-muted/60 p-3 text-[11px] leading-relaxed text-muted-foreground">
             {sent.identityMode === "identified"
-              ? t("surveyReport.screen.launch.identifiedNotice", { fields: fieldList.join(", ") })
+              ? t("surveyReport.screen.launch.identifiedNotice", {
+                  fields: joinList(fieldList, lang),
+                })
               : t("surveyReport.screen.anonymityNotice", {
                   min: counts?.minGroup ?? features.data?.minGroup ?? DEFAULT_MIN_GROUP,
                 })}

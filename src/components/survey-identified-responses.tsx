@@ -2,13 +2,13 @@
  * Individual responses of an identified campaign (platform flag `survey_privacy_v2`). Only for
  * surveys edit; the database refuses while the flag is off and audits every read.
  */
-import { answerCell } from "@/lib/surveys/identity";
+import { answerCell, joinList } from "@/lib/surveys/identity";
 import { useIdentifiedResponses } from "@/lib/surveys/hooks";
 import { surveyErrorCode, type SurveyCampaignItem } from "@/lib/surveys/types";
 import { useT } from "@/lib/i18n";
 
 export function SurveyIdentifiedResponses({ campaign }: { campaign: SurveyCampaignItem }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const q = useIdentifiedResponses(campaign.id, campaign.identityMode === "identified");
   if (campaign.identityMode !== "identified") return null;
   const fields = campaign.identityFields.map((f) => t(`surveyReport.screen.identity.fields.${f}`));
@@ -79,7 +79,7 @@ export function SurveyIdentifiedResponses({ campaign }: { campaign: SurveyCampai
     <section className="space-y-2 rounded-2xl border border-border bg-card p-4">
       <h3 className="font-semibold">{t("surveyReport.screen.identity.reportTitle")}</h3>
       <p className="text-xs text-muted-foreground">
-        {t("surveyReport.screen.identity.reportHint", { fields: fields.join(", ") })}
+        {t("surveyReport.screen.identity.reportHint", { fields: joinList(fields, lang) })}
       </p>
       {body}
     </section>

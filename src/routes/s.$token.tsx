@@ -187,7 +187,15 @@ function OpenSurveyView({
         identityFields={survey.campaign.identityFields}
         company={survey.org.displayName}
       />
-      <SurveyForm questions={survey.questions} onSubmit={onSubmit} />
+      <SurveyForm
+        questions={survey.questions}
+        onSubmit={onSubmit}
+        textWarning={
+          survey.campaign.identityMode === "identified"
+            ? t("surveyPublic.form.textWarningIdentified")
+            : undefined
+        }
+      />
     </div>
   );
 }

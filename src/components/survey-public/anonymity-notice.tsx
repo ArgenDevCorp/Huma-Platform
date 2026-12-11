@@ -1,6 +1,6 @@
 import { ShieldCheck, UserRound } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { DEFAULT_MIN_GROUP } from "@/lib/surveys/identity";
+import { DEFAULT_MIN_GROUP, joinList } from "@/lib/surveys/identity";
 import type { SurveyIdentityField, SurveyIdentityMode } from "@/lib/surveys/types";
 
 // DRAFT_LEGAL: the texts are a draft pending legal review (docs/plan/PENDIENTES-USUARIO.md, B5).
@@ -17,7 +17,7 @@ export function AnonymityNotice({
   identityFields?: SurveyIdentityField[];
   company?: string;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   if (identityMode === "identified" && identityFields.length > 0) {
     const fields = identityFields.map((f) => t(`surveyReport.screen.identity.fields.${f}`));
     return (
@@ -33,7 +33,7 @@ export function AnonymityNotice({
           {t("surveyPublic.identified.title")}
         </h2>
         <p className="mt-2 text-muted-foreground">
-          {t("surveyPublic.identified.body", { company, fields: fields.join(", ") })}
+          {t("surveyPublic.identified.body", { company, fields: joinList(fields, lang) })}
         </p>
         <p className="mt-2 text-muted-foreground">{t("surveyPublic.identified.note")}</p>
         <p className="mt-2 text-xs italic text-muted-foreground">

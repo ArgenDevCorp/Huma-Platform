@@ -366,6 +366,8 @@ export default {
       pendingLegal:
         "El mínimo propuesto de 3 y las encuestas identificadas se activan cuando se actualicen los textos legales. Hasta entonces, todas las encuestas son anónimas con grupos de 5.",
     },
+    identifiedReportNotice:
+      "BORRADOR — pendiente de revisión legal. Encuesta identificada: cada respuesta lleva {fields}. Los resultados agrupados solo muestran grupos de {min} personas o más, un corte por vez.",
     anonymityNotice:
       "BORRADOR — pendiente de revisión legal. Las respuestas son anónimas: no se guarda quién respondió qué. La empresa solo ve resultados de grupos de {min} personas o más, un corte por vez y recién al cerrar la campaña, y los comentarios sin datos de quién los escribió.",
     errors: {
@@ -373,7 +375,7 @@ export default {
       not_found: "No se encontró la encuesta.",
       invalid: "Revisá los datos de la encuesta.",
       audience_too_small:
-        "Hacen falta al menos 5 personas con mail laboral para lanzar una encuesta anónima.",
+        "No hay suficientes personas con mail laboral para lanzar la encuesta con el grupo mínimo vigente.",
       audience_changed: "La lista de destinatarios cambió mientras se lanzaba. Probá de nuevo.",
       campaign_not_open: "La campaña ya no está abierta.",
       lifecycle_already_open: "Ya hay una campaña continua abierta de ese tipo.",

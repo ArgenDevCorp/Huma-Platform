@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  joinList,
   ANONYMOUS,
   answerCell,
   audienceTooSmall,
@@ -58,6 +59,15 @@ describe("survey identity", () => {
     expect(audienceTooSmall(4, 5)).toBe(true);
     expect(audienceTooSmall(3, 3)).toBe(false);
     expect(audienceTooSmall(2, 3)).toBe(true);
+  });
+});
+
+describe("joinList", () => {
+  it("joins fields as a readable list", () => {
+    expect(joinList([], "es")).toBe("");
+    expect(joinList(["nombre"], "es")).toBe("nombre");
+    expect(joinList(["nombre", "puesto", "equipo"], "es")).toBe("nombre, puesto y equipo");
+    expect(joinList(["name", "position"], "en")).toBe("name and position");
   });
 });
 

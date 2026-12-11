@@ -25,7 +25,13 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { SurveyAnalysis } from "@/lib/surveys/analysis";
 import { useExportSurveyCsv, useSurveyResults } from "@/lib/surveys/hooks";
-import { surveyErrorCode, type SurveyCampaignItem, type SurveyCut } from "@/lib/surveys/types";
+import {
+  surveyErrorCode,
+  type SurveyCampaignItem,
+  type SurveyCut,
+  type SurveyIdentityField,
+} from "@/lib/surveys/types";
+import { joinList } from "@/lib/surveys/identity";
 
 // Reading colors: HUMA palette tones with enough contrast on white.
 const SURVEY_COLORS = { fav: "#3A1747", neu: "#C9BFD3", unf: "#D6457F", line2: "#7254C9" };
@@ -236,6 +242,7 @@ export function SurveyReport({ campaign }: { campaign: SurveyCampaignItem }) {
         questionCount={data.analysis.questions.length}
         onDownloadCsv={download}
         downloading={exportCsv.isPending}
+        identityFields={campaign.identityMode === "identified" ? campaign.identityFields : null}
       />
       {identified}
     </div>
@@ -249,6 +256,7 @@ function ReportBody({
   questionCount,
   onDownloadCsv,
   downloading,
+  identityFields,
 }: {
   analysis: SurveyAnalysis;
   name: string;
@@ -256,6 +264,8 @@ function ReportBody({
   questionCount: number;
   onDownloadCsv: () => void;
   downloading: boolean;
+  /** Fields attached to each response when the campaign is identified, else null. */
+  identityFields: readonly SurveyIdentityField[] | null;
 }) {
   const { t, lang } = useT();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -706,7 +716,15 @@ function ReportBody({
       </section>
 
       <Card className="p-3 text-center text-[11px] text-muted-foreground">
-        {t("surveyReport.screen.anonymityNotice", { min: r.minGroup })}
+        {identityFields && identityFields.length > 0
+          ? t("surveyReport.screen.identifiedReportNotice", {
+              min: r.minGroup,
+              fields: joinList(
+                identityFields.map((f) => t(`surveyReport.screen.identity.fields.${f}`)),
+                lang,
+              ),
+            })
+          : t("surveyReport.screen.anonymityNotice", { min: r.minGroup })}
       </Card>
     </div>
   );

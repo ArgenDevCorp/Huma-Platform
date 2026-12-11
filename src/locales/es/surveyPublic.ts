@@ -56,6 +56,7 @@ export default {
     textPlaceholder: "Escribí tu respuesta (opcional)",
     charCount: "{count} / {max}",
     textWarning: "No incluyas tu nombre ni datos que te identifiquen.",
+    textWarningIdentified: "No escribas datos de salud ni de otras personas.",
   },
   // DRAFT_LEGAL: pendiente de revisión legal (B5). Texto borrador, no aprobado.
   anonymity: {

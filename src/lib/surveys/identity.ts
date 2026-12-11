@@ -18,6 +18,16 @@ export type SurveyIdentity = { mode: SurveyIdentityMode; fields: SurveyIdentityF
 export const ANONYMOUS: SurveyIdentity = { mode: "anonymous", fields: [] };
 
 /** Known fields only, once each, in the canonical order (name, position, team). */
+/** "nombre, puesto y equipo": a readable list in the UI language. */
+export function joinList(items: readonly string[], lang: string): string {
+  if (items.length < 2) return items.join("");
+  try {
+    return new Intl.ListFormat(lang, { style: "long", type: "conjunction" }).format(items);
+  } catch {
+    return items.join(", ");
+  }
+}
+
 export function normalizeIdentityFields(fields: unknown): SurveyIdentityField[] {
   if (!Array.isArray(fields)) return [];
   return SURVEY_IDENTITY_FIELDS.filter((f) => fields.includes(f));
