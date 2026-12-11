@@ -32,7 +32,7 @@ import {
   categoryLabelKey,
   dimensionLabelKey,
 } from "@/lib/surveys/dimensions";
-import { usePreviewSurveyAudience } from "@/lib/surveys/hooks";
+import { usePreviewSurveyAudience, useSurveyFeatures } from "@/lib/surveys/hooks";
 import { MAX_QUESTIONS } from "@/lib/surveys/schemas";
 import type {
   CategoryKey,
@@ -42,7 +42,13 @@ import type {
   SurveyQuestion,
   SurveyTemplateItem,
 } from "@/lib/surveys/types";
-import { MIN_GROUP } from "@/lib/surveys/analysis";
+import {
+  ANONYMOUS,
+  audienceTooSmall,
+  launchIdentity,
+  type SurveyIdentity,
+} from "@/lib/surveys/identity";
+import { SURVEY_IDENTITY_FIELDS, type SurveyIdentityField } from "@/lib/surveys/types";
 
 const NAME_MAX = 120;
 const DESCRIPTION_MAX = 500;
@@ -395,6 +401,8 @@ export type LaunchRequest = {
   opensAt: string | null;
   closesAt: string;
   reminderOffsetsDays: number[];
+  identityMode: SurveyIdentity["mode"];
+  identityFields: SurveyIdentityField[];
 };
 
 /** Launch a template: audience, dates and reminders, with the server's recipient preview. */
@@ -426,6 +434,10 @@ export function LaunchSurveyDialog({
   const [closesOn, setClosesOn] = useState(addDays(today, 14));
   const [reminders, setReminders] = useState<number[]>([3]);
   const [counts, setCounts] = useState<SurveyLaunchPreview | null>(null);
+  // Identified surveys only appear when the platform flag allows them (off until legal review).
+  const features = useSurveyFeatures(!!template);
+  const identifiedAvailable = features.data?.identifiedAvailable === true;
+  const [identity, setIdentity] = useState<SurveyIdentity>(ANONYMOUS);
 
   useEffect(() => {
     if (!template) return;
@@ -438,6 +450,7 @@ export function LaunchSurveyDialog({
     setClosesOn(addDays(today, 14));
     setReminders([3]);
     setCounts(null);
+    setIdentity(ANONYMOUS);
   }, [template, today]);
 
   const audience = useMemo<SurveyAudience | null>(() => {
@@ -480,13 +493,17 @@ export function LaunchSurveyDialog({
   const datesOk =
     dateBoundsError(opensOn, { min: today, required: false }) === null &&
     dateBoundsError(closesOn, { min: opensOn || today }) === null;
-  const tooSmall = counts !== null && counts.eligible < MIN_GROUP;
+  const tooSmall = counts !== null && audienceTooSmall(counts.eligible, counts.minGroup);
+  const identityOk = identity.mode === "anonymous" || identity.fields.length > 0;
+  const sent = launchIdentity(features.data, identity);
+  const fieldList = sent.identityFields.map((f) => t(`surveyReport.screen.identity.fields.${f}`));
   const canSubmit =
     !!audience &&
     counts !== null &&
     !tooSmall &&
     windowOk &&
     datesOk &&
+    identityOk &&
     !launching &&
     !preview.isPending;
 
@@ -538,6 +555,7 @@ export function LaunchSurveyDialog({
               opensAt,
               closesAt,
               reminderOffsetsDays: [...reminders].sort((a, b) => b - a),
+              ...sent,
             });
           }}
         >
@@ -634,7 +652,7 @@ export function LaunchSurveyDialog({
                   )}
                   {tooSmall && (
                     <p className="text-destructive">
-                      {t("surveyReport.screen.launch.tooSmall", { min: MIN_GROUP })}
+                      {t("surveyReport.screen.launch.tooSmall", { min: counts.minGroup })}
                     </p>
                   )}
                   {counts.warning === "similar_audience" && (
@@ -711,8 +729,75 @@ export function LaunchSurveyDialog({
             )}
           </fieldset>
 
+          {identifiedAvailable && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">
+                {t("surveyReport.screen.launch.identityTitle")}
+              </legend>
+              {(["anonymous", "identified"] as const).map((mode) => (
+                <label key={mode} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="ls-identity"
+                    className="mt-1"
+                    checked={identity.mode === mode}
+                    onChange={() => setIdentity((cur) => ({ ...cur, mode }))}
+                  />
+                  <span>
+                    <span className="font-medium">
+                      {t(
+                        mode === "anonymous"
+                          ? "surveyReport.screen.launch.identityAnonymous"
+                          : "surveyReport.screen.launch.identityIdentified",
+                      )}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t(
+                        mode === "anonymous"
+                          ? "surveyReport.screen.launch.identityAnonymousHint"
+                          : "surveyReport.screen.launch.identityIdentifiedHint",
+                      )}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              {identity.mode === "identified" && (
+                <div className="ml-6 space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    {t("surveyReport.screen.launch.identityFieldsLabel")}
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    {SURVEY_IDENTITY_FIELDS.map((f) => (
+                      <label key={f} className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={identity.fields.includes(f)}
+                          onCheckedChange={() =>
+                            setIdentity((cur) => ({
+                              ...cur,
+                              fields: cur.fields.includes(f)
+                                ? cur.fields.filter((x) => x !== f)
+                                : [...cur.fields, f],
+                            }))
+                          }
+                        />
+                        {t(`surveyReport.screen.identity.fields.${f}`)}
+                      </label>
+                    ))}
+                  </div>
+                  {!identityOk && (
+                    <p className="text-xs text-destructive">
+                      {t("surveyReport.screen.launch.identityNoFields")}
+                    </p>
+                  )}
+                </div>
+              )}
+            </fieldset>
+          )}
+
           <p className="rounded-xl bg-muted/60 p-3 text-[11px] leading-relaxed text-muted-foreground">
-            {t("surveyReport.screen.anonymityNotice")}
+            {sent.identityMode === "identified"
+              ? t("surveyReport.screen.launch.identifiedNotice", { fields: fieldList.join(", ") })
+              : t("surveyReport.screen.anonymityNotice")}
           </p>
 
           <DialogFooter>

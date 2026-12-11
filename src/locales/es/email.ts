@@ -148,7 +148,11 @@ export default {
     body: "{company} te invita a responder la encuesta «{campaign}». Te lleva pocos minutos.",
     // DRAFT_LEGAL: pendiente de revisión legal (B5).
     anonymity:
-      "Tus respuestas son anónimas: no guardamos quién respondió qué. {company} solo ve resultados de grupos de 5 personas o más.",
+      "Tus respuestas son anónimas: no guardamos quién respondió qué. {company} solo ve resultados de grupos de {min} personas o más.",
+    // DRAFT_LEGAL: encuestas identificadas (flag de plataforma apagado hasta la revisión legal).
+    identified:
+      "Esta encuesta no es anónima: cada respuesta se guarda con tu {fields}. La ven las personas de {company} con permiso de edición en Encuestas, cuando la campaña cierra.",
+    identifiedFields: { name: "nombre", position: "puesto", team: "equipo" },
     cta: "Responder la encuesta",
     closes: "El link es personal y se puede usar una sola vez, hasta el {date}. No lo compartas.",
     noClose: "El link es personal y se puede usar una sola vez. No lo compartas.",

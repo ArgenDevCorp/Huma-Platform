@@ -6,6 +6,7 @@
  */
 import enEmail from "@/locales/en/email";
 import esEmail from "@/locales/es/email";
+import { parseIdentity, parseMinGroup } from "@/lib/surveys/identity";
 import type { RenderContext } from "./context";
 import { leaderAlertParts } from "./leader-alert-render";
 import {
@@ -291,7 +292,21 @@ function systemParts(
         lang,
         tz,
       );
-      const anonymity = interpolate(c.surveyInvitation.anonymity, { company });
+      // Identified campaigns (platform flag) never get the anonymity promise.
+      const identity = parseIdentity(
+        Array.isArray(ctx.params.identityFields) ? "identified" : "anonymous",
+        ctx.params.identityFields,
+      );
+      const anonymity =
+        identity.mode === "identified"
+          ? interpolate(c.surveyInvitation.identified, {
+              company,
+              fields: identity.fields.map((f) => c.surveyInvitation.identifiedFields[f]).join(", "),
+            })
+          : interpolate(c.surveyInvitation.anonymity, {
+              company,
+              min: String(parseMinGroup(ctx.params.minGroup)),
+            });
       if (ctx.kind === "survey_reminder") {
         return {
           subject: interpolate(c.surveyReminder.subject, { company, campaign }),

@@ -19,9 +19,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { HumaIsotype } from "@/components/huma-logo";
+import { SurveyIdentifiedResponses } from "@/components/survey-identified-responses";
+import { useModuleAccess } from "@/lib/people/hooks";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { MIN_GROUP, type SurveyAnalysis } from "@/lib/surveys/analysis";
+import type { SurveyAnalysis } from "@/lib/surveys/analysis";
 import { useExportSurveyCsv, useSurveyResults } from "@/lib/surveys/hooks";
 import { surveyErrorCode, type SurveyCampaignItem, type SurveyCut } from "@/lib/surveys/types";
 
@@ -138,6 +140,12 @@ function Notice({ children }: { children: React.ReactNode }) {
  */
 export function SurveyReport({ campaign }: { campaign: SurveyCampaignItem }) {
   const { t } = useT();
+  // Identified campaigns (platform flag): individual responses for surveys edit only.
+  const access = useModuleAccess();
+  const identified =
+    campaign.identityMode === "identified" && access.surveys === "edit" ? (
+      <SurveyIdentifiedResponses campaign={campaign} />
+    ) : null;
   const [cut, setCut] = useState<SurveyCut>("none");
   const isLifecycle = campaign.kind !== "one_off";
   const [period, setPeriod] = useState<string | null>(campaign.periods[0] ?? null);
@@ -204,6 +212,7 @@ export function SurveyReport({ campaign }: { campaign: SurveyCampaignItem }) {
             ? t("surveyReport.screen.report.notClosed")
             : t("surveyReport.screen.report.insufficient", { min: data.minGroup })}
         </Notice>
+        {identified}
       </div>
     );
   }
@@ -228,6 +237,7 @@ export function SurveyReport({ campaign }: { campaign: SurveyCampaignItem }) {
         onDownloadCsv={download}
         downloading={exportCsv.isPending}
       />
+      {identified}
     </div>
   );
 }
@@ -367,7 +377,7 @@ function ReportBody({
             <Notice>
               {t("surveyReport.screen.report.hiddenGroups", {
                 count: r.hiddenGroups,
-                min: MIN_GROUP,
+                min: r.minGroup,
               })}
             </Notice>
           )}
@@ -375,7 +385,7 @@ function ReportBody({
             <Notice>
               {t("surveyReport.screen.report.suppressedQuestions", {
                 count: hiddenQuestions,
-                min: MIN_GROUP,
+                min: r.minGroup,
               })}
             </Notice>
           )}
@@ -575,7 +585,7 @@ function ReportBody({
       {r.cut !== "none" && shownGroups.length > 0 && (
         <Section
           title={t("surveyReport.screen.report.groupsTitle")}
-          hint={t("surveyReport.screen.report.groupsHint", { min: MIN_GROUP })}
+          hint={t("surveyReport.screen.report.groupsHint", { min: r.minGroup })}
         >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] border-separate border-spacing-1 text-xs">
@@ -632,7 +642,7 @@ function ReportBody({
       {r.comments.length > 0 && (
         <Section
           title={t("surveyReport.commentsSection.title")}
-          hint={t("surveyReport.screen.report.commentsHint", { min: MIN_GROUP })}
+          hint={t("surveyReport.screen.report.commentsHint", { min: r.minGroup })}
         >
           <div className="grid gap-4 md:grid-cols-2">
             {r.comments.map((c) => (

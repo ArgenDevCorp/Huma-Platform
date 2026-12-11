@@ -60,9 +60,15 @@ export default {
   // DRAFT_LEGAL: pendiente de revisión legal (B5). Texto borrador, no aprobado.
   anonymity: {
     title: "Tu respuesta es anónima",
-    body: "No guardamos quién respondió qué: la respuesta se guarda sin tu nombre ni tu mail, solo con el día, tu área, tu sede y un rango de antigüedad. Tu empresa ve únicamente resultados agrupados de 5 personas o más, y los comentarios sin ningún dato tuyo. Tu empresa sí sabe a quién invitó y si ya respondiste, para no mandarte recordatorios.",
+    body: "No guardamos quién respondió qué: la respuesta se guarda sin tu nombre ni tu mail, solo con el día, tu área, tu sede y un rango de antigüedad. Tu empresa ve únicamente resultados agrupados de {min} personas o más, y los comentarios sin ningún dato tuyo. Tu empresa sí sabe a quién invitó y si ya respondiste, para no mandarte recordatorios.",
     limit:
       "HUMA no guarda el vínculo entre tu invitación y tu respuesta, pero no puede garantizar el anonimato frente a un análisis técnico forense de la base de datos.",
     draft: "Texto en revisión legal.",
+  },
+  // DRAFT_LEGAL: encuestas identificadas (flag de plataforma apagado hasta la revisión legal).
+  identified: {
+    title: "Esta encuesta no es anónima",
+    body: "{company} eligió una encuesta identificada: cada respuesta se guarda con tu {fields}. La ven las personas de {company} con permiso de edición en Encuestas, recién cuando la campaña cierra. Responder es voluntario.",
+    note: "No escribas datos de salud ni de otras personas.",
   },
 };

@@ -6,6 +6,7 @@
  * translator is a parameter), so it runs in a server function and in unit tests.
  */
 import { ACTION_KEYS, dimensionLabelKey, isDimensionKey } from "./dimensions";
+import { DEFAULT_MIN_GROUP, parseMinGroup } from "./identity";
 import type {
   AggregatedQuestion,
   AggregatedResults,
@@ -16,7 +17,8 @@ import type {
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
-export const MIN_GROUP = 5;
+/** Kept for callers without a campaign at hand; reports use `minGroup` from the results. */
+export const MIN_GROUP = DEFAULT_MIN_GROUP;
 
 export type Favorability = { fav: number; neu: number; unf: number; mean: number; n: number };
 export type QuestionResult = Favorability & {
@@ -148,6 +150,7 @@ function npsOf(dist: Distribution | undefined) {
 /** Whole report from the aggregated results of a closed campaign (or lifecycle quarter). */
 export function analyzeAggregated(input: AnalysisInput, t: Translate) {
   const { results, questions, categoryKey } = input;
+  const minGroup = parseMinGroup(results.minGroup);
   const dimName = (key: string) => t(dimensionLabelKey(isDimensionKey(key) ? key : "general"));
   const aggById = new Map(results.questions.map((q) => [q.id, q]));
   const scale = scaleQuestions(results, questions);
@@ -392,7 +395,7 @@ export function analyzeAggregated(input: AnalysisInput, t: Translate) {
   }
   if (participation !== null) {
     const lowPart = groups
-      .filter((g) => g.participation !== null && (g.invited ?? 0) >= MIN_GROUP)
+      .filter((g) => g.participation !== null && (g.invited ?? 0) >= minGroup)
       .sort((a, b) => (a.participation ?? 0) - (b.participation ?? 0))[0];
     if (lowPart && participation - (lowPart.participation ?? 0) >= 12) {
       insights.push(
@@ -486,6 +489,7 @@ export function analyzeAggregated(input: AnalysisInput, t: Translate) {
 
   return {
     responses: results.n,
+    minGroup,
     invited,
     participation,
     cut,

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SurveyLifecycleSection } from "@/components/settings/survey-lifecycle-section";
+import { SurveyPrivacySection } from "@/components/settings/survey-privacy-section";
 import {
   SettingsGroupGate,
   SettingsPage,
@@ -32,6 +33,9 @@ function SurveysSettings() {
             description={t("surveyReport.screen.lifecycle.hint")}
           >
             <SurveyLifecycleSection canEdit={s.surveysLifecycle.edit} />
+          </SettingsSection>
+          <SettingsSection id="privacy" title={t("surveyReport.screen.privacy.title")}>
+            <SurveyPrivacySection />
           </SettingsSection>
         </SettingsPage>
       )}

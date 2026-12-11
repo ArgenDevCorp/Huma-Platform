@@ -264,6 +264,16 @@ export default {
         "Los mails salen en los próximos minutos. Se puede responder hasta el {date}.",
       submit: "Lanzar campaña",
       submitting: "Lanzando…",
+      identityTitle: "Privacidad de las respuestas",
+      identityAnonymous: "Anónima (recomendada)",
+      identityAnonymousHint: "No se guarda quién respondió qué. Solo se ven resultados agrupados.",
+      identityIdentified: "Identificada",
+      identityIdentifiedHint:
+        "Cada respuesta lleva los datos que elijas. Las personas lo ven claramente antes de responder.",
+      identityFieldsLabel: "Datos que se adjuntan a cada respuesta",
+      identityNoFields: "Elegí al menos un dato o dejala anónima.",
+      identifiedNotice:
+        "Encuesta identificada: cada respuesta va a llevar {fields}. Lo ven quienes tienen permiso de edición en Encuestas, recién cuando la campaña cierra.",
     },
     campaigns: {
       title: "Campañas",
@@ -332,6 +342,30 @@ export default {
       saved: "Preferencia guardada",
     },
     // DRAFT_LEGAL: pendiente de revisión legal (B5).
+    identity: {
+      fields: { name: "nombre", position: "puesto", team: "equipo" },
+      badge: "Identificada",
+      reportTitle: "Respuestas identificadas",
+      reportHint:
+        "Cada respuesta con los datos que la persona vio antes de responder: {fields}. Cada consulta queda registrada en la auditoría.",
+      reportNotClosed: "Las respuestas identificadas se ven cuando la campaña cierra.",
+      reportUnavailable:
+        "Las encuestas identificadas están desactivadas hasta que se actualicen los textos legales.",
+      reportEmpty: "Todavía no hay respuestas.",
+      respondent: "Persona",
+      noAnswer: "—",
+      yes: "Sí",
+      no: "No",
+    },
+    privacy: {
+      title: "Privacidad de los resultados",
+      minGroup: "Tamaño mínimo de grupo: {min} respuestas.",
+      minGroupHint:
+        "Los grupos con menos respuestas no se muestran por separado y se suman al total de la empresa. Cada campaña conserva el mínimo vigente cuando se lanzó.",
+      identifiedOn: "Las encuestas identificadas están disponibles al lanzar una campaña.",
+      pendingLegal:
+        "El mínimo propuesto de 3 y las encuestas identificadas se activan cuando se actualicen los textos legales. Hasta entonces, todas las encuestas son anónimas con grupos de 5.",
+    },
     anonymityNotice:
       "BORRADOR — pendiente de revisión legal. Las respuestas son anónimas: no se guarda quién respondió qué. La empresa solo ve resultados de grupos de 5 personas o más, un corte por vez y recién al cerrar la campaña, y los comentarios sin datos de quién los escribió.",
     errors: {
@@ -343,6 +377,8 @@ export default {
       audience_changed: "La lista de destinatarios cambió mientras se lanzaba. Probá de nuevo.",
       campaign_not_open: "La campaña ya no está abierta.",
       lifecycle_already_open: "Ya hay una campaña continua abierta de ese tipo.",
+      identified_unavailable:
+        "Las encuestas identificadas están desactivadas hasta que se actualicen los textos legales.",
       link_secret_missing:
         "Falta configurar la firma de links en el servidor: no se puede lanzar hasta resolverlo.",
       rate_limited: "Demasiados intentos. Esperá un momento.",

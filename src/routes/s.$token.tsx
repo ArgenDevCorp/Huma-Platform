@@ -181,7 +181,12 @@ function OpenSurveyView({
           </p>
         )}
       </header>
-      <AnonymityNotice />
+      <AnonymityNotice
+        minGroup={survey.campaign.minGroup}
+        identityMode={survey.campaign.identityMode}
+        identityFields={survey.campaign.identityFields}
+        company={survey.org.displayName}
+      />
       <SurveyForm questions={survey.questions} onSubmit={onSubmit} />
     </div>
   );

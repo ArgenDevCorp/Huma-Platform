@@ -64,7 +64,14 @@ describe("public survey flow", () => {
     expect(r).toEqual({
       status: "open",
       org: { displayName: "Acme", logoUrl: "https://cdn/org/logo.png" },
-      campaign: { name: "Clima", closesAt: "2026-12-20T00:00:00Z" },
+      // Defaults while the platform flag is off: anonymous, groups of 5.
+      campaign: {
+        name: "Clima",
+        closesAt: "2026-12-20T00:00:00Z",
+        minGroup: 5,
+        identityMode: "anonymous",
+        identityFields: [],
+      },
       questions: [{ id: "a", type: "scale", text: "A", required: true }],
     });
     expect(JSON.stringify(r)).not.toContain("should never pass");
@@ -193,6 +200,7 @@ describe("survey launch", () => {
       eligible: 7,
       excludedNoEmail: 2,
       warning: null,
+      minGroup: 5,
     });
   });
 
@@ -310,6 +318,41 @@ describe("survey mails", () => {
       );
     },
   );
+
+  it.each(["survey_invitation", "survey_reminder"])(
+    "renders %s of an identified campaign without the anonymity promise",
+    (kind) => {
+      const ctx = renderContextSchema.parse({
+        kind,
+        org: { displayName: "Acme", locale: "es", timezone: "America/Argentina/Buenos_Aires" },
+        recipient: { firstName: "Ana" },
+        params: { campaignName: "Clima", minGroup: 3, identityFields: ["name", "team"] },
+        link: { purpose: "survey", nonce: "AAECAwQFBgcICQoLDA0ODw", expiresAt: null },
+      });
+      const out = renderEmail(ctx, {
+        appUrl: "https://app.example",
+        linkUrl: "https://app.example/s/x",
+      });
+      expect(out.text).toContain("Esta encuesta no es anónima");
+      expect(out.text).toContain("nombre, equipo");
+      expect(out.text).not.toContain("anónimas");
+    },
+  );
+
+  it("prints the campaign minimum in the anonymity notice", () => {
+    const ctx = renderContextSchema.parse({
+      kind: "survey_invitation",
+      org: { displayName: "Acme", locale: "es", timezone: "America/Argentina/Buenos_Aires" },
+      recipient: { firstName: "Ana" },
+      params: { campaignName: "Clima", minGroup: 3 },
+      link: { purpose: "survey", nonce: "AAECAwQFBgcICQoLDA0ODw", expiresAt: null },
+    });
+    const out = renderEmail(ctx, {
+      appUrl: "https://app.example",
+      linkUrl: "https://app.example/s/x",
+    });
+    expect(out.text).toContain("grupos de 3 personas o más");
+  });
 });
 
 describe("lifecycle templates", () => {
