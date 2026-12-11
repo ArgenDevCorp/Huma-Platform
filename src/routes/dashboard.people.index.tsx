@@ -24,7 +24,7 @@ import { downloadBlob } from "@/lib/file-store";
 import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
 import { exportPeopleFn } from "@/lib/people.functions";
-import { useModuleAccess, usePayrollModel, usePeoplePage } from "@/lib/people/hooks";
+import { useActiveOrg, useModuleAccess, usePayrollModel, usePeoplePage } from "@/lib/people/hooks";
 import { canCancelHire, lifecycleActionFor } from "@/lib/people/lifecycle-actions";
 import { CancelHireDialog, type CancelHireTarget } from "@/components/person/cancel-hire-dialog";
 import { cellText } from "@/lib/people/list-cells";
@@ -33,6 +33,8 @@ import {
   PEOPLE_PAGE_SIZE,
   defaultSort,
   parsePeopleSearch,
+  rememberPeopleSearch,
+  sessionSearchStorage,
   toPeoplePageInput,
   toPeopleQuery,
   type PeopleSearch,
@@ -85,6 +87,9 @@ function PeopleList() {
   const { t } = useT();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
+  const { orgId } = useActiveOrg();
+  // PL-12: the person page's "Volver" comes back to this exact list.
+  useEffect(() => rememberPeopleSearch(sessionSearchStorage(), orgId, search), [orgId, search]);
   const access = useModuleAccess();
   const v = peopleVisibility(access);
   const model = usePayrollModel();
