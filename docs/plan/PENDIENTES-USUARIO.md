@@ -137,6 +137,18 @@ secrets o firma legal.
     sigue en la rama `feat/b12-api-pda`; la integración real queda aparte y sus migraciones se
     renumeran al retomar.
 
+**P6: portal y encuestas (lote "portal-encuestas", sección propia más abajo)**
+
+32. **Abogado: texto de encuestas y encuestas identificadas.** El grupo mínimo de 3 y las
+    encuestas identificadas están hechos pero **apagados** (flag de plataforma
+    `survey_privacy_v2`). No se prenden hasta que el abogado apruebe el texto y resuelva la
+    contradicción que se explica en la sección "Portal y encuestas".
+33. **Confirmar los valores por defecto del directorio del portal** (qué campos ve todo el
+    mundo y si el calendario muestra quién está ausente). Cada empresa los cambia en Ajustes →
+    Portal de empleados. Confirmá también dos reglas: el calendario muestra ausencias solo desde
+    el mes pasado hasta un año adelante, y los próximos ingresos con cuenta del portal no ven
+    directorio, calendario ni novedades hasta su fecha de ingreso.
+
 **Resuelto en la integración nocturna:** el bug del login local (`PGRST201`, "más de una
 relación entre `memberships` y `organizations`", reportado en B10 A4 punto 5 y B5 T8) se
 corrigió en `src/server/auth/session.ts` con
@@ -797,6 +809,60 @@ bloquea **ofrecer encuestas a clientes**.
 - **Confirmar los desvíos del plan:** mails de sistema con textos es/en (no plantillas editables),
   un link por asignación a una página con el kit, y RR.HH. sin descarga de archivos del kit dentro
   de la app.
+
+## Portal y encuestas (lote "portal-encuestas", 2027-02)
+
+Detalle técnico: [`docs/modules/encuestas.md`](../modules/encuestas.md) y
+[`docs/modules/portal.md`](../modules/portal.md).
+
+### Encuestas: revisión legal antes de prender el flag
+
+1. **Texto propuesto por tu socio**, para revisar con el abogado (textual):
+
+   > "Respuestas a encuestas, que se muestran siempre de forma agrupada y nunca de manera
+   > individual. Cuando un grupo tiene menos de 3 respuestas, sus resultados no se muestran por
+   > separado y se suman al total de la empresa."
+
+2. **Contradicción a resolver:** ese texto dice "nunca de manera individual", pero las encuestas
+   identificadas muestran las respuestas de cada persona con su nombre, puesto o equipo. Las dos
+   cosas no pueden quedar así en el texto legal. Opciones: (a) el texto aclara que vale para las
+   encuestas anónimas y que las identificadas lo avisan antes de responder (es lo que hace la
+   app); (b) no ofrecer encuestas identificadas. Hasta que el abogado decida, el flag sigue
+   apagado.
+3. **Textos que hay que actualizar al prender el flag** (congelados hasta la revisión):
+   los textos legales de `src/locales/{es,en}/legal.ts` que muestran `/privacy`, `/security` y
+   los términos (hoy hablan de grupos de 5 y de encuestas solo anónimas), el texto de `audience_too_small` y los textos de las encuestas del
+   ciclo de vida que dicen "mínimo de 5".
+4. **Encuestas automáticas del ciclo de vida:** las campañas que ya están abiertas conservan
+   el mínimo de 5 (son continuas: no se cierran solas). Las que se abran con el flag prendido
+   toman 3, igual que las encuestas puntuales. Si preferís que la de salida quede en 5 (con
+   pocas bajas por mes, 3 respuestas identifican más fácil), avisá y la dejamos fija.
+5. **Cómo prender el flag (solo operador, nunca desde la app):** en el SQL editor de Supabase
+   del ambiente (usuario `postgres`; la tabla no tiene permisos para ningún rol de la API),
+   después de mergear los textos aprobados:
+
+   ```sql
+   update private.platform_flags
+   set enabled = true, updated_at = now()
+   where key = 'survey_privacy_v2';
+   ```
+
+   Para apagarlo, lo mismo con `false`. Las campañas ya lanzadas conservan sus condiciones
+   (mínimo y modo) aunque cambie el flag.
+
+### Portal: directorio, calendario y novedades
+
+6. **Valores por defecto (confirmalos):** el directorio muestra nombre, puesto, líder, área,
+   oficina y email laboral. Cumpleaños, nacionalidad, idiomas y WhatsApp necesitan además que
+   cada persona los active (apagados por defecto). El calendario muestra quién está ausente
+   (solo nombre y fechas), desde el mes pasado hasta un año adelante: no se puede ver el
+   historial de ausencias de nadie. Las novedades las publican owners, admins y quien tenga
+   Inicio: edición, y las ven los empleados desde su fecha de ingreso (un próximo ingreso con
+   cuenta del portal todavía no las ve; si querés publicar mensajes de bienvenida para quienes
+   todavía no entraron, avisá y lo abrimos).
+7. **Aviso de privacidad (abogado):** el directorio y el calendario muestran datos de
+   compañeros a todos los empleados de la empresa. Conviene que el aviso de privacidad lo
+   mencione (cumpleaños sin año y solo con consentimiento de la persona; ausencias sin motivo).
 
 ## Planes B14 a B22 — decisiones y pasos tuyos
 

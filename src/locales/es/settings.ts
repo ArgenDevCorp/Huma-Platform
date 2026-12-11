@@ -42,6 +42,11 @@ export default {
         "Checklists de onboarding y offboarding de la empresa, kit de referente y check-ins de onboarding.",
       offboardingOnly: "Checklist de offboarding de la empresa.",
     },
+    portal: {
+      title: "Portal de empleados",
+      description:
+        "Qué datos muestra el directorio del portal y si el calendario muestra quién está ausente. Solo propietarios y administradores.",
+    },
     surveys: {
       title: "Encuestas",
       description:
@@ -145,6 +150,7 @@ export default {
     calendar: "Calendarios",
     analytics: "Analytics",
     surveys: "Encuestas",
+    news: "Novedades",
     templates: "Plantillas",
     absences: "Ausencias",
     admin: "Administración",

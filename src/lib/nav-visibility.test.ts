@@ -47,3 +47,15 @@ describe("Ajustes in the menu (PL-08: preferences moved to Mi cuenta)", () => {
     expect(shown({ onboarding: "view" })).toBe(true);
   });
 });
+
+describe("Novedades in the menu", () => {
+  const access = (home: "none" | "view" | "edit"): ModuleAccess => ({
+    ...(Object.fromEntries(APP_MODULES.map((m) => [m, "edit"])) as ModuleAccess),
+    home,
+  });
+  it("shows to owners/admins and to Inicio edit only", () => {
+    expect(isMenuItemShown("news", ctx({ access: access("none"), isOrgAdmin: true }))).toBe(true);
+    expect(isMenuItemShown("news", ctx({ access: access("edit"), isOrgAdmin: false }))).toBe(true);
+    expect(isMenuItemShown("news", ctx({ access: access("view"), isOrgAdmin: false }))).toBe(false);
+  });
+});

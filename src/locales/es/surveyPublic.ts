@@ -1,7 +1,7 @@
 export default {
   meta: {
     title: "Encuesta · HUMA",
-    description: "Encuesta anónima de tu empresa.",
+    description: "Encuesta de tu empresa.",
   },
   error: {
     title: "No pudimos cargar la encuesta",
@@ -35,6 +35,8 @@ export default {
     title: "¡Gracias por responder!",
     description:
       "Tu respuesta quedó guardada sin ningún dato que te identifique. Ya podés cerrar esta página.",
+    descriptionIdentified:
+      "Tu respuesta quedó guardada con tu {fields}, como te avisamos antes de responder. Ya podés cerrar esta página.",
   },
   form: {
     closesAt: "Podés responder hasta el {date}",
@@ -56,13 +58,20 @@ export default {
     textPlaceholder: "Escribí tu respuesta (opcional)",
     charCount: "{count} / {max}",
     textWarning: "No incluyas tu nombre ni datos que te identifiquen.",
+    textWarningIdentified: "No escribas datos de salud ni de otras personas.",
   },
   // DRAFT_LEGAL: pendiente de revisión legal (B5). Texto borrador, no aprobado.
   anonymity: {
     title: "Tu respuesta es anónima",
-    body: "No guardamos quién respondió qué: la respuesta se guarda sin tu nombre ni tu mail, solo con el día, tu área, tu sede y un rango de antigüedad. Tu empresa ve únicamente resultados agrupados de 5 personas o más, y los comentarios sin ningún dato tuyo. Tu empresa sí sabe a quién invitó y si ya respondiste, para no mandarte recordatorios.",
+    body: "No guardamos quién respondió qué: la respuesta se guarda sin tu nombre ni tu mail, solo con el día, tu área, tu sede y un rango de antigüedad. Tu empresa ve únicamente resultados agrupados de {min} personas o más, y los comentarios sin ningún dato tuyo. Tu empresa sí sabe a quién invitó y si ya respondiste, para no mandarte recordatorios.",
     limit:
       "HUMA no guarda el vínculo entre tu invitación y tu respuesta, pero no puede garantizar el anonimato frente a un análisis técnico forense de la base de datos.",
     draft: "Texto en revisión legal.",
+  },
+  // DRAFT_LEGAL: encuestas identificadas (flag de plataforma apagado hasta la revisión legal).
+  identified: {
+    title: "Esta encuesta no es anónima",
+    body: "{company} eligió una encuesta identificada: cada respuesta se guarda con tu {fields}. La ven las personas de {company} con permiso de edición en Encuestas, recién cuando la campaña cierra. Responder es voluntario.",
+    note: "No escribas datos de salud ni de otras personas.",
   },
 };

@@ -23,6 +23,8 @@ import {
   analyticsGoalsQueryOptions,
   archivedSurveyTemplatesQueryOptions,
   surveyCampaignsQueryOptions,
+  identifiedResponsesQueryOptions,
+  surveyFeaturesQueryOptions,
   surveyKeys,
   surveyParticipationQueryOptions,
   surveyResultsQueryOptions,
@@ -49,6 +51,21 @@ export function useSurveyTemplates(enabled = true) {
 export function useArchivedSurveyTemplates(enabled = true) {
   const { orgId } = useActiveOrg();
   return useQuery({ ...archivedSurveyTemplatesQueryOptions(orgId), enabled: enabled && !!orgId });
+}
+
+/** Identified surveys and the minimum for new campaigns (off until the legal texts change). */
+export function useSurveyFeatures(enabled = true) {
+  const { orgId } = useActiveOrg();
+  return useQuery({ ...surveyFeaturesQueryOptions(orgId), enabled: enabled && !!orgId });
+}
+
+/** Individual responses of a closed identified campaign (surveys edit). */
+export function useIdentifiedResponses(campaignId: string | null, enabled = true) {
+  const { orgId } = useActiveOrg();
+  return useQuery({
+    ...identifiedResponsesQueryOptions(orgId, campaignId ?? ""),
+    enabled: enabled && !!orgId && !!campaignId,
+  });
 }
 
 export function useSurveyCampaigns(enabled = true) {

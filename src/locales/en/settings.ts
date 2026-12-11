@@ -41,6 +41,11 @@ export default {
         "The company's onboarding and offboarding checklists, buddy kit and onboarding check-ins.",
       offboardingOnly: "The company's offboarding checklist.",
     },
+    portal: {
+      title: "Employee portal",
+      description:
+        "Which data the portal directory shows and whether the calendar shows who is out. Owners and admins only.",
+    },
     surveys: {
       title: "Surveys",
       description:
@@ -140,6 +145,7 @@ export default {
     calendar: "Calendars",
     analytics: "Analytics",
     surveys: "Surveys",
+    news: "News",
     templates: "Templates",
     absences: "Absences",
     admin: "Administration",

@@ -145,7 +145,11 @@ export default {
     body: "{company} invites you to answer the survey “{campaign}”. It only takes a few minutes.",
     // DRAFT_LEGAL: pending legal review (B5).
     anonymity:
-      "Your answers are anonymous: we do not store who answered what. {company} only sees results for groups of 5 people or more.",
+      "Your answers are anonymous: we do not store who answered what. {company} only sees results for groups of {min} people or more.",
+    // DRAFT_LEGAL: identified surveys (platform flag off until the legal review).
+    identified:
+      "This survey is not anonymous: each response is saved with your {fields}. People at {company} with edit access to Surveys see it, once the campaign closes.",
+    identifiedFields: { name: "name", position: "position", team: "team" },
     cta: "Answer the survey",
     closes: "This link is personal and works only once, until {date}. Do not share it.",
     noClose: "This link is personal and works only once. Do not share it.",
