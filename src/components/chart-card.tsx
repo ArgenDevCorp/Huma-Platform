@@ -8,8 +8,10 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { Download } from "lucide-react";
-import { useT } from "@/lib/i18n";
+import { useT, type TranslateVars } from "@/lib/i18n";
 import { toCsv } from "@/lib/csv";
+import { inlineCssVars } from "@/lib/svg-export";
+import { InfoHint } from "@/components/info-hint";
 
 type Props = {
   title: string;
@@ -18,6 +20,10 @@ type Props = {
   filename?: string;
   className?: string;
   headerExtra?: ReactNode;
+  /** "?" explanation (i18n keys of its paragraphs). */
+  info?: { keys: string[]; vars?: TranslateVars };
+  /** False when the content is not an SVG chart (no PNG / SVG download). */
+  image?: boolean;
   children: ReactNode;
 };
 
@@ -45,27 +51,53 @@ export function ChartCard({
   filename = "chart",
   className,
   headerExtra,
+  info,
+  image = true,
   children,
 }: Props) {
   const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
 
-  const getSvg = () => ref.current?.querySelector("svg") as SVGSVGElement | null;
+  const getSvg = () =>
+    ref.current?.querySelector("svg.recharts-surface, svg") as SVGSVGElement | null;
+
+  /**
+   * Standalone markup of the chart: the theme variables it uses on screen are replaced by their
+   * light-theme values (a downloaded file has no stylesheet and goes on a white background, also
+   * from the dark theme: the brand colors of the bars are made for it), data labels included.
+   */
+  const serialize = (svg: SVGSVGElement) => {
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const html = document.documentElement;
+    const dark = html.classList.contains("dark");
+    // Synchronous: styles are recomputed and restored before the next paint (no flicker).
+    if (dark) html.classList.remove("dark");
+    try {
+      const styles = getComputedStyle(svg);
+      clone.setAttribute("font-family", styles.fontFamily);
+      return inlineCssVars(new XMLSerializer().serializeToString(clone), (name) =>
+        styles.getPropertyValue(name),
+      );
+    } finally {
+      if (dark) html.classList.add("dark");
+    }
+  };
 
   const downloadSVG = () => {
     const svg = getSvg();
     if (!svg) return;
-    const clone = svg.cloneNode(true) as SVGSVGElement;
-    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    const str = new XMLSerializer().serializeToString(clone);
-    download(`${filename}.svg`, new Blob([str], { type: "image/svg+xml;charset=utf-8" }));
+    download(
+      `${filename}.svg`,
+      new Blob([serialize(svg)], { type: "image/svg+xml;charset=utf-8" }),
+    );
   };
 
   const downloadPNG = () => {
     const svg = getSvg();
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
-    const str = new XMLSerializer().serializeToString(svg);
+    const str = serialize(svg);
     const img = new Image();
     const blob = new Blob([str], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -90,13 +122,16 @@ export function ChartCard({
   };
 
   return (
-    <Card className={`p-5 ${className ?? ""}`}>
+    <Card className={`p-5 break-inside-avoid ${className ?? ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-semibold">{title}</h3>
+          <div className="flex items-center gap-1">
+            <h3 className="font-semibold">{title}</h3>
+            {info && <InfoHint title={title} textKeys={info.keys} vars={info.vars} />}
+          </div>
           {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 print:hidden" data-report-hide>
           {headerExtra}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -110,12 +145,16 @@ export function ChartCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={downloadPNG}>
-                {t("analytics.chartCard.png")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={downloadSVG}>
-                {t("analytics.chartCard.svg")}
-              </DropdownMenuItem>
+              {image && (
+                <>
+                  <DropdownMenuItem onClick={downloadPNG}>
+                    {t("analytics.chartCard.png")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={downloadSVG}>
+                    {t("analytics.chartCard.svg")}
+                  </DropdownMenuItem>
+                </>
+              )}
               {data && (
                 <DropdownMenuItem onClick={downloadCSV}>
                   {t("analytics.chartCard.csv")}

@@ -151,6 +151,23 @@ export default {
     year: "Year",
     area: "Department",
     allAreas: "All departments",
+    filterByPeriod: "Filter by period",
+    custom: "Custom",
+    customYear: "—",
+    apply: "Apply",
+    cancel: "Cancel",
+    quick: "Quick picks",
+    pickRange: "Tap the first day and then the last one.",
+    invalidRange: "Pick a first and a last day, not after today.",
+    presets: {
+      thisMonth: "This month",
+      last3: "Last 3 months",
+      last6: "Last 6 months",
+      last12: "Last 12 months",
+      thisYear: "This year",
+    },
+    showValues: "Show values",
+    showValuesHint: "Shows the number on each bar and point, in downloads too.",
   },
   questions: {
     growing: "Are we growing?",
@@ -302,12 +319,15 @@ export default {
     description: "Period {from} – {to} · {area}. To change it, use the filters above.",
     allAreas: "all departments",
     format: "Download format",
-    pdfHint: "The page with all the charts",
+    pdfHint: "Clean report with indicators and charts",
     csvLabel: "CSV / Excel",
     csvHint: "Indicators, monthly evolution and tables",
     download: "Download",
     csvDone: "Summary downloaded as CSV",
     printHint: 'Choose "Save as PDF" in the print dialog.',
+    content: "What the PDF includes",
+    contentAll: "The whole dashboard",
+    contentTab: "Only the {tab} tab",
     csv: {
       heading: "Analytics summary · HUMA",
       period: "Period",
@@ -374,5 +394,107 @@ export default {
     goalsError: "We could not save the goals.",
     goalsInvalid:
       "Check the values: percentages go from 0 to 100, eNPS from −100 to +100 and the cost is a whole amount in dollars.",
+  },
+  report: {
+    title: "Analytics summary",
+    company: "Company",
+    period: "Period",
+    area: "Department",
+    content: "Content",
+    generated: "Generated on {date} with HUMA",
+    valuesOn: "With values on the charts",
+  },
+  info: {
+    button: "How it is calculated: {title}",
+    heading: "Where does it come from?",
+    deltaPeriod:
+      "Changes: against the previous period of the same number of days (right before “from”) and against the same dates of the previous year.",
+    deltaPoint:
+      "Changes: against the value one month and one year before the last day of the period.",
+    deltaZero: "The change is a percentage: when the comparison value is 0, it shows 0.",
+    qGrowing:
+      "Hires minus exits in the period. The sentence compares the headcount on the last day of the period with the one a year earlier.",
+    qLeaving:
+      "Annualized turnover of the period: exits ÷ average headcount (between the first and the last day) × 365 ÷ days in the period × 100. The early-exit share counts exits with less than 6 months (182 days) of tenure.",
+    qWhy: "The reason recorded most often in the period's exits (from their exit record). The resignation share is exits of type resignation over all exits in the period.",
+    qCost:
+      "Exits in the period × replacement cost per person ({cost}). That cost is a company assumption, edited in Goals. It does not come from payroll.",
+    qClimate:
+      "Favorability of the latest company-wide climate survey that closed: answers 4 or 5 over all answers, in scale questions (for negatively worded statements the scale is reversed: 1 or 2 counts as favorable). It does not depend on the period or department filters.",
+    alerts:
+      "They compare the period with the goals: turnover above the goal (high when 50% above it), departments turning over twice the 12-month average (3 exits or more), early exits above the goal (3 exits or more), departments with favorability under 60%, eNPS below the goal and onboarding below the goal (3 hires or more).",
+    goals:
+      "Each goal is a company value edited in Goals. The current value comes from the filtered period and department; climate, from the latest closed survey.",
+    insights:
+      "Sentences built from the period's data: the department with the most exits, the share of exits in the first 90 days, the department with the highest annualized turnover, the department that grew the most in 12 months, onboarding completion and the share of voluntary exits.",
+    kpiPayroll:
+      "People active on the last day of the period: they joined on or before that day and have no exit (or a later one). Future hires and cancelled hires are not counted.",
+    kpiHires: "People whose start date is within the period.",
+    kpiExits: "People whose exit date is within the period and not after today.",
+    kpiTurnover:
+      "Exits in the period ÷ average headcount (mean of the headcount on the first and the last day) × 365 ÷ days in the period × 100. It is a 12-month rate. The change is in percentage points.",
+    kpiNet: "Hires minus exits in the period. The change is in people.",
+    kpiTenure: "Average years since joining of the people active on the last day of the period.",
+    kpiToExit:
+      "Average years between joining and leaving for the period's exits. When there were no exits in the period, it uses every exit up to today.",
+    kpiOnb:
+      "Estimate: hires of the period that already reached 30 days since joining, over all hires of the period. It does not read the onboarding checklist. The change is in percentage points.",
+    payrollEvolution:
+      "For each month of the year of the period's last day: hires and exits of the month, hires of the same month a year earlier and active headcount at month end (or today for the current month). It uses the department filter but always shows the whole year.",
+    cost: "Total cost = exits in the period × {cost} per replacement. Resignations = voluntary exits × {cost}. Early exits = exits with less than 6 months (182 days) × {cost}. Per person = total cost ÷ headcount on the period's last day. The replacement cost is edited in Goals.",
+    exitsByArea:
+      "Exits in the period by department and each department's annualized turnover (exits ÷ the department's average headcount × 365 ÷ days × 100). Only departments with exits.",
+    exitsByTenure:
+      "Exits in the period by tenure when leaving: under 3 months (91 days), 3–6 months, 6–12 months, 1–2 years and 2 years or more.",
+    tenureByArea:
+      "Average years since joining of the people active on the last day of the period, by department.",
+    cumulative:
+      "For each elapsed month of the year of the period's last day: exits since 1 January ÷ average headcount (1 January and that month's end) × 100, not annualized. The dashed line is the same for the previous year.",
+    early:
+      "For each elapsed month of the year of the period's last day: exits with less than 6 months (182 days) of tenure, and their share of that month's exits.",
+    turnoverByCountry:
+      "Annualized turnover of the period by the country of each person's location (exits ÷ the country's average headcount × 365 ÷ days × 100). People without a location or country are left out.",
+    exitTypes:
+      "Exits in the period by the type recorded in the exit record: resignation (voluntary) or termination (involuntary).",
+    exitReasons:
+      "The 6 reasons recorded most often in the period's exit records. Exits without a reason are left out.",
+    hiresByYear:
+      "Hires of each calendar year, for the 5 years ending in the year of the period's last day.",
+    growthByArea:
+      "Active headcount of each department on the last day of the period, against one year earlier.",
+    cohorts:
+      "People who joined in each quarter (the 8 quarters up to the one of the period's last day) and what % was still there 3, 6 and 12 months after their own start date. A cell stays empty until the whole cohort reached that time.",
+    compArea: "People active on the last day of the period, by department.",
+    compCountry:
+      "People active on the last day of the period, by the country of their location (no location or country: No data). The 5 largest are shown and the rest add up in Others.",
+    compAge:
+      "People active on the last day of the period by their age on that date. People without a birth date are left out.",
+    compGender:
+      "People active on the last day of the period by the gender recorded in their profile.",
+    compModality: "People active on the last day of the period by their work modality.",
+    compTenure: "People active on the last day of the period by years since joining.",
+    anniversaries:
+      "The next 4 people active today whose work anniversary falls within the next 60 days. It does not depend on the period.",
+    onbInProgress: "Hires of the period that have not reached 30 days since joining yet.",
+    onbStarted: "Every hire of the period.",
+    onbCompleted:
+      "Hires of the period that already reached 30 days since joining (an estimate, it does not read the checklist).",
+    onbRate: "Completed ÷ started × 100.",
+    funnel:
+      "Estimate by days since joining for each hire of the period: registered and welcome are every hire; documents, 3 days or more; kit, 5 or more; contract, 7 or more; onboarding done, 30 or more. The first-month survey (when there is data) is people with 35 days or more × that survey's real participation.",
+    climateTurnover:
+      "Each point is a department: favorability in the latest climate survey (departments with 5 answers or more) against its annualized turnover over the last 12 months. The correlation is Pearson's and needs 4 departments or more.",
+    climateParticipation: "Answers ÷ people invited to the latest closed climate survey.",
+    climateResponses: "Answers to the latest company-wide climate survey that closed.",
+    climateFav:
+      "Answers 4 or 5 over all answers, in the scale questions of the latest closed climate survey. For negatively worded statements the scale is reversed: 1 or 2 counts as favorable.",
+    climateEnps:
+      "% of 9–10 answers minus % of 0–6 answers in the recommendation question. It needs 5 answers or more.",
+    favByArea:
+      "Favorability of each department in the latest climate survey. Only departments with 5 answers or more.",
+    favByDimension:
+      "Favorability of each survey dimension: answers 4 or 5 over all answers (1 or 2 for negatively worded statements).",
+    heatmap:
+      "Favorability of each department in each dimension. Only groups with 5 answers or more.",
   },
 };

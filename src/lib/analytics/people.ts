@@ -9,6 +9,7 @@
 //   - annualized turnover for [a, b] = exits / average headcount (mean of the headcount on a and
 //     on b, or 1 when it is 0) * 365 / days in [a, b] * 100.
 import { translate } from "@/lib/i18n";
+import { formatDecimal } from "./format";
 import { MODALITY_LABEL } from "@/lib/people/mapping";
 import type { WorkModality } from "@/lib/people/types";
 
@@ -123,6 +124,8 @@ export const shift = (date: string, { y = 0, m = 0, d = 0 }) => {
   return x.toISOString().slice(0, 10);
 };
 const r1 = (n: number) => Math.round(n * 10) / 10;
+/** r1 as text in the reader's language (1,4 in Spanish, 1.4 in English). */
+const f1 = (n: number) => formatDecimal(r1(n), translate("analytics.locale"));
 const pctChange = (now: number, before: number) =>
   before ? r1(((now - before) / before) * 100) : 0;
 const TENURE_BUCKETS: TenureBucket[] = ["m0to3", "m3to6", "m6to12", "y1to2", "y2plus"];
@@ -212,7 +215,7 @@ export function buildAnalyticsModel(raw: AnalyticsPeopleRaw, o: AnalyticsPeopleO
     {
       key: "turnover",
       label: translate("analytics.kpis.turnover"),
-      value: `${r1(turnover(from, to))}%`,
+      value: `${f1(turnover(from, to))}%`,
       unit: translate("analytics.kpis.unitAnnualized"),
       monthly: r1(turnover(from, to) - turnover(prevFrom, prevTo)),
       yearly: r1(turnover(from, to) - turnover(lyFrom, lyTo)),
@@ -230,7 +233,7 @@ export function buildAnalyticsModel(raw: AnalyticsPeopleRaw, o: AnalyticsPeopleO
     {
       key: "tenure",
       label: translate("analytics.kpis.tenure"),
-      value: translate("analytics.kpis.years", { value: r1(avgTenure(to)) }),
+      value: translate("analytics.kpis.years", { value: f1(avgTenure(to)) }),
       monthly: pctChange(avgTenure(to), avgTenure(shift(to, { m: -1 }))),
       yearly: pctChange(avgTenure(to), avgTenure(shift(to, { y: -1 }))),
       dir: "higherGood",
@@ -239,7 +242,7 @@ export function buildAnalyticsModel(raw: AnalyticsPeopleRaw, o: AnalyticsPeopleO
       key: "toExit",
       label: translate("analytics.kpis.toExit"),
       value: translate("analytics.kpis.years", {
-        value: r1(exits ? avgToExit(period) : avgToExitAll()),
+        value: f1(exits ? avgToExit(period) : avgToExitAll()),
       }),
       monthly: pctChange(avgToExit(period), avgToExit(prev)),
       yearly: pctChange(avgToExit(period), avgToExit(ly)),
