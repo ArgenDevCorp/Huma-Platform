@@ -59,7 +59,7 @@ export default {
             s3: "From almost any table you can click a person's name to go straight to their record.",
             s4: "And if you can't find something, just ask me: I'll take you there with a button. 😉",
           },
-          tip: "You can reorder or hide menu sections from Settings → Preferences → Customize menu.",
+          tip: "You can reorder or hide menu sections from My account → Customize menu.",
         },
         notifications: {
           title: "See my notifications",
@@ -496,26 +496,27 @@ export default {
     },
     settings: {
       label: "Settings",
-      intro: "In Settings you customize HUMA for your company.",
+      intro:
+        "In My account you choose your theme, language and menu; in Settings, the configuration of the company and each module.",
       tasks: {
         theme: {
           title: "Light or dark mode",
           steps: {
-            s1: "Go to Settings → Preferences → Appearance.",
+            s1: "Go to My account (top right) → Appearance.",
             s2: 'Choose "Light mode" or "Dark mode". It applies instantly.',
           },
         },
         language: {
           title: "Change the language",
           steps: {
-            s1: "Go to Settings → Preferences → Language.",
+            s1: "Go to My account (top right) → Language.",
             s2: "Choose Español or English.",
           },
         },
         menu: {
           title: "Customize the menu",
           steps: {
-            s1: "Go to Settings → Preferences → Customize menu.",
+            s1: "Go to My account → Customize menu.",
             s2: "Drag the items to change their order and use the toggle to show or hide each section.",
             s3: '"Restore order" puts everything back as it was.',
           },

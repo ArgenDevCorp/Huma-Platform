@@ -58,7 +58,7 @@ export default {
             s3: "Desde casi cualquier tabla podés tocar el nombre de una persona para ir directo a su legajo.",
             s4: "Y si no sabés dónde está algo, preguntame: te llevo con un botón. 😉",
           },
-          tip: "Podés reordenar u ocultar secciones del menú desde Ajustes → Preferencias → Personalizar menú.",
+          tip: "Podés reordenar u ocultar secciones del menú desde Mi cuenta → Personalizar menú.",
         },
         notifications: {
           title: "Ver mis avisos",
@@ -498,26 +498,27 @@ export default {
     },
     settings: {
       label: "Ajustes",
-      intro: "En Ajustes personalizás HUMA para tu empresa.",
+      intro:
+        "En Mi cuenta elegís tu tema, idioma y menú; en Ajustes, la configuración de la empresa y de cada módulo.",
       tasks: {
         theme: {
           title: "Modo claro u oscuro",
           steps: {
-            s1: "Entrá a Ajustes → Preferencias → Apariencia.",
+            s1: "Entrá a Mi cuenta (arriba a la derecha) → Apariencia.",
             s2: 'Elegí "Modo claro" o "Modo oscuro". Se aplica al instante.',
           },
         },
         language: {
           title: "Cambiar el idioma",
           steps: {
-            s1: "Entrá a Ajustes → Preferencias → Idioma.",
+            s1: "Entrá a Mi cuenta (arriba a la derecha) → Idioma.",
             s2: "Elegí Español o English.",
           },
         },
         menu: {
           title: "Personalizar el menú",
           steps: {
-            s1: "Entrá a Ajustes → Preferencias → Personalizar menú.",
+            s1: "Entrá a Mi cuenta → Personalizar menú.",
             s2: "Arrastrá los ítems para cambiar el orden y usá el interruptor para mostrar u ocultar cada sección.",
             s3: '"Restaurar orden" vuelve todo como estaba.',
           },

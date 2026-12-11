@@ -55,6 +55,12 @@ export default {
     peopleWithPerms: "Personas con permisos",
     planBilling: "Plan y facturación",
     externalAdmins: "Administradores externos",
+    orgSecurity: "Seguridad de la organización",
+  },
+  orgSecurity: {
+    description:
+      "Cómo ingresan los propietarios y administradores: verificación en dos pasos e ingreso con la cuenta corporativa (SSO).",
+    ownerOnly: "Solo el propietario de la empresa puede cambiarla.",
   },
   planSummary:
     "Plan <b>{plan}</b>: {admins} de {max} administradores · {collabs} personas con permisos (líderes ilimitados).",

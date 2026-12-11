@@ -125,7 +125,7 @@ export default {
     challengeSubtitle: "Ingresá el código de 6 dígitos de tu app de autenticación.",
     enrollTitle: "Activá la verificación en dos pasos",
     enrollSubtitle:
-      "Tu empresa exige un segundo paso para owners y administradores. Configuralo para seguir.",
+      "Tu empresa exige un segundo paso para propietarios y administradores. Configuralo para seguir.",
     enrollStep1:
       "Escaneá el código QR con una app de autenticación (Google Authenticator, Microsoft Authenticator, 1Password, etc.).",
     enrollManual: "¿No podés escanear? Ingresá esta clave a mano:",
@@ -150,14 +150,16 @@ export default {
     metaDescription: "Tu cuenta y la seguridad de tu acceso.",
     menuLink: "Mi cuenta",
     title: "Mi cuenta",
-    subtitle: "Tus datos de acceso y la verificación en dos pasos.",
+    subtitle: "Tus preferencias, tus datos de acceso y la seguridad de tu cuenta.",
+    preferencesTitle: "Preferencias",
+    preferencesDescription: "Apariencia, idioma y orden del menú. Se guardan en este navegador.",
     emailLabel: "Email",
     mfaTitle: "Verificación en dos pasos (TOTP)",
     mfaDescription:
       "Además de la contraseña, pide un código de una app de autenticación al ingresar.",
     mfaOn: "Activada",
     mfaOff: "Desactivada",
-    mfaRequiredNote: "Tu empresa la exige para owners y administradores.",
+    mfaRequiredNote: "Tu empresa la exige para propietarios y administradores.",
     mfaGraceNote: "Tu empresa la va a exigir desde el {date}. Activala antes de esa fecha.",
     enable: "Activar",
     disable: "Desactivar",
@@ -165,12 +167,12 @@ export default {
     disabled: "Verificación en dos pasos desactivada.",
     enforcementTitle: "Exigir verificación en dos pasos en la empresa",
     enforcementDescription:
-      "Owners y administradores van a necesitar el segundo paso. Tienen 7 días para activarlo.",
+      "Los propietarios y administradores van a necesitar el segundo paso. Tienen 7 días para activarlo.",
     enforcementNeedsMfa: "Activá primero tu propia verificación en dos pasos.",
     enforcementOn: "Exigida desde el {date}.",
     enforcementOff: "No se exige.",
     enforcementConfirm:
-      "¿Exigir la verificación en dos pasos a todos los owners y administradores? Van a tener 7 días para activarla.",
+      "¿Exigir la verificación en dos pasos a todos los propietarios y administradores? Van a tener 7 días para activarla.",
     cancel: "Cancelar",
     enforcementEnable: "Exigir",
     enforcementDisable: "Dejar de exigir",

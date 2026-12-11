@@ -771,7 +771,9 @@ export const GUIDE: GuideSection[] = [
   {
     id: "settings",
     labelKey: "humi.guide.settings.label",
-    to: "/dashboard/settings/preferences",
+    // Theme, language and menu live in Mi cuenta (PL-08); the index of Ajustes sends someone
+    // without company or module settings there too.
+    to: "/dashboard/account",
     introKey: "humi.guide.settings.intro",
     keys: ["ajustes", "configuracion", "preferencias", "personalizar"],
     tasks: [

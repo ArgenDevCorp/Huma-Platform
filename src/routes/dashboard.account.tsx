@@ -10,7 +10,9 @@ import { MfaEnrollForm } from "@/components/mfa-setup";
 import { PasskeysSection } from "@/components/account/passkeys-section";
 import { SessionsSection } from "@/components/account/sessions-section";
 import { IdentitiesSection } from "@/components/account/identities-section";
-import { getMfaStatusFn, mfaUnenrollFn, setMfaEnforcementFn } from "@/lib/auth.functions";
+import { AccountSection } from "@/components/settings/account-section";
+import { getMfaStatusFn, mfaUnenrollFn } from "@/lib/auth.functions";
+import { useScrollToHash } from "@/lib/settings/use-scroll-to-hash";
 
 export const Route = createFileRoute("/dashboard/account")({
   head: () =>
@@ -22,7 +24,10 @@ export const Route = createFileRoute("/dashboard/account")({
   component: Account,
 });
 
-/** "Mi cuenta" (B10 A4): sign-in data and TOTP. B8 adds the ICS feed here. */
+/**
+ * "Mi cuenta" (B10 A4): personal preferences (theme, language, menu; PL-08 moved them here from
+ * Ajustes), sign-in data and TOTP. The company-wide MFA requirement is in Administración.
+ */
 function Account() {
   const { t, lang } = useT();
   const { session } = useRouteContext({ from: "/dashboard" });
@@ -45,7 +50,8 @@ function Account() {
 
   const signedIn = status?.signedIn ? status : null;
   const hasFactor = !!signedIn?.factorId;
-  const isOwner = signedIn?.role === "owner";
+  // `/dashboard/settings/preferences` (old links) lands on #preferences or one of its parts.
+  useScrollToHash();
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: statusKey });
@@ -67,24 +73,6 @@ function Account() {
     }
   };
 
-  const setEnforcement = async (enabled: boolean) => {
-    if (!session.activeOrganizationId) return;
-    if (enabled && !window.confirm(t("auth.account.enforcementConfirm"))) return;
-    setBusy(true);
-    try {
-      const result = await setMfaEnforcementFn({
-        data: { organizationId: session.activeOrganizationId, enabled },
-      });
-      if (!result.ok) toast.error(t(`auth.mfa.errors.${result.error}`));
-      else toast.success(t("auth.account.enforcementSaved"));
-      await refresh();
-    } catch {
-      toast.error(t("auth.mfa.errors.failed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <div>
@@ -95,6 +83,22 @@ function Account() {
       <section className="space-y-1 rounded-lg border p-5">
         <p className="text-xs uppercase text-muted-foreground">{t("auth.account.emailLabel")}</p>
         <p className="text-sm font-medium">{session.user.email}</p>
+      </section>
+
+      <section
+        id="preferences"
+        aria-labelledby="preferences-title"
+        className="scroll-mt-24 space-y-4 rounded-lg border p-5"
+      >
+        <div>
+          <h2 id="preferences-title" className="text-lg font-bold">
+            {t("auth.account.preferencesTitle")}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("auth.account.preferencesDescription")}
+          </p>
+        </div>
+        <AccountSection />
       </section>
 
       <section className="space-y-4 rounded-lg border p-5">
@@ -154,38 +158,6 @@ function Account() {
       <IdentitiesSection userId={session.user.id} notice={notice} />
 
       <SessionsSection userId={session.user.id} />
-
-      {isOwner && signedIn ? (
-        <section className="space-y-4 rounded-lg border p-5">
-          <div>
-            <h2 className="text-lg font-bold">{t("auth.account.enforcementTitle")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("auth.account.enforcementDescription")}
-            </p>
-          </div>
-          <p className="text-sm">
-            {signedIn.enforcedAt
-              ? t("auth.account.enforcementOn", { date: formatDate(signedIn.enforcedAt) })
-              : t("auth.account.enforcementOff")}
-          </p>
-          {signedIn.aal !== "aal2" ? (
-            <p className="text-sm text-muted-foreground">{t("auth.account.enforcementNeedsMfa")}</p>
-          ) : signedIn.enforcedAt ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setEnforcement(false)}
-              disabled={busy}
-            >
-              {t("auth.account.enforcementDisable")}
-            </Button>
-          ) : (
-            <Button type="button" onClick={() => setEnforcement(true)} disabled={busy}>
-              {t("auth.account.enforcementEnable")}
-            </Button>
-          )}
-        </section>
-      ) : null}
     </div>
   );
 }
