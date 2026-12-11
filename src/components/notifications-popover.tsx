@@ -26,6 +26,8 @@ type Notif = {
   time: string;
   read: boolean;
   to: string;
+  /** Search of `to` (e.g. the tab and the request to open). */
+  search?: Record<string, string>;
 };
 
 function routeFor(kind: string | undefined, title: string): string {
@@ -58,6 +60,11 @@ function formatWhen(
   return t("shell.notifications.dateAt", { date, time });
 }
 
+const requestSearch = (n: OrgNotificationRow): Record<string, string> => ({
+  tab: "requests",
+  ...(n.params.requestId ? { request: n.params.requestId } : {}),
+});
+
 /**
  * One entry per server kind: text, icon and route (B14 generalized it; B15 and B20 add theirs).
  * Kinds without an entry never reach here: `toOrgNotificationRow` drops unknown kinds.
@@ -69,7 +76,7 @@ const SERVER_KINDS: Record<
     name: string,
     t: (key: string, vars?: Record<string, string | number>) => string,
     lang: Lang,
-  ) => Pick<Notif, "icon" | "title" | "body" | "to">
+  ) => Pick<Notif, "icon" | "title" | "body" | "to" | "search">
 > = {
   preboarding_submitted: (n, name, t) => {
     const files = n.params.files ?? 0;
@@ -83,18 +90,22 @@ const SERVER_KINDS: Record<
       to: "/dashboard/onboarding",
     };
   },
-  absence_request_hr: (_n, name, t) => ({
+  // Both land on Ausencias → Solicitudes with the request open (a notice is not "pending", so
+  // the tab's default filter would hide it).
+  absence_request_hr: (n, name, t) => ({
     icon: CalendarClock,
     title: t("absenceRequestsHr.tab"),
     body: t("absenceRequestsHr.notifications.absence_request_hr", { employee: name }),
     to: "/dashboard/absences",
+    search: requestSearch(n),
   }),
   // Never the absence type (it may be a sick leave).
-  absence_notice: (_n, name, t) => ({
+  absence_notice: (n, name, t) => ({
     icon: CalendarClock,
     title: t("absenceRequests.notice"),
     body: t("absenceRequestsHr.notifications.absence_notice", { employee: name }),
     to: "/dashboard/absences",
+    search: requestSearch(n),
   }),
   // B15: a payslip rejection links to its batch; a plain B6 rejection to Documents.
   document_declined: (n, name, t) => ({
@@ -142,7 +153,7 @@ const SERVER_KINDS: Record<
           ),
         })
       : t("shell.notifications.recruitingApplyPausedBodyNoDate"),
-    to: "/dashboard/settings#recruiting",
+    to: "/dashboard/settings/recruiting",
   }),
 };
 
@@ -207,7 +218,7 @@ export function NotificationsPopover() {
       markRead(n.id);
     }
     setOpen(false);
-    navigate({ to: n.to });
+    navigate({ to: n.to, search: n.search });
   };
 
   return (

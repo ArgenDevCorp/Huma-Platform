@@ -297,7 +297,7 @@ function RulesTable({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="space-y-3">
-      <h3 className="font-semibold">{t("coverageSettings.rules.title")}</h3>
+      <h4 className="font-semibold">{t("coverageSettings.rules.title")}</h4>
       {withRule.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("coverageSettings.rules.empty")}</p>
       ) : (
@@ -737,7 +737,7 @@ function BlackoutsList({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="space-y-3">
-      <h3 className="font-semibold">{t("coverageSettings.blackouts.title")}</h3>
+      <h4 className="font-semibold">{t("coverageSettings.blackouts.title")}</h4>
       {blackouts.isLoading ? (
         <p className="text-sm text-muted-foreground">{t("coverage.loading")}</p>
       ) : blackouts.isError ? (
@@ -813,11 +813,22 @@ function BlackoutsList({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-export function CoverageSection({ canEdit }: { canEdit: boolean }) {
+/** Rules and blackouts in two cards; `blackoutsId` is the anchor of the second one. */
+export function CoverageSection({
+  canEdit,
+  blackoutsId,
+}: {
+  canEdit: boolean;
+  blackoutsId?: string;
+}) {
   return (
-    <Card className="space-y-8 p-4">
-      <RulesTable canEdit={canEdit} />
-      <BlackoutsList canEdit={canEdit} />
-    </Card>
+    <div className="space-y-4">
+      <Card className="p-4">
+        <RulesTable canEdit={canEdit} />
+      </Card>
+      <Card id={blackoutsId} className="scroll-mt-24 p-4">
+        <BlackoutsList canEdit={canEdit} />
+      </Card>
+    </div>
   );
 }

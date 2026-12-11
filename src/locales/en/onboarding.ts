@@ -4,6 +4,7 @@ export default {
     description: "Track every new hire with phased checklists and pending tasks.",
   },
   pageTitle: "ONBOARDING",
+  notInList: "This person has no onboarding in progress. Pick a hire from the list.",
   when: {
     today: "Today",
     tomorrow: "Tomorrow",

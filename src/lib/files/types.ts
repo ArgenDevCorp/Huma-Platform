@@ -119,6 +119,8 @@ export type OrgNotificationRow = {
     employeeName?: string;
     files?: number;
     fields?: number;
+    /** B14: the request or notice (opens it in Ausencias → Solicitudes) and its dates. */
+    requestId?: string;
     /** B14: dates of the request or notice (never the absence type). */
     startOn?: string;
     endOn?: string;

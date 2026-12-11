@@ -11,6 +11,9 @@ export default {
     hrQueue: "HR queue",
   },
   empty: "No requests match these filters.",
+  portalOff:
+    "Requests from the portal are turned off: employees cannot request or report absences from their portal.",
+  portalOffViewer: "Someone who edits Absences turns them on in Settings → Absences.",
   emptyQueue: "The HR queue is empty.",
   columns: {
     employee: "Person",

@@ -52,9 +52,8 @@ import {
 } from "@/lib/legacy-storage";
 import { useOrganizationSettings } from "@/lib/admin/hooks";
 import { useModuleAccess } from "@/lib/people/hooks";
-import { canFollowLink } from "@/lib/module-links";
-import { migrateMenuOrder, type MenuItem } from "@/lib/menu-order";
-import type { ModuleAccess } from "@/lib/people/types";
+import { isMenuItemShown } from "@/lib/nav-visibility";
+import { migrateMenuOrder, withMissingMenuItems, type MenuItem } from "@/lib/menu-order";
 import { setNotificationScope } from "@/lib/notification-store";
 import { usePayslipsAvailable } from "@/lib/payslips/hooks";
 import { recruitingPilotQuery } from "@/lib/recruiting/pilot-query";
@@ -182,21 +181,6 @@ const NAV_DEFAULT: NavItem[] = [
 
 const ORDER_KEY = "huma-menu-order";
 
-/**
- * Menu visibility (B9 T5): Inicio and Ajustes always (Ajustes has "Mi cuenta"; its Empresa
- * section checks the role itself), Administración only for owner/admin, every other module
- * unless its access is `none`. Only hides links: the server functions enforce access.
- */
-function isNavVisible(id: string, access: ModuleAccess, isOrgAdmin: boolean): boolean {
-  if (id === "overview" || id === "settings") return true;
-  if (id === "admin") return isOrgAdmin;
-  if (id === "org-chart") return canFollowLink(access, "/dashboard/org-chart");
-  if (id === "people") return canFollowLink(access, "/dashboard/people");
-  if (id === "recruiting") return access.recruiting === "view" || access.recruiting === "edit";
-  const level = access[id as keyof ModuleAccess];
-  return level !== undefined && level !== "none";
-}
-
 function readLocal<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -265,14 +249,17 @@ export function DashboardShell() {
   useEffect(() => {
     const applyAll = () => {
       const saved = readLocal<MenuItem[] | null>(ORDER_KEY, null);
-      const order = Array.isArray(saved) ? migrateMenuOrder(saved) : null;
+      const order = Array.isArray(saved)
+        ? withMissingMenuItems(migrateMenuOrder(saved), NAV_DEFAULT)
+        : null;
       if (order && order.length) {
         const byId = Object.fromEntries(NAV_DEFAULT.map((n) => [n.id, n])) as Record<
           string,
           NavItem
         >;
         const next: NavItem[] = order
-          .filter((o) => o.enabled !== false)
+          // Ajustes cannot be hidden (it holds the menu preferences themselves).
+          .filter((o) => o.enabled !== false || o.id === "settings")
           .map((o) => byId[o.id])
           .filter(Boolean);
         NAV_DEFAULT.forEach((n) => {
@@ -329,9 +316,7 @@ export function DashboardShell() {
   ];
   const navItems = (onNavigate?: () => void) =>
     nav
-      .filter((n) => isNavVisible(n.id, access, isOrgAdmin))
-      .filter((n) => n.id !== "payslips" || payslipsOn)
-      .filter((n) => n.id !== "recruiting" || recruitingOn)
+      .filter((n) => isMenuItemShown(n.id, { access, isOrgAdmin, payslipsOn, recruitingOn }))
       .map((n) => {
         const active = n.exact ? pathname === n.to : pathname.startsWith(n.match ?? n.to);
         return (

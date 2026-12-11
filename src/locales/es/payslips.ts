@@ -104,7 +104,9 @@ export default {
     signedPdf: "El PDF está firmado digitalmente; al separarlo se pierde esa firma.",
     desktopOnly: "La carga de recibos funciona en una computadora.",
     taxIdMissing: "Cargá el CUIT de la empresa antes de subir recibos.",
-    goToSettings: "Ir a configuración",
+    goToSettings: "Ir a Ajustes → Empresa",
+    taxIdMissingMember:
+      "Pedile a una persona administradora que cargue el CUIT en Ajustes → Empresa.",
     uploading: "Subiendo recibos…",
     uploadProgress: "{done} de {total}",
     uploadFailed: "{count} recibos no se pudieron subir.",
@@ -215,7 +217,12 @@ export default {
     reissue: "Reenviar enlace",
     cancel: "Cancelar",
     retryFailed: "Reintentar {count} con error",
-    viewedSkipped: "Se omitieron {count} recibos ya vistos.",
+    viewedSkipped_one: "Se omitió {count} recibo ya visto.",
+    viewedSkipped_other: "Se omitieron {count} recibos ya vistos.",
+    cancelledCount_one: "Se canceló {count} recibo.",
+    cancelledCount_other: "Se cancelaron {count} recibos.",
+    cancelFailed_one: "{count} recibo no se pudo cancelar.",
+    cancelFailed_other: "{count} recibos no se pudieron cancelar.",
   },
   detail: {
     colEmployee: "Empleado",
@@ -252,6 +259,15 @@ export default {
     },
     offline: { title: "Registrar firma en papel", hint: "Subí el recibo firmado escaneado." },
     cancelBatch: { title: "Cancelar lote", hint: "Se cancelan todos los recibos sin firmar." },
+    cancelBulk: {
+      title: "Cancelar recibos seleccionados",
+      body_one: "Vas a cancelar {count} recibo. No se puede deshacer: su enlace deja de funcionar.",
+      body_other:
+        "Vas a cancelar {count} recibos. No se puede deshacer: sus enlaces dejan de funcionar.",
+      viewed_one: "{count} recibo ya visto queda afuera: cancelalo desde su fila, con el motivo.",
+      viewed_other:
+        "{count} recibos ya vistos quedan afuera: cancelalos desde su fila, con el motivo.",
+    },
   },
   settings: {
     open: "Configuración",

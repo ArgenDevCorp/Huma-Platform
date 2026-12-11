@@ -62,6 +62,12 @@ export const atsJobEditor = {
   you: "you",
   removeSelfBlocked:
     "You cannot remove yourself or lower your own access: ask another person with edit access or an administrator.",
+  noTeamCandidates:
+    "There is nobody else to add: only people with the Recruiting permission can join the team.",
+  noTeamCandidatesAdmin: "To add someone, give them the Recruiting permission in Administration.",
+  noTeamCandidatesMember:
+    "To add someone, ask an administrator to give them the Recruiting permission.",
+  goToPermissions: "Go to permissions",
   teamHint:
     "Role and access are saved as soon as you change them. View: sees the vacancy and its applications. Edit: can also move them and edit the vacancy. You cannot remove yourself or lower your own access.",
   capacityLocked: "Openings can only change while the vacancy is a draft. It is {status} now.",
@@ -70,14 +76,16 @@ export const atsJobEditor = {
   department: "Area",
   departmentNone: "No area",
   departmentHint: "The company area the vacancy belongs to.",
-  departmentEmpty: "There are no areas yet: owners and admins add them in Settings → Structure.",
+  departmentEmpty:
+    "There are no areas yet: people who edit Payroll add them in Settings → Structure.",
   departmentFailed: "We couldn't load the areas.",
   ownerHint:
     "Who leads the search. Pick someone on the vacancy team (to pick an owner or admin, add them to the team first). It grants no access by itself.",
   ownerOnCreate: "You will be the hiring lead; you can change it after creating the vacancy.",
   locationNone: "No location",
   locationHint: "Shown on the public posting and in the interview invitation.",
-  locationEmpty: "There are no locations yet: owners and admins add them in Settings → Structure.",
+  locationEmpty:
+    "There are no locations yet: people who edit Payroll add them in Settings → Structure.",
   locationFailed: "We couldn't load the locations.",
   retry: "Retry",
   stageTypeFixed: "The type of an existing stage does not change, so metrics stay consistent.",

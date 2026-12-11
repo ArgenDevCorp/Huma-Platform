@@ -293,7 +293,8 @@ export function OnboardingPulsesSection() {
 
       <p className="text-xs text-muted-foreground">{t("onboardingPulses.settings.quotaNote")}</p>
 
-      {canEdit ? (
+      {/* Read-only viewers get the page notice (Ajustes → Onboarding). */}
+      {canEdit && (
         <div className="flex justify-end">
           <Button onClick={submit} disabled={save.isPending || invalid}>
             {save.isPending
@@ -301,8 +302,6 @@ export function OnboardingPulsesSection() {
               : t("onboardingPulses.settings.save")}
           </Button>
         </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t("onboardingPulses.settings.readOnly")}</p>
       )}
     </Card>
   );

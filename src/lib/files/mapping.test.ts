@@ -231,6 +231,20 @@ describe("toOrgNotificationRow", () => {
   });
 });
 
+describe("toOrgNotificationRow (B14 absence requests)", () => {
+  it("keeps a valid request id to open the request, and drops anything else", () => {
+    const id = "8b5f4a52-1c3e-4d6f-9a7b-2c4d6e8f0a1b";
+    const row = (requestId: unknown) =>
+      toOrgNotificationRow(
+        { id: "n1", kind: "absence_request_hr", params: { requestId }, created_at: "x" },
+        undefined,
+      )?.params.requestId;
+    expect(row(id)).toBe(id);
+    expect(row("../admin")).toBeUndefined();
+    expect(row(3)).toBeUndefined();
+  });
+});
+
 describe("toOrgNotificationRow (B20 onboarding_attention)", () => {
   const base = { id: "n1", created_at: "2027-01-11T12:00:00Z" };
   it("never keeps a name on check_in notices", () => {

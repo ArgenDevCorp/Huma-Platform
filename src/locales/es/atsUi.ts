@@ -132,6 +132,8 @@ export default {
     noForm:
       "Este aviso no recibe postulaciones hasta que guardes el formulario y el aviso de privacidad.",
     goToForm: "Ir al formulario",
+    noPostingYet:
+      "Este aviso todavía no recibe postulaciones: guardá el aviso y después cargá el formulario y el aviso de privacidad.",
     saved: "Aviso guardado.",
     publishedToast: "Aviso publicado.",
     unpublishedToast: "Aviso retirado.",

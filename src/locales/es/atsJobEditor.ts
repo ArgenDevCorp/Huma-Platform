@@ -63,6 +63,12 @@ export const atsJobEditor = {
   you: "vos",
   removeSelfBlocked:
     "No podés quitarte a vos mismo ni bajar tu acceso: pedíselo a otra persona con edición o a una persona administradora.",
+  noTeamCandidates:
+    "No hay nadie más para sumar: solo pueden estar en el equipo las personas con permiso de Selección.",
+  noTeamCandidatesAdmin: "Para sumar a alguien, dale el permiso Selección en Administración.",
+  noTeamCandidatesMember:
+    "Para sumar a alguien, pedile a una persona administradora que le dé el permiso Selección.",
+  goToPermissions: "Ir a permisos",
   teamHint:
     "Rol y acceso se guardan apenas los cambiás. Lectura: ve la vacante y sus postulaciones. Edición: además las mueve y edita la vacante. No podés quitarte ni bajarte el acceso a vos mismo.",
   capacityLocked: "Los cupos solo se cambian mientras la vacante es borrador. Ya está {status}.",
@@ -71,14 +77,14 @@ export const atsJobEditor = {
   department: "Área",
   departmentNone: "Sin área",
   departmentHint: "Área de la empresa a la que pertenece la vacante.",
-  departmentEmpty: "Todavía no hay áreas: las cargan owners y admins en Ajustes → Estructura.",
+  departmentEmpty: "Todavía no hay áreas: las carga quien edita Nómina, en Ajustes → Estructura.",
   departmentFailed: "No pudimos cargar las áreas.",
   ownerHint:
     "Quién lleva la búsqueda. Elegí a alguien del equipo de la vacante (para elegir a un owner o admin, sumalo antes al equipo). No da acceso por sí solo.",
   ownerOnCreate: "Vas a quedar como responsable; podés cambiarlo después de crearla.",
   locationNone: "Sin sede",
   locationHint: "Se muestra en el aviso público y en la invitación a entrevistas.",
-  locationEmpty: "Todavía no hay sedes: las cargan owners y admins en Ajustes → Estructura.",
+  locationEmpty: "Todavía no hay sedes: las carga quien edita Nómina, en Ajustes → Estructura.",
   locationFailed: "No pudimos cargar las sedes.",
   retry: "Reintentar",
   stageTypeFixed: "El tipo de una etapa existente no cambia: así se conservan las métricas.",

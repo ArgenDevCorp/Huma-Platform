@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,12 +35,16 @@ import {
 import {
   deleteRecruitingSubjectFn,
   exportRecruitingSubjectFn,
-  getRecruitingSettingsFn,
   resumePublicApplyFn,
   saveRecruitingSettingsFn,
   type RecruitingSettings,
 } from "@/lib/recruiting-settings.functions";
 import { recruitingApplicationKeys } from "@/lib/recruiting/application-queries";
+import { recruitingApiVisible } from "@/lib/recruiting/api-visibility";
+import {
+  recruitingApiQueryOptions,
+  recruitingSettingsQueryOptions,
+} from "@/lib/recruiting/settings-queries";
 import type { RejectionReason } from "@/lib/recruiting/application-schemas";
 import atsApplicationEn from "@/locales/en/atsApplication";
 import atsApplicationEs from "@/locales/es/atsApplication";
@@ -52,42 +56,60 @@ type Props = {
   frame: (children: ReactNode) => ReactNode;
 };
 
+const anchorClass = "scroll-mt-24";
+
 /**
  * Selección settings for owners and admins. The pilot switch itself is managed by HUMA during
  * the pilot. With the pilot off only the data requests stay, and only while the company still
- * has Selección data (it is kept until the retention purge).
+ * has Selección data (it is kept until the retention purge). The pause banner goes first: it is
+ * where the "postulaciones pausadas" notice and mail land.
  */
 export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
   const { t } = useT();
-  const settings = useQuery({
-    queryKey: ["recruiting-settings", orgId, userId],
-    queryFn: () => getRecruitingSettingsFn({ data: { orgId } }),
-    retry: false,
-  });
-  const ready = Boolean(settings.data);
-  // Links to "#recruiting" land before this section exists (it renders after its query): scroll
-  // once it does.
-  useEffect(() => {
-    if (!ready || window.location.hash !== "#recruiting") return;
-    document.getElementById("recruiting")?.scrollIntoView({ block: "start" });
-  }, [ready]);
+  const settings = useQuery(recruitingSettingsQueryOptions(orgId, userId));
+  const api = useQuery(recruitingApiQueryOptions(orgId));
+  // The API block (and its #api anchor) only where it renders; its own error stays visible.
+  const showApi = api.isError || recruitingApiVisible(api.data);
   if (settings.isPending || settings.isError || !settings.data) return null;
-  if (!settings.data.enabled) {
-    if (!settings.data.hasData) return null;
+  const data = settings.data;
+  if (!data.enabled) {
+    if (!data.hasData) return null;
     return frame(
       <div className="space-y-4">
         <p className="max-w-2xl text-sm text-muted-foreground">{t("ats.settings.pilotOff")}</p>
-        <DataRequests orgId={orgId} />
+        <div id="data-requests" className={anchorClass}>
+          <DataRequests orgId={orgId} />
+        </div>
       </div>,
     );
   }
   return frame(
     <div className="space-y-8">
-      <GeneralSettings key={formKey(settings.data)} orgId={orgId} initial={settings.data} />
-      <PortalSettingsSection orgId={orgId} />
-      <RejectionReasonsEditor orgId={orgId} />
-      <RecruitingApiSection orgId={orgId} />
-      <DataRequests orgId={orgId} />
+      {data.publicApplyPausedUntil && (
+        <PublicApplyPause
+          orgId={orgId}
+          until={data.publicApplyPausedUntil}
+          dailyCap={data.publicApplyPauseReason === "daily_cap"}
+          timeZone={data.timezone}
+        />
+      )}
+      <div id="general" className={anchorClass}>
+        <GeneralSettings key={formKey(data)} orgId={orgId} initial={data} />
+      </div>
+      <div id="portal" className={anchorClass}>
+        <PortalSettingsSection orgId={orgId} />
+      </div>
+      <div id="reasons" className={anchorClass}>
+        <RejectionReasonsEditor orgId={orgId} />
+      </div>
+      {showApi && (
+        <div id="api" className={anchorClass}>
+          <RecruitingApiSection orgId={orgId} />
+        </div>
+      )}
+      <div id="data-requests" className={anchorClass}>
+        <DataRequests orgId={orgId} />
+      </div>
     </div>,
   );
 }
@@ -155,12 +177,13 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
 
   return (
     <form
-      className="grid max-w-2xl gap-5 rounded-lg border p-5"
+      className="grid gap-5 rounded-lg border p-5"
       onSubmit={(event) => {
         event.preventDefault();
         if (daysValid && !save.isPending) save.mutate();
       }}
     >
+      <h3 className="text-lg font-semibold">{t("ats.settings.generalTitle")}</h3>
       <SwitchRow
         id={`${prefix}-careers`}
         label={t("ats.settings.careers")}
@@ -189,14 +212,6 @@ function GeneralSettings({ orgId, initial }: { orgId: string; initial: Recruitin
         disabled={!value.publicCareersEnabled}
         onChange={toggle("publicApplyEnabled")}
       />
-      {initial.publicApplyPausedUntil && (
-        <PublicApplyPause
-          orgId={orgId}
-          until={initial.publicApplyPausedUntil}
-          dailyCap={initial.publicApplyPauseReason === "daily_cap"}
-          timeZone={initial.timezone}
-        />
-      )}
       <SwitchRow
         id={`${prefix}-mail`}
         label={t("ats.settings.rejectionMail")}
@@ -290,7 +305,7 @@ function PublicApplyPause({
   return (
     <div
       role="status"
-      className="ml-4 flex flex-col items-start gap-3 rounded-lg border border-amber-300 sm:flex-row sm:items-center bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+      className="flex flex-col items-start gap-3 rounded-lg border border-amber-300 sm:flex-row sm:items-center bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
     >
       <p className="min-w-0 sm:flex-1">
         {t(dailyCap ? "ats.settings.applyPausedDailyCap" : "ats.settings.applyPaused", { date })}
@@ -421,10 +436,7 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
   });
 
   return (
-    <section
-      aria-labelledby={`${prefix}-title`}
-      className="max-w-2xl space-y-4 rounded-lg border p-5"
-    >
+    <section aria-labelledby={`${prefix}-title`} className="space-y-4 rounded-lg border p-5">
       <div className="space-y-1">
         <h3 id={`${prefix}-title`} className="text-lg font-semibold">
           {t("ats.settings.reasonsTitle")}
@@ -598,10 +610,7 @@ function DataRequests({ orgId }: { orgId: string }) {
   const busy = exportData.isPending || remove.isPending;
 
   return (
-    <section
-      aria-labelledby={`${prefix}-title`}
-      className="max-w-2xl space-y-4 rounded-lg border p-5"
-    >
+    <section aria-labelledby={`${prefix}-title`} className="space-y-4 rounded-lg border p-5">
       <div className="space-y-1">
         <h3 id={`${prefix}-title`} className="text-lg font-semibold">
           {t("ats.dataRequests.title")}

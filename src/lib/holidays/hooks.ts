@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { useT } from "@/lib/i18n";
 import type { orgHolidayInput, timeOffSettingsInput } from "./schemas";
 import { useActiveOrg, useModuleAccess } from "@/lib/people/hooks";
+import { holidayAccess } from "./access";
 import { absenceKeys } from "@/lib/absences/queries";
 import { adminKeys } from "@/lib/admin/queries";
 import {
@@ -24,13 +25,7 @@ import {
 
 /** What the caller may do with holidays (UI gating only; the server checks again). */
 export function useHolidayAccess() {
-  const access = useModuleAccess();
-  return {
-    canView: access.calendar !== "none" || access.absences !== "none",
-    canEdit: access.calendar === "edit" || access.absences === "edit",
-    canEditRegion: access.payroll === "edit" || access.absences === "edit",
-    canEditLedgerStart: access.absences === "edit",
-  };
+  return holidayAccess(useModuleAccess());
 }
 
 export function useHolidayRegions(enabled = true) {

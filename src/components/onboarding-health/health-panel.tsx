@@ -277,7 +277,11 @@ export function HealthPanel({ canEdit }: { canEdit: boolean }) {
         <Card className="p-4 text-sm">
           {t("onboardingHealth.pulsesOff")}{" "}
           {canEdit && (
-            <Link to="/dashboard/settings" className="font-medium underline">
+            <Link
+              to="/dashboard/settings/onboarding"
+              hash="pulses"
+              className="font-medium underline"
+            >
               {t("onboardingHealth.pulsesOffLink")}
             </Link>
           )}

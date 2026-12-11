@@ -59,7 +59,7 @@ export default {
             s3: "From almost any table you can click a person's name to go straight to their record.",
             s4: "And if you can't find something, just ask me: I'll take you there with a button. 😉",
           },
-          tip: "You can reorder or hide menu sections from Settings → Customize menu.",
+          tip: "You can reorder or hide menu sections from Settings → Preferences → Customize menu.",
         },
         notifications: {
           title: "See my notifications",
@@ -501,21 +501,21 @@ export default {
         theme: {
           title: "Light or dark mode",
           steps: {
-            s1: "Go to Settings → Appearance.",
+            s1: "Go to Settings → Preferences → Appearance.",
             s2: 'Choose "Light mode" or "Dark mode". It applies instantly.',
           },
         },
         language: {
           title: "Change the language",
           steps: {
-            s1: "Go to Settings → Language.",
+            s1: "Go to Settings → Preferences → Language.",
             s2: "Choose Español or English.",
           },
         },
         menu: {
           title: "Customize the menu",
           steps: {
-            s1: "Go to Settings → Customize menu.",
+            s1: "Go to Settings → Preferences → Customize menu.",
             s2: "Drag the items to change their order and use the toggle to show or hide each section.",
             s3: '"Restore order" puts everything back as it was.',
           },
@@ -523,9 +523,9 @@ export default {
         brand: {
           title: "Company name and logo",
           steps: {
-            s1: "Go to Settings.",
-            s2: 'Under "Company name", type the name (if there is no logo, its initials are used).',
-            s3: 'Under "Logos", click "Upload logo" (up to 1 MB).',
+            s1: "Go to Settings → Company (owners and administrators only).",
+            s2: 'Under "Display name", type the name shown in the menu and in emails.',
+            s3: 'Under "Logo", click "Upload logo" (PNG, JPG or WEBP up to 512 KB).',
           },
         },
       },

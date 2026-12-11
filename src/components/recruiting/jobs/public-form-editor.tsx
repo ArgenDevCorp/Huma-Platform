@@ -44,6 +44,8 @@ type Props = {
   jobId: string;
   userId: string;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Back to the "Aviso público" tab when the posting has to be saved first. */
+  onGoToPosting?: () => void;
 };
 type DraftQuestion = Omit<PublicQuestion, "options"> & { options: string };
 
@@ -88,7 +90,7 @@ function toQuestion(draft: DraftQuestion): PublicQuestion {
  * Questions and privacy notice of the public application form, per posting. Each saved change
  * makes a new version; answers are always shown with the questions of their version.
  */
-export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange }: Props) {
+export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange, onGoToPosting }: Props) {
   const { t } = useT();
   const prefix = useId();
   const [draft, setDraft] = useState<ReturnType<typeof toDraft>>();
@@ -371,9 +373,14 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange }: Props)
             </div>
           )}
           {problem === "posting_required" && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("ats.publicForm.postingRequired")}
-            </p>
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+              <p className="text-destructive">{t("ats.publicForm.postingRequired")}</p>
+              {onGoToPosting && (
+                <Button type="button" size="sm" variant="outline" onClick={onGoToPosting}>
+                  {t("ats.publicForm.goToPosting")}
+                </Button>
+              )}
+            </div>
           )}
           {save.isError && (
             <p role="alert" className="text-sm text-destructive">

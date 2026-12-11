@@ -148,6 +148,10 @@ export function toOrgNotificationRow(
       employeeName: !hideName && typeof p.employeeName === "string" ? p.employeeName : undefined,
       files: num(p.files),
       fields: num(p.fields),
+      requestId:
+        typeof p.requestId === "string" && /^[0-9a-f-]{36}$/i.test(p.requestId)
+          ? p.requestId
+          : undefined,
       startOn: typeof p.startOn === "string" ? p.startOn : undefined,
       endOn: typeof p.endOn === "string" ? p.endOn : undefined,
       documentName: typeof p.documentName === "string" ? p.documentName : undefined,

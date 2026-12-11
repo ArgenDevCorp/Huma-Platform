@@ -14,7 +14,8 @@ import {
   listRecruitingPostingLinksFn,
 } from "@/lib/recruiting-links.functions";
 import { CareersPortalNotice } from "@/components/recruiting/public-link";
-import { postingPath, postingVisibility } from "@/lib/recruiting/public-links";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
+import { isPostingVisible, postingPath, postingVisibility } from "@/lib/recruiting/public-links";
 import { listMyInterviewsFn } from "@/lib/recruiting-my-interviews.functions";
 import { DEFAULT_TIMEZONE } from "@/lib/org-today";
 
@@ -125,12 +126,17 @@ function JobsPage() {
   };
   const postingByJob = new Map((postings.data ?? []).map((posting) => [posting.jobId, posting]));
   const canConfigure = member?.role === "owner" || member?.role === "admin";
+  // The "no recibe postulaciones" banner only while a loaded posting is visible without them.
+  const anyNoApply = [...uniqueJobs.values()].some(
+    (job) => postingVisibility(links.data, postingByJob.get(job.id), job.status) === "no_apply",
+  );
   const visibilityLabel = {
     portal_off: t("ats.links.portalOff"),
     not_published: t("ats.links.notPublished"),
     not_open: t("ats.links.notOpen"),
     expired: t("ats.links.expired"),
     public: "",
+    no_apply: "",
   } as const;
 
   return (
@@ -169,8 +175,9 @@ function JobsPage() {
                   return {
                     visibility,
                     label: visibilityLabel[visibility],
+                    noApply: visibility === "no_apply" ? t("ats.links.noApply") : undefined,
                     closesOn:
-                      visibility === "public" && posting?.closesAt
+                      isPostingVisible(visibility) && posting?.closesAt
                         ? new Intl.DateTimeFormat(lang === "en" ? "en-US" : "es-AR", {
                             day: "numeric",
                             month: "short",
@@ -178,7 +185,7 @@ function JobsPage() {
                           }).format(new Date(Date.parse(posting.closesAt) - 1))
                         : undefined,
                     path:
-                      visibility === "public" && posting
+                      isPostingVisible(visibility) && posting
                         ? postingPath(links.data.orgSlug, posting.slug)
                         : undefined,
                   };
@@ -214,10 +221,16 @@ function JobsPage() {
       kpis={state === "ready" ? kpis : undefined}
       banner={
         links.data?.enabled ? (
-          <CareersPortalNotice links={links.data} canConfigure={canConfigure} />
+          <CareersPortalNotice
+            links={links.data}
+            canConfigure={canConfigure}
+            timeZone={member?.organizationTimezone}
+            showApplyBlock={anyNoApply}
+          />
         ) : undefined
       }
       canCreate={!denied && access === "edit"}
+      headerActions={canConfigure ? <ModuleSettingsButton group="recruiting" /> : undefined}
       refreshing={jobs.isFetching && !jobs.isPending}
       onFiltersChange={(next) => {
         setScope(next.scope);

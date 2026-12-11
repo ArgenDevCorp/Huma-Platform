@@ -77,7 +77,9 @@ compartido ni cruce de datos.
 
 Pestañas Datos, Equipo, Etapas, Aviso público y Formulario (`?tab=`). El estado y los botones
 Abrir/Pausar están en el encabezado y hay un bloqueo por cambios sin guardar en todas las
-pestañas.
+pestañas. El bloqueo pregunta solo al salir de la vacante: cambiar de pestaña (`?tab=`) no lo
+dispara, porque los paneles quedan montados y conservan sus borradores (`leavesPage` en
+`lib/navigation-guard.ts`).
 
 **Modelo de guardado (todo Selección):** los formularios con borrador (Datos, Aviso público,
 Formulario, Configuración y Motivos de rechazo) usan la barra fija "Guardar cambios" (`SaveBar`
@@ -86,7 +88,7 @@ acciones puntuales (equipo, mover de etapa, estado de la vacante, reanudar postu
 aplican al instante y también confirman con toast.
 
 1. **Datos:** título, descripción, cupos y **sede** (opcional, de las sedes de la empresa que
-   cargan owners y admins en Ajustes → Estructura; la lista sale de `recruiting_locations`, así que
+   carga quien edita Nómina en Ajustes → Estructura; la lista sale de `recruiting_locations`, así que
    la ve quien tiene Selección aunque no tenga Personas). La base valida que la sede sea de la
    empresa y no esté archivada (la vacante conserva la que ya tenía aunque se archive). La sede se muestra en el portal y en el mail de entrevistas. Los **cupos** solo se
    cambian mientras la vacante es borrador (regla de la base; la UI lo avisa). **Área**
@@ -95,7 +97,9 @@ aplican al instante y también confirman con toast.
    base valida que el área sea de la empresa y que el responsable sea elegible para Selección y
    sea owner/admin o esté en el equipo de la vacante; el responsable no da acceso por sí solo.
 2. **Equipo:** grilla Integrante / Rol / Acceso. Rol y acceso se guardan al cambiarlos; "Quitar
-   del equipo" pide confirmación.
+   del equipo" pide confirmación. Si no queda nadie elegible para sumar, en lugar del selector
+   se explica que hace falta el permiso Selección; owners y admins ven "Ir a permisos"
+   (Administración) y el resto, que se lo pida a una persona administradora.
 3. **Etapas:** al crear se arma el circuito sugerido: Recibida, Preselección, Entrevista, Oferta,
    Contratada y Descartada, en la misma transacción que la vacante (`recruiting_create_job` con
    `p_stages`; ya no hay circuito a medias). Se pueden renombrar y reordenar; el tipo de etapa (`applied`,
@@ -110,7 +114,14 @@ aplican al instante y también confirman con toast.
    "Vencido". "Guardar sin publicar", o
    "Guardar cambios" y "Retirar" si ya está publicado. Muestra la URL completa
    `/careers/<empresa>/<aviso>` con Copiar y Abrir, o el motivo por el que no es pública. Los
-   slugs son por empresa y solo los ocupan avisos publicados. Si falta el formulario, avisa.
+   slugs son por empresa y solo los ocupan avisos publicados. Si falta el formulario, avisa con
+   "Ir al formulario"; si el aviso todavía no se guardó, pide guardarlo primero y no manda al
+   formulario (que exige un aviso guardado: `posting_required`, con "Ir al aviso" en la pestaña
+   Formulario). **Visible, pero no recibe postulaciones** (`no_apply` en `postingVisibility`):
+   el aviso se ve en el portal pero la postulación pública está apagada o pausada por la
+   protección contra abuso. `recruiting_public_links` devuelve `publicApplyEnabled` y
+   `publicApplyPausedUntil`; la lista lo marca en la columna Aviso público (con Copiar y Abrir) y
+   el encabezado de la lista y el editor dicen el motivo, con "Configurar" para owners y admins.
    **Ficha del aviso** (opcional, P1.1): modalidad (`onsite`/`hybrid`/`remote`), jornada
    (`full_time`/`part_time`/`contract`/`internship`/`temporary`, vocabulario de schema.org) y
    seniority (`trainee`, `junior`, `semi_senior`, `senior`, `lead`, `manager`); columnas de
@@ -194,7 +205,17 @@ Pasadas. Un entrevistador fuera del equipo ve la entrevista acá pero no abre la
 - Contratar cancela las entrevistas futuras de esa postulación. Cuando se cubren los cupos, la
   vacante se cierra.
 
-### Configuración de Selección (Ajustes → Selección, ancla `#recruiting`)
+### Configuración de Selección (Ajustes → Selección)
+
+Página propia del hub de Ajustes: `/dashboard/settings/recruiting`
+(`src/routes/dashboard.settings.recruiting.tsx`; ver [`configuracion.md`](configuracion.md)). Los
+enlaces viejos a `/dashboard/settings#recruiting` (mails ya enviados) siguen llevando acá. La
+lista de vacantes muestra **Configurar** a owners y admins con el piloto activo. Anclas, en orden:
+banner de pausa (arriba de todo, es el destino del aviso), `#general`, `#portal` (apariencia del
+portal), `#reasons`, `#api` y `#data-requests`; con el piloto apagado, solo `#data-requests`. `#api`
+(y su enlace en "En esta página") existe solo donde se muestra la sección de la API: donde el
+despliegue sirve la API o quedan credenciales sin revocar (`recruitingApiVisible`). En staging y
+producción, con `RECRUITING_API_ENABLED=false`, no aparece.
 
 Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`):
 
@@ -208,7 +229,8 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   postulación pública, avisa a owners y admins (notificación en la app y mail
   `recruiting_apply_paused`, con fecha y hora de fin) y lo audita (`recruiting.public_apply.paused`,
   con el motivo). Mientras dure, el portal responde el mismo "probá más tarde" que cualquier límite,
-  sin revelar umbrales. Acá se ve un banner con la hora de fin en la zona de la empresa.
+  sin revelar umbrales. Arriba de la página se ve un banner con la hora de fin en la zona de la
+  empresa; la notificación y el mail llevan a `/dashboard/settings/recruiting`.
   - Por umbral móvil: la pausa dura unas horas y el banner ofrece "Reanudar postulaciones"
     (`recruiting_resume_public_apply`, auditado como `recruiting.public_apply.resumed`); al
     reanudar, el umbral móvil cuenta de cero.
@@ -532,9 +554,9 @@ completo en [`docs/api/ats-v1.openapi.yaml`](../api/ats-v1.openapi.yaml). PR de 
    Access para `/api/v1/*`, que hoy no existe).
 2. **Piloto:** `recruiting_settings.enabled`. Al apagarlo, la plataforma también apaga la API y
    al volver a prenderlo no se reabre sola (igual que el portal).
-3. **Empresa:** `recruiting_settings.api_enabled`, switch "API habilitada" en Configuración →
-   Selección (owners y admins, con confirmación). Apagada, ninguna credencial autentica. La
-   sección de la API aparece en Configuración donde el despliegue la sirve; donde no, solo si
+3. **Empresa:** `recruiting_settings.api_enabled`, switch "API habilitada" en Ajustes →
+   Selección (`#api`) (owners y admins, con confirmación). Apagada, ninguna credencial autentica. La
+   sección de la API aparece en Ajustes donde el despliegue la sirve; donde no, solo si
    quedaron credenciales sin revocar (por ejemplo, después de un rollback del flag), y entonces
    solo para listarlas y revocarlas.
 

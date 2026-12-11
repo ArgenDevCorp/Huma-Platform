@@ -33,7 +33,9 @@ import {
   useHrDecide,
   useHrReassign,
   useHrRequests,
+  useHrSettings,
 } from "@/lib/absence-requests/hooks";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 import {
   REQUEST_STATUSES,
   type HrRequestRow,
@@ -54,19 +56,28 @@ export function HrRequestsTab({
   types,
   departments,
   employees,
+  openId,
+  onOpenChange,
 }: {
   orgId: string;
   canEdit: boolean;
   types: AbsenceType[];
   departments: Named[];
   employees: Named[];
+  /**
+   * The request whose dialog is open. It lives in the URL (`?tab=requests&request=<id>`, also a
+   * notification's link): opening and closing go through `onOpenChange`, so closing clears it.
+   */
+  openId?: string;
+  onOpenChange: (id: string | undefined) => void;
 }) {
   const { t } = useT();
+  // Portal requests start off (no row = off): say so, or the empty queue looks like "all done".
+  const settings = useHrSettings(orgId);
   const [status, setStatus] = useState<RequestStatus | "">("pending");
   const [typeId, setTypeId] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [approver, setApprover] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
   const filters = {
     ...(status ? { status } : {}),
     ...(typeId ? { typeId } : {}),
@@ -79,6 +90,17 @@ export function HrRequestsTab({
 
   return (
     <Card className="space-y-4 p-4">
+      {settings.data && !settings.data.enabled && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3 text-sm"
+        >
+          <p className="min-w-0 flex-1 text-muted-foreground">
+            {t("absenceRequestsHr.portalOff")} {!canEdit && t("absenceRequestsHr.portalOffViewer")}
+          </p>
+          <ModuleSettingsButton group="absences" hash="requests" />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2">
           {t("absenceRequestsHr.filters.status")}
@@ -159,7 +181,7 @@ export function HrRequestsTab({
               <button
                 type="button"
                 className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left text-sm hover:bg-muted/40"
-                onClick={() => setOpen(r.id)}
+                onClick={() => onOpenChange(r.id)}
               >
                 <span className="min-w-[10rem] font-medium">{r.employeeName}</span>
                 <span className="min-w-[8rem]">{typeLabel(r)}</span>
@@ -182,13 +204,14 @@ export function HrRequestsTab({
           ))}
         </ul>
       )}
-      {open && (
+      {openId && (
         <RequestDetail
+          key={openId}
           orgId={orgId}
-          id={open}
+          id={openId}
           canEdit={canEdit}
           employees={employees}
-          onClose={() => setOpen(null)}
+          onClose={() => onOpenChange(undefined)}
         />
       )}
     </Card>

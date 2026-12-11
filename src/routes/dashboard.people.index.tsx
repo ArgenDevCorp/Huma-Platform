@@ -43,6 +43,7 @@ import { PEOPLE_VIEWS } from "@/lib/people/schemas";
 import { peopleErrorCode, type RosterRow } from "@/lib/people/types";
 import { peopleVisibility } from "@/lib/people/visibility";
 import { cn } from "@/lib/utils";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 
 export const Route = createFileRoute("/dashboard/people/")({
   validateSearch: (search: Record<string, unknown>): PeopleSearch => parsePeopleSearch(search),
@@ -223,6 +224,7 @@ function PeopleList() {
           <p className="text-sm text-muted-foreground">{t("peopleList.subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <ModuleSettingsButton group="structure" />
           {/* B14: bulk invitation to the employee portal (records:edit). */}
           {access.records === "edit" && <BulkInviteButton />}
           {canHire && (

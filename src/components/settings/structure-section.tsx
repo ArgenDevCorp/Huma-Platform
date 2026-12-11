@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n";
 import { useCatalog } from "@/lib/admin/hooks";
+import { ReadOnlyNotice } from "@/components/settings/read-only-notice";
 import { adminErrorCode, type CatalogDepartment, type CatalogLocation } from "@/lib/admin/types";
 import type { LocationRegionRow } from "@/lib/holidays/types";
 import {
@@ -393,11 +394,7 @@ export function StructureSection({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {!canEdit ? (
-          <p className="text-xs text-muted-foreground">{t("settings.structure.readOnly")}</p>
-        ) : (
-          <span />
-        )}
+        {!canEdit ? <ReadOnlyNotice>{t("settings.structure.readOnly")}</ReadOnlyNotice> : <span />}
         <div className="flex items-center gap-2">
           <Switch id="show-archived" checked={showArchived} onCheckedChange={setShowArchived} />
           <Label htmlFor="show-archived" className="text-xs">

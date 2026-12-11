@@ -11,6 +11,9 @@ export default {
     hrQueue: "Cola de RR.HH.",
   },
   empty: "No hay solicitudes con esos filtros.",
+  portalOff:
+    "Los pedidos desde el portal están desactivados: los colaboradores no pueden pedir ausencias ni avisarlas desde su portal.",
+  portalOffViewer: "Los activa quien edita Ausencias, en Ajustes → Ausencias.",
   emptyQueue: "La cola de RR.HH. está vacía.",
   columns: {
     employee: "Persona",

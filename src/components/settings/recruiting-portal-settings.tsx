@@ -47,10 +47,7 @@ export function PortalSettingsSection({ orgId }: { orgId: string }) {
   });
   if (!settings.data) return null;
   return (
-    <section
-      aria-labelledby={`${prefix}-title`}
-      className="max-w-2xl space-y-5 rounded-lg border p-5"
-    >
+    <section aria-labelledby={`${prefix}-title`} className="space-y-5 rounded-lg border p-5">
       <div className="space-y-1">
         <h3 id={`${prefix}-title`} className="text-lg font-semibold">
           {t("careersPortal.settings.title")}

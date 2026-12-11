@@ -4,7 +4,7 @@ export default {
     "Convenios colectivos y políticas de vacaciones: escala por antigüedad, reglas y días del gremio. Se asignan por persona, área, sede o empresa.",
   onlyLct: "Todas las personas usan la Ley de Contrato de Trabajo (predeterminado).",
   loadError: "No pudimos cargar los convenios. Probá de nuevo.",
-  readOnly: "Solo lectura: editar convenios pide editar Ausencias.",
+  readOnly: "Solo lectura: para cambiar los convenios necesitás permiso de edición en Ausencias.",
   kind: { law: "Ley", cct: "Convenio colectivo", company: "Política propia" },
   needsReview: "A revisar",
   needsReviewBand:

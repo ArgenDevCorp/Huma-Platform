@@ -4,6 +4,7 @@ export default {
     description: "Seguimiento de cada incorporación con checklists por fases y tareas pendientes.",
   },
   pageTitle: "ONBOARDING",
+  notInList: "Esta persona no tiene un onboarding en curso. Elegí un ingreso de la lista.",
   when: {
     today: "Hoy",
     tomorrow: "Mañana",
