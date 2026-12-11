@@ -91,22 +91,17 @@ export function ModuleCard({ m }: { m: ModuleItem }) {
   return (
     <div
       className={cn(
-        "group relative flex flex-col overflow-hidden p-5 transition-colors hover:border-ciruela/40",
+        "group relative flex flex-col overflow-hidden p-4 transition-colors hover:border-ciruela/40",
         CARD,
       )}
     >
+      {/* Icon and name on one row (12 cards still fit one desktop screen, 4 per row). */}
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <span className="grid h-10 w-10 place-items-center bg-rosa text-ciruela">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center bg-rosa text-ciruela">
             <m.icon className="h-5 w-5" />
           </span>
-          <h3 className="mt-3 text-xl text-foreground">{name}</h3>
-          {m.subtitleKey && (
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ciruela/70">
-              {t(m.subtitleKey)}
-            </p>
-          )}
-          <p className="mt-1 text-sm leading-snug text-muted-foreground">{t(key(m, "question"))}</p>
+          <h3 className="text-lg leading-tight text-foreground">{name}</h3>
         </div>
         <button
           type="button"
@@ -117,11 +112,17 @@ export function ModuleCard({ m }: { m: ModuleItem }) {
               : t("landing.modules.showDetail", { name })
           }
           onClick={() => setOpen((v) => !v)}
-          className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border/70 text-muted-foreground transition-all hover:border-primary/50 hover:text-primary"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border/70 text-muted-foreground transition-all hover:border-primary/50 hover:text-primary"
         >
           <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
       </div>
+      {m.subtitleKey && (
+        <p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-ciruela/70">
+          {t(m.subtitleKey)}
+        </p>
+      )}
+      <p className="mt-2 text-sm leading-snug text-muted-foreground">{t(key(m, "question"))}</p>
 
       {open && (
         <div className="mt-4 border-t border-border/50 pt-3">
