@@ -32,6 +32,8 @@ import { useT } from "@/lib/i18n";
 import { useAbsenceMutations, useDebounced, usePreviewAbsenceDays } from "@/lib/absences/hooks";
 import { HALF_DAYS, type Absence, type AbsenceType, type HalfDay } from "@/lib/absences/types";
 import { checkAgainstMinimum } from "@/lib/absences/vacation-balance";
+import { absenceEndWindow } from "@/lib/absences/date-window";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { peopleErrorCode } from "@/lib/people/types";
 import { ALLOWED_FILE_TYPES } from "@/lib/files/limits";
 import { useCoverageCheck } from "@/lib/coverage/hooks";
@@ -101,7 +103,10 @@ export function AbsenceDialog({
   const singleDay = startOn === endOn;
   const halfDayOptions = HALF_DAYS.filter((h) => !(singleDay && h === "both"));
   const effectiveHalfDay: HalfDay = singleDay && halfDay === "both" ? "none" : halfDay;
-  const validRange = Boolean(startOn && endOn && endOn >= startOn);
+  // Same window as private.absence_from_json: end from the start up to start + 366 days.
+  const endWindow = absenceEndWindow(startOn);
+  const validRange =
+    dateBoundsError(startOn) === null && dateBoundsError(endOn, endWindow) === null;
   const countsBalance = Boolean(selectedType?.countsAgainstBalance);
   // Server preview (B17 decision 20), debounced 300 ms: days with unit, days off and warnings.
   const previewInput = useDebounced(
@@ -175,7 +180,8 @@ export function AbsenceDialog({
   const submit = async (confirmed = false) => {
     setError(null);
     if (!employeeId || !typeId || !startOn || !endOn) return setError(t("absences.form.required"));
-    if (endOn < startOn) return setError(t("absences.form.invalidRange"));
+    // DateInput already explains the rule inline; this only blocks the save.
+    if (!validRange) return;
     if (!confirmed) {
       const reasons: ConfirmReason[] = [];
       if (check?.exceeds) reasons.push("balance");
@@ -290,7 +296,13 @@ export function AbsenceDialog({
               <Label htmlFor="absence-end" required>
                 {t("absences.form.end")}
               </Label>
-              <DateInput id="absence-end" min={startOn || null} value={endOn} onChange={setEndOn} />
+              <DateInput
+                id="absence-end"
+                min={endWindow.min}
+                max={endWindow.max}
+                value={endOn}
+                onChange={setEndOn}
+              />
             </div>
           </div>
           <div className="space-y-1.5">

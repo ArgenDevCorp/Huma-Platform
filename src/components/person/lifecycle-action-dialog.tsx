@@ -179,12 +179,14 @@ export function LifecycleActionDialog({
               />
             </div>
             <div>
-              <Label required>{t("payroll.fields.exitType")}</Label>
+              <Label htmlFor="exit-type" required>
+                {t("payroll.fields.exitType")}
+              </Label>
               <Select
                 value={details.type}
                 onValueChange={(v) => setDetails({ ...details, type: v as ExitTypeLabel })}
               >
-                <SelectTrigger aria-label={t("payroll.fields.exitType")}>
+                <SelectTrigger id="exit-type" aria-required>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -197,12 +199,14 @@ export function LifecycleActionDialog({
               </Select>
             </div>
             <div>
-              <Label required>{t("payroll.fields.reason")}</Label>
+              <Label htmlFor="exit-reason" required>
+                {t("payroll.fields.reason")}
+              </Label>
               <Select
                 value={details.reason}
                 onValueChange={(v) => setDetails({ ...details, reason: v })}
               >
-                <SelectTrigger aria-label={t("payroll.fields.reason")}>
+                <SelectTrigger id="exit-reason" aria-required>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

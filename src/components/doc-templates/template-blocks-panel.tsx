@@ -248,6 +248,7 @@ export function TemplateBlocksPanel() {
                     variables={BLOCK_VARIABLES}
                     variableGroups={blockVariableGroups(t)}
                     ariaLabel={t("docTemplates.blocks.body")}
+                    required
                   />
                 </Suspense>
                 <p className="text-xs text-muted-foreground">

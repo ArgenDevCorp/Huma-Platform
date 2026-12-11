@@ -1,6 +1,6 @@
 // Shared new-hire form: Payroll ("Agregar nuevo colaborador") and
 // Records ("Crear nuevo legajo") open exactly this wizard.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -240,9 +240,15 @@ function Field({
   children: React.ReactNode;
   className?: string;
 }) {
+  // The label is a <span> (the controls are Combos, Selects and Inputs), so the field is a
+  // labelled group: screen readers announce the label and its "(obligatorio)" on entering it.
+  const labelId = useId();
   return (
-    <div className={cn("space-y-1.5", className)}>
-      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+    <div role="group" aria-labelledby={labelId} className={cn("space-y-1.5", className)}>
+      <span
+        id={labelId}
+        className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+      >
         {label}
         {required && <RequiredMark />}
       </span>

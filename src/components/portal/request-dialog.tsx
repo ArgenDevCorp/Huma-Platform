@@ -29,7 +29,8 @@ import type {
   RequestPreview,
 } from "@/lib/absence-requests/types";
 import type { HalfDay } from "@/lib/absences/vacation-balance";
-import { dateBoundsError } from "@/lib/date-bounds";
+import { portalRequestWindow } from "@/lib/absences/date-window";
+import { clampDate, dateBoundsError } from "@/lib/date-bounds";
 import { useT } from "@/lib/i18n";
 import { toast } from "sonner";
 
@@ -63,9 +64,29 @@ export function RequestDialog({
   );
   const pickDefault = () =>
     editing?.typeId ?? types.find((ty) => ty.key === "vacation")?.id ?? types[0]?.id ?? "";
+  const windowFor = (ty: PortalRequestType | undefined, start: string) =>
+    portalRequestWindow({
+      kind: ty?.selfService === "notice" ? "notice" : "request",
+      today: overview.today,
+      minNoticeDays: ty?.minNoticeDays ?? 0,
+      hireDate: overview.employee.hireDate,
+      exitDate: overview.employee.exitDate,
+      startOn: start,
+    });
+  // A new request opens on the first day the server accepts (today, or later with min notice),
+  // so the dialog never opens already showing a date error.
+  const defaultStart = (id: string) =>
+    editing?.startOn ??
+    clampDate(
+      overview.today,
+      windowFor(
+        types.find((ty) => ty.id === id),
+        overview.today,
+      ).start,
+    );
   const [typeId, setTypeId] = useState(pickDefault);
-  const [startOn, setStartOn] = useState(editing?.startOn ?? overview.today);
-  const [endOn, setEndOn] = useState(editing?.endOn ?? overview.today);
+  const [startOn, setStartOn] = useState(() => defaultStart(pickDefault()));
+  const [endOn, setEndOn] = useState(() => editing?.endOn ?? defaultStart(pickDefault()));
   const [halfDay, setHalfDay] = useState<HalfDay>(editing?.halfDay ?? "none");
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [preview, setPreview] = useState<RequestPreview | null>(null);
@@ -73,9 +94,10 @@ export function RequestDialog({
 
   useEffect(() => {
     if (!open) return;
-    setTypeId(pickDefault());
-    setStartOn(editing?.startOn ?? overview.today);
-    setEndOn(editing?.endOn ?? overview.today);
+    const id = pickDefault();
+    setTypeId(id);
+    setStartOn(defaultStart(id));
+    setEndOn(editing?.endOn ?? defaultStart(id));
     setHalfDay(editing?.halfDay ?? "none");
     setNotes(editing?.notes ?? "");
     setPreview(null);
@@ -83,10 +105,12 @@ export function RequestDialog({
   }, [open, editing?.id]);
 
   const type: PortalRequestType | undefined = types.find((ty) => ty.id === typeId);
+  // Same windows as private.absence_request_validate; DateInput explains them inline.
+  const bounds = windowFor(type, startOn);
   const valid =
     !!type &&
-    dateBoundsError(startOn) === null &&
-    dateBoundsError(endOn, { min: startOn }) === null &&
+    dateBoundsError(startOn, bounds.start) === null &&
+    dateBoundsError(endOn, bounds.end) === null &&
     (halfDay !== "both" || endOn > startOn);
 
   useEffect(() => {
@@ -226,6 +250,8 @@ export function RequestDialog({
                 </Label>
                 <DateInput
                   id="req-from"
+                  min={bounds.start.min}
+                  max={bounds.start.max}
                   value={startOn}
                   onChange={(v) => {
                     setStartOn(v);
@@ -237,7 +263,13 @@ export function RequestDialog({
                 <Label htmlFor="req-to" required>
                   {t("absenceRequests.dialog.to")}
                 </Label>
-                <DateInput id="req-to" min={startOn || null} value={endOn} onChange={setEndOn} />
+                <DateInput
+                  id="req-to"
+                  min={bounds.end.min}
+                  max={bounds.end.max}
+                  value={endOn}
+                  onChange={setEndOn}
+                />
               </div>
             </div>
             <div className="space-y-1">

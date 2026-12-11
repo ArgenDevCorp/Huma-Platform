@@ -52,3 +52,13 @@ export function dateBoundsMessage(
     return { key: "forms.dateBounds.afterMax", vars: { max: format(bounds.max!) } };
   return { key: `forms.dateBounds.${error}` };
 }
+
+/**
+ * `value` moved into [min, max]; used for defaults so a dialog never opens already showing a date
+ * error. With min after max it returns min (the field then explains why nothing fits).
+ */
+export function clampDate(value: string, bounds: Pick<DateBounds, "min" | "max">): string {
+  if (bounds.min && value < bounds.min) return bounds.min;
+  if (bounds.max && value > bounds.max) return bounds.max;
+  return value;
+}

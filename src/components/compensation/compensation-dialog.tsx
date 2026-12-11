@@ -12,7 +12,7 @@ import {
 import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { dateBoundsError } from "@/lib/date-bounds";
+import { clampDate, dateBoundsError } from "@/lib/date-bounds";
 import { addDays } from "@/lib/org-today";
 import { useCompensationMutations } from "@/lib/compensation/hooks";
 import {
@@ -52,7 +52,6 @@ export function CompensationDialog({
   const [currency, setCurrency] = useState(last?.currency ?? "ARS");
   const [period, setPeriod] = useState<CompensationPeriod>(last?.period ?? "monthly");
   const [reason, setReason] = useState<CompensationReason>(last ? "raise" : "hire");
-  const [effectiveOn, setEffectiveOn] = useState(today < hireDate ? hireDate : today);
 
   const normalized = amount.trim().replace(",", ".");
   const amountOk = /^\d{1,12}(\.\d{1,2})?$/.test(normalized) && Number(normalized) > 0;
@@ -60,6 +59,11 @@ export function CompensationDialog({
   // Same bounds as record_compensation: from the hire date to the exit date or a year ahead.
   const yearAhead = addDays(today, 366);
   const maxDate = exitDate && exitDate < yearAhead ? exitDate : yearAhead;
+  // Today, moved into the range: the hire date for an upcoming hire, the exit date for someone
+  // who already left (so the dialog never opens showing a date error).
+  const [effectiveOn, setEffectiveOn] = useState(() =>
+    clampDate(today, { min: hireDate, max: maxDate }),
+  );
   const dateOk = dateBoundsError(effectiveOn, { min: hireDate, max: maxDate }) === null;
 
   const submit = async () => {

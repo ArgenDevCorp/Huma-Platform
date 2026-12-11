@@ -106,12 +106,15 @@ Ver [Ajustes → Plantillas de checklist](configuracion.md#plantillas-de-checkli
   cambio histórico (desde el ingreso hasta ayer o la baja), "Ver al" de la línea de tiempo,
   compensación (ingreso a baja o un año adelante, la regla de `record_compensation`), fecha de
   baja (no antes del ingreso), vencimiento al enviar documentos y recibos (desde hoy), apertura y
-  cierre de encuestas, ausencias y solicitudes del portal (fin no antes del inicio),
-  delegaciones de aprobación, días de convenio (dentro del año) y asignación de convenio
+  cierre de encuestas, ausencias (fin entre el inicio y el inicio + 366 días, regla de
+  `absence_from_json`), solicitudes y avisos del portal (`src/lib/absences/date-window.ts`, la
+  regla de `absence_request_validate`: una solicitud empieza entre hoy + la anticipación mínima
+  del tipo y hoy + 366, un aviso entre hoy − 7 y hoy + 366, nunca antes del ingreso ni después
+  de la baja; el inicio por defecto ya cae dentro de esa ventana), delegaciones de aprobación, días de convenio (dentro del año) y asignación de convenio
   (2000-01-01 a hoy + 366, regla de `assign_labor_agreement`). El alta de una persona limita la
   fecha de nacimiento a hoy (ya validaba el error).
 - **Campos obligatorios:** `Label` y `FormLabel` aceptan `required` y muestran `RequiredMark`
-  (`src/components/ui/required-mark.tsx`): un "_" visible, oculto para lectores de pantalla, más
+  (`src/components/ui/required-mark.tsx`): un `*` visible, oculto para lectores de pantalla, más
   el texto "obligatorio" solo para ellos. Los formularios con varios obligatorios muestran
-  `RequiredLegend` ("_ obligatorio"). Se marcan solo los campos que la validación exige (zod,
+  `RequiredLegend` (`* obligatorio`). Se marcan solo los campos que la validación exige (zod,
   condición del botón o regla del servidor), no los opcionales.

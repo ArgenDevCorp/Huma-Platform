@@ -73,18 +73,25 @@ export function selectPlanAndScroll(plan: string) {
   document.getElementById("contact")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+/**
+ * Labelled field. `htmlFor` must name the control's id (the SelectTrigger for a Select) so the
+ * label, and its "(obligatorio)" hint, become the control's accessible name.
+ */
 function Field({
   label,
+  htmlFor,
   required,
   children,
 }: {
   label: string;
+  htmlFor?: string;
   required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1">
       <Label
+        htmlFor={htmlFor}
         required={required}
         className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
       >
@@ -562,26 +569,32 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
     <form className="space-y-3" onSubmit={submit}>
       <RequiredLegend />
       <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label={t("landing.contact.fields.firstName")} required>
-          <Input required name="firstName" placeholder="Ailu" />
+        <Field label={t("landing.contact.fields.firstName")} htmlFor="hire-first-name" required>
+          <Input id="hire-first-name" required name="firstName" placeholder="Ailu" />
         </Field>
-        <Field label={t("landing.contact.fields.lastName")} required>
-          <Input required name="lastName" placeholder="Sommer" />
+        <Field label={t("landing.contact.fields.lastName")} htmlFor="hire-last-name" required>
+          <Input id="hire-last-name" required name="lastName" placeholder="Sommer" />
         </Field>
-        <Field label={t("landing.contact.fields.email")} required>
+        <Field label={t("landing.contact.fields.email")} htmlFor="hire-email" required>
           <Input
+            id="hire-email"
             required
             name="email"
             type="email"
             placeholder={t("landing.contact.placeholders.email")}
           />
         </Field>
-        <Field label={t("landing.contact.fields.company")} required>
-          <Input required name="company" placeholder={t("landing.contact.placeholders.company")} />
+        <Field label={t("landing.contact.fields.company")} htmlFor="hire-company" required>
+          <Input
+            id="hire-company"
+            required
+            name="company"
+            placeholder={t("landing.contact.placeholders.company")}
+          />
         </Field>
-        <Field label={t("landing.contact.fields.companySize")} required>
+        <Field label={t("landing.contact.fields.companySize")} htmlFor="hire-company-size" required>
           <Select value={companySize} onValueChange={setCompanySize}>
-            <SelectTrigger>
+            <SelectTrigger id="hire-company-size" aria-required>
               <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
@@ -593,9 +606,9 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
             </SelectContent>
           </Select>
         </Field>
-        <Field label={t("landing.contact.fields.country")} required>
+        <Field label={t("landing.contact.fields.country")} htmlFor="hire-country" required>
           <Select value={country} onValueChange={setCountry}>
-            <SelectTrigger>
+            <SelectTrigger id="hire-country" aria-required>
               <SelectValue placeholder={t("landing.contact.placeholders.pickCountry")} />
             </SelectTrigger>
             <SelectContent>
@@ -608,8 +621,13 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
           </Select>
         </Field>
         {country === "Otro" && (
-          <Field label={t("landing.contact.fields.otherCountry")} required>
+          <Field
+            label={t("landing.contact.fields.otherCountry")}
+            htmlFor="hire-other-country"
+            required
+          >
             <Input
+              id="hire-other-country"
               required
               value={otherCountry}
               onChange={(e) => setOtherCountry(e.target.value)}
@@ -617,9 +635,9 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
             />
           </Field>
         )}
-        <Field label={t("landing.contact.fields.plan")} required>
+        <Field label={t("landing.contact.fields.plan")} htmlFor="hire-plan" required>
           <Select value={plan} onValueChange={setPlan}>
-            <SelectTrigger>
+            <SelectTrigger id="hire-plan" aria-required>
               <SelectValue placeholder={t("landing.contact.placeholders.pickPlan")} />
             </SelectTrigger>
             <SelectContent>
@@ -648,9 +666,9 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
             />
           </div>
         </Field>
-        <Field label={t("landing.contact.fields.source")} required>
+        <Field label={t("landing.contact.fields.source")} htmlFor="hire-source" required>
           <Select value={source} onValueChange={setSource}>
-            <SelectTrigger>
+            <SelectTrigger id="hire-source" aria-required>
               <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
@@ -662,9 +680,13 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
             </SelectContent>
           </Select>
         </Field>
-        <Field label={t("landing.contact.fields.contactMethod")} required>
+        <Field
+          label={t("landing.contact.fields.contactMethod")}
+          htmlFor="hire-contact-method"
+          required
+        >
           <Select value={contactMethod} onValueChange={setContactMethod}>
-            <SelectTrigger>
+            <SelectTrigger id="hire-contact-method" aria-required>
               <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
@@ -676,9 +698,9 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
             </SelectContent>
           </Select>
         </Field>
-        <Field label={t("landing.contact.fields.timeSlot")} required>
+        <Field label={t("landing.contact.fields.timeSlot")} htmlFor="hire-time-slot" required>
           <Select value={timeSlot} onValueChange={setTimeSlot}>
-            <SelectTrigger>
+            <SelectTrigger id="hire-time-slot" aria-required>
               <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
@@ -714,8 +736,9 @@ function HireForm({ plan, setPlan }: { plan: string; setPlan: (v: string) => voi
         </div>
       )}
 
-      <Field label={t("landing.contact.fields.comment")}>
+      <Field label={t("landing.contact.fields.comment")} htmlFor="hire-comment">
         <Textarea
+          id="hire-comment"
           name="comment"
           rows={2}
           placeholder={t("landing.contact.placeholders.commentHire")}
@@ -805,34 +828,42 @@ function PartnerForm() {
     <form className="space-y-3" onSubmit={submit}>
       <RequiredLegend />
       <div className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label={t("landing.contact.fields.firstName")} required>
+        <Field label={t("landing.contact.fields.firstName")} htmlFor="partner-first-name" required>
           <Input
+            id="partner-first-name"
             required
             name="firstName"
             placeholder={t("landing.contact.placeholders.firstName")}
           />
         </Field>
-        <Field label={t("landing.contact.fields.lastName")} required>
+        <Field label={t("landing.contact.fields.lastName")} htmlFor="partner-last-name" required>
           <Input
+            id="partner-last-name"
             required
             name="lastName"
             placeholder={t("landing.contact.placeholders.lastName")}
           />
         </Field>
-        <Field label={t("landing.contact.fields.email")} required>
+        <Field label={t("landing.contact.fields.email")} htmlFor="partner-email" required>
           <Input
+            id="partner-email"
             required
             name="email"
             type="email"
             placeholder={t("landing.contact.placeholders.email")}
           />
         </Field>
-        <Field label={t("landing.contact.fields.company")} required>
-          <Input required name="company" placeholder={t("landing.contact.placeholders.company")} />
+        <Field label={t("landing.contact.fields.company")} htmlFor="partner-company" required>
+          <Input
+            id="partner-company"
+            required
+            name="company"
+            placeholder={t("landing.contact.placeholders.company")}
+          />
         </Field>
-        <Field label={t("landing.contact.fields.country")} required>
+        <Field label={t("landing.contact.fields.country")} htmlFor="partner-country" required>
           <Select value={country} onValueChange={setCountry}>
-            <SelectTrigger>
+            <SelectTrigger id="partner-country" aria-required>
               <SelectValue placeholder={t("landing.contact.placeholders.pickCountry")} />
             </SelectTrigger>
             <SelectContent>
@@ -845,8 +876,13 @@ function PartnerForm() {
           </Select>
         </Field>
         {country === "Otro" && (
-          <Field label={t("landing.contact.fields.otherCountry")} required>
+          <Field
+            label={t("landing.contact.fields.otherCountry")}
+            htmlFor="partner-other-country"
+            required
+          >
             <Input
+              id="partner-other-country"
               required
               value={otherCountry}
               onChange={(e) => setOtherCountry(e.target.value)}
@@ -871,9 +907,9 @@ function PartnerForm() {
             />
           </div>
         </Field>
-        <Field label={t("landing.contact.fields.source")} required>
+        <Field label={t("landing.contact.fields.source")} htmlFor="partner-source" required>
           <Select value={source} onValueChange={setSource}>
-            <SelectTrigger>
+            <SelectTrigger id="partner-source" aria-required>
               <SelectValue placeholder={t("landing.contact.placeholders.pickOption")} />
             </SelectTrigger>
             <SelectContent>
@@ -888,16 +924,22 @@ function PartnerForm() {
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Field label={t("landing.contact.fields.contribution")} required>
+        <Field
+          label={t("landing.contact.fields.contribution")}
+          htmlFor="partner-contribution"
+          required
+        >
           <Textarea
+            id="partner-contribution"
             required
             name="contribution"
             rows={3}
             placeholder={t("landing.contact.placeholders.contribution")}
           />
         </Field>
-        <Field label={t("landing.contact.fields.comment")}>
+        <Field label={t("landing.contact.fields.comment")} htmlFor="partner-comment">
           <Textarea
+            id="partner-comment"
             name="comment"
             rows={3}
             placeholder={t("landing.contact.placeholders.commentPartner")}

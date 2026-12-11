@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateBoundsError, dateBoundsMessage } from "./date-bounds";
+import { clampDate, dateBoundsError, dateBoundsMessage } from "./date-bounds";
 
 describe("dateBoundsError", () => {
   const b = { min: "2024-03-01", max: "2026-12-10" };
@@ -41,5 +41,20 @@ describe("dateBoundsMessage", () => {
       "forms.dateBounds.beforeMin",
     );
     expect(dateBoundsMessage("required", {}, fmt)).toEqual({ key: "forms.dateBounds.required" });
+  });
+});
+
+describe("clampDate", () => {
+  it("moves the value into the range", () => {
+    const b = { min: "2026-12-26", max: "2027-01-31" };
+    expect(clampDate("2026-12-11", b)).toBe("2026-12-26");
+    expect(clampDate("2027-03-01", b)).toBe("2027-01-31");
+    expect(clampDate("2027-01-02", b)).toBe("2027-01-02");
+    expect(clampDate("2027-01-02", { min: null, max: null })).toBe("2027-01-02");
+  });
+
+  it("a compensation for someone who already left defaults to the exit date", () => {
+    // today 2026-12-11, hired 2020-01-01, left 2026-06-30
+    expect(clampDate("2026-12-11", { min: "2020-01-01", max: "2026-06-30" })).toBe("2026-06-30");
   });
 });
