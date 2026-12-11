@@ -1,5 +1,5 @@
 /**
- * Home widgets fed by one portal_calendar query (today → +13 days): "Agenda" (holidays and
+ * Home widgets fed by one portal_calendar query (today → +AGENDA_DAYS − 1): "Agenda" (holidays and
  * colleagues' birthdays) and "Quién está fuera hoy" (same visibility rules as the calendar page).
  */
 import { Link } from "@tanstack/react-router";
@@ -14,7 +14,7 @@ import { PersonAvatar } from "@/components/portal/person-avatar";
 import type { PortalCalendar } from "@/lib/directory/types";
 import { calendarAgenda, fullName, outOn } from "@/lib/directory/logic";
 import { useT } from "@/lib/i18n";
-import { daysBetween, relativeDays, shortDay } from "@/lib/portal/home";
+import { daysBetween, relativeDays, returnDay, shortDay } from "@/lib/portal/home";
 import { cn } from "@/lib/utils";
 
 type Q<T> = { data: T | undefined; isPending: boolean; isError: boolean; refetch: () => unknown };
@@ -27,8 +27,18 @@ type AgendaItem = {
 };
 
 const MAX_AGENDA = 5;
+/** Agenda window, today included (long enough to reach the next holiday most of the year). */
+export const AGENDA_DAYS = 30;
 
-export function AgendaWidget({ cal, today }: { cal: Q<PortalCalendar>; today: string }) {
+export function AgendaWidget({
+  cal,
+  today,
+  id = "portal-agenda",
+}: {
+  cal: Q<PortalCalendar>;
+  today: string;
+  id?: string;
+}) {
   const { t, lang } = useT();
   const items: AgendaItem[] = cal.data
     ? calendarAgenda(cal.data).flatMap((d) => [
@@ -52,7 +62,7 @@ export function AgendaWidget({ cal, today }: { cal: Q<PortalCalendar>; today: st
     : [];
   return (
     <PortalCard
-      id="portal-agenda"
+      id={id}
       icon={CalendarDays}
       title={t("portalUx.agenda.title")}
       action={
@@ -70,7 +80,11 @@ export function AgendaWidget({ cal, today }: { cal: Q<PortalCalendar>; today: st
       ) : cal.isError ? (
         <WidgetError onRetry={() => void cal.refetch()} />
       ) : items.length === 0 ? (
-        <EmptyState compact icon={CalendarDays} title={t("portalUx.agenda.empty")} />
+        <EmptyState
+          compact
+          icon={CalendarDays}
+          title={t("portalUx.agenda.empty", { days: AGENDA_DAYS })}
+        />
       ) : (
         <ul className="space-y-2.5">
           {items.slice(0, MAX_AGENDA).map((it) => {
@@ -117,6 +131,10 @@ export function OutTodayWidget({
 }) {
   const { t, lang } = useT();
   if (cal.data && !cal.data.showAbsences) return null;
+  // Holidays in the loaded window, so "vuelve el" skips them as well as weekends.
+  const closed = new Set(
+    cal.data ? calendarAgenda(cal.data).flatMap((d) => (d.holidays.length ? [d.date] : [])) : [],
+  );
   const out = cal.data
     ? [...outOn(cal.data, today)].sort((a, b) => fullName(a).localeCompare(fullName(b), "es"))
     : [];
@@ -130,32 +148,17 @@ export function OutTodayWidget({
         <EmptyState compact icon={PartyPopper} title={t("portalUx.out.empty")} />
       ) : (
         <div className="space-y-3">
-          <div className="flex -space-x-2" aria-hidden>
-            {out.slice(0, 6).map((a) => (
-              <PersonAvatar
-                key={`${a.employeeId}-${a.startOn}`}
-                firstName={a.firstName}
-                lastName={a.lastName}
-                ring
-              />
-            ))}
-            {out.length > 6 && (
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-muted text-xs font-semibold ring-2 ring-card">
-                +{out.length - 6}
-              </span>
-            )}
-          </div>
-          <ul className="space-y-2">
+          <ul className="space-y-2.5">
             {out.slice(0, 5).map((a) => (
-              <li
-                key={`${a.employeeId}-${a.startOn}`}
-                className="flex items-center justify-between gap-2 text-sm"
-              >
-                <span className="truncate font-medium">{fullName(a)}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {a.endOn === today
-                    ? t("portalUx.out.onlyToday")
-                    : t("portalUx.out.until", { date: shortDay(a.endOn, lang) })}
+              <li key={`${a.employeeId}-${a.startOn}`} className="flex items-center gap-3 text-sm">
+                <PersonAvatar firstName={a.firstName} lastName={a.lastName} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{fullName(a)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t("portalUx.out.back", {
+                      date: shortDay(returnDay(a.endOn, closed), lang),
+                    })}
+                  </span>
                 </span>
               </li>
             ))}

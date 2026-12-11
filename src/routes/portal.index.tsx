@@ -1,7 +1,11 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { WidgetError, WidgetSkeleton } from "@/components/portal/portal-card";
 import { ActionWidget } from "@/components/portal/widgets/action-widget";
-import { AgendaWidget, OutTodayWidget } from "@/components/portal/widgets/calendar-widgets";
+import {
+  AGENDA_DAYS,
+  AgendaWidget,
+  OutTodayWidget,
+} from "@/components/portal/widgets/calendar-widgets";
 import { HomeHero } from "@/components/portal/widgets/home-hero";
 import { LinksWidget, MyInfoWidget } from "@/components/portal/widgets/info-widgets";
 import { NewsWidget } from "@/components/portal/widgets/news-widget";
@@ -60,7 +64,7 @@ function Dashboard({
   const overview = usePortalOverview(orgId, Number(today.slice(0, 4)));
   const tasks = usePortalTasks(orgId);
   // One calendar read for the agenda and who is out (not for viewers who are not listed yet).
-  const cal = usePortalCalendar(listed ? orgId : "", today, addDays(today, 13));
+  const cal = usePortalCalendar(listed ? orgId : "", today, addDays(today, AGENDA_DAYS - 1));
   const o = overview.data;
   const canRequestVacation = !!o?.canRequest && o.types.some((t) => t.selfService === "request");
   const canNotice = !!o?.canRequest && o.types.some((t) => t.selfService === "notice");
@@ -78,35 +82,40 @@ function Dashboard({
         canNotice={canNotice}
         pendingApprovals={me.pendingApprovals}
       />
+      {/*
+        Mobile order: actions → vacation → who is out → agenda → news → my info → links.
+        Desktop: actions, news, agenda + my info in the main column; vacation, who is out and
+        links on the side. The few widgets placed differently are rendered once per layout; the
+        hidden copy is display:none (out of the accessibility tree) and shares the query cache.
+      */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-8">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
           <ActionWidget
             today={today}
+            timeZone={tz}
             pendingApprovals={me.pendingApprovals}
             tasks={tasks}
             overview={overview}
           />
-          {/* Mobile order: vacation and who is out before the news. */}
           <div className="space-y-6 lg:hidden">
-            <VacationWidget overview={overview} id="portal-vacation-m" />
+            <VacationWidget overview={overview} id="portal-vacation-m" hideCta />
             {listed && <OutTodayWidget cal={cal} today={today} id="portal-out-m" />}
+            {listed && <AgendaWidget cal={cal} today={today} id="portal-agenda-m" />}
           </div>
-          {listed && (
-            <NewsWidget
-              orgId={orgId}
-              orgName={me.organization.name}
-              logoUrl={logoUrl}
-              today={today}
-            />
-          )}
+          {listed && <NewsWidget orgId={orgId} today={today} timeZone={tz} />}
+          <div className="hidden gap-6 lg:grid lg:grid-cols-2">
+            {listed && <AgendaWidget cal={cal} today={today} />}
+            <MyInfoWidget me={me} today={today} />
+          </div>
         </div>
-        <aside className="space-y-6 lg:col-span-4">
+        <aside className="min-w-0 space-y-6 lg:col-span-4">
           <div className="hidden space-y-6 lg:block">
             <VacationWidget overview={overview} />
             {listed && <OutTodayWidget cal={cal} today={today} />}
           </div>
-          {listed && <AgendaWidget cal={cal} today={today} />}
-          <MyInfoWidget me={me} today={today} />
+          <div className="lg:hidden">
+            <MyInfoWidget me={me} today={today} id="portal-info-m" />
+          </div>
           <LinksWidget orgId={orgId} />
         </aside>
       </div>

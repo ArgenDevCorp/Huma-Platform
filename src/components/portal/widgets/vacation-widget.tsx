@@ -75,9 +75,12 @@ export function BalanceSummary({ balance }: { balance: RequestBalance }) {
 export function VacationWidget({
   overview,
   id = "portal-vacation",
+  hideCta = false,
 }: {
   overview: Q<PortalOverview>;
   id?: string;
+  /** The mobile home already has "Pedir vacaciones" in the hero. */
+  hideCta?: boolean;
 }) {
   const { t, lang } = useT();
   const o = overview.data;
@@ -112,12 +115,14 @@ export function VacationWidget({
             </p>
           )}
           {canRequest ? (
-            <Button asChild className="min-h-11 w-full">
-              <Link to="/portal/requests" search={{ new: "request" }}>
-                <Plane aria-hidden />
-                {t("absenceRequests.home.requestVacation")}
-              </Link>
-            </Button>
+            hideCta ? null : (
+              <Button asChild className="min-h-11 w-full">
+                <Link to="/portal/requests" search={{ new: "request" }}>
+                  <Plane aria-hidden />
+                  {t("absenceRequests.home.requestVacation")}
+                </Link>
+              </Button>
+            )
           ) : !o.canRequest ? (
             <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
               {t("absenceRequests.home.disabled")}

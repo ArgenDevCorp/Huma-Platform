@@ -3,11 +3,15 @@ import type { MyRequest } from "@/lib/absence-requests/types";
 import {
   actionItems,
   dayPart,
+  dayInYear,
   daysBetween,
   initials,
   longDate,
   orgHour,
+  orgDay,
   orgInitials,
+  returnDay,
+  shortDay,
   tenure,
 } from "./home";
 import type { PortalOnboardingTask } from "./tasks";
@@ -92,5 +96,45 @@ describe("portal home helpers", () => {
     expect(items[3]).toMatchObject({ kind: "task", days: null });
     expect(items[4]).toMatchObject({ kind: "request", days: 10 });
     expect(actionItems({ pendingApprovals: 0, tasks: [], requests: [] }, "2026-12-11")).toEqual([]);
+  });
+});
+
+describe("orgDay / returnDay / dayInYear", () => {
+  it("keeps a late-evening Argentine timestamp on its local day", () => {
+    expect(orgDay("2026-12-11T01:30:00Z", "America/Argentina/Buenos_Aires")).toBe("2026-12-10");
+    expect(orgDay("2026-12-11T13:00:00Z", "America/Argentina/Buenos_Aires")).toBe("2026-12-11");
+  });
+
+  it("counts request age by the org's day", () => {
+    const [item] = actionItems(
+      {
+        pendingApprovals: 0,
+        tasks: [],
+        requests: [
+          {
+            id: "r",
+            typeId: "t",
+            status: "pending",
+            startOn: "2026-12-20",
+            endOn: "2026-12-20",
+            submittedAt: "2026-12-11T01:30:00Z",
+          } as never,
+        ],
+      },
+      "2026-12-11",
+      "America/Argentina/Buenos_Aires",
+    );
+    expect(item).toMatchObject({ kind: "request", days: 1 });
+  });
+
+  it("returns on the next working day", () => {
+    expect(returnDay("2026-12-14")).toBe("2026-12-15"); // Monday → Tuesday
+    expect(returnDay("2026-12-11")).toBe("2026-12-14"); // Friday → Monday
+    expect(returnDay("2026-12-24", new Set(["2026-12-25"]))).toBe("2026-12-28");
+  });
+
+  it("omits the year only in the current year", () => {
+    expect(dayInYear("2026-12-25", "es", 2026)).toBe(shortDay("2026-12-25", "es"));
+    expect(dayInYear("2027-01-04", "es", 2026)).toMatch(/2027/);
   });
 });

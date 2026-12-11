@@ -9,7 +9,15 @@ import { formatDay } from "@/components/absence-requests/request-bits";
 import { tenure } from "@/lib/portal/home";
 import type { PortalMe } from "@/lib/portal/types";
 
-export function MyInfoWidget({ me, today }: { me: PortalMe; today: string }) {
+export function MyInfoWidget({
+  me,
+  today,
+  id = "portal-info",
+}: {
+  me: PortalMe;
+  today: string;
+  id?: string;
+}) {
   const { t, lang } = useT();
   const ten = tenure(me.hireDate, today);
   const tenureText = !ten
@@ -22,11 +30,12 @@ export function MyInfoWidget({ me, today }: { me: PortalMe; today: string }) {
   const rows: [string, string | null][] = [
     [t("portal.home.position"), me.position],
     [t("portal.home.department"), me.department],
-    [t("portal.home.manager"), me.managerName],
+    // Always shown (spec: puesto, área, líder, antigüedad), even before a leader is assigned.
+    [t("portal.home.manager"), me.managerName || t("portalUx.info.noManager")],
   ];
   return (
     <PortalCard
-      id="portal-info"
+      id={id}
       icon={IdCard}
       title={t("portalUx.info.title")}
       action={

@@ -48,6 +48,47 @@ export function shortDay(iso: string, lang: Lang): string {
   }).format(new Date(`${iso}T12:00:00Z`));
 }
 
+/** "25 dic" in the current year, "25 dic 2027" otherwise (team lists). */
+export function dayInYear(iso: string, lang: Lang, year: number): string {
+  if (!ISO.test(iso)) return iso;
+  if (Number(iso.slice(0, 4)) === year) return shortDay(iso, lang);
+  return new Intl.DateTimeFormat(locale(lang), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${iso}T12:00:00Z`));
+}
+
+/** ISO day of a timestamp in the org's time zone (a 22:00 ART submission stays on its day). */
+export function orgDay(timestamp: string, timeZone: string): string {
+  const d = new Date(timestamp);
+  if (Number.isNaN(d.getTime())) return timestamp.slice(0, 10);
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone,
+    }).format(d);
+  } catch {
+    return timestamp.slice(0, 10);
+  }
+}
+
+/** First working day after an absence ends: skips weekends and the given non-working days. */
+export function returnDay(endOn: string, nonWorking: ReadonlySet<string> = new Set()): string {
+  if (!ISO.test(endOn)) return endOn;
+  let d = new Date(`${endOn}T12:00:00Z`);
+  for (let i = 0; i < 31; i++) {
+    d = new Date(d.getTime() + 86400000);
+    const iso = d.toISOString().slice(0, 10);
+    const wd = d.getUTCDay();
+    if (wd !== 0 && wd !== 6 && !nonWorking.has(iso)) return iso;
+  }
+  return d.toISOString().slice(0, 10);
+}
+
 /** Whole days from `from` to `to` (ISO days; negative when `to` is earlier). */
 export function daysBetween(from: string, to: string): number {
   if (!ISO.test(from) || !ISO.test(to)) return 0;
@@ -101,6 +142,7 @@ export function actionItems(
     requests: readonly MyRequest[];
   },
   today: string,
+  timeZone = "UTC",
 ): ActionItem[] {
   const out: ActionItem[] = [];
   if (input.pendingApprovals > 0) out.push({ kind: "approvals", count: input.pendingApprovals });
@@ -119,7 +161,7 @@ export function actionItems(
     out.push({
       kind: "request",
       request,
-      days: Math.max(0, daysBetween(request.submittedAt.slice(0, 10), today)),
+      days: Math.max(0, daysBetween(orgDay(request.submittedAt, timeZone), today)),
     });
   return out;
 }

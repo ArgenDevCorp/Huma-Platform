@@ -1,7 +1,17 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  CalendarRange,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Inbox,
+  Repeat2,
+} from "lucide-react";
+import { PortalCard, PortalPageHeader } from "@/components/portal/portal-card";
+import { PersonAvatar } from "@/components/portal/person-avatar";
+import { dayInYear } from "@/lib/portal/home";
 import { toast } from "sonner";
 import {
   DateRange,
@@ -67,6 +77,7 @@ function PortalTeam() {
   const { portalOrgId } = useRouteContext({ from: "/portal" });
   const orgId = portalOrgId ?? "";
   const me = usePortalMe(orgId);
+  const [delegateOpen, setDelegateOpen] = useState(false);
   const visible =
     !!me.data && (me.data.hasReports || me.data.pendingApprovals > 0 || me.data.delegatedToMe);
   if (me.isPending) return <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>;
@@ -75,23 +86,43 @@ function PortalTeam() {
   }
   return (
     <section className="mx-auto max-w-4xl space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("absenceRequests.team.title")}</h1>
+      <PortalPageHeader
+        title={t("absenceRequests.team.title")}
+        subtitle={t("portalUx.team.subtitle")}
+      />
       <Approvals orgId={orgId} />
       {me.data?.hasReports && <TeamCalendar orgId={orgId} />}
-      <details className="group rounded-xl border border-border bg-card p-5 shadow-[0_1px_2px_rgb(58_23_71/0.06)]">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold">
-          {t("portalUx.team.delegate")}
-          <span
-            aria-hidden
-            className="text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
+      <PortalCard
+        id="team-delegate"
+        icon={Repeat2}
+        title={t("portalUx.team.delegate")}
+        action={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-h-11"
+            aria-expanded={delegateOpen}
+            aria-controls="team-delegate-body"
+            onClick={() => setDelegateOpen((v) => !v)}
           >
-            ▾
-          </span>
-        </summary>
-        <div className="pt-4">
-          <Delegations orgId={orgId} canDelegate={me.data?.hasReports === true} />
-        </div>
-      </details>
+            {delegateOpen ? t("portalUx.team.hide") : t("portalUx.team.show")}
+            <ChevronDown
+              aria-hidden
+              className={`h-4 w-4 transition-transform motion-reduce:transition-none ${delegateOpen ? "rotate-180" : ""}`}
+            />
+          </Button>
+        }
+      >
+        {delegateOpen ? (
+          <div id="team-delegate-body">
+            <Delegations orgId={orgId} canDelegate={me.data?.hasReports === true} />
+          </div>
+        ) : (
+          <p id="team-delegate-body" className="text-sm text-muted-foreground">
+            {t("portalUx.team.delegateHint")}
+          </p>
+        )}
+      </PortalCard>
     </section>
   );
 }
@@ -162,8 +193,7 @@ function Approvals({ orgId }: { orgId: string }) {
   };
 
   return (
-    <div className="space-y-3">
-      <h2 className="text-lg font-semibold">{t("absenceRequests.team.toApprove")}</h2>
+    <PortalCard id="team-approvals" icon={Inbox} title={t("absenceRequests.team.toApprove")}>
       {list.isPending ? (
         <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>
       ) : list.isError ? (
@@ -180,21 +210,26 @@ function Approvals({ orgId }: { orgId: string }) {
           {(list.data ?? []).map((item) => (
             <li
               key={item.assignmentId}
-              className="space-y-2 rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(58_23_71/0.06)] p-4 text-sm"
+              className="space-y-3 rounded-xl border border-border p-4 text-sm"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">{item.employeeName}</span>
-                <span className="text-muted-foreground">
-                  {item.kind === "notice"
-                    ? t("absenceRequests.notice")
-                    : item.typeKey
-                      ? t(`absences.typeKeys.${item.typeKey}`)
-                      : item.typeName}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-x-2">
-                <DateRange startOn={item.startOn} endOn={item.endOn} />
-                <HalfDayNote halfDay={item.halfDay} />
+              <div className="flex items-start gap-3">
+                <NameAvatar name={item.employeeName} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{item.employeeName}</span>
+                    <Badge variant="secondary">
+                      {item.kind === "notice"
+                        ? t("absenceRequests.notice")
+                        : item.typeKey
+                          ? t(`absences.typeKeys.${item.typeKey}`)
+                          : item.typeName}
+                    </Badge>
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap gap-x-2 text-muted-foreground">
+                    <ShortRange startOn={item.startOn} endOn={item.endOn} />
+                    <HalfDayNote halfDay={item.halfDay} />
+                  </div>
+                </div>
               </div>
               {item.onBehalfOfName && (
                 <p className="text-xs text-muted-foreground">
@@ -295,7 +330,7 @@ function Approvals({ orgId }: { orgId: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PortalCard>
   );
 }
 
@@ -352,9 +387,11 @@ function TeamCalendar({ orgId }: { orgId: string }) {
   }).format(month);
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{t("absenceRequests.team.calendar")}</h2>
+    <PortalCard
+      id="team-calendar"
+      icon={CalendarRange}
+      title={t("absenceRequests.team.calendar")}
+      action={
         <div className="flex items-center gap-1">
           <Button
             size="icon"
@@ -376,7 +413,8 @@ function TeamCalendar({ orgId }: { orgId: string }) {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-      </div>
+      }
+    >
       {team.isPending ? (
         <p className="text-sm text-muted-foreground">{t("portal.loading")}</p>
       ) : team.isError ? (
@@ -384,16 +422,15 @@ function TeamCalendar({ orgId }: { orgId: string }) {
       ) : (team.data ?? []).length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("absenceRequests.team.calendarEmpty")}</p>
       ) : (
-        <ul className="space-y-1 text-sm">
+        <ul className="-mx-2 divide-y divide-border text-sm">
           {(team.data ?? []).map((a, i) => (
-            <li
-              key={i}
-              className="flex flex-wrap items-center gap-x-2 rounded-md bg-muted/30 px-3 py-2"
-            >
-              <span className="font-medium">{a.employeeName}</span>
-              <span className="text-muted-foreground">
-                {formatDay(a.startOn, lang)}
-                {a.endOn !== a.startOn ? ` – ${formatDay(a.endOn, lang)}` : ""}
+            <li key={i} className="flex items-center gap-3 px-2 py-2.5">
+              <NameAvatar name={a.employeeName} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{a.employeeName}</span>
+                <span className="block text-xs text-muted-foreground">
+                  <ShortRange startOn={a.startOn} endOn={a.endOn} />
+                </span>
               </span>
               <Badge variant={a.status === "pending" ? "secondary" : "outline"}>
                 {t(`absenceRequests.status.${a.status}`)}
@@ -402,8 +439,25 @@ function TeamCalendar({ orgId }: { orgId: string }) {
           ))}
         </ul>
       )}
-    </div>
+    </PortalCard>
   );
+}
+
+/** Initials avatar from a full name ("Ana María López" → A + L). */
+function NameAvatar({ name }: { name: string }) {
+  const parts = name.trim().split(/\s+/);
+  return (
+    <PersonAvatar firstName={parts[0] ?? ""} lastName={parts.length > 1 ? parts.at(-1) : ""} />
+  );
+}
+
+/** "25 dic – 29 dic" without the year when it is the current one. */
+function ShortRange({ startOn, endOn }: { startOn: string; endOn: string }) {
+  const { t, lang } = useT();
+  const year = new Date().getFullYear();
+  const f = (d: string) => dayInYear(d, lang, year);
+  if (startOn === endOn) return <span>{f(startOn)}</span>;
+  return <span>{t("absenceRequests.range", { from: f(startOn), to: f(endOn) })}</span>;
 }
 
 function Delegations({ orgId, canDelegate }: { orgId: string; canDelegate: boolean }) {
@@ -448,7 +502,7 @@ function Delegations({ orgId, canDelegate }: { orgId: string; canDelegate: boole
   const fmt = (d: string) => formatDay(d, lang);
   return (
     <div className="space-y-3">
-      <h2 className="text-lg font-semibold">{t("absenceRequests.team.delegation")}</h2>
+      <h3 className="text-sm font-semibold">{t("absenceRequests.team.delegation")}</h3>
       {(list.data ?? []).length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("absenceRequests.team.noDelegations")}</p>
       ) : (

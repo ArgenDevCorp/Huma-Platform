@@ -1,4 +1,7 @@
-/** Latest company news on the portal home (pinned first), with a link to every post. */
+/**
+ * Latest company news on the portal home (pinned first): a flat list (title, excerpt, age); posts
+ * are always from the company, so no per-post author mark.
+ */
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Megaphone, Pin } from "lucide-react";
 import {
@@ -11,18 +14,16 @@ import { useT } from "@/lib/i18n";
 import { usePortalPosts } from "@/lib/directory/hooks";
 import { markdownExcerpt } from "@/lib/news/markdown";
 import { formatPostDate } from "@/lib/news/types";
-import { daysBetween, orgInitials, relativeDays } from "@/lib/portal/home";
+import { daysBetween, orgDay, relativeDays } from "@/lib/portal/home";
 
 export function NewsWidget({
   orgId,
-  orgName,
-  logoUrl,
   today,
+  timeZone,
 }: {
   orgId: string;
-  orgName: string;
-  logoUrl: string | null;
   today: string;
+  timeZone: string;
 }) {
   const { t, lang } = useT();
   const posts = usePortalPosts(orgId);
@@ -56,56 +57,39 @@ export function NewsWidget({
           body={t("portalUx.news.emptyBody")}
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="-mx-2 divide-y divide-border">
           {list.slice(0, 3).map((p) => {
-            const age = p.publishedAt ? daysBetween(p.publishedAt.slice(0, 10), today) : null;
+            const age = p.publishedAt ? daysBetween(orgDay(p.publishedAt, timeZone), today) : null;
             return (
               <li key={p.id}>
                 <Link
                   to="/portal/news"
                   hash={`post-${p.id}`}
-                  className="block rounded-xl border border-border p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                  className="block rounded-lg px-2 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                 >
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {logoUrl ? (
-                      <img
-                        src={logoUrl}
-                        alt=""
-                        className="h-6 w-6 rounded-full bg-white object-contain"
-                      />
-                    ) : (
-                      <span
-                        aria-hidden
-                        className="grid h-6 w-6 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground"
-                      >
-                        {orgInitials(orgName)}
-                      </span>
-                    )}
-                    <span className="font-medium text-foreground">{orgName}</span>
-                    {age !== null && (
-                      <>
-                        <span aria-hidden>·</span>
-                        <time
-                          dateTime={p.publishedAt ?? undefined}
-                          title={formatPostDate(p.publishedAt, lang)}
-                        >
-                          {relativeDays(-Math.max(0, age), lang)}
-                        </time>
-                      </>
-                    )}
+                  <div className="flex items-start gap-3">
+                    <h3 className="min-w-0 flex-1 text-base font-semibold [overflow-wrap:anywhere]">
+                      {p.title}
+                    </h3>
                     {p.pinned && (
-                      <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 font-medium text-secondary-foreground">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                         <Pin aria-hidden className="h-3 w-3" />
                         {t("directory.news.pinned")}
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-2 text-base font-semibold [overflow-wrap:anywhere]">
-                    {p.title}
-                  </h3>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                     {markdownExcerpt(p.body, 220)}
                   </p>
+                  {age !== null && (
+                    <time
+                      dateTime={p.publishedAt ?? undefined}
+                      title={formatPostDate(p.publishedAt, lang)}
+                      className="mt-1.5 block text-xs text-muted-foreground"
+                    >
+                      {relativeDays(-Math.max(0, age), lang)}
+                    </time>
+                  )}
                 </Link>
               </li>
             );

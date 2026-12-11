@@ -197,7 +197,11 @@ function PortalDirectoryPage() {
             </ul>
           )}
           {shown.length > limit && (
-            <Button variant="outline" className="w-full" onClick={() => setLimit((l) => l + PAGE)}>
+            <Button
+              variant="outline"
+              className="mx-auto flex w-full sm:w-72"
+              onClick={() => setLimit((l) => l + PAGE)}
+            >
               {t("directory.directory.more", { count: shown.length - limit })}
             </Button>
           )}
@@ -214,7 +218,7 @@ function PersonCard({ person: p }: { person: DirectoryPerson }) {
   const place = [p.region, p.country].filter(Boolean).join(", ");
   const details = [p.position, p.department].filter(Boolean).join(" · ");
   return (
-    <li className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-5 text-sm shadow-[0_1px_2px_rgb(58_23_71/0.06)]">
+    <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-5 text-sm shadow-[0_1px_2px_rgb(58_23_71/0.06)]">
       <div className="flex min-w-0 items-center gap-3">
         <PersonAvatar firstName={p.firstName} lastName={p.lastName} size="md" />
         <div className="min-w-0">
@@ -224,7 +228,7 @@ function PersonCard({ person: p }: { person: DirectoryPerson }) {
       </div>
       <ul className="space-y-1 text-xs text-muted-foreground">
         {p.managerName && (
-          <li className="flex items-center gap-1.5">
+          <li className="flex items-center gap-1.5 text-foreground/80">
             <UserRound aria-hidden className="h-3.5 w-3.5 shrink-0" />
             {t("directory.directory.leader", { name: p.managerName })}
           </li>
@@ -269,7 +273,7 @@ function PersonCard({ person: p }: { person: DirectoryPerson }) {
         )}
       </ul>
       {(p.workEmail || wa) && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+        <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3">
           {p.workEmail && (
             <a
               href={`mailto:${p.workEmail}`}

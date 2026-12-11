@@ -19,11 +19,13 @@ const MAX = 6;
 
 export function ActionWidget({
   today,
+  timeZone,
   pendingApprovals,
   tasks,
   overview,
 }: {
   today: string;
+  timeZone: string;
   pendingApprovals: number;
   tasks: Q<PortalOnboardingTask[]>;
   overview: Q<PortalOverview>;
@@ -38,6 +40,7 @@ export function ActionWidget({
       requests: overview.data?.requests ?? [],
     },
     today,
+    timeZone,
   );
   const shown = items.slice(0, MAX);
   return (
@@ -134,7 +137,9 @@ function ActionRow({ item, overview }: { item: ActionItem; overview: PortalOverv
       <Link to="/portal/tasks" className={row}>
         {icon(ListChecks, "bg-[#f6fec7] text-[#3a1747]")}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{task.title}</span>
+          <span className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">
+            {task.title}
+          </span>
           <span className="block truncate text-xs text-muted-foreground">
             {t("portalUx.actions.taskFor", { name: task.hireName })} ·{" "}
             <span className={overdue ? "font-semibold text-destructive" : undefined}>{when}</span>
@@ -155,7 +160,7 @@ function ActionRow({ item, overview }: { item: ActionItem; overview: PortalOverv
     <Link to="/portal/requests" className={row}>
       {icon(Clock, "bg-[#dfeafa] text-[#3a1747]")}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">
+        <span className="line-clamp-2 text-sm font-medium">
           {t("portalUx.actions.myRequest", { type: name })}
         </span>
         <span className="block truncate text-xs text-muted-foreground">

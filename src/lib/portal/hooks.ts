@@ -56,7 +56,7 @@ export function usePortalCompanyLinks(orgId: string) {
 /** Ajustes > Portal: the company's link list (owner/admin). */
 export function useCompanyLinks(orgId: string, enabled: boolean) {
   return useQuery({
-    queryKey: ["company-links", orgId] as const,
+    queryKey: portalKeys.companyLinks(orgId),
     queryFn: () => getCompanyLinksFn(),
     enabled: enabled && !!orgId,
   });
@@ -67,7 +67,7 @@ export function useSaveCompanyLinks(orgId: string) {
   return useMutation({
     mutationFn: (links: CompanyLink[]) => saveCompanyLinksFn({ data: { links } }),
     onSuccess: (links) => {
-      qc.setQueryData(["company-links", orgId], links);
+      qc.setQueryData(portalKeys.companyLinks(orgId), links);
       void qc.invalidateQueries({ queryKey: portalKeys.links(orgId) });
     },
   });
