@@ -9,7 +9,6 @@ export default {
     current: "Actuales",
     upcoming: "Próximos ingresos",
     exits: "Bajas",
-    history: "Historial",
     all: "Todos",
   },
   columns: {
@@ -47,7 +46,10 @@ export default {
     current: "Actuales",
     exits: "Bajas históricas",
     historical: "Históricos",
-    delta: "Variación contra hace un mes",
+    deltaTitle: "Variación de actuales",
+    deltaMonth: "vs. hace un mes",
+    deltaYear: "vs. hace un año",
+    deltaYearNoData: "Sin datos del año anterior",
   },
   csv: {
     download: "Descargar CSV",
@@ -57,7 +59,6 @@ export default {
     current: "No hay personas activas.",
     upcoming: "No hay próximos ingresos.",
     exits: "No hay bajas.",
-    history: "No hay personas en el historial.",
     all: "Todavía no hay personas cargadas.",
   },
   noResults: "No hay resultados para estos filtros.",
