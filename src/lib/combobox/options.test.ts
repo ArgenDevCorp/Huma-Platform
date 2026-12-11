@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaOptions, optionsWithCurrent, personOptions } from "./options";
+import { areaMatchesDepartment, areaOptions, optionsWithCurrent, personOptions } from "./options";
 
 describe("optionsWithCurrent", () => {
   const opts = [
@@ -47,5 +47,34 @@ describe("personOptions", () => {
       "Zoe",
     ]);
     expect(personOptions(people, "").map((o) => o.label)).toEqual(["Ana", "Bruno", "Zoe"]);
+  });
+});
+
+describe("personOptions without portal access", () => {
+  const people = [
+    { id: "1", name: "Zoe", dept: "IT" },
+    { id: "2", name: "Ana", dept: "" },
+  ];
+  it("marks people without a portal account in the hint", () => {
+    const opts = personOptions(people, "", { withAccess: new Set(["1"]), label: "sin portal" });
+    expect(opts.map((o) => o.hint)).toEqual(["sin portal", "IT"]);
+  });
+  it("without the access list the hint is the area only", () => {
+    expect(personOptions(people, "", null).map((o) => o.hint)).toEqual(["", "IT"]);
+  });
+});
+
+describe("areaMatchesDepartment (same rule as the portal)", () => {
+  const departments = [{ name: "IT" }, { name: "Ventas" }, { name: " Recursos Humanos " }];
+  it("the whole text or one of its parts names a department, case-insensitively", () => {
+    expect(areaMatchesDepartment("it", departments)).toBe(true);
+    expect(areaMatchesDepartment("Ventas / Marketing", departments)).toBe(true);
+    expect(areaMatchesDepartment("recursos humanos", departments)).toBe(true);
+  });
+  it("texts that name no department reach no one", () => {
+    expect(areaMatchesDepartment("Líder de área", departments)).toBe(false);
+    expect(areaMatchesDepartment("IT y Ventas", departments)).toBe(false);
+    expect(areaMatchesDepartment("  ", departments)).toBe(false);
+    expect(areaMatchesDepartment("IT", [])).toBe(false);
   });
 });

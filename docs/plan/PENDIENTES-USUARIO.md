@@ -1011,4 +1011,13 @@ Implementado en `main` con los valores por defecto (#65, #66, #76). Confirmá o 
 - El mail al responsable de una tarea (`onboarding_task_assigned`) está apagado por defecto en
   cada empresa: prenderlo en Ajustes → Onboarding → "Seguimiento de tareas" cuando quieras.
 - Tareas viejas con el responsable escrito a mano (sin elegirlo de la lista) no aparecen en
-  "Mis pendientes": RR.HH. tiene que volver a elegir la persona en la tarea.
+  "Mis pendientes" de nadie (tampoco del área): RR.HH. tiene que volver a elegir la persona en la
+  tarea. El editor lo avisa.
+- Las tareas solo llegan a «Mis pendientes» cuando el checklist del ingreso está **guardado**.
+  Hoy se guarda al editarlo o con "Guardar checklist" en Onboarding. ¿Lo creamos solo al dar de
+  alta el ingreso? Necesita llevar la plantilla por defecto a la base (hoy vive en el código).
+- Las tareas de la plantilla por defecto con responsable "Líder de área", "IT / RRHH" o "RRHH"
+  solo le llegan a alguien si la empresa tiene un área con ese nombre exacto. ¿Mandamos las de
+  "Líder de área" al líder de la persona que ingresa?
+- El mail de tarea asignada y «Mis pendientes» son solo para personas con acceso al portal. A
+  quien no tiene portal hay que invitarlo desde Legajos para que vea sus tareas.

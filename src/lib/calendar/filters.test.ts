@@ -50,10 +50,19 @@ describe("location filter", () => {
   const loc = (id: string) => where[id];
 
   it("people events and absences follow the person's location", () => {
-    expect(locationMatches({ type: "birthday", employeeId: "ana" }, "caba", loc)).toBe(true);
-    expect(locationMatches({ type: "birthday", employeeId: "beto" }, "caba", loc)).toBe(false);
-    expect(locationMatches({ type: "absence", employeeId: "beto" }, "cba", loc)).toBe(true);
-    expect(locationMatches({ type: "hire", employeeId: null }, "cba", loc)).toBe(false);
+    const auto = true;
+    expect(locationMatches({ type: "birthday", employeeId: "ana", auto }, "caba", loc)).toBe(true);
+    expect(locationMatches({ type: "birthday", employeeId: "beto", auto }, "caba", loc)).toBe(
+      false,
+    );
+    expect(locationMatches({ type: "absence", employeeId: "beto", auto }, "cba", loc)).toBe(true);
+    expect(locationMatches({ type: "hire", employeeId: null, auto }, "cba", loc)).toBe(false);
+  });
+
+  it("events stored by the company always show, whatever their category", () => {
+    for (const type of ["birthday", "anniversary", "firstMonth", "hire", "exit"] as const) {
+      expect(locationMatches({ type }, "caba", loc)).toBe(true);
+    }
   });
 
   it("company events, key dates and holidays are not filtered here", () => {
@@ -63,8 +72,12 @@ describe("location filter", () => {
   });
 
   it("no location selected shows everything", () => {
-    expect(locationMatches({ type: "birthday", employeeId: "beto" }, "", loc)).toBe(true);
-    expect(locationMatches({ type: "birthday", employeeId: "beto" }, null, loc)).toBe(true);
+    expect(locationMatches({ type: "birthday", employeeId: "beto", auto: true }, "", loc)).toBe(
+      true,
+    );
+    expect(locationMatches({ type: "birthday", employeeId: "beto", auto: true }, null, loc)).toBe(
+      true,
+    );
   });
 });
 

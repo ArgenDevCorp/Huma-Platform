@@ -46,7 +46,8 @@ import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";
 import { BuddyAssignmentsList, BuddyPanel } from "@/components/onboarding/buddy-panel";
 import { Combobox } from "@/components/combobox";
-import { areaOptions, personOptions } from "@/lib/combobox/options";
+import { areaMatchesDepartment, areaOptions, personOptions } from "@/lib/combobox/options";
+import { usePortalAccess } from "@/lib/portal/admin-hooks";
 import { useBuddyOverview } from "@/lib/buddy/hooks";
 import { buddyNameFor } from "@/lib/buddy/assignments";
 import { PreboardingLinkDialog } from "@/components/onboarding/preboarding-link-dialog";
@@ -630,13 +631,23 @@ function Onboarding() {
     <OnboardingContent
       canEdit={access.onboarding === "edit"}
       canIssueLink={access.onboarding === "edit" || access.payroll === "edit"}
+      canSeePortalAccess={access.records !== "none"}
     />
   );
 }
 
 const SAVE_DEBOUNCE_MS = 600;
 
-function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIssueLink: boolean }) {
+function OnboardingContent({
+  canEdit,
+  canIssueLink,
+  canSeePortalAccess,
+}: {
+  canEdit: boolean;
+  canIssueLink: boolean;
+  /** Records view: who has a portal account (hint on the person picker). */
+  canSeePortalAccess: boolean;
+}) {
   const { t } = useT();
   const model = usePayrollModel();
   const today = model.today;
@@ -810,6 +821,18 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phases, hiddenIds, hiddenPhases]);
   // ----------------------------------------------------------------------------------------
+
+  /** Saves the checklist as shown (still the template), so its tasks reach «Mis pendientes». */
+  const saveTemplateNow = () => {
+    if (!canEdit || !currentId || loadedId !== currentId) return;
+    clearTimeout(saveTimer.current);
+    pendingSave.current = null;
+    enqueueSave(currentId, {
+      phases,
+      hiddenStepIds: [...hiddenIds],
+      hiddenPhaseIds: [...hiddenPhases],
+    });
+  };
 
   const toggle = (phaseId: string, stepId: number) =>
     edit(() =>
@@ -1005,14 +1028,30 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   // people who are not exited, the chosen area's first.
   const catalog = useOrgCatalog();
   const areaChoices = useMemo(() => areaOptions(catalog.departments), [catalog.departments]);
+  // Who can open «Mis pendientes» (live portal account); only with Records view.
+  const portalAccess = usePortalAccess(orgId, undefined, canEdit && canSeePortalAccess);
+  const noPortalLabel = t("onboarding.taskDialog.personNoPortal");
   const peopleChoices = useMemo(
     () =>
       personOptions(
         model.all.filter((p) => p.lifecycle !== "Baja"),
         taskForm.area,
+        portalAccess.data
+          ? {
+              withAccess: new Set(
+                portalAccess.data.filter((a) => a.account).map((a) => a.employeeId),
+              ),
+              label: noPortalLabel,
+            }
+          : null,
       ),
-    [model.all, taskForm.area],
+    [model.all, taskForm.area, portalAccess.data, noPortalLabel],
   );
+  // The area reaches someone in the portal only when it names a department (same rule as the DB).
+  const areaReachesNoOne =
+    !!taskForm.area.trim() &&
+    !taskForm.personId &&
+    !areaMatchesDepartment(taskForm.area, catalog.departments);
   const openTask = (phase: string, step?: OnbStep) => {
     setTaskModal({ phase, step });
     setTaskForm({
@@ -1292,6 +1331,16 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
                 )}
               </div>
             </div>
+            {canEdit && currentHire && loadedId === currentId && !checklists[currentId] && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed p-3">
+                <p className="max-w-prose text-xs text-muted-foreground">
+                  {t("onboarding.checklist.notSavedNote")}
+                </p>
+                <Button size="sm" variant="outline" onClick={saveTemplateNow}>
+                  {t("onboarding.checklist.saveNow")}
+                </Button>
+              </div>
+            )}
           </Card>
 
           {currentHire && (
@@ -1367,6 +1416,11 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
                   emptyText={t("onboarding.taskDialog.areaEmpty")}
                   allowCustom
                 />
+                {areaReachesNoOne && !taskForm.person && (
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    {t("onboarding.taskDialog.areaNoMatch")}
+                  </p>
+                )}
               </div>
               <div className="space-y-1">
                 <Label id="task-person-label" htmlFor="task-person">
@@ -1390,10 +1444,17 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
                   searchPlaceholder={t("onboarding.taskDialog.personSearch")}
                   emptyText={t("onboarding.taskDialog.personEmpty")}
                   clearable
+                  clearLabel={t("onboarding.taskDialog.clearPerson")}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {t("onboarding.taskDialog.personHint")}
-                </p>
+                {taskForm.person && !taskForm.personId ? (
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    {t("onboarding.taskDialog.personTyped")}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {t("onboarding.taskDialog.personHint")}
+                  </p>
+                )}
               </div>
               <div>
                 <Label htmlFor="task-deadline">{t("onboarding.taskDialog.deadline")}</Label>

@@ -1,7 +1,8 @@
 -- Onboarding task follow-up: "Mis pendientes" in the portal (who sees what: person, area,
 -- referente; hidden / done / other org excluded), completion only by the responsible (server-side,
--- audited, idempotent), the mail on assignment (off by default, only new person assignments,
--- once) and its render context.
+-- audited, idempotent), the mail on assignment (off by default, only new person assignments with
+-- portal access, again on a real re-assignment) and its render context. A step with only a typed
+-- person has no portal owner; a hire without a saved checklist has no tasks.
 begin;
 
 create extension if not exists pgtap with schema extensions;
@@ -47,7 +48,8 @@ insert into public.departments (id, organization_id, name) values
   ('40000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000002', 'IT');
 
 -- org1: h1 hire in onboarding (IT), h2 active (not onboarding), p1 person (IT, mail), a1 IT member
--- (mail), v1 Ventas member, b1 referente (Ops), n1 IT without work mail; org2: x1 (IT).
+-- (mail), v1 Ventas member, b1 referente (Ops), n1 IT without work mail, h3 hire in onboarding
+-- whose checklist was never saved (Ops); org2: x1 (IT). h2 has a work mail but no portal account.
 insert into public.employees (id, organization_id, file_number, first_name, last_name, work_email,
   department_id, hire_date, stage) values
   ('50000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', 1, 'Hugo', 'Nuevo', 'hugo@tk-one.com', '40000000-0000-0000-0000-0000000000a1', '2026-03-09', 'onboarding'),
@@ -57,6 +59,7 @@ insert into public.employees (id, organization_id, file_number, first_name, last
   ('50000000-0000-0000-0000-0000000000e3', '10000000-0000-0000-0000-000000000001', 5, 'Vera', 'Ventas', 'vera@tk-one.com', '40000000-0000-0000-0000-0000000000a2', '2021-01-01', 'active'),
   ('50000000-0000-0000-0000-0000000000e4', '10000000-0000-0000-0000-000000000001', 6, 'Beto', 'Referente', 'beto@tk-one.com', '40000000-0000-0000-0000-0000000000a3', '2021-01-01', 'active'),
   ('50000000-0000-0000-0000-0000000000e5', '10000000-0000-0000-0000-000000000001', 7, 'Nino', 'Sinmail', null, '40000000-0000-0000-0000-0000000000a1', '2021-01-01', 'active'),
+  ('50000000-0000-0000-0000-0000000000a3', '10000000-0000-0000-0000-000000000001', 8, 'Olga', 'Singuardar', 'olga@tk-one.com', '40000000-0000-0000-0000-0000000000a3', '2026-03-09', 'onboarding'),
   ('50000000-0000-0000-0000-0000000000f1', '10000000-0000-0000-0000-000000000002', 1, 'Xavi', 'Ajeno', 'xavi@tk-two.com', '40000000-0000-0000-0000-0000000000b1', '2021-01-01', 'active');
 
 insert into public.employee_accounts (organization_id, employee_id, user_id, origin) values
@@ -71,7 +74,8 @@ insert into public.onboarding_buddies (organization_id, employee_id, buddy_emplo
   ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000a1', '50000000-0000-0000-0000-0000000000e4');
 
 -- Steps: 1 person Pia, 2 area IT, 3 referente, 4 areas "Ventas / IT", 5 person Pia hidden,
--- 6 person Pia done, 7 area without department, 8 person Nino (no work mail).
+-- 6 person Pia done, 7 area without department, 8 person Nino (no work mail), 10 area IT with a
+-- typed person and no id (older checklists).
 create or replace function pg_temp.state(extra jsonb default '[]'::jsonb) returns jsonb language sql immutable as $$
   select jsonb_build_object('phases', jsonb_build_array(jsonb_build_object('id', 'p1', 'title', 'Semana 1',
     'steps', jsonb_build_array(
@@ -83,7 +87,8 @@ create or replace function pg_temp.state(extra jsonb default '[]'::jsonb) return
       jsonb_build_object('id', 5, 'title', 'Oculta', 'owner', 'IT', 'area', 'IT', 'personId', '50000000-0000-0000-0000-0000000000e1', 'due', '2026-03-13', 'done', false),
       jsonb_build_object('id', 6, 'title', 'Ya hecha', 'owner', 'IT', 'area', 'IT', 'personId', '50000000-0000-0000-0000-0000000000e1', 'due', '2026-03-13', 'done', true),
       jsonb_build_object('id', 7, 'title', 'Firmar', 'owner', 'RRHH', 'area', 'RRHH', 'due', '2026-03-13', 'done', false),
-      jsonb_build_object('id', 8, 'title', 'Sin mail', 'owner', 'IT', 'area', 'IT', 'personId', '50000000-0000-0000-0000-0000000000e5', 'due', '2026-03-13', 'done', false)
+      jsonb_build_object('id', 8, 'title', 'Sin mail', 'owner', 'IT', 'area', 'IT', 'personId', '50000000-0000-0000-0000-0000000000e5', 'due', '2026-03-13', 'done', false),
+      jsonb_build_object('id', 10, 'title', 'Escrita a mano', 'owner', 'IT · Pia Persona', 'area', 'IT', 'person', 'Pia Persona', 'due', '2026-03-13', 'done', false)
     ) || extra)),
     'hiddenStepIds', jsonb_build_array(5), 'hiddenPhaseIds', jsonb_build_array());
 $$;
@@ -126,7 +131,7 @@ create or replace function pg_temp.state_now() returns jsonb language sql securi
   select state from public.employee_checklists where employee_id = '50000000-0000-0000-0000-0000000000a1' and kind = 'onboarding';
 $$;
 
-select plan(44);
+select plan(51);
 
 -- ---------------------------------------------------------------- structure and privileges
 select ok(has_function_privilege('authenticated', 'public.portal_my_onboarding_tasks(uuid)', 'execute')
@@ -150,9 +155,12 @@ select is(pg_temp.mails(), 0, 'automation off by default: no mail on assignment'
 
 -- ---------------------------------------------------------------- who sees what
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
-select is(pg_temp.my_steps(), array[1, 2, 4], 'the person sees their step and their area steps (not hidden, done or referente)');
+select is(pg_temp.my_steps(), array[1, 2, 4], 'the person sees their step and their area steps (not hidden, done, referente or typed by hand)');
 select pg_temp.login('00000000-0000-0000-0000-0000000000c2');
-select is(pg_temp.my_steps(), array[2, 4], 'an IT member sees the IT area steps, not a step picked for someone else');
+select is(pg_temp.my_steps(), array[2, 4], 'an IT member sees the IT area steps, not a step picked or typed for someone else');
+select is((select count(*)::int from jsonb_array_elements(public.portal_my_onboarding_tasks('10000000-0000-0000-0000-000000000001')) t
+    where t ->> 'employeeId' = '50000000-0000-0000-0000-0000000000a3'), 0,
+  'a hire whose checklist was never saved (still the template) has no tasks in the portal');
 select pg_temp.login('00000000-0000-0000-0000-0000000000c3');
 select is(pg_temp.my_steps(), array[4], 'a Ventas member sees the step of "Ventas / IT" only');
 select pg_temp.login('00000000-0000-0000-0000-0000000000c4');
@@ -184,6 +192,9 @@ select throws_ok($$select public.portal_complete_onboarding_task('10000000-0000-
   '50000000-0000-0000-0000-0000000000a1', 1)$$, '42501', null, 'an area member cannot complete a step picked for someone else');
 select throws_ok($$select public.portal_complete_onboarding_task('10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-0000000000a1', 3)$$, '42501', null, 'nor the referente step');
+select throws_ok($$select public.portal_complete_onboarding_task('10000000-0000-0000-0000-000000000001',
+  '50000000-0000-0000-0000-0000000000a1', 10)$$, '42501', null,
+  'nor a step typed by hand for one person (it is not opened to the whole area)');
 select pg_temp.login('00000000-0000-0000-0000-0000000000c5');
 select throws_ok($$select public.portal_complete_onboarding_task('10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-0000000000a1', 2)$$, '42501', null, 'the hire cannot complete the area steps of their onboarding');
@@ -251,6 +262,28 @@ select lives_ok($$select public.portal_complete_onboarding_task('10000000-0000-0
 select pg_temp.as_service();
 select is(public.onboarding_task_mail_context((pg_temp.outbox('50000000-0000-0000-0000-0000000000e1')).id) -> 'params' -> 'tasks',
   '[]'::jsonb, 'a done task leaves the context (the worker then suppresses the mail)');
+
+-- Re-assignment: step 2 goes Ari -> Pia -> Ari; each real assignment mails again.
+create or replace function pg_temp.with_person(step int, person uuid) returns jsonb language sql security definer as $$
+  select jsonb_set(pg_temp.state_now(), '{phases,0,steps}',
+    (select jsonb_agg(case when (s ->> 'id')::int = step then s || jsonb_build_object('personId', person) else s end order by o)
+     from jsonb_array_elements(pg_temp.state_now() -> 'phases' -> 0 -> 'steps') with ordinality x(s, o)));
+$$;
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+select lives_ok(format($$select public.save_employee_checklist('10000000-0000-0000-0000-000000000001',
+  '50000000-0000-0000-0000-0000000000a1', 'onboarding', %L::jsonb, %s)$$,
+  pg_temp.with_person(2, '50000000-0000-0000-0000-0000000000e1'), pg_temp.version()), 'HR gives step 2 to Pia');
+select lives_ok(format($$select public.save_employee_checklist('10000000-0000-0000-0000-000000000001',
+  '50000000-0000-0000-0000-0000000000a1', 'onboarding', %L::jsonb, %s)$$,
+  pg_temp.with_person(2, '50000000-0000-0000-0000-0000000000e2'), pg_temp.version()), 'and back to Ari');
+select is(pg_temp.mails('50000000-0000-0000-0000-0000000000e1') || '/' || pg_temp.mails('50000000-0000-0000-0000-0000000000e2'),
+  '2/2', 'each real assignment mails its person again (Pia for steps 9 and 2, Ari twice for step 2)');
+
+-- People without a live portal account get no mail (it sends them to «Mis pendientes»).
+select lives_ok(format($$select public.save_employee_checklist('10000000-0000-0000-0000-000000000001',
+  '50000000-0000-0000-0000-0000000000a1', 'onboarding', %L::jsonb, %s)$$,
+  pg_temp.with_person(7, '50000000-0000-0000-0000-0000000000a2'), pg_temp.version()), 'HR gives step 7 to Ana (no portal account)');
+select is(pg_temp.mails('50000000-0000-0000-0000-0000000000a2'), 0, 'no mail without portal access');
 
 select * from finish();
 rollback;

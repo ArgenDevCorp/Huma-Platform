@@ -18,6 +18,7 @@ Notas de la tanda "calendario-onboarding" (2027-02) sobre la vista de calendario
   así se puede compartir o volver atrás.
 - **Sede**: siempre visible cuando la empresa tiene sedes (`?loc=<id>`). Los eventos de una
   persona (cumpleaños, aniversarios, primer mes, ingresos, egresos y ausencias) se filtran por la
-  sede de la persona; los feriados, días de la empresa y bloqueos se muestran siempre porque ya
-  se calculan por sede.
+  sede de la persona. Los feriados se filtran según dónde aplican (los de la sede elegida). Los
+  eventos que carga la empresa (de cualquier categoría, incluso si se cargaron como cumpleaños o
+  ingreso) y las fechas clave se muestran siempre.
 - Lógica pura en `src/lib/calendar/filters.ts` (con pruebas en `filters.test.ts`).

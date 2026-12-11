@@ -114,6 +114,9 @@ export default {
       mailUnavailableToast: "Email sending is not configured.",
     },
     newPhase: "New phase",
+    notSavedNote:
+      "This checklist is still the template and is not saved: its tasks do not show up in the responsibles' “My tasks” until you save it (or edit anything).",
+    saveNow: "Save checklist",
     unhidePhases: "Unhide phases ({count})",
     noHire: "No employee selected",
     joined: "Start date {date}",
@@ -136,7 +139,13 @@ export default {
     personSearch: "Search a person…",
     personEmpty: "We could not find that person.",
     personHint:
-      "If you pick someone, the task shows up in “My tasks” in their portal. Otherwise the people of the area see it.",
+      "If you pick someone with portal access, the task shows up in their “My tasks”. If you pick no one, the people of the area who have the portal see it.",
+    personNoPortal: "no portal access",
+    personTyped:
+      "This person was typed by hand: pick them from the list so the task shows up in their portal. Until then nobody sees it in “My tasks”.",
+    areaNoMatch:
+      "No department is called that: nobody will see this task in “My tasks”. Pick an area from the list or a person.",
+    clearPerson: "Remove responsible person",
     deadline: "Due date",
     cancel: "Cancel",
     saveChanges: "Save changes",

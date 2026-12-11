@@ -30,6 +30,7 @@ export function Combobox({
   emptyText,
   allowCustom = false,
   clearable = false,
+  clearLabel,
   invalid = false,
   ariaLabelledBy,
 }: {
@@ -44,6 +45,8 @@ export function Combobox({
   emptyText: string;
   allowCustom?: boolean;
   clearable?: boolean;
+  /** Accessible name of the clear button, naming what it removes (default "Quitar"). */
+  clearLabel?: string;
   invalid?: boolean;
   ariaLabelledBy?: string;
 }) {
@@ -103,7 +106,7 @@ export function Combobox({
             variant="ghost"
             size="icon"
             className="h-10 w-10 shrink-0"
-            aria-label={t("common.clear")}
+            aria-label={clearLabel ?? t("common.clear")}
             onClick={() => onChange("", null)}
           >
             <X className="h-4 w-4" />

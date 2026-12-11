@@ -3,10 +3,15 @@
 --
 -- A checklist step has one responsible, in this order:
 --   1. the hire's live referente (buddy) when `assignee` is "buddy";
---   2. a person when the step has `personId` (an employee picked from the list; the free-text
---      `person` of older checklists is display only and has no portal owner);
---   3. otherwise its `area`, a free text matched with the departments by name (the whole text or
---      one of its parts split by , ; /), case-insensitively.
+--   2. a person when the step has `personId` (an employee picked from the list);
+--   3. none when the step only has a free-text `person` (older checklists): it was given to one
+--      named person, so it is not opened to the whole area; it has no portal owner until HR picks
+--      the person from the list;
+--   4. otherwise its `area`, a free text matched with the departments by name (the whole text or
+--      one of its parts split by , ; /), case-insensitively. An area that matches no department
+--      (e.g. "Líder de área" of the default template) reaches no one in the portal.
+-- Only saved checklists count: a hire whose checklist still is the unsaved template has nothing
+-- in the portal until HR saves it (the onboarding page offers it).
 -- The portal lists the pending, visible steps of the hires in upcoming_hire / onboarding whose
 -- responsible is the caller (portal_my_onboarding_tasks) and lets them complete those steps only
 -- (portal_complete_onboarding_task, checked here, audited with write_portal_audit). Area steps
@@ -16,7 +21,10 @@
 --
 -- Mail on assignment: automation `onboarding_task_assigned` (email_automations row; no row =
 -- off). An AFTER trigger on employee_checklists diffs the old and new state and enqueues one mail
--- per person newly responsible for pending steps. Only person steps are mailed: referente steps
+-- per person newly responsible for pending steps (or whose step was shown again), only to people
+-- with live portal access (employee_accounts), since the mail sends them to «Mis pendientes». The
+-- key carries the checklist version: a save without changes mails no one (empty diff), and a real
+-- re-assignment (A, then B, then A again) mails again. Only person steps are mailed: referente steps
 -- already go in the referente mails (assignment and daily reminder), and departments have no
 -- leader, so mailing a whole area is not done. Params hold ids only; the worker reads the tasks
 -- with onboarding_task_mail_context at render time (still pending and still theirs, otherwise the
@@ -57,6 +65,9 @@ as $$
     left(coalesce(nullif(trim(case when jsonb_typeof(ph -> 'title') = 'string' then ph ->> 'title' end), ''), ''), 120),
     case when s -> 'assignee' = '"buddy"'::jsonb then 'buddy'
          when jsonb_typeof(s -> 'personId') = 'string' and private.is_uuid(s ->> 'personId') then 'person'
+         -- A free-text person without id (older checklists): no portal owner, not the area.
+         when jsonb_typeof(s -> 'person') = 'string' and nullif(trim(s ->> 'person'), '') is not null
+           then null
          when nullif(trim(case when jsonb_typeof(s -> 'area') = 'string' then s ->> 'area' end), '') is not null
            then 'area'
     end,
@@ -232,12 +243,15 @@ begin
            or o.hidden)
     group by n.person_id
   loop
+    -- Only people who can open «Mis pendientes» (live portal account), like the mail says.
     select e.work_email::text into v_mail from public.employees e
     where e.organization_id = new.organization_id and e.id = r.person_id and e.stage <> 'exited'
-      and e.work_email is not null;
+      and e.work_email is not null
+      and exists (select 1 from public.employee_accounts a where a.organization_id = e.organization_id
+                    and a.employee_id = e.id and a.revoked_at is null);
     continue when v_mail is null;
     v_key := 'auto:onboarding_task_assigned:' || new.employee_id || ':' || r.person_id || ':'
-      || md5(array_to_string(r.steps, ','));
+      || new.version || ':' || md5(array_to_string(r.steps, ','));
     continue when exists (select 1 from public.email_outbox o where o.idempotency_key = v_key);
     -- The mail never blocks HR's save (quota is already handled inside email_enqueue_auto).
     begin

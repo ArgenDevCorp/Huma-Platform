@@ -307,7 +307,8 @@ export function EmailAutomationsSection() {
 /**
  * Ajustes → Onboarding: mail to the person responsible of an onboarding task when it is
  * assigned to them (automation `onboarding_task_assigned`, off by default). Only owner/admin
- * change it (the RPC checks again); the rest see the state as text.
+ * see and change it (the RPC checks again); the rest only see who can change it, since the
+ * automations are not readable without that role.
  */
 export function OnboardingTaskMailSetting() {
   const { t } = useT();

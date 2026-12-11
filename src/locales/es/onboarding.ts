@@ -114,6 +114,9 @@ export default {
       mailUnavailableToast: "El envío de mails no está configurado.",
     },
     newPhase: "Nueva fase",
+    notSavedNote:
+      "Este checklist todavía es la plantilla y no está guardado: sus tareas no aparecen en «Mis pendientes» de los responsables hasta que lo guardes (o edites algo).",
+    saveNow: "Guardar checklist",
     unhidePhases: "Desocultar fases ({count})",
     noHire: "Sin colaborador seleccionado",
     joined: "Ingreso {date}",
@@ -136,7 +139,13 @@ export default {
     personSearch: "Buscar persona…",
     personEmpty: "No encontramos a esa persona.",
     personHint:
-      "Si elegís a alguien, la tarea le aparece en «Mis pendientes» de su portal. Si no, la ven las personas del área.",
+      "Si elegís a alguien con acceso al portal, la tarea le aparece en «Mis pendientes». Si no elegís a nadie, la ven las personas del área que tienen portal.",
+    personNoPortal: "sin acceso al portal",
+    personTyped:
+      "Esta persona se escribió a mano: elegila de la lista para que la tarea le aparezca en su portal. Mientras tanto no la ve nadie en «Mis pendientes».",
+    areaNoMatch:
+      "Ningún área de la empresa se llama así: nadie va a ver esta tarea en «Mis pendientes». Elegí un área de la lista o una persona.",
+    clearPerson: "Quitar persona responsable",
     deadline: "Fecha límite",
     cancel: "Cancelar",
     saveChanges: "Guardar cambios",

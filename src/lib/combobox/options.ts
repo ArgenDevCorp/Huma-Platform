@@ -35,22 +35,51 @@ export function areaOptions(departments: readonly { name: string }[]): ComboOpti
     .map((name) => ({ value: name, label: name }));
 }
 
-/**
- * Person options: people of the chosen area(s) first, then everyone else; each with its area as
- * hint. `area` may list several areas separated by `,`, `;` or `/`.
- */
-export function personOptions(
-  people: readonly { id: string; name: string; dept: string }[],
-  area: string,
-): ComboOption[] {
-  const areas = new Set(
+/** The parts of a free-text area: `,`, `;` and `/` separate several areas. */
+function areaParts(area: string): Set<string> {
+  return new Set(
     area
       .split(/[,;/]/)
       .map((v) => v.trim().toLowerCase())
       .filter(Boolean),
   );
+}
+
+/**
+ * Whether a free-text area names at least one department, like the database decides who sees an
+ * area task in «Mis pendientes» (private.onboarding_area_matches): the whole text or one of its
+ * parts equals a department name, case-insensitively. Empty text matches nothing.
+ */
+export function areaMatchesDepartment(
+  area: string,
+  departments: readonly { name: string }[],
+): boolean {
+  const whole = area.trim().toLowerCase();
+  if (!whole) return false;
+  const parts = areaParts(area);
+  return departments.some((d) => {
+    const name = d.name.trim().toLowerCase();
+    return !!name && (name === whole || parts.has(name));
+  });
+}
+
+/**
+ * Person options: people of the chosen area(s) first, then everyone else; each with its area as
+ * hint. `area` may list several areas separated by `,`, `;` or `/`. With `noPortal`, people
+ * outside `noPortal.withAccess` get its label added to the hint (they have no «Mis pendientes»).
+ */
+export function personOptions(
+  people: readonly { id: string; name: string; dept: string }[],
+  area: string,
+  noPortal?: { withAccess: ReadonlySet<string>; label: string } | null,
+): ComboOption[] {
+  const areas = areaParts(area);
   const inArea = (p: { dept: string }) => areas.has(p.dept.trim().toLowerCase());
+  const hint = (p: { id: string; dept: string }) =>
+    noPortal && !noPortal.withAccess.has(p.id)
+      ? [p.dept, noPortal.label].filter(Boolean).join(" · ")
+      : p.dept;
   return [...people]
     .sort((a, b) => Number(inArea(b)) - Number(inArea(a)) || a.name.localeCompare(b.name, "es"))
-    .map((p) => ({ value: p.id, label: p.name, hint: p.dept }));
+    .map((p) => ({ value: p.id, label: p.name, hint: hint(p) }));
 }

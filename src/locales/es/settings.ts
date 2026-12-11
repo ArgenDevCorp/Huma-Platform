@@ -253,7 +253,7 @@ export default {
   onboardingTaskMail: {
     title: "Seguimiento de tareas",
     description:
-      "Quién ve y completa cada tarea del checklist en su portal («Mis pendientes») y el aviso por mail al responsable.",
+      "Aviso por mail a la persona responsable cuando se le asigna una tarea del checklist. La tarea le aparece en «Mis pendientes» de su portal, con o sin este aviso.",
   },
   automations: {
     onlyAdmins: "Solo owners y admins pueden activarlo o desactivarlo.",
@@ -299,7 +299,7 @@ export default {
       onboarding_task_assigned: {
         title: "Aviso de tareas de onboarding asignadas",
         description:
-          "Cuando en un checklist de onboarding elegís a una persona como responsable de una tarea, le llega un mail a su mail laboral con la tarea y el link a «Mis pendientes» de su portal. Un mail por asignación, sin repetir. Las tareas del referente ya van en sus mails, y las de un área no se avisan por mail: las ven en el portal las personas del área.",
+          "Cuando en un checklist de onboarding elegís a una persona como responsable de una tarea, le llega un mail a su mail laboral con la tarea y el link a «Mis pendientes» de su portal (solo si tiene acceso al portal). Un mail por asignación: guardar sin cambios no repite el aviso, pero si la tarea vuelve a esa persona después de pasar por otra, se avisa de nuevo. Las tareas del referente ya van en sus mails, y las de un área no se avisan por mail: las ven en el portal las personas del área.",
       },
     },
     subscription: {

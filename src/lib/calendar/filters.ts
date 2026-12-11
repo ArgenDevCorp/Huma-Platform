@@ -73,15 +73,16 @@ const PERSON_TYPES = new Set<CalendarEventType>([
 
 /**
  * Whether an event passes the location filter. Holidays are filtered upstream (by where they
- * apply); company events and key dates are company-wide; the rest follow the person's location.
+ * apply); events stored by the company (any category, `auto` unset) and key dates are
+ * company-wide; the generated people events follow the person's location.
  */
 export function locationMatches(
-  ev: { type: CalendarEventType; employeeId?: string | null },
+  ev: { type: CalendarEventType; employeeId?: string | null; auto?: boolean },
   location: string | null | undefined,
   personLocation: (employeeId: string) => string | null | undefined,
 ): boolean {
   if (!location) return true;
-  if (!PERSON_TYPES.has(ev.type)) return true;
+  if (!ev.auto || !PERSON_TYPES.has(ev.type)) return true;
   return !!ev.employeeId && personLocation(ev.employeeId) === location;
 }
 
