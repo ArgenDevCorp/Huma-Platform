@@ -833,8 +833,9 @@ Detalle técnico: [`docs/modules/encuestas.md`](../modules/encuestas.md) y
    ciclo de vida que dicen "mínimo de 5".
 4. **Encuestas automáticas del ciclo de vida:** las campañas que ya existen conservan el mínimo
    de 5. Las nuevas toman 3 recién con el flag prendido.
-5. **Cómo prender el flag (solo operador, nunca desde la app):** en el SQL editor del ambiente,
-   con el rol de servicio, después de mergear los textos aprobados:
+5. **Cómo prender el flag (solo operador, nunca desde la app):** en el SQL editor de Supabase
+   del ambiente (usuario `postgres`; la tabla no tiene permisos para ningún rol de la API),
+   después de mergear los textos aprobados:
 
    ```sql
    update private.platform_flags

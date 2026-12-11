@@ -32,7 +32,8 @@ insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a4', 'np-' || current_setting('test.run') || '@pd-one.com', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000000b1', 'o2-' || current_setting('test.run') || '@pd-two.com', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000000c1', 'e1-' || current_setting('test.run') || '@pd-one.com', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-0000000000c3', 'e3-' || current_setting('test.run') || '@pd-one.com', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-0000000000c3', 'e3-' || current_setting('test.run') || '@pd-one.com', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000c4', 'e4-' || current_setting('test.run') || '@pd-one.com', 'authenticated', 'authenticated');
 
 insert into public.organizations (id, name, slug) values
   ('10000000-0000-0000-0000-000000000001', 'Org One', 'pd-one-' || current_setting('test.run')),
@@ -76,7 +77,8 @@ insert into public.employee_directory_profiles (employee_id, organization_id, wh
 
 insert into public.employee_accounts (organization_id, employee_id, user_id, origin) values
   ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000c1', 'portal_invitation'),
-  ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000c3', 'portal_invitation');
+  ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000c3', 'portal_invitation'),
+  ('10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000c4', 'portal_invitation');
 
 create or replace function pg_temp.audits(act text) returns int language sql security definer as $$
   select count(*)::int from public.audit_log
@@ -99,7 +101,7 @@ begin
   return v;
 end $$;
 
-select plan(54);
+select plan(63);
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Defaults and who is listed.
@@ -195,6 +197,26 @@ select throws_ok($$select public.portal_directory('10000000-0000-0000-0000-00000
 select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
 select throws_ok($$select public.portal_directory('10000000-0000-0000-0000-000000000002')$$, '42501', null,
   'a portal account cannot read another organization''s directory');
+select throws_ok($$select public.portal_directory_profile('10000000-0000-0000-0000-000000000002')$$, '42501', null,
+  'a portal account cannot read its profile in another organization');
+select throws_ok($$select public.portal_save_directory_profile('10000000-0000-0000-0000-000000000002', '{"showBirthday": true}')$$,
+  '42501', null, 'a portal account cannot save a profile in another organization');
+select pg_temp.login('00000000-0000-0000-0000-0000000000c4');
+select throws_ok($$select public.portal_directory('10000000-0000-0000-0000-000000000001')$$, '42501', null,
+  'an upcoming hire with a portal account does not see the directory yet');
+select throws_ok($$select public.portal_calendar('10000000-0000-0000-0000-000000000001', '2026-07-01', '2026-07-31')$$,
+  '42501', null, 'an upcoming hire with a portal account does not see who is out yet');
+reset role;
+update public.employees set stage = 'offboarding', exit_date = current_date where id = '50000000-0000-0000-0000-0000000000e6';
+select is(pg_temp.entry('e6') ->> 'firstName', 'Lea', 'offboarding stays listed until the exit date');
+reset role;
+update public.employees set stage = 'offboarding', exit_date = current_date - 1 where id = '50000000-0000-0000-0000-0000000000e6';
+select is(pg_temp.entry('e6'), null, 'offboarding after the exit date leaves the directory');
+select is(pg_temp.entry('e2') ->> 'managerName', null, 'and stops showing as anyone''s leader');
+reset role;
+update public.employees set stage = 'active', exit_date = null where id = '50000000-0000-0000-0000-0000000000e6';
+select pg_temp.login('00000000-0000-0000-0000-0000000000c1');
+
 select throws_ok($$select count(*) from public.employee_directory_profiles$$, '42501', null,
   'portal accounts never read the profiles table');
 select throws_ok($$select count(*) from public.portal_directory_settings$$, '42501', null,
@@ -252,6 +274,8 @@ select throws_ok($$select public.update_employee_directory_contact('10000000-000
 select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
 select throws_ok($$select public.update_employee_directory_contact('10000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-0000000000e3', '+54 11 1111 1111')$$, '42501', null, 'another organization cannot edit the contact');
+select throws_ok($$select public.get_employee_directory_contact('10000000-0000-0000-0000-000000000001',
+  '50000000-0000-0000-0000-0000000000e3')$$, '42501', null, 'another organization cannot read the contact');
 
 -- ---------------------------------------------------------------------------------------------
 -- 6. Company settings (owner / admin).
@@ -264,6 +288,8 @@ select throws_ok($$select public.save_portal_directory_settings('10000000-0000-0
 select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
 select throws_ok($$select public.save_portal_directory_settings('10000000-0000-0000-0000-000000000001', '{"showAbsences": false}')$$,
   '42501', null, 'another organization cannot change the directory settings');
+select throws_ok($$select public.get_portal_directory_settings('10000000-0000-0000-0000-000000000001')$$,
+  '42501', null, 'another organization cannot read the directory settings');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select is(public.save_portal_directory_settings('10000000-0000-0000-0000-000000000001',
   '{"visibleFields": ["work_email", "birthday", "position", "birthday"]}'),

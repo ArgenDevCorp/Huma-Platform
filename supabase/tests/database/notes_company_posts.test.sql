@@ -56,7 +56,7 @@ create or replace function pg_temp.audits(act text) returns int language sql sec
   where organization_id = '10000000-0000-0000-0000-000000000001' and action = act;
 $$;
 
-select plan(31);
+select plan(38);
 
 -- Who writes.
 select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
@@ -120,6 +120,24 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select throws_ok($$select public.portal_company_posts('10000000-0000-0000-0000-000000000001')$$, '42501', null,
   'the portal read needs a portal account');
 select throws_ok($$select count(*) from public.company_posts$$, '42501', null, 'nobody reads the table directly');
+
+-- Publish, unpublish and delete: denied without Inicio edit and across organizations.
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
+select throws_ok(format($$select public.set_company_post_published('10000000-0000-0000-0000-000000000001', %L, false)$$,
+  current_setting('test.p1')), '42501', null, 'Inicio view cannot unpublish');
+select throws_ok(format($$select public.delete_company_post('10000000-0000-0000-0000-000000000001', %L)$$,
+  current_setting('test.p1')), '42501', null, 'Inicio view cannot delete');
+select throws_ok(format($$select public.save_company_post('10000000-0000-0000-0000-000000000001', %L, '{"title": "x", "body": "y"}')$$,
+  current_setting('test.p1')), '42501', null, 'Inicio view cannot edit');
+select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
+select throws_ok(format($$select public.set_company_post_published('10000000-0000-0000-0000-000000000001', %L, false)$$,
+  current_setting('test.p1')), '42501', null, 'another organization cannot unpublish');
+select throws_ok(format($$select public.delete_company_post('10000000-0000-0000-0000-000000000001', %L)$$,
+  current_setting('test.p1')), '42501', null, 'another organization cannot delete');
+select throws_ok($$select public.list_company_posts('10000000-0000-0000-0000-000000000001')$$, '42501', null,
+  'another organization cannot list the posts');
+select throws_ok(format($$select public.save_company_post('10000000-0000-0000-0000-000000000002', %L, '{"title": "x", "body": "y"}')$$,
+  current_setting('test.p1')), 'P0002', null, 'another organization cannot edit the post through its own id');
 
 -- Edit and unpin, unpublish, delete.
 select pg_temp.login('00000000-0000-0000-0000-0000000000a2');

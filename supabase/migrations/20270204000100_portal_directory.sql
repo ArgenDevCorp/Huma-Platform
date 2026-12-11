@@ -83,12 +83,24 @@ as $$
     array['position', 'leader', 'department', 'office', 'work_email']::text[]);
 $$;
 
--- Whether an employee is listed in the directory today.
+-- Whether an employee is listed in the directory today: onboarding, active, and offboarding
+-- until the exit date (same rule as a live portal account).
 create or replace function private.directory_listed(e public.employees, p_today date)
 returns boolean
 language sql stable set search_path = ''
 as $$
-  select e.stage in ('onboarding', 'active') or (e.stage = 'offboarding' and e.exit_date >= p_today);
+  select e.stage in ('onboarding', 'active')
+    or (e.stage = 'offboarding' and (e.exit_date is null or e.exit_date >= p_today));
+$$;
+
+-- Whether the portal viewer is listed themselves: an upcoming hire with a portal account does
+-- not see the directory or who is out yet.
+create or replace function private.directory_viewer_listed(p_org uuid, p_employee uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select private.directory_listed(e, private.org_today(p_org)) from public.employees e
+                   where e.organization_id = p_org and e.id = p_employee), false);
 $$;
 
 -- One directory entry with only the allowed columns (null = not shown).
@@ -144,7 +156,7 @@ declare
   v_fields text[];
   v_today date;
 begin
-  if v_emp is null then
+  if v_emp is null or not private.directory_viewer_listed(p_org, v_emp) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
   v_fields := private.directory_visible_fields(p_org);
@@ -255,7 +267,7 @@ declare
   v_birthdays jsonb := '[]'::jsonb;
   v_absences jsonb := '[]'::jsonb;
 begin
-  if v_emp is null then
+  if v_emp is null or not private.directory_viewer_listed(p_org, v_emp) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
   if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 92 then
@@ -437,6 +449,7 @@ $$;
 -- ---------------------------------------------------------------------------
 revoke all on function private.directory_fields(), private.directory_personal_fields(),
   private.directory_visible_fields(uuid), private.directory_listed(public.employees, date),
+  private.directory_viewer_listed(uuid, uuid),
   private.directory_entry(uuid, uuid, text[], date)
   from public, anon, authenticated, service_role;
 -- The table check calls the validator as the writing role.

@@ -12,7 +12,8 @@ acentos) y filtro por área. La vista **Organigrama** (`?view=chart`) reutiliza
 
 Quién aparece: personas en onboarding, activas, y en proceso de baja hasta su fecha de baja. No
 aparecen próximos ingresos (tampoco los cancelados) ni bajas. Un líder que no aparece en el
-directorio no se muestra como líder de nadie.
+directorio no se muestra como líder de nadie. Quien mira también tiene que estar listado: un
+próximo ingreso con cuenta del portal todavía no ve el directorio ni el calendario.
 
 ### Qué datos se ven (dos llaves)
 
