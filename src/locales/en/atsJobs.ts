@@ -29,6 +29,10 @@ export const atsJobs = {
   publicPosting: "Public posting",
   actions: "Actions",
   edit: "Edit",
+  view: "View job",
+  discard: "Discard draft",
+  discardDescription:
+    "The draft becomes Closed and leaves the active jobs. It has no applications and cannot be reopened.",
   pause: "Pause",
   close: "Close",
   cancel: "Cancel",

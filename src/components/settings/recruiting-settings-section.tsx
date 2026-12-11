@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Ellipsis, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, Plus, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,11 +22,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n";
 import { PublicLinkField } from "@/components/recruiting/public-link";
 import { RecruitingApiSection } from "@/components/settings/recruiting-api-section";
 import { PortalSettingsSection } from "@/components/settings/recruiting-portal-settings";
-import { SaveBar } from "@/components/recruiting/recruiting-ui";
+import { SaveBar, SectionError } from "@/components/recruiting/recruiting-ui";
 import { careersPath } from "@/lib/recruiting/public-links";
 import {
   listRejectionReasonsFn,
@@ -35,10 +36,14 @@ import {
 import {
   deleteRecruitingSubjectFn,
   exportRecruitingSubjectFn,
+  getDefaultPrivacyNoticeFn,
   resumePublicApplyFn,
+  saveDefaultPrivacyNoticeFn,
   saveRecruitingSettingsFn,
   type RecruitingSettings,
 } from "@/lib/recruiting-settings.functions";
+import { removableReason } from "@/lib/recruiting/rejection-reasons";
+import { defaultNoticeValid, PRIVACY_NOTICE_MAX } from "@/lib/recruiting/privacy-notice";
 import { recruitingApplicationKeys } from "@/lib/recruiting/application-queries";
 import { recruitingApiVisible } from "@/lib/recruiting/api-visibility";
 import {
@@ -70,7 +75,19 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
   const api = useQuery(recruitingApiQueryOptions(orgId));
   // The API block (and its #api anchor) only where it renders; its own error stays visible.
   const showApi = api.isError || recruitingApiVisible(api.data);
-  if (settings.isPending || settings.isError || !settings.data) return null;
+  // ATS-10: hidden only while loading or when the server says null (no permission). A failed
+  // load shows an error with a retry; a failed refetch keeps the data already on screen.
+  if (settings.isPending) return null;
+  if (!settings.data) {
+    if (!settings.isError) return null;
+    return frame(
+      <SectionError
+        message={t("atsUi.settings.loadError")}
+        retrying={settings.isFetching}
+        onRetry={() => void settings.refetch()}
+      />,
+    );
+  }
   const data = settings.data;
   if (!data.enabled) {
     if (!data.hasData) return null;
@@ -96,6 +113,9 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
       <div id="general" className={anchorClass}>
         <GeneralSettings key={formKey(data)} orgId={orgId} initial={data} />
       </div>
+      <div id="privacy-notice" className={anchorClass}>
+        <DefaultPrivacyNotice orgId={orgId} />
+      </div>
       <div id="portal" className={anchorClass}>
         <PortalSettingsSection orgId={orgId} />
       </div>
@@ -111,6 +131,101 @@ export function RecruitingSettingsSection({ orgId, userId, frame }: Props) {
         <DataRequests orgId={orgId} />
       </div>
     </div>,
+  );
+}
+
+/**
+ * ATS-13: the company default privacy notice, prefilled into the form of every new vacancy.
+ * Its own query and form (not part of the general settings, so saving it never remounts them).
+ */
+function DefaultPrivacyNotice({ orgId }: { orgId: string }) {
+  const { t } = useT();
+  const prefix = useId();
+  const queryClient = useQueryClient();
+  const notice = useQuery({
+    queryKey: ["recruiting-default-privacy", orgId],
+    queryFn: () => getDefaultPrivacyNoticeFn({ data: { orgId } }),
+    retry: false,
+  });
+  const [draft, setDraft] = useState<string>();
+  const saved = notice.data ?? "";
+  const value = draft ?? saved;
+  const dirty = draft !== undefined && draft.trim() !== saved;
+  const valid = defaultNoticeValid(value);
+  const save = useMutation({
+    mutationFn: () => saveDefaultPrivacyNoticeFn({ data: { orgId, notice: value } }),
+    onSuccess: async () => {
+      toast.success(t("atsUi.settings.privacySaved"));
+      setDraft(undefined);
+      await queryClient.invalidateQueries({ queryKey: ["recruiting-default-privacy", orgId] });
+    },
+  });
+  return (
+    <section aria-labelledby={`${prefix}-title`} className="space-y-4 rounded-lg border p-5">
+      <div className="space-y-1">
+        <h3 id={`${prefix}-title`} className="text-lg font-semibold">
+          {t("atsUi.settings.privacyTitle")}
+        </h3>
+        <p className="text-sm text-muted-foreground">{t("atsUi.settings.privacyDescription")}</p>
+      </div>
+      {notice.isPending ? (
+        <p role="status">{t("ats.common.loading")}</p>
+      ) : notice.isError ? (
+        <SectionError
+          message={t("atsUi.settings.loadError")}
+          retrying={notice.isFetching}
+          onRetry={() => void notice.refetch()}
+        />
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (valid && !save.isPending) save.mutate();
+          }}
+        >
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${prefix}-text`}>{t("atsUi.settings.privacyLabel")}</Label>
+            <Textarea
+              id={`${prefix}-text`}
+              rows={6}
+              maxLength={PRIVACY_NOTICE_MAX}
+              aria-describedby={`${prefix}-hint`}
+              aria-invalid={!valid}
+              value={value}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <p id={`${prefix}-hint`} className="text-xs text-muted-foreground">
+              {t("atsUi.settings.privacyHint")}
+            </p>
+          </div>
+          {!valid && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("atsUi.settings.privacyTooLong")}
+            </p>
+          )}
+          {save.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("ats.settings.saveError")}
+            </p>
+          )}
+          <SaveBar
+            dirty={dirty}
+            pending={save.isPending}
+            disabled={!valid}
+            label={save.isPending ? t("atsUi.common.saving") : t("atsUi.common.saveChanges")}
+            hint={dirty ? t("atsUi.common.unsaved") : undefined}
+            extra={
+              dirty && (
+                <Button type="button" variant="ghost" onClick={() => setDraft(undefined)}>
+                  {t("atsUi.settings.discardChanges")}
+                </Button>
+              )
+            }
+          />
+        </form>
+      )}
+    </section>
   );
 }
 
@@ -404,6 +519,7 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
       builtin: row.builtin,
     }));
   const value = draft ?? toDraft(reasons.data ?? []);
+  const savedCodes = (reasons.data ?? []).map((row) => row.code);
   const change = (next: DraftReason[]) => setDraft(next);
   const dirty =
     draft !== undefined && JSON.stringify(draft) !== JSON.stringify(toDraft(reasons.data ?? []));
@@ -445,9 +561,11 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
       </div>
       {reasons.isPending && <p role="status">{t("ats.common.loading")}</p>}
       {reasons.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("ats.settings.reasonsLoadError")}
-        </p>
+        <SectionError
+          message={t("ats.settings.reasonsLoadError")}
+          retrying={reasons.isFetching}
+          onRetry={() => void reasons.refetch()}
+        />
       )}
       {reasons.isSuccess && (
         <form
@@ -532,6 +650,16 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
                         <ArrowDown aria-hidden="true" />
                         {t("atsUi.settings.moveDown")}
                       </DropdownMenuItem>
+                      {removableReason(row, savedCodes) && (
+                        // ATS-11: a reason added in this edit can be removed before saving.
+                        <DropdownMenuItem
+                          className="text-red-700 focus:text-red-800"
+                          onSelect={() => change(value.filter((_, at) => at !== index))}
+                        >
+                          <Trash2 aria-hidden="true" />
+                          {t("atsUi.settings.removeReason")}
+                        </DropdownMenuItem>
+                      )}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </li>
@@ -566,6 +694,13 @@ function RejectionReasonsEditor({ orgId }: { orgId: string }) {
             disabled={!valid}
             label={save.isPending ? t("atsUi.common.saving") : t("atsUi.common.saveChanges")}
             hint={dirty ? t("atsUi.common.unsaved") : undefined}
+            extra={
+              draft !== undefined && (
+                <Button type="button" variant="ghost" onClick={() => setDraft(undefined)}>
+                  {t("atsUi.settings.discardChanges")}
+                </Button>
+              )
+            }
           />
         </form>
       )}

@@ -44,8 +44,9 @@ import { atsJobs as en } from "@/locales/en/atsJobs";
 import { atsJobs as es } from "@/locales/es/atsJobs";
 import { PublicLinkActions } from "@/components/recruiting/public-link";
 import type { PostingVisibility } from "@/lib/recruiting/public-links";
+import { jobLinkAction, type JobOperation } from "@/lib/recruiting/job-actions";
 
-type Operation = "open" | "pause" | "close";
+type Operation = JobOperation;
 type Labels = typeof es;
 
 export type JobListFilters = {
@@ -125,7 +126,6 @@ function JobRowActions({
   const trigger = useRef<HTMLButtonElement>(null);
   const operations = onOperate ? (row.operations ?? []) : [];
   const confirmation = selected && operations.includes(selected) ? selected : undefined;
-  if (!row.canEdit && operations.length === 0) return null;
   const label = (operation: Operation) =>
     operation === "open" ? tr("jobs.open", locale) : labels[operation];
   const description = (operation: Operation) =>
@@ -133,7 +133,11 @@ function JobRowActions({
       ? tr("jobs.openDescription", locale)
       : operation === "close"
         ? labels.closeDescription
-        : labels.pauseDescription;
+        : operation === "discard"
+          ? labels.discardDescription
+          : labels.pauseDescription;
+  // ATS-16: readers get "Ver vacante" (the editor in read-only mode).
+  const link = jobLinkAction(Boolean(row.canEdit));
 
   return (
     <>
@@ -151,15 +155,17 @@ function JobRowActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {row.canEdit && (
-            <DropdownMenuItem asChild>
-              <Link to="/dashboard/recruiting/jobs/$jobId/edit" params={{ jobId: row.jobId }}>
-                {labels.edit}
-              </Link>
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuItem asChild>
+            <Link to="/dashboard/recruiting/jobs/$jobId/edit" params={{ jobId: row.jobId }}>
+              {link === "edit" ? labels.edit : labels.view}
+            </Link>
+          </DropdownMenuItem>
           {operations.map((operation) => (
-            <DropdownMenuItem key={operation} onSelect={() => setSelected(operation)}>
+            <DropdownMenuItem
+              key={operation}
+              className={operation === "discard" ? "text-red-700 focus:text-red-800" : undefined}
+              onSelect={() => setSelected(operation)}
+            >
               {label(operation)}
             </DropdownMenuItem>
           ))}
@@ -196,7 +202,14 @@ function JobRowActions({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{labels.cancel}</AlertDialogCancel>
-                <AlertDialogAction onClick={() => onOperate?.(row.job.id, confirmation)}>
+                <AlertDialogAction
+                  className={
+                    confirmation === "discard"
+                      ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      : undefined
+                  }
+                  onClick={() => onOperate?.(row.job.id, confirmation)}
+                >
                   {label(confirmation)}
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -249,7 +262,8 @@ export function JobList({
     Boolean(filters.status) || filters.search.trim().length > 0 || filters.scope !== "all";
   const clearFilters = () => onFiltersChange({ scope: "all", search: "" });
   const hasPublic = rows.some((row) => row.publicLink);
-  const hasActions = rows.some((row) => row.canEdit || (onOperate && row.operations?.length));
+  // Every listed vacancy has at least "Ver vacante" or "Editar".
+  const hasActions = rows.length > 0;
   const capacity = (row: JobListRow) =>
     tr("jobs.capacity", locale, {
       filled: row.filledCapacity ?? "—",
@@ -503,6 +517,13 @@ export function JobList({
                             `${tr("jobs.unreviewedCount", locale, { count: row.newApplications })} · `}
                         <RelativeTime iso={row.job.updatedAt} timeZone={timeZone} />
                       </p>
+                      {row.publicLink && row.publicLink.label !== "—" && (
+                        // ATS-17: the posting state, with Copy and Open while it is public.
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                          <span className="text-muted-foreground">{labels.publicPosting}:</span>
+                          {publicCell(row)}
+                        </div>
+                      )}
                       {row.error && (
                         <p role="alert" className="text-sm text-destructive">
                           {row.error}

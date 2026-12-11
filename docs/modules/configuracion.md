@@ -19,7 +19,10 @@ su grupo.
   - Se resuelve en el navegador porque el ancla nunca llega al servidor.
 - `/dashboard/settings/<grupo>` es la página de cada grupo, con su propio título de pestaña
   ("Ausencias · Ajustes | HUMA").
-  - Arriba muestra "En esta página", con un enlace a cada sección.
+  - Arriba muestra "En esta página", con un enlace a cada sección. En pantallas angostas los
+    enlaces son una sola fila de chips que se desliza de costado (más altos, fáciles de tocar);
+    desde `sm` se acomodan en varias líneas.
+  - Selección suma el ancla `#privacy-notice` (aviso de privacidad por defecto).
   - Las secciones son tarjetas apiladas, sin pestañas ni acordeones, para no perder cambios sin
     guardar.
   - `useScrollToHash` baja hasta el ancla cuando la sección termina de cargar.

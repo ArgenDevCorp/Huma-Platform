@@ -27,6 +27,10 @@ export const atsJobs = {
   publicPosting: "Aviso público",
   actions: "Acciones",
   edit: "Editar",
+  view: "Ver vacante",
+  discard: "Descartar borrador",
+  discardDescription:
+    "El borrador pasa a Cerrada y sale de las vacantes activas. No tiene postulaciones y no se puede volver a abrir.",
   pause: "Pausar",
   close: "Cerrar",
   cancel: "Cancelar",

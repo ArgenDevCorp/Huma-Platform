@@ -150,3 +150,43 @@ export const deleteRecruitingSubjectFn = createServerFn({ method: "POST" })
       })
       .parse(result);
   });
+
+/**
+ * ATS-13 company default privacy notice. Read by whoever edits vacancies (it prefills a new
+ * application form); null when the company has not written one.
+ */
+export const getDefaultPrivacyNoticeFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(scope))
+  .handler(async ({ context, data }) => {
+    const { requireRecruiting } = await import("@/server/recruiting/context");
+    const { failDb } = await import("@/server/people/context");
+    const { db, orgId } = await requireRecruiting(context.session, data.orgId, "edit");
+    const { data: notice, error } = await db.rpc("recruiting_default_privacy_notice", {
+      p_org: orgId,
+    });
+    if (error) failDb(error, "recruiting default privacy notice");
+    return z
+      .string()
+      .nullable()
+      .parse(notice ?? null);
+  });
+
+/** Owners and admins save it (blank clears it); checked again by the RPC. */
+export const saveDefaultPrivacyNoticeFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validateRecruitingInput(scope.extend({ notice: z.string().max(20000) })))
+  .handler(async ({ context, data }) => {
+    const { requireModule, PeopleError, failDb } = await import("@/server/people/context");
+    const { db, orgId } = await requireModule(context.session, ["recruiting"], "view");
+    if (orgId !== data.orgId.toLowerCase()) throw new PeopleError("forbidden");
+    const { data: notice, error } = await db.rpc("recruiting_save_default_privacy_notice", {
+      p_org: orgId,
+      p_notice: data.notice,
+    });
+    if (error) failDb(error, "save recruiting default privacy notice");
+    return z
+      .string()
+      .nullable()
+      .parse(notice ?? null);
+  });

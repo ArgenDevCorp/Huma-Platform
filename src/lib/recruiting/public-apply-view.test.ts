@@ -8,6 +8,7 @@ import {
 import {
   captureFormData,
   captureState,
+  publicApplyState,
   readApplyDefinition,
   retainCompatibleAnswers,
 } from "./public-apply-view";
@@ -147,5 +148,19 @@ describe("public apply contact fields (P1.6)", () => {
     expect(kept.phone).toBe("3415550000");
     expect(kept.linkedin).toBe("");
     expect(kept.acceptedPrivacy).toBe(false);
+  });
+});
+
+describe("publicApplyState", () => {
+  it("is open with a valid definition", () => {
+    expect(publicApplyState(raw)).toBe("open");
+  });
+  it("is paused while the abuse protection pauses applications", () => {
+    expect(publicApplyState({ paused: true })).toBe("paused");
+  });
+  it("is closed without a definition or with anything else", () => {
+    expect(publicApplyState(null)).toBe("closed");
+    expect(publicApplyState({ paused: false })).toBe("closed");
+    expect(publicApplyState({ questionsVersion: 1 })).toBe("closed");
   });
 });

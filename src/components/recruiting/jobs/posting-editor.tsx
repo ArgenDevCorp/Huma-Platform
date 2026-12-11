@@ -20,6 +20,7 @@ import {
 import { useT } from "@/lib/i18n";
 import {
   getRecruitingPostingFn,
+  getRecruitingPostingViewFn,
   saveRecruitingPostingFn,
   type SavedPosting,
 } from "@/lib/recruiting-posting.functions";
@@ -42,6 +43,7 @@ import {
   PublicLinkField,
 } from "@/components/recruiting/public-link";
 import {
+  canSavePublished,
   isPostingVisible,
   postingFormNotice,
   postingPath,
@@ -56,9 +58,10 @@ type Props = {
   /** Organization slug, for the link to the public posting. */
   orgSlug?: string;
   defaultTitle: string;
-  canPublish: boolean;
   /** Vacancy status: a posting is public only while the vacancy is open. */
   jobStatus: string;
+  /** ATS-16: readers of the vacancy see the posting without the salary and cannot save. */
+  readOnly?: boolean;
   /** Owners and admins: may change the careers portal setting. */
   canConfigure: boolean;
   /** Organization time zone: the closing date ends at its midnight. */
@@ -141,8 +144,8 @@ export function PostingEditor({
   userId,
   orgSlug,
   defaultTitle,
-  canPublish,
   jobStatus,
+  readOnly = false,
   canConfigure,
   timeZone = DEFAULT_TIMEZONE,
   onDirtyChange,
@@ -155,8 +158,9 @@ export function PostingEditor({
   const queryClient = useQueryClient();
   const data = { orgId, jobId };
   const query = useQuery({
-    queryKey: ["recruiting-posting", orgId, jobId, userId],
-    queryFn: () => getRecruitingPostingFn({ data }),
+    queryKey: ["recruiting-posting", orgId, jobId, userId, readOnly],
+    queryFn: () =>
+      readOnly ? getRecruitingPostingViewFn({ data }) : getRecruitingPostingFn({ data }),
     retry: false,
     gcTime: 0,
   });
@@ -227,6 +231,8 @@ export function PostingEditor({
     retry: false,
   });
   const published = query.data?.published === true;
+  // ATS-08: a published posting of a paused vacancy keeps "Guardar cambios".
+  const canPublish = canSavePublished(jobStatus, published);
   const form = useQuery({
     queryKey: ["recruiting-public-form", orgId, jobId, userId],
     queryFn: () => getRecruitingPublicFormFn({ data: { orgId, jobId } }),
@@ -292,7 +298,7 @@ export function PostingEditor({
             if (problem !== "conflict" && !save.isPending) save.mutate(publish);
           }}
         >
-          {formNotice && (
+          {formNotice && !readOnly && (
             <div
               role="status"
               className="flex flex-wrap items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
@@ -337,9 +343,16 @@ export function PostingEditor({
           {links.data && published && visibility === "expired" && (
             <p className="text-sm text-muted-foreground">{t("ats.links.jobExpired")}</p>
           )}
-          {links.data && published && visibility === "not_open" && (
-            <p className="text-sm text-muted-foreground">{t("ats.links.jobNotOpen")}</p>
-          )}
+          {links.data &&
+            published &&
+            visibility === "not_open" &&
+            (jobStatus === "paused" && !readOnly ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {t("atsUi.posting.pausedPublished")}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t("ats.links.jobNotOpen")}</p>
+            ))}
           {links.data && isPostingVisible(visibility) && loaded?.closesOn && (
             <p className="text-sm text-muted-foreground">
               {t("atsUi.posting.closesUntil", {
@@ -352,225 +365,242 @@ export function PostingEditor({
               })}
             </p>
           )}
-          {!canPublish && !published && (
+          {!readOnly && !canPublish && !published && (
             <p className="text-sm text-muted-foreground">{t("atsUi.posting.openFirst")}</p>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${prefix}-public-title`}>{t("ats.posting.publicTitle")}</Label>
-              <Input
-                id={`${prefix}-public-title`}
-                required
-                maxLength={120}
-                value={fields.title}
-                onChange={(event) => setDraft({ ...fields, title: event.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${prefix}-slug`}>{t("ats.posting.slug")}</Label>
-              <Input
-                id={`${prefix}-slug`}
-                required
-                maxLength={120}
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                aria-describedby={`${prefix}-slug-hint`}
-                value={fields.slug}
-                onChange={(event) => setDraft({ ...fields, slug: event.target.value })}
-              />
-              <p id={`${prefix}-slug-hint`} className="text-xs text-muted-foreground">
-                {t("ats.posting.slugHint")}
-              </p>
-            </div>
-          </div>
-          <fieldset className="grid gap-3">
-            <legend className="text-sm font-semibold">{t("atsUi.posting.factsTitle")}</legend>
-            <p className="-mt-1 text-xs text-muted-foreground">{t("atsUi.posting.factsHint")}</p>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <FactSelect
-                id={`${prefix}-work-mode`}
-                label={t("atsUi.posting.workMode")}
-                noneLabel={t("atsUi.posting.notSet")}
-                value={fields.workMode}
-                options={WORK_MODES.map((value) => ({
-                  value,
-                  label: t(`atsUi.facts.workMode.${value}`),
-                }))}
-                onChange={(workMode) => set({ workMode })}
-              />
-              <FactSelect
-                id={`${prefix}-employment-type`}
-                label={t("atsUi.posting.employmentType")}
-                noneLabel={t("atsUi.posting.notSet")}
-                value={fields.employmentType}
-                options={EMPLOYMENT_TYPES.map((value) => ({
-                  value,
-                  label: t(`atsUi.facts.employmentType.${value}`),
-                }))}
-                onChange={(employmentType) => set({ employmentType })}
-              />
-              <FactSelect
-                id={`${prefix}-seniority`}
-                label={t("atsUi.posting.seniority")}
-                noneLabel={t("atsUi.posting.notSet")}
-                value={fields.seniority}
-                options={SENIORITIES.map((value) => ({
-                  value,
-                  label: t(`atsUi.facts.seniority.${value}`),
-                }))}
-                onChange={(seniority) => set({ seniority })}
-              />
-            </div>
-          </fieldset>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${prefix}-description`}>{t("ats.posting.publicDescription")}</Label>
-            <Textarea
-              id={`${prefix}-description`}
-              required
-              rows={12}
-              maxLength={20000}
-              aria-describedby={`${prefix}-description-hint`}
-              value={fields.description}
-              onChange={(event) => setDraft({ ...fields, description: event.target.value })}
-            />
-            <p id={`${prefix}-description-hint`} className="text-xs text-muted-foreground">
-              {t("atsUi.posting.descriptionHint")}
-            </p>
-          </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            {(["requirements", "benefits"] as const).map((section) => (
-              <div key={section} className="grid gap-1.5">
-                <Label htmlFor={`${prefix}-${section}`}>{t(`atsUi.posting.${section}`)}</Label>
-                <Textarea
-                  id={`${prefix}-${section}`}
-                  rows={6}
-                  maxLength={10000}
-                  aria-describedby={`${prefix}-${section}-hint`}
-                  value={fields[section]}
-                  onChange={(event) => set({ [section]: event.target.value })}
+          {readOnly && (
+            <p className="text-sm text-muted-foreground">{t("atsUi.posting.readOnly")}</p>
+          )}
+          <fieldset disabled={readOnly} className="grid min-w-0 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor={`${prefix}-public-title`}>{t("ats.posting.publicTitle")}</Label>
+                <Input
+                  id={`${prefix}-public-title`}
+                  required
+                  maxLength={120}
+                  value={fields.title}
+                  onChange={(event) => setDraft({ ...fields, title: event.target.value })}
                 />
-                <p id={`${prefix}-${section}-hint`} className="text-xs text-muted-foreground">
-                  {t(`atsUi.posting.${section}Hint`)}
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor={`${prefix}-slug`}>{t("ats.posting.slug")}</Label>
+                <Input
+                  id={`${prefix}-slug`}
+                  required
+                  maxLength={120}
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  aria-describedby={`${prefix}-slug-hint`}
+                  value={fields.slug}
+                  onChange={(event) => setDraft({ ...fields, slug: event.target.value })}
+                />
+                <p id={`${prefix}-slug-hint`} className="text-xs text-muted-foreground">
+                  {t("ats.posting.slugHint")}
                 </p>
               </div>
-            ))}
-          </div>
-          <fieldset
-            className="grid gap-3 rounded-xl border p-4"
-            aria-describedby={`${prefix}-salary-hint`}
-          >
-            <legend className="px-1 text-sm font-semibold">{t("atsUi.posting.salaryTitle")}</legend>
-            <p id={`${prefix}-salary-hint`} className="-mt-1 text-xs text-muted-foreground">
-              {t("atsUi.posting.salaryHint")}
-            </p>
-            <div className="grid gap-4 sm:grid-cols-4">
-              {(["salaryMin", "salaryMax"] as const).map((key) => (
-                <div key={key} className="grid gap-1.5">
-                  <Label htmlFor={`${prefix}-${key === "salaryMin" ? "salary-min" : "salary-max"}`}>
-                    {t(`atsUi.posting.${key}`)}
-                  </Label>
-                  <Input
-                    id={`${prefix}-${key === "salaryMin" ? "salary-min" : "salary-max"}`}
-                    inputMode="decimal"
-                    autoComplete="off"
-                    maxLength={20}
-                    aria-invalid={problem === "salary"}
-                    aria-describedby={problem === "salary" ? `${prefix}-salary-error` : undefined}
-                    value={fields[key]}
-                    onChange={(event) => {
-                      if (problem === "salary") setProblem(undefined);
-                      const other = key === "salaryMin" ? fields.salaryMax : fields.salaryMin;
-                      // Without amounts there is nothing to show: the box unticks with them.
-                      set(
-                        !event.target.value.trim() && !other.trim()
-                          ? { [key]: event.target.value, salaryPublished: false }
-                          : { [key]: event.target.value },
-                      );
-                    }}
+            </div>
+            <fieldset className="grid gap-3">
+              <legend className="text-sm font-semibold">{t("atsUi.posting.factsTitle")}</legend>
+              <p className="-mt-1 text-xs text-muted-foreground">{t("atsUi.posting.factsHint")}</p>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <FactSelect
+                  id={`${prefix}-work-mode`}
+                  label={t("atsUi.posting.workMode")}
+                  noneLabel={t("atsUi.posting.notSet")}
+                  value={fields.workMode}
+                  options={WORK_MODES.map((value) => ({
+                    value,
+                    label: t(`atsUi.facts.workMode.${value}`),
+                  }))}
+                  onChange={(workMode) => set({ workMode })}
+                />
+                <FactSelect
+                  id={`${prefix}-employment-type`}
+                  label={t("atsUi.posting.employmentType")}
+                  noneLabel={t("atsUi.posting.notSet")}
+                  value={fields.employmentType}
+                  options={EMPLOYMENT_TYPES.map((value) => ({
+                    value,
+                    label: t(`atsUi.facts.employmentType.${value}`),
+                  }))}
+                  onChange={(employmentType) => set({ employmentType })}
+                />
+                <FactSelect
+                  id={`${prefix}-seniority`}
+                  label={t("atsUi.posting.seniority")}
+                  noneLabel={t("atsUi.posting.notSet")}
+                  value={fields.seniority}
+                  options={SENIORITIES.map((value) => ({
+                    value,
+                    label: t(`atsUi.facts.seniority.${value}`),
+                  }))}
+                  onChange={(seniority) => set({ seniority })}
+                />
+              </div>
+            </fieldset>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${prefix}-description`}>{t("ats.posting.publicDescription")}</Label>
+              <Textarea
+                id={`${prefix}-description`}
+                required
+                rows={12}
+                maxLength={20000}
+                aria-describedby={`${prefix}-description-hint`}
+                value={fields.description}
+                onChange={(event) => setDraft({ ...fields, description: event.target.value })}
+              />
+              <p id={`${prefix}-description-hint`} className="text-xs text-muted-foreground">
+                {t("atsUi.posting.descriptionHint")}
+              </p>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {(["requirements", "benefits"] as const).map((section) => (
+                <div key={section} className="grid gap-1.5">
+                  <Label htmlFor={`${prefix}-${section}`}>{t(`atsUi.posting.${section}`)}</Label>
+                  <Textarea
+                    id={`${prefix}-${section}`}
+                    rows={6}
+                    maxLength={10000}
+                    aria-describedby={`${prefix}-${section}-hint`}
+                    value={fields[section]}
+                    onChange={(event) => set({ [section]: event.target.value })}
                   />
+                  <p id={`${prefix}-${section}-hint`} className="text-xs text-muted-foreground">
+                    {t(`atsUi.posting.${section}Hint`)}
+                  </p>
                 </div>
               ))}
-              <FactSelect
-                id={`${prefix}-salary-currency`}
-                label={t("atsUi.posting.salaryCurrency")}
-                value={fields.salaryCurrency}
-                options={[...new Set<string>([...SALARY_CURRENCIES, fields.salaryCurrency])].map(
-                  (value) => ({ value, label: value }),
+            </div>
+            {!readOnly && (
+              <fieldset
+                className="grid gap-3 rounded-xl border p-4"
+                aria-describedby={`${prefix}-salary-hint`}
+              >
+                <legend className="px-1 text-sm font-semibold">
+                  {t("atsUi.posting.salaryTitle")}
+                </legend>
+                <p id={`${prefix}-salary-hint`} className="-mt-1 text-xs text-muted-foreground">
+                  {t("atsUi.posting.salaryHint")}
+                </p>
+                <div className="grid gap-4 sm:grid-cols-4">
+                  {(["salaryMin", "salaryMax"] as const).map((key) => (
+                    <div key={key} className="grid gap-1.5">
+                      <Label
+                        htmlFor={`${prefix}-${key === "salaryMin" ? "salary-min" : "salary-max"}`}
+                      >
+                        {t(`atsUi.posting.${key}`)}
+                      </Label>
+                      <Input
+                        id={`${prefix}-${key === "salaryMin" ? "salary-min" : "salary-max"}`}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        maxLength={20}
+                        aria-invalid={problem === "salary"}
+                        aria-describedby={
+                          problem === "salary" ? `${prefix}-salary-error` : undefined
+                        }
+                        value={fields[key]}
+                        onChange={(event) => {
+                          if (problem === "salary") setProblem(undefined);
+                          const other = key === "salaryMin" ? fields.salaryMax : fields.salaryMin;
+                          // Without amounts there is nothing to show: the box unticks with them.
+                          set(
+                            !event.target.value.trim() && !other.trim()
+                              ? { [key]: event.target.value, salaryPublished: false }
+                              : { [key]: event.target.value },
+                          );
+                        }}
+                      />
+                    </div>
+                  ))}
+                  <FactSelect
+                    id={`${prefix}-salary-currency`}
+                    label={t("atsUi.posting.salaryCurrency")}
+                    value={fields.salaryCurrency}
+                    options={[
+                      ...new Set<string>([...SALARY_CURRENCIES, fields.salaryCurrency]),
+                    ].map((value) => ({ value, label: value }))}
+                    onChange={(salaryCurrency) => set({ salaryCurrency: salaryCurrency || "ARS" })}
+                  />
+                  <FactSelect
+                    id={`${prefix}-salary-period`}
+                    label={t("atsUi.posting.salaryPeriod")}
+                    value={fields.salaryPeriod}
+                    options={SALARY_PERIODS.map((value) => ({
+                      value,
+                      label: t(`atsUi.facts.period.${value}`),
+                    }))}
+                    onChange={(salaryPeriod) => set({ salaryPeriod: salaryPeriod || "month" })}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                    <Checkbox
+                      checked={fields.salaryPublished && salary !== null}
+                      disabled={salary === null}
+                      onCheckedChange={(checked) => set({ salaryPublished: checked === true })}
+                    />
+                    {t("atsUi.posting.salaryPublish")}
+                  </label>
+                  {(fields.salaryMin || fields.salaryMax) && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        if (problem === "salary") setProblem(undefined);
+                        set({ salaryMin: "", salaryMax: "", salaryPublished: false });
+                      }}
+                    >
+                      {t("atsUi.posting.clearSalary")}
+                    </Button>
+                  )}
+                </div>
+                {problem === "salary" && (
+                  <p
+                    id={`${prefix}-salary-error`}
+                    role="alert"
+                    className="text-sm text-destructive"
+                  >
+                    {t("atsUi.posting.salaryInvalid")}
+                  </p>
                 )}
-                onChange={(salaryCurrency) => set({ salaryCurrency: salaryCurrency || "ARS" })}
-              />
-              <FactSelect
-                id={`${prefix}-salary-period`}
-                label={t("atsUi.posting.salaryPeriod")}
-                value={fields.salaryPeriod}
-                options={SALARY_PERIODS.map((value) => ({
-                  value,
-                  label: t(`atsUi.facts.period.${value}`),
-                }))}
-                onChange={(salaryPeriod) => set({ salaryPeriod: salaryPeriod || "month" })}
-              />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                <Checkbox
-                  checked={fields.salaryPublished && salary !== null}
-                  disabled={salary === null}
-                  onCheckedChange={(checked) => set({ salaryPublished: checked === true })}
-                />
-                {t("atsUi.posting.salaryPublish")}
-              </label>
-              {(fields.salaryMin || fields.salaryMax) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    if (problem === "salary") setProblem(undefined);
-                    set({ salaryMin: "", salaryMax: "", salaryPublished: false });
-                  }}
-                >
-                  {t("atsUi.posting.clearSalary")}
-                </Button>
-              )}
-            </div>
-            {problem === "salary" && (
-              <p id={`${prefix}-salary-error`} role="alert" className="text-sm text-destructive">
-                {t("atsUi.posting.salaryInvalid")}
-              </p>
+              </fieldset>
             )}
-          </fieldset>
-          <div className="grid max-w-md gap-1.5">
-            <Label htmlFor={`${prefix}-closes`}>{t("atsUi.posting.closesOn")}</Label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                id={`${prefix}-closes`}
-                type="date"
-                className="max-w-48"
-                aria-describedby={`${prefix}-closes-hint`}
-                aria-invalid={problem === "invalid" && closesPast}
-                value={fields.closesOn}
-                onChange={(event) => {
-                  if (problem === "invalid") setProblem(undefined);
-                  setDraft({ ...fields, closesOn: event.target.value });
-                }}
-              />
-              {fields.closesOn && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
+            <div className="grid max-w-md gap-1.5">
+              <Label htmlFor={`${prefix}-closes`}>{t("atsUi.posting.closesOn")}</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  id={`${prefix}-closes`}
+                  type="date"
+                  className="max-w-48"
+                  aria-describedby={`${prefix}-closes-hint`}
+                  aria-invalid={problem === "invalid" && closesPast}
+                  value={fields.closesOn}
+                  onChange={(event) => {
                     if (problem === "invalid") setProblem(undefined);
-                    setDraft({ ...fields, closesOn: "" });
+                    setDraft({ ...fields, closesOn: event.target.value });
                   }}
-                >
-                  {t("atsUi.posting.clearCloses")}
-                </Button>
-              )}
+                />
+                {fields.closesOn && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      if (problem === "invalid") setProblem(undefined);
+                      setDraft({ ...fields, closesOn: "" });
+                    }}
+                  >
+                    {t("atsUi.posting.clearCloses")}
+                  </Button>
+                )}
+              </div>
+              <p id={`${prefix}-closes-hint`} className="text-xs text-muted-foreground">
+                {t("atsUi.posting.closesOnHint")}
+              </p>
             </div>
-            <p id={`${prefix}-closes-hint`} className="text-xs text-muted-foreground">
-              {t("atsUi.posting.closesOnHint")}
-            </p>
-          </div>
+          </fieldset>
           {problem === "invalid" && (
             <p role="alert" className="text-sm text-destructive">
               {/* The database also answers 22023 when the vacancy is no longer open. */}
@@ -602,32 +632,34 @@ export function PostingEditor({
               {t("ats.posting.saveError")}
             </p>
           )}
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
-            {dirty && (
-              <p className="mr-auto text-sm text-muted-foreground">{t("atsUi.common.unsaved")}</p>
-            )}
-            <Button
-              type="submit"
-              value="draft"
-              variant="outline"
-              disabled={
-                problem === "conflict" ||
-                save.isPending ||
-                (!published && !dirty && Boolean(query.data))
-              }
-            >
-              {published ? t("atsUi.posting.unpublish") : t("atsUi.posting.saveUnpublished")}
-            </Button>
-            <Button
-              type="submit"
-              value="publish"
-              disabled={
-                problem === "conflict" || save.isPending || !canPublish || (published && !dirty)
-              }
-            >
-              {published ? t("atsUi.posting.saveChanges") : t("atsUi.posting.publish")}
-            </Button>
-          </div>
+          {!readOnly && (
+            <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
+              {dirty && (
+                <p className="mr-auto text-sm text-muted-foreground">{t("atsUi.common.unsaved")}</p>
+              )}
+              <Button
+                type="submit"
+                value="draft"
+                variant="outline"
+                disabled={
+                  problem === "conflict" ||
+                  save.isPending ||
+                  (!published && !dirty && Boolean(query.data))
+                }
+              >
+                {published ? t("atsUi.posting.unpublish") : t("atsUi.posting.saveUnpublished")}
+              </Button>
+              <Button
+                type="submit"
+                value="publish"
+                disabled={
+                  problem === "conflict" || save.isPending || !canPublish || (published && !dirty)
+                }
+              >
+                {published ? t("atsUi.posting.saveChanges") : t("atsUi.posting.publish")}
+              </Button>
+            </div>
+          )}
         </form>
       )}
     </Card>

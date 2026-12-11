@@ -31,6 +31,8 @@ import {
   type ContactMode,
   readContactFields,
 } from "@/lib/recruiting/posting-facts";
+import { getDefaultPrivacyNoticeFn } from "@/lib/recruiting-settings.functions";
+import { initialPrivacyNotice } from "@/lib/recruiting/privacy-notice";
 
 const CONTACT_LABEL: Record<ContactField, string> = {
   phone: "atsUi.form.contactPhone",
@@ -46,17 +48,20 @@ type Props = {
   onDirtyChange?: (dirty: boolean) => void;
   /** Back to the "Aviso público" tab when the posting has to be saved first. */
   onGoToPosting?: () => void;
+  /** ATS-16: readers of the vacancy see the form without editing it. */
+  readOnly?: boolean;
 };
 type DraftQuestion = Omit<PublicQuestion, "options"> & { options: string };
 
 const TYPES: PublicQuestionType[] = ["short_text", "long_text", "single_choice", "yes_no"];
 const MAX_QUESTIONS = 20;
 
-function toDraft(form: PublicForm | null | undefined) {
+/** `defaultNotice`: the company default (ATS-13), the starting notice of a form not saved yet. */
+function toDraft(form: PublicForm | null | undefined, defaultNotice?: string | null) {
   return {
     questionsVersion: form?.questionsVersion ?? 0,
     privacyVersion: form?.privacyVersion ?? 0,
-    privacyNotice: form?.privacyNotice ?? "",
+    privacyNotice: initialPrivacyNotice(form, defaultNotice),
     contactFields: readContactFields(form?.contactFields) as ContactFieldsConfig,
     questions: (form?.questions ?? []).map(
       (question): DraftQuestion => ({ ...question, options: (question.options ?? []).join("\n") }),
@@ -90,7 +95,14 @@ function toQuestion(draft: DraftQuestion): PublicQuestion {
  * Questions and privacy notice of the public application form, per posting. Each saved change
  * makes a new version; answers are always shown with the questions of their version.
  */
-export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange, onGoToPosting }: Props) {
+export function PublicFormEditor({
+  orgId,
+  jobId,
+  userId,
+  onDirtyChange,
+  onGoToPosting,
+  readOnly = false,
+}: Props) {
   const { t } = useT();
   const prefix = useId();
   const [draft, setDraft] = useState<ReturnType<typeof toDraft>>();
@@ -101,8 +113,19 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange, onGoToPo
     retry: false,
     gcTime: 0,
   });
-  const value = draft ?? toDraft(query.data);
-  const dirty = Boolean(draft) && JSON.stringify(draft) !== JSON.stringify(toDraft(query.data));
+  // ATS-13: a form that does not exist yet starts from the company default notice (the baseline,
+  // so it is not an unsaved change). A failed read starts empty, as before.
+  const needsDefault = !readOnly && query.isSuccess && !query.data;
+  const defaults = useQuery({
+    queryKey: ["recruiting-default-privacy", orgId, userId],
+    queryFn: () => getDefaultPrivacyNoticeFn({ data: { orgId } }),
+    enabled: needsDefault,
+    retry: false,
+  });
+  const defaultNotice = needsDefault ? defaults.data : undefined;
+  const value = draft ?? toDraft(query.data, defaultNotice);
+  const dirty =
+    Boolean(draft) && JSON.stringify(draft) !== JSON.stringify(toDraft(query.data, defaultNotice));
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   const change = (next: Partial<ReturnType<typeof toDraft>>) => {
     setDraft({ ...value, ...next });
@@ -157,7 +180,10 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange, onGoToPo
         </div>
         <p className="text-sm text-muted-foreground">{t("ats.publicForm.description")}</p>
       </div>
-      {query.isPending ? (
+      {readOnly && query.isSuccess && (
+        <p className="text-sm text-muted-foreground">{t("atsUi.form.readOnly")}</p>
+      )}
+      {query.isPending || (needsDefault && defaults.isPending) ? (
         <p role="status">{t("ats.common.loading")}</p>
       ) : query.isError ? (
         <p role="alert">{t("ats.publicForm.loadError")}</p>
@@ -166,197 +192,207 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange, onGoToPo
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
+            if (readOnly) return;
             if (problem !== "conflict" && !save.isPending) save.mutate();
           }}
         >
-          {value.questions.length === 0 && (
-            <p className="text-sm text-muted-foreground">{t("atsUi.form.noQuestions")}</p>
-          )}
-          <ol className="grid gap-3">
-            {value.questions.map((question, index) => {
-              const id = `${prefix}-q-${question.id}`;
-              return (
-                <li key={question.id} className="grid gap-3 rounded-md border p-3">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor={`${id}-label`}>
-                      {t("ats.publicForm.question", { number: String(index + 1) })}
-                    </Label>
-                    <Input
-                      id={`${id}-label`}
-                      required
-                      maxLength={300}
-                      value={question.label}
-                      onChange={(event) => changeQuestion(index, { label: event.target.value })}
-                    />
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
+          <fieldset disabled={readOnly} className="grid min-w-0 gap-4">
+            {value.questions.length === 0 && (
+              <p className="text-sm text-muted-foreground">{t("atsUi.form.noQuestions")}</p>
+            )}
+            <ol className="grid gap-3">
+              {value.questions.map((question, index) => {
+                const id = `${prefix}-q-${question.id}`;
+                return (
+                  <li key={question.id} className="grid gap-3 rounded-md border p-3">
                     <div className="grid gap-1.5">
-                      <Label htmlFor={`${id}-type`}>{t("ats.publicForm.type")}</Label>
-                      <Select
-                        value={question.type}
-                        onValueChange={(type) =>
-                          changeQuestion(index, { type: type as PublicQuestionType })
+                      <Label htmlFor={`${id}-label`}>
+                        {t("ats.publicForm.question", { number: String(index + 1) })}
+                      </Label>
+                      <Input
+                        id={`${id}-label`}
+                        required
+                        maxLength={300}
+                        value={question.label}
+                        onChange={(event) => changeQuestion(index, { label: event.target.value })}
+                      />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label htmlFor={`${id}-type`}>{t("ats.publicForm.type")}</Label>
+                        <Select
+                          value={question.type}
+                          onValueChange={(type) =>
+                            changeQuestion(index, { type: type as PublicQuestionType })
+                          }
+                        >
+                          <SelectTrigger id={`${id}-type`} className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {TYPES.map((type) => (
+                              <SelectItem key={type} value={type}>
+                                {t(`ats.publicForm.types.${type}`)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex items-center gap-2 sm:pt-6">
+                        <Checkbox
+                          id={`${id}-required`}
+                          checked={question.required}
+                          onCheckedChange={(checked) =>
+                            changeQuestion(index, { required: checked === true })
+                          }
+                        />
+                        <Label htmlFor={`${id}-required`}>{t("ats.publicForm.required")}</Label>
+                      </div>
+                    </div>
+                    {question.type === "single_choice" && (
+                      <div className="grid gap-1.5">
+                        <Label htmlFor={`${id}-options`}>{t("ats.publicForm.options")}</Label>
+                        <Textarea
+                          id={`${id}-options`}
+                          required
+                          rows={3}
+                          aria-describedby={`${id}-options-hint`}
+                          value={question.options}
+                          onChange={(event) =>
+                            changeQuestion(index, { options: event.target.value })
+                          }
+                        />
+                        <p id={`${id}-options-hint`} className="text-xs text-muted-foreground">
+                          {t("ats.publicForm.optionsHint")}
+                        </p>
+                      </div>
+                    )}
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`${id}-help`}>{t("ats.publicForm.help")}</Label>
+                      <Input
+                        id={`${id}-help`}
+                        maxLength={500}
+                        value={question.help ?? ""}
+                        onChange={(event) => changeQuestion(index, { help: event.target.value })}
+                      />
+                    </div>
+                    <div className={readOnly ? "hidden" : "flex flex-wrap gap-2"}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={index === 0}
+                        onClick={() => move(index, -1)}
+                      >
+                        <ArrowUp aria-hidden="true" />
+                        {t("ats.publicForm.moveUp")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={index === value.questions.length - 1}
+                        onClick={() => move(index, 1)}
+                      >
+                        <ArrowDown aria-hidden="true" />
+                        {t("ats.publicForm.moveDown")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          change({ questions: value.questions.filter((_, at) => at !== index) })
                         }
                       >
-                        <SelectTrigger id={`${id}-type`} className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {TYPES.map((type) => (
-                            <SelectItem key={type} value={type}>
-                              {t(`ats.publicForm.types.${type}`)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        <Trash2 aria-hidden="true" />
+                        {t("ats.publicForm.remove")}
+                      </Button>
                     </div>
-                    <div className="flex items-center gap-2 sm:pt-6">
-                      <Checkbox
-                        id={`${id}-required`}
-                        checked={question.required}
-                        onCheckedChange={(checked) =>
-                          changeQuestion(index, { required: checked === true })
-                        }
-                      />
-                      <Label htmlFor={`${id}-required`}>{t("ats.publicForm.required")}</Label>
-                    </div>
-                  </div>
-                  {question.type === "single_choice" && (
-                    <div className="grid gap-1.5">
-                      <Label htmlFor={`${id}-options`}>{t("ats.publicForm.options")}</Label>
-                      <Textarea
-                        id={`${id}-options`}
-                        required
-                        rows={3}
-                        aria-describedby={`${id}-options-hint`}
-                        value={question.options}
-                        onChange={(event) => changeQuestion(index, { options: event.target.value })}
-                      />
-                      <p id={`${id}-options-hint`} className="text-xs text-muted-foreground">
-                        {t("ats.publicForm.optionsHint")}
-                      </p>
-                    </div>
-                  )}
-                  <div className="grid gap-1.5">
-                    <Label htmlFor={`${id}-help`}>{t("ats.publicForm.help")}</Label>
-                    <Input
-                      id={`${id}-help`}
-                      maxLength={500}
-                      value={question.help ?? ""}
-                      onChange={(event) => changeQuestion(index, { help: event.target.value })}
-                    />
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={index === 0}
-                      onClick={() => move(index, -1)}
-                    >
-                      <ArrowUp aria-hidden="true" />
-                      {t("ats.publicForm.moveUp")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={index === value.questions.length - 1}
-                      onClick={() => move(index, 1)}
-                    >
-                      <ArrowDown aria-hidden="true" />
-                      {t("ats.publicForm.moveDown")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        change({ questions: value.questions.filter((_, at) => at !== index) })
-                      }
-                    >
-                      <Trash2 aria-hidden="true" />
-                      {t("ats.publicForm.remove")}
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={value.questions.length >= MAX_QUESTIONS}
-              onClick={() =>
-                change({
-                  questions: [
-                    ...value.questions,
-                    {
-                      id: nextId(value.questions),
-                      label: "",
-                      required: false,
-                      type: "short_text",
-                      options: "",
-                    },
-                  ],
-                })
-              }
+                  </li>
+                );
+              })}
+            </ol>
+            <div className={readOnly ? "hidden" : undefined}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={value.questions.length >= MAX_QUESTIONS}
+                onClick={() =>
+                  change({
+                    questions: [
+                      ...value.questions,
+                      {
+                        id: nextId(value.questions),
+                        label: "",
+                        required: false,
+                        type: "short_text",
+                        options: "",
+                      },
+                    ],
+                  })
+                }
+              >
+                <Plus aria-hidden="true" />
+                {t("ats.publicForm.add")}
+              </Button>
+            </div>
+            <fieldset
+              className="grid gap-3 rounded-xl border p-4"
+              aria-describedby={`${prefix}-contact-hint`}
             >
-              <Plus aria-hidden="true" />
-              {t("ats.publicForm.add")}
-            </Button>
-          </div>
-          <fieldset
-            className="grid gap-3 rounded-xl border p-4"
-            aria-describedby={`${prefix}-contact-hint`}
-          >
-            <legend className="px-1 text-sm font-semibold">{t("atsUi.form.contactTitle")}</legend>
-            <p id={`${prefix}-contact-hint`} className="-mt-1 text-xs text-muted-foreground">
-              {t("atsUi.form.contactHint")}
-            </p>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {CONTACT_FIELDS.map((field) => (
-                <div key={field} className="grid gap-1.5">
-                  <Label htmlFor={`${prefix}-contact-${field}`}>{t(CONTACT_LABEL[field])}</Label>
-                  <Select
-                    value={value.contactFields[field] ?? HIDDEN}
-                    onValueChange={(mode) => {
-                      const contactFields = { ...value.contactFields };
-                      if (mode === HIDDEN) delete contactFields[field];
-                      else contactFields[field] = mode as ContactMode;
-                      // Keys in CONTACT_FIELDS order, so hiding and asking again is not a change.
-                      change({ contactFields: readContactFields(contactFields) });
-                    }}
-                  >
-                    <SelectTrigger id={`${prefix}-contact-${field}`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={HIDDEN}>{t("atsUi.form.modeHidden")}</SelectItem>
-                      <SelectItem value="optional">{t("atsUi.form.modeOptional")}</SelectItem>
-                      <SelectItem value="required">{t("atsUi.form.modeRequired")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
+              <legend className="px-1 text-sm font-semibold">{t("atsUi.form.contactTitle")}</legend>
+              <p id={`${prefix}-contact-hint`} className="-mt-1 text-xs text-muted-foreground">
+                {t("atsUi.form.contactHint")}
+              </p>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {CONTACT_FIELDS.map((field) => (
+                  <div key={field} className="grid gap-1.5">
+                    <Label htmlFor={`${prefix}-contact-${field}`}>{t(CONTACT_LABEL[field])}</Label>
+                    <Select
+                      value={value.contactFields[field] ?? HIDDEN}
+                      onValueChange={(mode) => {
+                        const contactFields = { ...value.contactFields };
+                        if (mode === HIDDEN) delete contactFields[field];
+                        else contactFields[field] = mode as ContactMode;
+                        // Keys in CONTACT_FIELDS order, so hiding and asking again is not a change.
+                        change({ contactFields: readContactFields(contactFields) });
+                      }}
+                    >
+                      <SelectTrigger id={`${prefix}-contact-${field}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={HIDDEN}>{t("atsUi.form.modeHidden")}</SelectItem>
+                        <SelectItem value="optional">{t("atsUi.form.modeOptional")}</SelectItem>
+                        <SelectItem value="required">{t("atsUi.form.modeRequired")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${prefix}-privacy`}>{t("ats.publicForm.privacy")}</Label>
+              <Textarea
+                id={`${prefix}-privacy`}
+                required
+                rows={6}
+                maxLength={20000}
+                aria-describedby={`${prefix}-privacy-hint`}
+                value={value.privacyNotice}
+                onChange={(event) => change({ privacyNotice: event.target.value })}
+              />
+              <p id={`${prefix}-privacy-hint`} className="text-xs text-muted-foreground">
+                {t("ats.publicForm.privacyHint")}
+              </p>
+              {!query.data && defaultNotice && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {t("atsUi.form.defaultPrefilled")}
+                </p>
+              )}
             </div>
           </fieldset>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${prefix}-privacy`}>{t("ats.publicForm.privacy")}</Label>
-            <Textarea
-              id={`${prefix}-privacy`}
-              required
-              rows={6}
-              maxLength={20000}
-              aria-describedby={`${prefix}-privacy-hint`}
-              value={value.privacyNotice}
-              onChange={(event) => change({ privacyNotice: event.target.value })}
-            />
-            <p id={`${prefix}-privacy-hint`} className="text-xs text-muted-foreground">
-              {t("ats.publicForm.privacyHint")}
-            </p>
-          </div>
           {problem === "conflict" && (
             <div role="alert" className="space-y-2 text-sm">
               <p>{t("ats.publicForm.conflict")}</p>
@@ -387,17 +423,21 @@ export function PublicFormEditor({ orgId, jobId, userId, onDirtyChange, onGoToPo
               {t("ats.publicForm.saveError")}
             </p>
           )}
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
-            {dirty && (
-              <p className="mr-auto text-sm text-muted-foreground">{t("atsUi.common.unsaved")}</p>
-            )}
-            <Button
-              type="submit"
-              disabled={problem === "conflict" || save.isPending || (!dirty && Boolean(query.data))}
-            >
-              {t("atsUi.common.saveChanges")}
-            </Button>
-          </div>
+          {!readOnly && (
+            <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
+              {dirty && (
+                <p className="mr-auto text-sm text-muted-foreground">{t("atsUi.common.unsaved")}</p>
+              )}
+              <Button
+                type="submit"
+                disabled={
+                  problem === "conflict" || save.isPending || (!dirty && Boolean(query.data))
+                }
+              >
+                {t("atsUi.common.saveChanges")}
+              </Button>
+            </div>
+          )}
         </form>
       )}
     </Card>

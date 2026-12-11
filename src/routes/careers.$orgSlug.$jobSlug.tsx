@@ -18,7 +18,7 @@ import { applyLabels } from "@/components/recruiting/careers/apply/apply-model";
 import { translate, useT } from "@/lib/i18n";
 import { getCareerPostings } from "@/lib/recruiting-careers.functions";
 import { getPublicApplyDefinitionFn } from "@/lib/recruiting-public-apply.functions";
-import { readApplyDefinition } from "@/lib/recruiting/public-apply-view";
+import { publicApplyState } from "@/lib/recruiting/public-apply-view";
 import { closingDay } from "@/lib/recruiting/posting-dates";
 import {
   CAREERS_FALLBACK_IMAGE,
@@ -38,18 +38,18 @@ export const Route = createFileRoute("/careers/$orgSlug/$jobSlug")({
     const page = await getCareerPostings({ data: params });
     const job = page?.jobs[0];
     if (!page || !job) throw notFound();
-    let acceptsApplications = false;
+    let applyState: "open" | "paused" | "closed" = "closed";
     try {
-      acceptsApplications = Boolean(
-        readApplyDefinition(await getPublicApplyDefinitionFn({ data: params })),
-      );
+      applyState = publicApplyState(await getPublicApplyDefinitionFn({ data: params }));
     } catch {
       // A posting remains readable when the apply definition is temporarily unavailable.
     }
     const url = careersUrl(page.origin, `/careers/${params.orgSlug}/${params.jobSlug}`);
     return {
       job,
-      acceptsApplications,
+      acceptsApplications: applyState === "open",
+      // A paused portal (unusual volume) says so instead of "no recibe postulaciones".
+      applyPaused: applyState === "paused",
       url,
       logoUrl: page.logoUrl,
       branding: page.branding,
@@ -136,7 +136,8 @@ function useStickyCta() {
 }
 
 function CareerPosting() {
-  const { job, acceptsApplications, url, logoUrl, branding, now } = Route.useLoaderData();
+  const { job, acceptsApplications, applyPaused, url, logoUrl, branding, now } =
+    Route.useLoaderData();
   const params = Route.useParams();
   const search = Route.useSearch();
   const { t, lang } = useT();
@@ -206,7 +207,7 @@ function CareerPosting() {
               applyLink("hidden min-h-11 sm:inline-flex")
             ) : (
               <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-                {t("atsUi.careers.noApply")}
+                {applyPaused ? t("atsUi.careers.applyPaused") : t("atsUi.careers.noApply")}
               </p>
             )}
           </div>

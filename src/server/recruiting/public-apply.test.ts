@@ -223,6 +223,11 @@ describe("public apply", () => {
     await expect(getDefinition("acme", "closed")).resolves.toBeNull();
   });
 
+  it("passes on a paused public apply without a form", async () => {
+    rpc.mockResolvedValue({ data: { paused: true }, error: null });
+    await expect(getDefinition("acme", "analista")).resolves.toEqual({ paused: true });
+  });
+
   it("rate limits the form definition per IP before querying (review round 3)", async () => {
     consumeRateLimit.mockResolvedValueOnce(false);
     await expect(getDefinition("acme", "analista")).resolves.toBeNull();

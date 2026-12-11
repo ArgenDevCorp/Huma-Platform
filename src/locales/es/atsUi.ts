@@ -97,8 +97,29 @@ export default {
     noTeamYet: "Guardá la vacante para sumar al equipo.",
     noStagesYet: "Guardá la vacante para editar las etapas.",
     noPostingYet: "Guardá la vacante para preparar el aviso público.",
+    moreActions: "Más acciones de la vacante",
+    close: "Cerrar vacante",
+    closeDescription:
+      "La vacante queda cerrada y su aviso sale del portal. Las postulaciones siguen disponibles según tus permisos. No se puede volver a abrir.",
+    closed: "Vacante cerrada.",
+    discard: "Descartar borrador",
+    discardDescription:
+      "El borrador pasa a Cerrada y sale de las vacantes activas. No tiene postulaciones y no se puede volver a abrir.",
+    discarded: "Borrador descartado.",
+    deleteStage: "Eliminar etapa",
+    deleteStageTitle: "¿Eliminar la etapa «{name}»?",
+    deleteStageDescription:
+      "Solo se puede eliminar una etapa por la que nunca pasó ninguna postulación. No se puede deshacer.",
+    stageDeleted: "Etapa eliminada.",
+    stageInUse:
+      "No se puede eliminar la etapa porque tiene o tuvo postulaciones. Podés renombrarla o moverla.",
+    stageNewHint: "Las etapas nuevas se agregan antes de Contratada y Descartada.",
+    readOnlyHint: "Tenés acceso de lectura: podés consultar la vacante pero no cambiarla.",
   },
   posting: {
+    pausedPublished:
+      "La vacante está pausada: el aviso sigue publicado pero no se ve en el portal hasta que la reanudes. Podés editarlo y guardar los cambios.",
+    readOnly: "Vista de solo lectura del aviso. El salario lo ve solo quien puede editar el aviso.",
     factsTitle: "Ficha del aviso",
     factsHint: "Opcional. Se muestra como etiquetas en el portal y en el aviso.",
     workMode: "Modalidad",
@@ -147,6 +168,9 @@ export default {
     closesUntil: "Recibe postulaciones hasta el {date}.",
   },
   form: {
+    defaultPrefilled:
+      "Precargamos el aviso de privacidad por defecto de la empresa. Podés cambiarlo para esta vacante.",
+    readOnly: "Vista de solo lectura del formulario.",
     contactTitle: "Datos de contacto opcionales",
     contactHint:
       "Nombre, apellido y correo se piden siempre. Cambiar estos campos crea una versión nueva del formulario.",
@@ -186,6 +210,13 @@ export default {
     emptyTitle: "Todavía no hay postulaciones",
     emptyBody: "Sumá postulantes a mano o compartí el aviso para recibirlas desde el portal.",
     emptyClosed: "Esta vacante no tiene postulaciones.",
+    emptyOpenReadOnly: "Todavía no hay postulaciones en esta vacante.",
+    emptyDraft: "Abrí la vacante para empezar a recibir postulaciones.",
+    emptyPaused: "Reanudá la vacante para sumar postulantes.",
+    openJob: "Abrir vacante",
+    resumeJob: "Reanudar vacante",
+    resumeDescription: "La vacante vuelve a estar abierta: el equipo puede sumar postulantes.",
+    viewJob: "Ver vacante",
     shareJob: "Compartir aviso",
     noMatchesTitle: "No hay postulaciones con esos filtros",
     noMatchesBody: "Probá con otro nombre o limpiá los filtros.",
@@ -320,7 +351,20 @@ export default {
     moveDown: "Bajar",
     builtIn: "De HUMA",
     applyHint:
-      "Las personas se postulan con un formulario (nombre, apellido, correo y tus preguntas) y confirman su correo.",
+      "Las personas se postulan con un formulario (nombre, apellido, mail y tus preguntas) y confirman su mail.",
+    removeReason: "Quitar motivo",
+    discardChanges: "Descartar cambios",
+    reasonsRetry: "Volver a intentar",
+    loadError: "No se pudo cargar esta sección.",
+    retry: "Volver a intentar",
+    privacyTitle: "Aviso de privacidad por defecto",
+    privacyDescription:
+      "Se precarga en el formulario de cada vacante nueva. Cada vacante lo puede cambiar y guarda su propia versión.",
+    privacyLabel: "Texto del aviso",
+    privacyHint:
+      "Escribilo con tu asesor legal: HUMA no provee un texto modelo. Dejalo vacío si no querés precargar nada. Cambiarlo no modifica los formularios ya guardados.",
+    privacyTooLong: "El aviso puede tener hasta 20.000 caracteres.",
+    privacySaved: "Aviso de privacidad por defecto guardado.",
   },
   platform: {
     mfaTitle: "Activá la verificación en dos pasos",
@@ -375,6 +419,8 @@ export default {
     toPortal: "Ver vacantes abiertas",
     applyTitle: "Tu postulación",
     noApply: "Este aviso no recibe postulaciones desde el portal.",
+    applyPaused:
+      "Las postulaciones desde el portal están pausadas por un rato. Probá de nuevo más tarde.",
     checkEmailBody: "Te enviamos un enlace a {email}. Abrilo para confirmar tu postulación.",
     checkEmailGeneric: "Te enviamos un enlace por correo. Abrilo para confirmar tu postulación.",
     confirmFor: "Vas a confirmar tu postulación a {job} en {company}.",

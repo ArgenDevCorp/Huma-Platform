@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Ellipsis, Plus, UserMinus, UserPlus } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, Plus, Trash2, UserMinus, UserPlus } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,7 +31,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { InitialsAvatar, SaveBar, ToneBadge } from "@/components/recruiting/recruiting-ui";
-import { STAGE_TYPES, type RecruitingJobDetail } from "@/lib/recruiting/contracts";
+import { type RecruitingJobDetail } from "@/lib/recruiting/contracts";
+import { newStageTypes, stageDeletable } from "@/lib/recruiting/stages";
 import { translate } from "@/lib/i18n";
 import { atsJobEditor as en } from "@/locales/en/atsJobEditor";
 import { atsJobEditor as es } from "@/locales/es/atsJobEditor";
@@ -85,6 +86,9 @@ export type EditCommand =
   | { type: "update"; fields: JobFields }
   | { type: "open" }
   | { type: "pause" }
+  | { type: "close" }
+  | { type: "discard" }
+  | { type: "deleteStage"; stageId: string }
   | {
       type: "saveStage";
       stageId?: string;
@@ -498,6 +502,8 @@ function StageRow({
   disabled,
   earlier,
   later,
+  types = [],
+  onDelete,
   onSave,
 }: {
   stage?: Stage;
@@ -505,6 +511,10 @@ function StageRow({
   disabled: boolean;
   earlier?: () => void;
   later?: () => void;
+  /** Types offered for a new stage (ATS-09: no second Contratada or Descartada). */
+  types?: readonly Stage["type"][];
+  /** Set when the stage can be deleted (asks for confirmation first). */
+  onDelete?: () => void;
   onSave: (name: string, type: Stage["type"]) => void;
 }) {
   const labels = locale === "es" ? es : en;
@@ -564,6 +574,15 @@ function StageRow({
                 <ArrowDown aria-hidden="true" />
                 {tr(locale, "editor.moveDown")}
               </DropdownMenuItem>
+              {onDelete && (
+                <DropdownMenuItem
+                  className="text-red-700 focus:text-red-800"
+                  onSelect={() => onDelete()}
+                >
+                  <Trash2 aria-hidden="true" />
+                  {tr(locale, "editor.deleteStage")}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -581,12 +600,12 @@ function StageRow({
           <RowChoice
             label={labels.stageType}
             value={type}
-            choices={STAGE_TYPES.filter((entry) => entry !== "applied").map((value) => ({
+            choices={types.map((value) => ({
               value,
               label: tr(locale, `stages.${value}`),
             }))}
             onChange={(value) => {
-              const selected = STAGE_TYPES.find((entry) => entry === value);
+              const selected = types.find((entry) => entry === value);
               if (selected) setType(selected);
             }}
           />
@@ -596,9 +615,10 @@ function StageRow({
   );
 }
 
-/** Stages tab: names, order and new stages, saved at once. */
+/** Stages tab: names, order, new stages and deleting unused ones, saved at once. */
 export function JobStagesSection({ locale, snapshot, editable, blocked, dispatch }: SectionProps) {
   const labels = locale === "es" ? es : en;
+  const [deleting, setDeleting] = useState<Stage>();
   if (!snapshot)
     return <p className="text-sm text-muted-foreground">{tr(locale, "editor.noStagesYet")}</p>;
   const closed = snapshot.job.status === "closed" || snapshot.job.status === "archived";
@@ -610,6 +630,7 @@ export function JobStagesSection({ locale, snapshot, editable, blocked, dispatch
     dispatch({ type: "reorderStages", stageIds });
   };
   const canEdit = editable && !closed;
+  const types = newStageTypes(stages);
   return (
     <Card className="space-y-3 p-5">
       {canEdit && <p className="text-sm text-muted-foreground">{labels.stageTypeFixed}</p>}
@@ -624,6 +645,7 @@ export function JobStagesSection({ locale, snapshot, editable, blocked, dispatch
                 disabled={blocked}
                 earlier={index > 0 ? () => move(index, -1) : undefined}
                 later={index < stages.length - 1 ? () => move(index, 1) : undefined}
+                onDelete={stageDeletable(stage, stages) ? () => setDeleting(stage) : undefined}
                 onSave={(name, stageType) =>
                   dispatch({ type: "saveStage", stageId: stage.id, name, stageType })
                 }
@@ -643,10 +665,27 @@ export function JobStagesSection({ locale, snapshot, editable, blocked, dispatch
             key={stages.length}
             locale={locale}
             disabled={blocked}
+            types={types}
             onSave={(name, stageType) => dispatch({ type: "saveStage", name, stageType })}
           />
         </div>
       )}
+      {canEdit && (
+        <p className="text-xs text-muted-foreground">{tr(locale, "editor.stageNewHint")}</p>
+      )}
+      <ConfirmAction
+        open={Boolean(deleting)}
+        onOpenChange={(open) => !open && setDeleting(undefined)}
+        title={tr(locale, "editor.deleteStageTitle", { name: deleting?.name ?? "" })}
+        description={tr(locale, "editor.deleteStageDescription")}
+        action={tr(locale, "editor.deleteStage")}
+        cancel={labels.cancel}
+        destructive
+        onConfirm={() => {
+          if (deleting) dispatch({ type: "deleteStage", stageId: deleting.id });
+          setDeleting(undefined);
+        }}
+      />
     </Card>
   );
 }

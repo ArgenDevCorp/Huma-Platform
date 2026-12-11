@@ -89,6 +89,16 @@ export function readApplyDefinition(input: unknown) {
   return { definition, siteKey: data.turnstileSiteKey ?? null };
 }
 
+/**
+ * What the posting page offers: the form ("open"), a "paused" notice while the abuse protection
+ * pauses public applications (the definition is `{ paused: true }`), or nothing ("closed": no
+ * form, public apply off, captcha not configured, or the read failed).
+ */
+export function publicApplyState(input: unknown): "open" | "paused" | "closed" {
+  if (readApplyDefinition(input)) return "open";
+  return z.object({ paused: z.literal(true) }).safeParse(input).success ? "paused" : "closed";
+}
+
 export function retainCompatibleAnswers(
   value: ApplyValue,
   previous: ApplyDefinition,

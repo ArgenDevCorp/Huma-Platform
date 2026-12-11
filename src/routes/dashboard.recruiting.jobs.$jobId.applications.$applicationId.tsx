@@ -330,6 +330,8 @@ function ApplicationDetail() {
                 labels={labels}
                 pending={operation.isPending}
                 reasons={reasons.data}
+                reasonsStatus={reasons.status}
+                onRetryReasons={() => void reasons.refetch()}
                 hidePrimary={canHire}
                 onTransition={(application, command) => void move(application, command)}
               />
