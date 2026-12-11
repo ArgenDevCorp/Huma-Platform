@@ -424,7 +424,8 @@ export default {
               "Results appear when the campaign closes: metrics, breakdowns by area, location or tenure, comments and a suggested action plan. Groups with fewer than 3 responses are not shown.",
           },
           tip: "For now, the engagement results are sample data.",
-          tipReal: "Responses are anonymous: no one at the company can see who answered what.",
+          tipReal:
+            "In anonymous surveys no one at the company can see who answered what. In identified ones, people with edit access to Surveys see the name, position or team chosen at launch, and respondents are told before answering.",
         },
       },
     },

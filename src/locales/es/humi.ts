@@ -426,7 +426,7 @@ export default {
           },
           tip: "Por ahora los resultados de clima son datos de ejemplo.",
           tipReal:
-            "Las respuestas son anónimas: nadie de la empresa puede ver quién respondió qué.",
+            "En las encuestas anónimas nadie de la empresa puede ver quién respondió qué. En las identificadas, quien tiene permiso de edición en Encuestas ve el nombre, puesto o equipo elegidos al lanzarla, y se avisa antes de responder.",
         },
       },
     },
