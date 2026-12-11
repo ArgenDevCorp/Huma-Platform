@@ -3,6 +3,8 @@ import {
   checklistFor,
   checklistPending,
   checklistStats,
+  isLeaderArea,
+  isManagerStep,
   isStaleLifecycleError,
   markStepDone,
   offboardingChecklistFor,
@@ -220,5 +222,47 @@ describe("isStaleLifecycleError", () => {
     expect(isStaleLifecycleError("invalid_transition")).toBe(true);
     expect(isStaleLifecycleError("not_found")).toBe(true);
     expect(isStaleLifecycleError("forbidden")).toBe(false);
+  });
+});
+
+describe("leader steps go to the direct manager", () => {
+  it("recognizes the leader label like the database (whole text, accents, Team lead)", () => {
+    expect(isLeaderArea("Líder de área")).toBe(true);
+    expect(isLeaderArea("  lider  de AREA ")).toBe(true);
+    expect(isLeaderArea("Team lead")).toBe(true);
+    expect(isLeaderArea("Líder de área / IT")).toBe(false);
+    expect(isLeaderArea("Líder")).toBe(false);
+    expect(isLeaderArea(undefined)).toBe(false);
+  });
+  it("a picked or typed person and the referente win over the label", () => {
+    const step = { owner: "Líder de área", area: "Líder de área" };
+    expect(isManagerStep(step)).toBe(true);
+    expect(isManagerStep({ owner: "Líder de área" })).toBe(true);
+    expect(isManagerStep({ ...step, personId: "p1", person: "Ana" })).toBe(false);
+    expect(isManagerStep({ ...step, person: "Ana" })).toBe(false);
+    expect(isManagerStep({ ...step, assignee: "buddy" })).toBe(false);
+    expect(isManagerStep({ owner: "IT", area: "IT" })).toBe(false);
+  });
+  it("shows the manager's name, or that there is none", () => {
+    const step = { owner: "Líder de área", area: "Líder de área" };
+    expect(stepResponsible(step, null, "Mara Jefa")).toBe("Mara Jefa");
+    expect(stepResponsible(step, null, null)).toBe("Jefe directo (sin asignar)");
+    expect(stepResponsible(step, null)).toBe("Líder de área");
+    expect(stepResponsible({ owner: "IT", area: "IT" }, null, "Mara Jefa")).toBe("IT");
+  });
+  it("the pending list names the manager per hire", () => {
+    const phases = [
+      {
+        id: "p",
+        title: "P",
+        subtitle: "",
+        steps: [
+          { id: 1, title: "Reunión", done: false, owner: "Líder de área", due: "2026-12-12" },
+        ],
+      },
+    ];
+    expect(checklistPending(phases, "Hugo", "2026-12-11", null, "Mara Jefa")[0].owner).toBe(
+      "Mara Jefa",
+    );
   });
 });

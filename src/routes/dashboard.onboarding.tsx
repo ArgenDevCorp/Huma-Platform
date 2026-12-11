@@ -40,6 +40,7 @@ import {
   Trash2,
   Flag,
   Rocket,
+  UserCheck,
 } from "lucide-react";
 import type { OnbStep, OnbPhase } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
@@ -105,6 +106,8 @@ import {
   pendingStepCount,
   selectionAfterFinish,
   stepResponsible,
+  isLeaderArea,
+  isManagerStep,
   validTask,
   type OnboardingLifecycleButton,
 } from "@/lib/onboarding-model";
@@ -153,6 +156,7 @@ const TASK_TO_STEP: Record<number, number> = {
 function StepRow({
   step,
   buddyName,
+  managerName,
   hidden,
   onToggle,
   onHide,
@@ -166,6 +170,7 @@ function StepRow({
   step: OnbStep;
   /** The hire's live referente (shown as responsible of referente steps). */
   buddyName: string | null;
+  managerName: string | null;
   hidden?: boolean;
   readOnly?: boolean;
   onToggleBuddy: () => void;
@@ -177,6 +182,7 @@ function StepRow({
   onMoveDown?: () => void;
 }) {
   const { t } = useT();
+  const managerStep = isManagerStep(step);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: step.id,
     disabled: readOnly,
@@ -240,7 +246,19 @@ function StepRow({
           {step.title}
         </p>
         <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
-          <span>{stepResponsible(step, buddyName)}</span>
+          <span
+            className={cn(
+              managerStep && !managerName && "font-medium text-amber-700 dark:text-amber-300",
+            )}
+          >
+            {stepResponsible(step, buddyName, managerName)}
+          </span>
+          {managerStep && (
+            <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[11px]">
+              <UserCheck className="h-3 w-3" />
+              {t("onboarding.manager.badge")}
+            </Badge>
+          )}
           {step.assignee === "buddy" && (
             <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[11px]">
               <HeartHandshake className="h-3 w-3" />
@@ -307,6 +325,7 @@ function StepRow({
 function PhaseCard({
   phase,
   buddyName,
+  managerName,
   hiddenIds,
   onToggle,
   onHideStep,
@@ -322,6 +341,8 @@ function PhaseCard({
 }: {
   phase: OnbPhase;
   buddyName: string | null;
+  /** The hire's direct manager (leader steps); null when the hire has none. */
+  managerName: string | null;
   onToggleBuddy: (id: number) => void;
   readOnly?: boolean;
   hiddenIds: Set<number>;
@@ -400,6 +421,7 @@ function PhaseCard({
                 key={step.id}
                 step={step}
                 buddyName={buddyName}
+                managerName={managerName}
                 hidden={hiddenIds.has(step.id)}
                 readOnly={readOnly}
                 onToggle={() => onToggle(phase.id, step.id)}
@@ -887,6 +909,12 @@ function OnboardingContent({
   // Live referentes of every hire (same query as the panel): referente steps show their name.
   const buddyOverview = useBuddyOverview();
   const buddyOf = (hireId: string) => buddyNameFor(buddyOverview.data?.buddies, hireId);
+  // Direct manager of every hire: "Líder de área" steps go to them (portal and mail).
+  const managerOf = (hireId: string): string | null => {
+    const managerId = rawHires.find((h) => h.id === hireId)?.managerId;
+    const manager = managerId ? model.all.find((p) => p.id === managerId) : undefined;
+    return manager && manager.lifecycle !== "Baja" ? manager.name : null;
+  };
 
   const phasesFor = (hireId: string, joinedIso: string) =>
     hireId === currentId && loadedId === currentId
@@ -902,7 +930,7 @@ function OnboardingContent({
       stepsDone: c.done,
       stepsTotal: c.total,
       nextAction: c.next?.title ?? t("onboarding.hires.checklistDone"),
-      owner: c.next ? stepResponsible(c.next, buddyOf(h.id)) : h.owner,
+      owner: c.next ? stepResponsible(c.next, buddyOf(h.id), managerOf(h.id)) : h.owner,
     };
   });
 
@@ -914,6 +942,7 @@ function OnboardingContent({
           name: h.name,
           phases: phasesFor(h.id, h.joinedIso),
           buddyName: buddyOf(h.id),
+          managerName: managerOf(h.id),
         })),
         today,
       )
@@ -1052,6 +1081,9 @@ function OnboardingContent({
     !!taskForm.area.trim() &&
     !taskForm.personId &&
     !areaMatchesDepartment(taskForm.area, catalog.departments);
+  // "Líder de área" (no person): goes to the hire's direct manager, not to an area.
+  const currentManager = managerOf(currentId);
+  const leaderTask = isLeaderArea(taskForm.area) && !taskForm.personId && !taskForm.person;
   const openTask = (phase: string, step?: OnbStep) => {
     setTaskModal({ phase, step });
     setTaskForm({
@@ -1135,35 +1167,56 @@ function OnboardingContent({
     if (loadedId !== currentId) {
       return <p className="text-sm text-muted-foreground">{t("onboarding.checklist.loading")}</p>;
     }
-    return phases
-      .filter((p) => !hiddenPhases.has(p.id))
-      .map((p) => (
-        <PhaseCard
-          key={p.id}
-          phase={p}
-          buddyName={buddyOf(currentId)}
-          hiddenIds={hiddenIds}
-          readOnly={!canEdit}
-          onToggle={toggle}
-          onToggleBuddy={toggleBuddyStep}
-          onHideStep={hideStep}
-          onUnhideStep={unhideStep}
-          onHidePhase={() => edit(() => setHiddenPhases((ids) => new Set([...ids, p.id])))}
-          onNew={() => openTask(p.id)}
-          onEdit={(step) => openTask(p.id, step)}
-          onDelete={(step) => setDeleteTask({ phase: p.id, step })}
-          onReorder={(source, target) =>
-            edit(() =>
-              setPhases((ps) =>
-                ps.map((x) =>
-                  x.id === p.id ? { ...x, steps: reorderTask(x.steps, source, target) } : x,
-                ),
-              ),
-            )
-          }
-          onDeletePhase={() => edit(() => setPhases((ps) => ps.filter((x) => x.id !== p.id)))}
-        />
-      ));
+    // Leader steps go to the hire's direct manager: without one they reach nobody (DB rule).
+    const leaderStepsWithoutManager =
+      !managerOf(currentId) &&
+      phases.some(
+        (p) =>
+          !hiddenPhases.has(p.id) &&
+          p.steps.some((s) => !s.done && !hiddenIds.has(s.id) && isManagerStep(s)),
+      );
+    return (
+      <>
+        {leaderStepsWithoutManager && (
+          <p
+            role="status"
+            className="mb-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+          >
+            {t("onboarding.manager.missing", { name: currentHire.name })}
+          </p>
+        )}
+        {phases
+          .filter((p) => !hiddenPhases.has(p.id))
+          .map((p) => (
+            <PhaseCard
+              key={p.id}
+              phase={p}
+              buddyName={buddyOf(currentId)}
+              managerName={managerOf(currentId)}
+              hiddenIds={hiddenIds}
+              readOnly={!canEdit}
+              onToggle={toggle}
+              onToggleBuddy={toggleBuddyStep}
+              onHideStep={hideStep}
+              onUnhideStep={unhideStep}
+              onHidePhase={() => edit(() => setHiddenPhases((ids) => new Set([...ids, p.id])))}
+              onNew={() => openTask(p.id)}
+              onEdit={(step) => openTask(p.id, step)}
+              onDelete={(step) => setDeleteTask({ phase: p.id, step })}
+              onReorder={(source, target) =>
+                edit(() =>
+                  setPhases((ps) =>
+                    ps.map((x) =>
+                      x.id === p.id ? { ...x, steps: reorderTask(x.steps, source, target) } : x,
+                    ),
+                  ),
+                )
+              }
+              onDeletePhase={() => edit(() => setPhases((ps) => ps.filter((x) => x.id !== p.id)))}
+            />
+          ))}
+      </>
+    );
   };
 
   return (
@@ -1418,10 +1471,26 @@ function OnboardingContent({
                   emptyText={t("onboarding.taskDialog.areaEmpty")}
                   allowCustom
                 />
-                {areaReachesNoOne && !taskForm.person && (
-                  <p className="text-xs text-amber-700 dark:text-amber-300">
-                    {t("onboarding.taskDialog.areaNoMatch")}
+                {leaderTask ? (
+                  <p
+                    className={cn(
+                      "text-xs",
+                      currentManager
+                        ? "text-muted-foreground"
+                        : "text-amber-700 dark:text-amber-300",
+                    )}
+                  >
+                    {currentManager
+                      ? t("onboarding.taskDialog.areaManager", { name: currentManager })
+                      : t("onboarding.taskDialog.areaManagerMissing")}
                   </p>
+                ) : (
+                  areaReachesNoOne &&
+                  !taskForm.person && (
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                      {t("onboarding.taskDialog.areaNoMatch")}
+                    </p>
+                  )
                 )}
               </div>
               <div className="space-y-1">
@@ -1454,7 +1523,9 @@ function OnboardingContent({
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    {t("onboarding.taskDialog.personHint")}
+                    {leaderTask
+                      ? t("onboarding.taskDialog.personHintLeader")
+                      : t("onboarding.taskDialog.personHint")}
                   </p>
                 )}
               </div>

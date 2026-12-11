@@ -143,6 +143,10 @@ export default {
     personNoPortal: "sin acceso al portal",
     personTyped:
       "Esta persona se escribió a mano: elegila de la lista para que la tarea le aparezca en su portal. Mientras tanto no la ve nadie en «Mis pendientes».",
+    areaManager: "Va al jefe directo de quien ingresa: {name}.",
+    areaManagerMissing:
+      "Va al jefe directo de quien ingresa, pero todavía no tiene uno cargado: nadie la va a ver en «Mis pendientes» hasta que lo cargues en su legajo.",
+    personHintLeader: "Si elegís a alguien, la tarea es suya en lugar del jefe directo.",
     areaNoMatch:
       "Ningún área de la empresa se llama así: nadie va a ver esta tarea en «Mis pendientes». Elegí un área de la lista o una persona.",
     clearPerson: "Quitar persona responsable",
@@ -168,6 +172,12 @@ export default {
   },
   pending: {
     title: "Pendientes de Onboarding",
+  },
+  manager: {
+    unassignedResponsible: "Jefe directo (sin asignar)",
+    badge: "Jefe directo",
+    missing:
+      "{name} no tiene jefe directo cargado: las tareas de «Líder de área» no le llegan a nadie en «Mis pendientes». Cargalo en su legajo.",
   },
   buddy: {
     title: "Referente de onboarding",
