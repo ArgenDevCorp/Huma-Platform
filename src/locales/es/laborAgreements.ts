@@ -28,6 +28,8 @@ export default {
   actions: {
     edit: "Editar",
     days: "Días del gremio",
+    view: "Ver convenio",
+    viewDays: "Ver días del gremio",
     archive: "Archivar",
     restore: "Restaurar",
     assign: "Asignar a personas",
@@ -36,6 +38,7 @@ export default {
   },
   editor: {
     title: "Editar convenio",
+    titleView: "Convenio (solo lectura)",
     name: "Nombre",
     code: "Código",
     notes: "Notas (fuente y artículos)",
@@ -87,6 +90,7 @@ export default {
   },
   days: {
     title: "Días del gremio",
+    titleView: "Días del gremio (solo lectura)",
     year: "Año",
     proposed: "Propuestos por la plantilla: confirmalos o corregilos (se trasladan por acuerdo).",
     date: "Fecha",
