@@ -71,6 +71,8 @@ export default {
       "Anyone with Onboarding edit access sees the answers, including those about their own leader or buddy. Do not give it to team leaders.",
     helpByMail:
       "Help requests arrive by mail only to people who subscribe from the onboarding health panel.",
+    surveyLinkHint: "The anonymous first-month survey is turned on or off separately:",
+    surveyLink: "Settings → Surveys",
     enabledHint: "When turned on, only check-ins due from today are sent (no catch-up).",
     offsetsPlaceholder: "E.g.: 7, 30, 90",
     offsetsHint:

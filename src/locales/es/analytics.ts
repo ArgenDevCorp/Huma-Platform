@@ -113,6 +113,9 @@ export default {
     met: "Cumple",
     notMet: "No cumple",
     updated: "Metas actualizadas",
+    loading: "Cargando las metas…",
+    loadError: "No pudimos cargar las metas ni el costo por baja de la empresa.",
+    retry: "Reintentar",
   },
   alerts: {
     turnover: "La rotación anualizada es {value}%, por encima de la meta de {goal}%.",
@@ -187,7 +190,7 @@ export default {
   cost: {
     title: "Costo de la rotación",
     total: "Costo estimado de las bajas del período",
-    assumption: "Supuesto: {cost} por reemplazo · editar",
+    editAssumption: "Editar supuesto",
     assumptionReadOnly: "Supuesto: {cost} por reemplazo",
     resignations: "Renuncias",
     resignationsHint: "{count} bajas voluntarias",
@@ -331,7 +334,8 @@ export default {
   },
   goalsDialog: {
     title: "Metas y supuestos",
-    description: "Se usan para las alertas, el estado de cada indicador y el costo de la rotación.",
+    description:
+      "Valen para toda la empresa: se usan para las alertas, el estado de cada indicador y el costo de la rotación.",
     turnover: "Rotación anualizada máxima (%)",
     turnoverHint: "Bajas / nómina promedio, llevada a 12 meses.",
     early: "Bajas antes de 6 meses, máximo (% de las bajas)",
@@ -368,10 +372,8 @@ export default {
     forbidden: "Para ver el clima necesitás permiso de lectura en Encuestas.",
     loading: "Cargando resultados de clima…",
     error: "No pudimos cargar los resultados de clima.",
-    goalsSaved: "Metas de clima guardadas",
     goalsError: "No pudimos guardar las metas.",
-    goalsInvalid: "La favorabilidad va de 0 a 100 y el eNPS de −100 a +100.",
-    goalsDialogDescription:
-      "Metas de clima de la empresa: se usan para las alertas y el estado de cada indicador. Las demás metas usan los valores sugeridos.",
+    goalsInvalid:
+      "Revisá los valores: los porcentajes van de 0 a 100, el eNPS de −100 a +100 y el costo es un monto entero en dólares.",
   },
 };

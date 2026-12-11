@@ -258,8 +258,8 @@ export function DashboardShell() {
           NavItem
         >;
         const next: NavItem[] = order
-          // Ajustes cannot be hidden (it holds the menu preferences themselves).
-          .filter((o) => o.enabled !== false || o.id === "settings")
+          // Every item can be hidden: the menu preferences live in Mi cuenta (PL-08).
+          .filter((o) => o.enabled !== false)
           .map((o) => byId[o.id])
           .filter(Boolean);
         NAV_DEFAULT.forEach((n) => {

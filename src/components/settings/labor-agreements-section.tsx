@@ -21,6 +21,8 @@ import type {
   AgreementOrigin,
   AgreementsOverview,
 } from "@/lib/labor-agreements/types";
+import { agreementRowActions } from "@/lib/labor-agreements/access";
+import { useModuleAccess } from "@/lib/people/hooks";
 import { peopleErrorCode } from "@/lib/people/types";
 import { AgreementEditor } from "@/components/labor-agreements/agreement-editor";
 import { AgreementDaysEditor } from "@/components/labor-agreements/agreement-days-editor";
@@ -33,6 +35,8 @@ const ORIGINS: AgreementOrigin[] = ["employee", "department", "location", "organ
 export function LaborAgreementsSection() {
   const { t } = useT();
   const access = useAgreementAccess();
+  const moduleAccess = useModuleAccess();
+  const row = (a: AgreementListItem) => agreementRowActions(moduleAccess, !!a.archivedAt);
   const list = useLaborAgreements(access.canView);
   const templates = useAgreementTemplates(access.canEdit);
   const { createFromTemplate, archive } = useAgreementMutations();
@@ -121,13 +125,22 @@ export function LaborAgreementsSection() {
                       .join(" · ")}
                   </p>
                   <div className="flex flex-wrap gap-2">
+                    {/* Readers open them read-only ("Ver"); only absences:edit saves. */}
                     <Button size="sm" variant="outline" onClick={() => setEditing(a)}>
-                      {t("laborAgreements.actions.edit")}
+                      {t(
+                        row(a).rules === "edit"
+                          ? "laborAgreements.actions.edit"
+                          : "laborAgreements.actions.view",
+                      )}
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => setDaysOf(a)}>
-                      {t("laborAgreements.actions.days")}
+                      {t(
+                        row(a).days === "edit"
+                          ? "laborAgreements.actions.days"
+                          : "laborAgreements.actions.viewDays",
+                      )}
                     </Button>
-                    {access.canAssign && !a.archivedAt && (
+                    {row(a).assign && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -139,7 +152,7 @@ export function LaborAgreementsSection() {
                         {t("laborAgreements.actions.assign")}
                       </Button>
                     )}
-                    {access.canEdit && (
+                    {row(a).archive && (
                       <Button
                         size="sm"
                         variant="ghost"

@@ -6,6 +6,7 @@
  * with the anonymous first-month survey (decision 9).
  */
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { peopleErrorCode } from "@/lib/people/types";
 import { pulseStage } from "@/lib/onboarding-pulses/catalog";
 import { usePulseMutations, usePulseSettings } from "@/lib/onboarding-pulses/hooks";
 import type { PulseSettings } from "@/lib/onboarding-pulses/types";
+import { settingsGroupPath } from "@/lib/settings/groups";
 import { useSaveSurveySettings, useSurveySettings } from "@/lib/surveys/hooks";
 
 type Draft = Omit<PulseSettings, "exists" | "enabledAt" | "updatedAt">;
@@ -204,6 +206,19 @@ export function OnboardingPulsesSection() {
         <p className="text-muted-foreground">{t("onboardingPulses.settings.editLimit")}</p>
         <p className="text-muted-foreground">{t("onboardingPulses.settings.helpByMail")}</p>
       </div>
+
+      {/* OPS-11: the anonymous first-month survey is configured in Ajustes → Encuestas. */}
+      {access.surveys !== "none" && (
+        <p className="text-muted-foreground">
+          {t("onboardingPulses.settings.surveyLinkHint")}{" "}
+          <Link
+            to={settingsGroupPath("surveys")}
+            className="font-medium text-primary underline underline-offset-2"
+          >
+            {t("onboardingPulses.settings.surveyLink")}
+          </Link>
+        </p>
+      )}
 
       <div className="flex items-center justify-between gap-4">
         <div>

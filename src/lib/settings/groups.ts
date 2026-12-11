@@ -9,23 +9,25 @@ import { agreementAccess } from "@/lib/labor-agreements/access";
 import type { ModuleAccess } from "@/lib/people/types";
 
 export const SETTINGS_GROUP_IDS = [
-  "preferences",
   "company",
   "structure",
   "calendar",
   "notifications",
   "absences",
   "onboarding",
+  "surveys",
   "recruiting",
 ] as const;
 export type SettingsGroupId = (typeof SETTINGS_GROUP_IDS)[number];
 
-/** Nav headings, in order. */
-export const SETTINGS_NAV_SECTIONS = ["personal", "company", "modules"] as const;
+/**
+ * Nav headings, in order. Personal preferences (theme, language, menu) live in "Mi cuenta"
+ * (`/dashboard/account`, PL-08/OPS-13): Ajustes is only for the company and its modules.
+ */
+export const SETTINGS_NAV_SECTIONS = ["company", "modules"] as const;
 export type SettingsNavSection = (typeof SETTINGS_NAV_SECTIONS)[number];
 
 export type SettingsSectionId =
-  | "account"
   | "company"
   | "sandbox"
   | "structure"
@@ -38,6 +40,7 @@ export type SettingsSectionId =
   | "coverage"
   | "buddyKit"
   | "pulses"
+  | "surveysLifecycle"
   | "recruiting";
 
 export const SETTINGS_GROUPS: ReadonlyArray<{
@@ -45,7 +48,6 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
   nav: SettingsNavSection;
   sections: readonly SettingsSectionId[];
 }> = [
-  { id: "preferences", nav: "personal", sections: ["account"] },
   { id: "company", nav: "company", sections: ["company", "sandbox"] },
   { id: "structure", nav: "company", sections: ["structure"] },
   { id: "calendar", nav: "company", sections: ["holidays", "agreements"] },
@@ -56,6 +58,7 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
     sections: ["absenceTypes", "absenceRequests", "coverage"],
   },
   { id: "onboarding", nav: "modules", sections: ["buddyKit", "pulses"] },
+  { id: "surveys", nav: "modules", sections: ["surveysLifecycle"] },
   { id: "recruiting", nav: "modules", sections: ["recruiting"] },
 ];
 
@@ -90,7 +93,6 @@ export function settingsSections({
   const onboarding = access.onboarding !== "none";
   const absences = access.absences !== "none";
   return {
-    account: gate(true, true),
     company: gate(isOrgAdmin, isOrgAdmin),
     sandbox: gate(role === "owner", role === "owner"),
     structure: gate(
@@ -107,6 +109,8 @@ export function settingsSections({
     coverage: gate(absences, access.absences === "edit"),
     buddyKit: gate(onboarding, access.onboarding === "edit"),
     pulses: gate(onboarding, access.onboarding === "edit"),
+    // OPS-11: the automatic onboarding and exit surveys (same rights as the server functions).
+    surveysLifecycle: gate(access.surveys !== "none", access.surveys === "edit"),
     // B12: with the pilot off only the data requests stay, while the company still has data.
     recruiting: gate(
       isOrgAdmin && !!recruiting && (recruiting.enabled || recruiting.hasData),
@@ -142,9 +146,13 @@ export const LEGACY_SETTINGS_HASH: Readonly<
   recruiting: { group: "recruiting" },
 };
 
+/** Personal preferences and account security (PL-08/OPS-13): always reachable. */
+export const ACCOUNT_PATH = "/dashboard/account" as const;
+
 /**
  * Where `/dashboard/settings` (the index) sends the user: a legacy anchor wins, otherwise the
- * first visible group (Preferencias always is).
+ * first visible group; someone who sees no group goes to "Mi cuenta" (never back to the index,
+ * so a page gate that redirects to the index cannot loop).
  */
 export function settingsIndexTarget(
   hash: string,
@@ -152,6 +160,15 @@ export function settingsIndexTarget(
 ): { to: string; hash?: string } {
   const legacy = LEGACY_SETTINGS_HASH[hash.replace(/^#/, "")];
   if (legacy) return { to: settingsGroupPath(legacy.group), hash: legacy.hash };
-  const first = groups.find((g) => g.see)?.id ?? "preferences";
-  return { to: settingsGroupPath(first) };
+  const first = groups.find((g) => g.see)?.id;
+  return { to: first ? settingsGroupPath(first) : ACCOUNT_PATH };
+}
+
+/**
+ * Whether the sidebar shows "Ajustes": owners and admins always (Empresa), anyone else only with
+ * a group to see. The Selección group needs owner/admin, so its settings are not needed here.
+ */
+export function settingsNavVisible(access: ModuleAccess, isOrgAdmin: boolean): boolean {
+  if (isOrgAdmin) return true;
+  return settingsGroups({ role: undefined, access, recruiting: null }).some((g) => g.see);
 }

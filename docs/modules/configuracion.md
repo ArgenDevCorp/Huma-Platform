@@ -4,16 +4,21 @@ Ajustes ya no es una sola página larga. Es un hub con un menú propio y una pá
 módulo que tiene configuración muestra además un botón **Configurar** en su encabezado, que lleva a
 su grupo.
 
+Ajustes es solo para la configuración de la empresa y de sus módulos. Las preferencias personales
+(tema, idioma y menú) están en **Mi cuenta** (`/dashboard/account`), junto con la seguridad de la
+cuenta (PL-08/OPS-13).
+
 ## Rutas
 
 - `/dashboard/settings` es el layout (`src/routes/dashboard.settings.tsx`). Muestra el título
   "Ajustes", el menú de grupos y la página del grupo elegido.
-  - En escritorio el menú es una columna fija a la izquierda, con los títulos Personal,
-    Organización y Módulos. Cada título nombra la lista de sus enlaces (`aria-labelledby`).
+  - En escritorio el menú es una columna fija a la izquierda, con los títulos Organización y
+    Módulos. Cada título nombra la lista de sus enlaces (`aria-labelledby`).
   - En el celular son los mismos enlaces en una fila que se desliza de costado.
   - El grupo activo lleva `aria-current="page"`.
 - `/dashboard/settings` sin grupo (`dashboard.settings.index.tsx`) lleva al primer grupo
-  visible, que siempre es Preferencias.
+  visible. Quien no ve ningún grupo va a Mi cuenta (nunca de vuelta al índice, así no hay
+  bucle con la página que lo redirigió).
   - Si la dirección trae un ancla vieja, gana el ancla. Hoy la única es `#recruiting`, que lleva
     a Selección. Así siguen funcionando los mails ya enviados.
   - Se resuelve en el navegador porque el ancla nunca llega al servidor.
@@ -24,6 +29,9 @@ su grupo.
     guardar.
   - `useScrollToHash` baja hasta el ancla cuando la sección termina de cargar.
 - Si alguien abre un grupo que no puede ver, vuelve a `/dashboard/settings`.
+- `/dashboard/settings/preferences` (enlaces viejos y respuestas de Humi) redirige a
+  `/dashboard/account#preferences`, o a la parte que traía el ancla (`#appearance`, `#language`,
+  `#menu`).
 
 ## Grupos y quién los ve
 
@@ -38,21 +46,23 @@ Las reglas están en una sola función pura: `src/lib/settings/groups.ts`, con t
 
 | Grupo (ruta)                          | Secciones (anclas)                                                                                                       | Lo ve                                                                      | Lo edita (muestra Configurar)                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Preferencias (`/preferences`)         | Apariencia (`#appearance`), idioma (`#language`), personalizar menú (`#menu`)                                            | Todos                                                                      | Todos (se guarda en el navegador)                                                  |
 | Empresa (`/company`)                  | `#identity`, `#region`, `#fiscal`, `#sandbox` (solo owner)                                                               | Owner y admin                                                              | Owner y admin                                                                      |
 | Estructura (`/structure`)             | Áreas y sedes                                                                                                            | Nómina, Legajos, Onboarding u Offboarding distinto de "sin acceso"         | Nómina: edición. La provincia de una sede también se edita con Ausencias: edición. |
 | Calendario laboral (`/calendar`)      | `#holidays` (feriados y regiones), `#agreements` (convenios)                                                             | Feriados: Calendarios o Ausencias. Convenios: Ausencias, Nómina o Legajos. | Calendarios o Ausencias: edición                                                   |
 | Avisos automáticos (`/notifications`) | `#automations`, `#leader-alerts`                                                                                         | Owner y admin. Quien ve Onboarding ve solo su aviso de preboarding.        | Owner y admin                                                                      |
 | Ausencias (`/absences`)               | Tipos (`#types`), pedidos desde el portal (`#requests`), cobertura del equipo (`#coverage`), fechas clave (`#blackouts`) | Ausencias distinto de "sin acceso"                                         | Ausencias: edición                                                                 |
 | Onboarding (`/onboarding`)            | Kit de buddy (`#buddy-kit`), check-ins de onboarding (`#pulses`)                                                         | Onboarding distinto de "sin acceso"                                        | Onboarding: edición                                                                |
+| Encuestas (`/surveys`)                | Encuestas automáticas del ciclo de vida (`#lifecycle`): primer mes y salida                                              | Encuestas distinto de "sin acceso"                                         | Encuestas: edición                                                                 |
 | Selección (`/recruiting`)             | Banner de pausa, `#general`, `#portal`, `#reasons`, `#api` (solo donde se sirve la API), `#data-requests`                | Owner y admin, con el piloto activo o con datos guardados                  | Owner y admin con el piloto activo                                                 |
 
-Un miembro sin permisos de módulos ve solo Preferencias.
+Un miembro sin permisos de módulos no ve ningún grupo: el ítem "Ajustes" no aparece en su menú
+lateral (`settingsNavVisible`) y `/dashboard/settings` lo lleva a Mi cuenta. Owners y admins
+siempre ven Ajustes (Empresa).
 
 Quien ve un grupo sin poder editarlo lo ve en modo lectura, con un aviso que dice qué permiso
 hace falta (`ReadOnlyNotice`):
 
-- Ausencias y Onboarding: un aviso único debajo de la descripción de la página.
+- Ausencias, Onboarding y Encuestas: un aviso único debajo de la descripción de la página.
 - Calendario laboral: un aviso por sección (feriados y convenios piden permisos distintos).
 - Estructura: el aviso de la sección (la provincia de una sede puede seguir editable).
 - Avisos automáticos no lleva aviso: quien ve solo Onboarding puede activar su propio aviso de
@@ -69,14 +79,29 @@ Selección depende de sus datos, así que el menú la muestra recién cuando se 
 - Si el piloto está apagado y no quedan datos, ve un aviso. No hay redirección, para evitar
   bucles.
 
-La seguridad de la cuenta (contraseña, verificación en dos pasos, passkeys y sesiones) sigue en
-**Mi cuenta** (`/dashboard/account`). Preferencias tiene un enlace a esa página.
+## Mi cuenta y Seguridad de la organización
 
-El ítem "Ajustes" del menú lateral no se puede ocultar desde Personalizar menú, porque es el
-camino de vuelta a Preferencias; en su fila dice "Siempre visible". Personalizar menú lista los
-mismos ítems que muestra el menú lateral de esa persona (`src/lib/nav-visibility.ts`), incluidos
-Selección, Organigrama y Recibos cuando están activos. Los ítems nuevos se suman a un orden ya
-guardado detrás de su vecino en el orden por defecto (`withMissingMenuItems`).
+**Mi cuenta** (`/dashboard/account`, enlace en el encabezado, siempre visible) tiene:
+
+- Preferencias (`#preferences`): apariencia (`#appearance`), idioma (`#language`) y personalizar
+  menú (`#menu`). Se guardan en el navegador (`src/components/settings/account-section.tsx`).
+- El email, la verificación en dos pasos propia, passkeys, identidades vinculadas y sesiones.
+
+Como las preferencias ya no dependen de Ajustes, cualquier ítem del menú lateral se puede ocultar
+desde Personalizar menú, también "Ajustes". Personalizar menú lista los mismos ítems que muestra
+el menú lateral de esa persona (`src/lib/nav-visibility.ts`), incluidos Selección, Organigrama y
+Recibos cuando están activos. Los ítems nuevos se suman a un orden ya guardado detrás de su
+vecino en el orden por defecto (`withMissingMenuItems`).
+
+La exigencia de verificación en dos pasos para toda la empresa está en **Administración →
+Seguridad de la organización** (`#org-security`), junto al ingreso corporativo (SSO). La ven
+propietarios y administradores; solo el propietario la cambia (`set_mfa_enforcement` vuelve a
+controlar propietario y `aal2`), igual que antes en Mi cuenta. Si el propietario todavía no tiene
+su propia verificación en dos pasos, la tarjeta enlaza a Mi cuenta → verificación en dos pasos
+(`/dashboard/account#mfa`). Si no se puede leer el estado, muestra el error y "Reintentar".
+
+En Humi, "Ir a Ajustes" lleva a `/dashboard/settings`; las tareas de tema, idioma y menú enlazan a
+Mi cuenta (`#appearance`, `#language`, `#menu`).
 
 ## Botón Configurar en cada módulo
 
@@ -97,6 +122,7 @@ Es un componente compartido: `src/components/settings/module-settings-button.tsx
 | Onboarding             | `/dashboard/settings/onboarding`        | Onboarding: edición              |
 | Salud del onboarding   | `/dashboard/settings/onboarding#pulses` | Onboarding: edición              |
 | Personas y Organigrama | `/dashboard/settings/structure`         | Nómina: edición                  |
+| Encuestas              | `/dashboard/settings/surveys`           | Encuestas: edición               |
 
 Otros accesos directos:
 
@@ -113,3 +139,13 @@ Otros accesos directos:
   - owners y admins tienen un enlace a `/dashboard/settings/company#fiscal`;
   - el resto ve un texto que pide a una persona administradora que lo cargue.
 - Recibos conserva su propio diálogo de configuración.
+- Los check-ins de onboarding (`#pulses`) enlazan a Ajustes → Encuestas para la encuesta anónima
+  del primer mes (quien ve Encuestas). Antes estaba en la pestaña Resultados de Encuestas.
+
+## Convenios en modo lectura
+
+En Calendario laboral → Convenios, quien ve los convenios sin poder editarlos (Ausencias: lectura,
+o Nómina/Legajos) ve "Ver convenio" y "Ver días del gremio": abren las reglas y los días en modo
+lectura, sin botón de guardar. "Editar" y "Días del gremio" aparecen solo con Ausencias: edición,
+que es lo que piden `upsertLaborAgreementFn` y `saveAgreementDaysFn`
+(`agreementRowActions` en `src/lib/labor-agreements/access.ts`).

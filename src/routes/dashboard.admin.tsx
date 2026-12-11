@@ -1,6 +1,7 @@
 import { mailtoHref, SALES_EMAIL, SUPPORT_EMAIL } from "@/lib/humi";
 import { MemberEmployeeLinks } from "@/components/portal/member-employee-link";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
+import { OrgMfaSection } from "@/components/admin/org-mfa-section";
 import { SsoSection } from "@/components/admin/sso-section";
 import { humaHead } from "@/lib/page-head";
 import { PageTitle } from "@/components/page-title";
@@ -371,10 +372,26 @@ function Admin() {
 
       {activeMembership &&
         (activeMembership.role === "owner" || activeMembership.role === "admin") && (
-          <SsoSection
-            organizationId={activeMembership.organizationId}
-            isOwner={activeMembership.role === "owner"}
-          />
+          // PL-08: the company-wide sign-in rules together (the MFA requirement used to be on
+          // the personal "Mi cuenta" page).
+          <section id="org-security" className="scroll-mt-24 space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="h-6 w-1 rounded-full" style={{ background: VIOLET }} />
+              <h2 className="text-lg font-bold uppercase tracking-tight">
+                {t("admin.sections.orgSecurity")}
+              </h2>
+            </div>
+            <p className="text-sm text-muted-foreground">{t("admin.orgSecurity.description")}</p>
+            <OrgMfaSection
+              organizationId={activeMembership.organizationId}
+              userId={session.user.id}
+              isOwner={activeMembership.role === "owner"}
+            />
+            <SsoSection
+              organizationId={activeMembership.organizationId}
+              isOwner={activeMembership.role === "owner"}
+            />
+          </section>
         )}
 
       <section>

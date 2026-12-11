@@ -1,6 +1,7 @@
 /**
- * "Mi cuenta" (B9, decision 9): theme, language and menu order. Personal preferences that
- * stay in this browser; the shell listens to the `huma:settings` event.
+ * Personal preferences (B9, decision 9): theme, language and menu order, on the "Mi cuenta" page
+ * (PL-08: they used to be a group of Ajustes). They stay in this browser; the shell listens to
+ * the `huma:settings` event.
  */
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -66,16 +67,14 @@ const MENU_LABEL_KEYS = {
   settings: "settings.menuItems.settings",
 } as const;
 
-/** Same heading level and look as the other settings sections (the page title is the h2). */
+/** Parts of the "Preferencias" block of Mi cuenta (its title is the h2). */
 const SECTION = "scroll-mt-24 space-y-3";
-const HEADING = "text-xl font-bold tracking-tight";
+const HEADING = "text-base font-semibold";
 
 const THEME_KEY = "huma-theme";
 const ORDER_KEY = "huma-menu-order";
 
-/** Always in the menu: "Ajustes" holds these preferences (an older saved order may hide it). */
-const LOCKED_ITEM = "settings";
-const isOff = (it: MenuItem) => it.enabled === false && it.id !== LOCKED_ITEM;
+const isOff = (it: MenuItem) => it.enabled === false;
 
 function useLocal<T>(key: string, initial: T, migrate?: (v: T) => T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(initial);
@@ -125,8 +124,8 @@ export function AccountSection() {
     next.splice(to, 0, it);
     setOrder(next);
   };
+  // Every item can be hidden: these preferences live in Mi cuenta (header), not in Ajustes.
   const toggleItem = (id: string) => {
-    if (id === LOCKED_ITEM) return;
     setOrder(order.map((o) => (o.id === id ? { ...o, enabled: !o.enabled } : o)));
   };
 
@@ -248,34 +247,24 @@ export function AccountSection() {
                 <Badge variant="secondary" className="text-[10px]">
                   {i + 1}
                 </Badge>
-                {it.id === LOCKED_ITEM ? (
-                  // Ajustes cannot be hidden: it is the way back to these preferences. Said in
-                  // text (a disabled switch takes no focus and its tooltip never shows on touch).
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {t("settings.menu.alwaysVisible")}
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => toggleItem(it.id)}
-                    aria-label={
-                      isOff(it)
-                        ? t("settings.menu.enableSection")
-                        : t("settings.menu.disableSection")
-                    }
+                <button
+                  type="button"
+                  onClick={() => toggleItem(it.id)}
+                  aria-label={
+                    isOff(it) ? t("settings.menu.enableSection") : t("settings.menu.disableSection")
+                  }
+                  className={cn(
+                    "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                    isOff(it) ? "bg-muted-foreground/30" : "bg-primary",
+                  )}
+                >
+                  <span
                     className={cn(
-                      "relative h-5 w-9 shrink-0 rounded-full transition-colors",
-                      isOff(it) ? "bg-muted-foreground/30" : "bg-primary",
+                      "absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-all",
+                      isOff(it) ? "left-0.5" : "left-[1.125rem]",
                     )}
-                  >
-                    <span
-                      className={cn(
-                        "absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-all",
-                        isOff(it) ? "left-0.5" : "left-[1.125rem]",
-                      )}
-                    />
-                  </button>
-                )}
+                  />
+                </button>
               </li>
             ))}
           </ul>

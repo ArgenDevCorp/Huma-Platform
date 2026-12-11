@@ -1,7 +1,11 @@
 // Goals, turnover cost, alerts and climate helpers over the analytics model. The people figures
 // themselves come from the server (public.analytics_people, built by src/lib/analytics/people.ts).
 import { translate } from "@/lib/i18n";
-import type { AnalyticsClimate } from "@/lib/surveys/types";
+import {
+  DEFAULT_ANALYTICS_GOALS,
+  type AnalyticsClimate,
+  type AnalyticsGoals,
+} from "@/lib/surveys/types";
 import type { AnalyticsModel } from "@/lib/analytics/people";
 
 export type { Direction, Kpi, KpiKey } from "@/lib/analytics/people";
@@ -15,14 +19,64 @@ export type Goals = {
   /** Minimum onboarding completion (%). */ onb: number;
   /** Estimated cost of replacing a person (USD). */ costPerExit: number;
 };
-export const DEFAULT_GOALS: Goals = {
-  turnover: 12,
-  early: 25,
-  fav: 70,
-  enps: 20,
-  onb: 90,
-  costPerExit: 6000,
+/** Server goals (`analytics_goals`) in the shape the model uses. */
+export function goalsFromServer(g: AnalyticsGoals): Goals {
+  return {
+    turnover: g.turnoverTarget,
+    early: g.earlyExitTarget,
+    fav: g.favorabilityTarget,
+    enps: g.enpsTarget,
+    onb: g.onboardingTarget,
+    costPerExit: g.costPerExit,
+  };
+}
+
+/** Goals of the model in the shape `setAnalyticsGoalsFn` takes. */
+export function goalsToServer(g: Goals): AnalyticsGoals {
+  return {
+    favorabilityTarget: g.fav,
+    enpsTarget: g.enps,
+    turnoverTarget: g.turnover,
+    earlyExitTarget: g.early,
+    onboardingTarget: g.onb,
+    costPerExit: g.costPerExit,
+  };
+}
+
+/** The suggested values: what an organization without stored goals sees. */
+export const DEFAULT_GOALS: Goals = goalsFromServer(DEFAULT_ANALYTICS_GOALS);
+
+/** Editable range of each goal (same as `set_analytics_goals`, the database is the authority). */
+export const GOAL_RANGES: Record<keyof Goals, { min: number; max: number }> = {
+  turnover: { min: 0, max: 100 },
+  early: { min: 0, max: 100 },
+  fav: { min: 0, max: 100 },
+  enps: { min: -100, max: 100 },
+  onb: { min: 0, max: 100 },
+  costPerExit: { min: 0, max: 10_000_000 },
 };
+
+export type GoalsDraft = Record<keyof Goals, string>;
+
+export const goalsDraftOf = (g: Goals): GoalsDraft =>
+  Object.fromEntries(Object.entries(g).map(([k, v]) => [k, String(v)])) as GoalsDraft;
+
+/**
+ * The goals dialog draft as numbers, or null when a field is empty, not a whole number or out of
+ * its range (the Save button stays off).
+ */
+export function parseGoalsDraft(draft: GoalsDraft): Goals | null {
+  const out = {} as Goals;
+  for (const key of Object.keys(GOAL_RANGES) as (keyof Goals)[]) {
+    const raw = (draft[key] ?? "").trim();
+    if (!/^-?\d+$/.test(raw)) return null;
+    const n = Number(raw);
+    const { min, max } = GOAL_RANGES[key];
+    if (!Number.isSafeInteger(n) || n < min || n > max) return null;
+    out[key] = n;
+  }
+  return out;
+}
 
 export type ClimateSummary = {
   name: string;
@@ -123,14 +177,35 @@ export function climateSummaryOf(climate: AnalyticsClimate | undefined): Climate
   };
 }
 
-/** Goals with the climate targets stored per organization (`analytics_goals`). */
-export function goalsWithClimate(climate: AnalyticsClimate | undefined): Goals {
-  if (!climate) return DEFAULT_GOALS;
-  return {
-    ...DEFAULT_GOALS,
-    fav: climate.goals.favorabilityTarget,
-    enps: climate.goals.enpsTarget,
-  };
+/**
+ * State of the organization's goals (`getAnalyticsGoalsFn`). While they load or after a failed
+ * first load there are no goals to show or edit: the suggested values are never presented as the
+ * company's, and the dialog never opens over them (saving would overwrite all six).
+ */
+export type GoalsLoad =
+  | { status: "ready"; goals: Goals }
+  | { status: "loading" }
+  | { status: "error" };
+
+export function goalsLoad(q: { data?: AnalyticsGoals; isError: boolean }): GoalsLoad {
+  // A failed refetch keeps the last goals that loaded.
+  if (q.data) return { status: "ready", goals: goalsFromServer(q.data) };
+  return q.isError ? { status: "error" } : { status: "loading" };
+}
+
+/**
+ * The goals dialog draft when the stored goals change while it is open (a refetch, a save from
+ * another tab): an untouched draft follows the new values, an edited one is kept.
+ */
+export function reseedGoalsDraft(
+  draft: GoalsDraft,
+  seed: Goals,
+  goals: Goals,
+): { draft: GoalsDraft; seed: Goals } {
+  const pristine = (Object.keys(draft) as (keyof Goals)[]).every(
+    (k) => draft[k] === String(seed[k]),
+  );
+  return pristine ? { draft: goalsDraftOf(goals), seed: goals } : { draft, seed };
 }
 
 /** Climate vs. turnover by area: favorability from the latest survey and turnover over the last 12 months. */

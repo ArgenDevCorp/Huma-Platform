@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth.functions";
 import { validateFiles, withFilesContext } from "@/lib/files/server-fn";
+import { NOTIFICATIONS_PAGE_MAX, NOTIFICATIONS_PAGE_SIZE } from "@/lib/notifications/page";
 
 const service = () => import("@/server/notifications/service");
 
@@ -12,6 +13,23 @@ export const listOrgNotificationsFn = createServerFn({ method: "GET" })
   .handler(({ context }) =>
     withFilesContext(context.session, "member", "view", async (ctx) =>
       (await service()).listOrgNotifications(ctx),
+    ),
+  );
+
+/** OPS-10: a page of the "Notificaciones" page (same visibility as the bell). */
+export const listOrgNotificationsPageFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(
+    validateFiles(
+      z.object({
+        cursor: z.string().max(120).nullish(),
+        limit: z.number().int().min(1).max(NOTIFICATIONS_PAGE_MAX).default(NOTIFICATIONS_PAGE_SIZE),
+      }),
+    ),
+  )
+  .handler(({ data, context }) =>
+    withFilesContext(context.session, "member", "view", async (ctx) =>
+      (await service()).listOrgNotificationsPage(ctx, data),
     ),
   );
 

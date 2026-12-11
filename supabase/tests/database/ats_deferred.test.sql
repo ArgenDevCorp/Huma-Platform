@@ -200,6 +200,13 @@ select is((select public_apply_paused_until from private.recruiting_settings
 
 -- The daily company cap pauses until 00:00 UTC (when the cap resets), once per UTC day.
 -- (Called by the server with the service role: no signed-in member of this company.)
+-- Between 00:00 and 01:00 UTC every mail of the day is also inside the rolling hour, so the
+-- rolling threshold (checked first) would trip instead. This block is about the daily cap only:
+-- lift the rolling threshold for it (inside this rolled-back transaction) and put it back after.
+create or replace function private.recruiting_apply_abuse_policy()
+returns table (window_seconds integer, threshold integer, pause_seconds integer)
+language sql immutable set search_path = ''
+as $$ select 3600, 1000000, 6 * 3600 $$;
 set local request.jwt.claims = '{"role":"service_role"}';
 insert into public.email_outbox (organization_id, kind, recipient_type, to_address, status, sent_at, idempotency_key, created_at)
 select '10000000-0000-4000-8000-0000000cd004', 'recruiting_apply_verification', 'invitee',
@@ -226,6 +233,11 @@ select is((select public_apply_paused_until < now() from private.recruiting_sett
 select is((select count(*) from public.audit_log
   where organization_id = '10000000-0000-4000-8000-0000000cd004' and action = 'recruiting.public_apply.paused'),
   1::bigint, 'nor auditing (or alerting) twice the same day');
+-- Back to the real policy (same body as 20270125000100_ats_deferred.sql) for the rolling block.
+create or replace function private.recruiting_apply_abuse_policy()
+returns table (window_seconds integer, threshold integer, pause_seconds integer)
+language sql immutable set search_path = ''
+as $$ select 3600, 150, 6 * 3600 $$;
 set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-0000000cd002","role":"authenticated"}';
 
 -- Many senders: the rolling threshold (150 an hour) trips the pause.
