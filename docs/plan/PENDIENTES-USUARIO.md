@@ -1002,3 +1002,13 @@ Implementado en `main` con los valores por defecto (#65, #66, #76). Confirmá o 
 - Seguridad (21 bis): ¿al vincular Google o Microsoft por primera vez a una cuenta existente se
   invalidan contraseña y passkeys? ¿"Olvidé mi contraseña" borra las passkeys? Por defecto sí.
 - JIT y SAML esperan a que un cliente los pida (SAML necesita Supabase Pro).
+
+### Calendario y onboarding (tanda calendario-onboarding, 2027-02)
+
+- Tareas de un área: hoy las ve y completa **cualquier persona del área** (las áreas no tienen
+  responsable en HUMA). ¿Agregamos un responsable por área para restringirlas a esa persona y
+  mandarle el mail? Mientras tanto las tareas de área no se avisan por mail.
+- El mail al responsable de una tarea (`onboarding_task_assigned`) está apagado por defecto en
+  cada empresa: prenderlo en Ajustes → Onboarding → "Seguimiento de tareas" cuando quieras.
+- Tareas viejas con el responsable escrito a mano (sin elegirlo de la lista) no aparecen en
+  "Mis pendientes": RR.HH. tiene que volver a elegir la persona en la tarea.
