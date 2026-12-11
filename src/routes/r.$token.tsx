@@ -223,7 +223,9 @@ function ActionView({ view }: { view: OpenView }) {
 
       {mode === "rejecting" ? (
         <Card className="space-y-3 p-5">
-          <Label htmlFor="reject-comment">{t("absenceAction.rejectComment")}</Label>
+          <Label htmlFor="reject-comment" required>
+            {t("absenceAction.rejectComment")}
+          </Label>
           <Textarea
             id="reject-comment"
             value={comment}

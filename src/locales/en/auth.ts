@@ -3,7 +3,7 @@ export default {
     homeAriaLabel: "huma, home",
     demoModeLabel: "Invitation only:",
     demoModeText: "accounts are created only by accepting an invitation from your company.",
-    copyright: "© 2026 HUMA Labs",
+    copyright: "© 2026 HUMA Teams",
     eyebrow: "HR Platform",
     taglineBefore: "Simpler, smarter and more",
     taglineHighlight: "human",

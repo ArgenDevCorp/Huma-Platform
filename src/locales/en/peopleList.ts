@@ -9,7 +9,6 @@ export default {
     current: "Current",
     upcoming: "Upcoming hires",
     exits: "Exits",
-    history: "History",
     all: "All",
   },
   columns: {
@@ -47,7 +46,10 @@ export default {
     current: "Current",
     exits: "Historical exits",
     historical: "Historical",
-    delta: "Change vs. a month ago",
+    deltaTitle: "Change in current staff",
+    deltaMonth: "vs. a month ago",
+    deltaYear: "vs. a year ago",
+    deltaYearNoData: "No data from the previous year",
   },
   csv: {
     download: "Download CSV",
@@ -57,7 +59,6 @@ export default {
     current: "There are no active people.",
     upcoming: "There are no upcoming hires.",
     exits: "There are no exits.",
-    history: "There is nobody in the history.",
     all: "No people yet.",
   },
   noResults: "No results for these filters.",

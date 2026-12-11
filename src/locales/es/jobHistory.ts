@@ -4,6 +4,9 @@ export default {
   description:
     "Registrá cambios anteriores sin tocar el dato actual. Cargalos de lo más nuevo a lo más viejo: por ejemplo, si Ana entró como Analista, fue Analista Sr desde marzo de 2023 y es Líder desde junio de 2024, cargá primero «Líder desde 2024-06», después «Analista Sr desde 2023-03» y por último «Analista desde la fecha de ingreso».",
   effectiveOn: "Desde cuándo rigió",
+  effectiveOnRule:
+    "Entre la fecha de ingreso ({hire}) y el {max} (ayer, o la baja si fue antes). Un cambio de hoy en adelante se carga con Editar, con fecha efectiva.",
+  fieldsLegend: "Datos que cambiaron (al menos uno)",
   reason: "Motivo",
   reasonHint:
     "No escribas datos de salud ni datos personales: lo lee cualquiera con acceso al legajo.",

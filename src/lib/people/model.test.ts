@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildPayrollModel,
+  headcountChange,
   deriveLifecycle,
   inOffboardingList,
   inOnboardingList,
@@ -201,5 +202,56 @@ describe("resolveListTarget", () => {
   });
   it("handles an empty list", () => {
     expect(resolveListTarget([], "", undefined)).toEqual({ current: undefined, missing: false });
+  });
+});
+
+describe("headcountChange (both comparisons, owner decision)", () => {
+  const people = (rows: Partial<RosterRow>[], today: string) =>
+    rows.map((r, i) => toPayrollPerson(row({ id: `p${i}`, exitDate: null, ...r }), today));
+
+  it("compares with a month and a year ago, same rule on both sides", () => {
+    const today = "2026-12-04";
+    const all = people(
+      [
+        { hireDate: "2024-01-10", stage: "active" },
+        { hireDate: "2026-01-05", stage: "active" },
+        { hireDate: "2026-11-20", stage: "active" },
+        { hireDate: "2024-02-01", stage: "exited", exitDate: "2026-11-15" },
+      ],
+      today,
+    );
+    // Now: 3. A month ago (Nov 4): 3 (the exit still there, the Nov 20 hire not yet).
+    // A year ago (Dec 4, 2025): 2 (the 2024 hire and the later exit).
+    expect(headcountChange(all, today, 3)).toEqual({ month: 0, year: 1 });
+  });
+
+  it("is null for the year when nobody had joined a year ago", () => {
+    const today = "2026-12-04";
+    const all = people([{ hireDate: "2026-03-01", stage: "active" }], today);
+    expect(headcountChange(all, today, 1)).toEqual({ month: 0, year: null });
+  });
+
+  it("ignores upcoming hires and cancelled hires for the year data check", () => {
+    const today = "2026-12-04";
+    const all = people(
+      [
+        { hireDate: "2026-03-01", stage: "active" },
+        { hireDate: "2025-01-01", stage: "exited", exitDate: "2025-01-01", hireCancelled: true },
+      ],
+      today,
+    );
+    expect(headcountChange(all, today, 1).year).toBeNull();
+  });
+
+  it("clamps the day at month ends instead of overflowing", () => {
+    // Mar 31 → Feb 28 (not Mar 3): someone hired on Mar 1 was not there a month ago.
+    const all = people([{ hireDate: "2027-03-01", stage: "active" }], "2027-03-31");
+    expect(headcountChange(all, "2027-03-31", 1).month).toBe(1);
+  });
+
+  it("exposes both deltas in the model counts", () => {
+    const model = buildPayrollModel(demoRoster(TODAY), TODAY);
+    expect(model.counts).toHaveProperty("delta");
+    expect(model.counts).toHaveProperty("deltaYear");
   });
 });

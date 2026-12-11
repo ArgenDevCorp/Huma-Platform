@@ -355,7 +355,9 @@ function RequestDetail({
               )}
               {canEdit && pending && mode === "reject" && (
                 <div className="space-y-1">
-                  <Label htmlFor="hr-reject">{t("absenceRequestsHr.detail.rejectComment")}</Label>
+                  <Label htmlFor="hr-reject" required>
+                    {t("absenceRequestsHr.detail.rejectComment")}
+                  </Label>
                   <Textarea
                     id="hr-reject"
                     value={comment}
@@ -366,7 +368,9 @@ function RequestDetail({
               )}
               {canEdit && pending && mode === "reassign" && (
                 <div className="space-y-1">
-                  <Label htmlFor="hr-reassign">{t("absenceRequestsHr.detail.reassignTo")}</Label>
+                  <Label htmlFor="hr-reassign" required>
+                    {t("absenceRequestsHr.detail.reassignTo")}
+                  </Label>
                   <select
                     id="hr-reassign"
                     className={`${SELECT} w-full`}

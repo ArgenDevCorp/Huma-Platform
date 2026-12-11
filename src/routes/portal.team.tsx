@@ -31,7 +31,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { delegateCandidatesFn } from "@/lib/absence-requests.functions";
@@ -513,28 +515,24 @@ function Delegations({ orgId, canDelegate }: { orgId: string; canDelegate: boole
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="del-from">{t("absenceRequests.team.startsOn")}</Label>
-              <Input
-                id="del-from"
-                type="date"
-                value={startsOn}
-                onChange={(e) => setStartsOn(e.target.value)}
-              />
+              <Label htmlFor="del-from" required>
+                {t("absenceRequests.team.startsOn")}
+              </Label>
+              <DateInput id="del-from" value={startsOn} onChange={setStartsOn} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="del-to">{t("absenceRequests.team.endsOn")}</Label>
-              <Input
-                id="del-to"
-                type="date"
-                min={startsOn}
-                value={endsOn}
-                onChange={(e) => setEndsOn(e.target.value)}
-              />
+              <Label htmlFor="del-to" required>
+                {t("absenceRequests.team.endsOn")}
+              </Label>
+              <DateInput id="del-to" min={startsOn || null} value={endsOn} onChange={setEndsOn} />
             </div>
           </div>
           <Button
             disabled={
-              !picked || !startsOn || !endsOn || endsOn < startsOn || setDelegation.isPending
+              !picked ||
+              dateBoundsError(startsOn) !== null ||
+              dateBoundsError(endsOn, { min: startsOn }) !== null ||
+              setDelegation.isPending
             }
             onClick={() => void save()}
           >

@@ -276,6 +276,9 @@ frenar, lo hecho igual sirve.
    | `history`  | N° legajo, nombre, puesto, área, ingreso, fecha de baja, antigüedad, mail laboral, mail personal, estado                      | área, puesto, estado, año de ingreso                   | nombre ↑          |
    | `all`      | N° legajo, nombre, puesto, área, país, ingreso, estado                                                                        | área, puesto, país, estado, año de ingreso             | N° legajo ↑       |
 
+   > **2026-12-11:** `history` se fusionó en `all` (que tomó sus columnas más el país); ver
+   > [Personas](../modules/personas.md#tanda-de-notas-personas-landing-2026-12-11).
+
    Las opciones de cada filtro salen del roster que ya está en memoria (`usePayrollModel`, como
    hoy en Nómina; el año de ingreso, de `hireDate`). Al cambiar de vista se limpian los filtros que
    no aplican y la página vuelve a 1.

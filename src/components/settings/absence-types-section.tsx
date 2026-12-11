@@ -73,7 +73,9 @@ function TypeForm({ draft, onDone }: { draft: Draft; onDone: () => void }) {
       }}
     >
       <div className="space-y-1.5">
-        <Label htmlFor={`type-name-${id}`}>{t("absences.types.name")}</Label>
+        <Label htmlFor={`type-name-${id}`} required>
+          {t("absences.types.name")}
+        </Label>
         <Input
           id={`type-name-${id}`}
           required

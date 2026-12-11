@@ -53,7 +53,9 @@ export function MfaCodeForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="mfa-code">{t("auth.mfa.codeLabel")}</Label>
+        <Label htmlFor="mfa-code" required>
+          {t("auth.mfa.codeLabel")}
+        </Label>
         <Input
           id="mfa-code"
           inputMode="numeric"

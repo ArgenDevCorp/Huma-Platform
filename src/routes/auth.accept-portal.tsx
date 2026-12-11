@@ -93,7 +93,9 @@ function AcceptPortal() {
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label htmlFor="first">{t("auth.fields.firstName")}</Label>
+            <Label htmlFor="first" required>
+              {t("auth.fields.firstName")}
+            </Label>
             <Input
               id="first"
               required
@@ -103,7 +105,9 @@ function AcceptPortal() {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="last">{t("auth.fields.lastName")}</Label>
+            <Label htmlFor="last" required>
+              {t("auth.fields.lastName")}
+            </Label>
             <Input
               id="last"
               required
@@ -118,7 +122,9 @@ function AcceptPortal() {
           <Input id="email" type="email" value={preview.email} readOnly disabled />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">{t("auth.fields.password")}</Label>
+          <Label htmlFor="password" required>
+            {t("auth.fields.password")}
+          </Label>
           <Input
             id="password"
             type="password"

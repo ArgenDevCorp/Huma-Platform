@@ -11,8 +11,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { useT } from "@/lib/i18n";
 import { useAgreementDays, useAgreementMutations } from "@/lib/labor-agreements/hooks";
 import type { AgreementDayRow, AgreementListItem } from "@/lib/labor-agreements/types";
@@ -82,17 +84,18 @@ export function AgreementDaysEditor({
                 key={i}
                 className="grid grid-cols-1 gap-2 rounded-md border p-2 sm:grid-cols-[9rem_1fr_9rem_auto]"
               >
-                <Input
-                  type="date"
+                <DateInput
+                  id={`agr-day-${i}`}
                   aria-label={t("laborAgreements.days.date")}
                   min={`${year}-01-01`}
                   max={`${year}-12-31`}
                   value={r.onDate}
                   disabled={disabled}
-                  onChange={(e) => set(i, { onDate: e.target.value })}
+                  onChange={(onDate) => set(i, { onDate })}
                 />
                 <Input
                   aria-label={t("laborAgreements.days.name")}
+                  aria-required
                   maxLength={120}
                   value={r.name}
                   disabled={disabled}
@@ -144,7 +147,13 @@ export function AgreementDaysEditor({
             <Button
               type="button"
               disabled={
-                disabled || rows.some((r) => !r.name.trim() || !r.onDate.startsWith(String(year)))
+                disabled ||
+                rows.some(
+                  (r) =>
+                    !r.name.trim() ||
+                    dateBoundsError(r.onDate, { min: `${year}-01-01`, max: `${year}-12-31` }) !==
+                      null,
+                )
               }
               onClick={() =>
                 saveDays.mutate(

@@ -1002,3 +1002,22 @@ Implementado en `main` con los valores por defecto (#65, #66, #76). Confirmá o 
 - Seguridad (21 bis): ¿al vincular Google o Microsoft por primera vez a una cuenta existente se
   invalidan contraseña y passkeys? ¿"Olvidé mi contraseña" borra las passkeys? Por defecto sí.
 - JIT y SAML esperan a que un cliente los pida (SAML necesita Supabase Pro).
+
+### Landing y Personas — tanda de notas "personas-landing" (2026-12-11)
+
+- **"Quiénes somos": decisión tuya, sin cambios en el código.** Hoy la sección nombra a "Tati y
+  Ailu" (solo apodos, sin apellido, rol ni foto). Recomendación: **mantener nombres**, porque en
+  un SaaS B2B chico los fundadores visibles generan confianza y encajan con "hecha por
+  personas"; lo que resta seriedad son los apodos sueltos, no los nombres. Si se dejan, pasar a
+  nombre y apellido, rol (por ejemplo "Cofundadora · People") y, si querés, foto profesional y
+  link a LinkedIn, con el mismo formato para todas las personas (también para vos, si te sumás).
+  Si preferís una marca impersonal, la alternativa es "El equipo de HUMA" con la historia en
+  primera persona del plural y sin nombres. Para cualquiera de las dos: pasame los datos reales
+  (nombres, roles, fotos, links) y el consentimiento de cada persona; no se inventa nada.
+- **Footer y pie del login:** ahora dicen "© 2026 HUMA Teams". Confirmá si el titular del
+  copyright debe ser la razón social (por ejemplo "HUMA Teams S.A.S.") cuando exista.
+- **KPI "Variación" de Personas:** muestra las dos comparaciones (contra hace un mes y contra el
+  mismo día del año anterior; "Sin datos del año anterior" si nadie había ingresado todavía).
+  Si preferís otro período (trimestre, mes calendario cerrado), avisá.
+- **Vista "Historial" de Personas:** se fusionó en "Todos" (incluye además los próximos ingresos;
+  se filtran con Estado). Los links viejos `?view=history` abren "Todos".

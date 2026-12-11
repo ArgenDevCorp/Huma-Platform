@@ -210,7 +210,7 @@ export function PublicFormEditor({
                 return (
                   <li key={question.id} className="grid gap-3 rounded-md border p-3">
                     <div className="grid gap-1.5">
-                      <Label htmlFor={`${id}-label`}>
+                      <Label htmlFor={`${id}-label`} required>
                         {t("ats.publicForm.question", { number: String(index + 1) })}
                       </Label>
                       <Input
@@ -255,7 +255,9 @@ export function PublicFormEditor({
                     </div>
                     {question.type === "single_choice" && (
                       <div className="grid gap-1.5">
-                        <Label htmlFor={`${id}-options`}>{t("ats.publicForm.options")}</Label>
+                        <Label htmlFor={`${id}-options`} required>
+                          {t("ats.publicForm.options")}
+                        </Label>
                         <Textarea
                           id={`${id}-options`}
                           required
@@ -377,7 +379,9 @@ export function PublicFormEditor({
               </div>
             </fieldset>
             <div className="grid gap-1.5">
-              <Label htmlFor={`${prefix}-privacy`}>{t("ats.publicForm.privacy")}</Label>
+              <Label htmlFor={`${prefix}-privacy`} required>
+                {t("ats.publicForm.privacy")}
+              </Label>
               <Textarea
                 id={`${prefix}-privacy`}
                 required

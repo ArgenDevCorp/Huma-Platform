@@ -8,7 +8,9 @@ import { toast } from "sonner";
 import { formatDay } from "@/components/absence-requests/request-bits";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -259,32 +261,24 @@ function DelegationsCard({ orgId, canEdit }: { orgId: string; canEdit: boolean }
             </select>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="absdel-from">{t("absenceRequests.team.startsOn")}</Label>
-            <Input
-              id="absdel-from"
-              type="date"
-              value={startsOn}
-              onChange={(e) => setStartsOn(e.target.value)}
-            />
+            <Label htmlFor="absdel-from" required>
+              {t("absenceRequests.team.startsOn")}
+            </Label>
+            <DateInput id="absdel-from" value={startsOn} onChange={setStartsOn} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="absdel-to">{t("absenceRequests.team.endsOn")}</Label>
-            <Input
-              id="absdel-to"
-              type="date"
-              min={startsOn}
-              value={endsOn}
-              onChange={(e) => setEndsOn(e.target.value)}
-            />
+            <Label htmlFor="absdel-to" required>
+              {t("absenceRequests.team.endsOn")}
+            </Label>
+            <DateInput id="absdel-to" min={startsOn || null} value={endsOn} onChange={setEndsOn} />
           </div>
           <div className="sm:col-span-2">
             <Button
               disabled={
                 !delegator ||
                 !delegate ||
-                !startsOn ||
-                !endsOn ||
-                endsOn < startsOn ||
+                dateBoundsError(startsOn) !== null ||
+                dateBoundsError(endsOn, { min: startsOn }) !== null ||
                 add.isPending
               }
               onClick={() => void onAdd()}

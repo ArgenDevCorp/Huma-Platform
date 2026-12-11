@@ -164,7 +164,9 @@ function VoidCompensationDialog({
           <DialogDescription>{t("jobHistory.voidDescription")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-1">
-          <Label htmlFor="comp-void-reason">{t("compensation.void.reason")}</Label>
+          <Label htmlFor="comp-void-reason" required>
+            {t("compensation.void.reason")}
+          </Label>
           <Textarea
             id="comp-void-reason"
             maxLength={200}
