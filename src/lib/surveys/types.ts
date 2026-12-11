@@ -117,9 +117,37 @@ export type SurveySettings = {
   lifecycleExitEnabled: boolean;
 };
 
-export type AnalyticsGoals = { favorabilityTarget: number; enpsTarget: number };
+/** Every Analytics goal of the organization (`analytics_goals`, OPS-12). */
+export type AnalyticsGoals = {
+  favorabilityTarget: number;
+  enpsTarget: number;
+  /** Maximum annualized turnover (%). */
+  turnoverTarget: number;
+  /** Maximum exits before 6 months, as % of exits. */
+  earlyExitTarget: number;
+  /** Minimum onboarding completion (%). */
+  onboardingTarget: number;
+  /** Estimated cost of replacing a person (USD). */
+  costPerExit: number;
+};
 
-export const DEFAULT_ANALYTICS_GOALS: AnalyticsGoals = { favorabilityTarget: 70, enpsTarget: 20 };
+/** The suggested values (also the column defaults of `analytics_goals`). */
+export const DEFAULT_ANALYTICS_GOALS: AnalyticsGoals = {
+  favorabilityTarget: 70,
+  enpsTarget: 20,
+  turnoverTarget: 12,
+  earlyExitTarget: 25,
+  onboardingTarget: 90,
+  costPerExit: 6000,
+};
+
+/** An archived company template (OPS-06: "Archivadas" with Restaurar). */
+export type ArchivedSurveyTemplate = {
+  id: string;
+  categoryKey: CategoryKey;
+  name: string;
+  archivedAt: string;
+};
 
 export const SURVEY_ERROR_STATUS = {
   unauthenticated: 401,

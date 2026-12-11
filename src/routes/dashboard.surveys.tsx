@@ -12,10 +12,9 @@ import { SurveyReport } from "@/components/survey-report";
 import { useActiveOrg, useModuleAccess, useOrgToday } from "@/lib/people/hooks";
 import { clearLegacySurveyStorage } from "@/lib/legacy-storage";
 import {
-  useSaveSurveySettings,
+  useArchivedSurveyTemplates,
   useSurveyCampaignMutations,
   useSurveyCampaigns,
-  useSurveySettings,
   useSurveyTemplateMutations,
   useSurveyTemplates,
 } from "@/lib/surveys/hooks";
@@ -32,7 +31,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -61,6 +60,7 @@ import {
   TrendingUp,
   Pencil,
   Archive,
+  ArchiveRestore,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { translate, useT, type TranslateVars } from "@/lib/i18n";
@@ -214,44 +214,80 @@ function CategoryAccordion({
   );
 }
 
-function LifecycleSettings({ canEdit }: { canEdit: boolean }) {
-  const { t } = useT();
-  const settings = useSurveySettings();
-  const save = useSaveSurveySettings();
-  if (!settings.data) return null;
-  const rows = [
-    {
-      key: "lifecycleOnboardingEnabled" as const,
-      label: "surveyReport.screen.lifecycle.onboarding",
-    },
-    { key: "lifecycleExitEnabled" as const, label: "surveyReport.screen.lifecycle.exit" },
-  ];
+/**
+ * OPS-06: archived company templates, folded by default, with "Restaurar" (surveys:edit; the
+ * server checks again). Loaded only when opened.
+ */
+function ArchivedTemplates() {
+  const { t, lang } = useT();
+  const [open, setOpen] = useState(false);
+  const archived = useArchivedSurveyTemplates(open);
+  const { restore } = useSurveyTemplateMutations();
   return (
-    <Card className="space-y-3 p-4">
-      <div>
-        <p className="text-sm font-semibold">{t("surveyReport.screen.lifecycle.title")}</p>
-        <p className="text-xs text-muted-foreground">{t("surveyReport.screen.lifecycle.hint")}</p>
-      </div>
-      <div className="flex flex-wrap gap-6">
-        {rows.map((r) => (
-          <label key={r.key} className="flex items-center gap-2 text-sm">
-            <Switch
-              checked={settings.data[r.key]}
-              disabled={!canEdit || save.isPending}
-              onCheckedChange={(v) =>
-                save.mutate(
-                  { [r.key]: v },
-                  {
-                    onSuccess: () => toast.success(t("surveyReport.screen.lifecycle.saved")),
-                    onError: (e) => toast.error(errorText(e)),
-                  },
-                )
-              }
-            />
-            {t(r.label)}
-          </label>
-        ))}
-      </div>
+    <Card className="overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
+      >
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <Archive className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          {t("surveyReport.screen.templates.archivedTitle")}
+        </span>
+        {open ? (
+          <ChevronUp className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        )}
+      </button>
+      {open && (
+        <div className="border-t px-5 py-4">
+          {archived.isPending ? (
+            <p className="text-sm text-muted-foreground">{t("surveyReport.screen.loading")}</p>
+          ) : archived.isError ? (
+            <p className="text-sm text-destructive">{t("surveyReport.screen.loadFailed")}</p>
+          ) : archived.data.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("surveyReport.screen.templates.archivedEmpty")}
+            </p>
+          ) : (
+            <ul className="divide-y">
+              {archived.data.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium [overflow-wrap:anywhere]">{a.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {t(categoryLabelKey(a.categoryKey))} ·{" "}
+                      {t("surveyReport.screen.templates.archivedOn", {
+                        date: fmtDate(a.archivedAt, lang),
+                      })}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    disabled={restore.isPending}
+                    onClick={() =>
+                      restore.mutate(a.id, {
+                        onSuccess: () =>
+                          toast.success(
+                            t("surveyReport.screen.templates.restored", { name: a.name }),
+                          ),
+                        onError: (e) => toast.error(errorText(e)),
+                      })
+                    }
+                  >
+                    <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("surveyReport.screen.templates.restore")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
@@ -574,20 +610,24 @@ function Surveys() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle>{tr("surveys.pageTitle")}</PageTitle>
-        {canEdit && (
-          <Button
-            className="gap-1.5"
-            onClick={() =>
-              setDialog({
-                mode: "create",
-                categoryKey:
-                  openCat && openCat !== "lifecycle" ? (openCat as CategoryKey) : "pulse",
-              })
-            }
-          >
-            <Plus className="h-4 w-4" /> {tr("surveys.createSurvey")}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* OPS-11: the automatic surveys live in Ajustes → Encuestas (surveys:edit). */}
+          <ModuleSettingsButton group="surveys" />
+          {canEdit && (
+            <Button
+              className="gap-1.5"
+              onClick={() =>
+                setDialog({
+                  mode: "create",
+                  categoryKey:
+                    openCat && openCat !== "lifecycle" ? (openCat as CategoryKey) : "pulse",
+                })
+              }
+            >
+              <Plus className="h-4 w-4" /> {tr("surveys.createSurvey")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Tabs */}
@@ -645,6 +685,7 @@ function Surveys() {
                 canEdit={canEdit}
               />
             ))}
+          {templatesQ.data && canEdit && <ArchivedTemplates />}
         </div>
       )}
 
@@ -687,8 +728,6 @@ function Surveys() {
               />
             </div>
           </Card>
-
-          <LifecycleSettings canEdit={canEdit} />
 
           {campaignsQ.isPending && (
             <Card className="p-6 text-center text-sm text-muted-foreground">

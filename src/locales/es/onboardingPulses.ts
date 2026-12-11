@@ -71,6 +71,8 @@ export default {
       "Quien tenga edición de Onboarding ve las respuestas, incluidas las que hablan de su líder o de su buddy. No se la des a líderes de equipo.",
     helpByMail:
       "Los pedidos de ayuda llegan por mail solo a quienes se suscriban desde el panel de salud del onboarding.",
+    surveyLinkHint: "La encuesta anónima del primer mes se prende o se apaga aparte:",
+    surveyLink: "Ajustes → Encuestas",
     enabledHint: "Al encender, solo salen check-ins con fecha desde hoy (sin envíos atrasados).",
     offsetsPlaceholder: "Ej.: 7, 30, 90",
     offsetsHint:

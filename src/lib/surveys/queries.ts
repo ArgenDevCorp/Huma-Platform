@@ -5,6 +5,7 @@ import {
   getSurveyParticipationFn,
   getSurveyResultsFn,
   getSurveySettingsFn,
+  listArchivedSurveyTemplatesFn,
   listSurveyCampaignsFn,
   listSurveyTemplatesFn,
 } from "@/lib/surveys.functions";
@@ -15,6 +16,7 @@ type Lang = "es" | "en";
 export const surveyKeys = {
   all: (orgId: string) => ["surveys", orgId] as const,
   templates: (orgId: string, lang: Lang) => ["surveys", orgId, "templates", lang] as const,
+  archivedTemplates: (orgId: string) => ["surveys", orgId, "archived-templates"] as const,
   campaigns: (orgId: string) => ["surveys", orgId, "campaigns"] as const,
   participation: (orgId: string, campaignId: string, cut: SurveyCut) =>
     ["surveys", orgId, "participation", campaignId, cut] as const,
@@ -28,6 +30,12 @@ export const surveyTemplatesQueryOptions = (orgId: string, lang: Lang) =>
   queryOptions({
     queryKey: surveyKeys.templates(orgId, lang),
     queryFn: () => listSurveyTemplatesFn({ data: { lang } }),
+  });
+
+export const archivedSurveyTemplatesQueryOptions = (orgId: string) =>
+  queryOptions({
+    queryKey: surveyKeys.archivedTemplates(orgId),
+    queryFn: () => listArchivedSurveyTemplatesFn(),
   });
 
 export const surveyCampaignsQueryOptions = (orgId: string) =>

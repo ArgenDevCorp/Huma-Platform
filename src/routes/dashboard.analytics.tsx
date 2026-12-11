@@ -11,11 +11,16 @@ import { buildAnalyticsModel, type AnalyticsModel } from "@/lib/analytics/people
 import { useAnalyticsPeople } from "@/lib/analytics/hooks";
 import {
   DEFAULT_GOALS,
+  GOAL_RANGES,
   buildAlerts,
   climateSummaryOf,
   climateVsTurnover,
   goalStatus,
+  goalsDraftOf,
+  goalsToServer,
   goalsWithClimate,
+  parseGoalsDraft,
+  type GoalsDraft,
   turnoverCost,
   type Direction,
   type Goals,
@@ -489,19 +494,16 @@ function Analytics() {
   const show = (id: string) => section === "all" || TAB_OF[id] === section;
 
   // ---------- Goals, alerts and cost ----------
-  // Favorability and eNPS goals live in `analytics_goals`; the rest use the suggested values.
+  // Every goal and the cost per exit live in `analytics_goals` (OPS-12).
   const goals = goalsWithClimate(climate);
-  const saveGoals = (g: { fav: number; enps: number }) => {
-    setGoalsMutation.mutate(
-      { favorabilityTarget: g.fav, enpsTarget: g.enps },
-      {
-        onSuccess: () => {
-          setGoalsOpen(false);
-          toast.success(t("analytics.climateLive.goalsSaved"));
-        },
-        onError: () => toast.error(t("analytics.climateLive.goalsError")),
+  const saveGoals = (g: Goals) => {
+    setGoalsMutation.mutate(goalsToServer(g), {
+      onSuccess: () => {
+        setGoalsOpen(false);
+        toast.success(t("analytics.goals.updated"));
       },
-    );
+      onError: () => toast.error(t("analytics.climateLive.goalsError")),
+    });
   };
   const climateSummary = canSeeClimate ? climateSummaryOf(climate) : null;
   const goalRows = goalStatus(a, climateSummary, goals);
@@ -981,9 +983,19 @@ function Analytics() {
             <div>
               <p className="text-xs text-muted-foreground">{t("analytics.cost.total")}</p>
               <p className="mt-1 font-display text-4xl font-extrabold">{usd(cost.total)}</p>
-              {/* Cost per exit is a suggested value until it is stored per organization. */}
-              <p className="mt-1 text-xs font-medium text-muted-foreground">
+              {/* Cost per exit of the organization (`analytics_goals`, OPS-12). */}
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-medium text-muted-foreground">
                 {t("analytics.cost.assumptionReadOnly", { cost: usd(goals.costPerExit) })}
+                {canEdit && (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0 text-xs"
+                    onClick={() => setGoalsOpen(true)}
+                  >
+                    {t("analytics.cost.editAssumption")}
+                  </Button>
+                )}
               </p>
             </div>
             {[
@@ -1954,8 +1966,25 @@ function DownloadDialog({
 }
 
 // ---------- Goals ----------
-type ClimateGoals = { fav: number; enps: number };
-/** Climate goals of the organization (`analytics_goals`); validated again on the server. */
+/** Every goal and the cost per exit of the organization (`analytics_goals`, OPS-12). */
+const GOAL_FIELDS: { key: keyof Goals; label: string; hint: string }[] = [
+  {
+    key: "turnover",
+    label: "analytics.goalsDialog.turnover",
+    hint: "analytics.goalsDialog.turnoverHint",
+  },
+  { key: "early", label: "analytics.goalsDialog.early", hint: "analytics.goalsDialog.earlyHint" },
+  { key: "onb", label: "analytics.goalsDialog.onb", hint: "analytics.goalsDialog.onbHint" },
+  { key: "fav", label: "analytics.goalsDialog.fav", hint: "analytics.goalsDialog.favHint" },
+  { key: "enps", label: "analytics.goalsDialog.enps", hint: "analytics.goalsDialog.enpsHint" },
+  {
+    key: "costPerExit",
+    label: "analytics.goalsDialog.cost",
+    hint: "analytics.goalsDialog.costHint",
+  },
+];
+
+/** Validated again by the server function and `set_analytics_goals`. */
 function GoalsDialog({
   open,
   onOpenChange,
@@ -1966,89 +1995,60 @@ function GoalsDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   goals: Goals;
-  onSave: (g: ClimateGoals) => void;
+  onSave: (g: Goals) => void;
   saving: boolean;
 }) {
   const { t } = useT();
-  const [draft, setDraft] = useState<{ fav: string; enps: string }>({
-    fav: String(goals.fav),
-    enps: String(goals.enps),
-  });
+  const [draft, setDraft] = useState<GoalsDraft>(() => goalsDraftOf(goals));
   useEffect(() => {
-    if (open) setDraft({ fav: String(goals.fav), enps: String(goals.enps) });
-  }, [open, goals.fav, goals.enps]);
-  const fav = Number(draft.fav);
-  const enps = Number(draft.enps);
-  const valid =
-    draft.fav.trim() !== "" &&
-    draft.enps.trim() !== "" &&
-    Number.isInteger(fav) &&
-    Number.isInteger(enps) &&
-    fav >= 0 &&
-    fav <= 100 &&
-    enps >= -100 &&
-    enps <= 100;
-  const fields: { key: keyof ClimateGoals; label: string; hint: string; min: number }[] = [
-    {
-      key: "fav",
-      label: t("analytics.goalsDialog.fav"),
-      hint: t("analytics.goalsDialog.favHint"),
-      min: 0,
-    },
-    {
-      key: "enps",
-      label: t("analytics.goalsDialog.enps"),
-      hint: t("analytics.goalsDialog.enpsHint"),
-      min: -100,
-    },
-  ];
+    if (open) setDraft(goalsDraftOf(goals));
+    // Only when it opens: a refetch while typing must not wipe the draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const parsed = parseGoalsDraft(draft);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("analytics.goalsDialog.title")}</DialogTitle>
-          <DialogDescription>{t("analytics.climateLive.goalsDialogDescription")}</DialogDescription>
+          <DialogDescription>{t("analytics.goalsDialog.description")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          {fields.map((fl) => (
+          {GOAL_FIELDS.map((fl) => (
             <div key={fl.key} className="grid gap-1 sm:grid-cols-[1fr_120px] sm:items-center">
               <div>
                 <Label htmlFor={`goal-${fl.key}`} className="text-sm">
-                  {fl.label}
+                  {t(fl.label)}
                 </Label>
-                <p className="text-xs text-muted-foreground">{fl.hint}</p>
+                <p className="text-xs text-muted-foreground">{t(fl.hint)}</p>
               </div>
               <Input
                 id={`goal-${fl.key}`}
                 type="number"
-                step={1}
-                min={fl.min}
-                max={100}
+                inputMode="numeric"
+                step={fl.key === "costPerExit" ? 100 : 1}
+                min={GOAL_RANGES[fl.key].min}
+                max={GOAL_RANGES[fl.key].max}
                 value={draft[fl.key]}
                 onChange={(e) => setDraft({ ...draft, [fl.key]: e.target.value })}
               />
             </div>
           ))}
-          {!valid && (
+          {!parsed && (
             <p role="alert" className="text-xs text-destructive">
               {t("analytics.climateLive.goalsInvalid")}
             </p>
           )}
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
-          <Button
-            variant="ghost"
-            onClick={() =>
-              setDraft({ fav: String(DEFAULT_GOALS.fav), enps: String(DEFAULT_GOALS.enps) })
-            }
-          >
+          <Button variant="ghost" onClick={() => setDraft(goalsDraftOf(DEFAULT_GOALS))}>
             {t("analytics.goalsDialog.reset")}
           </Button>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("common.cancel")}
             </Button>
-            <Button disabled={!valid || saving} onClick={() => onSave({ fav, enps })}>
+            <Button disabled={!parsed || saving} onClick={() => parsed && onSave(parsed)}>
               {t("common.save")}
             </Button>
           </div>

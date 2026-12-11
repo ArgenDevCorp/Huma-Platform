@@ -120,6 +120,10 @@ export const surveySettingsPatch = z
 export const analyticsGoalsInput = z.object({
   favorabilityTarget: z.number().int().min(0).max(100),
   enpsTarget: z.number().int().min(-100).max(100),
+  turnoverTarget: z.number().int().min(0).max(100),
+  earlyExitTarget: z.number().int().min(0).max(100),
+  onboardingTarget: z.number().int().min(0).max(100),
+  costPerExit: z.number().int().min(0).max(10_000_000),
 });
 
 /** Public inputs: anything that is not a 43-char token is answered `invalid` without a lookup. */

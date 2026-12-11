@@ -194,8 +194,14 @@ export default {
   screen: {
     loading: "Loading…",
     loadFailed: "Survey information could not be loaded.",
+    retry: "Retry",
     templates: {
       humaBadge: "HUMA template",
+      archivedTitle: "Archived templates",
+      archivedEmpty: "There are no archived templates.",
+      archivedOn: "archived on {date}",
+      restore: "Restore",
+      restored: "Template “{name}” restored",
       customBadge: "Company template",
       copyBadge: "Edited copy",
       empty: "There are no templates in this category.",
@@ -301,9 +307,13 @@ export default {
     },
     lifecycle: {
       title: "Automatic lifecycle surveys",
-      hint: "First month: invites each new hire after 30 days. Exit: invites each person when their exit starts. Results by closed quarter, with the same minimum of 5.",
+      hint: "They are sent on their own, without launching a campaign. Each one is turned on or off for the whole company.",
       onboarding: "First-month survey",
+      onboardingHint:
+        "Invites each new hire after 30 days. It is anonymous: results by closed quarter, with at least 5 answers.",
       exit: "Exit survey",
+      exitHint:
+        "Invites each person when their exit starts. It is anonymous: results by closed quarter, with at least 5 answers.",
       saved: "Preference saved",
     },
     // DRAFT_LEGAL: pending legal review (B5).
