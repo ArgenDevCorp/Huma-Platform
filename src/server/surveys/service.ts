@@ -25,6 +25,7 @@ import {
   type AggregatedResults,
   type AnalyticsClimate,
   type AnalyticsGoals,
+  type ArchivedSurveyTemplate,
   type CategoryKey,
   type SurveyAudience,
   type SurveyCampaignItem,
@@ -188,6 +189,21 @@ export async function listTemplates(ctx: Ctx, lang: Lang): Promise<SurveyTemplat
     if ((await ensureLifecycleTemplates(ctx, have)) > 0) return listTemplates(ctx, lang);
   }
   const copied = new Set(rows.map((r) => r.huma_key).filter(Boolean));
+  // A catalog entry whose company copy is archived points to it, so editing or using the entry
+  // asks first: restore the company's version or replace it with HUMA's (never silently).
+  const archivedCopies = new Map<string, string>();
+  if (meets(ctx.access, ["surveys"], "edit")) {
+    const { data: archived, error: archivedError } = await ctx.db
+      .from("survey_templates")
+      .select("id, huma_key")
+      .eq("organization_id", ctx.orgId)
+      .not("archived_at", "is", null)
+      .not("huma_key", "is", null);
+    if (archivedError) failSurvey(archivedError, "list_templates");
+    for (const r of (archived ?? []) as { id: string; huma_key: string }[]) {
+      archivedCopies.set(r.huma_key, r.id);
+    }
+  }
   const own: SurveyTemplateItem[] = rows.map((r) => ({
     id: r.id,
     source: r.source,
@@ -209,6 +225,7 @@ export async function listTemplates(ctx: Ctx, lang: Lang): Promise<SurveyTemplat
       description: c.description,
       questions: c.questions,
       updatedAt: null,
+      archivedCopyId: archivedCopies.get(c.humaKey) ?? null,
     }));
   return [...own, ...catalog];
 }
@@ -249,6 +266,31 @@ export async function copyHumaTemplate(ctx: Ctx, humaKey: string): Promise<{ id:
 
 export async function archiveTemplate(ctx: Ctx, id: string): Promise<{ ok: true }> {
   await rpc(ctx, "archive_survey_template", { p_org: ctx.orgId, p_id: id, p_ip: ctx.ip });
+  return { ok: true };
+}
+
+/** OPS-06: archived company templates, newest archive first ("Archivadas" in Encuestas). */
+export async function listArchivedTemplates(ctx: Ctx): Promise<ArchivedSurveyTemplate[]> {
+  const { data, error } = await ctx.db
+    .from("survey_templates")
+    .select("id, category_key, name, archived_at")
+    .eq("organization_id", ctx.orgId)
+    .not("archived_at", "is", null)
+    .order("archived_at", { ascending: false })
+    .limit(200);
+  if (error) failSurvey(error, "list_archived_templates");
+  return (
+    (data ?? []) as { id: string; category_key: CategoryKey; name: string; archived_at: string }[]
+  ).map((r) => ({
+    id: r.id,
+    categoryKey: r.category_key,
+    name: r.name,
+    archivedAt: r.archived_at,
+  }));
+}
+
+export async function restoreTemplate(ctx: Ctx, id: string): Promise<{ ok: true }> {
+  await rpc(ctx, "restore_survey_template", { p_org: ctx.orgId, p_id: id, p_ip: ctx.ip });
   return { ok: true };
 }
 
@@ -686,24 +728,49 @@ export async function saveSettings(
   return getSettings(ctx);
 }
 
+type GoalsRow = {
+  favorability_target: number;
+  enps_target: number;
+  turnover_target: number;
+  early_exit_target: number;
+  onboarding_target: number;
+  cost_per_exit: number;
+};
+
+/** OPS-12: every goal and the cost per exit; no row = the suggested values. */
 export async function getAnalyticsGoals(ctx: Ctx): Promise<AnalyticsGoals> {
   const { data, error } = await ctx.db
     .from("analytics_goals")
-    .select("favorability_target, enps_target")
+    .select(
+      "favorability_target, enps_target, turnover_target, early_exit_target, onboarding_target, cost_per_exit",
+    )
     .eq("organization_id", ctx.orgId)
     .maybeSingle();
   if (error) failSurvey(error, "get_goals");
-  const row = data as { favorability_target: number; enps_target: number } | null;
+  const row = data as GoalsRow | null;
   return row
-    ? { favorabilityTarget: row.favorability_target, enpsTarget: row.enps_target }
+    ? {
+        favorabilityTarget: row.favorability_target,
+        enpsTarget: row.enps_target,
+        turnoverTarget: row.turnover_target,
+        earlyExitTarget: row.early_exit_target,
+        onboardingTarget: row.onboarding_target,
+        costPerExit: row.cost_per_exit,
+      }
     : { ...DEFAULT_ANALYTICS_GOALS };
 }
 
 export async function setAnalyticsGoals(ctx: Ctx, goals: AnalyticsGoals): Promise<AnalyticsGoals> {
   await rpc(ctx, "set_analytics_goals", {
     p_org: ctx.orgId,
-    p_favorability: goals.favorabilityTarget,
-    p_enps: goals.enpsTarget,
+    p_goals: {
+      favorability: goals.favorabilityTarget,
+      enps: goals.enpsTarget,
+      turnover: goals.turnoverTarget,
+      earlyExit: goals.earlyExitTarget,
+      onboarding: goals.onboardingTarget,
+      costPerExit: goals.costPerExit,
+    },
     p_ip: ctx.ip,
   });
   return getAnalyticsGoals(ctx);
@@ -714,8 +781,7 @@ export async function setAnalyticsGoals(ctx: Ctx, goals: AnalyticsGoals): Promis
  * `surveys:view` the block answers `forbidden_surveys` (not 403) so the rest still renders.
  */
 export async function getAnalyticsClimate(ctx: Ctx, lang: Lang): Promise<AnalyticsClimate> {
-  const goals = await getAnalyticsGoals(ctx);
-  if (!meets(ctx.access, ["surveys"], "view")) return { status: "forbidden_surveys", goals };
+  if (!meets(ctx.access, ["surveys"], "view")) return { status: "forbidden_surveys" };
   const { data, error } = await ctx.db
     .from("survey_campaigns")
     .select("id, name, kind, category_key, template_id, status, questions, closed_at, opens_at")
@@ -728,13 +794,12 @@ export async function getAnalyticsClimate(ctx: Ctx, lang: Lang): Promise<Analyti
     .limit(1);
   if (error) failSurvey(error, "climate_campaign");
   const campaign = ((data ?? []) as CampaignRow[])[0];
-  if (!campaign) return { status: "none", goals };
+  if (!campaign) return { status: "none" };
   const current = await results(ctx, campaign.id, "department", null);
-  if (current.status !== "ok") return { status: "none", goals };
+  if (current.status !== "ok") return { status: "none" };
   const labels = await groupLabels(ctx, "department", resultKeys(current), lang);
   return {
     status: "ok",
-    goals,
     campaign: { id: campaign.id, name: campaign.name, closedAt: campaign.closed_at },
     summary: climateFromAggregated(current, parseQuestions(campaign.questions), labels),
   };

@@ -55,6 +55,14 @@ export default {
     peopleWithPerms: "People with permissions",
     planBilling: "Plan and billing",
     externalAdmins: "External administrators",
+    orgSecurity: "Organization security",
+  },
+  orgSecurity: {
+    description:
+      "How owners and administrators sign in: two-step verification and corporate sign-in (SSO).",
+    ownerOnly: "Only the company owner can change it.",
+    enableOwnMfa: "Turn it on in My account.",
+    loadError: "We couldn't load the two-step verification status.",
   },
   planSummary:
     "<b>{plan}</b> plan: {admins} of {max} administrators · {collabs} people with permissions (unlimited leads).",

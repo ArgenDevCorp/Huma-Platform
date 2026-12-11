@@ -28,6 +28,8 @@ export default {
   actions: {
     edit: "Edit",
     days: "Union days",
+    view: "View agreement",
+    viewDays: "View union days",
     archive: "Archive",
     restore: "Restore",
     assign: "Assign to people",
@@ -36,6 +38,7 @@ export default {
   },
   editor: {
     title: "Edit agreement",
+    titleView: "Agreement (read only)",
     name: "Name",
     code: "Code",
     notes: "Notes (source and articles)",
@@ -87,6 +90,7 @@ export default {
   },
   days: {
     title: "Union days",
+    titleView: "Union days (read only)",
     year: "Year",
     proposed: "Proposed by the template: confirm or fix them (they move by agreement).",
     date: "Date",

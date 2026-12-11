@@ -104,7 +104,9 @@ export function AgreementEditor({
     <Dialog open={agreement !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("laborAgreements.editor.title")}</DialogTitle>
+          <DialogTitle>
+            {t(canEdit ? "laborAgreements.editor.title" : "laborAgreements.editor.titleView")}
+          </DialogTitle>
           <DialogDescription>{agreement?.name}</DialogDescription>
         </DialogHeader>
         {rules && (

@@ -1,17 +1,19 @@
 /**
- * Which sidebar items a person sees. Shared by the shell and "Personalizar menú" (Preferencias),
+ * Which sidebar items a person sees. Shared by the shell and "Personalizar menú" (Mi cuenta),
  * so the menu preferences never list an item the sidebar does not show. Pure.
  */
 import { canFollowLink } from "@/lib/module-links";
 import type { ModuleAccess } from "@/lib/people/types";
+import { settingsNavVisible } from "@/lib/settings/groups";
 
 /**
- * Menu visibility (B9 T5): Inicio and Ajustes always (its Preferencias group is for everyone;
- * the other groups check access themselves), Administración only for owner/admin, every other module
- * unless its access is `none`. Only hides links: the server functions enforce access.
+ * Menu visibility (B9 T5): Inicio always; Ajustes when the person sees one of its groups (the
+ * personal preferences moved to "Mi cuenta", PL-08); Administración only for owner/admin, every
+ * other module unless its access is `none`. Only hides links: the server functions enforce access.
  */
 export function isNavVisible(id: string, access: ModuleAccess, isOrgAdmin: boolean): boolean {
-  if (id === "overview" || id === "settings") return true;
+  if (id === "overview") return true;
+  if (id === "settings") return settingsNavVisible(access, isOrgAdmin);
   if (id === "admin") return isOrgAdmin;
   if (id === "org-chart") return canFollowLink(access, "/dashboard/org-chart");
   if (id === "people") return canFollowLink(access, "/dashboard/people");

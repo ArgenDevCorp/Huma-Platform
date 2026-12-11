@@ -113,6 +113,9 @@ export default {
     met: "Met",
     notMet: "Not met",
     updated: "Goals updated",
+    loading: "Loading the goals…",
+    loadError: "We couldn't load the company's goals or cost per exit.",
+    retry: "Try again",
   },
   alerts: {
     turnover: "Annualized turnover is {value}%, above the {goal}% goal.",
@@ -187,7 +190,7 @@ export default {
   cost: {
     title: "Cost of turnover",
     total: "Estimated cost of exits in the period",
-    assumption: "Assumption: {cost} per replacement · edit",
+    editAssumption: "Edit assumption",
     assumptionReadOnly: "Assumption: {cost} per replacement",
     resignations: "Resignations",
     resignationsHint: "{count} voluntary exits",
@@ -331,7 +334,8 @@ export default {
   },
   goalsDialog: {
     title: "Goals and assumptions",
-    description: "Used for alerts, the status of each indicator and the cost of turnover.",
+    description:
+      "They apply to the whole company: they drive the alerts, the status of each indicator and the turnover cost.",
     turnover: "Maximum annualized turnover (%)",
     turnoverHint: "Exits / average headcount, scaled to 12 months.",
     early: "Exits before 6 months, maximum (% of exits)",
@@ -367,10 +371,8 @@ export default {
     forbidden: "You need view access to Surveys to see climate.",
     loading: "Loading climate results…",
     error: "We could not load the climate results.",
-    goalsSaved: "Climate goals saved",
     goalsError: "We could not save the goals.",
-    goalsInvalid: "Favorability goes from 0 to 100 and eNPS from −100 to +100.",
-    goalsDialogDescription:
-      "The company's climate goals: used for alerts and the status of each indicator. The other goals use the suggested values.",
+    goalsInvalid:
+      "Check the values: percentages go from 0 to 100, eNPS from −100 to +100 and the cost is a whole amount in dollars.",
   },
 };

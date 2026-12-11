@@ -48,7 +48,9 @@ export function AgreementDaysEditor({
     <Dialog open={agreement !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("laborAgreements.days.title")}</DialogTitle>
+          <DialogTitle>
+            {t(canEdit ? "laborAgreements.days.title" : "laborAgreements.days.titleView")}
+          </DialogTitle>
           <DialogDescription>{agreement?.name}</DialogDescription>
         </DialogHeader>
         <div className="max-w-[8rem] space-y-1.5">

@@ -426,12 +426,12 @@ select is(pg_temp.audits('survey_settings.updated'), 1, 'settings change is audi
 
 -- Analytics goals: analytics:edit only.
 select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
-select throws_ok($$select public.set_analytics_goals('10000000-0000-0000-0000-000000000001', 80, 30)$$,
+select throws_ok($$select public.set_analytics_goals('10000000-0000-0000-0000-000000000001', '{"favorability": 80, "enps": 30, "turnover": 12, "earlyExit": 25, "onboarding": 90, "costPerExit": 6000}')$$,
   '42501', null, 'surveys:edit cannot set analytics goals');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a5');
-select throws_ok($$select public.set_analytics_goals('10000000-0000-0000-0000-000000000001', 101, 30)$$,
+select throws_ok($$select public.set_analytics_goals('10000000-0000-0000-0000-000000000001', '{"favorability": 101, "enps": 30, "turnover": 12, "earlyExit": 25, "onboarding": 90, "costPerExit": 6000}')$$,
   '22023', null, 'out-of-range goal is rejected');
-select lives_ok($$select public.set_analytics_goals('10000000-0000-0000-0000-000000000001', 80, -10)$$,
+select lives_ok($$select public.set_analytics_goals('10000000-0000-0000-0000-000000000001', '{"favorability": 80, "enps": -10, "turnover": 12, "earlyExit": 25, "onboarding": 90, "costPerExit": 6000}')$$,
   'analytics:edit sets goals');
 select is((select favorability_target::int * 1000 + enps_target from public.analytics_goals
            where organization_id = '10000000-0000-0000-0000-000000000001'), 79990, 'goals stored (80 / -10)');

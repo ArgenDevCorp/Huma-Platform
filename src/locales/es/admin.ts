@@ -55,6 +55,14 @@ export default {
     peopleWithPerms: "Personas con permisos",
     planBilling: "Plan y facturación",
     externalAdmins: "Administradores externos",
+    orgSecurity: "Seguridad de la organización",
+  },
+  orgSecurity: {
+    description:
+      "Cómo ingresan los propietarios y administradores: verificación en dos pasos e ingreso con la cuenta corporativa (SSO).",
+    ownerOnly: "Solo el propietario de la empresa puede cambiarla.",
+    enableOwnMfa: "Activala en Mi cuenta.",
+    loadError: "No pudimos cargar el estado de la verificación en dos pasos.",
   },
   planSummary:
     "Plan <b>{plan}</b>: {admins} de {max} administradores · {collabs} personas con permisos (líderes ilimitados).",
@@ -171,7 +179,7 @@ export default {
     title: "Usuarios e invitaciones",
     subtitle: "Miembros reales de la organización y sus invitaciones pendientes.",
     unavailable:
-      "Iniciá sesión como dueño o administrador de una organización para gestionar usuarios.",
+      "Iniciá sesión como propietario o administrador de una organización para gestionar usuarios.",
     loadError: "No pudimos cargar los usuarios. Probá de nuevo.",
     colName: "Nombre",
     colEmail: "Correo",
@@ -195,10 +203,10 @@ export default {
     linkReady: "Enlace de invitación para {email}",
     copy: "Copiar enlace",
     copied: "Enlace copiado",
-    roles: { owner: "Dueño", admin: "Administrador", leader: "Líder", member: "Miembro" },
+    roles: { owner: "Propietario", admin: "Administrador", leader: "Líder", member: "Miembro" },
     colAccess: "Acceso",
     fullAccess: "Acceso total",
-    fullAccessHint: "Dueños y administradores tienen acceso total a todos los módulos.",
+    fullAccessHint: "Propietarios y administradores tienen acceso total a todos los módulos.",
     initialPerms: "Permisos iniciales",
     initialPermsHint: "Se aplican cuando la persona acepta la invitación.",
     preset: "Perfil de permisos",

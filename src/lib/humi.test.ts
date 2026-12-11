@@ -26,6 +26,24 @@ describe("Humi menu", () => {
     expect(r.links).toEqual([{ label: "Ir a Documentos", to: "/dashboard/documents" }]);
   });
 
+  it("sends Ajustes to Ajustes and the personal preferences to Mi cuenta (PL-08)", () => {
+    expect(sectionReply("settings").links).toEqual([
+      { label: "Ir a Ajustes", to: "/dashboard/settings" },
+    ]);
+    for (const [task, hash] of [
+      ["theme", "appearance"],
+      ["language", "language"],
+      ["menu", "menu"],
+    ]) {
+      expect(taskReply("settings", task).links).toEqual([
+        { label: "Ir a Mi cuenta", to: "/dashboard/account", hash },
+      ]);
+    }
+    expect(taskReply("settings", "brand").links).toEqual([
+      { label: "Ir a Ajustes", to: "/dashboard/settings" },
+    ]);
+  });
+
   it("gives numbered steps for a task", () => {
     expect(taskReply("payroll", "offboard").steps!.length).toBeGreaterThan(2);
   });

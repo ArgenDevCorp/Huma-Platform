@@ -32,7 +32,7 @@ export default {
   },
   createdBy: "por {name}",
   creatorInactive:
-    "Quien la creó ya no es owner ni admin. La credencial sigue funcionando: revisá si todavía hace falta.",
+    "Quien la creó ya no es propietario ni administrador. La credencial sigue funcionando: revisá si todavía hace falta.",
   notDeployed:
     "La API no está disponible en este entorno, pero estas credenciales siguen sin revocar. Podés revocarlas desde acá.",
   never: "Nunca",

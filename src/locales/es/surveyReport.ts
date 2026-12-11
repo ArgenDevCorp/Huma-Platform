@@ -201,8 +201,20 @@ export default {
   screen: {
     loading: "Cargando…",
     loadFailed: "No se pudo cargar la información de encuestas.",
+    retry: "Reintentar",
     templates: {
       humaBadge: "Plantilla HUMA",
+      archivedTitle: "Plantillas archivadas",
+      archivedEmpty: "No hay plantillas archivadas.",
+      archivedOn: "archivada el {date}",
+      restore: "Restaurar",
+      restored: "Plantilla «{name}» restaurada",
+      archivedChoiceTitle: "Tenés una versión archivada de «{name}»",
+      archivedChoiceBody:
+        "Podés restaurar la versión de tu empresa, con tus cambios, o usar la de HUMA. Si usás la de HUMA, reemplaza el nombre, la descripción y las preguntas de tu versión archivada.",
+      archivedChoiceMine: "Restaurar la mía",
+      archivedChoiceHuma: "Usar la de HUMA",
+      usedHuma: "Ahora «{name}» tiene la versión de HUMA",
       customBadge: "De la empresa",
       copyBadge: "Copia editada",
       empty: "No hay plantillas en esta categoría.",
@@ -310,9 +322,13 @@ export default {
     },
     lifecycle: {
       title: "Encuestas automáticas del ciclo de vida",
-      hint: "Primer mes: invita a cada ingreso a los 30 días. Salida: invita a cada persona al iniciar su salida. Resultados por trimestre cerrado, con el mismo mínimo de 5.",
+      hint: "Se envían solas, sin lanzar una campaña. Cada una se prende o se apaga para toda la empresa.",
       onboarding: "Encuesta del primer mes",
+      onboardingHint:
+        "Invita a cada ingreso a los 30 días. Es anónima: resultados por trimestre cerrado, con un mínimo de 5 respuestas.",
       exit: "Encuesta de salida",
+      exitHint:
+        "Invita a cada persona cuando empieza su salida. Es anónima: resultados por trimestre cerrado, con un mínimo de 5 respuestas.",
       saved: "Preferencia guardada",
     },
     // DRAFT_LEGAL: pendiente de revisión legal (B5).

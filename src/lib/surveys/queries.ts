@@ -2,9 +2,11 @@
 import { queryOptions } from "@tanstack/react-query";
 import {
   getAnalyticsClimateFn,
+  getAnalyticsGoalsFn,
   getSurveyParticipationFn,
   getSurveyResultsFn,
   getSurveySettingsFn,
+  listArchivedSurveyTemplatesFn,
   listSurveyCampaignsFn,
   listSurveyTemplatesFn,
 } from "@/lib/surveys.functions";
@@ -15,6 +17,7 @@ type Lang = "es" | "en";
 export const surveyKeys = {
   all: (orgId: string) => ["surveys", orgId] as const,
   templates: (orgId: string, lang: Lang) => ["surveys", orgId, "templates", lang] as const,
+  archivedTemplates: (orgId: string) => ["surveys", orgId, "archived-templates"] as const,
   campaigns: (orgId: string) => ["surveys", orgId, "campaigns"] as const,
   participation: (orgId: string, campaignId: string, cut: SurveyCut) =>
     ["surveys", orgId, "participation", campaignId, cut] as const,
@@ -22,12 +25,20 @@ export const surveyKeys = {
     ["surveys", orgId, "results", campaignId, cut, period, lang] as const,
   settings: (orgId: string) => ["surveys", orgId, "settings"] as const,
   climate: (orgId: string, lang: Lang) => ["surveys", orgId, "climate", lang] as const,
+  // Under "surveys" so every survey mutation (and set_analytics_goals) refreshes it; no lang.
+  analyticsGoals: (orgId: string) => ["surveys", orgId, "analytics-goals"] as const,
 };
 
 export const surveyTemplatesQueryOptions = (orgId: string, lang: Lang) =>
   queryOptions({
     queryKey: surveyKeys.templates(orgId, lang),
     queryFn: () => listSurveyTemplatesFn({ data: { lang } }),
+  });
+
+export const archivedSurveyTemplatesQueryOptions = (orgId: string) =>
+  queryOptions({
+    queryKey: surveyKeys.archivedTemplates(orgId),
+    queryFn: () => listArchivedSurveyTemplatesFn(),
   });
 
 export const surveyCampaignsQueryOptions = (orgId: string) =>
@@ -62,4 +73,10 @@ export const analyticsClimateQueryOptions = (orgId: string, lang: Lang) =>
   queryOptions({
     queryKey: surveyKeys.climate(orgId, lang),
     queryFn: () => getAnalyticsClimateFn({ data: { lang } }),
+  });
+
+export const analyticsGoalsQueryOptions = (orgId: string) =>
+  queryOptions({
+    queryKey: surveyKeys.analyticsGoals(orgId),
+    queryFn: () => getAnalyticsGoalsFn(),
   });

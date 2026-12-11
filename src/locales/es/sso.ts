@@ -55,8 +55,8 @@ export default {
       "Desde el {date} vas a tener que ingresar con la cuenta corporativa de tu empresa.",
     sectionTitle: "Ingreso corporativo (SSO)",
     sectionDescription:
-      "Exigí que el equipo entre con la cuenta de Google Workspace o Microsoft de la empresa. Vos, como dueño, siempre podés entrar con tus métodos actuales.",
-    ownerOnly: "Solo el dueño de la cuenta puede cambiar esta configuración.",
+      "Exigí que el equipo entre con la cuenta de Google Workspace o Microsoft de la empresa. El propietario siempre puede entrar con sus métodos actuales.",
+    ownerOnly: "Solo el propietario de la empresa puede cambiar esta configuración.",
     google: "Google Workspace",
     microsoft: "Microsoft Entra ID",
     googleDomains: "Dominios (separados por coma)",
@@ -76,10 +76,11 @@ export default {
       disabled: "Desactivada",
       none: "Sin configurar",
     },
-    pendingHint: "La conexión se activa la primera vez que un dueño o admin entra con ella.",
+    pendingHint:
+      "La conexión se activa la primera vez que un propietario o administrador entra con ella.",
     enforceTitle: "Exigir ingreso corporativo",
     enforceDescription:
-      "Requiere tener al menos una conexión activa y el doble factor obligatorio para dueños y admins.",
+      "Requiere tener al menos una conexión activa y la verificación en dos pasos obligatoria para propietarios y administradores.",
     enforceOn: "Exigir con 7 días de aviso",
     enforceNow: "Exigir ahora",
     enforceOff: "Dejar de exigir",
@@ -101,7 +102,7 @@ export default {
     acceptOnly:
       "Esta empresa exige ingresar con la cuenta corporativa. Aceptá la invitación con ese botón.",
     mfaLocked:
-      "No podés desactivar el doble factor obligatorio mientras la empresa exige ingreso corporativo.",
+      "No podés dejar de exigir la verificación en dos pasos mientras la empresa exige ingreso corporativo.",
     errors: {
       sso_enforced_locked:
         "No se pueden cambiar los datos de la conexión mientras se exige el ingreso corporativo.",
@@ -110,9 +111,10 @@ export default {
       last_active_connection:
         "Es la última conexión activa: primero dejá de exigir el ingreso corporativo.",
       no_active_connection: "Necesitás al menos una conexión activa (probada) para exigirlo.",
-      mfa_enforcement_required: "Primero activá el doble factor obligatorio para dueños y admins.",
+      mfa_enforcement_required:
+        "Primero exigí la verificación en dos pasos a propietarios y administradores.",
       forbidden:
-        "No tenés permiso para esta acción. Puede que tengas que ingresar con doble factor.",
+        "No tenés permiso para esta acción. Puede que tengas que ingresar con la verificación en dos pasos.",
       failed: "No pudimos guardar el cambio. Probá de nuevo.",
     },
   },
