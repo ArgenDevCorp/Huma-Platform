@@ -44,7 +44,12 @@ import {
 import type { OnbStep, OnbPhase } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";
-import { BuddyPanel } from "@/components/onboarding/buddy-panel";
+import { BuddyAssignmentsList, BuddyPanel } from "@/components/onboarding/buddy-panel";
+import { Combobox } from "@/components/combobox";
+import { areaMatchesDepartment, areaOptions, personOptions } from "@/lib/combobox/options";
+import { usePortalAccess } from "@/lib/portal/admin-hooks";
+import { useBuddyOverview } from "@/lib/buddy/hooks";
+import { buddyNameFor } from "@/lib/buddy/assignments";
 import { PreboardingLinkDialog } from "@/components/onboarding/preboarding-link-dialog";
 import {
   FinishOnboardingDialog,
@@ -77,6 +82,7 @@ import {
   useChecklistSaver,
   useChecklists,
   useModuleAccess,
+  useOrgCatalog,
   usePayrollModel,
 } from "@/lib/people/hooks";
 import { usePeopleActions } from "@/lib/people/actions";
@@ -98,6 +104,7 @@ import {
   onboardingLifecycleButton,
   pendingStepCount,
   selectionAfterFinish,
+  stepResponsible,
   validTask,
   type OnboardingLifecycleButton,
 } from "@/lib/onboarding-model";
@@ -145,6 +152,7 @@ const TASK_TO_STEP: Record<number, number> = {
 
 function StepRow({
   step,
+  buddyName,
   hidden,
   onToggle,
   onHide,
@@ -156,6 +164,8 @@ function StepRow({
   readOnly,
 }: {
   step: OnbStep;
+  /** The hire's live referente (shown as responsible of referente steps). */
+  buddyName: string | null;
   hidden?: boolean;
   readOnly?: boolean;
   onToggleBuddy: () => void;
@@ -230,7 +240,7 @@ function StepRow({
           {step.title}
         </p>
         <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
-          <span>{step.owner}</span>
+          <span>{stepResponsible(step, buddyName)}</span>
           {step.assignee === "buddy" && (
             <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[11px]">
               <HeartHandshake className="h-3 w-3" />
@@ -296,6 +306,7 @@ function StepRow({
 }
 function PhaseCard({
   phase,
+  buddyName,
   hiddenIds,
   onToggle,
   onHideStep,
@@ -310,6 +321,7 @@ function PhaseCard({
   readOnly,
 }: {
   phase: OnbPhase;
+  buddyName: string | null;
   onToggleBuddy: (id: number) => void;
   readOnly?: boolean;
   hiddenIds: Set<number>;
@@ -387,6 +399,7 @@ function PhaseCard({
               <StepRow
                 key={step.id}
                 step={step}
+                buddyName={buddyName}
                 hidden={hiddenIds.has(step.id)}
                 readOnly={readOnly}
                 onToggle={() => onToggle(phase.id, step.id)}
@@ -618,13 +631,23 @@ function Onboarding() {
     <OnboardingContent
       canEdit={access.onboarding === "edit"}
       canIssueLink={access.onboarding === "edit" || access.payroll === "edit"}
+      canSeePortalAccess={access.records !== "none"}
     />
   );
 }
 
 const SAVE_DEBOUNCE_MS = 600;
 
-function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIssueLink: boolean }) {
+function OnboardingContent({
+  canEdit,
+  canIssueLink,
+  canSeePortalAccess,
+}: {
+  canEdit: boolean;
+  canIssueLink: boolean;
+  /** Records view: who has a portal account (hint on the person picker). */
+  canSeePortalAccess: boolean;
+}) {
   const { t } = useT();
   const model = usePayrollModel();
   const today = model.today;
@@ -672,7 +695,13 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   const [reloadKey, setReloadKey] = useState(0);
   const [hiddenPhases, setHiddenPhases] = useState<Set<string>>(new Set());
   const [taskModal, setTaskModal] = useState<{ phase: string; step?: OnbStep } | null>(null);
-  const [taskForm, setTaskForm] = useState({ title: "", area: "", person: "", due: "" });
+  const [taskForm, setTaskForm] = useState({
+    title: "",
+    area: "",
+    personId: "",
+    person: "",
+    due: "",
+  });
   const [deleteTask, setDeleteTask] = useState<{ phase: string; step: OnbStep } | null>(null);
   const [newPhase, setNewPhase] = useState(false);
   const [phaseName, setPhaseName] = useState("");
@@ -793,6 +822,18 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   }, [phases, hiddenIds, hiddenPhases]);
   // ----------------------------------------------------------------------------------------
 
+  /** Saves the checklist as shown (still the template), so its tasks reach «Mis pendientes». */
+  const saveTemplateNow = () => {
+    if (!canEdit || !currentId || loadedId !== currentId) return;
+    clearTimeout(saveTimer.current);
+    pendingSave.current = null;
+    enqueueSave(currentId, {
+      phases,
+      hiddenStepIds: [...hiddenIds],
+      hiddenPhaseIds: [...hiddenPhases],
+    });
+  };
+
   const toggle = (phaseId: string, stepId: number) =>
     edit(() =>
       setPhases((ps) =>
@@ -843,6 +884,10 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
       ),
     );
 
+  // Live referentes of every hire (same query as the panel): referente steps show their name.
+  const buddyOverview = useBuddyOverview();
+  const buddyOf = (hireId: string) => buddyNameFor(buddyOverview.data?.buddies, hireId);
+
   const phasesFor = (hireId: string, joinedIso: string) =>
     hireId === currentId && loadedId === currentId
       ? phases
@@ -857,14 +902,19 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
       stepsDone: c.done,
       stepsTotal: c.total,
       nextAction: c.next?.title ?? t("onboarding.hires.checklistDone"),
-      owner: c.next?.owner ?? h.owner,
+      owner: c.next ? stepResponsible(c.next, buddyOf(h.id)) : h.owner,
     };
   });
 
   // Pending tasks of all employees in onboarding, not just the selected one.
   const pendingRows = checklistsReady
     ? pendingAcross(
-        rawHires.map((h) => ({ id: h.id, name: h.name, phases: phasesFor(h.id, h.joinedIso) })),
+        rawHires.map((h) => ({
+          id: h.id,
+          name: h.name,
+          phases: phasesFor(h.id, h.joinedIso),
+          buddyName: buddyOf(h.id),
+        })),
         today,
       )
     : [];
@@ -974,12 +1024,40 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
     },
   ];
 
-  const areas = Array.from(new Set(model.all.map((p) => p.dept))).sort();
+  // Responsible area: the company's departments (plus a legacy free-text value); person: the
+  // people who are not exited, the chosen area's first.
+  const catalog = useOrgCatalog();
+  const areaChoices = useMemo(() => areaOptions(catalog.departments), [catalog.departments]);
+  // Who can open «Mis pendientes» (live portal account); only with Records view.
+  const portalAccess = usePortalAccess(orgId, undefined, canEdit && canSeePortalAccess);
+  const noPortalLabel = t("onboarding.taskDialog.personNoPortal");
+  const peopleChoices = useMemo(
+    () =>
+      personOptions(
+        model.all.filter((p) => p.lifecycle !== "Baja"),
+        taskForm.area,
+        portalAccess.data
+          ? {
+              withAccess: new Set(
+                portalAccess.data.filter((a) => a.account).map((a) => a.employeeId),
+              ),
+              label: noPortalLabel,
+            }
+          : null,
+      ),
+    [model.all, taskForm.area, portalAccess.data, noPortalLabel],
+  );
+  // The area reaches someone in the portal only when it names a department (same rule as the DB).
+  const areaReachesNoOne =
+    !!taskForm.area.trim() &&
+    !taskForm.personId &&
+    !areaMatchesDepartment(taskForm.area, catalog.departments);
   const openTask = (phase: string, step?: OnbStep) => {
     setTaskModal({ phase, step });
     setTaskForm({
       title: step?.title ?? "",
       area: step?.area ?? step?.owner ?? "",
+      personId: step?.personId ?? "",
       person: step?.person ?? "",
       due: step?.due && /^\d{4}-/.test(step.due) ? step.due : today,
     });
@@ -991,14 +1069,21 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
       return;
     }
     const area = taskForm.area.trim();
-    const person = taskForm.person.trim();
+    const picked = taskForm.personId
+      ? model.all.find((p) => p.id === taskForm.personId)
+      : undefined;
+    // A picked person keeps their id (portal "Mis pendientes"); an older free-text name stays
+    // as text only.
+    const person = (picked?.name ?? taskForm.person).trim();
+    const { personId: _previousId, ...rest } = taskModal.step ?? {};
     const step: OnbStep = {
-      ...taskModal.step,
+      ...rest,
       id: taskModal.step?.id ?? Date.now(),
       title: taskForm.title.trim(),
       owner: person ? `${area} · ${person}` : area,
       area,
       person,
+      ...(picked ? { personId: picked.id } : {}),
       due: taskForm.due,
       done: taskModal.step?.done ?? false,
     };
@@ -1056,6 +1141,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
         <PhaseCard
           key={p.id}
           phase={p}
+          buddyName={buddyOf(currentId)}
           hiddenIds={hiddenIds}
           readOnly={!canEdit}
           onToggle={toggle}
@@ -1158,6 +1244,12 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
           onLifecycle={onLifecycle}
         />
 
+        <BuddyAssignmentsList
+          hires={hires}
+          selectedId={currentHire?.id ?? ""}
+          onSelect={selectAndScroll}
+        />
+
         {/* Checklist */}
         <div ref={checklistRef} className="space-y-4 scroll-mt-24">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1239,12 +1331,23 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
                 )}
               </div>
             </div>
+            {canEdit && currentHire && loadedId === currentId && !checklists[currentId] && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed p-3">
+                <p className="max-w-prose text-xs text-muted-foreground">
+                  {t("onboarding.checklist.notSavedNote")}
+                </p>
+                <Button size="sm" variant="outline" onClick={saveTemplateNow}>
+                  {t("onboarding.checklist.saveNow")}
+                </Button>
+              </div>
+            )}
           </Card>
 
           {currentHire && (
             <BuddyPanel
               key={currentHire.id}
               employeeId={currentHire.id}
+              hireName={currentHire.name}
               managerId={currentHire.managerId}
               canEdit={canEdit}
               buddyStepCount={
@@ -1300,43 +1403,60 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
                   onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
                 />
               </div>
-              <div>
-                <Label htmlFor="task-area" required>
+              <div className="space-y-1">
+                <Label id="task-area-label" htmlFor="task-area" required>
                   {t("onboarding.taskDialog.area")}
                 </Label>
-                <Input
+                <Combobox
                   id="task-area"
-                  required
-                  list="task-areas"
+                  ariaLabelledBy="task-area-label"
                   value={taskForm.area}
-                  onChange={(e) => setTaskForm({ ...taskForm, area: e.target.value, person: "" })}
+                  options={areaChoices}
+                  onChange={(area) => setTaskForm({ ...taskForm, area })}
+                  placeholder={t("onboarding.taskDialog.areaPlaceholder")}
+                  searchPlaceholder={t("onboarding.taskDialog.areaSearch")}
+                  emptyText={t("onboarding.taskDialog.areaEmpty")}
+                  allowCustom
                 />
-                <datalist id="task-areas">
-                  {areas.map((a) => (
-                    <option key={a} value={a} />
-                  ))}
-                </datalist>
+                {areaReachesNoOne && !taskForm.person && (
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    {t("onboarding.taskDialog.areaNoMatch")}
+                  </p>
+                )}
               </div>
-              <div>
-                <Label htmlFor="task-person">{t("onboarding.taskDialog.person")}</Label>
-                <Input
+              <div className="space-y-1">
+                <Label id="task-person-label" htmlFor="task-person">
+                  {t("onboarding.taskDialog.person")}
+                </Label>
+                <Combobox
                   id="task-person"
-                  list="task-people"
-                  value={taskForm.person}
-                  onChange={(e) => setTaskForm({ ...taskForm, person: e.target.value })}
+                  ariaLabelledBy="task-person-label"
+                  value={taskForm.personId || (taskForm.person ? `name:${taskForm.person}` : "")}
+                  currentLabel={taskForm.person}
+                  options={peopleChoices}
+                  onChange={(personId, option) =>
+                    setTaskForm({
+                      ...taskForm,
+                      // The legacy free-text name ("name:…") has no id.
+                      personId: option && !personId.startsWith("name:") ? personId : "",
+                      person: option?.label ?? "",
+                    })
+                  }
+                  placeholder={t("onboarding.taskDialog.personPlaceholder")}
+                  searchPlaceholder={t("onboarding.taskDialog.personSearch")}
+                  emptyText={t("onboarding.taskDialog.personEmpty")}
+                  clearable
+                  clearLabel={t("onboarding.taskDialog.clearPerson")}
                 />
-                <datalist id="task-people">
-                  {model.all
-                    .filter((p) =>
-                      taskForm.area
-                        .split(/[,;/]/)
-                        .map((v) => v.trim().toLowerCase())
-                        .includes(p.dept.toLowerCase()),
-                    )
-                    .map((p) => (
-                      <option key={p.id} value={p.name} />
-                    ))}
-                </datalist>
+                {taskForm.person && !taskForm.personId ? (
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    {t("onboarding.taskDialog.personTyped")}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {t("onboarding.taskDialog.personHint")}
+                  </p>
+                )}
               </div>
               <div>
                 <Label htmlFor="task-deadline" required>

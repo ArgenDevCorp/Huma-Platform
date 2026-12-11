@@ -3,7 +3,7 @@ export default {
     nh_setup: "Desde el primer día tuve lo necesario: equipo, cuentas y accesos",
     nh_welcome: "Me sentí bien recibido/a por mi equipo",
     nh_clarity: "Sé qué se espera de mí en las próximas semanas",
-    nh_buddy_contact: "Mi buddy se puso en contacto conmigo",
+    nh_buddy_contact: "Mi referente se puso en contacto conmigo",
     nh_help: "¿Querés que alguien de RR.HH. te contacte?",
     nh_comment: "¿Algo más que quieras contarnos? (opcional)",
     nh_resources: "Tengo las herramientas y la información que necesito",
@@ -32,7 +32,7 @@ export default {
   },
   audience: {
     new_hire: "Ingreso",
-    buddy: "Buddy",
+    buddy: "Referente",
     manager: "Líder",
   },
   status: {
@@ -42,7 +42,7 @@ export default {
     expired: "Vencido",
     revoked: "Revocado",
     skipped_no_email: "Sin mail laboral",
-    skipped_no_buddy: "Sin buddy",
+    skipped_no_buddy: "Sin referente",
     skipped_no_manager: "Sin líder",
   },
   errors: {
@@ -55,7 +55,7 @@ export default {
   settings: {
     title: "Check-ins de onboarding",
     description:
-      "Check-ins breves e identificados a quien ingresa, a su buddy y, si querés, a su líder, para acompañar los primeros 90 días.",
+      "Check-ins breves e identificados a quien ingresa, a su referente y, si querés, a su líder, para acompañar los primeros 90 días.",
     loading: "Cargando la configuración de check-ins…",
     loadError: "No pudimos cargar la configuración de check-ins.",
     retry: "Reintentar",
@@ -66,9 +66,9 @@ export default {
       "Revisá los días: de 1 a 180 (el líder desde 15), en orden, sin repetir, dentro de la ventana y como mucho uno por etapa.",
     identifiedTitle: "Los check-ins no son anónimos",
     identifiedBody:
-      "Cada respuesta queda asociada a quien respondió. Las respuestas y los comentarios se ven solo con edición de Onboarding, y cada lectura queda registrada. Al líder y al buddy nunca se les manda una respuesta. Con solo ver Onboarding se ven estados y agregados, nunca respuestas.",
+      "Cada respuesta queda asociada a quien respondió. Las respuestas y los comentarios se ven solo con edición de Onboarding, y cada lectura queda registrada. Al líder y al referente nunca se les manda una respuesta. Con solo ver Onboarding se ven estados y agregados, nunca respuestas.",
     editLimit:
-      "Quien tenga edición de Onboarding ve las respuestas, incluidas las que hablan de su líder o de su buddy. No se la des a líderes de equipo.",
+      "Quien tenga edición de Onboarding ve las respuestas, incluidas las que hablan de su líder o de su referente. No se la des a líderes de equipo.",
     helpByMail:
       "Los pedidos de ayuda llegan por mail solo a quienes se suscriban desde el panel de salud del onboarding.",
     surveyLinkHint: "La encuesta anónima del primer mes se prende o se apaga aparte:",
@@ -80,7 +80,7 @@ export default {
     fields: {
       enabled: "Enviar check-ins de onboarding",
       newHireOffsets: "Días para quien ingresa",
-      buddyOffsets: "Días para el buddy",
+      buddyOffsets: "Días para el referente",
       managerOffsets: "Días para el líder",
       sendHourLocal: "Hora de envío",
       reminderAfterDays: "Recordatorio (días, 0 = sin recordatorio)",

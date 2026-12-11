@@ -10,6 +10,7 @@ const day = (over: Partial<CalendarHoliday>): CalendarHoliday => ({
   status: "confirmed",
   locationIds: null,
   appliesWithoutLocation: true,
+  countryCode: null,
   ...over,
 });
 

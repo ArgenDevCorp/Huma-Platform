@@ -37,10 +37,24 @@ import {
   type LucideIcon,
   CalendarOff,
   Flag,
+  Check,
+  X,
 } from "lucide-react";
 import { useCalendarAbsences } from "@/lib/absences/hooks";
 import { useCalendarHolidays } from "@/lib/holidays/hooks";
-import { holidayCalendarEvents } from "@/lib/calendar/holidays";
+import { countryFlag, holidayCalendarEvents } from "@/lib/calendar/holidays";
+import {
+  CALENDAR_EVENT_TYPES,
+  byDateHolidaysFirst,
+  holidaysFirst,
+  locationMatches,
+  parseLocationParam,
+  parseTypesParam,
+  toggleTypeFilter,
+  typeVisible,
+  typesParam,
+  type CalendarEventType,
+} from "@/lib/calendar/filters";
 import type { AbsenceSlot } from "@/lib/absences/types";
 import { absenceTypeLabel } from "@/components/absences/shared";
 import { CoverageHeatmap } from "@/components/coverage/coverage-heatmap";
@@ -95,26 +109,22 @@ export const Route = createFileRoute("/dashboard/calendar")({
       await context.queryClient.prefetchQuery(companyEventsQueryOptions(orgId));
   },
   component: CalendarPage,
-  validateSearch: (search: Record<string, unknown>): { date?: string; view?: "coverage" } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { date?: string; view?: "coverage"; types?: string; loc?: string } => ({
     date:
       typeof search.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.date)
         ? search.date
         : undefined,
     // B18: the coverage map can be linked (?view=coverage); any other value opens the month.
     view: search.view === "coverage" ? "coverage" : undefined,
+    // Category filter ("select to filter": none = all) and location filter, shareable.
+    types: typesParam(parseTypesParam(search.types)),
+    loc: parseLocationParam(search.loc),
   }),
 });
 
-type EventType =
-  | "birthday"
-  | "anniversary"
-  | "firstMonth"
-  | "hire"
-  | "exit"
-  | "company"
-  | "absence"
-  | "blackout"
-  | "holiday";
+type EventType = CalendarEventType;
 
 type CalEvent = {
   id: string;
@@ -127,6 +137,10 @@ type CalEvent = {
   person?: string;
   /** Absence events: the type color (only with absences:view). */
   color?: string;
+  /** People events and absences: the employee (location filter). */
+  employeeId?: string;
+  /** Holidays: country of the day (its flag is shown first). */
+  countryCode?: string | null;
 };
 
 const TYPE_META: Record<
@@ -186,7 +200,7 @@ const TYPE_META: Record<
   // B17: holidays and days off are a read-only source (catalog, company and agreement days).
   holiday: {
     labelKey: "calendar.holidays.filter",
-    emoji: "🇦🇷",
+    emoji: "📅",
     color: "#3A1747",
     bg: "#BFE3C0",
     icon: CalendarOff,
@@ -229,6 +243,7 @@ function fromAbsence(a: AbsenceSlot, label: string): CalEvent {
     team: a.departmentName,
     auto: true,
     color: a.type?.color,
+    employeeId: a.employeeId,
   };
 }
 
@@ -328,6 +343,33 @@ function autoEventsFor(people: PayrollPerson[], from: string, to: string): CalEv
     .filter((e) => overlapsRange(e, from, to));
 }
 
+/**
+ * Flag of a holiday's country (emoji from the ISO code). Without a valid code it falls back to
+ * the generic flag icon; systems without flag emojis draw the two letters, which still reads.
+ */
+function HolidayFlag({ code }: { code?: string | null }) {
+  const { t, lang } = useT();
+  const flag = countryFlag(code);
+  if (!flag || !code) return <Flag className="h-3 w-3 shrink-0" aria-hidden />;
+  let name = code;
+  try {
+    name =
+      new Intl.DisplayNames([lang === "en" ? "en" : "es"], { type: "region" }).of(code) ?? code;
+  } catch {
+    // Old engines without Intl.DisplayNames keep the code.
+  }
+  return (
+    <span
+      role="img"
+      aria-label={t("calendar.holidays.countryFlag", { country: name })}
+      title={name}
+      className="shrink-0 text-[12px] leading-none"
+    >
+      {flag}
+    </span>
+  );
+}
+
 function CalendarPage() {
   const { t } = useT();
   if (useModuleAccess().calendar === "none")
@@ -390,21 +432,25 @@ function CalendarContent() {
     });
   const [editing, setEditing] = useState<CalEvent | null>(null);
   const [openDialog, setOpenDialog] = useState(false);
-  const [activeTypes, setActiveTypes] = useState<Set<EventType>>(
-    new Set<EventType>([
-      "birthday",
-      "anniversary",
-      "firstMonth",
-      "hire",
-      "exit",
-      "company",
-      "absence",
-      "blackout",
-      "holiday",
-    ]),
-  );
-  // B17: location filter of the holidays ("" = all locations).
-  const [holidayLocation, setHolidayLocation] = useState("");
+  // Category filter in the URL (?types=): nothing selected = every category.
+  const { types: typesSearch, loc: locationSearch } = Route.useSearch();
+  const selectedTypes = useMemo(() => parseTypesParam(typesSearch), [typesSearch]);
+  // Location filter (?loc=), for every category: holidays by where they apply, people events and
+  // absences by the person's location; company events and key dates are company-wide.
+  const location = locationSearch ?? "";
+  const setFilters = (next: { types?: EventType[]; loc?: string }) =>
+    void navigate({
+      search: (s) => ({
+        ...s,
+        ...("types" in next ? { types: typesParam(next.types ?? []) } : {}),
+        ...("loc" in next ? { loc: next.loc || undefined } : {}),
+      }),
+      replace: true,
+    });
+  const personLocation = useMemo(() => {
+    const map = new Map(people.map((p) => [p.id, p.locationId]));
+    return (id: string) => map.get(id);
+  }, [people]);
   const blackoutsQuery = useCoverageBlackouts();
   const blackoutEvents = useMemo(
     () =>
@@ -425,7 +471,7 @@ function CalendarContent() {
   const holidayEvents = useMemo(
     () =>
       holidayCalendarEvents(holidaysQuery.data?.holidays ?? [], {
-        location: holidayLocation || null,
+        location: location || null,
         locationName: (id) => {
           const l = catalog.locations.find((x) => x.id === id);
           return l ? l.city || l.country : null;
@@ -436,7 +482,7 @@ function CalendarContent() {
           withoutLocation: t("calendar.holidays.withoutLocation"),
         },
       }).map((h): CalEvent => ({ ...h, type: "holiday", auto: true })),
-    [holidaysQuery.data, holidayLocation, catalog.locations, t],
+    [holidaysQuery.data, location, catalog.locations, t],
   );
   const absenceEvents = useMemo(
     () =>
@@ -454,8 +500,19 @@ function CalendarContent() {
         ...absenceEvents.filter((c) => overlapsRange(c, from, to)),
         ...blackoutEvents.filter((c) => overlapsRange(c, from, to)),
         ...holidayEvents.filter((c) => overlapsRange(c, from, to)),
-      ].filter((e) => activeTypes.has(e.type)),
-    [people, custom, absenceEvents, blackoutEvents, holidayEvents, activeTypes],
+      ].filter(
+        (e) => typeVisible(selectedTypes, e.type) && locationMatches(e, location, personLocation),
+      ),
+    [
+      people,
+      custom,
+      absenceEvents,
+      blackoutEvents,
+      holidayEvents,
+      selectedTypes,
+      location,
+      personLocation,
+    ],
   );
   const all = useMemo(
     () => eventsIn(fmt(year, month, 1), fmt(year, month, new Date(year, month + 1, 0).getDate())),
@@ -481,6 +538,8 @@ function CalendarContent() {
         }
       }
     });
+    // Holidays always first inside a day.
+    for (const k of Object.keys(map)) map[Number(k)] = holidaysFirst(map[Number(k)]);
     return map;
   }, [all, year, month]);
 
@@ -587,12 +646,8 @@ function CalendarContent() {
   };
 
   const toggleType = (type: EventType) =>
-    setActiveTypes((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) next.delete(type);
-      else next.add(type);
-      return next;
-    });
+    setFilters({ types: toggleTypeFilter(selectedTypes, type) });
+  const filtering = selectedTypes.length > 0 || !!location;
 
   const todayStr = fmt(today.y, today.m, today.d);
 
@@ -842,47 +897,75 @@ function CalendarContent() {
         />
       )}
 
-      {/* Category chips */}
+      {/* Filters: categories ("select to filter") and location (every category) */}
       {view !== "coverage" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {t("calendar.categories")}
-          </span>
-          {(Object.keys(TYPE_META) as EventType[]).map((k) => {
-            const m = TYPE_META[k];
-            const active = activeTypes.has(k);
-            return (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleType(k)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-all",
-                  !active && "opacity-40 grayscale",
-                )}
-                style={{ background: m.bg, color: m.color }}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {t("calendar.categories")}
+            </span>
+            {CALENDAR_EVENT_TYPES.map((k) => {
+              const m = TYPE_META[k];
+              const selected = selectedTypes.includes(k);
+              const dimmed = selectedTypes.length > 0 && !selected;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => toggleType(k)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-all",
+                    selected && "ring-2 ring-ciruela ring-offset-1 ring-offset-background",
+                    dimmed && "opacity-40 grayscale hover:opacity-70",
+                  )}
+                  style={{ background: m.bg, color: m.color }}
+                >
+                  {selected ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden />
+                  ) : (
+                    <span className="text-sm leading-none" aria-hidden>
+                      {m.emoji}
+                    </span>
+                  )}
+                  {t(m.labelKey)}
+                </button>
+              );
+            })}
+            {catalog.locations.length > 0 && (
+              <select
+                aria-label={t("calendar.filters.location")}
+                className="h-8 rounded-sm border border-input bg-background px-2 text-xs"
+                value={location}
+                onChange={(e) => setFilters({ loc: e.target.value })}
               >
-                <span className="text-sm leading-none">{m.emoji}</span>
-                {t(m.labelKey)}
-              </button>
-            );
-          })}
-          {activeTypes.has("holiday") && catalog.locations.length > 0 && (
-            <select
-              aria-label={t("calendar.holidays.location")}
-              className="h-8 rounded-sm border border-input bg-background px-2 text-xs"
-              value={holidayLocation}
-              onChange={(e) => setHolidayLocation(e.target.value)}
-            >
-              <option value="">{t("calendar.holidays.allLocations")}</option>
-              {catalog.locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {[l.city, l.country].filter(Boolean).join(", ")}
-                </option>
-              ))}
-            </select>
-          )}
+                <option value="">{t("calendar.holidays.allLocations")}</option>
+                {catalog.locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {[l.city, l.country].filter(Boolean).join(", ")}
+                  </option>
+                ))}
+              </select>
+            )}
+            {filtering && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 gap-1 px-2 text-xs"
+                onClick={() => setFilters({ types: [], loc: "" })}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+                {t("calendar.filters.clear")}
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground" role="status">
+            {selectedTypes.length === 0
+              ? t("calendar.filters.hintAll")
+              : t("calendar.filters.hintSome", { count: selectedTypes.length })}
+            {location ? ` ${t("calendar.filters.locationNote")}` : ""}
+          </p>
         </div>
       )}
 
@@ -956,7 +1039,11 @@ function CalendarContent() {
                               style={{ background: e.color ?? m.bg, color: m.color }}
                               title={e.title}
                             >
-                              <Icon className="h-3 w-3 shrink-0" />
+                              {e.type === "holiday" ? (
+                                <HolidayFlag code={e.countryCode} />
+                              ) : (
+                                <Icon className="h-3 w-3 shrink-0" />
+                              )}
                               <span className="truncate">{e.title}</span>
                             </button>
                           );
@@ -1008,7 +1095,7 @@ function CalendarContent() {
           <div className="grid grid-cols-7 min-h-[320px]">
             {weekDays.map((d) => {
               const ds = fmt(d.getFullYear(), d.getMonth(), d.getDate());
-              const dayEvs = weekEvents.filter((e) => coversDay(e, ds));
+              const dayEvs = holidaysFirst(weekEvents.filter((e) => coversDay(e, ds)));
               return (
                 <div
                   key={ds}
@@ -1031,7 +1118,11 @@ function CalendarContent() {
                         className="flex w-full items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-xs font-medium hover:scale-[1.02] transition-transform"
                         style={{ background: e.color ?? m.bg, color: m.color }}
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        {e.type === "holiday" ? (
+                          <HolidayFlag code={e.countryCode} />
+                        ) : (
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                        )}
                         <span className="truncate">{e.title}</span>
                       </button>
                     );
@@ -1046,12 +1137,10 @@ function CalendarContent() {
       {/* Summary lists */}
       {view !== "coverage" &&
         (() => {
-          const sorted = all.slice().sort((a, b) => a.date.localeCompare(b.date));
+          const sorted = byDateHolidaysFirst(all);
           // Independent of the visible month: the next 7 days can cross into the next month, and
           // a multi-day event that started earlier but is still running counts too.
-          const next7 = eventsIn(todayStr, addDays(todayStr, 6)).sort((a, b) =>
-            a.date.localeCompare(b.date),
-          );
+          const next7 = byDateHolidaysFirst(eventsIn(todayStr, addDays(todayStr, 6)));
           // All events of the month (including past ones)
           const monthAll = sorted;
 
@@ -1074,13 +1163,18 @@ function CalendarContent() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <Icon className="h-3 w-3 text-muted-foreground" />
+                      {e.type === "holiday" ? (
+                        <HolidayFlag code={e.countryCode} />
+                      ) : (
+                        <Icon className="h-3 w-3 text-muted-foreground" />
+                      )}
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                         {t(m.labelKey)}
                       </span>
                     </div>
                     <p className="mt-0.5 truncate text-sm font-semibold">
-                      {e.person ?? e.title.replace(/^.*· /, "")}
+                      {/* Holiday names may contain "·" (e.g. "… · provisorio"): keep them whole. */}
+                      {e.person ?? (e.type === "holiday" ? e.title : e.title.replace(/^.*· /, ""))}
                     </p>
                     {e.team && (
                       <p className="truncate text-[11px] text-muted-foreground">

@@ -131,5 +131,15 @@ export default {
     provisional: "provisorio",
     agreement: "gremio",
     withoutLocation: "sin sede",
+    countryFlag: "Feriado de {country}",
+  },
+  filters: {
+    location: "Filtrar por sede",
+    clear: "Limpiar filtros",
+    hintAll: "Mostrando todas las categorías. Tocá una o más para ver solo esas.",
+    hintSome_one: "Mostrando {count} categoría. Tocala de nuevo para quitarla.",
+    hintSome_other: "Mostrando {count} categorías. Tocá una de nuevo para quitarla.",
+    locationNote:
+      "Por sede: feriados donde aplican, y cumpleaños, ingresos, egresos y ausencias de las personas de esa sede. Los eventos de empresa y las fechas clave se ven siempre.",
   },
 };

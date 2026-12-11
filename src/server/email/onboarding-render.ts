@@ -7,6 +7,8 @@
  */
 export const ONBOARDING_PULSE_KINDS = ["onboarding_pulse", "onboarding_pulse_reminder"] as const;
 export const ONBOARDING_HR_KINDS = ["onboarding_help_requested", "onboarding_digest"] as const;
+/** Onboarding task assigned to a person: tasks read by `onboarding_task_mail_context`. */
+export const ONBOARDING_TASK_KINDS = ["onboarding_task_assigned"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -18,6 +20,7 @@ function kindIn(ctx: unknown, kinds: readonly string[]): ctx is Record<string, u
 
 export const isOnboardingPulseContext = (ctx: unknown) => kindIn(ctx, ONBOARDING_PULSE_KINDS);
 export const isOnboardingHrContext = (ctx: unknown) => kindIn(ctx, ONBOARDING_HR_KINDS);
+export const isOnboardingTaskContext = (ctx: unknown) => kindIn(ctx, ONBOARDING_TASK_KINDS);
 
 const s = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : "");
 const n = (v: unknown) =>
@@ -78,6 +81,40 @@ export function mergeOnboardingHrVars(
         noBuddy: n(counts.noBuddy),
       },
       items,
+    },
+  };
+}
+
+/**
+ * Task mail: the hire's name and the steps of the mail that are still pending and still the
+ * recipient's (max 30). No tasks left (or the hire left onboarding): the renderer suppresses it.
+ */
+export function mergeOnboardingTaskVars(
+  ctx: Record<string, unknown>,
+  extra: unknown,
+): Record<string, unknown> {
+  const params = isRecord(ctx.params) ? ctx.params : {};
+  const x = isRecord(extra) ? extra : {};
+  const p = isRecord(x.params) ? x.params : {};
+  const hire = isRecord(p.newHire) ? p.newHire : {};
+  const tasks = Array.isArray(p.tasks)
+    ? p.tasks.slice(0, 30).flatMap((t) => {
+        if (!isRecord(t)) return [];
+        const title = s(t.title, 200);
+        const due = /^\d{4}-\d{2}-\d{2}$/.test(s(t.due, 10)) ? s(t.due, 10) : "";
+        return title ? [{ title, due }] : [];
+      })
+    : [];
+  return {
+    ...ctx,
+    params: {
+      ...params,
+      newHire: {
+        firstName: s(hire.firstName, 100),
+        lastName: s(hire.lastName, 100),
+        hireDate: s(hire.hireDate, 10),
+      },
+      tasks,
     },
   };
 }

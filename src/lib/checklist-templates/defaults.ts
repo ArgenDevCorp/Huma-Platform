@@ -34,7 +34,7 @@ const onboardingEs: ChecklistTemplate = {
           offsetDays: -1,
           automation: "Workflow accesos",
         },
-        { id: 104, title: "Asignar Buddy / Referente", owner: "Líder de área", offsetDays: -1 },
+        { id: 104, title: "Asignar referente", owner: "Líder de área", offsetDays: -1 },
       ],
     },
     {

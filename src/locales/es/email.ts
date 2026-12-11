@@ -206,20 +206,27 @@ export default {
     noTasks: "Por ahora no tenés tareas asignadas en el checklist de onboarding.",
   },
   buddyAssigned: {
-    subject: "Sos buddy de {newHire} en {company}",
-    body: "{company} te eligió como buddy de {newHire}: vas a acompañar su ingreso y sus primeras semanas.",
+    subject: "Sos referente de {newHire} en {company}",
+    body: "{company} te eligió como referente de {newHire}: vas a acompañar su ingreso y sus primeras semanas.",
     start: "Ingresa el {date}.",
     position: "Puesto: {position}.",
     area: "Área: {area}.",
     leader: "Su líder es {leader}.",
-    tasks: "Tus tareas como buddy:",
-    kit: "En el kit de buddy tenés los recursos que preparó la empresa.",
-    cta: "Ver kit de buddy",
+    tasks: "Tus tareas como referente:",
+    kit: "En el kit de referente tenés los recursos que preparó la empresa.",
+    cta: "Ver kit de referente",
     expires: "El link es personal y vence el {date}.",
   },
   buddyReminder: {
-    subject: "Recordatorio: tareas de buddy con {newHire}",
-    body: "Tenés tareas pendientes como buddy de {newHire} en {company}:",
+    subject: "Recordatorio: tareas de referente con {newHire}",
+    body: "Tenés tareas pendientes como referente de {newHire} en {company}:",
+  },
+  // Onboarding task assigned to a person (automation onboarding_task_assigned).
+  onboardingTaskAssigned: {
+    subject: "Tenés tareas del onboarding de {newHire}",
+    body: "En {company} te asignaron tareas del onboarding de {newHire}:",
+    portal: "Podés marcarlas como hechas desde «Mis pendientes» en tu portal.",
+    cta: "Ver mis pendientes",
   },
   // B20: onboarding check-ins (identified, never "anonymous survey") and HR mails.
   onboardingPulse: {
@@ -231,7 +238,7 @@ export default {
       "{company} te pide unos minutos para un check-in breve sobre cómo va la incorporación de {name} ({stage}).",
     // DRAFT_LEGAL: texto en revisión legal (decisión 1 de B20, Ley 25.326 art. 6).
     noticeNewHire:
-      "Este check-in no es anónimo: tus respuestas las ven las personas de {company} con permiso para gestionar el onboarding (normalmente RR.HH.), para acompañarte. No se le mandan a tu líder ni a tu buddy. Responder es voluntario. No escribas datos de salud ni de otras personas.",
+      "Este check-in no es anónimo: tus respuestas las ven las personas de {company} con permiso para gestionar el onboarding (normalmente RR.HH.), para acompañarte. No se le mandan a tu líder ni a tu referente. Responder es voluntario. No escribas datos de salud ni de otras personas.",
     // DRAFT_LEGAL: texto en revisión legal (decisión 1 de B20, Ley 25.326 art. 6).
     noticeAbout:
       "Este check-in no es anónimo: tus respuestas sobre {name} las ven las personas de {company} con permiso para gestionar el onboarding (normalmente RR.HH.). No se le mandan a {name}. Responder es voluntario. No escribas datos de salud.",
@@ -261,12 +268,12 @@ export default {
     intro: "Esto pasó en el onboarding de {company} en las últimas 24 horas:",
     countCheckIn: "Check-ins que piden atención: {count}",
     countOverdue: "Personas con tareas vencidas: {count}",
-    countNoBuddy: "Personas sin buddy: {count}",
+    countNoBuddy: "Personas sin referente: {count}",
     itemsTitle: "Personas:",
     reasons: {
       check_in: "check-in para revisar",
       overdue_tasks: "tareas vencidas",
-      no_buddy: "todavía no tiene buddy",
+      no_buddy: "todavía no tiene referente",
     },
     cta: "Ver salud del onboarding",
     note: "Podés darte de baja desde el panel de salud del onboarding.",

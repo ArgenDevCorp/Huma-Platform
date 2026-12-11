@@ -35,7 +35,7 @@ export default {
       title: "Onboarding: necesita atención",
       checkIn: "Hay check-ins de onboarding que necesitan atención",
       overdueTasks: "{name} tiene tareas de onboarding vencidas",
-      noBuddy: "{name} todavía no tiene buddy",
+      noBuddy: "{name} todavía no tiene referente",
     },
     title: "Notificaciones",
     unread: "{count} sin leer",

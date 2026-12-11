@@ -1,0 +1,114 @@
+# Onboarding: referente, responsables de las tareas y "Mis pendientes"
+
+Cómo se asignan y se siguen las tareas del checklist de onboarding (tanda "calendario-onboarding",
+2027-02). El checklist, sus plantillas y el ciclo de ingreso están en [`personas.md`](personas.md);
+la configuración, en [`configuracion.md`](configuracion.md).
+
+## "Referente" (antes "Buddy")
+
+- En la interfaz y los mails en español la persona que acompaña un ingreso se llama
+  **referente**. Nunca "líder": el líder es otra cosa (el jefe directo, `manager_id`).
+- En inglés sigue siendo **buddy**. En la base de datos y el código los identificadores no
+  cambian (`onboarding_buddies`, `assignee: "buddy"`, `buddy_assigned`, `BuddyPanel`…).
+- En la ficha de onboarding:
+  - el panel del referente muestra si la persona tiene referente asignado o no y, cuando lo
+    tiene, "Cambiar asignación" queda como acción secundaria (abre las sugerencias y el
+    buscador; "Quitar" sigue al lado);
+  - la lista "Referentes" (plegable, cerrada al abrir) resume cuántos ingresos tienen referente
+    y cuántos no, con una fila por ingreso ("persona → referente" o "Sin asignar", primero los
+    que no tienen); tocar una fila abre ese ingreso.
+- Una tarea asignada al referente muestra el **nombre del referente de ese ingreso** (o
+  "Referente sin asignar"), tanto en el checklist como en el resumen de vencidas.
+  Lógica: `stepResponsible` en `src/lib/onboarding-model.ts` y `buddyAssignments` en
+  `src/lib/buddy/assignments.ts`.
+
+## Responsable de cada tarea
+
+En el editor de la tarea, "Área responsable" y "Persona responsable" son buscadores
+(`src/components/combobox.tsx`): abren con todas las opciones y con el valor actual marcado.
+
+- Área: las áreas de la empresa (Ajustes → Estructura); se puede escribir otra.
+- Persona: las personas de la empresa que no están de baja, primero las del área elegida. Al
+  elegir una se guarda su id (`personId`) además del nombre. Las tareas viejas con solo un
+  nombre escrito se siguen mostrando, pero no tienen dueño en el portal (no las ve nadie en «Mis
+  pendientes», tampoco el área) hasta que se elija la persona de la lista; el editor lo avisa.
+- Si quien edita tiene permiso de ver Legajos, las personas sin acceso al portal aparecen
+  marcadas "sin acceso al portal": a ellas la tarea no les llega (ni por portal ni por mail).
+
+Cada tarea tiene **un** responsable, en este orden:
+
+1. asignada al referente → el referente vigente de ese ingreso;
+2. con persona elegida (`personId`) → esa persona;
+3. con una persona escrita a mano y sin `personId` (checklists viejos) → nadie: la tarea se dio
+   a una persona con nombre, así que no se abre a toda el área;
+4. si no, con área → **las personas activas del área** (etapa activa, onboarding u offboarding)
+   que tienen portal, nunca la persona que ingresa. El área escrita se compara con el nombre de
+   las áreas sin distinguir mayúsculas; si dice varias ("Ventas / IT", separadas por `,` `;` o
+   `/`), vale para cualquiera de ellas. Si no coincide con ningún área (por ejemplo "Líder de
+   área" o "IT / RRHH" de la plantilla por defecto cuando la empresa no tiene áreas con esos
+   nombres), la tarea no le llega a nadie en el portal: el editor de la tarea lo avisa en ese
+   momento. Mandar las tareas de "Líder de área" al líder de la persona que ingresa queda
+   pendiente (ver `PENDIENTES-USUARIO.md`).
+
+Decisión: las tareas de un área las ve y las puede completar **cualquier persona del área**.
+Las áreas no tienen responsable cargado en HUMA; si más adelante se agrega, se puede restringir
+a esa persona (ver `PENDIENTES-USUARIO.md`).
+
+## "Mis pendientes" (portal de colaboradores)
+
+- `/portal/tasks`: las tareas pendientes y visibles de los ingresos en curso (por ingresar u
+  onboarding) que son de la persona según la regla de arriba, agrupadas por ingreso, con
+  vencimiento (vencida, hoy, fecha) y por qué es suya ("Asignada a vos", "Área IT", "Como
+  referente"). El menú del portal y el inicio muestran la cantidad cuando hay alguna.
+- "Marcar como hecha" la completa. La base de datos vuelve a verificar que la tarea sea de quien
+  la marca (si no, 42501), anota la fecha, sube la versión del checklist y lo registra en
+  `audit_log` (`onboarding_task.completed`, con el paso, el motivo y quién). Marcar una ya hecha
+  no hace nada.
+- RR.HH. sigue viendo y completando todo desde Onboarding. Si tenía la ficha abierta mientras
+  alguien completó una tarea desde el portal, al guardar recibe el aviso de versión vieja y la
+  pantalla se recarga (no se pisa el cambio).
+- Ocultas, ya hechas y de personas que no están en onboarding no aparecen. Hasta 200 tareas.
+- Solo cuentan los checklists **guardados**. Mientras el checklist de un ingreso sigue siendo la
+  plantilla sin guardar, sus tareas no aparecen en «Mis pendientes» (tampoco las del referente en
+  sus mails). En Onboarding, RR.HH. ve el aviso "Este checklist todavía es la plantilla…" con el
+  botón "Guardar checklist"; cualquier edición también lo guarda. Crearlo solo al dar de alta el
+  ingreso queda pendiente (ver `PENDIENTES-USUARIO.md`).
+
+## Aviso por mail al responsable
+
+- Automatización `onboarding_task_assigned`, **apagada por defecto**. Se prende en Ajustes →
+  Onboarding → "Seguimiento de tareas" (solo owner y admin lo ven y lo cambian; el resto ve que
+  existe y quién puede cambiarlo).
+- Cuando se guarda un checklist de onboarding (a mano o desde la plantilla), por cada persona
+  que **pasa a ser** responsable de tareas pendientes se encola un mail a su mail laboral con
+  esas tareas y el botón "Ver mis pendientes". También cuando una tarea oculta vuelve a
+  mostrarse. Un mail por asignación: guardar de nuevo sin cambios no repite (no hay asignación
+  nueva), y si la tarea va a otra persona y después vuelve, se avisa de nuevo (la clave de
+  idempotencia lleva ingreso, persona, versión del checklist y tareas).
+- Solo a personas con acceso al portal (cuenta vigente en `employee_accounts`), porque el mail
+  las manda a «Mis pendientes». Sin acceso no reciben mail.
+- Solo tareas con persona elegida. Las del referente ya van en los mails del referente
+  (asignación y recordatorio diario) y las de un área no se mandan por mail: el área no tiene
+  responsable y mandarle a todo el área sería ruido.
+- El mail lleva solo ids; el texto se arma al enviarlo con las tareas que **siguen** pendientes
+  y a cargo de esa persona. Si ya no queda ninguna, el mail no sale.
+- Pasa por la cola de mails como los demás, así que respeta el modo de prueba de la empresa
+  (`email_sandbox`), las direcciones bloqueadas y la cuota.
+
+## Referencia técnica
+
+- Migraciones `20270202000000_onboarding_task_owners_enums.sql` (valor nuevo en `email_kind` y
+  `email_automation_type`) y `20270202000100_onboarding_task_owners.sql`.
+- Portal: `public.portal_my_onboarding_tasks(p_org)` y
+  `public.portal_complete_onboarding_task(p_org, p_employee, p_step, p_ip)` (identidad con
+  `private.current_employee`, auditoría con `private.write_portal_audit`).
+- Regla de responsable: `private.onboarding_task_mine`; pasos con responsable:
+  `private.onboarding_state_steps`.
+- Mail: trigger `employee_checklists_task_assigned` → `private.onboarding_task_assigned_notify`;
+  datos para el envío: `public.onboarding_task_mail_context` (solo `service_role`), sumados en
+  `src/server/email/queue.ts` y armados en `src/server/email/render.ts`.
+- Front: `src/routes/portal.tasks.tsx`, `src/lib/portal/tasks.ts`,
+  `src/server/portal/tasks.ts`; ajuste: `OnboardingTaskMailSetting` en
+  `src/components/settings/email-automations.tsx`.
+- Pruebas: `supabase/tests/database/onboarding_task_owners.test.sql` (quién ve qué, rechazo a
+  otros y a otra empresa, auditoría, idempotencia, mail) y vitest de cada función pura.

@@ -156,7 +156,7 @@ describe("buddy mails (B13)", () => {
       appUrl: APP,
       linkUrl: `${APP}/k/tok`,
     });
-    expect(out.subject).toBe("Sos buddy de Hugo <b>Nuevo</b> en Acme <b>SA</b>");
+    expect(out.subject).toBe("Sos referente de Hugo <b>Nuevo</b> en Acme <b>SA</b>");
     expect(out.html).toContain("Hugo &lt;b&gt;Nuevo&lt;/b&gt;");
     expect(out.html).not.toContain("<script>");
     expect(out.text).toContain("Ingresa el 9 de marzo de 2026.");
@@ -175,9 +175,38 @@ describe("buddy mails (B13)", () => {
 
   it("renders the reminder without a link", () => {
     const out = renderEmail(ctx({ kind: "buddy_reminder", params }), { appUrl: APP });
-    expect(out.subject).toBe("Recordatorio: tareas de buddy con Hugo <b>Nuevo</b>");
+    expect(out.subject).toBe("Recordatorio: tareas de referente con Hugo <b>Nuevo</b>");
     expect(out.text).toContain("- Café con el equipo Bcc: x (");
     expect(out.html).not.toContain("href=");
+  });
+});
+
+describe("onboarding task assigned", () => {
+  const params = {
+    employeeId: "h1",
+    stepIds: [1, 2],
+    newHire: { firstName: "Hugo", lastName: "<b>Nuevo</b>", hireDate: "2026-03-09" },
+    tasks: [
+      { title: "Preparar notebook", due: "2020-01-01" },
+      { title: "Alta en Slack", due: "" },
+    ],
+  };
+
+  it("lists the tasks and links to the portal", () => {
+    const out = renderEmail(ctx({ kind: "onboarding_task_assigned", params }), { appUrl: APP });
+    expect(out.subject).toBe("Tenés tareas del onboarding de Hugo <b>Nuevo</b>");
+    expect(out.html).toContain("Hugo &lt;b&gt;Nuevo&lt;/b&gt;");
+    expect(out.text).toContain("- Preparar notebook (vencida el");
+    expect(out.text).toContain("- Alta en Slack");
+    expect(out.html).toContain(`href="${APP}/portal/tasks"`);
+  });
+
+  it("is suppressed when no task is left", () => {
+    expect(() =>
+      renderEmail(ctx({ kind: "onboarding_task_assigned", params: { ...params, tasks: [] } }), {
+        appUrl: APP,
+      }),
+    ).toThrow(RenderError);
   });
 });
 
@@ -367,7 +396,7 @@ describe("B20 onboarding mails", () => {
       }),
       { appUrl: APP },
     );
-    expect(out.text).toContain("Bruno: todavía no tiene buddy");
+    expect(out.text).toContain("Bruno: todavía no tiene referente");
     expect(out.text).not.toContain("low_overall");
     expect(out.text).toContain("tareas vencidas: 2");
   });

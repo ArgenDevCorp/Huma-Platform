@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { logoutFn, requirePortalSessionFn } from "@/lib/auth.functions";
 import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
-import { usePortalMe, useSwitchPortalOrganization } from "@/lib/portal/hooks";
+import { usePortalMe, usePortalTasks, useSwitchPortalOrganization } from "@/lib/portal/hooks";
 import { portalKeys } from "@/lib/portal/queries";
 
 export const Route = createFileRoute("/portal")({
@@ -133,10 +133,15 @@ function PortalShell() {
   );
 }
 
-/** B14 part B: portal sections; "Mi equipo" only with reports, approvals or a delegation. */
+/**
+ * B14 part B: portal sections; "Mi equipo" only with reports, approvals or a delegation;
+ * "Mis pendientes" only with onboarding tasks to do (the page itself is always reachable).
+ */
 function PortalNav({ orgId }: { orgId: string }) {
   const { t } = useT();
   const me = usePortalMe(orgId);
+  const tasks = usePortalTasks(orgId);
+  const taskCount = tasks.data?.length ?? 0;
   const pending = me.data?.pendingApprovals ?? 0;
   const showTeam = !!me.data && (me.data.hasReports || pending > 0 || me.data.delegatedToMe);
   const cls =
@@ -150,6 +155,14 @@ function PortalNav({ orgId }: { orgId: string }) {
       <Link to="/portal/requests" className={cls} activeProps={active}>
         {t("absenceRequests.nav.requests")}
       </Link>
+      {taskCount > 0 ? (
+        <Link to="/portal/tasks" className={cls} activeProps={active}>
+          {t("portal.tasks.nav")}
+          <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
+            {taskCount}
+          </span>
+        </Link>
+      ) : null}
       {showTeam ? (
         <Link to="/portal/team" className={cls} activeProps={active}>
           {t("absenceRequests.nav.team")}

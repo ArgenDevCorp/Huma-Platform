@@ -108,4 +108,9 @@ export type CalendarHoliday = {
   locationIds: string[] | null;
   /** Applies to people without a location (company default region). */
   appliesWithoutLocation: boolean;
+  /**
+   * ISO 3166-1 alpha-2 country of the day (catalog entry, the location's country for company
+   * days, the company default for agreement days). Null when unknown.
+   */
+  countryCode: string | null;
 };

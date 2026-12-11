@@ -459,6 +459,31 @@ ${message}`,
         note: expires ? interpolate(c.buddyAssigned.expires, { date: expires }) : undefined,
       };
     }
+    case "onboarding_task_assigned": {
+      // Tasks read at render time (still pending and still the recipient's); none: suppressed.
+      const hire = obj(ctx.params.newHire);
+      const newHire =
+        headerSafe([str(hire.firstName), str(hire.lastName)].join(" "), 160) ||
+        c.buddy.newHireFallback;
+      const tasks = buddyTasks(ctx.params.tasks);
+      if (tasks.length === 0) throw new RenderError("nothing_pending");
+      const today = todayIn(tz);
+      const line = (t: BuddyTask) =>
+        t.due
+          ? `- ${t.title} (${interpolate(t.due < today ? c.buddy.overdue : c.buddy.due, { date: formatDay(t.due, lang) })})`
+          : `- ${t.title}`;
+      const t = c.onboardingTaskAssigned;
+      return {
+        subject: interpolate(t.subject, { newHire }),
+        greeting: true,
+        paragraphs: [
+          interpolate(t.body, { company, newHire }),
+          tasks.map(line).join("\n"),
+          t.portal,
+        ],
+        cta: { label: t.cta, url: new URL("/portal/tasks", opts.appUrl).toString() },
+      };
+    }
     case "payslip_escalation": {
       // B15: names of the leader's pending direct reports (merged by the queue). Names only.
       const names = Array.isArray(ctx.params.names)

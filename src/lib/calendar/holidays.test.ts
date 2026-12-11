@@ -10,6 +10,7 @@ const h = (
   status: "confirmed",
   locationIds: null,
   appliesWithoutLocation: true,
+  countryCode: null,
   ...p,
 });
 const labels = { provisional: "provisorio", agreement: "gremio", withoutLocation: "sin sede" };

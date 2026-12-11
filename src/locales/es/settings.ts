@@ -39,7 +39,7 @@ export default {
     onboarding: {
       title: "Onboarding",
       description:
-        "Checklists de onboarding y offboarding de la empresa, kit de buddy y check-ins de onboarding.",
+        "Checklists de onboarding y offboarding de la empresa, kit de referente y check-ins de onboarding.",
       offboardingOnly: "Checklist de offboarding de la empresa.",
     },
     surveys: {
@@ -88,7 +88,7 @@ export default {
       "Día: 0 es la fecha de ingreso; un número negativo es antes (por ejemplo, -3 = tres días antes) y uno positivo, después.",
     offsetOffboarding:
       "Día: 0 es el último día; un número negativo es antes (por ejemplo, -14 = dos semanas antes) y uno positivo, después.",
-    buddy: "Buddy",
+    buddy: "Referente",
     stepUp: "Subir la tarea {name}",
     stepDown: "Bajar la tarea {name}",
     stepDelete: "Eliminar la tarea {name}",
@@ -118,7 +118,7 @@ export default {
       stepOffset: "El día de cada tarea tiene que ser un número entero entre -365 y 730.",
       stepId: "Hay tareas repetidas. Recargá la página.",
       automation: "Hay una automatización inválida. Recargá la página.",
-      assignee: "Solo las tareas de onboarding pueden asignarse al buddy.",
+      assignee: "Solo las tareas de onboarding pueden asignarse al referente.",
     },
   },
   readOnly: {
@@ -250,7 +250,13 @@ export default {
     unarchivedToast: "Desarchivada.",
     loadError: "No pudimos cargar las áreas y sedes.",
   },
+  onboardingTaskMail: {
+    title: "Seguimiento de tareas",
+    description:
+      "Aviso por mail a la persona responsable cuando se le asigna una tarea del checklist. La tarea le aparece en «Mis pendientes» de su portal, con o sin este aviso.",
+  },
   automations: {
+    onlyAdmins: "Solo owners y admins pueden activarlo o desactivarlo.",
     loading: "Cargando…",
     loadError: "No pudimos cargar los mails automáticos.",
     saved: "Cambios guardados.",
@@ -286,9 +292,14 @@ export default {
           "Cuando un ingresante completa su preboarding, avisa por mail a los miembros con acceso a Onboarding que activen el aviso más abajo.",
       },
       onboarding_buddy_reminder: {
-        title: "Recordatorio al buddy",
+        title: "Recordatorio al referente",
         description:
-          "Manda al buddy de cada ingreso un resumen de sus tareas del checklist vencidas o que vencen en los próximos días. Como mucho un mail por día; se corta cuando termina el onboarding.",
+          "Manda al referente de cada ingreso un resumen de sus tareas del checklist vencidas o que vencen en los próximos días. Como mucho un mail por día; se corta cuando termina el onboarding.",
+      },
+      onboarding_task_assigned: {
+        title: "Aviso de tareas de onboarding asignadas",
+        description:
+          "Cuando en un checklist de onboarding elegís a una persona como responsable de una tarea, le llega un mail a su mail laboral con la tarea y el link a «Mis pendientes» de su portal (solo si tiene acceso al portal). Un mail por asignación: guardar sin cambios no repite el aviso, pero si la tarea vuelve a esa persona después de pasar por otra, se avisa de nuevo. Las tareas del referente ya van en sus mails, y las de un área no se avisan por mail: las ven en el portal las personas del área.",
       },
     },
     subscription: {
@@ -315,7 +326,7 @@ export default {
       "Para empresas de prueba con personas ficticias: los mails no se envían y no consumen el cupo diario.",
     enabled: "Simular los mails de esta empresa",
     explanation:
-      'Con el modo prueba activo, HUMA arma cada mail (invitaciones, preboarding, firmas, buddy, alertas, encuestas y plantillas) pero no lo envía: queda en el historial de envíos como "Simulado" para que puedas revisarlo, y no cuenta para el límite diario. Los enlaces y códigos se reemplazan por un ejemplo. Solo se entregan los mails a las direcciones o dominios de la lista de abajo. El mail de recuperación de contraseña no pasa por acá.',
+      'Con el modo prueba activo, HUMA arma cada mail (invitaciones, preboarding, firmas, referentes, alertas, encuestas y plantillas) pero no lo envía: queda en el historial de envíos como "Simulado" para que puedas revisarlo, y no cuenta para el límite diario. Los enlaces y códigos se reemplazan por un ejemplo. Solo se entregan los mails a las direcciones o dominios de la lista de abajo. El mail de recuperación de contraseña no pasa por acá.',
     allowlist: "Direcciones o dominios que sí reciben mails",
     allowlistHint: "Uno por línea. Un dominio (ej.: humateams.com) incluye todas sus casillas.",
     saveAllowlist: "Guardar lista",

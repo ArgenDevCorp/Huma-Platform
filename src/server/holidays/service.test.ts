@@ -136,4 +136,26 @@ describe("calendarHolidays", () => {
       ["2026-11-06", "agreement", null],
     ]);
   });
+  it("country of each day: catalog entry, location of a company day, default otherwise", () => {
+    const out = calendarHolidays({
+      entries: [
+        entry({ date: "2026-12-08", scope: "national" }),
+        entry({ date: "2026-12-08", scope: "national", countryCode: "UY", name: "Día UY" }),
+        entry({ date: "2026-03-02", scope: "company", locationId: "uy" }),
+        entry({ date: "2026-03-03", scope: "company" }),
+      ],
+      settings,
+      locations: [...locations, { id: "uy", region: { countryCode: "UY", subdivisionCode: null } }],
+      agreementDays: [
+        { id: "1", agreement_id: "a", on_date: "2026-11-06", name: "Bancario", kind: "holiday" },
+      ],
+    });
+    expect(out.map((h) => [h.date, h.name, h.countryCode])).toEqual([
+      ["2026-03-02", "2026-03-02", "UY"],
+      ["2026-03-03", "2026-03-03", "AR"],
+      ["2026-11-06", "Bancario", "AR"],
+      ["2026-12-08", "2026-12-08", "AR"],
+      ["2026-12-08", "Día UY", "UY"],
+    ]);
+  });
 });

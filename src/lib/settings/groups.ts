@@ -41,6 +41,7 @@ export type SettingsSectionId =
   | "buddyKit"
   | "pulses"
   | "onboardingChecklist"
+  | "onboardingTaskMail"
   | "offboardingChecklist"
   | "surveysLifecycle"
   | "recruiting";
@@ -64,7 +65,13 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
   {
     id: "onboarding",
     nav: "modules",
-    sections: ["onboardingChecklist", "buddyKit", "pulses", "offboardingChecklist"],
+    sections: [
+      "onboardingChecklist",
+      "onboardingTaskMail",
+      "buddyKit",
+      "pulses",
+      "offboardingChecklist",
+    ],
   },
   { id: "surveys", nav: "modules", sections: ["surveysLifecycle"] },
   { id: "recruiting", nav: "modules", sections: ["recruiting"] },
@@ -118,6 +125,8 @@ export function settingsSections({
     buddyKit: gate(onboarding, access.onboarding === "edit"),
     pulses: gate(onboarding, access.onboarding === "edit"),
     onboardingChecklist: gate(onboarding, access.onboarding === "edit"),
+    // Mail to the responsible of an onboarding task: an email automation (owner/admin edit).
+    onboardingTaskMail: gate(onboarding, isOrgAdmin),
     offboardingChecklist: gate(access.offboarding !== "none", access.offboarding === "edit"),
     // OPS-11: the automatic onboarding and exit surveys (same rights as the server functions).
     surveysLifecycle: gate(access.surveys !== "none", access.surveys === "edit"),

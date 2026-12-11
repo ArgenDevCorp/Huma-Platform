@@ -14,8 +14,17 @@ export const AUTOMATION_TYPES = [
   "document_reminder",
   "preboarding_submitted_hr",
   "onboarding_buddy_reminder",
+  "onboarding_task_assigned",
 ] as const;
 export type AutomationType = (typeof AUTOMATION_TYPES)[number];
+
+/**
+ * Event-driven automations configured outside "Notificaciones" (no hour, no template): the mail
+ * to the person responsible of an onboarding task lives in Ajustes → Onboarding.
+ */
+export const ONBOARDING_SECTION_AUTOMATIONS: readonly AutomationType[] = [
+  "onboarding_task_assigned",
+];
 
 /** Types that send a company template to the employee on a date. */
 export const DATE_AUTOMATIONS = ["birthday", "anniversary", "first_month"] as const;

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { BuddyKitSection } from "@/components/settings/buddy-kit-section";
 import { ChecklistTemplateSection } from "@/components/settings/checklist-template-section";
 import { OnboardingPulsesSection } from "@/components/settings/onboarding-pulses-section";
+import { OnboardingTaskMailSetting } from "@/components/settings/email-automations";
 import {
   SettingsGroupGate,
   SettingsPage,
@@ -28,6 +29,7 @@ function OnboardingSettings() {
       {(s) => {
         const anyEdit =
           s.onboardingChecklist.edit ||
+          s.onboardingTaskMail.edit ||
           s.buddyKit.edit ||
           s.pulses.edit ||
           s.offboardingChecklist.edit;
@@ -35,6 +37,10 @@ function OnboardingSettings() {
           s.onboardingChecklist.see && {
             id: "onboarding-checklist",
             label: t("settings.checklistTemplate.onboardingTitle"),
+          },
+          s.onboardingTaskMail.see && {
+            id: "task-mail",
+            label: t("settings.onboardingTaskMail.title"),
           },
           s.buddyKit.see && { id: "buddy-kit", label: t("onboarding.buddyKit.sectionTitle") },
           s.pulses.see && { id: "pulses", label: t("onboardingPulses.settings.title") },
@@ -75,6 +81,15 @@ function OnboardingSettings() {
                 )}
               >
                 <ChecklistTemplateSection kind="onboarding" canEdit={s.onboardingChecklist.edit} />
+              </SettingsSection>
+            )}
+            {s.onboardingTaskMail.see && (
+              <SettingsSection
+                id="task-mail"
+                title={t("settings.onboardingTaskMail.title")}
+                description={t("settings.onboardingTaskMail.description")}
+              >
+                <OnboardingTaskMailSetting />
               </SettingsSection>
             )}
             {s.buddyKit.see && (

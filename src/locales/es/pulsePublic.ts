@@ -19,7 +19,7 @@ export default {
   notice: {
     title: "Este check-in no es anónimo",
     newHire:
-      "Tus respuestas las ven las personas de {company} con permiso para gestionar el onboarding (normalmente RR.HH.), para acompañarte. No se le mandan a tu líder ni a tu buddy. Responder es voluntario. No escribas datos de salud ni de otras personas.",
+      "Tus respuestas las ven las personas de {company} con permiso para gestionar el onboarding (normalmente RR.HH.), para acompañarte. No se le mandan a tu líder ni a tu referente. Responder es voluntario. No escribas datos de salud ni de otras personas.",
     about:
       "Tus respuestas sobre {name} las ven las personas de {company} con permiso para gestionar el onboarding (normalmente RR.HH.). No se le mandan a {name}. Responder es voluntario. No escribas datos de salud.",
     companyFallback: "tu empresa",
