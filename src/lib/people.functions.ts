@@ -20,6 +20,7 @@ import {
   peoplePageInput,
   personalPatch,
   saveChecklistInput,
+  resetChecklistTemplateInput,
   saveChecklistTemplateInput,
   saveDraftInput,
   sensitivePatch,
@@ -156,6 +157,16 @@ export const cancelHireFn = createServerFn({ method: "POST" })
     withPeople(context.session, EDIT_PEOPLE, "edit", (s, c) => s.cancelHire(c, data)),
   );
 
+/** PL-04: undoes a cancelled hire; same permission as cancelling it. */
+export const reopenCancelledHireFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(validate(employeeIdInput))
+  .handler(({ data, context }) =>
+    withPeople(context.session, EDIT_PEOPLE, "edit", (s, c) =>
+      s.reopenCancelledHire(c, data.employeeId),
+    ),
+  );
+
 export const startOffboardingFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(validate(startOffboardingInput))
@@ -288,11 +299,9 @@ export const saveChecklistTemplateFn = createServerFn({ method: "POST" })
 
 export const resetChecklistTemplateFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(validate(checklistTemplateInput))
+  .validator(validate(resetChecklistTemplateInput))
   .handler(({ data, context }) =>
-    withPeople(context.session, [data.kind], "edit", (s, c) =>
-      s.resetChecklistTemplate(c, data.kind),
-    ),
+    withPeople(context.session, [data.kind], "edit", (s, c) => s.resetChecklistTemplate(c, data)),
   );
 
 // ---------------------------------------------------------------------------

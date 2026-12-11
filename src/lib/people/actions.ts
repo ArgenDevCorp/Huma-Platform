@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import {
   cancelExitFn,
   cancelHireFn,
+  reopenCancelledHireFn,
   completeOffboardingFn,
   completeOnboardingFn,
   deleteDraftFn,
@@ -90,6 +91,12 @@ export function usePeopleActions() {
         run(
           () => cancelHireFn({ data: { employeeId: person.id, reason } }),
           () => notify.hireCancelled(person.name),
+        ),
+      /** PL-04: undoes a cancelled hire (back to an upcoming hire). */
+      reopenHire: (person: PersonRef) =>
+        run(
+          () => reopenCancelledHireFn(byId(person)),
+          () => notify.hireReopened(person.name),
         ),
       startOffboarding: (person: PersonRef, details: OffboardingDetails) =>
         run(

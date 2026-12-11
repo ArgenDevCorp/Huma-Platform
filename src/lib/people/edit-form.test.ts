@@ -47,6 +47,7 @@ const detail = {
     exitReason: null,
     rehireEligible: null,
     exitStatus: null,
+    hireCancelled: false,
   },
   personal: {
     personalEmail: "maxi@example.com",

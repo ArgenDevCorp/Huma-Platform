@@ -1,9 +1,11 @@
 -- Personas backlog, PL-07: per-organization onboarding and offboarding checklist templates.
 --
--- One optional row per (organization, kind). No row = the built-in default checklist in the
--- organization's language (src/lib/checklist-templates/defaults.ts), so every organization,
--- present or future, starts "seeded" without duplicating the default texts in SQL; the first
--- save stores the edited copy. Templates only shape NEW checklists: a person's checklist is
+-- One optional row per (organization, kind). No row, or a row whose template is null (after a
+-- reset), = the built-in default checklist in the organization's language
+-- (src/lib/checklist-templates/defaults.ts), so every organization, present or future, starts
+-- "seeded" without duplicating the default texts in SQL; the first save stores the edited copy.
+-- A reset keeps the row and bumps its version, so versions never repeat and a tab that loaded
+-- an older version always gets stale_version. Templates only shape NEW checklists: a person's checklist is
 -- copied from the template when it is first saved (or materialized by the cron) and is never
 -- rewritten when the template changes.
 --
@@ -14,7 +16,7 @@
 create table public.checklist_templates (
   organization_id uuid not null references public.organizations (id) on delete cascade,
   kind public.checklist_kind not null,
-  template jsonb not null check (jsonb_typeof(template) = 'object' and pg_column_size(template) <= 65536),
+  template jsonb check (jsonb_typeof(template) = 'object' and pg_column_size(template) <= 65536),
   version integer not null default 1 check (version > 0),
   updated_by uuid references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
@@ -101,7 +103,8 @@ begin
       if v_id <> trunc(v_id) or v_id not between 1 and 9007199254740991 or v_id = any (v_step_ids)
          or v_offset <> trunc(v_offset) or v_offset not between -365 and 730
          or length(trim(s ->> 'title')) not between 1 and 200
-         or length(s ->> 'owner') > 120
+         -- Same rule as a checklist task's area (validTask): every step has an owner.
+         or length(trim(s ->> 'owner')) not between 1 and 120
          or length(coalesce(s ->> 'automation', '')) > 80
          -- The buddy only exists during onboarding.
          or (p_kind = 'offboarding' and s -> 'assignee' = '"buddy"'::jsonb) then
@@ -173,27 +176,48 @@ begin
 end;
 $$;
 
--- Back to the built-in default (deletes the company row). Same permission as saving.
+-- Back to the built-in default: the row stays with template null and the next version, so the
+-- version keeps growing. Same permission and optimistic check as saving; returns the version to
+-- use next (0 when there was never a company template).
 create or replace function public.reset_checklist_template(
   p_org uuid,
   p_kind public.checklist_kind,
+  p_expected_version integer,
   p_ip inet default null
 )
-returns void
+returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_version integer;
+  v_custom boolean;
 begin
   perform private.require_access(p_org, array[p_kind::text::public.app_module], 'edit');
-  delete from public.checklist_templates t
+  if p_expected_version is null or p_expected_version < 0 then
+    raise exception 'invalid version' using errcode = '22023';
+  end if;
+  select t.version, t.template is not null into v_version, v_custom from public.checklist_templates t
+  where t.organization_id = p_org and t.kind = p_kind
+  for update;
+  if not found then
+    if p_expected_version <> 0 then
+      raise exception 'stale_version' using errcode = 'P0001';
+    end if;
+    return 0;
+  end if;
+  if v_version <> p_expected_version then
+    raise exception 'stale_version' using errcode = 'P0001';
+  end if;
+  if not v_custom then
+    return v_version;
+  end if;
+  update public.checklist_templates as t
+  set template = null, version = t.version + 1, updated_by = (select auth.uid())
   where t.organization_id = p_org and t.kind = p_kind
   returning t.version into v_version;
-  if v_version is null then
-    return;
-  end if;
   perform private.write_audit(p_org, 'checklist_template.reset', 'checklist_template', p_kind::text,
-    jsonb_build_object('previousVersion', v_version), p_ip);
+    jsonb_build_object('previousVersion', v_version - 1, 'version', v_version), p_ip);
+  return v_version;
 end;
 $$;
 
@@ -230,11 +254,11 @@ revoke all on function private.checklist_template_valid(public.checklist_kind, j
   from public, anon, authenticated;
 revoke all on function
   public.save_checklist_template(uuid, public.checklist_kind, jsonb, integer, inet),
-  public.reset_checklist_template(uuid, public.checklist_kind, inet)
+  public.reset_checklist_template(uuid, public.checklist_kind, integer, inet)
   from public, anon;
 grant execute on function
   public.save_checklist_template(uuid, public.checklist_kind, jsonb, integer, inet),
-  public.reset_checklist_template(uuid, public.checklist_kind, inet)
+  public.reset_checklist_template(uuid, public.checklist_kind, integer, inet)
   to authenticated;
 revoke all on function public.onboarding_materialize_due(timestamptz, integer) from public, anon, authenticated;
 grant execute on function public.onboarding_materialize_due(timestamptz, integer) to service_role;

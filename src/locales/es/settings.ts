@@ -114,7 +114,7 @@ export default {
       phaseId: "Hay fases repetidas. Recargá la página.",
       tooManySteps: "Cada fase puede tener hasta 50 tareas y la plantilla, hasta 200.",
       stepTitle: "Cada tarea necesita un nombre (hasta 200 caracteres).",
-      stepOwner: "El responsable puede tener hasta 120 caracteres.",
+      stepOwner: "Cada tarea necesita un responsable (hasta 120 caracteres).",
       stepOffset: "El día de cada tarea tiene que ser un número entero entre -365 y 730.",
       stepId: "Hay tareas repetidas. Recargá la página.",
       automation: "Hay una automatización inválida. Recargá la página.",

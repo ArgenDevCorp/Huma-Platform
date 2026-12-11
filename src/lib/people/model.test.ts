@@ -128,6 +128,7 @@ describe("module lists (profile 'Abrir' and ?person=)", () => {
       exitDate: "2026-12-20",
       exitType: "hire_cancelled",
       exitReason: "Rechazó la oferta",
+      hireCancelled: true,
     });
     const p = toPayrollPerson(cancelled, TODAY);
     expect(isCancelledHire(p)).toBe(true);
@@ -138,6 +139,31 @@ describe("module lists (profile 'Abrir' and ?person=)", () => {
     expect(withIt.counts).toEqual(base.counts);
     expect(withIt.active.some((x) => x.id === "cancelled")).toBe(false);
     expect(withIt.upcoming.some((x) => x.id === "cancelled")).toBe(false);
+  });
+  it("PL-04: the same for a viewer without exit details (redacted row, flag kept)", () => {
+    const redacted = row({
+      id: "cancelled",
+      stage: "exited",
+      hireDate: "2026-11-20",
+      exitDate: "2026-11-20",
+      exitType: null,
+      exitReason: null,
+      exitStatus: null,
+      hireCancelled: true,
+    });
+    const p = toPayrollPerson(redacted, TODAY);
+    expect(isCancelledHire(p)).toBe(true);
+    expect(p.exitType).toBe("Ingreso cancelado");
+    const base = buildPayrollModel(demoRoster(TODAY), TODAY);
+    const withIt = buildPayrollModel([...demoRoster(TODAY), redacted], TODAY);
+    expect(withIt.counts).toEqual(base.counts);
+  });
+  it("a real exit is never a cancelled hire, whatever its exit type", () => {
+    const p = toPayrollPerson(
+      row({ stage: "exited", exitDate: "2026-11-01", exitType: null, hireCancelled: false }),
+      TODAY,
+    );
+    expect(isCancelledHire(p)).toBe(false);
   });
   it("lists people leaving in Offboarding, not active ones or completed exits", () => {
     expect(inOffboardingList(person({ stage: "offboarding", exitDate: "2026-12-20" }))).toBe(true);

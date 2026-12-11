@@ -4,6 +4,7 @@ import { findTemplate, LCT_RULES } from "../labor-agreements/templates";
 import type { LaborAgreement } from "../labor-agreements/types";
 import {
   countRange,
+  inBalancesYear,
   nonWorkedDays,
   personLedger,
   previewAgainstLedger,
@@ -237,5 +238,20 @@ describe("Bancarios with 16 years (T11 case)", () => {
       excludeAbsenceId: "old",
     });
     expect(p.balance).toEqual({ year: 2026, before: 28, after: 21, unit: "calendar" });
+  });
+});
+
+describe("inBalancesYear", () => {
+  const base = { hireDate: "2026-03-01", exitDate: null, hireCancelled: false };
+  it("lists people employed at some point of the year", () => {
+    expect(inBalancesYear(base, 2026)).toBe(true);
+    expect(inBalancesYear(base, 2025)).toBe(false);
+    expect(inBalancesYear({ ...base, exitDate: "2026-06-30" }, 2027)).toBe(false);
+    expect(inBalancesYear({ ...base, exitDate: "2027-01-01" }, 2027)).toBe(true);
+  });
+  it("PL-04: never a cancelled hire, even in the year of the planned hire", () => {
+    expect(
+      inBalancesYear({ hireDate: "2026-12-20", exitDate: "2026-12-20", hireCancelled: true }, 2026),
+    ).toBe(false);
   });
 });

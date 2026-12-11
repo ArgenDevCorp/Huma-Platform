@@ -316,7 +316,11 @@ function PeopleList() {
                   canUpload={canUpload}
                   canSheet={v.files}
                   action={lifecycleActionFor(
-                    { lifecycle: deriveLifecycle(r, today), stage: r.stage, exitType: r.exitType },
+                    {
+                      lifecycle: deriveLifecycle(r, today),
+                      stage: r.stage,
+                      hireCancelled: r.hireCancelled,
+                    },
                     access,
                   )}
                   canCancelHire={canCancelHire(r, today, access)}

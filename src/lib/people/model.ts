@@ -25,6 +25,8 @@ export type PayrollPerson = Employee & {
   exitType: string;
   rehireable: boolean | null;
   lifecycle: LifecycleLabel;
+  /** PL-04: see RosterRow.hireCancelled (readable without exit-detail access). */
+  hireCancelled: boolean;
 };
 
 /** Accepts DD/MM/YYYY (old demo data) and returns ISO; ISO passes through. */
@@ -67,9 +69,15 @@ export function toPayrollPerson(row: RosterRow, today: string): PayrollPerson {
     personalEmail: row.personalEmail ?? "",
     exitDate: row.exitDate ?? "",
     reason: row.exitReason ?? "",
-    exitType: row.exitType ? EXIT_TYPE_LABEL[row.exitType] : "—",
+    // A cancelled hire is not an exit detail, so it is labelled even when exitType is redacted.
+    exitType: row.hireCancelled
+      ? EXIT_TYPE_LABEL.hire_cancelled
+      : row.exitType
+        ? EXIT_TYPE_LABEL[row.exitType]
+        : "—",
     rehireable: row.rehireEligible,
     lifecycle,
+    hireCancelled: row.hireCancelled,
   };
 }
 
@@ -87,9 +95,11 @@ export const onboardingNotStarted = (
   today: string,
 ): boolean => p.stage === "upcoming_hire" && p.joined <= today;
 
-/** PL-04: a hire that was cancelled before it happened (kept for audit, never counted). */
-export const isCancelledHire = (p: Pick<PayrollPerson, "exitType">) =>
-  p.exitType === EXIT_TYPE_LABEL.hire_cancelled;
+/**
+ * PL-04: a hire that was cancelled before it happened (kept for audit, never counted). Keyed on
+ * the roster flag, not on exitType, which is null for viewers without exit details.
+ */
+export const isCancelledHire = (p: Pick<PayrollPerson, "hireCancelled">) => p.hireCancelled;
 
 /** In the Offboarding screen's list (rule 1.6): an exit date, and leaving or stage offboarding. */
 export const inOffboardingList = (

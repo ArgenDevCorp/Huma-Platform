@@ -69,7 +69,10 @@ export default {
   errors: {
     invalidEmail: "Invalid email format",
     duplicateEmail: "An employee with this work email already exists",
-    duplicateDoc: "An employee with this ID already exists",
+    duplicateDoc:
+      "An employee with this ID already exists. If it is a cancelled hire, reopen it from their record in People → Exits",
+    duplicateEmailCancelled:
+      "This email belongs to a cancelled hire. Reopen it from their record in People → Exits instead of adding a new one",
     tooYoung: "Must be at least 16 years old on the start date",
     futureBirthday: "Date of birth cannot be in the future",
     invalidDocNumber: "Invalid ID number",

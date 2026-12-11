@@ -1,5 +1,5 @@
 /** Which lifecycle action a person offers to the caller (B22 T2, decision 11 guards). */
-import type { EmployeeStage, ExitType, Lifecycle, ModuleAccess } from "./types";
+import type { EmployeeStage, Lifecycle, ModuleAccess } from "./types";
 
 export type LifecycleAction = "onb" | "cancel" | "react" | "off";
 
@@ -16,7 +16,7 @@ export function allowedLifecycleActions(access: ModuleAccess): Record<LifecycleA
 }
 
 export function lifecycleActionFor(
-  person: { lifecycle: Lifecycle; stage: EmployeeStage; exitType?: ExitType | null },
+  person: { lifecycle: Lifecycle; stage: EmployeeStage; hireCancelled?: boolean },
   access: ModuleAccess,
 ): LifecycleAction | null {
   const kind: LifecycleAction | null =
@@ -31,8 +31,9 @@ export function lifecycleActionFor(
         : person.lifecycle === "leaving"
           ? "cancel"
           : person.lifecycle === "exited"
-            ? // PL-04: a cancelled hire is closed for good (the server refuses it too).
-              person.exitType === "hire_cancelled"
+            ? // PL-04: a cancelled hire only comes back through "Reabrir ingreso" (the server
+              // refuses reactivating it). The flag, unlike exitType, is never redacted.
+              person.hireCancelled
               ? null
               : "react"
             : "off";
@@ -52,4 +53,19 @@ export function canCancelHire(
   const notJoined =
     person.stage === "upcoming_hire" || (person.stage === "onboarding" && person.hireDate > today);
   return notJoined && (isEdit(access, "payroll") || isEdit(access, "records"));
+}
+
+/**
+ * PL-04 "Reabrir ingreso": undoes a cancelled hire (public.reopen_cancelled_hire), back to an
+ * upcoming hire. Same permission as cancelling it.
+ */
+export function canReopenHire(
+  person: { stage: EmployeeStage; hireCancelled: boolean },
+  access: ModuleAccess,
+): boolean {
+  return (
+    person.stage === "exited" &&
+    person.hireCancelled &&
+    (isEdit(access, "payroll") || isEdit(access, "records"))
+  );
 }

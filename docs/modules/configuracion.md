@@ -99,20 +99,25 @@ Cada empresa puede tener su plantilla de checklist de onboarding y de offboardin
 (`public.checklist_templates`, una fila por empresa y tipo, RLS forzada; se lee con el permiso
 de ver del módulo).
 
-- Sin fila se usa la plantilla de HUMA en el idioma de la empresa (`organizations.default_locale`),
-  definida en `src/lib/checklist-templates/defaults.ts`. Así no hay datos duplicados en SQL y las
-  empresas nuevas no necesitan semilla. "Restaurar la predeterminada" borra la fila.
+- Sin fila, o con la fila sin plantilla (`template` null), se usa la plantilla de HUMA en el
+  idioma de la empresa (`organizations.default_locale`), definida en
+  `src/lib/checklist-templates/defaults.ts`. Así no hay datos duplicados en SQL y las empresas
+  nuevas no necesitan semilla. "Restaurar la predeterminada" deja la fila sin plantilla y sube
+  la versión, así las versiones nunca se repiten.
 - Se edita en Ajustes → Onboarding: fases (nombre y descripción) y tareas (nombre, responsable,
   día relativo a la fecha de ingreso o al último día, y "Buddy" en onboarding). Agregar,
   eliminar y subir o bajar. Las automatizaciones de la plantilla de HUMA se conservan.
-- Se guarda con `save_checklist_template` (versión esperada; si otro la cambió, `stale_version`
-  y se recarga) y se borra con `reset_checklist_template`. Las dos piden edición del módulo y
+- Se guarda con `save_checklist_template` y se restaura con `reset_checklist_template`. Las dos
+  reciben la versión que se cargó: si otra pestaña la cambió (guardando o restaurando),
+  responden `stale_version` y la pantalla se recarga. Las dos piden edición del módulo y
   escriben `audit_log` (`checklist_template.saved` / `.reset`).
 - Se aplica solo a los checklists **nuevos**: los que ya existen no cambian. La usan
   `checklistFor` / `offboardingChecklistFor` (pantallas de Onboarding y Offboarding) y la tarea
   programada que materializa los checklists de los ingresos (`onboarding_materialize_due`).
 - Validación en el navegador y en la base con los mismos límites (`TEMPLATE_LIMITS`): hasta 20
-  fases, 50 tareas por fase y 200 en total; día entre -365 y 730.
+  fases, 50 tareas por fase y 200 en total; día entre -365 y 730. Cada tarea necesita nombre y
+  responsable (igual que una tarea del checklist, que pide área), así las tareas creadas desde
+  la plantilla se pueden editar.
 
 | Pantalla               | Lleva a                                                | Se muestra con                   |
 | ---------------------- | ------------------------------------------------------ | -------------------------------- |

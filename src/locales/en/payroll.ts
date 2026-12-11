@@ -136,6 +136,8 @@ export default {
     onboardingCompletedBody: "{name} finished their onboarding and is now active.",
     hireCancelledTitle: "Hire cancelled",
     hireCancelledBody: "The hire of {name} was cancelled. The record stays under Exits for audit.",
+    hireReopenedTitle: "Hire reopened",
+    hireReopenedBody: "The hire of {name} was reopened. They show as an upcoming hire again.",
     exitCancelledTitle: "Exit cancelled",
     exitCancelledBody: "The exit for {name} was cancelled.",
     reactivatedTitle: "Employee reactivated",

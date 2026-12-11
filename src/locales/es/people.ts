@@ -3,7 +3,7 @@ export default {
     action: "Cancelar ingreso",
     title: "¿Cancelar el ingreso de {name}?",
     description:
-      "Usalo cuando el ingreso del {date} no se concreta. El legajo no se borra: pasa a Bajas como “Ingreso cancelado”, sale de Onboarding y de los listados activos, y los links de pre-boarding dejan de funcionar. No se puede deshacer; si la persona ingresa más adelante, cargá un ingreso nuevo.",
+      "Usalo cuando el ingreso del {date} no se concreta. El legajo no se borra: pasa a Bajas como “Ingreso cancelado”, sale de Onboarding y de los listados activos, y los links de pre-boarding dejan de funcionar. Si te equivocaste o la persona finalmente ingresa, reabrí el ingreso desde su legajo: no cargues uno nuevo, porque el mail corporativo y el documento siguen siendo de este legajo.",
     reason: "Motivo",
     reasonPlaceholder: "Por ejemplo: rechazó la oferta",
     reasonHint_one: "Te queda {count} carácter.",
@@ -11,6 +11,15 @@ export default {
     back: "Volver",
     confirm: "Cancelar ingreso",
     done: "Cancelaste el ingreso de {name}.",
+  },
+  reopenHire: {
+    action: "Reabrir ingreso",
+    title: "¿Reabrir el ingreso de {name}?",
+    description:
+      "Vuelve a figurar como próximo ingreso con fecha {date}; si cambió, editala en el legajo. Los links de pre-boarding anteriores siguen sin funcionar: generá uno nuevo si hace falta. Queda registrado en la auditoría.",
+    back: "Volver",
+    confirm: "Reabrir ingreso",
+    done: "Reabriste el ingreso de {name}.",
   },
   errors: {
     unauthenticated: "Tu sesión expiró. Volvé a iniciar sesión.",

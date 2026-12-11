@@ -347,6 +347,11 @@ export const issuePreboardingLinkInput = z.object({
 
 /** PL-07: company checklist template of one kind (validated like the database does). */
 export const checklistTemplateInput = z.object({ kind: checklistKind });
+/** Reset is optimistic like saving: the version that was loaded (0 = none yet). */
+export const resetChecklistTemplateInput = z.object({
+  kind: checklistKind,
+  expectedVersion: z.number().int().min(0),
+});
 export const saveChecklistTemplateInput = z
   .object({
     kind: checklistKind,

@@ -31,6 +31,7 @@ export const STAGE_KINDS = [
   "exit_completed",
   "reactivated",
   "hire_cancelled",
+  "hire_reopened",
 ] as const;
 export type StageKind = (typeof STAGE_KINDS)[number];
 

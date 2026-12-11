@@ -88,7 +88,13 @@ export function templateError(kind: ChecklistKind, template: unknown): TemplateE
       stepIds.add(s.id);
       const stepTitle = typeof s.title === "string" ? s.title.trim() : "";
       if (!stepTitle || stepTitle.length > TEMPLATE_LIMITS.stepTitle) return "stepTitle";
-      if (typeof s.owner !== "string" || s.owner.length > TEMPLATE_LIMITS.owner) return "stepOwner";
+      // Required like a checklist task's area (validTask), so tasks made from it can be edited.
+      if (
+        typeof s.owner !== "string" ||
+        !s.owner.trim() ||
+        s.owner.trim().length > TEMPLATE_LIMITS.owner
+      )
+        return "stepOwner";
       if (
         !isInt(s.offsetDays) ||
         s.offsetDays < TEMPLATE_LIMITS.minOffset ||

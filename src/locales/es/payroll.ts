@@ -136,6 +136,8 @@ export default {
     onboardingCompletedBody: "{name} terminó su onboarding y ya figura como activo.",
     hireCancelledTitle: "Ingreso cancelado",
     hireCancelledBody: "Se canceló el ingreso de {name}. El legajo queda en Bajas para auditoría.",
+    hireReopenedTitle: "Ingreso reabierto",
+    hireReopenedBody: "Se reabrió el ingreso de {name}. Vuelve a figurar como próximo ingreso.",
     exitCancelledTitle: "Baja cancelada",
     exitCancelledBody: "Se canceló la baja de {name}.",
     reactivatedTitle: "Colaborador reactivado",

@@ -80,7 +80,11 @@ import {
   usePayrollModel,
 } from "@/lib/people/hooks";
 import { usePeopleActions } from "@/lib/people/actions";
-import { checklistTemplateQueryOptions, checklistsQueryOptions } from "@/lib/people/queries";
+import {
+  checklistTemplateQueryOptions,
+  checklistsQueryOptions,
+  peopleKeys,
+} from "@/lib/people/queries";
 import { PeopleActionError } from "@/lib/people/actions";
 import { inOnboardingList, onboardingNotStarted, resolveListTarget } from "@/lib/people/model";
 import { peopleErrorCode, type ChecklistRow, type ChecklistState } from "@/lib/people/types";
@@ -90,8 +94,10 @@ import {
   checklistStats,
   pendingAcross,
   markStepDone,
+  isStaleLifecycleError,
   onboardingLifecycleButton,
   pendingStepCount,
+  selectionAfterFinish,
   validTask,
   type OnboardingLifecycleButton,
 } from "@/lib/onboarding-model";
@@ -679,6 +685,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   const checklistRef = useRef<HTMLDivElement | null>(null);
 
   const { person: targetPerson } = Route.useSearch();
+  const navigate = Route.useNavigate();
   // A link to someone who is not in the list (e.g. an active employee, from the profile): say
   // so and select nobody, instead of silently showing the first hire's checklist.
   const target = resolveListTarget(rawHires, selectedHire, targetPerson);
@@ -912,9 +919,17 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
     } catch (e) {
       const code = e instanceof PeopleActionError ? e.code : peopleErrorCode(e);
       toast.error(t(`people.errors.${code}`));
+      // Someone else already finished or cancelled it: show the current list and close.
+      if (isStaleLifecycleError(code)) {
+        void queryClient.invalidateQueries({ queryKey: peopleKeys.all(orgId) });
+        return true;
+      }
       return false;
     }
-    if (selectedHire === target.id) setSelectedHire("");
+    const after = selectionAfterFinish(rawHires, target.id, currentId, targetPerson);
+    if (after.select !== null) setSelectedHire(after.select);
+    if (after.clearLink)
+      void navigate({ search: (s) => ({ ...s, person: undefined }), replace: true });
     toast.success(t("onboarding.finish.done", { name: target.name }));
     return true;
   };

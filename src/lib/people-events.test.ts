@@ -67,6 +67,23 @@ describe("peopleEvents", () => {
           hireDate: "2026-11-10",
           exitDate: "2026-11-10",
           exit: { exitType: "hire_cancelled", reason: "Rechazó la oferta", status: "completed" },
+          hireCancelled: true,
+        },
+      }).all,
+      2026,
+    ).filter((e) => e.person === "Lucas Pereira");
+    expect(events).toEqual([]);
+  });
+
+  it("PL-04: also for a viewer without exit details (exit type redacted, flag kept)", () => {
+    const events = peopleEvents(
+      modelOf({
+        "E-1043": {
+          stage: "exited",
+          hireDate: "2026-11-10",
+          exitDate: "2026-11-10",
+          exit: undefined,
+          hireCancelled: true,
         },
       }).all,
       2026,

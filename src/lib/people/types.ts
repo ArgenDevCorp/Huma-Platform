@@ -78,6 +78,7 @@ export type LifecycleEventType =
   | "manager_changed"
   | "buddy_changed"
   | "hire_cancelled"
+  | "hire_reopened"
   | "profile_updated"
   | "sensitive_updated";
 
@@ -137,6 +138,11 @@ export type RosterRow = {
   exitReason: string | null;
   rehireEligible: boolean | null;
   exitStatus: ExitStatus | null;
+  /**
+   * PL-04: the hire was cancelled before it happened. Not an exit detail: every people viewer
+   * reads it (exitType is null without exit-detail access), so counts and events use this.
+   */
+  hireCancelled: boolean;
 };
 
 export type EmergencyContact = { name: string; relation: EmergencyRelation; phone: string };

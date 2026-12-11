@@ -17,6 +17,7 @@ import {
   type personalPatch,
   type cancelHireInput,
   type saveChecklistInput,
+  type resetChecklistTemplateInput,
   type saveChecklistTemplateInput,
   type sensitivePatch,
   type startOffboardingInput,
@@ -597,6 +598,17 @@ export async function cancelHire(
   return OK;
 }
 
+/** PL-04 "Reabrir ingreso" (public.reopen_cancelled_hire): back to an upcoming hire, audited. */
+export async function reopenCancelledHire(ctx: PeopleContext, employeeId: string): Promise<Ok> {
+  const { error } = await ctx.db.rpc("reopen_cancelled_hire", {
+    p_org: ctx.orgId,
+    p_employee: employeeId,
+    p_ip: ctx.ip,
+  });
+  if (error) failDb(error, "reopen_cancelled_hire");
+  return OK;
+}
+
 export async function startOffboarding(
   ctx: PeopleContext,
   input: z.output<typeof startOffboardingInput>,
@@ -937,7 +949,7 @@ export async function saveChecklist(
 export type ChecklistTemplateView = {
   /** The company template, or the built-in default in the company language. */
   template: ChecklistTemplate;
-  /** 0 = no company template yet (the default is in use). */
+  /** Version to send back on save / reset (0 = never saved; a reset keeps counting). */
   version: number;
   custom: boolean;
   locale: TemplateLocale;
@@ -966,7 +978,8 @@ export async function getChecklistTemplate(
   return {
     template: effectiveTemplate(kind, row.data?.template, locale),
     version: row.data ? Number(row.data.version) : 0,
-    custom: Boolean(row.data),
+    // After a reset the row stays (template null, next version): the default is in use.
+    custom: row.data?.template != null,
     locale,
   };
 }
@@ -986,14 +999,18 @@ export async function saveChecklistTemplate(
   return { version: Number(data) };
 }
 
-export async function resetChecklistTemplate(ctx: PeopleContext, kind: ChecklistKind): Promise<Ok> {
-  const { error } = await ctx.db.rpc("reset_checklist_template", {
+export async function resetChecklistTemplate(
+  ctx: PeopleContext,
+  input: z.output<typeof resetChecklistTemplateInput>,
+): Promise<{ version: number }> {
+  const { data, error } = await ctx.db.rpc("reset_checklist_template", {
     p_org: ctx.orgId,
-    p_kind: kind,
+    p_kind: input.kind,
+    p_expected_version: input.expectedVersion,
     p_ip: ctx.ip,
   });
   if (error) failDb(error, "reset_checklist_template");
-  return OK;
+  return { version: Number(data) };
 }
 
 // ---------------------------------------------------------------------------

@@ -107,6 +107,9 @@ describe("templateError (same limits as the database)", () => {
     expect(templateError("onboarding", one({ offsetDays: 731 }))).toBe("stepOffset");
     expect(templateError("onboarding", one({ offsetDays: -366 }))).toBe("stepOffset");
     expect(templateError("onboarding", one({ owner: "x".repeat(121) }))).toBe("stepOwner");
+    // Every step needs an owner, like a checklist task's area (validTask).
+    expect(templateError("onboarding", one({ owner: "" }))).toBe("stepOwner");
+    expect(templateError("onboarding", one({ owner: "   " }))).toBe("stepOwner");
     expect(templateError("onboarding", one({ id: 0 }))).toBe("stepId");
     expect(templateError("onboarding", one({ automation: "x".repeat(81) }))).toBe("automation");
     expect(templateError("onboarding", one({ assignee: "leader" as unknown as "buddy" }))).toBe(

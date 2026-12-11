@@ -37,6 +37,7 @@ const row = (over: Partial<RosterRow>): RosterRow => ({
   exitReason: null,
   rehireEligible: null,
   exitStatus: null,
+  hireCancelled: false,
   ...over,
 });
 
@@ -141,6 +142,7 @@ describe("home news: cancelled hires (PL-04)", () => {
         exitType: "hire_cancelled",
         exitReason: "Rechazó la oferta",
         exitStatus: "completed",
+        hireCancelled: true,
       }),
       row({
         id: "00000000-0000-0000-0000-000000000004",

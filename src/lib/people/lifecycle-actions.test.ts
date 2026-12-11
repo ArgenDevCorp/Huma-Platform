@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { APP_MODULES, type AppModule, type ModuleAccess } from "./types";
-import { canCancelHire, lifecycleActionFor } from "./lifecycle-actions";
+import { canCancelHire, canReopenHire, lifecycleActionFor } from "./lifecycle-actions";
 
 function accessOf(partial: Partial<Record<AppModule, "view" | "edit">>): ModuleAccess {
   const base = Object.fromEntries(APP_MODULES.map((m) => [m, "none"])) as ModuleAccess;
@@ -59,13 +59,13 @@ describe("lifecycleActionFor", () => {
   it("PL-04: a cancelled hire cannot be reactivated", () => {
     expect(
       lifecycleActionFor(
-        { lifecycle: "exited", stage: "exited", exitType: "hire_cancelled" },
+        { lifecycle: "exited", stage: "exited", hireCancelled: true },
         payrollEdit,
       ),
     ).toBeNull();
     expect(
       lifecycleActionFor(
-        { lifecycle: "exited", stage: "exited", exitType: "resignation" },
+        { lifecycle: "exited", stage: "exited", hireCancelled: false },
         payrollEdit,
       ),
     ).toBe("react");
@@ -106,6 +106,26 @@ describe("canCancelHire", () => {
       expect(canCancelHire({ stage: "upcoming_hire", hireDate: "2027-02-01" }, today, access)).toBe(
         false,
       );
+    }
+  });
+});
+
+describe("canReopenHire", () => {
+  const recordsEdit = accessOf({ records: "edit" });
+
+  it("PL-04: only a cancelled hire, with payroll or records edit", () => {
+    expect(canReopenHire({ stage: "exited", hireCancelled: true }, payrollEdit)).toBe(true);
+    expect(canReopenHire({ stage: "exited", hireCancelled: true }, recordsEdit)).toBe(true);
+    expect(canReopenHire({ stage: "exited", hireCancelled: false }, payrollEdit)).toBe(false);
+    expect(canReopenHire({ stage: "upcoming_hire", hireCancelled: false }, payrollEdit)).toBe(
+      false,
+    );
+    for (const access of [
+      accessOf({ onboarding: "edit" }),
+      accessOf({ offboarding: "edit" }),
+      accessOf({ payroll: "view", records: "view" }),
+    ]) {
+      expect(canReopenHire({ stage: "exited", hireCancelled: true }, access)).toBe(false);
     }
   });
 });

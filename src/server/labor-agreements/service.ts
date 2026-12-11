@@ -153,7 +153,8 @@ export async function listLaborAgreements(ctx: Ctx): Promise<AgreementsOverview>
   const counts = new Map<string, AgreementCounts>();
   const people: AgreementsOverview["people"] = [];
   for (const p of roster) {
-    if (p.exitDate && p.exitDate < today) continue;
+    // PL-04: a cancelled hire (its exit date may be the future hire date) is not on the payroll.
+    if (p.hireCancelled || (p.exitDate && p.exitDate < today)) continue;
     const r = resolveAgreement({
       employee: { id: p.id, departmentId: p.departmentId, locationId: p.locationId },
       on: today,

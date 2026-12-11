@@ -121,3 +121,28 @@ export function onboardingLifecycleButton(
   if (person.stage !== "onboarding") return null;
   return person.joinedIso > today ? "finishLater" : "finish";
 }
+
+/**
+ * PL-01: the Onboarding screen after finishing `finishedId` (that person leaves the list).
+ * - `select`: the hire to select now (the next one in the list, else the previous one, else ""
+ *   = the first), or null to keep the current selection (someone else was finished).
+ * - `clearLink`: the `?person=` link pointed at the finished person; it must be dropped, or the
+ *   screen would say that person has no onboarding in progress and select nobody.
+ */
+export function selectionAfterFinish(
+  list: readonly { id: string; name: string }[],
+  finishedId: string,
+  currentId: string,
+  link: string | undefined,
+): { select: string | null; clearLink: boolean } {
+  const i = list.findIndex((p) => p.id === finishedId);
+  const finished = i >= 0 ? list[i] : undefined;
+  const clearLink = Boolean(link && (link === finishedId || link === finished?.name));
+  if (currentId !== finishedId) return { select: null, clearLink };
+  const next = list[i + 1] ?? (i > 0 ? list[i - 1] : undefined);
+  return { select: next?.id ?? "", clearLink };
+}
+
+/** PL-01: finish errors meaning the screen is out of date (someone else changed the person). */
+export const isStaleLifecycleError = (code: string) =>
+  code === "invalid_transition" || code === "not_found";

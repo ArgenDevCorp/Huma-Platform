@@ -11,7 +11,9 @@ import {
 } from "./demo-rows";
 import type { RosterRow } from "./types";
 
-export type DemoOverride = Partial<Pick<DemoRow, "stage" | "exitDate" | "exit" | "hireDate">>;
+export type DemoOverride = Partial<Pick<DemoRow, "stage" | "exitDate" | "exit" | "hireDate">> & {
+  hireCancelled?: boolean;
+};
 
 /** `today` is accepted for symmetry with the hooks; rows carry no lifecycle. */
 export function demoRoster(
@@ -58,6 +60,7 @@ export function demoRoster(
       exitReason: r.exitDate && r.exit ? r.exit.reason : null,
       rehireEligible: null,
       exitStatus: r.exitDate && r.exit ? r.exit.status : null,
+      hireCancelled: r.hireCancelled ?? false,
     };
   });
 }

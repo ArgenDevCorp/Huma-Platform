@@ -1,6 +1,8 @@
--- Personas backlog: PL-04 cancel_hire (soft, audited; lifecycle, analytics and the lifecycle
--- RPCs that must not reopen it) and PL-07 checklist templates (RLS, save / reset with audit,
--- validation, the cron row that carries the template and the company language).
+-- Personas backlog: PL-04 cancel_hire (soft, audited; lifecycle, analytics, onboarding health and
+-- the lifecycle RPCs that must not reopen it; the hire_cancelled flag readable without exit
+-- details; reopen_cancelled_hire), PL-01 complete_onboarding waits for the hire date, and PL-07
+-- checklist templates (RLS, save / reset with versions and audit, validation, the cron row that
+-- carries the template and the company language).
 begin;
 set local timezone to 'America/Argentina/Buenos_Aires';
 
@@ -61,6 +63,7 @@ insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a3', 'onbedit-' || current_setting('test.run') || '@test.local', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000000a4', 'recedit-' || current_setting('test.run') || '@test.local', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000000a5', 'offedit-' || current_setting('test.run') || '@test.local', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a6', 'cal-' || current_setting('test.run') || '@test.local', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000000b1', 'owner2-' || current_setting('test.run') || '@test.local', 'authenticated', 'authenticated');
 
 insert into public.organizations (id, name, slug, default_locale) values
@@ -73,6 +76,7 @@ insert into public.memberships (id, organization_id, user_id, role) values
   ('20000000-0000-0000-0000-0000000000a3', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a3', 'member'),
   ('20000000-0000-0000-0000-0000000000a4', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a4', 'member'),
   ('20000000-0000-0000-0000-0000000000a5', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a5', 'member'),
+  ('20000000-0000-0000-0000-0000000000a6', '10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a6', 'member'),
   ('20000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000b1', 'owner');
 
 insert into public.module_permissions (membership_id, module, access) values
@@ -82,9 +86,10 @@ insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-0000-0000-0000000000a2', 'offboarding', 'view'),
   ('20000000-0000-0000-0000-0000000000a3', 'onboarding', 'edit'),
   ('20000000-0000-0000-0000-0000000000a4', 'records', 'edit'),
-  ('20000000-0000-0000-0000-0000000000a5', 'offboarding', 'edit');
+  ('20000000-0000-0000-0000-0000000000a5', 'offboarding', 'edit'),
+  ('20000000-0000-0000-0000-0000000000a6', 'calendar', 'view');
 
-select plan(59);
+select plan(83);
 
 -- ===========================================================================
 -- PL-04 cancel_hire
@@ -95,6 +100,7 @@ select pg_temp.hire('late', pg_temp.today() - 5);                -- active (past
 select pg_temp.hire('pre', pg_temp.today() + 10, true);          -- onboarding before the first day
 select pg_temp.hire('onb', pg_temp.today() - 3, true);           -- onboarding, already joined
 select pg_temp.hire('rec', pg_temp.today() + 30);
+select pg_temp.hire('fut', pg_temp.today() + 3, true);           -- onboarding, first day ahead
 select pg_temp.logout();
 -- PL-02: an upcoming hire whose date passed without anybody starting the onboarding.
 insert into public.employees (organization_id, first_name, department_id, hire_date, stage)
@@ -142,6 +148,8 @@ select is((select exit_type::text || '|' || status::text || '|' || reason || '|'
   from public.exit_details where employee_id = pg_temp.emp('up')),
   'hire_cancelled|completed|Rechazó la oferta|true', 'exit_details stores the cancelled hire with the trimmed reason');
 select is((select count(*)::int from public.employees where id = pg_temp.emp('up')), 1, 'never deleted');
+select is((select hire_cancelled from public.employees where id = pg_temp.emp('up')), true,
+  'the record carries the hire_cancelled flag');
 select is((select lifecycle from public.employee_roster where id = pg_temp.emp('up')), 'exited',
   'the roster shows a cancelled future hire as exited, not leaving');
 select is((select revoked_at is not null from public.preboarding_links where employee_id = pg_temp.emp('up')), true,
@@ -168,7 +176,12 @@ select throws_ok(format($$select public.cancel_hire(%L, %L, 'x')$$, '10000000-00
 select pg_temp.logout();
 select is(pg_temp.audits('employee.hire_cancelled'), 4, 'one audit row per cancellation');
 
--- Closed for good
+-- The flag does not depend on exit_details: a calendar-only member (no exit details) sees it.
+select pg_temp.login('00000000-0000-0000-0000-0000000000a6');
+select is((select coalesce(exit_type::text, '-') || '|' || hire_cancelled::text from public.employee_roster
+  where id = pg_temp.emp('up')), '-|true', 'a member without exit details reads hire_cancelled (and no exit type)');
+
+-- Closed for good (until reopened)
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select throws_ok(format($$select public.reactivate_employee(%L, %L)$$, '10000000-0000-0000-0000-000000000001', pg_temp.emp('up')),
   'P0001', 'invalid_transition', 'a cancelled hire cannot be reactivated');
@@ -180,6 +193,23 @@ select is((pg_temp.hires_in(pg_temp.today() - 10, pg_temp.today()) ->> 0)::int, 
   'after cancelling, the stale upcoming hire is no longer a hire of the period');
 select is((pg_temp.hires_in(pg_temp.today() - 10, pg_temp.today()) ->> 1)::int, 0,
   'and the cancellation is not an exit of the period');
+
+-- Onboarding health: a cancelled hire within the window is not an early exit.
+select is((public.onboarding_health('10000000-0000-0000-0000-000000000001') -> 'kpis' -> 'earlyExits' ->> 'count')::int, 0,
+  'onboarding_health does not count cancelled hires as early exits');
+
+-- start_offboarding cannot record a cancelled hire (only cancel_hire sets it).
+select throws_ok(format($$select public.start_offboarding(%L, %L, %L, 'hire_cancelled', 'x', null, '', null)$$,
+  '10000000-0000-0000-0000-000000000001', pg_temp.emp('late'), pg_temp.today() + 5),
+  '22023', null, 'start_offboarding refuses exit type hire_cancelled');
+select is((select hire_cancelled::text || '|' || stage::text from public.employees where id = pg_temp.emp('late')),
+  'false|active', 'and leaves the employee untouched');
+
+-- PL-01: complete_onboarding waits for the hire date.
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
+select throws_ok(format($$select public.complete_onboarding(%L, %L)$$, '10000000-0000-0000-0000-000000000001', pg_temp.emp('fut')),
+  'P0001', 'invalid_transition', 'an onboarding cannot finish before the hire date');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 
 -- The exited rule is unchanged for real exits
 select lives_ok(format($$select public.start_offboarding(%L, %L, %L, 'resignation', 'Mejor oferta', null, '', null)$$,
@@ -195,7 +225,7 @@ select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
 select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 0)$$,
   '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "RRHH", "offsetDays": 0}]')),
   '42501', null, 'onboarding:view cannot save the template');
-select throws_ok($$select public.reset_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding')$$,
+select throws_ok($$select public.reset_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding', 0)$$,
   '42501', null, 'onboarding:view cannot reset the template');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a5');
 select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 0)$$,
@@ -214,20 +244,23 @@ select throws_ok($$insert into public.checklist_templates (organization_id, kind
 select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 0)$$,
   '10000000-0000-0000-0000-000000000001', '{"phases": []}'), '22023', null, 'a template needs a phase');
 select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 0)$$,
-  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": "x", "title": "Paso", "owner": "", "offsetDays": 0}]')),
+  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": "x", "title": "Paso", "owner": "RRHH", "offsetDays": 0}]')),
   '22023', null, 'step ids are numbers');
 select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 0)$$,
-  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "", "offsetDays": 800}]')),
+  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "RRHH", "offsetDays": 800}]')),
   '22023', null, 'offsets stay within -365..730 days');
 select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 0)$$,
-  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "A", "owner": "", "offsetDays": 0}, {"id": 1, "title": "B", "owner": "", "offsetDays": 0}]')),
+  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "A", "owner": "RRHH", "offsetDays": 0}, {"id": 1, "title": "B", "owner": "RRHH", "offsetDays": 0}]')),
   '22023', null, 'step ids are unique');
 select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 0)$$,
-  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "", "offsetDays": 0, "assignee": "leader"}]')),
+  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "RRHH", "offsetDays": 0, "assignee": "leader"}]')),
   '22023', null, 'the only assignee is the buddy');
+select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 0)$$,
+  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "   ", "offsetDays": 0}]')),
+  '22023', null, 'every step needs an owner (like a checklist task''s area)');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a5');
 select throws_ok(format($$select public.save_checklist_template(%L, 'offboarding', %L, 0)$$,
-  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "", "offsetDays": 0, "assignee": "buddy"}]')),
+  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "RRHH", "offsetDays": 0, "assignee": "buddy"}]')),
   '22023', null, 'offboarding steps cannot go to the buddy');
 
 -- Save, version, audit
@@ -236,7 +269,7 @@ select is(public.save_checklist_template('10000000-0000-0000-0000-000000000001',
   pg_temp.tpl('[{"id": 1001, "title": "Firmar contrato", "owner": "RRHH", "offsetDays": -2, "assignee": "buddy"}]')
     || '{"extra": 1}'::jsonb, 0, '10.0.0.7'), 1, 'onboarding:edit saves the first version');
 select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 0)$$,
-  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "", "offsetDays": 0}]')),
+  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Paso", "owner": "RRHH", "offsetDays": 0}]')),
   'P0001', 'stale_version', 'a stale version is refused');
 select is(public.save_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding',
   pg_temp.tpl('[{"id": 1001, "title": "Firmar contrato", "owner": "RRHH", "offsetDays": -1}]'), 1), 2,
@@ -276,16 +309,64 @@ select ok(not exists (select 1 from public.onboarding_materialize_due(now(), 50)
 select ok(not has_function_privilege('authenticated', 'public.onboarding_materialize_due(timestamptz, integer)', 'execute'),
   'materialize_due stays service_role only');
 
--- Reset
+-- Reset: optimistic like saving; the row stays with the next version, so versions never repeat.
 select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
-select lives_ok($$select public.reset_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding', '10.0.0.7')$$,
-  'onboarding:edit resets the template to the default');
-select lives_ok($$select public.reset_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding')$$,
-  'resetting twice is a no-op');
+select throws_ok($$select public.reset_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding', 1)$$,
+  'P0001', 'stale_version', 'a reset with a stale version is refused');
+select is(public.reset_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding', 2, '10.0.0.7'), 3,
+  'onboarding:edit resets the template to the default (next version)');
+select is(public.reset_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding', 3), 3,
+  'resetting the default again is a no-op');
 select pg_temp.logout();
-select is((select count(*)::int from public.checklist_templates where kind = 'onboarding'
-  and organization_id = '10000000-0000-0000-0000-000000000001'), 0, 'the onboarding row is gone');
-select is(pg_temp.audits('checklist_template.reset'), 1, 'audit_log row checklist_template.reset (only when a row existed)');
+select is((select coalesce(template::text, 'default') || '|' || version from public.checklist_templates where kind = 'onboarding'
+  and organization_id = '10000000-0000-0000-0000-000000000001'), 'default|3', 'the row stays, without a template');
+select is(pg_temp.audits('checklist_template.reset'), 1, 'audit_log row checklist_template.reset (only when a template existed)');
+select is((select template from public.onboarding_materialize_due(now(), 50) where employee_id = pg_temp.emp('onb')), null,
+  'after a reset the cron gets no company template (built-in default)');
+-- A tab that loaded version 2 before the reset cannot overwrite what another tab saves after it.
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
+select is(public.save_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding',
+  pg_temp.tpl('[{"id": 7, "title": "Nuevo", "owner": "RRHH", "offsetDays": 0}]'), 3), 4, 'tab B saves after the reset');
+select throws_ok(format($$select public.save_checklist_template(%L, 'onboarding', %L, 2)$$,
+  '10000000-0000-0000-0000-000000000001', pg_temp.tpl('[{"id": 1, "title": "Viejo", "owner": "RRHH", "offsetDays": 0}]')),
+  'P0001', 'stale_version', 'tab A (loaded before the reset) gets stale_version');
+select throws_ok($$select public.reset_checklist_template('10000000-0000-0000-0000-000000000001', 'onboarding', 2)$$,
+  'P0001', 'stale_version', 'and cannot reset over tab B''s save either');
+
+-- ===========================================================================
+-- PL-04 reopen_cancelled_hire
+-- ===========================================================================
+select pg_temp.login('00000000-0000-0000-0000-0000000000a2');
+select throws_ok(format($$select public.reopen_cancelled_hire(%L, %L)$$, '10000000-0000-0000-0000-000000000001', pg_temp.emp('rec')),
+  '42501', null, 'view-only member cannot reopen a cancelled hire');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a3');
+select throws_ok(format($$select public.reopen_cancelled_hire(%L, %L)$$, '10000000-0000-0000-0000-000000000001', pg_temp.emp('rec')),
+  '42501', null, 'onboarding:edit alone cannot reopen a cancelled hire');
+select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
+select throws_ok(format($$select public.reopen_cancelled_hire(%L, %L)$$, '10000000-0000-0000-0000-000000000001', pg_temp.emp('rec')),
+  '42501', null, 'another organization''s owner cannot reopen a cancelled hire');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a4');
+select throws_ok(format($$select public.reopen_cancelled_hire(%L, %L)$$, '10000000-0000-0000-0000-000000000001', pg_temp.emp('late')),
+  'P0001', 'invalid_transition', 'only a cancelled hire can be reopened');
+select lives_ok(format($$select public.reopen_cancelled_hire(%L, %L, '10.0.0.5')$$,
+  '10000000-0000-0000-0000-000000000001', pg_temp.emp('rec')), 'records:edit reopens a cancelled hire');
+select throws_ok(format($$select public.reopen_cancelled_hire(%L, %L)$$, '10000000-0000-0000-0000-000000000001', pg_temp.emp('rec')),
+  'P0001', 'invalid_transition', 'a reopened hire cannot be reopened twice');
+select pg_temp.logout();
+select is((select stage::text || '|' || coalesce(exit_date::text, '-') || '|' || hire_cancelled::text
+  from public.employees where id = pg_temp.emp('rec')), 'upcoming_hire|-|false', 'back to upcoming_hire, no exit date, no flag');
+select is((select status::text from public.exit_details where employee_id = pg_temp.emp('rec')), 'cancelled',
+  'the cancellation''s exit_details row is closed as cancelled');
+select is((select lifecycle from public.employee_roster where id = pg_temp.emp('rec')), 'upcoming',
+  'the roster shows an upcoming hire again');
+select is((select from_stage::text || '|' || to_stage::text from public.employment_lifecycle_events
+  where employee_id = pg_temp.emp('rec') and event_type = 'hire_reopened'), 'exited|upcoming_hire', 'a hire_reopened lifecycle event');
+select is((select host(ip) from public.audit_log where action = 'employee.hire_reopened' and target_id = pg_temp.emp('rec')::text),
+  '10.0.0.5', 'audit_log row employee.hire_reopened with the caller ip');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+select lives_ok(format($$select public.cancel_hire(%L, %L, 'Otra vez')$$, '10000000-0000-0000-0000-000000000001', pg_temp.emp('rec')),
+  'a reopened hire can be cancelled again');
+select pg_temp.logout();
 
 select * from finish();
 rollback;

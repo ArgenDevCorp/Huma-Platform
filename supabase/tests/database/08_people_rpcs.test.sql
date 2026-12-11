@@ -78,7 +78,7 @@ insert into public.module_permissions (membership_id, module, access) values
   ('20000000-0000-0000-0000-0000000000a6', 'records', 'edit'),
   ('20000000-0000-0000-0000-0000000000a7', 'payroll', 'edit');
 
-select plan(98);
+select plan(99);
 
 -- ---------------------------------------------------------------------------
 -- File numbers: sequential per org, independent across orgs, unique
@@ -218,6 +218,12 @@ select is(pg_temp.stage('o1'), 'onboarding', 'hire with start_onboarding -> onbo
 select pg_temp.logout();
 select is((select array_agg(event_type::text order by id) from public.employment_lifecycle_events where employee_id = pg_temp.emp('o1')),
   array['hired', 'onboarding_started'], 'hire + onboarding writes hired and onboarding_started');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+select throws_ok(format('select public.complete_onboarding(%L, %L)', '10000000-0000-0000-0000-000000000001', pg_temp.emp('o1')),
+  'P0001', 'invalid_transition', 'complete_onboarding before the hire date is invalid_transition (PL-01)');
+-- The first day arrives.
+select pg_temp.logout();
+update public.employees set hire_date = pg_temp.today() where id = pg_temp.emp('o1');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select lives_ok(format('select public.complete_onboarding(%L, %L)', '10000000-0000-0000-0000-000000000001', pg_temp.emp('o1')),
   'complete_onboarding from onboarding');

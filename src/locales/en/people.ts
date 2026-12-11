@@ -3,7 +3,7 @@ export default {
     action: "Cancel hire",
     title: "Cancel {name}'s hire?",
     description:
-      "Use it when the hire planned for {date} does not happen. The record is not deleted: it moves to Exits as “Hire cancelled”, leaves Onboarding and the active lists, and pre-boarding links stop working. This cannot be undone; if the person joins later, add a new hire.",
+      "Use it when the hire planned for {date} does not happen. The record is not deleted: it moves to Exits as “Hire cancelled”, leaves Onboarding and the active lists, and pre-boarding links stop working. If it was a mistake or the person joins after all, reopen the hire from their record: do not add a new one, since the work email and document still belong to this record.",
     reason: "Reason",
     reasonPlaceholder: "For example: declined the offer",
     reasonHint_one: "{count} character left.",
@@ -11,6 +11,15 @@ export default {
     back: "Back",
     confirm: "Cancel hire",
     done: "You cancelled {name}'s hire.",
+  },
+  reopenHire: {
+    action: "Reopen hire",
+    title: "Reopen {name}'s hire?",
+    description:
+      "They show as an upcoming hire again, joining on {date}; if that changed, edit it in the record. Earlier pre-boarding links stay revoked: issue a new one if needed. This is recorded in the audit log.",
+    back: "Back",
+    confirm: "Reopen hire",
+    done: "You reopened {name}'s hire.",
   },
   errors: {
     unauthenticated: "Your session expired. Please sign in again.",

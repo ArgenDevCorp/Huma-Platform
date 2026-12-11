@@ -3,11 +3,13 @@ import {
   checklistFor,
   checklistPending,
   checklistStats,
+  isStaleLifecycleError,
   markStepDone,
   offboardingChecklistFor,
   onboardingLifecycleButton,
   pendingStepCount,
   pendingAcross,
+  selectionAfterFinish,
   validIsoDate,
   validTask,
 } from "@/lib/onboarding-model";
@@ -142,5 +144,49 @@ describe("onboardingLifecycleButton (PL-01, PL-02)", () => {
     expect(
       onboardingLifecycleButton({ stage: "active", joinedIso: today }, today, true),
     ).toBeNull();
+  });
+});
+
+describe("selectionAfterFinish", () => {
+  const list = [
+    { id: "a", name: "Ana" },
+    { id: "b", name: "Bruno" },
+    { id: "c", name: "Carla" },
+  ];
+  it("selects the next hire when the finished one was selected", () => {
+    expect(selectionAfterFinish(list, "b", "b", undefined)).toEqual({
+      select: "c",
+      clearLink: false,
+    });
+    expect(selectionAfterFinish(list, "c", "c", undefined)).toEqual({
+      select: "b",
+      clearLink: false,
+    });
+    expect(selectionAfterFinish([list[0]], "a", "a", undefined)).toEqual({
+      select: "",
+      clearLink: false,
+    });
+  });
+  it("keeps the selection when someone else was finished", () => {
+    expect(selectionAfterFinish(list, "a", "b", undefined)).toEqual({
+      select: null,
+      clearLink: false,
+    });
+  });
+  it("drops a ?person= link to the finished person (by id or by name)", () => {
+    expect(selectionAfterFinish(list, "b", "b", "b")).toEqual({ select: "c", clearLink: true });
+    expect(selectionAfterFinish(list, "b", "b", "Bruno")).toEqual({
+      select: "c",
+      clearLink: true,
+    });
+    expect(selectionAfterFinish(list, "a", "b", "b")).toEqual({ select: null, clearLink: false });
+  });
+});
+
+describe("isStaleLifecycleError", () => {
+  it("refreshes on invalid_transition and not_found only", () => {
+    expect(isStaleLifecycleError("invalid_transition")).toBe(true);
+    expect(isStaleLifecycleError("not_found")).toBe(true);
+    expect(isStaleLifecycleError("forbidden")).toBe(false);
   });
 });

@@ -110,7 +110,8 @@ export function ChecklistTemplateSection({
     onError,
   });
   const reset = useMutation({
-    mutationFn: () => resetChecklistTemplateFn({ data: { kind } }),
+    mutationFn: () =>
+      resetChecklistTemplateFn({ data: { kind, expectedVersion: query.data?.version ?? 0 } }),
     onSuccess: async () => {
       loadedVersion.current = null;
       setAskReset(false);
@@ -245,6 +246,8 @@ export function ChecklistTemplateSection({
                       id={`${kind}-owner-${step.id}`}
                       value={step.owner}
                       maxLength={TEMPLATE_LIMITS.owner}
+                      required
+                      aria-invalid={!step.owner.trim()}
                       onChange={(e) => setStep(i, j, { owner: e.target.value })}
                     />
                   </div>

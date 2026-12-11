@@ -146,6 +146,13 @@ export const notify = {
       body: translate("payroll.notifications.hireCancelledBody", { name }),
     });
   },
+  hireReopened(name: string) {
+    push({
+      kind: "info",
+      title: translate("payroll.notifications.hireReopenedTitle"),
+      body: translate("payroll.notifications.hireReopenedBody", { name }),
+    });
+  },
   exitCancelled(name: string) {
     push({
       kind: "info",

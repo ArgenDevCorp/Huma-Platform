@@ -112,7 +112,7 @@ export default {
       phaseId: "There are repeated phases. Reload the page.",
       tooManySteps: "Each phase can have up to 50 tasks and the template up to 200.",
       stepTitle: "Every task needs a name (up to 200 characters).",
-      stepOwner: "The owner can have up to 120 characters.",
+      stepOwner: "Every task needs an owner (up to 120 characters).",
       stepOffset: "Each task's day must be a whole number between -365 and 730.",
       stepId: "There are repeated tasks. Reload the page.",
       automation: "There is an invalid automation. Reload the page.",

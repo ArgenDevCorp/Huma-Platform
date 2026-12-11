@@ -8,6 +8,11 @@
 -- the reason lives where exit reasons are already protected (exit_details RLS, B22 decision 13).
 -- The lifecycle event carries no reason.
 --
+-- The marker is employees.hire_cancelled, set only by cancel_hire (end users have no write grant
+-- on employees and update_employee does not patch it). It is not sensitive (the lifecycle event
+-- 'hire_cancelled' is already readable with records:view), so the roster exposes it to every
+-- people viewer, unlike exit_type, which exit_details RLS and redactRosterRow hide.
+--
 -- On top of that:
 --   - employee_roster.lifecycle: stage 'exited' is always 'exited' (a cancelled hire's exit_date
 --     is the future hire date, which would otherwise read 'leaving'). complete_offboarding only
@@ -15,6 +20,14 @@
 --   - start_onboarding / reactivate_employee refuse a cancelled hire (invalid_transition).
 --   - analytics_people leaves cancelled hires out (neither a hire nor an exit).
 --   - Live preboarding links are revoked.
+--   - reopen_cancelled_hire undoes a cancellation (back to upcoming_hire). The cancelled record
+--     keeps its work email, external ref and document, which are unique per organization (and
+--     payslips match people by the document's blind index), so hiring the same person again
+--     means reopening this record, not loading a new one.
+
+alter table public.employees add column hire_cancelled boolean not null default false;
+comment on column public.employees.hire_cancelled is
+  'PL-04: the hire was cancelled before it happened (cancel_hire); cleared by reopen_cancelled_hire.';
 
 -- ---------------------------------------------------------------------------
 -- Helper
@@ -23,15 +36,13 @@ create or replace function private.is_cancelled_hire(org uuid, employee uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
-  select exists (
-    select 1 from public.exit_details x
-    where x.organization_id = org and x.employee_id = employee
-      and x.exit_type = 'hire_cancelled' and x.status = 'completed'
-  );
+  select coalesce((
+    select e.hire_cancelled from public.employees e where e.organization_id = org and e.id = employee
+  ), false);
 $$;
 
 -- ---------------------------------------------------------------------------
--- Roster view (same columns; only the lifecycle rule changes)
+-- Roster view (lifecycle rule for cancelled hires; hire_cancelled appended at the end)
 -- ---------------------------------------------------------------------------
 create or replace view public.employee_roster with (security_invoker = true) as
 select
@@ -74,7 +85,8 @@ select
   lower(
     e.full_name || ' ' || coalesce(e.position, '') || ' ' || d.name || ' ' || coalesce(l.country, '')
     || ' ' || coalesce(l.city, '') || ' ' || coalesce(e.work_email::text, '') || ' ' || e.file_number::text
-  ) as search_text
+  ) as search_text,
+  e.hire_cancelled
 from public.employees e
 join public.departments d on d.organization_id = e.organization_id and d.id = e.department_id
 left join public.locations l on l.organization_id = e.organization_id and l.id = e.location_id
@@ -115,7 +127,8 @@ begin
     raise exception 'reason is required (1 to 200 characters)' using errcode = '22023';
   end if;
 
-  update public.employees set stage = 'exited', exit_date = v_old.hire_date where id = p_employee;
+  update public.employees set stage = 'exited', exit_date = v_old.hire_date, hire_cancelled = true
+  where id = p_employee;
   insert into public.exit_details
     (organization_id, employee_id, exit_date, exit_type, reason, rehire_eligible, status, completed_at,
      created_by, created_at)
@@ -130,6 +143,39 @@ begin
     v_old.stage, 'exited', jsonb_build_object('from', jsonb_build_object('hireDate', v_old.hire_date)));
   perform private.write_audit(p_org, 'employee.hire_cancelled', 'employee', p_employee::text,
     jsonb_build_object('fromStage', v_old.stage, 'hireDate', v_old.hire_date, 'revokedLinks', v_links), p_ip);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- reopen_cancelled_hire
+-- ---------------------------------------------------------------------------
+-- Undoes cancel_hire (a mistaken cancellation, or the person finally joins): back to stage
+-- upcoming_hire with the same hire date (editable afterwards), the cancellation's exit_details
+-- row is marked cancelled. Revoked preboarding links stay revoked (issue a new one). Same
+-- permission as cancelling.
+create or replace function public.reopen_cancelled_hire(p_org uuid, p_employee uuid, p_ip inet default null)
+returns void
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_old public.employees;
+begin
+  perform private.require_access(p_org, array['payroll', 'records']::public.app_module[], 'edit');
+  v_old := private.lock_employee(p_org, p_employee);
+  if not (v_old.stage = 'exited' and v_old.hire_cancelled) then
+    raise exception 'invalid_transition' using errcode = 'P0001';
+  end if;
+
+  update public.exit_details set status = 'cancelled', cancelled_at = now()
+  where organization_id = p_org and employee_id = p_employee
+    and exit_type = 'hire_cancelled' and status = 'completed';
+  update public.employees set stage = 'upcoming_hire', exit_date = null, hire_cancelled = false
+  where id = p_employee;
+
+  perform private.add_lifecycle_event(p_org, p_employee, 'hire_reopened', private.org_today(p_org),
+    'exited', 'upcoming_hire', jsonb_build_object('to', jsonb_build_object('hireDate', v_old.hire_date)));
+  perform private.write_audit(p_org, 'employee.hire_reopened', 'employee', p_employee::text,
+    jsonb_build_object('hireDate', v_old.hire_date), p_ip);
 end;
 $$;
 
@@ -155,7 +201,7 @@ begin
     perform private.require_access(p_org, array['payroll', 'offboarding']::public.app_module[], 'edit');
   elsif v_old.stage = 'exited' then
     perform private.require_access(p_org, array['payroll']::public.app_module[], 'edit');
-    -- PL-04: a cancelled hire is closed for good; hiring again creates a new record.
+    -- PL-04: a cancelled hire only comes back through reopen_cancelled_hire.
     if private.is_cancelled_hire(p_org, p_employee) then
       raise exception 'invalid_transition' using errcode = 'P0001';
     end if;
@@ -280,7 +326,7 @@ begin
   where e.organization_id = p_org
     and not (e.exit_date is null and e.hire_date > v_today and e.stage <> 'active')
     -- PL-04: a cancelled hire never joined: neither a hire nor an exit.
-    and x.exit_type is distinct from 'hire_cancelled'
+    and not e.hire_cancelled
     and (v_area = 'all' or d.name = v_area);
 
   -- Dates where headcount is needed.
@@ -488,5 +534,7 @@ end;
 $$;
 
 revoke all on function private.is_cancelled_hire(uuid, uuid) from public, anon, authenticated;
-revoke all on function public.cancel_hire(uuid, uuid, text, inet) from public, anon;
-grant execute on function public.cancel_hire(uuid, uuid, text, inet) to authenticated;
+revoke all on function public.cancel_hire(uuid, uuid, text, inet), public.reopen_cancelled_hire(uuid, uuid, inet)
+  from public, anon;
+grant execute on function public.cancel_hire(uuid, uuid, text, inet), public.reopen_cancelled_hire(uuid, uuid, inet)
+  to authenticated;

@@ -333,6 +333,17 @@ export function NewHireWizard({
     () => new Set(all.map((p) => p.email.toLowerCase()).filter(Boolean)),
     [all],
   );
+  // PL-04: a cancelled hire keeps its work email; the person comes back by reopening it.
+  const cancelledEmails = useMemo(
+    () =>
+      new Set(
+        all
+          .filter((p) => p.hireCancelled)
+          .map((p) => p.email.toLowerCase())
+          .filter(Boolean),
+      ),
+    [all],
+  );
 
   // ---- per-field validations ----
   const errors: Record<string, string> = {};
@@ -343,7 +354,9 @@ export function NewHireWizard({
     corpEmail &&
     (existingEmails.has(corpEmail.toLowerCase()) || corpEmail.toLowerCase() === dupEmail)
   )
-    errors.email = t("newHire.errors.duplicateEmail");
+    errors.email = cancelledEmails.has(corpEmail.toLowerCase())
+      ? t("newHire.errors.duplicateEmailCancelled")
+      : t("newHire.errors.duplicateEmail");
   if (form.leadName && !form.lead) errors.lead = t("newHire.errors.leadNotFound");
   if (form.modality && !fromLabel.modality(form.modality))
     errors.modality = t("newHire.errors.pickFromList");

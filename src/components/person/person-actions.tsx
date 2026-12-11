@@ -12,6 +12,7 @@ import {
   Pencil,
   RotateCcw,
   Rocket,
+  Undo,
   Undo2,
   UserX,
 } from "lucide-react";
@@ -34,10 +35,12 @@ import { useT } from "@/lib/i18n";
 import { useModuleAccess, useOrgToday } from "@/lib/people/hooks";
 import {
   canCancelHire,
+  canReopenHire,
   lifecycleActionFor,
   type LifecycleAction,
 } from "@/lib/people/lifecycle-actions";
 import { CancelHireDialog, type CancelHireTarget } from "@/components/person/cancel-hire-dialog";
+import { ReopenHireDialog, type ReopenHireTarget } from "@/components/person/reopen-hire-dialog";
 import { deriveLifecycle } from "@/lib/people/model";
 import { peopleVisibility } from "@/lib/people/visibility";
 import type { RosterRow } from "@/lib/people/types";
@@ -62,7 +65,7 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
     {
       lifecycle: deriveLifecycle(employee, today),
       stage: employee.stage,
-      exitType: employee.exitType,
+      hireCancelled: employee.hireCancelled,
     },
     access,
   );
@@ -71,6 +74,7 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
   const [target, setTarget] = useState<LifecycleTarget | null>(null);
   const [genOpen, setGenOpen] = useState(false);
   const [cancelHireFor, setCancelHireFor] = useState<CancelHireTarget | null>(null);
+  const [reopenFor, setReopenFor] = useState<ReopenHireTarget | null>(null);
   // Exited people only block sign mode (decision 27): a certificate saved to the record is normal.
   const docPerms = docPermissions(access);
   const canGenerate = docPerms.generate && (employee.stage !== "exited" || docPerms.saveToRecord);
@@ -116,6 +120,13 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
       icon: Ban,
       run: () =>
         setCancelHireFor({ id: employee.id, name: employee.fullName, hireDate: employee.hireDate }),
+    },
+    canReopenHire(employee, access) && {
+      key: "reopenHire",
+      label: t("people.reopenHire.action"),
+      icon: Undo,
+      run: () =>
+        setReopenFor({ id: employee.id, name: employee.fullName, hireDate: employee.hireDate }),
     },
   ].filter(Boolean) as { key: string; label: string; icon: typeof Rocket; run: () => void }[];
   if (items.length === 0) return null;
@@ -163,6 +174,7 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
       )}
       <LifecycleActionDialog target={target} onClose={() => setTarget(null)} />
       <CancelHireDialog target={cancelHireFor} onClose={() => setCancelHireFor(null)} />
+      <ReopenHireDialog target={reopenFor} onClose={() => setReopenFor(null)} />
     </>
   );
 }
