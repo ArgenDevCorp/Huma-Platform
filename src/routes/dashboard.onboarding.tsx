@@ -1289,7 +1289,9 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
               }}
             >
               <div>
-                <Label htmlFor="task-name">{t("onboarding.taskDialog.name")}</Label>
+                <Label htmlFor="task-name" required>
+                  {t("onboarding.taskDialog.name")}
+                </Label>
                 <Input
                   id="task-name"
                   required
@@ -1299,7 +1301,9 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
                 />
               </div>
               <div>
-                <Label htmlFor="task-area">{t("onboarding.taskDialog.area")}</Label>
+                <Label htmlFor="task-area" required>
+                  {t("onboarding.taskDialog.area")}
+                </Label>
                 <Input
                   id="task-area"
                   required
@@ -1335,7 +1339,9 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
                 </datalist>
               </div>
               <div>
-                <Label htmlFor="task-deadline">{t("onboarding.taskDialog.deadline")}</Label>
+                <Label htmlFor="task-deadline" required>
+                  {t("onboarding.taskDialog.deadline")}
+                </Label>
                 <Input
                   id="task-deadline"
                   required
@@ -1411,7 +1417,9 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
               }}
             >
               <div className="space-y-1">
-                <Label htmlFor="phase-name">{t("onboarding.phaseDialog.name")}</Label>
+                <Label htmlFor="phase-name" required>
+                  {t("onboarding.phaseDialog.name")}
+                </Label>
                 <Input
                   id="phase-name"
                   autoFocus

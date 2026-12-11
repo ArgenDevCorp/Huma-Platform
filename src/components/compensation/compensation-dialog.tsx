@@ -9,8 +9,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { dateBoundsError } from "@/lib/date-bounds";
+import { addDays } from "@/lib/org-today";
 import { useCompensationMutations } from "@/lib/compensation/hooks";
 import {
   COMPENSATION_PERIODS,
@@ -54,10 +57,15 @@ export function CompensationDialog({
   const normalized = amount.trim().replace(",", ".");
   const amountOk = /^\d{1,12}(\.\d{1,2})?$/.test(normalized) && Number(normalized) > 0;
   const currencyOk = /^[A-Z]{3}$/.test(currency);
+  // Same bounds as record_compensation: from the hire date to the exit date or a year ahead.
+  const yearAhead = addDays(today, 366);
+  const maxDate = exitDate && exitDate < yearAhead ? exitDate : yearAhead;
+  const dateOk = dateBoundsError(effectiveOn, { min: hireDate, max: maxDate }) === null;
 
   const submit = async () => {
     if (!amountOk) return toast.error(t("compensation.dialog.invalidAmount"));
     if (!currencyOk) return toast.error(t("compensation.dialog.invalidCurrency"));
+    if (!dateOk) return;
     try {
       await record.mutateAsync({
         employeeId,
@@ -80,9 +88,12 @@ export function CompensationDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
-            <Label htmlFor="comp-amount">{t("compensation.dialog.amount")}</Label>
+            <Label htmlFor="comp-amount" required>
+              {t("compensation.dialog.amount")}
+            </Label>
             <Input
               id="comp-amount"
+              aria-required
               inputMode="decimal"
               autoComplete="off"
               value={amount}
@@ -95,7 +106,9 @@ export function CompensationDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label htmlFor="comp-currency">{t("compensation.dialog.currency")}</Label>
+              <Label htmlFor="comp-currency" required>
+                {t("compensation.dialog.currency")}
+              </Label>
               <select
                 id="comp-currency"
                 className={selectClass}
@@ -150,14 +163,15 @@ export function CompensationDialog({
             </select>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="comp-date">{t("compensation.dialog.effectiveOn")}</Label>
-            <Input
+            <Label htmlFor="comp-date" required>
+              {t("compensation.dialog.effectiveOn")}
+            </Label>
+            <DateInput
               id="comp-date"
-              type="date"
               min={hireDate}
-              max={exitDate ?? undefined}
+              max={maxDate}
               value={effectiveOn}
-              onChange={(e) => setEffectiveOn(e.target.value)}
+              onChange={setEffectiveOn}
             />
           </div>
         </div>
@@ -165,7 +179,10 @@ export function CompensationDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("compensation.dialog.cancel")}
           </Button>
-          <Button onClick={submit} disabled={record.isPending || !amountOk || !currencyOk}>
+          <Button
+            onClick={submit}
+            disabled={record.isPending || !amountOk || !currencyOk || !dateOk}
+          >
             {t("compensation.dialog.save")}
           </Button>
         </DialogFooter>

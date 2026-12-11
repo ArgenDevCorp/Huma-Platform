@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -237,7 +238,9 @@ export function AbsenceDialog({
           }}
         >
           <div className="space-y-1.5">
-            <Label htmlFor="absence-employee">{t("absences.form.employee")}</Label>
+            <Label htmlFor="absence-employee" required>
+              {t("absences.form.employee")}
+            </Label>
             <NativeSelect
               id="absence-employee"
               value={employeeId}
@@ -253,7 +256,9 @@ export function AbsenceDialog({
             </NativeSelect>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="absence-type">{t("absences.form.type")}</Label>
+            <Label htmlFor="absence-type" required>
+              {t("absences.form.type")}
+            </Label>
             <NativeSelect
               id="absence-type"
               value={typeId}
@@ -269,26 +274,23 @@ export function AbsenceDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="absence-start">{t("absences.form.start")}</Label>
-              <Input
+              <Label htmlFor="absence-start" required>
+                {t("absences.form.start")}
+              </Label>
+              <DateInput
                 id="absence-start"
-                type="date"
                 value={startOn}
-                onChange={(e) => {
-                  setStartOn(e.target.value);
-                  if (endOn < e.target.value) setEndOn(e.target.value);
+                onChange={(v) => {
+                  setStartOn(v);
+                  if (endOn < v) setEndOn(v);
                 }}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="absence-end">{t("absences.form.end")}</Label>
-              <Input
-                id="absence-end"
-                type="date"
-                min={startOn}
-                value={endOn}
-                onChange={(e) => setEndOn(e.target.value)}
-              />
+              <Label htmlFor="absence-end" required>
+                {t("absences.form.end")}
+              </Label>
+              <DateInput id="absence-end" min={startOn || null} value={endOn} onChange={setEndOn} />
             </div>
           </div>
           <div className="space-y-1.5">

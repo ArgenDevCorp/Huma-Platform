@@ -12,7 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DOC_CATEGORY_SLUGS,
@@ -100,7 +103,7 @@ export function SendDocumentDialog({
 
   const conformity = mode === "conformity";
   const tooMany = recipients.length > MAX_RECIPIENTS;
-  const pastDue = !!dueDate && dueDate < today;
+  const pastDue = dateBoundsError(dueDate, { min: today, required: false }) !== null;
   const fileOk = conformity ? !!file : true;
 
   const previewRows = preview.state === "ready" ? preview.rows : [];
@@ -228,6 +231,7 @@ export function SendDocumentDialog({
             <div className="space-y-2">
               <label htmlFor="send-pdf" className={label}>
                 {t("documents.wizard.uploadPdf")}
+                {conformity && <RequiredMark />}
               </label>
               <Input
                 id="send-pdf"
@@ -264,6 +268,7 @@ export function SendDocumentDialog({
               <div className="space-y-1.5">
                 <label htmlFor="send-name" className={label}>
                   {t("documents.wizard.documentName")}
+                  <RequiredMark />
                 </label>
                 <Input
                   id="send-name"
@@ -430,13 +435,12 @@ export function SendDocumentDialog({
               <label htmlFor="send-due" className={label}>
                 {t("documents.wizard.dueDate")}
               </label>
-              <Input
+              <DateInput
                 id="send-due"
-                type="date"
                 min={today}
                 value={dueDate}
-                aria-invalid={pastDue || undefined}
-                onChange={(e) => setDueDate(e.target.value)}
+                required={false}
+                onChange={setDueDate}
               />
               {conformity && (
                 <p className="text-[11px] text-muted-foreground">

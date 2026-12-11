@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { SimulatedBadge } from "@/components/email-sandbox/sandbox-copy";
 import { SANDBOX_REASON } from "@/lib/email-sandbox/model";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
@@ -446,6 +447,7 @@ function Templates() {
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {tr("templates.editor.name")}
+                    {mode === "edit" && <RequiredMark />}
                   </label>
                   <Input
                     value={draft.name}
@@ -457,6 +459,7 @@ function Templates() {
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {tr("templates.editor.subject")}
+                    {mode === "edit" && <RequiredMark />}
                   </label>
                   <Input
                     value={draft.subject}
@@ -468,6 +471,7 @@ function Templates() {
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {tr("templates.editor.body")}
+                    {mode === "edit" && <RequiredMark />}
                   </label>
                   {mode === "edit" ? (
                     <Suspense

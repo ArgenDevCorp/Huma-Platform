@@ -41,6 +41,7 @@ import { peopleErrorCode, type DraftPayload, type ModuleAccess } from "@/lib/peo
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
+import { RequiredLegend, RequiredMark } from "@/components/ui/required-mark";
 import { useT } from "@/lib/i18n";
 import { resolveWorkEmail } from "@/lib/people/work-email";
 
@@ -242,7 +243,8 @@ function Field({
   return (
     <div className={cn("space-y-1.5", className)}>
       <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {label} {required && <span className="text-rose-600">*</span>}
+        {label}
+        {required && <RequiredMark />}
       </span>
       {children}
       {error && <p className="text-xs text-rose-600">{error}</p>}
@@ -840,6 +842,7 @@ export function NewHireWizard({
               ),
             )}
           </div>
+          {step <= 2 && <RequiredLegend />}
 
           {step === 1 && (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1034,6 +1037,7 @@ export function NewHireWizard({
                     <Field label={t("newHire.fields.birthday")} required error={err("birthday")}>
                       <Input
                         type="date"
+                        max={today}
                         value={form.birthday}
                         onChange={(e) => set("birthday", e.target.value)}
                         onBlur={() => touch("birthday")}

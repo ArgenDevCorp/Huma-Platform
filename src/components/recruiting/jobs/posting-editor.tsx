@@ -378,7 +378,9 @@ export function PostingEditor({
           <fieldset disabled={readOnly} className="grid min-w-0 gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label htmlFor={`${prefix}-public-title`}>{t("ats.posting.publicTitle")}</Label>
+                <Label htmlFor={`${prefix}-public-title`} required>
+                  {t("ats.posting.publicTitle")}
+                </Label>
                 <Input
                   id={`${prefix}-public-title`}
                   required
@@ -388,7 +390,9 @@ export function PostingEditor({
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor={`${prefix}-slug`}>{t("ats.posting.slug")}</Label>
+                <Label htmlFor={`${prefix}-slug`} required>
+                  {t("ats.posting.slug")}
+                </Label>
                 <Input
                   id={`${prefix}-slug`}
                   required
@@ -443,7 +447,9 @@ export function PostingEditor({
               </div>
             </fieldset>
             <div className="grid gap-1.5">
-              <Label htmlFor={`${prefix}-description`}>{t("ats.posting.publicDescription")}</Label>
+              <Label htmlFor={`${prefix}-description`} required>
+                {t("ats.posting.publicDescription")}
+              </Label>
               <Textarea
                 id={`${prefix}-description`}
                 required

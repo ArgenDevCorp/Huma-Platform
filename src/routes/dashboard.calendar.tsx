@@ -1168,7 +1168,9 @@ function CalendarContent() {
           {editing && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="calendar-event-title">{t("calendar.dialog.titleLabel")}</Label>
+                <Label htmlFor="calendar-event-title" required>
+                  {t("calendar.dialog.titleLabel")}
+                </Label>
                 <Input
                   id="calendar-event-title"
                   autoFocus
@@ -1204,7 +1206,7 @@ function CalendarContent() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label>
+                  <Label required>
                     {editing.endDate ? t("calendar.dialog.startDate") : t("common.date")}
                   </Label>
                   <Input

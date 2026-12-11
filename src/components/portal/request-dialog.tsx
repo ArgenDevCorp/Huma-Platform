@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/date-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { previewMyRequestFn } from "@/lib/absence-requests.functions";
@@ -29,6 +29,7 @@ import type {
   RequestPreview,
 } from "@/lib/absence-requests/types";
 import type { HalfDay } from "@/lib/absences/vacation-balance";
+import { dateBoundsError } from "@/lib/date-bounds";
 import { useT } from "@/lib/i18n";
 import { toast } from "sonner";
 
@@ -82,7 +83,11 @@ export function RequestDialog({
   }, [open, editing?.id]);
 
   const type: PortalRequestType | undefined = types.find((ty) => ty.id === typeId);
-  const valid = !!type && endOn >= startOn && (halfDay !== "both" || endOn > startOn);
+  const valid =
+    !!type &&
+    dateBoundsError(startOn) === null &&
+    dateBoundsError(endOn, { min: startOn }) === null &&
+    (halfDay !== "both" || endOn > startOn);
 
   useEffect(() => {
     if (!open || !valid) {
@@ -183,7 +188,9 @@ export function RequestDialog({
         ) : (
           <div className="space-y-4">
             <div className="space-y-1">
-              <Label htmlFor="req-type">{t("absenceRequests.dialog.type")}</Label>
+              <Label htmlFor="req-type" required>
+                {t("absenceRequests.dialog.type")}
+              </Label>
               <select
                 id="req-type"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -214,26 +221,23 @@ export function RequestDialog({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="req-from">{t("absenceRequests.dialog.from")}</Label>
-                <Input
+                <Label htmlFor="req-from" required>
+                  {t("absenceRequests.dialog.from")}
+                </Label>
+                <DateInput
                   id="req-from"
-                  type="date"
                   value={startOn}
-                  onChange={(e) => {
-                    setStartOn(e.target.value);
-                    if (e.target.value > endOn) setEndOn(e.target.value);
+                  onChange={(v) => {
+                    setStartOn(v);
+                    if (v > endOn) setEndOn(v);
                   }}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="req-to">{t("absenceRequests.dialog.to")}</Label>
-                <Input
-                  id="req-to"
-                  type="date"
-                  min={startOn}
-                  value={endOn}
-                  onChange={(e) => setEndOn(e.target.value)}
-                />
+                <Label htmlFor="req-to" required>
+                  {t("absenceRequests.dialog.to")}
+                </Label>
+                <DateInput id="req-to" min={startOn || null} value={endOn} onChange={setEndOn} />
               </div>
             </div>
             <div className="space-y-1">

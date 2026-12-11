@@ -251,7 +251,9 @@ function Login() {
     >
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="email">{t("auth.fields.corporateEmail")}</Label>
+          <Label htmlFor="email" required>
+            {t("auth.fields.corporateEmail")}
+          </Label>
           <Input
             id="email"
             type="email"
@@ -263,7 +265,9 @@ function Login() {
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password">{t("auth.fields.password")}</Label>
+            <Label htmlFor="password" required>
+              {t("auth.fields.password")}
+            </Label>
             <Link
               to="/forgot-password"
               className="text-xs text-muted-foreground hover:text-foreground"

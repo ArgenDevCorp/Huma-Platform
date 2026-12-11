@@ -189,7 +189,9 @@ export function TemplateBlocksPanel() {
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="blk-key">{t("docTemplates.blocks.key")}</Label>
+                  <Label htmlFor="blk-key" required>
+                    {t("docTemplates.blocks.key")}
+                  </Label>
                   <Input
                     id="blk-key"
                     value={editing.key}
@@ -225,7 +227,9 @@ export function TemplateBlocksPanel() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="blk-name">{t("docTemplates.blocks.name")}</Label>
+                  <Label htmlFor="blk-name" required>
+                    {t("docTemplates.blocks.name")}
+                  </Label>
                   <Input
                     id="blk-name"
                     value={editing.name}
@@ -235,7 +239,7 @@ export function TemplateBlocksPanel() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>{t("docTemplates.blocks.body")}</Label>
+                <Label required>{t("docTemplates.blocks.body")}</Label>
                 <Suspense fallback={<div className="min-h-[12rem] rounded-lg border" />}>
                   <RichTemplateEditor
                     key={editing.id ?? "new"}

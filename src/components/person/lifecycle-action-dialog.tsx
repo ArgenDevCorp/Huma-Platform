@@ -9,8 +9,11 @@ import { RotateCcw, Rocket } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateInput } from "@/components/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RequiredLegend } from "@/components/ui/required-mark";
+import { dateBoundsError } from "@/lib/date-bounds";
 import {
   Select,
   SelectContent,
@@ -27,7 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n";
 import { PeopleActionError, usePeopleActions } from "@/lib/people/actions";
-import { EXIT_REASONS, valueLabel } from "@/lib/people/display";
+import { EXIT_REASONS, formatDate, valueLabel } from "@/lib/people/display";
 import { useActiveOrg, useOrgToday } from "@/lib/people/hooks";
 import type { LifecycleAction } from "@/lib/people/lifecycle-actions";
 import { fromLabel, type ExitTypeLabel } from "@/lib/people/mapping";
@@ -113,8 +116,7 @@ export function LifecycleActionDialog({
     const onboarding = kind === "onb" || mode === "onb";
     if (kind === "off") {
       if (
-        !details.exitDate ||
-        details.exitDate < person.joined ||
+        dateBoundsError(details.exitDate, { min: person.joined }) !== null ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.personalEmail.trim()) ||
         (details.reason === "Otro" && !other.trim())
       ) {
@@ -161,18 +163,23 @@ export function LifecycleActionDialog({
         {target && step === 1 && <p>{t(dialogQuestionKeys[target.kind])}</p>}
         {target && step === 2 && kind === "off" && (
           <div className="space-y-3">
+            <RequiredLegend />
             <div>
-              <Label htmlFor="exit-date">{t("payroll.fields.exitDate")}</Label>
-              <Input
+              <Label htmlFor="exit-date" required>
+                {t("payroll.fields.exitDate")}
+              </Label>
+              <DateInput
                 id="exit-date"
-                type="date"
                 min={target.person.joined}
                 value={details.exitDate}
-                onChange={(e) => setDetails({ ...details, exitDate: e.target.value })}
+                onChange={(exitDate) => setDetails({ ...details, exitDate })}
+                rule={t("payroll.dialog.exitDateRule", {
+                  hire: formatDate(target.person.joined, t("payroll.locale")),
+                })}
               />
             </div>
             <div>
-              <Label>{t("payroll.fields.exitType")}</Label>
+              <Label required>{t("payroll.fields.exitType")}</Label>
               <Select
                 value={details.type}
                 onValueChange={(v) => setDetails({ ...details, type: v as ExitTypeLabel })}
@@ -190,7 +197,7 @@ export function LifecycleActionDialog({
               </Select>
             </div>
             <div>
-              <Label>{t("payroll.fields.reason")}</Label>
+              <Label required>{t("payroll.fields.reason")}</Label>
               <Select
                 value={details.reason}
                 onValueChange={(v) => setDetails({ ...details, reason: v })}
@@ -209,9 +216,12 @@ export function LifecycleActionDialog({
             </div>
             {details.reason === "Otro" && (
               <div>
-                <Label htmlFor="other-reason">{t("payroll.dialog.otherReason")}</Label>
+                <Label htmlFor="other-reason" required>
+                  {t("payroll.dialog.otherReason")}
+                </Label>
                 <Input
                   id="other-reason"
+                  aria-required
                   value={other}
                   maxLength={200}
                   onChange={(e) => setOther(e.target.value)}
@@ -219,9 +229,12 @@ export function LifecycleActionDialog({
               </div>
             )}
             <div>
-              <Label htmlFor="personal-email">{t("payroll.fields.personalEmail")}</Label>
+              <Label htmlFor="personal-email" required>
+                {t("payroll.fields.personalEmail")}
+              </Label>
               <Input
                 id="personal-email"
+                aria-required
                 type="email"
                 value={details.personalEmail}
                 onChange={(e) => setDetails({ ...details, personalEmail: e.target.value })}
