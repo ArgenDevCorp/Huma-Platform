@@ -12,7 +12,8 @@ export function removableReason(
 
 /**
  * State of "Rechazar" while the company's reasons load. It stays visible: the dialog waits for
- * the reasons, or shows the error with a retry, instead of the action disappearing.
+ * the reasons, shows the error with a retry, or ("none") says no reason is active with the
+ * confirm disabled, instead of the action disappearing.
  */
 export function rejectAvailability(
   status: "pending" | "error" | "success",

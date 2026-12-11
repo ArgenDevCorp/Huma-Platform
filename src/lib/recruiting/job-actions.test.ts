@@ -5,6 +5,7 @@ import {
   jobLinkAction,
   jobOperations,
   operationStatus,
+  staleQueriesAfterJobCommand,
 } from "./job-actions";
 
 describe("jobOperations", () => {
@@ -66,5 +67,29 @@ describe("emptyPipeline (ATS-15)", () => {
     expect(emptyPipeline("open", true)).toEqual({ message: "open", action: undefined });
     expect(emptyPipeline("open", false)).toEqual({ message: "openReadOnly", action: undefined });
     expect(emptyPipeline("closed", true)).toEqual({ message: "closed", action: undefined });
+  });
+});
+
+describe("staleQueriesAfterJobCommand", () => {
+  const target = { orgId: "org", jobId: "job", expectedVersion: 1 };
+  it("refreshes the posting, its form and the list links after closing (ATS-14)", () => {
+    expect(
+      staleQueriesAfterJobCommand({ ...target, action: "set_status", status: "closed" }),
+    ).toEqual([
+      ["recruiting-posting", "org", "job"],
+      ["recruiting-public-form", "org", "job"],
+      ["recruiting-posting-links", "org"],
+      ["recruiting-public-links", "org"],
+    ]);
+  });
+  it("leaves the posting alone for other commands", () => {
+    expect(
+      staleQueriesAfterJobCommand({ ...target, action: "set_status", status: "paused" }),
+    ).toEqual([]);
+    expect(
+      staleQueriesAfterJobCommand({ ...target, action: "set_status", status: "open" }),
+    ).toEqual([]);
+    expect(staleQueriesAfterJobCommand({ ...target, action: "update" })).toEqual([]);
+    expect(staleQueriesAfterJobCommand({ orgId: "org", action: "create" })).toEqual([]);
   });
 });

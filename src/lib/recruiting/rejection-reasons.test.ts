@@ -18,6 +18,8 @@ describe("rejectAvailability (ATS-12)", () => {
   });
   it("is ready with active reasons", () => {
     expect(rejectAvailability("success", 3)).toBe("ready");
+  });
+  it("says none is active when the company has no active reason", () => {
     expect(rejectAvailability("success", 0)).toBe("none");
   });
 });

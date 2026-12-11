@@ -85,13 +85,22 @@ compartido ni cruce de datos.
 Pestañas Datos, Equipo, Etapas, Aviso público y Formulario (`?tab=`). El estado y los botones
 Abrir/Pausar están en el encabezado, con un menú "…" para **Cerrar vacante** (abierta o pausada)
 o **Descartar borrador** (borrador), ambos con confirmación (`editorStatusActions`). Descartar
-vuelve a la lista sin preguntar por cambios sin guardar. Quien solo lee la vacante entra con
-**Ver vacante**: el editor en modo lectura, con el aviso (sin salario) y el formulario
-deshabilitados y sin botones de guardar (ATS-16; el aviso lo lee `getRecruitingPostingViewFn`
-con las columnas que el equipo ya podía leer, no `recruiting_job_posting_for_edit`) y hay un bloqueo por cambios sin guardar en todas las
-pestañas. El bloqueo pregunta solo al salir de la vacante: cambiar de pestaña (`?tab=`) no lo
-dispara, porque los paneles quedan montados y conservan sus borradores (`leavesPage` en
-`lib/navigation-guard.ts`).
+vuelve a la lista sin preguntar por cambios sin guardar. Cerrar despublica el aviso (lo hace la
+base), así que el editor descarta los borradores de Datos, Aviso público y Formulario y vuelve a
+leer el aviso, el formulario y los enlaces públicos (`staleQueriesAfterJobCommand`); pausar los
+conserva.
+
+Quien solo lee la vacante entra con **Ver vacante**: el editor en modo lectura, con el aviso
+(sin salario) y el formulario deshabilitados y sin botones de guardar (ATS-16; el aviso lo lee
+`getRecruitingPostingViewFn` con las columnas que el equipo ya podía leer, no
+`recruiting_job_posting_for_edit`). Si la vacante todavía no tiene aviso o formulario guardado,
+quien lee ve "Esta vacante todavía no tiene aviso público" (o formulario) en lugar de un
+formulario vacío.
+
+Hay un bloqueo por cambios sin guardar en todas las pestañas, salvo con la vacante cerrada o
+archivada (que no se puede guardar). Pregunta solo al salir de la vacante: cambiar de pestaña
+(`?tab=`) no lo dispara, porque los paneles quedan montados y conservan sus borradores
+(`leavesPage` en `lib/navigation-guard.ts`).
 
 **Modelo de guardado (todo Selección):** los formularios con borrador (Datos, Aviso público,
 Formulario, Configuración y Motivos de rechazo) usan la barra fija "Guardar cambios" (`SaveBar`
@@ -129,10 +138,11 @@ aplican al instante y también confirman con toast.
    la vacante abierta. Un aviso ya publicado de una vacante **pausada** se puede seguir editando
    y guardando (ATS-08: "Guardar cambios" sigue activo y el editor explica que el aviso no se ve
    en el portal hasta reanudar); la base exige vacante abierta solo al pasar de no publicado a
-   publicado (`canSavePublished` en el cliente). **Recibir postulaciones hasta** (opcional, se puede quitar): el aviso
-   vence al terminar ese día en la zona horaria de la empresa (`closes_at` guarda la medianoche
-   siguiente). Para publicar la fecha tiene que ser hoy o más adelante (lo valida también la
-   base). Vencido, el aviso sale del portal y deja de recibir postulaciones y confirmaciones
+   publicado (`canSavePublished` en el cliente). **Recibir postulaciones hasta** (opcional, se
+   puede quitar): el aviso vence al terminar ese día en la zona horaria de la empresa
+   (`closes_at` guarda la medianoche siguiente). Para publicar la fecha tiene que ser hoy o más
+   adelante (lo valida también la base). Vencido, el aviso sale del portal y deja de recibir
+   postulaciones y confirmaciones
    (`recruiting_posting_accepts_public_apply`); el editor y la lista lo muestran como
    "Vencido". "Guardar sin publicar", o
    "Guardar cambios" y "Retirar" si ya está publicado. Muestra la URL completa
@@ -246,7 +256,8 @@ Página propia del hub de Ajustes: `/dashboard/settings/recruiting`
 enlaces viejos a `/dashboard/settings#recruiting` (mails ya enviados) siguen llevando acá. La
 lista de vacantes muestra **Configurar** a owners y admins con el piloto activo. Anclas, en orden:
 banner de pausa (arriba de todo, es el destino del aviso), `#general`, `#privacy-notice` (aviso de
-privacidad por defecto), `#portal` (apariencia del portal), `#reasons`, `#api` y `#data-requests`; con el piloto apagado, solo `#data-requests`. `#api`
+privacidad por defecto), `#portal` (apariencia del portal), `#reasons`, `#api` y
+`#data-requests`; con el piloto apagado, solo `#data-requests`. `#api`
 (y su enlace en "En esta página") existe solo donde se muestra la sección de la API: donde el
 despliegue sirve la API o quedan credenciales sin revocar (`recruitingApiVisible`). En staging y
 producción, con `RECRUITING_API_ENABLED=false`, no aparece.
@@ -304,7 +315,8 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   cargados, nunca su texto (`recruiting.portal.save`, `recruiting.portal.cover_updated`,
   `recruiting.portal.cover_removed`). Muestra el enlace al **sitemap** de la empresa (la spec
   pedía cargarlo en Search Console, pero eso exige verificar el dominio de HUMA; el texto ya no
-  lo pide, a confirmar con producto) y avisa qué mail de RR.HH. para respuestas usa la ayuda del portal.
+  lo pide, a confirmar con producto) y avisa qué mail de RR.HH. para respuestas usa la ayuda del
+  portal.
 - **API de Selección:** switch "API habilitada" y credenciales (ver sección 6 bis).
 - **Pedidos de datos personales:** descargar o borrar todo lo de un mail (ver sección 4).
 
@@ -369,7 +381,10 @@ Solo owners y admins (`src/components/settings/recruiting-settings-section.tsx`)
   fechas se muestran en la zona horaria de la empresa. Mientras la postulación pública está
   **pausada por abuso**, el aviso sigue visible pero no muestra "Postularme" y dice que las
   postulaciones están pausadas por un rato (`recruiting_public_apply_definition` responde
-  `{"paused": true}`; `publicApplyState`). El formulario `/apply` da 404 durante la pausa.
+  `{"paused": true}`; `publicApplyState`). Entrar a `/apply` durante la pausa (enlace directo,
+  recarga o volver atrás) redirige al aviso, que lo explica; si la pausa empieza con el
+  formulario abierto, "Revisar el formulario" también dice que están pausadas
+  (`reviewedApplyDefinition`).
   `recruiting_posting_accepts_public_apply` no cambia: también protege confirmaciones de
   capturas en curso y el armado del mail de verificación, y la captura nueva ya se rechaza con
   "probá más tarde". Borradores, avisos pausados, cerrados,
@@ -578,7 +593,9 @@ beneficios y salario del aviso; datos de contacto del formulario) y
 aviso de privacidad por defecto y pausa en la definición pública).
 
 **Tests.** pgTAP en `supabase/tests/database/b12_*.test.sql` y
-`platform_admin_recruiting.test.sql`, `ats_gaps.test.sql`, `ats_deferred.test.sql`, `careers_p0.test.sql`, `careers_p1_data.test.sql`, `careers_p1_portal.test.sql` y `ats_backlog_seleccion.test.sql`. Vitest en `src/lib/recruiting/*.test.ts` (contratos,
+`platform_admin_recruiting.test.sql`, `ats_gaps.test.sql`, `ats_deferred.test.sql`,
+`careers_p0.test.sql`, `careers_p1_data.test.sql`, `careers_p1_portal.test.sql` y
+`ats_backlog_seleccion.test.sql`. Vitest en `src/lib/recruiting/*.test.ts` (contratos,
 formato del aviso, links públicos, metadatos y JSON-LD del portal, contraste del acento, filtros,
 sitemap y borrador local) y `src/server/recruiting/*.test.ts` (cron, archivos, alta,
 calendario de entrevistas, vacantes, postulación pública, lectura del portal y sitemap).

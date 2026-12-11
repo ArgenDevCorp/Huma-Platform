@@ -5,6 +5,7 @@ import {
   listRecruitingJobsFn,
 } from "@/lib/recruiting-jobs.functions";
 import type { JobListInput } from "./contracts";
+import { staleQueriesAfterJobCommand } from "./job-actions";
 import type { RecruitingJobCommand } from "./job-schemas";
 
 export const recruitingJobKeys = {
@@ -33,8 +34,10 @@ export function useRecruitingJobCommand() {
     // Carry the originating organization with each in-flight mutation.
     mutationFn: (data: RecruitingJobCommand) => commandRecruitingJobFn({ data }),
     onSuccess: (_result, input) =>
-      queryClient.invalidateQueries({
-        queryKey: recruitingJobKeys.root(input.orgId),
-      }),
+      Promise.all(
+        [recruitingJobKeys.root(input.orgId), ...staleQueriesAfterJobCommand(input)].map(
+          (queryKey) => queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }

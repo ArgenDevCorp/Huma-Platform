@@ -11,6 +11,7 @@ import {
   publicApplyState,
   readApplyDefinition,
   retainCompatibleAnswers,
+  reviewedApplyDefinition,
 } from "./public-apply-view";
 
 const raw = {
@@ -162,5 +163,22 @@ describe("publicApplyState", () => {
     expect(publicApplyState(null)).toBe("closed");
     expect(publicApplyState({ paused: false })).toBe("closed");
     expect(publicApplyState({ questionsVersion: 1 })).toBe("closed");
+  });
+});
+
+describe("reviewedApplyDefinition", () => {
+  it("returns the updated form", () => {
+    const result = reviewedApplyDefinition(raw);
+    expect(result.kind).toBe("ok");
+    expect(result.kind === "ok" && result.form.definition.questionsVersion).toBe(2);
+  });
+  it("is job_closed without a definition", () => {
+    expect(reviewedApplyDefinition(null)).toEqual({ kind: "job_closed" });
+  });
+  it("says applications are paused instead of a generic error", () => {
+    expect(reviewedApplyDefinition({ paused: true })).toEqual({ kind: "paused" });
+  });
+  it("fails on anything else", () => {
+    expect(reviewedApplyDefinition({ questionsVersion: 1 })).toEqual({ kind: "failed" });
   });
 });

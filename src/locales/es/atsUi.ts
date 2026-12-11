@@ -120,6 +120,7 @@ export default {
     pausedPublished:
       "La vacante está pausada: el aviso sigue publicado pero no se ve en el portal hasta que la reanudes. Podés editarlo y guardar los cambios.",
     readOnly: "Vista de solo lectura del aviso. El salario lo ve solo quien puede editar el aviso.",
+    readOnlyEmpty: "Esta vacante todavía no tiene aviso público.",
     factsTitle: "Ficha del aviso",
     factsHint: "Opcional. Se muestra como etiquetas en el portal y en el aviso.",
     workMode: "Modalidad",
@@ -171,6 +172,7 @@ export default {
     defaultPrefilled:
       "Precargamos el aviso de privacidad por defecto de la empresa. Podés cambiarlo para esta vacante.",
     readOnly: "Vista de solo lectura del formulario.",
+    readOnlyEmpty: "Esta vacante todavía no tiene formulario de postulación.",
     contactTitle: "Datos de contacto opcionales",
     contactHint:
       "Nombre, apellido y correo se piden siempre. Cambiar estos campos crea una versión nueva del formulario.",
@@ -354,7 +356,6 @@ export default {
       "Las personas se postulan con un formulario (nombre, apellido, mail y tus preguntas) y confirman su mail.",
     removeReason: "Quitar motivo",
     discardChanges: "Descartar cambios",
-    reasonsRetry: "Volver a intentar",
     loadError: "No se pudo cargar esta sección.",
     retry: "Volver a intentar",
     privacyTitle: "Aviso de privacidad por defecto",

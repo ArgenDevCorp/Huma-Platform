@@ -563,7 +563,8 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
           </TabPanel>
           <TabPanel id="posting" idPrefix="job-editor" active={current === "posting"}>
             <PostingEditor
-              key={`${job.id}:${editable}`}
+              // Closing unpublishes the posting: remount to drop its draft (pausing keeps it).
+              key={`${job.id}:${editable}:${job.status === "closed"}`}
               readOnly={!editable}
               orgId={orgId}
               jobId={job.id}
@@ -585,7 +586,7 @@ export function RecruitingJobEditorPage({ session, jobId, tab = "data", onTabCha
           </TabPanel>
           <TabPanel id="form" idPrefix="job-editor" active={current === "form"}>
             <PublicFormEditor
-              key={`form-${job.id}:${editable}`}
+              key={`form-${job.id}:${editable}:${job.status === "closed"}`}
               readOnly={!editable}
               orgId={orgId}
               jobId={job.id}

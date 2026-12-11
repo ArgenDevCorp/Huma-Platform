@@ -258,6 +258,8 @@ export function PostingEditor({
     jobStatus,
   );
   const slug = links.data?.orgSlug ?? orgSlug;
+  // ATS-16: a reader of a vacancy without a saved posting sees that, not an empty form.
+  const readerEmpty = readOnly && query.isSuccess && !query.data;
   const publicPath =
     isPostingVisible(visibility) && slug && query.data
       ? postingPath(slug, query.data.slug)
@@ -269,7 +271,7 @@ export function PostingEditor({
         <h2 id={`${prefix}-title`} className="text-lg font-semibold">
           {t("ats.posting.title")}
         </h2>
-        {query.isSuccess && (
+        {query.isSuccess && !readerEmpty && (
           <ToneBadge tone={published ? "success" : "neutral"}>
             {published ? t("atsUi.posting.published") : t("atsUi.posting.unpublished")}
           </ToneBadge>
@@ -279,6 +281,8 @@ export function PostingEditor({
         <p role="status">{t("ats.common.loading")}</p>
       ) : query.isError ? (
         <p role="alert">{t("ats.posting.loadError")}</p>
+      ) : readerEmpty ? (
+        <p className="text-sm text-muted-foreground">{t("atsUi.posting.readOnlyEmpty")}</p>
       ) : (
         <form
           className="grid gap-4"

@@ -116,6 +116,8 @@ export function PublicFormEditor({
   // ATS-13: a form that does not exist yet starts from the company default notice (the baseline,
   // so it is not an unsaved change). A failed read starts empty, as before.
   const needsDefault = !readOnly && query.isSuccess && !query.data;
+  // ATS-16: a reader of a vacancy without a saved form sees that, not an empty form.
+  const readerEmpty = readOnly && query.isSuccess && !query.data;
   const defaults = useQuery({
     queryKey: ["recruiting-default-privacy", orgId, userId],
     queryFn: () => getDefaultPrivacyNoticeFn({ data: { orgId } }),
@@ -172,7 +174,7 @@ export function PublicFormEditor({
           <h2 id={`${prefix}-title`} className="text-lg font-semibold">
             {t("ats.publicForm.title")}
           </h2>
-          {query.isSuccess && (
+          {query.isSuccess && !readerEmpty && (
             <ToneBadge tone={query.data ? "success" : "warning"}>
               {query.data ? t("atsUi.form.savedBadge") : t("atsUi.form.unsavedBadge")}
             </ToneBadge>
@@ -181,13 +183,15 @@ export function PublicFormEditor({
         <p className="text-sm text-muted-foreground">{t("ats.publicForm.description")}</p>
       </div>
       {readOnly && query.isSuccess && (
-        <p className="text-sm text-muted-foreground">{t("atsUi.form.readOnly")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(readerEmpty ? "atsUi.form.readOnlyEmpty" : "atsUi.form.readOnly")}
+        </p>
       )}
       {query.isPending || (needsDefault && defaults.isPending) ? (
         <p role="status">{t("ats.common.loading")}</p>
       ) : query.isError ? (
         <p role="alert">{t("ats.publicForm.loadError")}</p>
-      ) : (
+      ) : readerEmpty ? null : (
         <form
           className="grid gap-4"
           onSubmit={(event) => {

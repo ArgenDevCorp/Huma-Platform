@@ -123,6 +123,7 @@ export default {
     pausedPublished:
       "The job is paused: the posting stays published but is not shown on the portal until you resume it. You can edit it and save the changes.",
     readOnly: "Read-only view of the posting. Only people who can edit the posting see the salary.",
+    readOnlyEmpty: "This job has no public posting yet.",
     factsTitle: "Posting facts",
     factsHint: "Optional. Shown as tags on the portal and the posting.",
     workMode: "Work mode",
@@ -173,6 +174,7 @@ export default {
     defaultPrefilled:
       "We prefilled the company's default privacy notice. You can change it for this job.",
     readOnly: "Read-only view of the form.",
+    readOnlyEmpty: "This job has no application form yet.",
     contactTitle: "Optional contact details",
     contactHint:
       "First name, last name and email are always asked. Changing these fields creates a new form version.",
@@ -356,7 +358,6 @@ export default {
       "People apply with a form (first name, last name, email and your questions) and confirm their email.",
     removeReason: "Remove reason",
     discardChanges: "Discard changes",
-    reasonsRetry: "Try again",
     loadError: "This section could not be loaded.",
     retry: "Try again",
     privacyTitle: "Default privacy notice",

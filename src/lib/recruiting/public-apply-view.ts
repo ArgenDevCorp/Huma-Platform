@@ -99,6 +99,21 @@ export function publicApplyState(input: unknown): "open" | "paused" | "closed" {
   return z.object({ paused: z.literal(true) }).safeParse(input).success ? "paused" : "closed";
 }
 
+/**
+ * Result of re-reading the definition from the form ("Revisar el formulario actualizado"):
+ * the new form, the vacancy closed (no definition), applications paused, or a failed read.
+ */
+export function reviewedApplyDefinition(
+  input: unknown,
+):
+  | { kind: "ok"; form: NonNullable<ReturnType<typeof readApplyDefinition>> }
+  | { kind: "job_closed" | "paused" | "failed" } {
+  if (input === null) return { kind: "job_closed" };
+  const form = readApplyDefinition(input);
+  if (form) return { kind: "ok", form };
+  return { kind: publicApplyState(input) === "paused" ? "paused" : "failed" };
+}
+
 export function retainCompatibleAnswers(
   value: ApplyValue,
   previous: ApplyDefinition,

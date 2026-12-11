@@ -287,12 +287,14 @@ export function ApplicationActions({
   const triggerId = useId();
   const activeReasons = (reasons ?? []).filter(({ active }) => active);
   const { next, previous, rejectStage } = stageMoves(row, stages);
-  // ATS-12: "Rechazar" no longer disappears while the reasons load or when they fail.
+  // ATS-12: "Rechazar" no longer disappears while the reasons load, when they fail or when none
+  // is active.
   const reasonsState = rejectAvailability(
     reasonsStatus ?? (reasons ? "success" : "pending"),
     activeReasons.length,
   );
-  const canReject = Boolean(onTransition && rejectStage && reasonsState !== "none");
+  // With no active reason the dialog says so (confirm stays disabled) instead of hiding it.
+  const canReject = Boolean(onTransition && rejectStage);
   const active = row.status === "active" && onTransition;
   const canReopen = row.status === "rejected" && onTransition;
   const choose = (transition: TransitionChoice) => {
@@ -484,6 +486,11 @@ export function ApplicationActions({
                   </Button>
                 )}
               </div>
+            )}
+            {choice?.action === "reject" && reasonsState === "none" && (
+              <p role="alert" className="text-sm text-muted-foreground">
+                {labels.reasonsNone}
+              </p>
             )}
             {choice?.action === "reject" && reasonsState === "ready" && (
               <div className="grid gap-1.5">

@@ -59,3 +59,25 @@ export function emptyPipeline(status: JobStatus, editable: boolean) {
       return { message: "closed", action: undefined } as const;
   }
 }
+
+/**
+ * Query keys (prefixes) besides the jobs cache that a successful command leaves stale. Closing a
+ * vacancy (also "Descartar borrador") unpublishes its posting and bumps its version
+ * (private.recruiting_unpublish_closed_job): the posting, its form and the list's "Aviso público"
+ * column must be read again.
+ */
+export function staleQueriesAfterJobCommand(command: {
+  action: string;
+  orgId: string;
+  jobId?: string;
+  status?: string;
+}): readonly (readonly string[])[] {
+  const { action, orgId, jobId, status } = command;
+  if (action !== "set_status" || status !== "closed" || !jobId) return [];
+  return [
+    ["recruiting-posting", orgId, jobId],
+    ["recruiting-public-form", orgId, jobId],
+    ["recruiting-posting-links", orgId],
+    ["recruiting-public-links", orgId],
+  ];
+}
