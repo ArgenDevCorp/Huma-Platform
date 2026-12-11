@@ -46,6 +46,23 @@ export default {
     startChecklist: "Iniciar checklist",
     checklistDone: "Checklist completado",
     empty: "No hay colaboradores en proceso de onboarding.",
+    notStarted: "Ingreso sin onboarding iniciado",
+  },
+  lifecycle: {
+    start: "Iniciar onboarding",
+    finish: "Finalizar onboarding",
+    finishLater: "Vas a poder finalizarlo desde su fecha de ingreso ({date}).",
+  },
+  finish: {
+    title: "¿Finalizar el onboarding de {name}?",
+    pending_one: "Le queda {count} tarea pendiente en el checklist. Va a quedar como está.",
+    pending_other: "Le quedan {count} tareas pendientes en el checklist. Van a quedar como están.",
+    allDone: "Completó todas las tareas del checklist.",
+    effect:
+      "Pasa a figurar como activo en Personas y sale de este listado. El checklist se guarda en su legajo.",
+    cancel: "Cancelar",
+    confirm: "Finalizar onboarding",
+    done: "Finalizaste el onboarding de {name}.",
   },
   stats: {
     inProgress: "Candidatos en proceso",

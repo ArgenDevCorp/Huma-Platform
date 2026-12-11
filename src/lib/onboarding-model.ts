@@ -1,14 +1,8 @@
-import {
-  onboardingPhases,
-  offboardingPhases,
-  type OnbPhase,
-  type OnbStep,
-  type Next7Task,
-} from "@/lib/sample-data";
+import type { OnbPhase, OnbStep, Next7Task } from "@/lib/sample-data";
 import { translate } from "@/lib/i18n";
 
 // B20: lives in its own module (no i18n) so the cron can import it outside Vite.
-export { checklistFor } from "@/lib/onboarding-checklist";
+export { checklistFor, offboardingChecklistFor } from "@/lib/onboarding-checklist";
 
 export function validIsoDate(value: string): boolean {
   return (
@@ -19,27 +13,6 @@ export function validIsoDate(value: string): boolean {
 }
 export function validTask(task: { title: string; area: string; due: string }) {
   return Boolean(task.title.trim() && task.area.trim() && validIsoDate(task.due));
-}
-/** Each person's own offboarding checklist, with dates relative to their last day. */
-export function offboardingChecklistFor(exitDate: string): OnbPhase[] {
-  const offsets: Record<number, number> = {
-    501: -14,
-    502: -13,
-    511: -2,
-    512: 0,
-    513: 0,
-    521: -1,
-    522: 1,
-    523: 3,
-  };
-  return offboardingPhases.map((phase) => ({
-    ...phase,
-    steps: phase.steps.map((step) => {
-      const d = new Date(`${exitDate}T12:00:00Z`);
-      d.setUTCDate(d.getUTCDate() + (offsets[step.id] ?? 0));
-      return { ...step, area: step.owner, due: d.toISOString().slice(0, 10), done: false };
-    }),
-  }));
 }
 export function markStepDone(phases: OnbPhase[], stepId: number): OnbPhase[] {
   return phases.map((p) => ({
@@ -110,4 +83,41 @@ export function checklistPending(
     })
     .filter((s) => s.days <= 7)
     .sort((a, b) => a.due.localeCompare(b.due));
+}
+
+/**
+ * PL-01: steps still to do, as the screen shows them (hidden steps and hidden phases are "not
+ * applicable" for that person, so they do not count).
+ */
+export function pendingStepCount(
+  phases: OnbPhase[],
+  hiddenStepIds: readonly number[] = [],
+  hiddenPhaseIds: readonly string[] = [],
+): number {
+  const hiddenSteps = new Set(hiddenStepIds);
+  const hiddenPhases = new Set(hiddenPhaseIds);
+  return phases
+    .filter((p) => !hiddenPhases.has(p.id))
+    .flatMap((p) => p.steps)
+    .filter((s) => !s.done && !hiddenSteps.has(s.id)).length;
+}
+
+/**
+ * PL-01 / PL-02: the lifecycle button of a person in the Onboarding screen.
+ * - `start`: upcoming hire whose onboarding was never started (any date, PL-02);
+ * - `finish`: onboarding in progress from the hire date on;
+ * - `finishLater`: onboarding in progress before the first day (finishing it would make the
+ *   person active before they join, so the button waits for the hire date);
+ * - null: the caller cannot edit Onboarding.
+ */
+export type OnboardingLifecycleButton = "start" | "finish" | "finishLater";
+export function onboardingLifecycleButton(
+  person: { stage: string; joinedIso: string },
+  today: string,
+  canEdit: boolean,
+): OnboardingLifecycleButton | null {
+  if (!canEdit) return null;
+  if (person.stage === "upcoming_hire") return "start";
+  if (person.stage !== "onboarding") return null;
+  return person.joinedIso > today ? "finishLater" : "finish";
 }

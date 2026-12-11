@@ -2,7 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
-import { settingsGroupPath, type SettingsGroupId } from "@/lib/settings/groups";
+import {
+  settingsGroupPath,
+  type SettingsGroupId,
+  type SettingsSectionId,
+} from "@/lib/settings/groups";
 import { useSettingsGroups } from "@/lib/settings/hooks";
 
 /**
@@ -14,15 +18,18 @@ import { useSettingsGroups } from "@/lib/settings/hooks";
 export function ModuleSettingsButton({
   group,
   hash,
+  section,
 }: {
   group: SettingsGroupId;
   /** Section of the group page to land on. */
   hash?: string;
+  /** Show the button only to people who edit this section (not just any of the group). */
+  section?: SettingsSectionId;
 }) {
   const { t } = useT();
   // Only the Selección button needs the Selección settings (pilot on); the rest skip the fetch.
   const { byId } = useSettingsGroups({ withRecruiting: group === "recruiting" });
-  if (!byId[group].edit) return null;
+  if (section ? !byId[group].sections[section].edit : !byId[group].edit) return null;
   return (
     <Button asChild variant="outline">
       <Link

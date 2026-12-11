@@ -66,6 +66,7 @@ export default {
   exitTypes: {
     resignation: "Resignation",
     termination: "Termination",
+    hireCancelled: "Hire cancelled",
   },
   modality: {
     onsite: "On-site",
@@ -131,6 +132,10 @@ export default {
     exitStartedTitle: "Exit started",
     exitStartedBodyWithDate: "{name} was sent to the offboarding flow. Exit date: {date}.",
     exitStartedBody: "{name} was sent to the offboarding flow.",
+    onboardingCompletedTitle: "Onboarding finished",
+    onboardingCompletedBody: "{name} finished their onboarding and is now active.",
+    hireCancelledTitle: "Hire cancelled",
+    hireCancelledBody: "The hire of {name} was cancelled. The record stays under Exits for audit.",
     exitCancelledTitle: "Exit cancelled",
     exitCancelledBody: "The exit for {name} was cancelled.",
     reactivatedTitle: "Employee reactivated",

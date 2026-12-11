@@ -46,6 +46,23 @@ export default {
     startChecklist: "Start checklist",
     checklistDone: "Checklist completed",
     empty: "No employees are currently in onboarding.",
+    notStarted: "Hire without onboarding started",
+  },
+  lifecycle: {
+    start: "Start onboarding",
+    finish: "Finish onboarding",
+    finishLater: "You can finish it from their start date ({date}).",
+  },
+  finish: {
+    title: "Finish {name}'s onboarding?",
+    pending_one: "{count} checklist task is still pending. It will stay as it is.",
+    pending_other: "{count} checklist tasks are still pending. They will stay as they are.",
+    allDone: "All checklist tasks are done.",
+    effect:
+      "They become active in People and leave this list. The checklist stays in their record.",
+    cancel: "Cancel",
+    confirm: "Finish onboarding",
+    done: "You finished {name}'s onboarding.",
   },
   stats: {
     inProgress: "Candidates in progress",

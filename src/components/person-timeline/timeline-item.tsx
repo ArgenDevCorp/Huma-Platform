@@ -70,6 +70,7 @@ export function TimelineEntry({
     case "exit_cancelled":
     case "exit_completed":
     case "reactivated":
+    case "hire_cancelled":
       if (data.fromStage && data.toStage && data.fromStage !== data.toStage)
         lines.push(t("timeline.detail.stage", { from: v(data.fromStage), to: v(data.toStage) }));
       break;

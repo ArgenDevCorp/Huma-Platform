@@ -48,6 +48,7 @@ export default {
     onboarding_completed: "Onboarding completado",
     offboarding_started: "Inicio de la baja",
     exit_cancelled: "Baja cancelada",
+    hire_cancelled: "Ingreso cancelado",
     exit_completed: "Baja completada",
     reactivated: "Reincorporación",
     job_changed: "Cambio de puesto y equipo",

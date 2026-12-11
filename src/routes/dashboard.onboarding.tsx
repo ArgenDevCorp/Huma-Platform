@@ -38,12 +38,22 @@ import {
   Plus,
   Layers,
   Trash2,
+  Flag,
+  Rocket,
 } from "lucide-react";
 import type { OnbStep, OnbPhase } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 import { PendingTasks } from "@/components/pending-tasks";
 import { BuddyPanel } from "@/components/onboarding/buddy-panel";
 import { PreboardingLinkDialog } from "@/components/onboarding/preboarding-link-dialog";
+import {
+  FinishOnboardingDialog,
+  type FinishOnboardingTarget,
+} from "@/components/onboarding/finish-onboarding-dialog";
+import {
+  LifecycleActionDialog,
+  type LifecycleTarget,
+} from "@/components/person/lifecycle-action-dialog";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -70,8 +80,9 @@ import {
   usePayrollModel,
 } from "@/lib/people/hooks";
 import { usePeopleActions } from "@/lib/people/actions";
-import { checklistsQueryOptions } from "@/lib/people/queries";
-import { inOnboardingList, resolveListTarget } from "@/lib/people/model";
+import { checklistTemplateQueryOptions, checklistsQueryOptions } from "@/lib/people/queries";
+import { PeopleActionError } from "@/lib/people/actions";
+import { inOnboardingList, onboardingNotStarted, resolveListTarget } from "@/lib/people/model";
 import { peopleErrorCode, type ChecklistRow, type ChecklistState } from "@/lib/people/types";
 import { addDays } from "@/lib/org-today";
 import {
@@ -79,7 +90,10 @@ import {
   checklistStats,
   pendingAcross,
   markStepDone,
+  onboardingLifecycleButton,
+  pendingStepCount,
   validTask,
+  type OnboardingLifecycleButton,
 } from "@/lib/onboarding-model";
 import { reorderTask } from "@/lib/task-order";
 import {
@@ -441,16 +455,66 @@ type HireCard = {
   nextAction: string;
   owner: string;
   initials: string;
+  /** PL-02: the hire date arrived and nobody started the onboarding. */
+  notStarted: boolean;
+  /** PL-01 / PL-02: start or finish button (null without onboarding edit). */
+  lifecycle: OnboardingLifecycleButton | null;
 };
+
+/** PL-01 / PL-02: "Iniciar onboarding" / "Finalizar onboarding" (disabled before the first day). */
+function LifecycleButton({
+  hire,
+  onLifecycle,
+  className,
+}: {
+  hire: HireCard;
+  onLifecycle: (hire: HireCard) => void;
+  className?: string;
+}) {
+  const { t } = useT();
+  if (!hire.lifecycle) return null;
+  const start = hire.lifecycle === "start";
+  const later = hire.lifecycle === "finishLater";
+  const button = (
+    <Button
+      variant="outline"
+      className={cn("gap-1.5", className)}
+      disabled={later}
+      onClick={(e) => {
+        e.stopPropagation();
+        onLifecycle(hire);
+      }}
+    >
+      {start ? <Rocket className="h-4 w-4" /> : <Flag className="h-4 w-4" />}
+      {start ? t("onboarding.lifecycle.start") : t("onboarding.lifecycle.finish")}
+    </Button>
+  );
+  if (!later) return button;
+  // A disabled button gets no pointer events: the tooltip goes on a focusable wrapper.
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className={cn("inline-flex", className)}>
+          {button}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="max-w-xs">
+        {t("onboarding.lifecycle.finishLater", { date: hire.joined })}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 function CollaboratorsInProgress({
   selected,
   onSelect,
   hires,
+  onLifecycle,
 }: {
   selected: string;
   onSelect: (id: string) => void;
   hires: HireCard[];
+  onLifecycle: (hire: HireCard) => void;
 }) {
   const { t } = useT();
   return (
@@ -489,6 +553,14 @@ function CollaboratorsInProgress({
                     </p>
                   </div>
                 </div>
+                {p.notStarted && (
+                  <Badge
+                    variant="outline"
+                    className="mt-3 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                  >
+                    {t("onboarding.hires.notStarted")}
+                  </Badge>
+                )}
                 <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
                   <span>{t("onboarding.hires.joined", { date: p.joined })}</span>
                   <span className="font-semibold text-foreground">{p.progress}%</span>
@@ -516,6 +588,7 @@ function CollaboratorsInProgress({
                 >
                   {t("onboarding.hires.view")}
                 </Button>
+                <LifecycleButton hire={p} onLifecycle={onLifecycle} className="mt-2 w-full" />
               </div>
             );
           })}
@@ -560,13 +633,20 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   const checklistsQuery = useQuery(checklistsQueryOptions(orgId, "onboarding"));
   const checklists = useChecklists("onboarding");
   const saveChecklist = useChecklistSaver("onboarding");
-  const checklistsReady = checklistsQuery.data !== undefined;
+  // PL-07: new checklists come from the company template (or the default in its language).
+  // Part of "ready": a late template must never let an edit save the built-in default instead.
+  const templateQuery = useQuery(checklistTemplateQueryOptions(orgId, "onboarding"));
+  const companyTemplate = templateQuery.data?.template;
+  const checklistsReady = checklistsQuery.data !== undefined && templateQuery.data !== undefined;
+  const checklistFromTemplate = (joinedIso: string) => checklistFor(joinedIso, companyTemplate);
 
   // Onboarding list (design rule 1.6): stage onboarding or upcoming hire.
   const rawHires = useMemo(
     () =>
       model.all.filter(inOnboardingList).map((p) => ({
         id: p.id,
+        stage: p.stage,
+        notStarted: onboardingNotStarted(p, today),
         name: p.name,
         role: p.role,
         area: p.dept,
@@ -584,7 +664,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
           .slice(0, 2)
           .join(""),
       })),
-    [model.all],
+    [model.all, today],
   );
   const [loadedId, setLoadedId] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -598,6 +678,8 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   const [selectedHire, setSelectedHire] = useState("");
   const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set());
   const [linkDialogFor, setLinkDialogFor] = useState<string | null>(null);
+  const [finishFor, setFinishFor] = useState<FinishOnboardingTarget | null>(null);
+  const [startFor, setStartFor] = useState<LifecycleTarget | null>(null);
   const checklistRef = useRef<HTMLDivElement | null>(null);
 
   const { person: targetPerson } = Route.useSearch();
@@ -687,7 +769,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
     }
     const saved = checklistsRef.current[currentId];
     const hire = rawHires.find((h) => h.id === currentId);
-    setPhases(saved?.state.phases ?? checklistFor(hire?.joinedIso ?? today));
+    setPhases(saved?.state.phases ?? checklistFromTemplate(hire?.joinedIso ?? today));
     setHiddenIds(new Set(saved?.state.hiddenStepIds ?? []));
     setHiddenPhases(new Set(saved?.state.hiddenPhaseIds ?? []));
     versions.current[currentId] = saved?.version ?? 0;
@@ -761,12 +843,13 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
   const phasesFor = (hireId: string, joinedIso: string) =>
     hireId === currentId && loadedId === currentId
       ? phases
-      : (checklists[hireId]?.state.phases ?? checklistFor(joinedIso));
+      : (checklists[hireId]?.state.phases ?? checklistFromTemplate(joinedIso));
 
   const hires: HireCard[] = rawHires.map((h) => {
     const c = checklistStats(phasesFor(h.id, h.joinedIso));
     return {
       ...h,
+      lifecycle: onboardingLifecycleButton(h, today, canEdit),
       progress: c.progress,
       stepsDone: c.done,
       stepsTotal: c.total,
@@ -794,13 +877,51 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
     }
     const joinedIso = rawHires.find((h) => h.id === row.personId)?.joinedIso ?? today;
     enqueueSave(row.personId, (saved) => ({
-      phases: markStepDone(saved?.state.phases ?? checklistFor(joinedIso), row.stepId),
+      phases: markStepDone(saved?.state.phases ?? checklistFromTemplate(joinedIso), row.stepId),
       hiddenStepIds: saved?.state.hiddenStepIds ?? [],
       hiddenPhaseIds: saved?.state.hiddenPhaseIds ?? [],
     }));
   };
 
   const currentHire = hires.find((h) => h.id === currentId);
+
+  /** Steps still pending for one person, with the edits on screen for the selected one. */
+  const pendingFor = (hireId: string, joinedIso: string) =>
+    hireId === currentId && loadedId === currentId
+      ? pendingStepCount(phases, [...hiddenIds], [...hiddenPhases])
+      : pendingStepCount(
+          phasesFor(hireId, joinedIso),
+          checklists[hireId]?.state.hiddenStepIds ?? [],
+          checklists[hireId]?.state.hiddenPhaseIds ?? [],
+        );
+
+  /** PL-01 / PL-02: the card and checklist-header lifecycle button. */
+  const onLifecycle = (hire: HireCard) => {
+    if (hire.lifecycle === "start") {
+      setStartFor({
+        kind: "onb",
+        person: { id: hire.id, name: hire.name, joined: hire.joinedIso, personalEmail: "" },
+      });
+    } else if (hire.lifecycle === "finish") {
+      setFinishFor({ id: hire.id, name: hire.name, pending: pendingFor(hire.id, hire.joinedIso) });
+    }
+  };
+
+  const finishOnboarding = async (target: FinishOnboardingTarget) => {
+    // Save pending checklist edits first: the person leaves this list once active.
+    flushSave();
+    await saveQueue.current;
+    try {
+      await actions.completeOnboarding({ id: target.id, name: target.name });
+    } catch (e) {
+      const code = e instanceof PeopleActionError ? e.code : peopleErrorCode(e);
+      toast.error(t(`people.errors.${code}`));
+      return false;
+    }
+    if (selectedHire === target.id) setSelectedHire("");
+    toast.success(t("onboarding.finish.done", { name: target.name }));
+    return true;
+  };
 
   const selectAndScroll = (id: string) => {
     setSelectedHire(id);
@@ -892,11 +1013,17 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
 
   const checklistBody = () => {
     if (!checklistsReady) {
-      if (checklistsQuery.isError) {
+      if (checklistsQuery.isError || templateQuery.isError) {
         return (
           <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
             <p className="text-sm text-muted-foreground">{t("onboarding.checklist.loadError")}</p>
-            <Button variant="outline" onClick={() => void checklistsQuery.refetch()}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (checklistsQuery.isError) void checklistsQuery.refetch();
+                if (templateQuery.isError) void templateQuery.refetch();
+              }}
+            >
               {t("onboarding.checklist.retry")}
             </Button>
           </Card>
@@ -948,7 +1075,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageTitle>{t("onboarding.pageTitle")}</PageTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <ModuleSettingsButton group="onboarding" />
+            <ModuleSettingsButton group="onboarding" section="onboardingChecklist" />
             {/* B20: onboarding health panel. */}
             <Button asChild variant="outline">
               <Link to="/dashboard/onboarding-health">{t("onboardingHealth.openButton")}</Link>
@@ -1017,6 +1144,7 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
           hires={hires}
           selected={currentHire?.id ?? ""}
           onSelect={selectAndScroll}
+          onLifecycle={onLifecycle}
         />
 
         {/* Checklist */}
@@ -1080,10 +1208,25 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
                   {currentHire?.role} ·{" "}
                   {t("onboarding.checklist.joined", { date: currentHire?.joined ?? "" })}
                 </p>
+                {currentHire?.notStarted && (
+                  <Badge
+                    variant="outline"
+                    className="mt-2 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                  >
+                    {t("onboarding.hires.notStarted")}
+                  </Badge>
+                )}
               </div>
-              <Badge variant="secondary">
-                {t("onboarding.checklist.showing", { name: currentHire?.name.split(" ")[0] ?? "" })}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">
+                  {t("onboarding.checklist.showing", {
+                    name: currentHire?.name.split(" ")[0] ?? "",
+                  })}
+                </Badge>
+                {currentHire && loadedId === currentId && (
+                  <LifecycleButton hire={currentHire} onLifecycle={onLifecycle} />
+                )}
+              </div>
             </div>
           </Card>
 
@@ -1110,6 +1253,13 @@ function OnboardingContent({ canEdit, canIssueLink }: { canEdit: boolean; canIss
             onClose={() => setLinkDialogFor(null)}
           />
         )}
+
+        <FinishOnboardingDialog
+          target={finishFor}
+          onClose={() => setFinishFor(null)}
+          onConfirm={finishOnboarding}
+        />
+        <LifecycleActionDialog target={startFor} onClose={() => setStartFor(null)} />
 
         <Dialog open={!!taskModal} onOpenChange={(v) => !v && setTaskModal(null)}>
           <DialogContent>

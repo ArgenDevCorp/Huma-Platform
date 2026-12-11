@@ -25,7 +25,8 @@ import { translate, useT } from "@/lib/i18n";
 import { humaHead } from "@/lib/page-head";
 import { exportPeopleFn } from "@/lib/people.functions";
 import { useModuleAccess, usePayrollModel, usePeoplePage } from "@/lib/people/hooks";
-import { lifecycleActionFor } from "@/lib/people/lifecycle-actions";
+import { canCancelHire, lifecycleActionFor } from "@/lib/people/lifecycle-actions";
+import { CancelHireDialog, type CancelHireTarget } from "@/components/person/cancel-hire-dialog";
 import { cellText } from "@/lib/people/list-cells";
 import { peopleColumns } from "@/lib/people/list-columns";
 import {
@@ -101,6 +102,7 @@ function PeopleList() {
   const [editId, setEditId] = useState<string | null>(null);
   const [uploadFor, setUploadFor] = useState<RosterRow | null>(null);
   const [target, setTarget] = useState<LifecycleTarget | null>(null);
+  const [cancelHireFor, setCancelHireFor] = useState<CancelHireTarget | null>(null);
   const [exporting, setExporting] = useState(false);
   const sheet = useRecordSheet(today);
 
@@ -217,6 +219,7 @@ function PeopleList() {
         />
       )}
       <LifecycleActionDialog target={target} onClose={() => setTarget(null)} />
+      <CancelHireDialog target={cancelHireFor} onClose={() => setCancelHireFor(null)} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -308,9 +311,13 @@ function PeopleList() {
                   canUpload={canUpload}
                   canSheet={v.files}
                   action={lifecycleActionFor(
-                    { lifecycle: deriveLifecycle(r, today), stage: r.stage },
+                    { lifecycle: deriveLifecycle(r, today), stage: r.stage, exitType: r.exitType },
                     access,
                   )}
+                  canCancelHire={canCancelHire(r, today, access)}
+                  onCancelHire={() =>
+                    setCancelHireFor({ id: r.id, name: r.fullName, hireDate: r.hireDate })
+                  }
                   onEdit={() => setEditId(r.id)}
                   onUpload={() => setUploadFor(r)}
                   onSheet={() => void sheet.download(r)}

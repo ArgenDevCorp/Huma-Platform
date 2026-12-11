@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import {
+  Ban,
   Download,
   FilePlus2,
   MoreHorizontal,
@@ -31,7 +32,12 @@ import { docPermissions } from "@/lib/doc-templates/hooks";
 import { useRecordSheet } from "@/components/person/use-record-sheet";
 import { useT } from "@/lib/i18n";
 import { useModuleAccess, useOrgToday } from "@/lib/people/hooks";
-import { lifecycleActionFor, type LifecycleAction } from "@/lib/people/lifecycle-actions";
+import {
+  canCancelHire,
+  lifecycleActionFor,
+  type LifecycleAction,
+} from "@/lib/people/lifecycle-actions";
+import { CancelHireDialog, type CancelHireTarget } from "@/components/person/cancel-hire-dialog";
 import { deriveLifecycle } from "@/lib/people/model";
 import { peopleVisibility } from "@/lib/people/visibility";
 import type { RosterRow } from "@/lib/people/types";
@@ -53,13 +59,18 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
   const v = peopleVisibility(access);
   const canEdit = access.records === "edit" || access.payroll === "edit";
   const action = lifecycleActionFor(
-    { lifecycle: deriveLifecycle(employee, today), stage: employee.stage },
+    {
+      lifecycle: deriveLifecycle(employee, today),
+      stage: employee.stage,
+      exitType: employee.exitType,
+    },
     access,
   );
   const sheet = useRecordSheet(today);
   const [editOpen, setEditOpen] = useState(false);
   const [target, setTarget] = useState<LifecycleTarget | null>(null);
   const [genOpen, setGenOpen] = useState(false);
+  const [cancelHireFor, setCancelHireFor] = useState<CancelHireTarget | null>(null);
   // Exited people only block sign mode (decision 27): a certificate saved to the record is normal.
   const docPerms = docPermissions(access);
   const canGenerate = docPerms.generate && (employee.stage !== "exited" || docPerms.saveToRecord);
@@ -98,6 +109,13 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
       label: t(LIFECYCLE_ACTION_UI[action].labelKey),
       icon: LIFECYCLE_ACTION_UI[action].icon,
       run: openAction,
+    },
+    canCancelHire(employee, today, access) && {
+      key: "cancelHire",
+      label: t("people.cancelHire.action"),
+      icon: Ban,
+      run: () =>
+        setCancelHireFor({ id: employee.id, name: employee.fullName, hireDate: employee.hireDate }),
     },
   ].filter(Boolean) as { key: string; label: string; icon: typeof Rocket; run: () => void }[];
   if (items.length === 0) return null;
@@ -144,6 +162,7 @@ export function PersonActions({ employee }: { employee: RosterRow }) {
         />
       )}
       <LifecycleActionDialog target={target} onClose={() => setTarget(null)} />
+      <CancelHireDialog target={cancelHireFor} onClose={() => setCancelHireFor(null)} />
     </>
   );
 }

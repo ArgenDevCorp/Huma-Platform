@@ -48,6 +48,9 @@ function legacyPage({ role, access: a, recruiting }: SettingsCtx) {
     agreements: a.absences !== "none" || a.payroll !== "none" || a.records !== "none",
     buddyKit: a.onboarding !== "none",
     pulses: a.onboarding !== "none",
+    // PL-07 (new sections): each checklist template with its module's view.
+    onboardingChecklist: a.onboarding !== "none",
+    offboardingChecklist: a.offboarding !== "none",
     absenceTypes: a.absences !== "none",
     absenceRequests: a.absences !== "none",
     coverage: a.absences !== "none",
@@ -167,6 +170,20 @@ describe("settingsGroups", () => {
     expect(visible(c)).toEqual(["preferences", "structure", "notifications", "onboarding"]);
     expect(editable(c)).toEqual(["preferences"]);
     expect(editable(ctx("member", { onboarding: "edit" }))).toEqual(["preferences", "onboarding"]);
+  });
+
+  it("PL-07: offboarding users reach the Onboarding group for the offboarding template only", () => {
+    const view = settingsGroups(ctx("member", { offboarding: "view" })).find(
+      (g) => g.id === "onboarding",
+    )!;
+    expect(view.see).toBe(true);
+    expect(view.edit).toBe(false);
+    expect(view.sections.offboardingChecklist).toEqual({ see: true, edit: false });
+    expect(view.sections.onboardingChecklist.see).toBe(false);
+    expect(view.sections.buddyKit.see).toBe(false);
+    const edit = settingsSections(ctx("member", { offboarding: "edit", onboarding: "view" }));
+    expect(edit.offboardingChecklist).toEqual({ see: true, edit: true });
+    expect(edit.onboardingChecklist).toEqual({ see: true, edit: false });
   });
 
   it("structure is edited with payroll edit only", () => {

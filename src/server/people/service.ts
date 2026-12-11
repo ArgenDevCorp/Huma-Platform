@@ -15,7 +15,9 @@ import {
   type payrollPageInput,
   type peoplePageInput,
   type personalPatch,
+  type cancelHireInput,
   type saveChecklistInput,
+  type saveChecklistTemplateInput,
   type sensitivePatch,
   type startOffboardingInput,
 } from "@/lib/people/schemas";
@@ -34,6 +36,12 @@ import type {
   RosterRow,
 } from "@/lib/people/types";
 import { orgToday } from "@/lib/org-today";
+import {
+  effectiveTemplate,
+  templateLocale,
+  type ChecklistTemplate,
+  type TemplateLocale,
+} from "@/lib/checklist-templates/model";
 import { writeAudit, writeAuditOrFail } from "../auth/audit";
 import { appUrl } from "../invitations/service";
 import { generateInviteToken, hashInviteToken } from "../invitations/tokens";
@@ -574,6 +582,21 @@ export async function transition(
   return OK;
 }
 
+/** PL-04 "Cancelar ingreso" (public.cancel_hire): soft, audited, never deletes the record. */
+export async function cancelHire(
+  ctx: PeopleContext,
+  input: z.output<typeof cancelHireInput>,
+): Promise<Ok> {
+  const { error } = await ctx.db.rpc("cancel_hire", {
+    p_org: ctx.orgId,
+    p_employee: input.employeeId,
+    p_reason: input.reason,
+    p_ip: ctx.ip,
+  });
+  if (error) failDb(error, "cancel_hire");
+  return OK;
+}
+
 export async function startOffboarding(
   ctx: PeopleContext,
   input: z.output<typeof startOffboardingInput>,
@@ -905,6 +928,72 @@ export async function saveChecklist(
   });
   if (error) failDb(error, "save_employee_checklist");
   return { version: Number(data) };
+}
+
+// ---------------------------------------------------------------------------
+// Checklist templates (PL-07)
+// ---------------------------------------------------------------------------
+
+export type ChecklistTemplateView = {
+  /** The company template, or the built-in default in the company language. */
+  template: ChecklistTemplate;
+  /** 0 = no company template yet (the default is in use). */
+  version: number;
+  custom: boolean;
+  locale: TemplateLocale;
+};
+
+export async function getChecklistTemplate(
+  ctx: PeopleContext,
+  kind: ChecklistKind,
+): Promise<ChecklistTemplateView> {
+  const [row, org] = await Promise.all([
+    ctx.db
+      .from("checklist_templates")
+      .select("template, version")
+      .eq("organization_id", ctx.orgId)
+      .eq("kind", kind)
+      .maybeSingle<{ template: unknown; version: number }>(),
+    ctx.db
+      .from("organizations")
+      .select("default_locale")
+      .eq("id", ctx.orgId)
+      .maybeSingle<{ default_locale: string | null }>(),
+  ]);
+  if (row.error) failDb(row.error, "checklist_templates");
+  if (org.error) failDb(org.error, "organizations");
+  const locale = templateLocale(org.data?.default_locale);
+  return {
+    template: effectiveTemplate(kind, row.data?.template, locale),
+    version: row.data ? Number(row.data.version) : 0,
+    custom: Boolean(row.data),
+    locale,
+  };
+}
+
+export async function saveChecklistTemplate(
+  ctx: PeopleContext,
+  input: z.output<typeof saveChecklistTemplateInput>,
+): Promise<{ version: number }> {
+  const { data, error } = await ctx.db.rpc("save_checklist_template", {
+    p_org: ctx.orgId,
+    p_kind: input.kind,
+    p_template: input.template,
+    p_expected_version: input.expectedVersion,
+    p_ip: ctx.ip,
+  });
+  if (error) failDb(error, "save_checklist_template");
+  return { version: Number(data) };
+}
+
+export async function resetChecklistTemplate(ctx: PeopleContext, kind: ChecklistKind): Promise<Ok> {
+  const { error } = await ctx.db.rpc("reset_checklist_template", {
+    p_org: ctx.orgId,
+    p_kind: kind,
+    p_ip: ctx.ip,
+  });
+  if (error) failDb(error, "reset_checklist_template");
+  return OK;
 }
 
 // ---------------------------------------------------------------------------

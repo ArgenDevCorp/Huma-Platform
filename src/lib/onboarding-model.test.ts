@@ -5,6 +5,8 @@ import {
   checklistStats,
   markStepDone,
   offboardingChecklistFor,
+  onboardingLifecycleButton,
+  pendingStepCount,
   pendingAcross,
   validIsoDate,
   validTask,
@@ -103,5 +105,42 @@ describe("reorderTask", () => {
   });
   it("ignores unknown ids", () => {
     expect(reorderTask(steps, 9, 1)).toBe(steps);
+  });
+});
+
+describe("pendingStepCount (PL-01)", () => {
+  it("counts undone steps, without hidden steps or hidden phases", () => {
+    const phases = markStepDone(checklistFor("2026-11-02"), 101);
+    expect(pendingStepCount(phases)).toBe(10);
+    expect(pendingStepCount(phases, [102, 101])).toBe(9);
+    expect(pendingStepCount(phases, [], ["pre"])).toBe(7);
+    const all = phases.map((p) => ({ ...p, steps: p.steps.map((s) => ({ ...s, done: true })) }));
+    expect(pendingStepCount(all)).toBe(0);
+  });
+});
+
+describe("onboardingLifecycleButton (PL-01, PL-02)", () => {
+  const today = "2026-11-10";
+  it("offers start to upcoming hires at any date and finish from the hire date on", () => {
+    expect(
+      onboardingLifecycleButton({ stage: "upcoming_hire", joinedIso: "2026-11-01" }, today, true),
+    ).toBe("start");
+    expect(
+      onboardingLifecycleButton({ stage: "upcoming_hire", joinedIso: "2026-12-01" }, today, true),
+    ).toBe("start");
+    expect(onboardingLifecycleButton({ stage: "onboarding", joinedIso: today }, today, true)).toBe(
+      "finish",
+    );
+    expect(
+      onboardingLifecycleButton({ stage: "onboarding", joinedIso: "2026-11-11" }, today, true),
+    ).toBe("finishLater");
+  });
+  it("offers nothing without onboarding edit or for other stages", () => {
+    expect(
+      onboardingLifecycleButton({ stage: "onboarding", joinedIso: today }, today, false),
+    ).toBeNull();
+    expect(
+      onboardingLifecycleButton({ stage: "active", joinedIso: today }, today, true),
+    ).toBeNull();
   });
 });

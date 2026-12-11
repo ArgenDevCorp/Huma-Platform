@@ -56,7 +56,8 @@ import {
   usePayrollModel,
 } from "@/lib/people/hooks";
 import { usePeopleActions, PeopleActionError } from "@/lib/people/actions";
-import { checklistsQueryOptions } from "@/lib/people/queries";
+import { checklistTemplateQueryOptions, checklistsQueryOptions } from "@/lib/people/queries";
+import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 import { inOffboardingList, resolveListTarget } from "@/lib/people/model";
 import { peopleErrorCode, type ChecklistState } from "@/lib/people/types";
 import { toast } from "sonner";
@@ -559,7 +560,11 @@ function OffboardingModule() {
       ),
     [checklistsQuery.data],
   );
-  const checklistsReady = checklistsQuery.isSuccess;
+  // PL-07: new checklists come from the company template (part of "ready", so an edit never
+  // saves the built-in default while the template is still loading).
+  const templateQuery = useQuery(checklistTemplateQueryOptions(orgId, "offboarding"));
+  const companyTemplate = templateQuery.data?.template;
+  const checklistsReady = checklistsQuery.isSuccess && templateQuery.isSuccess;
   const canEdit = canEditChecklist && checklistsReady;
   const saveChecklist = useChecklistSaver("offboarding");
 
@@ -581,7 +586,7 @@ function OffboardingModule() {
   const stateFor = (id: string, exitDate: string): ChecklistState =>
     local[id] ??
     serverChecklists[id]?.state ?? {
-      phases: offboardingChecklistFor(exitDate),
+      phases: offboardingChecklistFor(exitDate, companyTemplate),
       hiddenStepIds: [],
       hiddenPhaseIds: [],
     };
@@ -933,7 +938,15 @@ function OffboardingModule() {
 
   return (
     <div className="space-y-8">
-      <PageTitle>{t("offboarding.pageTitle")}</PageTitle>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle>{t("offboarding.pageTitle")}</PageTitle>
+        {/* PL-07: the offboarding checklist template lives in Ajustes → Onboarding. */}
+        <ModuleSettingsButton
+          group="onboarding"
+          hash="offboarding-checklist"
+          section="offboardingChecklist"
+        />
+      </div>
 
       {targetMissing && (
         <p
@@ -1009,19 +1022,24 @@ function OffboardingModule() {
         </DialogContent>
       </Dialog>
       {people.length === 0 && <p className="text-muted-foreground">{t("offboarding.empty")}</p>}
-      {current && checklistsQuery.isPending && (
+      {current && (checklistsQuery.isPending || templateQuery.isPending) && (
         <Card className="p-6 text-center text-sm text-muted-foreground">
           {t("offboarding.checklist.loading")}
         </Card>
       )}
-      {current && checklistsQuery.isError && (
+      {current && (checklistsQuery.isError || templateQuery.isError) && (
         <Card className="p-6 text-center text-sm text-muted-foreground">
-          <p>{t(`people.errors.${peopleErrorCode(checklistsQuery.error)}`)}</p>
+          <p>
+            {t(`people.errors.${peopleErrorCode(checklistsQuery.error ?? templateQuery.error)}`)}
+          </p>
           <Button
             variant="outline"
             size="sm"
             className="mt-3"
-            onClick={() => void checklistsQuery.refetch()}
+            onClick={() => {
+              if (checklistsQuery.isError) void checklistsQuery.refetch();
+              if (templateQuery.isError) void templateQuery.refetch();
+            }}
           >
             {t("offboarding.retry")}
           </Button>

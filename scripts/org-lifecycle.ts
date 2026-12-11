@@ -66,6 +66,8 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { table: "employee_sensitive", scope: "org", omit: ["document_hmac"], orderBy: ["employee_id"] },
   { table: "employee_drafts", scope: "org", orderBy: ["id"] },
   { table: "employee_checklists", scope: "org", orderBy: ["employee_id", "kind"] },
+  // PL-07: company onboarding / offboarding checklist templates.
+  { table: "checklist_templates", scope: "org", orderBy: ["kind"] },
   { table: "employment_lifecycle_events", scope: "org", orderBy: ["id"] },
   { table: "employee_job_history", scope: "org", orderBy: ["seq"] },
   { table: "employee_compensations", scope: "org", orderBy: ["id"] },

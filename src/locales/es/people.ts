@@ -1,4 +1,17 @@
 export default {
+  cancelHire: {
+    action: "Cancelar ingreso",
+    title: "¿Cancelar el ingreso de {name}?",
+    description:
+      "Usalo cuando el ingreso del {date} no se concreta. El legajo no se borra: pasa a Bajas como “Ingreso cancelado”, sale de Onboarding y de los listados activos, y los links de pre-boarding dejan de funcionar. No se puede deshacer; si la persona ingresa más adelante, cargá un ingreso nuevo.",
+    reason: "Motivo",
+    reasonPlaceholder: "Por ejemplo: rechazó la oferta",
+    reasonHint_one: "Te queda {count} carácter.",
+    reasonHint_other: "Te quedan {count} caracteres.",
+    back: "Volver",
+    confirm: "Cancelar ingreso",
+    done: "Cancelaste el ingreso de {name}.",
+  },
   errors: {
     unauthenticated: "Tu sesión expiró. Volvé a iniciar sesión.",
     forbidden: "No tenés permiso para realizar esta acción.",

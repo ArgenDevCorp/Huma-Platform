@@ -38,6 +38,8 @@ export type SettingsSectionId =
   | "coverage"
   | "buddyKit"
   | "pulses"
+  | "onboardingChecklist"
+  | "offboardingChecklist"
   | "recruiting";
 
 export const SETTINGS_GROUPS: ReadonlyArray<{
@@ -55,7 +57,13 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
     nav: "modules",
     sections: ["absenceTypes", "absenceRequests", "coverage"],
   },
-  { id: "onboarding", nav: "modules", sections: ["buddyKit", "pulses"] },
+  // PL-07: the checklist templates of both modules live here (offboarding viewers see the group
+  // for its offboarding template only).
+  {
+    id: "onboarding",
+    nav: "modules",
+    sections: ["onboardingChecklist", "buddyKit", "pulses", "offboardingChecklist"],
+  },
   { id: "recruiting", nav: "modules", sections: ["recruiting"] },
 ];
 
@@ -107,6 +115,8 @@ export function settingsSections({
     coverage: gate(absences, access.absences === "edit"),
     buddyKit: gate(onboarding, access.onboarding === "edit"),
     pulses: gate(onboarding, access.onboarding === "edit"),
+    onboardingChecklist: gate(onboarding, access.onboarding === "edit"),
+    offboardingChecklist: gate(access.offboarding !== "none", access.offboarding === "edit"),
     // B12: with the pilot off only the data requests stay, while the company still has data.
     recruiting: gate(
       isOrgAdmin && !!recruiting && (recruiting.enabled || recruiting.hasData),

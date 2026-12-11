@@ -1,4 +1,17 @@
 export default {
+  cancelHire: {
+    action: "Cancel hire",
+    title: "Cancel {name}'s hire?",
+    description:
+      "Use it when the hire planned for {date} does not happen. The record is not deleted: it moves to Exits as “Hire cancelled”, leaves Onboarding and the active lists, and pre-boarding links stop working. This cannot be undone; if the person joins later, add a new hire.",
+    reason: "Reason",
+    reasonPlaceholder: "For example: declined the offer",
+    reasonHint_one: "{count} character left.",
+    reasonHint_other: "{count} characters left.",
+    back: "Back",
+    confirm: "Cancel hire",
+    done: "You cancelled {name}'s hire.",
+  },
   errors: {
     unauthenticated: "Your session expired. Please sign in again.",
     forbidden: "You don't have permission to do this.",

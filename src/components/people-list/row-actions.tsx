@@ -1,6 +1,6 @@
 /** "⋯" menu per row (decision 6): view profile, edit, upload, sheet and the lifecycle action. */
 import { Link } from "@tanstack/react-router";
-import { Download, Eye, MoreHorizontal, Paperclip, Pencil } from "lucide-react";
+import { Ban, Download, Eye, MoreHorizontal, Paperclip, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,20 +19,25 @@ export function RowActions({
   canUpload,
   canSheet,
   action,
+  canCancelHire = false,
   onEdit,
   onUpload,
   onSheet,
   onAction,
+  onCancelHire,
 }: {
   row: RosterRow;
   canEdit: boolean;
   canUpload: boolean;
   canSheet: boolean;
   action: LifecycleAction | null;
+  /** PL-04: "Cancelar ingreso" for a hire that has not happened. */
+  canCancelHire?: boolean;
   onEdit: () => void;
   onUpload: () => void;
   onSheet: () => void;
   onAction: (kind: LifecycleAction) => void;
+  onCancelHire?: () => void;
 }) {
   const { t } = useT();
   const Lifecycle = action ? LIFECYCLE_ACTION_UI[action].icon : null;
@@ -71,6 +76,11 @@ export function RowActions({
         {action && Lifecycle && (
           <DropdownMenuItem onSelect={() => onAction(action)}>
             <Lifecycle className="h-3.5 w-3.5" /> {t(LIFECYCLE_ACTION_UI[action].labelKey)}
+          </DropdownMenuItem>
+        )}
+        {canCancelHire && onCancelHire && (
+          <DropdownMenuItem onSelect={onCancelHire} className="text-destructive">
+            <Ban className="h-3.5 w-3.5" /> {t("people.cancelHire.action")}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>
