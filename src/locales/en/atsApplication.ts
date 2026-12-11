@@ -46,6 +46,11 @@ export const atsApplication = {
   confirm: "Confirm",
   reasonCode: "Rejection reason",
   reasonPlaceholder: "Choose a reason",
+  reasonsLoading: "Loading the rejection reasons…",
+  reasonsError: "The rejection reasons could not be loaded.",
+  reasonsNone:
+    "There are no rejection reasons available. An administrator sets them up in Settings → Recruiting.",
+  reasonsRetry: "Try again",
   note: "Internal note",
   noteOptional: "Internal note (optional)",
   reopenNote: "Why it is reopened",

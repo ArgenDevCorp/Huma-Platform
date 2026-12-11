@@ -80,7 +80,7 @@ export const atsJobEditor = {
   departmentEmpty: "Todavía no hay áreas: las carga quien edita Nómina, en Ajustes → Estructura.",
   departmentFailed: "No pudimos cargar las áreas.",
   ownerHint:
-    "Quién lleva la búsqueda. Elegí a alguien del equipo de la vacante (para elegir a un owner o admin, sumalo antes al equipo). No da acceso por sí solo.",
+    "Quién lleva la búsqueda. Elegí a alguien del equipo de la vacante (para elegir a un propietario o administrador, sumalo antes al equipo). No da acceso por sí solo.",
   ownerOnCreate: "Vas a quedar como responsable; podés cambiarlo después de crearla.",
   locationNone: "Sin sede",
   locationHint: "Se muestra en el aviso público y en la invitación a entrevistas.",

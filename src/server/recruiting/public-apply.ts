@@ -120,6 +120,9 @@ export async function getDefinition(orgSlug: string, jobSlug: string) {
     p_job_slug: jobSlug,
   });
   if (error || !data) return null;
+  // Paused by the abuse protection: the page says so instead of showing the form.
+  if (z.object({ paused: z.literal(true) }).safeParse(data).success)
+    return { paused: true } as const;
   const parsed = definition.safeParse(data);
   return parsed.success ? { ...parsed.data, turnstileSiteKey: config.siteKey } : null;
 }

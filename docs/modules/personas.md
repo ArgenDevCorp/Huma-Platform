@@ -72,10 +72,10 @@ Ver [Ajustes → Plantillas de checklist](configuracion.md#plantillas-de-checkli
   "Reintentar" (antes decía "No hay plantillas publicadas"). Sin plantillas, quien edita
   Plantillas ve "Crear plantilla" (`/dashboard/templates?tab=documents`) y el resto, que se lo
   pida a un administrador (`templatesListState`).
-- PL-11, Administración: dar o quitar acceso total (dueño o administrador) y suspender piden
+- PL-11, Administración: dar o quitar acceso total (propietario o administrador) y suspender piden
   confirmación con lo que la persona gana o pierde (`roleChangeConfirmation`,
-  `statusChangeConfirmation`). Hacer dueño a alguien no le quita el rol al dueño actual: la
-  empresa pasa a tener un dueño más. Líder ↔ miembro y reactivar se aplican sin confirmar.
+  `statusChangeConfirmation`). Hacer propietario a alguien no le quita el rol al propietario actual:
+  la empresa pasa a tener un propietario más. Líder ↔ miembro y reactivar se aplican sin confirmar.
 - PL-12, ficha de una persona: "Volver" lleva a la lista como se dejó (vista, búsqueda,
   filtros, orden y página). La última búsqueda se guarda por empresa en `sessionStorage` y se
   vuelve a validar con `parsePeopleSearch` al leerla.

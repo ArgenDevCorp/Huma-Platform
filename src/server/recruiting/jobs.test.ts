@@ -123,4 +123,29 @@ describe("recruiting vacancy service", () => {
       p_status: "open",
     });
   });
+
+  it("deletes a stage and reports a stage in use without throwing (ATS-09)", async () => {
+    const single = vi
+      .fn()
+      .mockResolvedValue({ data: null, error: { code: "P0001", message: "stage_in_use" } });
+    const db = { rpc: vi.fn().mockReturnValue({ single }) };
+    const context = { db, orgId } as unknown as PeopleContext;
+
+    await expect(
+      commandJob(context, {
+        orgId,
+        jobId,
+        action: "delete_stage",
+        stageId: laterJobId,
+        expectedVersion: 3,
+      }),
+    ).resolves.toEqual({ kind: "stage_in_use" });
+
+    expect(db.rpc).toHaveBeenCalledWith("recruiting_delete_stage", {
+      p_org: orgId,
+      p_job: jobId,
+      p_expected_version: 3,
+      p_stage: laterJobId,
+    });
+  });
 });

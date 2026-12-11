@@ -475,3 +475,27 @@ export function SaveBar({
     </div>
   );
 }
+
+/** A section that could not load: says so, with a retry (ATS-10). */
+export function SectionError({
+  message,
+  retrying,
+  onRetry,
+}: {
+  message: string;
+  retrying?: boolean;
+  onRetry: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 p-5 text-sm"
+    >
+      <p className="min-w-0 flex-1">{message}</p>
+      <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={onRetry}>
+        {t("atsUi.settings.retry")}
+      </Button>
+    </div>
+  );
+}

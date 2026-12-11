@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { AuthTurnstile } from "@/components/auth-turnstile";
 import {
@@ -31,18 +31,30 @@ import {
   captureFormData,
   captureState,
   maskApplyEmail,
+  publicApplyState,
   readApplyDefinition,
   retainCompatibleAnswers,
+  reviewedApplyDefinition,
 } from "@/lib/recruiting/public-apply-view";
 
 export const Route = createFileRoute("/careers/$orgSlug/$jobSlug_/apply")({
   validateSearch: careersSearch,
-  loader: async ({ params }) => {
+  loaderDeps: ({ search }) => ({ source: search.source }),
+  loader: async ({ params, deps }) => {
     const [page, raw] = await Promise.all([
       getCareerPostings({ data: params }),
       getPublicApplyDefinitionFn({ data: params }),
     ]);
     const posting = page?.jobs[0];
+    // While applications are paused the posting says so (atsUi.careers.applyPaused): a direct
+    // link, a reload or "back" lands there instead of a "not found".
+    if (posting && publicApplyState(raw) === "paused")
+      throw redirect({
+        to: "/careers/$orgSlug/$jobSlug",
+        params,
+        search: deps.source ? { source: deps.source } : {},
+        replace: true,
+      });
     const form = readApplyDefinition(raw);
     if (!posting || !form) throw notFound();
     return {
@@ -90,7 +102,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
   const [receipt, setReceipt] = useState<{ maskedEmail?: string }>();
   const [captchaToken, setCaptchaToken] = useState("");
   const [resetKey, resetCaptcha] = useState(0);
-  const [reviewError, setReviewError] = useState(false);
+  const [reviewError, setReviewError] = useState<"paused" | "failed">();
   const [attemptGeneration, setAttemptGeneration] = useState(0);
   const [retryAt, setRetryAt] = useState<number>();
   const [remaining, setRemaining] = useState<number>();
@@ -149,25 +161,27 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
   async function reviewUpdatedForm() {
     if (reviewing.current) return;
     reviewing.current = true;
-    setReviewError(false);
+    setReviewError(undefined);
     try {
-      const raw = await getPublicApplyDefinitionFn({ data: { orgSlug, jobSlug } });
-      if (raw === null) {
+      const reviewed = reviewedApplyDefinition(
+        await getPublicApplyDefinitionFn({ data: { orgSlug, jobSlug } }),
+      );
+      if (reviewed.kind === "job_closed") {
         setStatus({ kind: "job_closed" });
         return;
       }
-      const refreshed = readApplyDefinition(raw);
-      if (!refreshed) {
-        setReviewError(true);
+      if (reviewed.kind !== "ok") {
+        setReviewError(reviewed.kind);
         return;
       }
+      const refreshed = reviewed.form;
       setValue((current) =>
         retainCompatibleAnswers(current, form.definition, refreshed.definition),
       );
       setForm(refreshed);
       setStatus({ kind: "editing" });
     } catch {
-      setReviewError(true);
+      setReviewError("failed");
     } finally {
       reviewing.current = false;
     }
@@ -204,7 +218,7 @@ function ApplyPage({ orgSlug, jobSlug }: { orgSlug: string; jobSlug: string }) {
     >
       {reviewError && (
         <p role="alert" className="mx-auto max-w-2xl px-5 pt-5 text-sm text-destructive">
-          {labels.tryAgain}
+          {reviewError === "paused" ? t("atsUi.careers.applyPaused") : labels.tryAgain}
         </p>
       )}
       <PublicApplyForm

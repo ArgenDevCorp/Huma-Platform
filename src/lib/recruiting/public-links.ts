@@ -16,8 +16,8 @@ export const postingPath = (orgSlug: string, jobSlug: string) => `/careers/${org
  * Why a vacancy's posting is (not) public. Mirrors public.recruiting_public_postings, plus
  * `no_apply`: the posting is visible on the careers portal but nobody can apply (public apply off
  * or paused by the abuse protection). Same as private.recruiting_posting_accepts_public_apply plus
- * the abuse pause (public_apply_paused_until), which that function does not check yet: during a
- * pause the public page still shows the form and the application is refused at the email step.
+ * the abuse pause (public_apply_paused_until): during a pause the public page shows no form and
+ * says applications are paused (recruiting_public_apply_definition answers {"paused": true}).
  */
 export type PostingVisibility =
   | "public"
@@ -81,4 +81,14 @@ export function postingFormNotice(state: {
     return { key: "atsUi.posting.noPostingYet", goToForm: false };
   }
   return { key: "atsUi.posting.noForm", goToForm: true };
+}
+
+/**
+ * ATS-08: whether "Publicar" / "Guardar cambios" (save published) is available. A posting goes
+ * from unpublished to published only on an open vacancy; one already published keeps its content
+ * editable while the vacancy is paused (it stays off the portal until the vacancy is resumed).
+ * Same rule as recruiting_save_job_posting.
+ */
+export function canSavePublished(jobStatus: string, published: boolean): boolean {
+  return jobStatus === "open" || (jobStatus === "paused" && published);
 }

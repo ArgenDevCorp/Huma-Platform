@@ -18,6 +18,8 @@ import { ModuleSettingsButton } from "@/components/settings/module-settings-butt
 import { isPostingVisible, postingPath, postingVisibility } from "@/lib/recruiting/public-links";
 import { listMyInterviewsFn } from "@/lib/recruiting-my-interviews.functions";
 import { DEFAULT_TIMEZONE } from "@/lib/org-today";
+import { jobOperations, operationStatus } from "@/lib/recruiting/job-actions";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/recruiting/jobs/")({
   head: () => humaHead(translate("ats.titles.jobs"), translate("ats.titles.description")),
@@ -157,15 +159,7 @@ function JobsPage() {
                 activeApplications: job.summary?.active,
                 unresolvedApplications: job.summary?.unresolved,
                 ownerName: job.summary?.ownerName ?? undefined,
-                operations: !canEdit
-                  ? []
-                  : job.status === "open"
-                    ? (["pause", "close"] as const)
-                    : job.status === "paused"
-                      ? (["open", "close"] as const)
-                      : job.status === "draft"
-                        ? (["open"] as const)
-                        : [],
+                operations: jobOperations(job.status, canEdit),
                 pending: operating?.id === job.id && command.isPending,
                 error: operating?.id === job.id ? operating.error : undefined,
                 publicLink: (() => {
@@ -204,15 +198,18 @@ function JobsPage() {
             action: "set_status",
             jobId: id,
             expectedVersion: job.version,
-            status: operation === "pause" ? "paused" : operation === "open" ? "open" : "closed",
+            status: operationStatus(operation),
           },
           {
-            onSuccess: (result) =>
+            onSuccess: (result) => {
               setOperating(
                 result.kind === "conflict"
                   ? { id, error: t("ats.jobs.operationConflict") }
                   : undefined,
-              ),
+              );
+              if (result.kind === "ok" && operation === "discard")
+                toast.success(t("atsUi.editor.discarded"));
+            },
             onError: () => setOperating({ id, error: t("ats.jobs.operationError") }),
           },
         );

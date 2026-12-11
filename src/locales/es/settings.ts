@@ -1,20 +1,15 @@
 export default {
   meta: {
     title: "Ajustes",
-    description: "Idioma, logos y preferencias de tu espacio de trabajo en HUMA.",
+    description: "Configuración de la empresa y de cada módulo en HUMA.",
   },
   title: "AJUSTES",
   nav: {
     label: "Secciones de ajustes",
-    personal: "Personal",
     company: "Organización",
     modules: "Módulos",
   },
   groups: {
-    preferences: {
-      title: "Preferencias",
-      description: "Apariencia, idioma y orden del menú. Se guardan en este navegador.",
-    },
     company: {
       title: "Empresa",
       description:
@@ -46,6 +41,11 @@ export default {
       description:
         "Checklists de onboarding y offboarding de la empresa, kit de buddy y check-ins de onboarding.",
       offboardingOnly: "Checklist de offboarding de la empresa.",
+    },
+    surveys: {
+      title: "Encuestas",
+      description:
+        "Encuestas automáticas del ciclo de vida: la del primer mes de cada ingreso y la de salida.",
     },
     recruiting: {
       title: "Selección",
@@ -129,11 +129,7 @@ export default {
       "Solo lectura: para cambiar este checklist necesitás permiso de edición en Offboarding.",
     holidays:
       "Solo lectura: para cambiar los feriados necesitás permiso de edición en Calendarios o en Ausencias.",
-  },
-  preferences: {
-    securityHint:
-      "La contraseña, la verificación en dos pasos, las passkeys y las sesiones abiertas están en",
-    securityLink: "Mi cuenta",
+    surveys: "Solo lectura: para cambiar estos ajustes necesitás permiso de edición en Encuestas.",
   },
   menuItems: {
     people: "Personas",
@@ -172,7 +168,6 @@ export default {
       "Arrastrá los ítems para reordenar el menú lateral y usá el interruptor para mostrar u ocultar cada sección.",
     enableSection: "Activar sección",
     disableSection: "Desactivar sección",
-    alwaysVisible: "Siempre visible",
     restoreOrder: "Restaurar orden",
   },
   company: {
@@ -193,8 +188,6 @@ export default {
       "Este logo será utilizado en documentos oficiales y exportaciones generadas desde HUMA, como reportes, resúmenes inteligentes y archivos PDF. Recomendamos subir una imagen PNG con fondo transparente de aproximadamente 260 × 80 px y un tamaño máximo de 1 MB.",
   },
   sections: {
-    account: "Mi cuenta",
-    accountDescription: "Preferencias personales guardadas en este navegador.",
     company: "Empresa",
     companyDescription:
       "Datos de la empresa que ven todos los miembros. Solo propietarios y administradores pueden cambiarlos.",

@@ -100,8 +100,30 @@ export default {
     noTeamYet: "Save the job to add the team.",
     noStagesYet: "Save the job to edit its stages.",
     noPostingYet: "Save the job to prepare the public posting.",
+    moreActions: "More job actions",
+    close: "Close job",
+    closeDescription:
+      "The job is closed and its posting leaves the portal. Applications stay available according to your permissions. It cannot be reopened.",
+    closed: "Job closed.",
+    discard: "Discard draft",
+    discardDescription:
+      "The draft becomes Closed and leaves the active jobs. It has no applications and cannot be reopened.",
+    discarded: "Draft discarded.",
+    deleteStage: "Delete stage",
+    deleteStageTitle: "Delete the stage “{name}”?",
+    deleteStageDescription:
+      "Only a stage that no application ever went through can be deleted. This cannot be undone.",
+    stageDeleted: "Stage deleted.",
+    stageInUse:
+      "The stage cannot be deleted because it has or had applications. You can rename or move it.",
+    stageNewHint: "New stages are added before Hired and Rejected.",
+    readOnlyHint: "You have read access: you can view the job but not change it.",
   },
   posting: {
+    pausedPublished:
+      "The job is paused: the posting stays published but is not shown on the portal until you resume it. You can edit it and save the changes.",
+    readOnly: "Read-only view of the posting. Only people who can edit the posting see the salary.",
+    readOnlyEmpty: "This job has no public posting yet.",
     factsTitle: "Posting facts",
     factsHint: "Optional. Shown as tags on the portal and the posting.",
     workMode: "Work mode",
@@ -149,6 +171,10 @@ export default {
     closesUntil: "Accepting applications until {date}.",
   },
   form: {
+    defaultPrefilled:
+      "We prefilled the company's default privacy notice. You can change it for this job.",
+    readOnly: "Read-only view of the form.",
+    readOnlyEmpty: "This job has no application form yet.",
     contactTitle: "Optional contact details",
     contactHint:
       "First name, last name and email are always asked. Changing these fields creates a new form version.",
@@ -188,6 +214,13 @@ export default {
     emptyTitle: "No applications yet",
     emptyBody: "Add candidates manually or share the posting to receive them from the portal.",
     emptyClosed: "This job has no applications.",
+    emptyOpenReadOnly: "This job has no applications yet.",
+    emptyDraft: "Open the job to start receiving applications.",
+    emptyPaused: "Resume the job to add candidates.",
+    openJob: "Open job",
+    resumeJob: "Resume job",
+    resumeDescription: "The job is open again: the team can add candidates.",
+    viewJob: "View job",
     shareJob: "Share posting",
     noMatchesTitle: "No applications match these filters",
     noMatchesBody: "Try another name or clear the filters.",
@@ -323,6 +356,18 @@ export default {
     builtIn: "From HUMA",
     applyHint:
       "People apply with a form (first name, last name, email and your questions) and confirm their email.",
+    removeReason: "Remove reason",
+    discardChanges: "Discard changes",
+    loadError: "This section could not be loaded.",
+    retry: "Try again",
+    privacyTitle: "Default privacy notice",
+    privacyDescription:
+      "Prefilled in the form of every new job. Each job can change it and keeps its own version.",
+    privacyLabel: "Notice text",
+    privacyHint:
+      "Write it with your legal advisor: HUMA does not provide a template. Leave it empty to prefill nothing. Changing it does not modify forms already saved.",
+    privacyTooLong: "The notice can have up to 20,000 characters.",
+    privacySaved: "Default privacy notice saved.",
   },
   platform: {
     mfaTitle: "Turn on two-step verification",
@@ -377,6 +422,7 @@ export default {
     toPortal: "View open jobs",
     applyTitle: "Your application",
     noApply: "This posting does not accept applications through the portal.",
+    applyPaused: "Applications through the portal are paused for a while. Try again later.",
     checkEmailBody: "We sent a link to {email}. Open it to confirm your application.",
     checkEmailGeneric: "We sent you a link by email. Open it to confirm your application.",
     confirmFor: "You are confirming your application to {job} at {company}.",

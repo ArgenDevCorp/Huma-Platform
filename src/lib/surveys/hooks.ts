@@ -13,12 +13,15 @@ import {
   exportSurveyResultsCsvFn,
   launchSurveyFn,
   previewSurveyAudienceFn,
+  restoreSurveyTemplateFn,
   saveSurveySettingsFn,
   setAnalyticsGoalsFn,
   upsertSurveyTemplateFn,
 } from "@/lib/surveys.functions";
 import {
   analyticsClimateQueryOptions,
+  analyticsGoalsQueryOptions,
+  archivedSurveyTemplatesQueryOptions,
   surveyCampaignsQueryOptions,
   surveyKeys,
   surveyParticipationQueryOptions,
@@ -40,6 +43,12 @@ export function useSurveyTemplates(enabled = true) {
   const { orgId } = useActiveOrg();
   const { lang } = useT();
   return useQuery({ ...surveyTemplatesQueryOptions(orgId, lang), enabled: enabled && !!orgId });
+}
+
+/** Archived company templates (surveys:edit only; the server checks again). */
+export function useArchivedSurveyTemplates(enabled = true) {
+  const { orgId } = useActiveOrg();
+  return useQuery({ ...archivedSurveyTemplatesQueryOptions(orgId), enabled: enabled && !!orgId });
 }
 
 export function useSurveyCampaigns(enabled = true) {
@@ -79,6 +88,11 @@ export function useAnalyticsClimate(enabled = true) {
   return useQuery({ ...analyticsClimateQueryOptions(orgId, lang), enabled: enabled && !!orgId });
 }
 
+export function useAnalyticsGoals(enabled = true) {
+  const { orgId } = useActiveOrg();
+  return useQuery({ ...analyticsGoalsQueryOptions(orgId), enabled: enabled && !!orgId });
+}
+
 function useInvalidateSurveys() {
   const { orgId } = useActiveOrg();
   const qc = useQueryClient();
@@ -108,7 +122,11 @@ export function useSurveyTemplateMutations() {
     mutationFn: (id: string) => archiveSurveyTemplateFn({ data: { id } }),
     onSuccess: invalidate,
   });
-  return { upsert, copyHuma, archive };
+  const restore = useMutation({
+    mutationFn: (id: string) => restoreSurveyTemplateFn({ data: { id } }),
+    onSuccess: invalidate,
+  });
+  return { upsert, copyHuma, archive, restore };
 }
 
 export function usePreviewSurveyAudience() {

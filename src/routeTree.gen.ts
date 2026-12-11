@@ -29,6 +29,7 @@ import { Route as DashboardAdminRouteImport } from './routes/dashboard.admin'
 import { Route as DashboardAnalyticsRouteImport } from './routes/dashboard.analytics'
 import { Route as DashboardCalendarRouteImport } from './routes/dashboard.calendar'
 import { Route as DashboardDocumentsRouteImport } from './routes/dashboard.documents'
+import { Route as DashboardNotificationsRouteImport } from './routes/dashboard.notifications'
 import { Route as DashboardOffboardingRouteImport } from './routes/dashboard.offboarding'
 import { Route as DashboardOnboardingRouteImport } from './routes/dashboard.onboarding'
 import { Route as DashboardOnboardingHealthRouteImport } from './routes/dashboard.onboarding-health'
@@ -73,6 +74,7 @@ import { Route as DashboardSettingsOnboardingRouteImport } from './routes/dashbo
 import { Route as DashboardSettingsPreferencesRouteImport } from './routes/dashboard.settings.preferences'
 import { Route as DashboardSettingsRecruitingRouteImport } from './routes/dashboard.settings.recruiting'
 import { Route as DashboardSettingsStructureRouteImport } from './routes/dashboard.settings.structure'
+import { Route as DashboardSettingsSurveysRouteImport } from './routes/dashboard.settings.surveys'
 import { Route as ApiV1ApplicationsApplicationIdRouteImport } from './routes/api.v1.applications.$applicationId'
 import { Route as ApiV1CandidatesCandidateIdRouteImport } from './routes/api.v1.candidates.$candidateId'
 import { Route as ApiV1JobsJobIdRouteImport } from './routes/api.v1.jobs.$jobId'
@@ -184,6 +186,11 @@ const DashboardCalendarRoute = DashboardCalendarRouteImport.update({
 const DashboardDocumentsRoute = DashboardDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardNotificationsRoute = DashboardNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardOffboardingRoute = DashboardOffboardingRouteImport.update({
@@ -421,6 +428,12 @@ const DashboardSettingsStructureRoute =
     path: '/structure',
     getParentRoute: () => DashboardSettingsRoute,
   } as any)
+const DashboardSettingsSurveysRoute =
+  DashboardSettingsSurveysRouteImport.update({
+    id: '/surveys',
+    path: '/surveys',
+    getParentRoute: () => DashboardSettingsRoute,
+  } as any)
 const ApiV1ApplicationsApplicationIdRoute =
   ApiV1ApplicationsApplicationIdRouteImport.update({
     id: '/$applicationId',
@@ -513,6 +526,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
   '/dashboard/documents': typeof DashboardDocumentsRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
   '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
@@ -553,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings/preferences': typeof DashboardSettingsPreferencesRoute
   '/dashboard/settings/recruiting': typeof DashboardSettingsRecruitingRoute
   '/dashboard/settings/structure': typeof DashboardSettingsStructureRoute
+  '/dashboard/settings/surveys': typeof DashboardSettingsSurveysRoute
   '/careers/$orgSlug/': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
@@ -589,6 +604,7 @@ export interface FileRoutesByTo {
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
   '/dashboard/documents': typeof DashboardDocumentsRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
   '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
@@ -628,6 +644,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings/preferences': typeof DashboardSettingsPreferencesRoute
   '/dashboard/settings/recruiting': typeof DashboardSettingsRecruitingRoute
   '/dashboard/settings/structure': typeof DashboardSettingsStructureRoute
+  '/dashboard/settings/surveys': typeof DashboardSettingsSurveysRoute
   '/careers/$orgSlug': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips': typeof DashboardPayslipsIndexRoute
   '/dashboard/people': typeof DashboardPeopleIndexRoute
@@ -667,6 +684,7 @@ export interface FileRoutesById {
   '/dashboard/analytics': typeof DashboardAnalyticsRoute
   '/dashboard/calendar': typeof DashboardCalendarRoute
   '/dashboard/documents': typeof DashboardDocumentsRoute
+  '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/offboarding': typeof DashboardOffboardingRoute
   '/dashboard/onboarding': typeof DashboardOnboardingRoute
   '/dashboard/onboarding-health': typeof DashboardOnboardingHealthRoute
@@ -707,6 +725,7 @@ export interface FileRoutesById {
   '/dashboard/settings/preferences': typeof DashboardSettingsPreferencesRoute
   '/dashboard/settings/recruiting': typeof DashboardSettingsRecruitingRoute
   '/dashboard/settings/structure': typeof DashboardSettingsStructureRoute
+  '/dashboard/settings/surveys': typeof DashboardSettingsSurveysRoute
   '/careers/$orgSlug/': typeof CareersOrgSlugIndexRoute
   '/dashboard/payslips/': typeof DashboardPayslipsIndexRoute
   '/dashboard/people/': typeof DashboardPeopleIndexRoute
@@ -747,6 +766,7 @@ export interface FileRouteTypes {
     | '/dashboard/analytics'
     | '/dashboard/calendar'
     | '/dashboard/documents'
+    | '/dashboard/notifications'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
     | '/dashboard/onboarding-health'
@@ -787,6 +807,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/preferences'
     | '/dashboard/settings/recruiting'
     | '/dashboard/settings/structure'
+    | '/dashboard/settings/surveys'
     | '/careers/$orgSlug/'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
@@ -823,6 +844,7 @@ export interface FileRouteTypes {
     | '/dashboard/analytics'
     | '/dashboard/calendar'
     | '/dashboard/documents'
+    | '/dashboard/notifications'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
     | '/dashboard/onboarding-health'
@@ -862,6 +884,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/preferences'
     | '/dashboard/settings/recruiting'
     | '/dashboard/settings/structure'
+    | '/dashboard/settings/surveys'
     | '/careers/$orgSlug'
     | '/dashboard/payslips'
     | '/dashboard/people'
@@ -900,6 +923,7 @@ export interface FileRouteTypes {
     | '/dashboard/analytics'
     | '/dashboard/calendar'
     | '/dashboard/documents'
+    | '/dashboard/notifications'
     | '/dashboard/offboarding'
     | '/dashboard/onboarding'
     | '/dashboard/onboarding-health'
@@ -940,6 +964,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/preferences'
     | '/dashboard/settings/recruiting'
     | '/dashboard/settings/structure'
+    | '/dashboard/settings/surveys'
     | '/careers/$orgSlug/'
     | '/dashboard/payslips/'
     | '/dashboard/people/'
@@ -1131,6 +1156,13 @@ declare module '@tanstack/react-router' {
       path: '/documents'
       fullPath: '/dashboard/documents'
       preLoaderRoute: typeof DashboardDocumentsRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/notifications': {
+      id: '/dashboard/notifications'
+      path: '/notifications'
+      fullPath: '/dashboard/notifications'
+      preLoaderRoute: typeof DashboardNotificationsRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/offboarding': {
@@ -1441,6 +1473,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSettingsStructureRouteImport
       parentRoute: typeof DashboardSettingsRoute
     }
+    '/dashboard/settings/surveys': {
+      id: '/dashboard/settings/surveys'
+      path: '/surveys'
+      fullPath: '/dashboard/settings/surveys'
+      preLoaderRoute: typeof DashboardSettingsSurveysRouteImport
+      parentRoute: typeof DashboardSettingsRoute
+    }
     '/api/v1/applications/$applicationId': {
       id: '/api/v1/applications/$applicationId'
       path: '/$applicationId'
@@ -1537,6 +1576,7 @@ interface DashboardSettingsRouteChildren {
   DashboardSettingsPreferencesRoute: typeof DashboardSettingsPreferencesRoute
   DashboardSettingsRecruitingRoute: typeof DashboardSettingsRecruitingRoute
   DashboardSettingsStructureRoute: typeof DashboardSettingsStructureRoute
+  DashboardSettingsSurveysRoute: typeof DashboardSettingsSurveysRoute
   DashboardSettingsIndexRoute: typeof DashboardSettingsIndexRoute
 }
 
@@ -1549,6 +1589,7 @@ const DashboardSettingsRouteChildren: DashboardSettingsRouteChildren = {
   DashboardSettingsPreferencesRoute: DashboardSettingsPreferencesRoute,
   DashboardSettingsRecruitingRoute: DashboardSettingsRecruitingRoute,
   DashboardSettingsStructureRoute: DashboardSettingsStructureRoute,
+  DashboardSettingsSurveysRoute: DashboardSettingsSurveysRoute,
   DashboardSettingsIndexRoute: DashboardSettingsIndexRoute,
 }
 
@@ -1562,6 +1603,7 @@ interface DashboardRouteChildren {
   DashboardAnalyticsRoute: typeof DashboardAnalyticsRoute
   DashboardCalendarRoute: typeof DashboardCalendarRoute
   DashboardDocumentsRoute: typeof DashboardDocumentsRoute
+  DashboardNotificationsRoute: typeof DashboardNotificationsRoute
   DashboardOffboardingRoute: typeof DashboardOffboardingRoute
   DashboardOnboardingRoute: typeof DashboardOnboardingRoute
   DashboardOnboardingHealthRoute: typeof DashboardOnboardingHealthRoute
@@ -1596,6 +1638,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAnalyticsRoute: DashboardAnalyticsRoute,
   DashboardCalendarRoute: DashboardCalendarRoute,
   DashboardDocumentsRoute: DashboardDocumentsRoute,
+  DashboardNotificationsRoute: DashboardNotificationsRoute,
   DashboardOffboardingRoute: DashboardOffboardingRoute,
   DashboardOnboardingRoute: DashboardOnboardingRoute,
   DashboardOnboardingHealthRoute: DashboardOnboardingHealthRoute,

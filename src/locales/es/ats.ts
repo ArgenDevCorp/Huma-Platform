@@ -145,23 +145,23 @@ export default {
   settings: {
     sectionTitle: "Selección",
     sectionDescription:
-      "Portal de empleos, postulaciones públicas, correos a candidatos, retención y motivos de rechazo.",
-    generalTitle: "Portal, postulaciones y correos",
+      "Portal de empleos, postulaciones públicas, mails a candidatos, retención y motivos de rechazo.",
+    generalTitle: "Portal, postulaciones y mails",
     careers: "Portal de empleos",
     careersHint: "Publica los avisos abiertos en {url}.",
     apply: "Postulación desde el portal",
     applyHint:
-      "Las personas se postulan con un formulario y confirman su correo. Necesita el portal activo.",
-    rejectionMail: "Correo al rechazar",
+      "Las personas se postulan con un formulario y confirman su mail. Necesita el portal activo.",
+    rejectionMail: "Mail al rechazar",
     rejectionMailHint:
       "Avisa a la persona que no sigue en el proceso. Nunca incluye el motivo ni la nota interna.",
-    interviewMail: "Invitación a entrevistas por correo",
+    interviewMail: "Invitación a entrevistas por mail",
     interviewMailHint:
-      "Al agendar, reprogramar o cancelar una entrevista, la persona recibe un correo con día, hora, puesto y sede, y la invitación para su calendario. Aplica a las entrevistas que se agenden o cambien después de activarla; al desactivarla no se envían las pendientes, tampoco las cancelaciones.",
+      "Al agendar, reprogramar o cancelar una entrevista, la persona recibe un mail con día, hora, puesto y sede, y la invitación para su calendario. Aplica a las entrevistas que se agenden o cambien después de activarla; al desactivarla no se envían las pendientes, tampoco las cancelaciones.",
     interviewMailSandbox:
       "El modo prueba de mails está activo: las invitaciones quedan como simuladas salvo para las direcciones permitidas.",
     interviewMailStale:
-      "El remitente de las invitaciones cambió. Guardá para actualizarlo; las entrevistas ya agendadas no reciben más correos.",
+      "El remitente de las invitaciones cambió. Guardá para actualizarlo; las entrevistas ya agendadas no reciben más mails.",
     retention: "Retención en días",
     retentionHint:
       "Las personas sin postulaciones activas ni contratadas se borran pasado este plazo desde su último cambio. Vacío: {days} días.",
@@ -190,13 +190,13 @@ export default {
   dataRequests: {
     title: "Pedidos de datos personales",
     description:
-      "Cuando una persona pide ver o borrar sus datos de Selección, buscala por correo. Incluye todas sus postulaciones, también las de vacantes confidenciales.",
-    email: "Correo de la persona",
+      "Cuando una persona pide ver o borrar sus datos de Selección, buscala por su mail. Incluye todas sus postulaciones, también las de vacantes confidenciales.",
+    email: "Mail de la persona",
     export: "Descargar sus datos",
     delete: "Borrar sus datos",
     exported: "Se descargó el archivo con sus datos.",
     deleted: "Se borraron {candidates} registros de candidatos y {files} archivos.",
-    error: "No se pudo completar el pedido. Revisá el correo y volvé a intentar.",
+    error: "No se pudo completar el pedido. Revisá el mail y volvé a intentar.",
     confirmTitle: "¿Borrar los datos de esta persona?",
     confirmBody:
       "Se borran de Selección todas las postulaciones, notas, entrevistas, respuestas y CV de {email}. No se puede deshacer. Si fue contratada, su legajo en Personas no cambia.",

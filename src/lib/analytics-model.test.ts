@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_ANALYTICS_GOALS } from "@/lib/surveys/types";
 import {
   DEFAULT_GOALS,
   buildAlerts,
   climateSummaryOf,
   correlation,
   goalStatus,
-  goalsWithClimate,
+  goalsDraftOf,
+  goalsFromServer,
+  goalsLoad,
+  goalsToServer,
+  parseGoalsDraft,
+  reseedGoalsDraft,
   turnoverCost,
 } from "@/lib/analytics-model";
 // The figures now come from public.analytics_people; these tests keep covering the definitions
@@ -146,16 +152,22 @@ describe("first-month survey stage (B5)", () => {
 });
 
 describe("climate from the server (B5)", () => {
-  const goals = { favorabilityTarget: 80, enpsTarget: 10 };
+  const goals = {
+    favorabilityTarget: 80,
+    enpsTarget: 10,
+    turnoverTarget: 15,
+    earlyExitTarget: 30,
+    onboardingTarget: 85,
+    costPerExit: 9000,
+  };
   it("has no summary without a closed campaign or without surveys:view", () => {
     expect(climateSummaryOf(undefined)).toBeNull();
-    expect(climateSummaryOf({ status: "none", goals })).toBeNull();
-    expect(climateSummaryOf({ status: "forbidden_surveys", goals })).toBeNull();
+    expect(climateSummaryOf({ status: "none" })).toBeNull();
+    expect(climateSummaryOf({ status: "forbidden_surveys" })).toBeNull();
   });
   it("maps the campaign and its visible departments", () => {
     const s = climateSummaryOf({
       status: "ok",
-      goals,
       campaign: { id: "c1", name: "Clima 2026", closedAt: "2026-10-01T00:00:00Z" },
       summary: {
         responses: 20,
@@ -173,12 +185,72 @@ describe("climate from the server (B5)", () => {
       areas: [{ name: "Ventas", fav: 55 }],
     });
   });
-  it("takes favorability and eNPS goals from the organization and keeps the rest", () => {
-    expect(goalsWithClimate(undefined)).toEqual(DEFAULT_GOALS);
-    expect(goalsWithClimate({ status: "forbidden_surveys", goals })).toEqual({
-      ...DEFAULT_GOALS,
-      fav: 80,
-      enps: 10,
+  it("takes every goal and the cost per exit from the organization (OPS-12)", () => {
+    const expected = { turnover: 15, early: 30, fav: 80, enps: 10, onb: 85, costPerExit: 9000 };
+    expect(goalsLoad({ data: goals, isError: false })).toEqual({
+      status: "ready",
+      goals: expected,
     });
+  });
+  it("never falls back to the suggested values while loading or after a failed load", () => {
+    expect(goalsLoad({ data: undefined, isError: false })).toEqual({ status: "loading" });
+    expect(goalsLoad({ data: undefined, isError: true })).toEqual({ status: "error" });
+    // A failed refetch keeps the goals that already loaded.
+    expect(goalsLoad({ data: goals, isError: true }).status).toBe("ready");
+  });
+  it("round-trips the goals to the server shape", () => {
+    expect(goalsToServer(goalsFromServer(goals))).toEqual(goals);
+    expect(goalsToServer(DEFAULT_GOALS)).toEqual(DEFAULT_ANALYTICS_GOALS);
+  });
+  it("keeps the suggested values the app used before OPS-12", () => {
+    expect(DEFAULT_GOALS).toEqual({
+      turnover: 12,
+      early: 25,
+      fav: 70,
+      enps: 20,
+      onb: 90,
+      costPerExit: 6000,
+    });
+  });
+});
+
+describe("goals dialog draft (OPS-12)", () => {
+  const draft = goalsDraftOf(DEFAULT_GOALS);
+  it("follows new stored goals while the draft is untouched", () => {
+    const stored = { ...DEFAULT_GOALS, turnover: 15, costPerExit: 8500 };
+    expect(reseedGoalsDraft(draft, DEFAULT_GOALS, stored)).toEqual({
+      draft: goalsDraftOf(stored),
+      seed: stored,
+    });
+  });
+  it("keeps what the person typed when the stored goals change", () => {
+    const typed = { ...draft, turnover: "9" };
+    const stored = { ...DEFAULT_GOALS, costPerExit: 8500 };
+    expect(reseedGoalsDraft(typed, DEFAULT_GOALS, stored)).toEqual({
+      draft: typed,
+      seed: DEFAULT_GOALS,
+    });
+  });
+  it("parses a valid draft, eNPS may be negative", () => {
+    expect(parseGoalsDraft(draft)).toEqual(DEFAULT_GOALS);
+    expect(parseGoalsDraft({ ...draft, enps: "-15", costPerExit: " 12000 " })).toEqual({
+      ...DEFAULT_GOALS,
+      enps: -15,
+      costPerExit: 12000,
+    });
+  });
+  it("rejects empty, decimal and non-numeric values", () => {
+    expect(parseGoalsDraft({ ...draft, turnover: "" })).toBeNull();
+    expect(parseGoalsDraft({ ...draft, early: "12.5" })).toBeNull();
+    expect(parseGoalsDraft({ ...draft, onb: "abc" })).toBeNull();
+    expect(parseGoalsDraft({ ...draft, costPerExit: "1e4" })).toBeNull();
+  });
+  it("rejects values out of the database range", () => {
+    expect(parseGoalsDraft({ ...draft, turnover: "101" })).toBeNull();
+    expect(parseGoalsDraft({ ...draft, fav: "-1" })).toBeNull();
+    expect(parseGoalsDraft({ ...draft, enps: "-101" })).toBeNull();
+    expect(parseGoalsDraft({ ...draft, costPerExit: "-1" })).toBeNull();
+    expect(parseGoalsDraft({ ...draft, costPerExit: "10000001" })).toBeNull();
+    expect(parseGoalsDraft({ ...draft, onb: "100", costPerExit: "10000000" })).not.toBeNull();
   });
 });

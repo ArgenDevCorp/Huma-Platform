@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PublicLinkField } from "@/components/recruiting/public-link";
-import { SaveBar } from "@/components/recruiting/recruiting-ui";
+import { SaveBar, SectionError } from "@/components/recruiting/recruiting-ui";
 import { useT } from "@/lib/i18n";
 import {
   ABOUT_MAX,
@@ -45,7 +45,22 @@ export function PortalSettingsSection({ orgId }: { orgId: string }) {
     queryFn: () => getPortalSettingsFn({ data: { orgId } }),
     retry: false,
   });
-  if (!settings.data) return null;
+  if (!settings.data) {
+    // ATS-10: a failed load says so with a retry instead of hiding the whole card.
+    if (!settings.isError) return null;
+    return (
+      <section aria-labelledby={`${prefix}-title`} className="space-y-4 rounded-lg border p-5">
+        <h3 id={`${prefix}-title`} className="text-lg font-semibold">
+          {t("careersPortal.settings.title")}
+        </h3>
+        <SectionError
+          message={t("atsUi.settings.loadError")}
+          retrying={settings.isFetching}
+          onRetry={() => void settings.refetch()}
+        />
+      </section>
+    );
+  }
   return (
     <section aria-labelledby={`${prefix}-title`} className="space-y-5 rounded-lg border p-5">
       <div className="space-y-1">

@@ -1,20 +1,15 @@
 export default {
   meta: {
     title: "Settings",
-    description: "Language, logos and preferences for your HUMA workspace.",
+    description: "Settings of the company and of each module in HUMA.",
   },
   title: "SETTINGS",
   nav: {
     label: "Settings sections",
-    personal: "Personal",
     company: "Organization",
     modules: "Modules",
   },
   groups: {
-    preferences: {
-      title: "Preferences",
-      description: "Appearance, language and menu order. Saved in this browser.",
-    },
     company: {
       title: "Company",
       description:
@@ -45,6 +40,11 @@ export default {
       description:
         "The company's onboarding and offboarding checklists, buddy kit and onboarding check-ins.",
       offboardingOnly: "The company's offboarding checklist.",
+    },
+    surveys: {
+      title: "Surveys",
+      description:
+        "Automatic lifecycle surveys: each new hire's first-month survey and the exit survey.",
     },
     recruiting: {
       title: "Recruiting",
@@ -124,10 +124,7 @@ export default {
     onboarding: "Read only: changing these settings requires edit access to Onboarding.",
     offboarding: "Read only: changing this checklist requires edit access to Offboarding.",
     holidays: "Read only: changing holidays requires edit access to Calendars or Absences.",
-  },
-  preferences: {
-    securityHint: "Your password, two-step verification, passkeys and open sessions are in",
-    securityLink: "My account",
+    surveys: "Read only: changing these settings requires edit access to Surveys.",
   },
   menuItems: {
     people: "People",
@@ -166,7 +163,6 @@ export default {
       "Drag items to reorder the sidebar and use the switch to show or hide each section.",
     enableSection: "Enable section",
     disableSection: "Disable section",
-    alwaysVisible: "Always shown",
     restoreOrder: "Restore default order",
   },
   company: {
@@ -187,8 +183,6 @@ export default {
       "This logo will be used in official documents and exports generated from HUMA, such as reports, intelligent summaries and PDF files. We recommend a PNG image with a transparent background, around 260 × 80 px and up to 1 MB.",
   },
   sections: {
-    account: "My account",
-    accountDescription: "Personal preferences saved in this browser.",
     company: "Company",
     companyDescription:
       "Company details every member sees. Only owners and admins can change them.",

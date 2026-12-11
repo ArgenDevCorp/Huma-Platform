@@ -11,18 +11,29 @@ import { buildAnalyticsModel, type AnalyticsModel } from "@/lib/analytics/people
 import { useAnalyticsPeople } from "@/lib/analytics/hooks";
 import {
   DEFAULT_GOALS,
+  GOAL_RANGES,
   buildAlerts,
   climateSummaryOf,
   climateVsTurnover,
   goalStatus,
-  goalsWithClimate,
+  goalsDraftOf,
+  goalsToServer,
+  goalsLoad,
+  reseedGoalsDraft,
+  parseGoalsDraft,
+  type GoalsDraft,
   turnoverCost,
   type Direction,
   type Goals,
   type KpiKey,
 } from "@/lib/analytics-model";
 import { clearLegacyAnalyticsStorage } from "@/lib/legacy-storage";
-import { useAnalyticsClimate, useSetAnalyticsGoals, useSurveyCampaigns } from "@/lib/surveys/hooks";
+import {
+  useAnalyticsClimate,
+  useAnalyticsGoals,
+  useSetAnalyticsGoals,
+  useSurveyCampaigns,
+} from "@/lib/surveys/hooks";
 import { downloadBlob } from "@/lib/file-store";
 import { format } from "date-fns";
 import { enUS, es } from "date-fns/locale";
@@ -68,6 +79,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
   Area,
@@ -331,6 +343,8 @@ function Analytics() {
   // Climate (B5): aggregated results from the server; the cards also need `surveys:view`.
   const climateQuery = useAnalyticsClimate(access !== "none");
   const climate = climateQuery.data;
+  // Goals have their own query: a slow or failed climate block never touches them.
+  const goalsQuery = useAnalyticsGoals(access !== "none");
   const canSeeClimate = moduleAccess.surveys !== "none" && climate?.status !== "forbidden_surveys";
   const campaignsQuery = useSurveyCampaigns(access !== "none" && moduleAccess.surveys !== "none");
   const campaigns = campaignsQuery.data;
@@ -489,19 +503,22 @@ function Analytics() {
   const show = (id: string) => section === "all" || TAB_OF[id] === section;
 
   // ---------- Goals, alerts and cost ----------
-  // Favorability and eNPS goals live in `analytics_goals`; the rest use the suggested values.
-  const goals = goalsWithClimate(climate);
-  const saveGoals = (g: { fav: number; enps: number }) => {
-    setGoalsMutation.mutate(
-      { favorabilityTarget: g.fav, enpsTarget: g.enps },
-      {
-        onSuccess: () => {
-          setGoalsOpen(false);
-          toast.success(t("analytics.climateLive.goalsSaved"));
-        },
-        onError: () => toast.error(t("analytics.climateLive.goalsError")),
+  // Every goal and the cost per exit live in `analytics_goals` (OPS-12). Until they load nothing
+  // that depends on them is shown or editable (the suggested values only fill the types).
+  const goalsState = goalsLoad(goalsQuery);
+  const goalsReady = goalsState.status === "ready";
+  const goals = goalsState.status === "ready" ? goalsState.goals : DEFAULT_GOALS;
+  const goalsPending = (
+    <GoalsPending failed={goalsState.status === "error"} onRetry={() => goalsQuery.refetch()} />
+  );
+  const saveGoals = (g: Goals) => {
+    setGoalsMutation.mutate(goalsToServer(g), {
+      onSuccess: () => {
+        setGoalsOpen(false);
+        toast.success(t("analytics.goals.updated"));
       },
-    );
+      onError: () => toast.error(t("analytics.climateLive.goalsError")),
+    });
   };
   const climateSummary = canSeeClimate ? climateSummaryOf(climate) : null;
   const goalRows = goalStatus(a, climateSummary, goals);
@@ -539,13 +556,15 @@ function Analytics() {
       q: t("analytics.questions.leaving"),
       value: `${sm.turnover}%`,
       answer: t("analytics.questions.leavingAnswer", { early: sm.earlyShare }),
-      status: {
-        ok: sm.turnover <= goals.turnover,
-        label:
-          sm.turnover <= goals.turnover
-            ? t("analytics.questions.withinGoalMax", { goal: goals.turnover })
-            : t("analytics.questions.aboveGoal", { goal: goals.turnover }),
-      },
+      status: goalsReady
+        ? {
+            ok: sm.turnover <= goals.turnover,
+            label:
+              sm.turnover <= goals.turnover
+                ? t("analytics.questions.withinGoalMax", { goal: goals.turnover })
+                : t("analytics.questions.aboveGoal", { goal: goals.turnover }),
+          }
+        : undefined,
       tab: "turnover",
     },
     {
@@ -563,13 +582,17 @@ function Analytics() {
     },
     {
       q: t("analytics.questions.cost"),
-      value: usd(cost.total),
+      value: goalsReady ? usd(cost.total) : "—",
       small: true,
-      answer: t("analytics.questions.costAnswer", {
-        exits: sm.exits,
-        perExit: usd(goals.costPerExit),
-        early: usd(cost.early),
-      }),
+      answer: goalsReady
+        ? t("analytics.questions.costAnswer", {
+            exits: sm.exits,
+            perExit: usd(goals.costPerExit),
+            early: usd(cost.early),
+          })
+        : goalsState.status === "error"
+          ? t("analytics.goals.loadError")
+          : t("analytics.goals.loading"),
       tab: "turnover",
     },
     // Without `surveys:view` the climate question is not shown at all.
@@ -587,15 +610,16 @@ function Analytics() {
                       : "",
                 })
               : t("analytics.climateLive.noData"),
-            status: climateSummary
-              ? {
-                  ok: climateSummary.fav >= goals.fav,
-                  label:
-                    climateSummary.fav >= goals.fav
-                      ? t("analytics.questions.withinGoalMin", { goal: goals.fav })
-                      : t("analytics.questions.belowGoal", { goal: goals.fav }),
-                }
-              : undefined,
+            status:
+              climateSummary && goalsReady
+                ? {
+                    ok: climateSummary.fav >= goals.fav,
+                    label:
+                      climateSummary.fav >= goals.fav
+                        ? t("analytics.questions.withinGoalMin", { goal: goals.fav })
+                        : t("analytics.questions.belowGoal", { goal: goals.fav }),
+                  }
+                : undefined,
             tab: "climate" as const,
           },
         ]
@@ -759,7 +783,9 @@ function Analytics() {
                   {t("analytics.alerts.subtitle")}
                 </span>
               </div>
-              {alerts.length ? (
+              {!goalsReady ? (
+                goalsPending
+              ) : alerts.length ? (
                 <ul className="mt-4 space-y-2.5">
                   {alerts.map((al, i) => (
                     <li key={i} className="flex gap-3 rounded-xl border border-border p-3 text-sm">
@@ -797,46 +823,51 @@ function Analytics() {
                     size="sm"
                     variant="outline"
                     className="gap-1.5"
+                    disabled={!goalsReady}
                     onClick={() => setGoalsOpen(true)}
                   >
                     <Pencil className="h-3.5 w-3.5" /> {t("analytics.goals.edit")}
                   </Button>
                 )}
               </div>
-              <ul className="mt-4 space-y-2">
-                {goalRows.map((g) => (
-                  <li
-                    key={g.key}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium">{g.label}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {t("analytics.goals.target", { rule: g.rule })}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-display text-lg font-extrabold">
-                        {g.key === "enps" ? signed(g.value) : g.value}
-                        {g.unit}
-                      </span>
-                      <span
-                        className={cn(
-                          "grid h-6 w-6 place-items-center rounded-full",
-                          g.ok ? "bg-lima text-ciruela" : "bg-rosa text-ciruela",
-                        )}
-                        aria-label={g.ok ? t("analytics.goals.met") : t("analytics.goals.notMet")}
-                      >
-                        {g.ok ? (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        ) : (
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                        )}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              {!goalsReady ? (
+                goalsPending
+              ) : (
+                <ul className="mt-4 space-y-2">
+                  {goalRows.map((g) => (
+                    <li
+                      key={g.key}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium">{g.label}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {t("analytics.goals.target", { rule: g.rule })}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-display text-lg font-extrabold">
+                          {g.key === "enps" ? signed(g.value) : g.value}
+                          {g.unit}
+                        </span>
+                        <span
+                          className={cn(
+                            "grid h-6 w-6 place-items-center rounded-full",
+                            g.ok ? "bg-lima text-ciruela" : "bg-rosa text-ciruela",
+                          )}
+                          aria-label={g.ok ? t("analytics.goals.met") : t("analytics.goals.notMet")}
+                        >
+                          {g.ok ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                          )}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </Card>
           </div>
 
@@ -980,11 +1011,27 @@ function Analytics() {
           <Card className="grid gap-4 p-5 md:grid-cols-[1.2fr_1fr_1fr_1fr] md:items-center">
             <div>
               <p className="text-xs text-muted-foreground">{t("analytics.cost.total")}</p>
-              <p className="mt-1 font-display text-4xl font-extrabold">{usd(cost.total)}</p>
-              {/* Cost per exit is a suggested value until it is stored per organization. */}
-              <p className="mt-1 text-xs font-medium text-muted-foreground">
-                {t("analytics.cost.assumptionReadOnly", { cost: usd(goals.costPerExit) })}
+              <p className="mt-1 font-display text-4xl font-extrabold">
+                {goalsReady ? usd(cost.total) : "—"}
               </p>
+              {/* Cost per exit of the organization (`analytics_goals`, OPS-12). */}
+              {!goalsReady ? (
+                goalsPending
+              ) : (
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-medium text-muted-foreground">
+                  {t("analytics.cost.assumptionReadOnly", { cost: usd(goals.costPerExit) })}
+                  {canEdit && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-xs"
+                      onClick={() => setGoalsOpen(true)}
+                    >
+                      {t("analytics.cost.editAssumption")}
+                    </Button>
+                  )}
+                </p>
+              )}
             </div>
             {[
               {
@@ -1005,7 +1052,7 @@ function Analytics() {
             ].map((k) => (
               <div key={k.label} className="rounded-xl border border-border p-4">
                 <p className="text-xs text-muted-foreground">{k.label}</p>
-                <p className="mt-1 text-xl font-bold">{usd(k.value)}</p>
+                <p className="mt-1 text-xl font-bold">{goalsReady ? usd(k.value) : "—"}</p>
                 <p className="text-xs text-muted-foreground">{k.hint}</p>
               </div>
             ))}
@@ -1788,7 +1835,7 @@ function Analytics() {
       )}
 
       <GoalsDialog
-        open={canEdit && goalsOpen}
+        open={canEdit && goalsOpen && goalsReady}
         onOpenChange={setGoalsOpen}
         goals={goals}
         onSave={saveGoals}
@@ -1954,8 +2001,25 @@ function DownloadDialog({
 }
 
 // ---------- Goals ----------
-type ClimateGoals = { fav: number; enps: number };
-/** Climate goals of the organization (`analytics_goals`); validated again on the server. */
+/** Every goal and the cost per exit of the organization (`analytics_goals`, OPS-12). */
+const GOAL_FIELDS: { key: keyof Goals; label: string; hint: string }[] = [
+  {
+    key: "turnover",
+    label: "analytics.goalsDialog.turnover",
+    hint: "analytics.goalsDialog.turnoverHint",
+  },
+  { key: "early", label: "analytics.goalsDialog.early", hint: "analytics.goalsDialog.earlyHint" },
+  { key: "onb", label: "analytics.goalsDialog.onb", hint: "analytics.goalsDialog.onbHint" },
+  { key: "fav", label: "analytics.goalsDialog.fav", hint: "analytics.goalsDialog.favHint" },
+  { key: "enps", label: "analytics.goalsDialog.enps", hint: "analytics.goalsDialog.enpsHint" },
+  {
+    key: "costPerExit",
+    label: "analytics.goalsDialog.cost",
+    hint: "analytics.goalsDialog.costHint",
+  },
+];
+
+/** Validated again by the server function and `set_analytics_goals`. */
 function GoalsDialog({
   open,
   onOpenChange,
@@ -1966,94 +2030,100 @@ function GoalsDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   goals: Goals;
-  onSave: (g: ClimateGoals) => void;
+  onSave: (g: Goals) => void;
   saving: boolean;
 }) {
   const { t } = useT();
-  const [draft, setDraft] = useState<{ fav: string; enps: string }>({
-    fav: String(goals.fav),
-    enps: String(goals.enps),
-  });
+  const [draft, setDraft] = useState<GoalsDraft>(() => goalsDraftOf(goals));
+  // The goals the draft started from: new stored values replace an untouched draft only.
+  const [seed, setSeed] = useState<Goals>(goals);
+  const goalsKey = JSON.stringify(goals);
   useEffect(() => {
-    if (open) setDraft({ fav: String(goals.fav), enps: String(goals.enps) });
-  }, [open, goals.fav, goals.enps]);
-  const fav = Number(draft.fav);
-  const enps = Number(draft.enps);
-  const valid =
-    draft.fav.trim() !== "" &&
-    draft.enps.trim() !== "" &&
-    Number.isInteger(fav) &&
-    Number.isInteger(enps) &&
-    fav >= 0 &&
-    fav <= 100 &&
-    enps >= -100 &&
-    enps <= 100;
-  const fields: { key: keyof ClimateGoals; label: string; hint: string; min: number }[] = [
-    {
-      key: "fav",
-      label: t("analytics.goalsDialog.fav"),
-      hint: t("analytics.goalsDialog.favHint"),
-      min: 0,
-    },
-    {
-      key: "enps",
-      label: t("analytics.goalsDialog.enps"),
-      hint: t("analytics.goalsDialog.enpsHint"),
-      min: -100,
-    },
-  ];
+    if (open) {
+      setDraft(goalsDraftOf(goals));
+      setSeed(goals);
+    }
+    // Only when it opens; changes while open go through reseedGoalsDraft below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const next = reseedGoalsDraft(draft, seed, goals);
+    if (next.draft !== draft) {
+      setDraft(next.draft);
+      setSeed(next.seed);
+    }
+    // Only when the stored goals change (by value), not on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goalsKey]);
+  const parsed = parseGoalsDraft(draft);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("analytics.goalsDialog.title")}</DialogTitle>
-          <DialogDescription>{t("analytics.climateLive.goalsDialogDescription")}</DialogDescription>
+          <DialogDescription>{t("analytics.goalsDialog.description")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          {fields.map((fl) => (
+          {GOAL_FIELDS.map((fl) => (
             <div key={fl.key} className="grid gap-1 sm:grid-cols-[1fr_120px] sm:items-center">
               <div>
                 <Label htmlFor={`goal-${fl.key}`} className="text-sm">
-                  {fl.label}
+                  {t(fl.label)}
                 </Label>
-                <p className="text-xs text-muted-foreground">{fl.hint}</p>
+                <p className="text-xs text-muted-foreground">{t(fl.hint)}</p>
               </div>
               <Input
                 id={`goal-${fl.key}`}
                 type="number"
-                step={1}
-                min={fl.min}
-                max={100}
+                inputMode="numeric"
+                step={fl.key === "costPerExit" ? 100 : 1}
+                min={GOAL_RANGES[fl.key].min}
+                max={GOAL_RANGES[fl.key].max}
                 value={draft[fl.key]}
                 onChange={(e) => setDraft({ ...draft, [fl.key]: e.target.value })}
               />
             </div>
           ))}
-          {!valid && (
+          {!parsed && (
             <p role="alert" className="text-xs text-destructive">
               {t("analytics.climateLive.goalsInvalid")}
             </p>
           )}
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
-          <Button
-            variant="ghost"
-            onClick={() =>
-              setDraft({ fav: String(DEFAULT_GOALS.fav), enps: String(DEFAULT_GOALS.enps) })
-            }
-          >
+          <Button variant="ghost" onClick={() => setDraft(goalsDraftOf(DEFAULT_GOALS))}>
             {t("analytics.goalsDialog.reset")}
           </Button>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("common.cancel")}
             </Button>
-            <Button disabled={!valid || saving} onClick={() => onSave({ fav, enps })}>
+            <Button disabled={!parsed || saving} onClick={() => parsed && onSave(parsed)}>
               {t("common.save")}
             </Button>
           </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Goals card, alerts and turnover cost while the goals load or after they failed to load. */
+function GoalsPending({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  const { t } = useT();
+  return failed ? (
+    <div role="alert" className="mt-4 space-y-2 text-sm">
+      <p className="text-destructive">{t("analytics.goals.loadError")}</p>
+      <Button size="sm" variant="outline" onClick={onRetry}>
+        {t("analytics.goals.retry")}
+      </Button>
+    </div>
+  ) : (
+    <div className="mt-4 space-y-2" aria-busy="true">
+      <span className="sr-only">{t("analytics.goals.loading")}</span>
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-full" />
+    </div>
   );
 }
