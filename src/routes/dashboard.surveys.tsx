@@ -30,7 +30,7 @@ import {
 } from "@/lib/surveys/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ModuleSettingsButton } from "@/components/settings/module-settings-button";
 import {
@@ -847,12 +847,10 @@ function Surveys() {
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel>{tr("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className={buttonVariants({ variant: "outline" })}
-              onClick={() => void resolveArchived("huma")}
-            >
+            {/* Outline like Cancel (it also closes the dialog), but it acts. */}
+            <AlertDialogCancel onClick={() => void resolveArchived("huma")}>
               {tr("surveyReport.screen.templates.archivedChoiceHuma")}
-            </AlertDialogAction>
+            </AlertDialogCancel>
             <AlertDialogAction onClick={() => void resolveArchived("mine")}>
               {tr("surveyReport.screen.templates.archivedChoiceMine")}
             </AlertDialogAction>

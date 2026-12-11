@@ -53,8 +53,8 @@ export default {
     graceBanner: "From {date} you will have to sign in with your company corporate account.",
     sectionTitle: "Corporate sign-in (SSO)",
     sectionDescription:
-      "Require the team to sign in with the company Google Workspace or Microsoft account. As the owner, you can always sign in with your current methods.",
-    ownerOnly: "Only the account owner can change this setting.",
+      "Require the team to sign in with the company Google Workspace or Microsoft account. The owner can always sign in with their current methods.",
+    ownerOnly: "Only the company owner can change this setting.",
     google: "Google Workspace",
     microsoft: "Microsoft Entra ID",
     googleDomains: "Domains (comma separated)",

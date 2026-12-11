@@ -55,7 +55,7 @@ export default {
       "Desde el {date} vas a tener que ingresar con la cuenta corporativa de tu empresa.",
     sectionTitle: "Ingreso corporativo (SSO)",
     sectionDescription:
-      "Exigí que el equipo entre con la cuenta de Google Workspace o Microsoft de la empresa. Vos, como propietario, siempre podés entrar con tus métodos actuales.",
+      "Exigí que el equipo entre con la cuenta de Google Workspace o Microsoft de la empresa. El propietario siempre puede entrar con sus métodos actuales.",
     ownerOnly: "Solo el propietario de la empresa puede cambiar esta configuración.",
     google: "Google Workspace",
     microsoft: "Microsoft Entra ID",
