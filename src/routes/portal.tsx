@@ -157,7 +157,7 @@ function PortalNav({ orgId }: { orgId: string }) {
     const current = el?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!el || !current || el.scrollWidth <= el.clientWidth) return;
     el.scrollLeft = Math.max(0, current.offsetLeft - el.offsetLeft - 16);
-  }, [pathname, showTeam]);
+  }, [pathname, showTeam, taskCount]);
   return (
     <nav ref={row} className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-4 pb-2">
       <Link to="/portal" activeOptions={{ exact: true }} className={cls} activeProps={active}>
