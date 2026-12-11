@@ -7,6 +7,7 @@ export const portalKeys = {
   accounts: () => ["portal", "accounts"] as const,
   me: (orgId: string) => ["portal", orgId, "me"] as const,
   tasks: (orgId: string) => ["portal", orgId, "onboarding-tasks"] as const,
+  links: (orgId: string) => ["portal", orgId, "links"] as const,
 };
 
 export const portalAccountsQueryOptions = () =>

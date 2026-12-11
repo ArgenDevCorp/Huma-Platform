@@ -6,6 +6,12 @@ import {
   portalMeQueryOptions,
   portalTasksQueryOptions,
 } from "./queries";
+import {
+  getCompanyLinksFn,
+  getPortalLinksFn,
+  saveCompanyLinksFn,
+} from "@/lib/portal-links.functions";
+import type { CompanyLink } from "./links";
 
 export function usePortalAccounts() {
   return useQuery(portalAccountsQueryOptions());
@@ -35,5 +41,34 @@ export function useCompletePortalTask(orgId: string) {
     mutationFn: (input: { employeeId: string; stepId: number }) =>
       completeMyOnboardingTaskFn({ data: input }),
     onSettled: () => qc.invalidateQueries({ queryKey: portalKeys.tasks(orgId) }),
+  });
+}
+
+/** "Enlaces de la empresa" on the portal home. */
+export function usePortalCompanyLinks(orgId: string) {
+  return useQuery({
+    queryKey: portalKeys.links(orgId),
+    queryFn: () => getPortalLinksFn(),
+    enabled: !!orgId,
+  });
+}
+
+/** Ajustes > Portal: the company's link list (owner/admin). */
+export function useCompanyLinks(orgId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["company-links", orgId] as const,
+    queryFn: () => getCompanyLinksFn(),
+    enabled: enabled && !!orgId,
+  });
+}
+
+export function useSaveCompanyLinks(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (links: CompanyLink[]) => saveCompanyLinksFn({ data: { links } }),
+    onSuccess: (links) => {
+      qc.setQueryData(["company-links", orgId], links);
+      void qc.invalidateQueries({ queryKey: portalKeys.links(orgId) });
+    },
   });
 }
