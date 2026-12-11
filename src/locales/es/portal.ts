@@ -24,7 +24,7 @@ export default {
     title: "Mis pendientes",
     nav: "Mis pendientes",
     subtitle:
-      "Tareas de onboarding de personas que ingresan en las que figurás como responsable: elegido por RR.HH., por tu área o como referente. RR.HH. ve el avance.",
+      "Tareas de onboarding de personas que ingresan en las que figurás como responsable: elegido por RR.HH., por tu área, como referente o como jefe directo. RR.HH. ve el avance.",
     empty: "No tenés tareas de onboarding pendientes.",
     loadError: "No pudimos cargar tus pendientes.",
     hireDate: "Ingresa el {date}",
@@ -43,6 +43,7 @@ export default {
       person: "Asignada a vos",
       area: "Área {area}",
       buddy: "Como referente",
+      manager: "Como jefe directo",
     },
   },
   accept: {

@@ -24,7 +24,7 @@ export default {
     title: "My tasks",
     nav: "My tasks",
     subtitle:
-      "Onboarding tasks of new hires where you are the responsible: picked by HR, through your area or as their buddy. HR sees the progress.",
+      "Onboarding tasks of new hires where you are the responsible: picked by HR, through your area, as their buddy or as their direct manager. HR sees the progress.",
     empty: "You have no pending onboarding tasks.",
     loadError: "We could not load your tasks.",
     hireDate: "Starts on {date}",
@@ -43,6 +43,7 @@ export default {
       person: "Assigned to you",
       area: "Area {area}",
       buddy: "As buddy",
+      manager: "As direct manager",
     },
   },
   accept: {

@@ -15,16 +15,53 @@ export function validTask(task: { title: string; area: string; due: string }) {
   return Boolean(task.title.trim() && task.area.trim() && validIsoDate(task.due));
 }
 /**
+ * Whether a free-text area is the "Líder de área" label (also without accents, or "Team lead" of
+ * the English template): the whole text, any case. Mirror of private.onboarding_is_leader_area.
+ */
+export function isLeaderArea(area: string | null | undefined): boolean {
+  const v = (area ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  return LEADER_LABELS.has(v);
+}
+const LEADER_LABELS = new Set([
+  "líder de área",
+  "lider de area",
+  "líder de area",
+  "lider de área",
+  "team lead",
+]);
+
+/**
+ * Whether a step goes to the hire's direct manager (same order as the database,
+ * private.onboarding_state_steps): not the referente's, no person picked or typed, and the area is
+ * the leader label.
+ */
+export function isManagerStep(
+  step: Pick<OnbStep, "owner" | "assignee" | "area" | "person" | "personId">,
+): boolean {
+  if (step.assignee === "buddy" || step.personId || step.person?.trim()) return false;
+  // Only the area, like the database: a legacy step with just `owner` is not a manager step.
+  return isLeaderArea(step.area);
+}
+
+/**
  * Who is shown as responsible of a step. A step assigned to the referente (buddy) shows that
- * hire's live referente, resolved per person; without one, "Referente (sin asignar)". The stored
- * owner (area / person) is kept untouched, so unassigning the step shows it again.
+ * hire's live referente, resolved per person; without one, "Referente (sin asignar)". A leader
+ * step shows the hire's direct manager when `managerName` is given (null: "Jefe directo (sin
+ * asignar)"). The stored owner (area / person) is kept untouched.
  */
 export function stepResponsible(
-  step: Pick<OnbStep, "owner" | "assignee">,
+  step: Pick<OnbStep, "owner" | "assignee"> &
+    Partial<Pick<OnbStep, "area" | "person" | "personId">>,
   buddyName: string | null | undefined,
+  managerName?: string | null,
 ): string {
-  if (step.assignee !== "buddy") return step.owner;
-  return buddyName?.trim() || translate("onboarding.buddy.unassignedResponsible");
+  if (step.assignee === "buddy") {
+    return buddyName?.trim() || translate("onboarding.buddy.unassignedResponsible");
+  }
+  if (managerName !== undefined && isManagerStep(step)) {
+    return managerName?.trim() || translate("onboarding.manager.unassignedResponsible");
+  }
+  return step.owner;
 }
 export function markStepDone(phases: OnbPhase[], stepId: number): OnbPhase[] {
   return phases.map((p) => ({
@@ -37,12 +74,18 @@ export function markStepDone(phases: OnbPhase[], stepId: number): OnbPhase[] {
  * row gets its own id and we store which person and step it belongs to.
  */
 export function pendingAcross(
-  people: { id: string; name: string; phases: OnbPhase[]; buddyName?: string | null }[],
+  people: {
+    id: string;
+    name: string;
+    phases: OnbPhase[];
+    buddyName?: string | null;
+    managerName?: string | null;
+  }[],
   today: string,
 ) {
   return people
     .flatMap((p) =>
-      checklistPending(p.phases, p.name, today, p.buddyName).map((task) => ({
+      checklistPending(p.phases, p.name, today, p.buddyName, p.managerName).map((task) => ({
         task,
         personId: p.id,
         stepId: task.id,
@@ -67,6 +110,7 @@ export function checklistPending(
   person: string,
   today: string,
   buddyName?: string | null,
+  managerName?: string | null,
 ): (Next7Task & { due: string; days: number })[] {
   return phases
     .flatMap((p) => p.steps)
@@ -77,7 +121,7 @@ export function checklistPending(
         id: s.id,
         title: s.title,
         person,
-        owner: stepResponsible(s, buddyName),
+        owner: stepResponsible(s, buddyName, managerName),
         when:
           days <= 0
             ? days < 0

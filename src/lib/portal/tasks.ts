@@ -1,10 +1,11 @@
 /**
  * "Mis pendientes" (employee portal): onboarding checklist steps whose responsible is the
- * employee (picked as person, member of the area, or referente of the hire). The database
+ * employee (picked as person, member of the area, referente of the hire, or the hire's direct
+ * manager for the "Líder de área" steps). The database
  * decides what is theirs (portal_my_onboarding_tasks); these helpers only parse and group.
  */
 
-export type PortalTaskVia = "person" | "area" | "buddy";
+export type PortalTaskVia = "person" | "area" | "buddy" | "manager";
 
 export type PortalOnboardingTask = {
   /** The new hire whose checklist has the step. */
@@ -19,7 +20,7 @@ export type PortalOnboardingTask = {
   area: string | null;
 };
 
-const VIAS: readonly PortalTaskVia[] = ["person", "area", "buddy"];
+const VIAS: readonly PortalTaskVia[] = ["person", "area", "buddy", "manager"];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** RPC rows → tasks (anything malformed is dropped). */

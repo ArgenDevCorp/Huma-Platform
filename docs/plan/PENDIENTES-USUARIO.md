@@ -1082,9 +1082,11 @@ Implementado en `main` con los valores por defecto (#65, #66, #76). Confirmá o 
 - Las tareas solo llegan a «Mis pendientes» cuando el checklist del ingreso está **guardado**.
   Hoy se guarda al editarlo o con "Guardar checklist" en Onboarding. ¿Lo creamos solo al dar de
   alta el ingreso? Necesita llevar la plantilla por defecto a la base (hoy vive en el código).
-- Las tareas de la plantilla por defecto con responsable "Líder de área", "IT / RRHH" o "RRHH"
-  solo le llegan a alguien si la empresa tiene un área con ese nombre exacto. ¿Mandamos las de
-  "Líder de área" al líder de la persona que ingresa?
+- Las tareas de la plantilla por defecto con responsable "IT / RRHH" o "RRHH" solo le llegan a
+  alguien si la empresa tiene un área con ese nombre exacto.
+- ~~¿Mandamos las de "Líder de área" al líder de la persona que ingresa?~~ **Resuelto
+  (2026-12-11): van al jefe directo** de quien ingresa (portal, completar y mail). Si no tiene
+  jefe directo cargado no le llegan a nadie hasta cargarlo; el editor de Onboarding lo avisa.
 - El mail de tarea asignada y «Mis pendientes» son solo para personas con acceso al portal. A
   quien no tiene portal hay que invitarlo desde Legajos para que vea sus tareas.
 

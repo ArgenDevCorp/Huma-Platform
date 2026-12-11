@@ -30,6 +30,10 @@ describe("toPortalTasks", () => {
     ]);
     expect(toPortalTasks({})).toEqual([]);
   });
+
+  it("keeps the tasks of the direct manager (Líder de área steps)", () => {
+    expect(toPortalTasks([row({ via: "manager", area: "Líder de área" })])[0].via).toBe("manager");
+  });
 });
 
 describe("dueState", () => {

@@ -143,6 +143,10 @@ export default {
     personNoPortal: "no portal access",
     personTyped:
       "This person was typed by hand: pick them from the list so the task shows up in their portal. Until then nobody sees it in “My tasks”.",
+    areaManager: "Goes to the new hire's direct manager: {name}.",
+    areaManagerMissing:
+      "Goes to the new hire's direct manager, but none is set yet: nobody will see it in “My tasks” until you set one in their record.",
+    personHintLeader: "If you pick someone, the task is theirs instead of the direct manager's.",
     areaNoMatch:
       "No department is called that: nobody will see this task in “My tasks”. Pick an area from the list or a person.",
     clearPerson: "Remove responsible person",
@@ -168,6 +172,12 @@ export default {
   },
   pending: {
     title: "Onboarding to-dos",
+  },
+  manager: {
+    unassignedResponsible: "Direct manager (not set)",
+    badge: "Direct manager",
+    missing:
+      "{name} has no direct manager set: “Team lead” tasks reach nobody in “My tasks”. Set one in their record.",
   },
   buddy: {
     title: "Onboarding buddy",
