@@ -265,8 +265,8 @@ select is((select count(*)::int from public.email_outbox where kind = 'survey_in
            and (params ? 'token' or params::text ~ '[0-9a-f]{64}')), 0, 'no token or hash in the outbox params');
 select is(pg_temp.audits('survey.launched'), 1, 'launch is audited');
 select is((select metadata from public.audit_log where action = 'survey.launched'
-           and organization_id = '10000000-0000-0000-0000-000000000001'), '{"invited": 6}'::jsonb,
-  'launch audit carries only the count');
+           and organization_id = '10000000-0000-0000-0000-000000000001'), '{"invited": 6, "minGroup": 3}'::jsonb,
+  'launch audit carries the count and the minimum in force (3, flag on)');
 
 -- Render context: link while the invitation is pending, campaign name in params.
 select is((public.email_render_context((select id from public.email_outbox where kind = 'survey_invitation'

@@ -139,14 +139,13 @@ export default {
       slot: "Time slot",
     },
   },
-  // B5. DRAFT_LEGAL: the anonymity notice is a draft pending legal review.
+  // B5. Anonymity notice approved by owner decision (2026-12-11), without a lawyer review.
   surveyInvitation: {
     subject: "{company}: your opinion on “{campaign}”",
     body: "{company} invites you to answer the survey “{campaign}”. It only takes a few minutes.",
-    // DRAFT_LEGAL: pending legal review (B5).
     anonymity:
       "Your answers are anonymous: we do not store who answered what. {company} only sees results for groups of {min} people or more.",
-    // DRAFT_LEGAL: identified surveys (platform flag off until the legal review).
+    // Identified surveys (platform flag survey_privacy_v2, on).
     identified:
       "This survey is not anonymous: each response is saved with your {fields}. People at {company} with edit access to Surveys see it, once the campaign closes.",
     identifiedFields: { name: "name", position: "position", team: "team" },

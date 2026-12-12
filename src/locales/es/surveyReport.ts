@@ -335,13 +335,13 @@ export default {
       hint: "Se envían solas, sin lanzar una campaña. Cada una se prende o se apaga para toda la empresa.",
       onboarding: "Encuesta del primer mes",
       onboardingHint:
-        "Invita a cada ingreso a los 30 días. Es anónima: resultados por trimestre cerrado, con un mínimo de 5 respuestas.",
+        "Invita a cada ingreso a los 30 días. Es anónima: resultados por trimestre cerrado, con un mínimo de 3 respuestas.",
       exit: "Encuesta de salida",
       exitHint:
-        "Invita a cada persona cuando empieza su salida. Es anónima: resultados por trimestre cerrado, con un mínimo de 5 respuestas.",
+        "Invita a cada persona cuando empieza su salida. Es anónima: resultados por trimestre cerrado, con un mínimo de 3 respuestas.",
       saved: "Preferencia guardada",
     },
-    // DRAFT_LEGAL: pendiente de revisión legal (B5).
+    // Encuestas identificadas: habilitadas por decisión del dueño (2026-12-11), sin revisión de abogado.
     identity: {
       fields: { name: "nombre", position: "puesto", team: "equipo" },
       badge: "Identificada",
@@ -349,8 +349,7 @@ export default {
       reportHint:
         "Cada respuesta con los datos que la persona vio antes de responder: {fields}. Cada consulta queda registrada en la auditoría.",
       reportNotClosed: "Las respuestas identificadas se ven cuando la campaña cierra.",
-      reportUnavailable:
-        "Las encuestas identificadas están desactivadas hasta que se actualicen los textos legales.",
+      reportUnavailable: "Las encuestas identificadas están desactivadas en la plataforma.",
       reportEmpty: "Todavía no hay respuestas.",
       respondent: "Persona",
       noAnswer: "—",
@@ -363,13 +362,13 @@ export default {
       minGroupHint:
         "Los grupos con menos respuestas no se muestran por separado y se suman al total de la empresa. Cada campaña conserva el mínimo vigente cuando se lanzó.",
       identifiedOn: "Las encuestas identificadas están disponibles al lanzar una campaña.",
-      pendingLegal:
-        "El mínimo propuesto de 3 y las encuestas identificadas se activan cuando se actualicen los textos legales. Hasta entonces, todas las encuestas son anónimas con grupos de 5.",
+      identifiedOff:
+        "Las encuestas identificadas están desactivadas en la plataforma: todas las encuestas son anónimas.",
     },
     identifiedReportNotice:
-      "BORRADOR — pendiente de revisión legal. Encuesta identificada: cada respuesta lleva {fields}. Los resultados agrupados solo muestran grupos de {min} personas o más, un corte por vez.",
+      "Encuesta identificada: cada respuesta lleva {fields}. Los resultados agrupados solo muestran grupos de {min} personas o más, un corte por vez.",
     anonymityNotice:
-      "BORRADOR — pendiente de revisión legal. Las respuestas son anónimas: no se guarda quién respondió qué. La empresa solo ve resultados de grupos de {min} personas o más, un corte por vez y recién al cerrar la campaña, y los comentarios sin datos de quién los escribió.",
+      "Las respuestas son anónimas: no se guarda quién respondió qué. La empresa solo ve resultados de grupos de {min} personas o más, un corte por vez y recién al cerrar la campaña, y los comentarios sin datos de quién los escribió.",
     errors: {
       forbidden: "No tenés permiso para hacer esto.",
       not_found: "No se encontró la encuesta.",
@@ -379,8 +378,7 @@ export default {
       audience_changed: "La lista de destinatarios cambió mientras se lanzaba. Probá de nuevo.",
       campaign_not_open: "La campaña ya no está abierta.",
       lifecycle_already_open: "Ya hay una campaña continua abierta de ese tipo.",
-      identified_unavailable:
-        "Las encuestas identificadas están desactivadas hasta que se actualicen los textos legales.",
+      identified_unavailable: "Las encuestas identificadas están desactivadas en la plataforma.",
       link_secret_missing:
         "Falta configurar la firma de links en el servidor: no se puede lanzar hasta resolverlo.",
       rate_limited: "Demasiados intentos. Esperá un momento.",

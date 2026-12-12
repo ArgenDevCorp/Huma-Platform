@@ -396,7 +396,7 @@ export default {
     unfavorable: "Unfavorable",
     n: "Responses",
     total: "Total",
-    hiddenGroup: "Hidden group (fewer than 5)",
+    hiddenGroup: "Hidden group (fewer than 3)",
   },
   tenureBand: {
     lt_1y: "Less than 1 year",
