@@ -94,7 +94,7 @@ export default {
       perModule: "Each company defines who can view or edit each module, person by person.",
       staff:
         "The HUMA team accesses data only through an identified user account and only to provide support.",
-      surveys: "Survey results are not shown for groups of fewer than 5 responses.",
+      surveys: "Survey results are not shown for groups of fewer than 3 responses.",
       // DRAFT_LEGAL: pendiente de revisión legal (B5).
       surveysDraft:
         "DRAFT — pending legal review. Survey responses are anonymous: we do not store who answered what. The company only sees results for groups of 5 people or more, and comments without any data about who wrote them.",

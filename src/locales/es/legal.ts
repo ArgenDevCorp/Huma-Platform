@@ -93,7 +93,7 @@ export default {
       heading: "Acceso por permisos",
       perModule: "Cada empresa define quién puede ver o editar cada módulo, persona por persona.",
       staff: "El equipo de HUMA accede solo con un usuario identificado y para dar soporte.",
-      surveys: "Los resultados de encuestas no se muestran para grupos de menos de 5 respuestas.",
+      surveys: "Los resultados de encuestas no se muestran para grupos de menos de 3 respuestas.",
       // DRAFT_LEGAL: pendiente de revisión legal (B5).
       surveysDraft:
         "BORRADOR — pendiente de revisión legal. Las respuestas a encuestas son anónimas: no guardamos quién respondió qué. La empresa solo ve resultados de grupos de 5 personas o más y los comentarios sin datos de quién los escribió.",
